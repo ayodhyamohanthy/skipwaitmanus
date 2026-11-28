@@ -1,0 +1,323 @@
+{
+  "schemaVersion": 1,
+  "task": "D-048-K-inplace",
+  "recordedDate": "2026-11-29",
+  "status": "evidence-only; remaining acceptance unverified",
+  "retirementComplete": false,
+  "source": {
+    "alreadyLandedCleanup": "d26b995ef4e0654e8540a61dafad38b0cdd71f52",
+    "cleanupPR": "https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1353",
+    "producerPR": "https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1627",
+    "sourceCheckpoint": "69cf8265b95f83e6416ea06ba0d73c4ba4a91f14",
+    "integratedSource": "8c9622e4ca261ad463482462d3e5a1319a92dfcc",
+    "integratedMain": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee",
+    "taskApplicationDeltaAgainstIntegratedMain": [],
+    "qualification": "Original local builds used the baseline and dirty-QA candidate recorded in validation.json, not this later integration. The QA-only producer is not completed retirement."
+  },
+  "localEvidence": {
+    "readme": "current-5706/README.md",
+    "validation": "current-5706/validation.json",
+    "captures": "current-5706/capture.json",
+    "pairResults": "current-5706/parity.json",
+    "pixelMeasurements": "current-5706/pixel-differences.json",
+    "summary": {
+      "captures": 48,
+      "pairs": 24,
+      "textAndAPICountsEqualPairs": 24,
+      "apiSequenceEqualPairs": 18,
+      "pngByteIdenticalPairs": 20,
+      "mobilePairs": 12,
+      "mobilePNGByteIdenticalPairs": 12,
+      "horizontalOverflowCaptures": 0,
+      "pageErrors": 0,
+      "unmatchedAPIRequests": 0,
+      "productionRequests": 0
+    },
+    "historicalFullLocalRED": "local-gate.json",
+    "historicalArtifactsUnchanged": 38
+  },
+  "existingLiveNavigation": {
+    "runId": 46178146392,
+    "runDate": "2026-11-28",
+    "artifactId": 15276572507,
+    "runURL": "https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46178146392",
+    "artifactURL": "https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46178146392/artifacts/15276572507",
+    "runAndArtifactBindingSource": "Primary existing-artifact download provenance; not IDs reconstructed from summary.json.",
+    "origin": "https://skipwait.me",
+    "release": {
+      "api": "b4ea38c7a9a11ec492c7fda5b50d128f78773364",
+      "web": "a6e387f4051aeab32de79ce0a1ded59f01eaa68a"
+    },
+    "sourceSummarySHA256": "8cc55ed9c289128b80b6ae7dec5c83030de951c454d2e49bb6e0312cc72ef188",
+    "routeFacts": [
+      {
+        "role": "seeker",
+        "route": "/requests",
+        "width": 1280,
+        "httpStatus": 200,
+        "finalPath": "/requests",
+        "signIn": {
+          "ok": true,
+          "status": 200
+        },
+        "horizontalOverflow": false,
+        "navigationError": null,
+        "recordedCounts": {
+          "pageErrors": 0,
+          "consoleErrors": 0,
+          "failedRequests": 0,
+          "clientErrors": 0,
+          "fails": 0,
+          "findings": 0
+        },
+        "artifactMember": "seeker/requests-1280.png",
+        "pngSHA256": "a6c63b55f73418ddee4920a54bd04365bd687c2b63886042a19d7a3f81323473"
+      },
+      {
+        "role": "seeker",
+        "route": "/ask",
+        "width": 1280,
+        "httpStatus": 200,
+        "finalPath": "/ask",
+        "signIn": {
+          "ok": true,
+          "status": 200
+        },
+        "horizontalOverflow": false,
+        "navigationError": null,
+        "recordedCounts": {
+          "pageErrors": 0,
+          "consoleErrors": 0,
+          "failedRequests": 0,
+          "clientErrors": 0,
+          "fails": 0,
+          "findings": 0
+        },
+        "artifactMember": "seeker/ask-1280.png",
+        "pngSHA256": "5ce422939130aa4f319d139ed032df772b079e511e6dbac76f4aa9b9decd271f"
+      },
+      {
+        "role": "seeker",
+        "route": "/explore",
+        "width": 1280,
+        "httpStatus": 200,
+        "finalPath": "/explore",
+        "signIn": {
+          "ok": true,
+          "status": 200
+        },
+        "horizontalOverflow": false,
+        "navigationError": null,
+        "recordedCounts": {
+          "pageErrors": 0,
+          "consoleErrors": 0,
+          "failedRequests": 0,
+          "clientErrors": 0,
+          "fails": 0,
+          "findings": 0
+        },
+        "artifactMember": "seeker/explore-1280.png",
+        "pngSHA256": "8e61bd03b8e0765e71a7a45523833c0aa42fc190ec7bb4da71e07a4e13f3fff0"
+      },
+      {
+        "role": "seeker",
+        "route": "/requests",
+        "width": 390,
+        "httpStatus": 200,
+        "finalPath": "/requests",
+        "signIn": {
+          "ok": true,
+          "status": 200
+        },
+        "horizontalOverflow": false,
+        "navigationError": null,
+        "recordedCounts": {
+          "pageErrors": 0,
+          "consoleErrors": 0,
+          "failedRequests": 0,
+          "clientErrors": 0,
+          "fails": 0,
+          "findings": 0
+        },
+        "artifactMember": "seeker/requests-390.png",
+        "pngSHA256": "210f0884e829f3f26b686549623806caaefa055eaafed2e977548baec376018e"
+      },
+      {
+        "role": "seeker",
+        "route": "/ask",
+        "width": 390,
+        "httpStatus": 200,
+        "finalPath": "/ask",
+        "signIn": {
+          "ok": true,
+          "status": 200
+        },
+        "horizontalOverflow": false,
+        "navigationError": null,
+        "recordedCounts": {
+          "pageErrors": 0,
+          "consoleErrors": 0,
+          "failedRequests": 0,
+          "clientErrors": 0,
+          "fails": 0,
+          "findings": 0
+        },
+        "artifactMember": "seeker/ask-390.png",
+        "pngSHA256": "015fc610ee4e864687e285d22e0fe8820f8f0411e12870568d2ffc9a07052e0d"
+      },
+      {
+        "role": "seeker",
+        "route": "/explore",
+        "width": 390,
+        "httpStatus": 200,
+        "finalPath": "/explore",
+        "signIn": {
+          "ok": true,
+          "status": 200
+        },
+        "horizontalOverflow": false,
+        "navigationError": null,
+        "recordedCounts": {
+          "pageErrors": 0,
+          "consoleErrors": 0,
+          "failedRequests": 0,
+          "clientErrors": 0,
+          "fails": 0,
+          "findings": 0
+        },
+        "artifactMember": "seeker/explore-390.png",
+        "pngSHA256": "33b599856c5ba2212be3d04f04031cde5f7f1dcbb7df12bc6b7eafbbb76101b1"
+      },
+      {
+        "role": "referrer",
+        "route": "/queue",
+        "width": 1280,
+        "httpStatus": 200,
+        "finalPath": "/queue",
+        "signIn": {
+          "ok": true,
+          "status": 200
+        },
+        "horizontalOverflow": false,
+        "navigationError": null,
+        "recordedCounts": {
+          "pageErrors": 0,
+          "consoleErrors": 0,
+          "failedRequests": 0,
+          "clientErrors": 0,
+          "fails": 0,
+          "findings": 0
+        },
+        "artifactMember": "referrer/queue-1280.png",
+        "pngSHA256": "b3060026bada77f40b447fa446ba593dc53655c37f06f5a41490ea01b20e52f8"
+      },
+      {
+        "role": "referrer",
+        "route": "/queue",
+        "width": 390,
+        "httpStatus": 200,
+        "finalPath": "/queue",
+        "signIn": {
+          "ok": true,
+          "status": 200
+        },
+        "horizontalOverflow": false,
+        "navigationError": null,
+        "recordedCounts": {
+          "pageErrors": 0,
+          "consoleErrors": 0,
+          "failedRequests": 0,
+          "clientErrors": 0,
+          "fails": 0,
+          "findings": 0
+        },
+        "artifactMember": "referrer/queue-390.png",
+        "pngSHA256": "9666496ce2eb944b48cd642384bc1d3dbaad58048e76410022d4fcd56e2c1bba"
+      }
+    ],
+    "primaryNativePNGReviewCount": 8,
+    "freshLiveQADispatchedByPrimary": false,
+    "qualification": "Eight existing signed-in navigation captures only; not current missing-route acceptance, populated-state parity, transitions or Sentry health. No archive/account payload copied."
+  },
+  "primaryCanonicalReadback": {
+    "reportedDate": "2026-11-29",
+    "utcTimestampRetained": false,
+    "source": "Primary session canonical public readback, not an HTTP request made by this docs worker.",
+    "apiPayload": {
+      "ok": true,
+      "state": "ready",
+      "service": "skipwait-api",
+      "commitSha": "b4ea38c7a9a11ec492c7fda5b50d128f78773364"
+    },
+    "webExploreGitCommitMeta": "a6e387f4051aeab32de79ce0a1ded59f01eaa68a",
+    "matchesExistingArtifactRelease": true,
+    "qualification": "Separate web and API release identities match the existing artifact; this does not make its November 28 navigation run a fresh November 29 journey or prove a new producer release."
+  },
+  "outstandingAcceptance": {
+    "finalIntegratedRequiredCI": "pending/unverified; no green CI or protected landing claimed",
+    "currentSignedInCaptures": [
+      {
+        "surface": "company detail",
+        "route": "/explore/:slug",
+        "widths": [
+          1280,
+          390
+        ],
+        "status": "unverified"
+      },
+      {
+        "surface": "actual seeker-specific conversation",
+        "route": "/conversation/:requestId",
+        "widths": [
+          1280,
+          390
+        ],
+        "status": "unverified"
+      },
+      {
+        "surface": "landed",
+        "route": "/landed",
+        "widths": [
+          1280,
+          390
+        ],
+        "status": "unverified"
+      }
+    ],
+    "sentry": {
+      "status": "unverified",
+      "requiredWindowHours": 24,
+      "requiredQueries": [
+        "all recent events, not only unresolved issues",
+        "route-scoped recent-event queries for the affected surfaces"
+      ],
+      "eventCount": null,
+      "primaryLocalCapabilityReport": {
+        "sentryCLICommandExitCode": 127,
+        "environmentNamesContainingSENTRY": "none reported; no values read/copied",
+        "clientMCPResources": "empty reported"
+      },
+      "qualification": "Local capability limitation, not a global task block or an invented zero-event result."
+    },
+    "freshFullLocalSuite": "not supplied; historical RED is preserved separately"
+  },
+  "remainingWorkRouting": {
+    "registryStatus": "todo",
+    "successorBranch": "agent/queue/d048-k-inplace-acceptance-5706",
+    "successorClaimRequired": "normal picker claim only; no branch or claim created by this worker",
+    "workflowCheckout": "main",
+    "newSeekerCapturePaths": [
+      "sandbox company detail",
+      "actual accepted seeker conversation",
+      "landed"
+    ],
+    "executionOrder": [
+      "land QA producer through normal required CI/protected PR path",
+      "normal picker claim of successor acceptance work",
+      "authorized manual journeys dispatch from main using landed support",
+      "record exact web/API identities, missing 1280/390 signed-in proof and 24-hour Sentry query evidence"
+    ],
+    "branchDispatchBypass": false,
+    "producerIsRetirementDone": false
+  }
+}
