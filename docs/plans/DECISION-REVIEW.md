@@ -253,3 +253,45 @@
 - **Actions/disposition:** ratings and evidence gaps only, assigned to the existing linked task/test/acceptance scope with existing ownership. No new D-ID, policy, queue row, reorder, price, legal wording, login method or activation change; no new owner questions. Prior ratings, owner calls and missing proof are preserved.
 - **Verification boundary:** this documentation step runs no product tests and proves no current-task acceptance or new harness test. Only this file's diff/whitespace and appended relative-link target existence are checked; historical evidence is not a rerun. Packet status remains untouched for the primary session's actual-change review.
 - **Cursor:** D-063. These 20 entries are reviewed; D-416 remains the newest covered decision. D-222–D-320 debt and all other older unreviewed entries remain, not cleared by this bounded advance.
+
+### 2026-11-29, GPT-6.1 Sol · 4444 (bounded D-206 continuation; D-048-K-inplace acceptance journeys)
+- **Scope/basis:** `origin/main` `6aad1cd7b3`, register through D-416; no newer numbered entries. Continue · 5706's D-063 cursor. The primary's live board supplies the five actual unfinished tasks below, excluding stale non-done rows already merged; this is not an all-history review.
+- **Delivery boundary:** accompanies actual `D-048-K-inplace` acceptance-journey work, not a standalone ledger/status PR; this appendix certifies no QA or release outcome. Ratings concern active surviving clauses under current amendments; dated sequences and superseded clauses remain historical.
+
+**Top five actual unfinished tasks:**
+| Foundations / task | Rating | Goal fit; existing evidence gap and disposition |
+| --- | --- | --- |
+| D-388 / D-415 — `PICKER-common-dir-lock` | 8/10 | Shared-clone exclusion saves capacity; prove root/sibling/symlink exclusion, live legacy-lock refusal and owned-lock cleanup in the [lock packet](PICKER-common-dir-lock.md). |
+| D-412 / D-415 — `PICKER-claim-cost` | 8/10 | Faster pickup helps delivery only with unchanged authority; measured phase/reader reductions and mutable-fact freshness remain [cost acceptance](PICKER-claim-cost.md), not a cache-based waiver. |
+| D-414 — `MOBILE-landing-choice` | 8/10 | One-screen role entry reduces effort; real-phone behavior and landing/search-start plus sign-in comparison remain the [mobile release gate](MOBILE-app-flow.md), not implied activation. |
+| D-408 (1) / D-415 — `DEVICE-SIGNIN-seeker-release` (`owner`) | 8/10 | Saved-device sign-in removes friction; migration proof and the owner's phone/laptop register/sign-out/sign-in/remove ceremony remain the [owner-present release](DEVICE-SIGNIN-referrer.md); preserve rollback and other methods. |
+| D-408 (2) — `DEVICE-SIGNIN-referrer-passkeys` | 8/10 | Work-account binding protects employment proof; enrollment, cross-account refusal, 30-day renewal and suspension checks remain the [referrer slice](DEVICE-SIGNIN-referrer.md), with its switch off until released. |
+
+**Next oldest previously unrated active slice (20; surviving clauses):**
+| Decision | Rating | Goal fit; cheapest existing proof/action |
+| --- | --- | --- |
+| D-063 | 9/10 | Honest shared money copy protects trust; check rendered/shared-copy parity under D-173/D-180/D-219/D-411 in [existing acceptance](D-174-expiry-clock-removal.md), never restore the old literal sentence. |
+| D-064 | 6/10 | Supply is the bottleneck; dated targets prove no present outcome. Use actual private three-count reporting under [PRD measures](../PRD.md), not a new sprint or owner-name outreach. |
+| D-065 | 9/10 | Read-only wallet/keyed-ledger reconciliation detects money drift; retain mismatch/replay/alert fixtures in the [payments matrix](../PAYMENTS_TEST_RUNBOOK.md), never agent real-money QA. |
+| D-067 | 9/10 | Retired Pro/Max cannot sell or grant again; prove late-event parking, alerts and started-payment recovery through the [existing recovery matrix](../PAYMENTS_TEST_RUNBOOK.md), preserving history. |
+| D-068 | 8/10 | Same-PR docs preserve shared truth; close factual drift through [existing continuity](../BUILD_CONTINUITY.md), with D-412's one-line packet status rather than repeated read receipts. |
+| D-069 | 9/10 | One catalog holder avoids billing drift; current banded, create-only dry-run and typed-hash parity remain [banded acceptance](PRICING-banded-checkout.md), not old catalog provisioning or sales permission. |
+| D-070 | 8/10 | One navigation avoids a seeking/giving mode toggle; verify current mobile role-entry/return behavior in the [mobile flow](MOBILE-app-flow.md), without confusing sign-in role choice with a mode switch. |
+| D-071 | 9/10 | Approved goal tokens support one coherent product; preserve token/pixel parity at 1280/390 in [surface acceptance](D-048-retire.md), with no comp sample data or compensation row. |
+| D-072 | 8/10 | Surviving ordered delivery prevents arbitrary work; the old four-lane sequence is historical. Check actual eligible FIFO and D-370/D-415 exceptions in [existing assignments](assignments.json), not a reorder here. |
+| D-073 | 9/10 | A short current brief lowers context loss; check brief/preflight consistency under [continuity](../BUILD_CONTINUITY.md), not original direct-main shipping. |
+| D-074 | 8/10 | Self-contained packet contracts reduce guessing; verify current scope/acceptance handoffs in [delegation](../DELEGATION.md), without obsolete model or independent-review gates. |
+| D-075 | 8/10 | Isolated parallel work uses capacity safely; retain ownership/integration evidence under [collaboration](../../COLLABORATION.md) and the current two-hour lease, never the old 24-hour rule. |
+| D-076 | 9/10 | Timer reopening keeps the charge attached with no ledger move; prove revoke/retry/withdrawal in [timer reconciliation](D-038-reconcile.md). D-147 forbids decline returns; do not restore dead expiry clocks or Send again. |
+| D-077 | 9/10 | Clear statuses, bounded motion, opaque references and stored notes protect comprehension/privacy; retain their [goal-surface parity checks](D-048-retire.md), not illustrative comp filters. |
+| D-078 | 9/10 | Inbox-proven password aliases and neutral refusals protect identity; retain password/reset safety in [login acceptance](../BUGFREE_GATE.md). D-406 revives seeker codes; no retired-code rule returns. |
+| D-079 | 8/10 | Provider-truth validation avoids client-granted allowances; TEST webhook/re-read/failure proof remains [card-validation acceptance](D-079-card-validation-free-credits.md), with no gate activation here. |
+| D-080 | 9/10 | Closing password takeover paths protects account trust; D-350 resolved WorkOS setup. Retain safety/recovery proof in [login acceptance](../BUGFREE_GATE.md), not a repeated setup question or hold. |
+| D-081 | 7/10 | Domain refusal preserves the owner's login rule but adds password friction; check neutral refusal and working allowed recovery in [seeker-password acceptance](seeker-passwords.md), without changing policy. |
+| D-083 | 8/10 | Exact durable unique claims prevent duplicate work; retain race/ownership/current-D-202 freshness fixtures in [decision-sync work](PICKER-decision-sync.md), with two-hour leases and no obsolete reviewer/model gate. |
+| D-084 | 9/10 | Off-sale legacy passes protect buyers while started payments recover; prove missed/late-event recovery in the [existing pass packet](GO-LIVE-1b-pass-activation.md). Current D-219 governs; neither passes nor paused packs are reactivated. |
+
+- **Other governing controls (active, amended):** D-202 **9/10** — omitted-ID/freshness fixtures in [decision sync](PICKER-decision-sync.md); D-212 **9/10** — applicable exact-release receipts in the [enterprise pipeline](ENTERPRISE-PIPELINE.md); D-370 **8/10** — meaningful money/auth negative checks and release proof in [BUGFREE_GATE](../BUGFREE_GATE.md), never a review/model dependency; D-373 **9/10** — secret-safe signed-in evidence through the [existing QA runner](OPS-live-qa-runner.md), never password sharing.
+- **Disposition/owner questions:** below-10 scores identify evidence or implementation gaps only, routed to existing packets/proofs and ownership; no owner-policy change, new D-ID, queue row, reorder, price, legal wording, login change or activation. No new owner question is justified; earlier calls remain preserved.
+- **Verification boundary:** appendix whitespace/local-link checks only; no product tests, new live proof or current-task acceptance is claimed by this ledger step.
+- **Cursor:** D-085 after these 20; D-066 and D-082 were already rated and are skipped. D-416 remains the newest covered decision; D-222–D-320 debt and all earlier history, ratings and unresolved proof remain intact.
