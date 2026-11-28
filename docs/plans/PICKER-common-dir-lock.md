@@ -67,6 +67,8 @@ and [bounded scope](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#is
 
 - `scripts/next-task.mjs`: run-lock path resolution, bounded legacy-lock discovery and entry-point cleanup only.
 - `scripts/nextTaskSingleFlight.test.ts`: extend the existing real-CLI Git fixtures.
+- `scripts/nextTaskSingleFlight.testkit.ts`: reusable real-CLI Git fixtures and controlled GitHub-read barrier.
+- `scripts/nextTaskCommonDirLock.test.ts`: companion common-directory regression suite, keeping each test file below 300 lines.
 - `docs/plans/PICKER-common-dir-lock.md`, `docs/plans/PICKER-single-flight.md` and `docs/BUILD_CONTINUITY.md`.
 
 No changes to claim markers, FIFO order, task leases, branch cleanup, local-state scanning, auto-land,
@@ -75,8 +77,10 @@ Do not solve all picker performance issues in this row. Existing source owners i
 
 ## Regression and verification
 
-Write the missing regression before the repair. Reuse the existing fixture's controlled GitHub-read barrier,
-not wall-clock speed assertions, external requests or host process counts:
+Write the missing regression before the repair. Share the existing fixture's controlled GitHub-read barrier
+through `scripts/nextTaskSingleFlight.testkit.ts`, with common-directory cases in
+`scripts/nextTaskCommonDirLock.test.ts` so each test file stays below 300 lines.
+Use no wall-clock speed assertions, external requests or host process counts:
 
 - Start a CLI run in the root checkout and hold it inside its mocked reads; a run in its linked worktree
   must exit 4 with the ordinary live-owner message before a second scan or any marker. Test the reverse
@@ -88,8 +92,9 @@ not wall-clock speed assertions, external requests or host process counts:
 - Normal exit and a thrown failure release this run's common lock; refusal never removes another owner's lock.
 - Existing live/dead PID, missing timestamp, unreadable-file age and light-marker exemptions remain covered.
 
-Run the focused single-flight suite and `scripts/nextTask.test.ts` once on the completed change, plus
-`pnpm check`. Required exact-head CI is the landing gate (D-370); no independent-review/model gate.
+Run `scripts/nextTaskSingleFlight.test.ts`, `scripts/nextTaskCommonDirLock.test.ts` and
+`scripts/nextTask.test.ts` once on the completed change, plus `pnpm check`.
+Required exact-head CI is the landing gate (D-370); no independent-review/model gate.
 No production deployment or live product mutation is needed for this local CLI correction.
 
 ## Risk and acceptance
@@ -106,4 +111,4 @@ Registration and the helper-level reproduction are not implementation acceptance
 
 ## Status
 
-PICKER-common-dir-lock: in progress — GPT-6.1 Sol · 291d — 2026-11-28 — [CEO scope](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#issuecomment-7229223404); linked-worktree regressions and runtime repair remain unverified.
+PICKER-common-dir-lock: in progress — GPT-6.1 Sol · 7b73 — 2026-11-28 — takeover on `agent/queue/picker-common-dir-lock` ([claim f7107f1b6](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/f7107f1b68d32f52174de4736ed6f300958da481)); red-first regression work and runtime repair remain pending and unverified.

@@ -111,6 +111,8 @@
       "owns": [
         "scripts/next-task.mjs",
         "scripts/nextTaskSingleFlight.test.ts",
+        "scripts/nextTaskSingleFlight.testkit.ts",
+        "scripts/nextTaskCommonDirLock.test.ts",
         "docs/plans/PICKER-common-dir-lock.md",
         "docs/plans/PICKER-single-flight.md",
         "docs/BUILD_CONTINUITY.md"
