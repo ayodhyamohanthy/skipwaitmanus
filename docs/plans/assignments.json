@@ -3889,7 +3889,7 @@
       "packet": "docs/plans/D-048-phase-3-split.md",
       "tier": 1,
       "lane": "d048-release-admin-people",
-      "branch": "agent/queue/d048-r-admin-people",
+      "branch": "agent/queue/d048-r-admin-people-acceptance",
       "status": "todo",
       "syncedTo": "D-344",
       "dependsOn": [
@@ -3903,7 +3903,7 @@
         "client/src/pages/goal/admin-people/**",
         "design/goal-ui/captures/admin-people/**"
       ],
-      "note": "Per-surface release row (D-317) replacing this surface's share of the never-registered R1-R8 waves in docs/plans/D-048-phase-3-split.md lines 142-149, so it never waits for a slower sibling. Change: add \"admin-people\" to the RELEASED block of client/src/lib/goalSurfaces.ts and to the exact-list assertion in client/src/lib/goalSurfaces.test.ts; nothing else. Gates before landing, none waived: QA on the preview at current main with the id on (VITE_GOAL_SURFACES=admin-people); captures at 1280 and 390 of every route the id owns; kit-drift content check of the kit page since D-048-p3-admin-people's landing (port any drift first, as R4 did); behaviour tests re-run with the id on; an independent Tier 1 review by a model that neither built the page nor this row (D-151). Admin-only; privacy-request and user actions unchanged. Report the captures to the owner. If two release rows land close together, the second merges main: both ids stay in the list. D-332 (recorded Nov 11 on PR #1164 as D-324, renumbered Nov 13): moved from the end of the list to directly after its build row. Releasing a built page is that row's unfinished acceptance, which the owner's FIFO order puts first; scope, owns, dependencies and every gate above are unchanged. D-344 (2) (Nov 16): fix-in-place. This row also owns its page's files from D-048-p3-admin-people, so an independent-review finding on the page is fixed on this row's own pull request, with no separate register ruling. A finding in a file outside these owns (for example the shared shell) is still routed to that file's row, as D-338 did. The tier, the switch, the gates and the independent review are unchanged.",
+      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): PR #1205 merged as 276c0fea1da3722b919e6859b4d742238a4fdabb on November 16, but canonical acceptance remains unverified. Preserve old PR/refs/reports/history; inherit no PASS. admin-people is already RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/users and /admin/privacy-requests at 1280 and 390 are inspected and linked, exact deployed web/API identity and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve existing behavior/parity and current-head required CI/protected landing. D-370 removes independent review, not acceptance; D-349 waives the conditional seven-day soak, not the 24-hour watch. K retains its existing R dependency. This ancillary MAKEGREEN routing is not an UNBLOCK; D-407 (1)(c)/(d) forbids blocked reports for unfinished dependencies/acceptance. Registration creates no branch or source assignment: only a later legitimate picker claim authorizes successor work. No auth, payout, product, price, schema, live effect or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md.",
       "epic": "D-048-p3"
     },
     {
