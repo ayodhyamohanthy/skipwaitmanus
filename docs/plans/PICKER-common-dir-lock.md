@@ -111,4 +111,4 @@ Registration and the helper-level reproduction are not implementation acceptance
 
 ## Status
 
-PICKER-common-dir-lock: in progress — GPT-6.1 Sol · 7b73 — 2026-11-28 — takeover on `agent/queue/picker-common-dir-lock` ([claim f7107f1b6](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/f7107f1b68d32f52174de4736ed6f300958da481)); red-first regression work and runtime repair remain pending and unverified.
+PICKER-common-dir-lock: in progress — GPT-6.1 Sol · b28c — 2026-11-28 — resumed published branch at `abab9042b`; shared test harness/regressions are in progress and uncommitted; red-first proof and runtime repair remain unverified.
