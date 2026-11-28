@@ -2,17 +2,14 @@
  * GROUP-provider (packet docs/plans/GROUP-plan-split.md §6.2): the typed
  * Chargebee adapter for a Group Plan order's immutable component contract.
  *
- * It takes components (item price id, quantity, recurring or one-time) and
- * never a recipient list, so no candidate identity can reach the provider.
- * Amounts are never sent: Chargebee charges the provisioned item prices, and
- * the only computed figure is the approved fixed discount, sent as a whole
- * minor-unit amount so the page total equals the quote.
+ * It takes components, never a recipient list. Recurring components are refused
+ * until provider terms starting independently on candidate claim (D-413) are
+ * demonstrated. Only a single page of one-time charge items may be opened.
  *
- * Chargebee has one hosted-page endpoint for a subscription checkout and a
- * different one for one-time charges. An order that holds both therefore needs
- * two pages. This module says so explicitly (`requiresSeparatePages`) and never
- * claims the two pages are atomic: the caller must show the components and the
- * payment progress for confirmation (§6.2).
+ * Separate provider endpoints do not establish a two-page requirement. Refusing
+ * unproven recurring/mixed compositions before I/O prevents both repeating the
+ * whole discount and losing an earlier page on a later page's failure. Existing
+ * item prices are not overridden; the approved fixed discount is sent once.
  *
  * No Group SKU is introduced here, no live write happens without an explicit
  * caller, and no commercial default is invented: an unresolved policy refuses
@@ -20,35 +17,41 @@
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { groupPlanCurrencySchema, groupPlanMinorSchema, groupPlanQuantitySchema, groupPlanSiteSchema } from "../shared/groupPlanStates";
 import { chargebeeRequest, type ChargebeeCredentials } from "./chargebeeApi";
 
+const boundedIdentity = (max: number) => z.string().min(1).max(max)
+  .refine(value => value.trim().length > 0, "Identity must not be blank");
+
 /** One provider component: an existing item price and how many of it. */
-export const groupComponentSchema = z.object({
-  itemPriceId: z.string().min(1).max(100),
-  quantity: z.number().int().positive().max(1000),
+export const groupComponentSchema = z.strictObject({
+  itemPriceId: boundedIdentity(100),
+  quantity: groupPlanQuantitySchema.max(1000),
   kind: z.enum(["recurring", "one_time"]),
 });
 export type GroupComponent = z.infer<typeof groupComponentSchema>;
 
-const customerSchema = z.object({
-  id: z.string().min(1).max(100).optional(),
+const customerSchema = z.strictObject({
+  id: boundedIdentity(100).optional(),
   email: z.string().email().max(200).optional(),
-  firstName: z.string().min(1).max(100).optional(),
-  lastName: z.string().min(1).max(100).optional(),
+  firstName: boundedIdentity(100).optional(),
+  lastName: boundedIdentity(100).optional(),
 });
 
 /**
  * The immutable order projection this adapter accepts. `policyVersion` is
  * required so a caller cannot reach the provider with an unversioned quote.
  */
-export const groupCheckoutRequestSchema = z.object({
-  site: z.string().min(1).max(100),
-  policyVersion: z.string().min(1).max(100),
-  currency: z.enum(["INR", "USD"]),
-  components: z.array(groupComponentSchema).min(1).max(50),
+export const groupCheckoutRequestSchema = z.strictObject({
+  site: groupPlanSiteSchema,
+  policyVersion: boundedIdentity(100),
+  currency: groupPlanCurrencySchema,
+  components: z.array(groupComponentSchema).min(1).max(50)
+    .refine(components => new Set(components.map(component => component.itemPriceId)).size === components.length,
+      "Each item price must appear once"),
   /** Whole minor units, already allocated by the approved policy. */
-  discountAmount: z.number().int().min(0),
-  checkoutIntentId: z.string().min(1).max(200),
+  discountAmount: groupPlanMinorSchema,
+  checkoutIntentId: boundedIdentity(200),
   redirectUrl: z.string().url().max(250),
   cancelUrl: z.string().url().max(250),
   billingCountry: z.enum(["IN", "INTL"]),
@@ -67,7 +70,7 @@ export type GroupCheckoutPage = {
 
 export type GroupCheckoutPlan = {
   pages: GroupCheckoutPage[];
-  /** True when the order needs both endpoints; the caller must not claim atomicity. */
+  /** Always false for supported plans; recurring/mixed compositions are refused. */
   requiresSeparatePages: boolean;
   discountAmount: number;
 };
@@ -99,30 +102,27 @@ export function groupIdempotencyKey(checkoutIntentId: string, kind: GroupCheckou
 
 /**
  * Maps an order's components onto hosted pages without any provider call.
- * Refuses a wrong site and an order whose policy version is unresolved, so the
- * caller learns the exact reason before anything is created.
+ * Refuses recurring terms and mixed compositions until D-413-compatible billing
+ * is demonstrated. A supported order always has exactly one one-time page.
  */
 export function planGroupCheckout(input: GroupCheckoutRequest, configuredSite: string): GroupCheckoutPlan {
   const order = groupCheckoutRequestSchema.parse(input);
+  groupPlanSiteSchema.parse(configuredSite);
   if (order.site !== configuredSite) {
     throw new GroupProviderRefusal("wrong_site", `This order belongs to site ${order.site}, not ${configuredSite}; refusing to open a page on the wrong site.`);
   }
-  if (order.policyVersion.trim() === "") {
-    throw new GroupProviderRefusal("policy_unresolved", "The order carries no approved policy version, so no payable page may be created.");
+  if (order.components.some(component => component.kind === "recurring")) {
+    throw new GroupProviderRefusal("unsupported_composition", "Recurring Group checkout is unavailable until independent candidate claim-start terms are demonstrated. No checkout page was opened.");
   }
-  const recurring = order.components.filter(component => component.kind === "recurring");
-  const oneTime = order.components.filter(component => component.kind === "one_time");
-  const pages: GroupCheckoutPage[] = [];
-  if (recurring.length > 0) pages.push({ kind: "recurring", components: recurring, idempotencyKey: groupIdempotencyKey(order.checkoutIntentId, "recurring") });
-  if (oneTime.length > 0) pages.push({ kind: "one_time", components: oneTime, idempotencyKey: groupIdempotencyKey(order.checkoutIntentId, "one_time") });
-  return { pages, requiresSeparatePages: pages.length > 1, discountAmount: order.discountAmount };
+  const pages: GroupCheckoutPage[] = [{ kind: "one_time", components: order.components, idempotencyKey: groupIdempotencyKey(order.checkoutIntentId, "one_time") }];
+  return { pages, requiresSeparatePages: false, discountAmount: order.discountAmount };
 }
 
 const hostedPageSchema = z.object({ hosted_page: z.object({ id: z.string().min(1).max(70), url: z.string().url().max(250) }) });
 
 export type GroupHostedPage = { kind: GroupCheckoutPageKind; hostedPageId: string; checkoutUrl: string };
 
-/** Hosted one-time pages are slower than subscription pages in live traffic (server/chargebee.ts). */
+/** Explicit request deadlines; recurring requests are unreachable from the planner. */
 const RECURRING_TIMEOUT_MS = 20_000;
 const ONE_TIME_TIMEOUT_MS = 25_000;
 
@@ -138,7 +138,7 @@ function setCommon(form: URLSearchParams, order: GroupCheckoutRequest) {
   form.set("pass_thru_content", order.checkoutIntentId);
 }
 
-/** The exact form for one page. Exported so a test can pin every field name. */
+/** Pure serializer, not a support check. Recurring forms cannot reach createGroupCheckoutPages' HTTP path. */
 export function groupPageForm(page: GroupCheckoutPage, order: GroupCheckoutRequest): URLSearchParams {
   const form = new URLSearchParams();
   if (page.kind === "recurring") {
@@ -162,10 +162,10 @@ export function groupPageForm(page: GroupCheckoutPage, order: GroupCheckoutReque
 }
 
 /**
- * Opens every page the plan needs. Each page carries its own idempotency key, so
- * a retry after a lost response replays the same page rather than creating a
- * second one. A failure on a later page leaves the earlier page created: the
- * caller must treat the order as partially opened and show it, never as paid.
+ * Opens the supported single one-time page. Unproven recurring/mixed orders
+ * fail before HTTP, so no earlier page can be lost to a second page's failure.
+ * A stable key permits provider replay within its documented window; durable
+ * intent binding and recovery beyond that window remain the checkout caller's job.
  */
 export async function createGroupCheckoutPages(credentials: ChargebeeCredentials, input: GroupCheckoutRequest): Promise<GroupHostedPage[]> {
   const order = groupCheckoutRequestSchema.parse(input);
