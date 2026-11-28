@@ -5,7 +5,22 @@ import { ORIGIN } from "./live-qa-signed-in.mjs";
 const NAV_TIMEOUT_MS = 30_000;
 const QUIET_TIMEOUT_MS = 10_000;
 const MAX_LINE = 300;
-import { DEMO } from "./liveQaJourneyContracts.mjs";
+import { DEMO, SANDBOX_COMPANY } from "./liveQaJourneyContracts.mjs";
+
+// These are loaded page states in ExploreCompany, MyCompanyInbox, both conversation components and
+// GoalLanded, not their loading/sign-in shells. The seeker composer is present only after acceptance.
+const captureReadySelector = (role, pathname) => {
+  if (role === "seeker" && pathname === `/explore/${SANDBOX_COMPANY.slug}`) return '[data-skipwait-screen="explore-company"] h1';
+  if (role === "seeker" && pathname === "/landed") return 'main[data-skipwait-screen="landed"] section[aria-label="Your next step"]';
+  if (role === "referrer" && pathname === "/queue") return '[aria-labelledby="queue-h"] h2';
+  const conversation = /^\/conversation\/([1-9]\d*)$/.exec(pathname);
+  if (conversation && Number.isSafeInteger(Number(conversation[1]))) {
+    return role === "seeker"
+      ? '[data-skipwait-screen="referral-conversation"]:not([data-testid="goal-referrer-conversation"]) input[aria-label="Message"]'
+      : '[data-testid="goal-referrer-conversation"] h1:text-is("Submit through your company.")';
+  }
+  throw new Error("journey browser: capture target is outside the allowed QA pages");
+};
 
 const safeRoute = input => {
   if (typeof input !== "string" || !input.startsWith("/") || input.startsWith("//") || input.includes("\\") || /[\u0000-\u001f\u007f]/.test(input)) {
@@ -51,7 +66,7 @@ export function createJourneyClientFactory({ browser, redact, outDir = "live-qa"
   if (typeof redact !== "function") throw new TypeError("journey browser requires a redactor");
   const contexts = new Map();
   const contextFor = role => {
-    if (!Object.hasOwn(DEMO, role)) throw new Error("journey browser: unknown demo role");
+    if (typeof role !== "string" || !Object.hasOwn(DEMO, role)) throw new Error("journey browser: unknown demo role");
     if (!contexts.has(role)) contexts.set(role, browser.newContext());
     return contexts.get(role);
   };
@@ -73,7 +88,7 @@ export function createJourneyClientFactory({ browser, redact, outDir = "live-qa"
   };
 
   return role => {
-    if (!Object.hasOwn(DEMO, role)) throw new Error("journey browser: unknown demo role");
+    if (typeof role !== "string" || !Object.hasOwn(DEMO, role)) throw new Error("journey browser: unknown demo role");
     return {
       signIn: password => request(role, "POST", "/api/auth/reviewer/sign-in", { email: DEMO[role], password }),
       me: () => request(role, "GET", "/api/trpc/auth.me"),
@@ -81,9 +96,10 @@ export function createJourneyClientFactory({ browser, redact, outDir = "live-qa"
       post: (target, body, headers) => request(role, "POST", target, body, headers),
       capture: async (target, width) => {
         const route = safeRoute(target);
-        if (!((route.pathname === "/queue") || /^\/conversation\/\d+$/.test(route.pathname)) || route.search) {
+        if (target !== route.pathname || ![1280, 390].includes(width)) {
           throw new Error("journey browser: capture target is outside the allowed QA pages");
         }
+        const readySelector = captureReadySelector(role, route.pathname);
         const fileName = `${route.pathname.slice(1).replaceAll("/", "-")}-${width}.png`;
         const directory = path.join(outDir, role);
         const file = path.join(directory, fileName);
@@ -103,10 +119,16 @@ export function createJourneyClientFactory({ browser, redact, outDir = "live-qa"
         try {
           await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
           const response = await page.goto(`${ORIGIN}${route.pathname}`, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
-          const actual = new URL(page.url());
-          if (actual.origin !== ORIGIN || actual.pathname !== route.pathname) throw new Error("capture left the requested page");
+          const assertPath = () => {
+            if (page.url() !== `${ORIGIN}${route.pathname}`) throw new Error("capture left the requested page");
+          };
+          assertPath();
           current.status = response?.status() ?? null;
-          await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS }).catch(() => {});
+          await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS });
+          await page.locator(readySelector).waitFor({ state: "visible", timeout: NAV_TIMEOUT_MS });
+          assertPath();
+          const errors = page.locator('[role="alert"]:visible, [data-testid="goal-error-state"]:visible, [data-skipwait-error="true"]:visible');
+          if (await errors.count()) throw new Error("capture page rendered a product error");
           current.title = redact(await page.title());
           await mkdir(directory, { recursive: true });
           await page.screenshot({ path: file, fullPage: true });
