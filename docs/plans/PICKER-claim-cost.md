@@ -34,9 +34,34 @@ Raw local transcripts are not publication artifacts.
 Inspected `scripts/next-task.mjs`: every claim-race retry calls the complete
 `state()` loader again. It refreshes refs, reads PR/CI histories, loads branch
 facts and landed evidence, reads release state and reports, then scans local
-state. Exact-head CI fallback and red-run job reads are sequential. Which
-phase dominates on this host is **unverified**; do not assume network, git,
-cache misses or retained worktrees are the cause without phase evidence.
+state. Exact-head CI fallback and red-run job reads are sequential. At initial
+inspection, phase attribution was unverified; the bounded measurement below
+does not establish the sole cause or authorize reusing mutable state.
+
+### November 29 packet-reader checkpoint
+
+The primary session's authenticated preview on unchanged main
+[`d3512c419`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/d3512c419ac9dc70c75f6bcbf433975de5ba84ee)
+returned exit 0, `CONTINUE PICKER-claim-cost`, in 305265.563 ms: 1,895 Git calls
+took 258614 ms. Packet validation made 476 `cat-file` reads taking 38881 ms,
+with 197 unique paths and 279 duplicate successful reads. Cleanup and other
+state costs remain separate; this baseline is not a candidate speedup result.
+
+Test-first proof: the isolated three-row CLI preview still returned `BUILD A`
+but failed the new duplicate-read assertion (3 reads, expected 2). Moving its
+symbolic list ref after the list read also reproduced mixed-register/deleted-
+packet validation errors. The repair pins list, register and packet checks to
+one resolved commit per state load and reuses only successful exact packet
+reads within that load. Null reads retry; every reload gets a fresh reader.
+The existing ref capture, mutable reads, retry bounds and final guards are
+unchanged. No generic Git cache, cleanup or concurrency changes are included.
+
+Local verification: `scripts/nextTaskClaimCost.test.ts` passes 18 tests; together
+with `nextTask.test.ts`, authoritative-ref, compact-board, bootstrap and
+single-flight suites, 254 tests pass across six files. `pnpm check` passes.
+Candidate profiling on equivalent snapshots/layouts, the remaining broader
+regressions and protected required CI are still outstanding. No latency
+improvement or completed task acceptance is claimed.
 
 ## Contract and approach
 
@@ -111,4 +136,4 @@ until then no root cause, speedup or productive pickup is claimed.
 
 ## Status
 
-PICKER-claim-cost: GPT-6.1 Sol · b16f, 2026-11-29 — takeover [24e4cbe77](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/24e4cbe777aa29e7e1078af3e987976995f5811d); integrating main `d3512c419` with both review histories preserved; profiling, repair and before/after acceptance remain unverified.
+PICKER-claim-cost: GPT-6.1 Sol · b16f, 2026-11-29 — packet-reader fix on [base 3038f73f7](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/3038f73f7b2a5d1fcd31bb3254a226eda112f8fd); 254 focused tests and typecheck pass; candidate profiling, broader regressions and required CI remain unverified.
