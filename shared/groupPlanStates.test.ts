@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   GROUP_PLAN_ALLOCATION_STATES, GROUP_PLAN_COMPONENT_STATES, GROUP_PLAN_ERRORS, GROUP_PLAN_ORDER_STATES,
   canTransitionGroupPlanAllocation, canTransitionGroupPlanComponent, canTransitionGroupPlanOrder,
+  transitionGroupPlanAllocation, transitionGroupPlanComponent, transitionGroupPlanOrder,
   groupPlanAllocationStateSchema, groupPlanComponentStateSchema, groupPlanCurrencySchema,
   groupPlanEnvironmentSchema, groupPlanErrorSchema, groupPlanFingerprintSchema, groupPlanIdSchema,
   groupPlanInstantSchema, groupPlanMinorSchema, groupPlanOrderStateSchema, groupPlanQuantitySchema,
@@ -149,6 +150,15 @@ describe("Group Plan monotonic transitions", () => {
     expect(canTransitionGroupPlanAllocation("active", "paid")).toBe(false);
     expect(canTransitionGroupPlanComponent("pending", "paid")).toBe(false);
     for (const to of ["pending", "creating_checkout", "pending_payment"] satisfies GroupPlanComponentState[]) expect(canTransitionGroupPlanComponent("paid", to)).toBe(false);
+  });
+
+  it("returns only allowed transition states and rejects illegal edges", () => {
+    expect(transitionGroupPlanOrder("draft", "quoted")).toBe("quoted");
+    expect(transitionGroupPlanAllocation("paid", "claimed")).toBe("claimed");
+    expect(transitionGroupPlanComponent("pending", "creating_checkout")).toBe("creating_checkout");
+    expect(() => transitionGroupPlanOrder("draft", "paid")).toThrow(/Invalid Group Plan order transition/);
+    expect(() => transitionGroupPlanAllocation("awaiting_payment", "active")).toThrow(/Invalid Group Plan allocation transition/);
+    expect(() => transitionGroupPlanComponent("pending", "paid")).toThrow(/Invalid Group Plan component transition/);
   });
 
   it("parks failures and permits proof-checked review settlement without restarting checkout", () => {

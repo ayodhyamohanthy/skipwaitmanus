@@ -94,3 +94,18 @@ export function canTransitionGroupPlanAllocation(from: GroupPlanAllocationState,
 export function canTransitionGroupPlanComponent(from: GroupPlanComponentState, to: GroupPlanComponentState): boolean {
   return from === to || componentTransitions[from].includes(to);
 }
+
+export function transitionGroupPlanOrder(from: GroupPlanOrderState, to: GroupPlanOrderState): GroupPlanOrderState {
+  if (!canTransitionGroupPlanOrder(from, to)) throw new Error(`Invalid Group Plan order transition: ${from} -> ${to}`);
+  return to;
+}
+
+export function transitionGroupPlanAllocation(from: GroupPlanAllocationState, to: GroupPlanAllocationState): GroupPlanAllocationState {
+  if (!canTransitionGroupPlanAllocation(from, to)) throw new Error(`Invalid Group Plan allocation transition: ${from} -> ${to}`);
+  return to;
+}
+
+export function transitionGroupPlanComponent(from: GroupPlanComponentState, to: GroupPlanComponentState): GroupPlanComponentState {
+  if (!canTransitionGroupPlanComponent(from, to)) throw new Error(`Invalid Group Plan component transition: ${from} -> ${to}`);
+  return to;
+}
