@@ -63,6 +63,27 @@ Candidate profiling on equivalent snapshots/layouts, the remaining broader
 regressions and protected required CI are still outstanding. No latency
 improvement or completed task acceptance is claimed.
 
+### Classification-first cleanup checkpoint
+
+On unchanged main `d3512c419`, the isolated cleanup baseline made 538 Git calls
+in 83.940 s: 389 ancestry checks, 147 deletion attempts, and two enumerations.
+Across 389 local branches in the diagnostic clone, the existing `classifyLocal`
+identified 168 ancestry-dependent candidates; 219 upstream-present branches
+and two protected branches did not need ancestry. This supports skipping 221
+calls on that layout (538 projected to 317), while preserving the expected 147
+deletions, 242 keeps and zero failed deletes. This is a call-count projection,
+not measured candidate latency or evidence about the shared 480-worktree clone.
+
+Test-first on `6da19c030`: output and deletion-refusal logs matched, but the
+fixture made 8 ancestry reads where 3 were needed; a second-invocation mutation
+case made 3 where 1 was needed. The fix asks `classifyLocal` which rows are
+`unmerged-local`, and runs the original ancestry read only for those rows before
+classifying final results. Each invocation still re-enumerates worktrees and
+branches; there is no cache. Focused cleanup, packet-cost, `nextTask.test.ts`
+and `branchHygiene.test.ts` suites pass 250 tests across four files. No change
+to classifier policy or cleanup output is claimed; CLI acceptance and candidate
+profiling remain unverified.
+
 ## Contract and approach
 
 1. Attribute elapsed time and reader-call counts to the existing phases using
@@ -94,6 +115,7 @@ improvement or completed task acceptance is claimed.
 - `scripts/next-task.mjs`
 - `scripts/nextTaskCore.mjs` (only the measured claim/state orchestration support)
 - `scripts/nextTaskClaimCost.test.ts`
+- `scripts/nextTaskCleanupCost.test.ts` (classification-first cleanup reader regressions)
 - This packet.
 
 Read the existing branch-scan, merged-history, exact-head, snapshot-scope,
@@ -136,4 +158,4 @@ until then no root cause, speedup or productive pickup is claimed.
 
 ## Status
 
-PICKER-claim-cost: GPT-6.1 Sol · b16f, 2026-11-29 — packet-reader fix on [base 3038f73f7](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/3038f73f7b2a5d1fcd31bb3254a226eda112f8fd); 254 focused tests and typecheck pass; candidate profiling, broader regressions and required CI remain unverified.
+PICKER-claim-cost: GPT-6.1 Sol · b16f, 2026-11-29 — packet-reader fix [6da19c030](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/6da19c030482dc6073e02b46e8d2d8801b30cf56) plus classification-first cleanup fix; 250 focused tests pass; candidate profiling, full candidate preview and required CI remain unverified.

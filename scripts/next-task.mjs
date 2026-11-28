@@ -211,8 +211,13 @@ export function runLocalCleanup({ tryGit, log = console.log, err = console.error
     if (!forEach) return { deleted: [], kept: [], failed: [] };
     const branches = forEach.split("\n").filter(Boolean).map(line => {
       const [name, sha, track = ""] = line.split("\t");
-      return { name, sha, upstreamGone: track.includes("gone"), inMain: tryGit("merge-base", "--is-ancestor", sha, "refs/remotes/origin/main") !== null, worktree: worktrees.get(name) ?? null };
+      return { name, sha, upstreamGone: track.includes("gone"), inMain: false, worktree: worktrees.get(name) ?? null };
     });
+    // Let the existing policy identify ancestry-dependent rows; protected, checked-out and tracked rows cannot be deleted.
+    const eligibility = classifyLocal({ local: branches });
+    for (const [index, branch] of branches.entries()) {
+      if (eligibility[index].reason === "unmerged-local") branch.inMain = tryGit("merge-base", "--is-ancestor", branch.sha, "refs/remotes/origin/main") !== null;
+    }
     const rows = classifyLocal({ local: branches });
     const doomed = rows.filter(r => r.action === "delete");
     const deleted = [], failed = [];
