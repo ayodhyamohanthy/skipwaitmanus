@@ -352,7 +352,7 @@
       "tier": 1,
       "lane": "mobile-both-prompt",
       "branch": "agent/queue/mobile-both-prompt",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-414",
       "dependsOn": [
         "PRIVACY-own-employer-guard"
@@ -362,9 +362,20 @@
         "client/src/components/requests/bothRolesSheet.test.tsx",
         "client/src/pages/explore/useAskComposer.tsx",
         "shared/bothRolesPrompt.ts",
-        "docs/plans/MOBILE-app-flow.md"
+        "docs/plans/MOBILE-app-flow.md",
+        "server/bothRolesPrompt.ts",
+        "server/bothRolesPrompt.test.ts",
+        "server/_core/index.ts (route registration only)",
+        "client/src/pages/explore/AskDrawer.tsx (sheet slot only)",
+        "client/src/pages/Explore.tsx (sheet slot only)",
+        "client/src/pages/ExploreCompany.tsx (sheet slot only)",
+        "client/src/pages/Ask.tsx (sheet slot only)",
+        "client/src/components/goal/goalBoundary.test.ts (moved-surface entry only)",
+        "docs/plans/GOAL_UI_COVERAGE.md (one row)",
+        "AGENTS.md (living map row only)",
+        "design/goal-ui/captures/mobile-both-prompt/**"
       ],
-      "note": "Switch BOTH_ROLES_PROMPT starts off. Uses the existing D-057 in-portal work-email verification.",
+      "note": "Switch BOTH_ROLES_PROMPT starts off. Uses the existing D-057 in-portal work-email verification. Built behind the switch on Nov 28 (Claude Code · 77ec); four pre-flip questions are in the packet Status line.",
       "epic": "D-212"
     },
     {
@@ -6333,7 +6344,7 @@
       "lane": "d048-retire-admin-money",
       "branch": "agent/queue/d048-k-admin-money-fresh",
       "status": "todo",
-      "syncedTo": "D-414",
+      "syncedTo": "D-415",
       "dependsOn": [
         "D-048-R-admin-money"
       ],
@@ -6349,7 +6360,7 @@
         "client/src/pages/adminCatalogSync.test.tsx",
         "client/src/components/admin/**"
       ],
-      "note": "Retirement remains todo,depends on SAME D-048-R-admin-money row now registered on fresh acceptance successor agent/queue/d048-r-admin-money-acceptance; original1204/df6559ce merge alone is not acceptance. Nov19 UNBLOCK814e D-200 ruling in docs/plans/D-048-retire.md section3b preserves PR1315/a73fb6ba:2goal catalog failures/2legacy controls,4separate expected-red wrapper checks.3source hashes match main; no failed-test rerun. Catalog goal parity and unfinished /admin/money-check presentation belong to release lineage through actual picker assignment,not this deletion/UNBLOCK. Money-check was already assigned by admin packet§10/split; its page+existing test are now explicitly owned here only for post-release retirement,never deleted before its goal body is repaired/released and assertions ported. Preserve all run/status/alert/preview-close/money/API/auth/audit behavior. Do not suppress tests or mark R done from ancestry; no fabricated FIX/Pass/held-lock bypass. After genuine4route acceptance,cut only Kit bodies/switches,retain lazy exports/routes/shared models,prove Ported assertions,unconditional wrappers/parity1280/390,currentCI and canonical release. K branch/evidence/priority/dependency stay; D349 suspends7day soak,not parity/readiness or release24hSentry watch. Scope-only1339 declares DECISIONS for this bounded ruling. No source fix,money/provider operation,prices/sales/flag/refund/login change or product-completion claim. D-388 launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 28, preserving queue order, current claims and every surface release/parity condition. Rebuild on fresh branch agent/queue/d048-k-admin-money-fresh from current main instead of merging stale PR #1315 (on agent/queue/d048-k-admin-money, over 1,100 commits behind main); close #1315 with a comment linking the new pull request. A signed-in Live QA run (OPS-live-qa-runner) capturing this surface at 1280 and 390 on the current release may serve as the signed-in acceptance its release row lacked; link the run.",
+      "note": "Nov 28 UNBLOCK 8417: D-407 (1)(a)/(b) clears reports 9f3bd6e9a/5d07f3d3f requiring another worktree's unpublished edits. Continue through the normal picker from published agent/queue/d048-k-admin-money-fresh in an isolated checkout; preserve its history, active holder and every other writer's files. No WIP handoff or owner answer is needed. D-048-retire.md sections 3b/3d/3e retain the full four-route parity, assertion-porting, wrapper and release contract; D-388's BANDED hold is satisfied by #1664. Release repair #1365 merged, but ancestry alone proves no retirement acceptance. Keep todo, FIFO, tier, lane, ownership and the same D-048-R-admin-money dependency. Cut only Kit bodies/switches after required parity/release evidence; preserve lazy exports, routes, shared models and all money/API/auth/audit behavior. Keep current-head CI, canonical readiness, 1280/390 captures and the applicable release watch. D-349 removes only the seven-day soak. Link the replacement PR before closing historical #1315. No source completion, manual claim, acceptance waiver, provider operation or product/price/legal/login/sales change is authorized by the ruling.",
       "epic": "D-048-p3"
     },
     {
@@ -6962,8 +6973,8 @@
       "tier": 1,
       "lane": "d048-release-employer-talent",
       "branch": "agent/queue/d048-r-employer-talent",
-      "status": "todo",
-      "syncedTo": "D-346",
+      "status": "owner",
+      "syncedTo": "D-416",
       "dependsOn": [
         "D-048-p3-employer-talent"
       ],
@@ -6976,7 +6987,7 @@
         "client/src/pages/goal/employer-talent/**",
         "design/goal-ui/captures/employer-talent/**"
       ],
-      "note": "Per-surface release row (D-317), directly after its build under D-332/FIFO. Add employer-talent to RELEASED and its exact-list pin. D-342 bounds the two added client paths to PR #1210 review 6912897217 F1-F3: invalidate opened and late profiles on list refresh/current access loss; allow only the latest list request to commit data/error/loading across initial load and searches; reconcile a confirmed unlock with a concurrently displayed row without restoring a filtered-out row. Write deterministic red-first tests, including stale failures, pending searches and initial-load ordering. Amendment must land before runtime repair. Preserve the original build/release contributions, findings and official fix/review markers; no manual claim or Fixed verdict here. Existing unmerged instinct/qualify-employer-talent-nov9 candidate remains uncertified, with actual provenance retained if reused. Endpoint shapes, prices, billing/debits, consent/access, auth, providers, schema and sales switches unchanged. Gates before landing: current-main composition; kit-drift check; flag-on behavior/failure/race tests; captures at 1280 and 390; fresh independent Tier 1 review by a model that built/fixed neither page nor release; exact required CI and protected merge. Report captures to owner; no real-money QA. Later release landers merge main and keep every released id. D-342 changes only bounded repair owns, syncedTo and this note; branch, status, tier, dependencies and queue position stay unchanged. D-344 (2) (Nov 16): fix-in-place. This row also owns its page's files from D-048-p3-employer-talent, so an independent-review finding on the page is fixed on this row's own pull request, with no separate register ruling. A finding in a file outside these owns (for example the shared shell) is still routed to that file's row, as D-338 did. The tier, the switch, the gates and the independent review are unchanged. D-346 (2) (Nov 16): the employer surfaces follow the launch set (owner: \"employers model can pushed a bit later\"). Work already in progress, such as PR #1210, continues; new employer builds come after the launch set.",
+      "note": "Per-surface release row (D-317), directly after its build under D-332/FIFO. Add employer-talent to RELEASED and its exact-list pin. D-342 bounds the two added client paths to PR #1210 review 6912897217 F1-F3: invalidate opened and late profiles on list refresh/current access loss; allow only the latest list request to commit data/error/loading across initial load and searches; reconcile a confirmed unlock with a concurrently displayed row without restoring a filtered-out row. Write deterministic red-first tests, including stale failures, pending searches and initial-load ordering. Amendment must land before runtime repair. Preserve the original build/release contributions, findings and official fix/review markers; no manual claim or Fixed verdict here. Existing unmerged instinct/qualify-employer-talent-nov9 candidate remains uncertified, with actual provenance retained if reused. Endpoint shapes, prices, billing/debits, consent/access, auth, providers, schema and sales switches unchanged. Gates before landing: current-main composition; kit-drift check; flag-on behavior/failure/race tests; captures at 1280 and 390; fresh independent Tier 1 review by a model that built/fixed neither page nor release; exact required CI and protected merge. Report captures to owner; no real-money QA. Later release landers merge main and keep every released id. D-342 changes only bounded repair owns, syncedTo and this note; branch, status, tier, dependencies and queue position stay unchanged. D-344 (2) (Nov 16): fix-in-place. This row also owns its page's files from D-048-p3-employer-talent, so an independent-review finding on the page is fixed on this row's own pull request, with no separate register ruling. A finding in a file outside these owns (for example the shared shell) is still routed to that file's row, as D-338 did. The tier, the switch, the gates and the independent review are unchanged. D-346 (2) (Nov 16): the employer surfaces follow the launch set (owner: \"employers model can pushed a bit later\"). Work already in progress, such as PR #1210, continues; new employer builds come after the launch set. D-416 (Nov 28): parked at owner until the repository secret REVIEWER_EMPLOYER_PASSWORD exists; then extend the reviewer reset and Live QA runner to the employer role and take the signed-in 1280/390 captures plus the 24 h Sentry check.",
       "epic": "D-048-p3"
     },
     {
@@ -7008,8 +7019,8 @@
       "tier": 1,
       "lane": "d048-release-employer-billing",
       "branch": "agent/queue/d048-r-employer-billing",
-      "status": "todo",
-      "syncedTo": "D-346",
+      "status": "owner",
+      "syncedTo": "D-416",
       "dependsOn": [
         "D-048-p3-employer-billing"
       ],
@@ -7020,7 +7031,7 @@
         "client/src/pages/goal/employer-billing/**",
         "design/goal-ui/captures/employer-billing/**"
       ],
-      "note": "Per-surface release row (D-317) replacing this surface's share of the never-registered R1-R8 waves in docs/plans/D-048-phase-3-split.md lines 142-149, so it never waits for a slower sibling. Change: add \"employer-billing\" to the RELEASED block of client/src/lib/goalSurfaces.ts and to the exact-list assertion in client/src/lib/goalSurfaces.test.ts; nothing else. Gates before landing, none waived: QA on the preview at current main with the id on (VITE_GOAL_SURFACES=employer-billing); captures at 1280 and 390 of every route the id owns; kit-drift content check of the kit page since D-048-p3-employer-billing's landing (port any drift first, as R4 did); behaviour tests re-run with the id on; an independent Tier 1 review by a model that neither built the page nor this row (D-151). Money: employer purchases only labelled ads and tooling (D-040); no new charge or price. Report the captures to the owner. If two release rows land close together, the second merges main: both ids stay in the list. D-332 (recorded Nov 11 on PR #1164 as D-324, renumbered Nov 13): moved from the end of the list to directly after its build row. Releasing a built page is that row's unfinished acceptance, which the owner's FIFO order puts first; scope, owns, dependencies and every gate above are unchanged. D-344 (2) (Nov 16): fix-in-place. This row also owns its page's files from D-048-p3-employer-billing, so an independent-review finding on the page is fixed on this row's own pull request, with no separate register ruling. A finding in a file outside these owns (for example the shared shell) is still routed to that file's row, as D-338 did. The tier, the switch, the gates and the independent review are unchanged. D-346 (2) (Nov 16): the employer surfaces follow the launch set (owner: \"employers model can pushed a bit later\"). Work already in progress, such as PR #1210, continues; new employer builds come after the launch set.",
+      "note": "Per-surface release row (D-317) replacing this surface's share of the never-registered R1-R8 waves in docs/plans/D-048-phase-3-split.md lines 142-149, so it never waits for a slower sibling. Change: add \"employer-billing\" to the RELEASED block of client/src/lib/goalSurfaces.ts and to the exact-list assertion in client/src/lib/goalSurfaces.test.ts; nothing else. Gates before landing, none waived: QA on the preview at current main with the id on (VITE_GOAL_SURFACES=employer-billing); captures at 1280 and 390 of every route the id owns; kit-drift content check of the kit page since D-048-p3-employer-billing's landing (port any drift first, as R4 did); behaviour tests re-run with the id on; an independent Tier 1 review by a model that neither built the page nor this row (D-151). Money: employer purchases only labelled ads and tooling (D-040); no new charge or price. Report the captures to the owner. If two release rows land close together, the second merges main: both ids stay in the list. D-332 (recorded Nov 11 on PR #1164 as D-324, renumbered Nov 13): moved from the end of the list to directly after its build row. Releasing a built page is that row's unfinished acceptance, which the owner's FIFO order puts first; scope, owns, dependencies and every gate above are unchanged. D-344 (2) (Nov 16): fix-in-place. This row also owns its page's files from D-048-p3-employer-billing, so an independent-review finding on the page is fixed on this row's own pull request, with no separate register ruling. A finding in a file outside these owns (for example the shared shell) is still routed to that file's row, as D-338 did. The tier, the switch, the gates and the independent review are unchanged. D-346 (2) (Nov 16): the employer surfaces follow the launch set (owner: \"employers model can pushed a bit later\"). Work already in progress, such as PR #1210, continues; new employer builds come after the launch set. D-416 (Nov 28): parked at owner until the repository secret REVIEWER_EMPLOYER_PASSWORD exists; then extend the reviewer reset and Live QA runner to the employer role and take the signed-in 1280/390 captures plus the 24 h Sentry check.",
       "epic": "D-048-p3"
     },
     {
@@ -8295,7 +8306,7 @@
       "tier": 1,
       "lane": "request-inbox-ui",
       "branch": "agent/queue/d089-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-414",
       "dependsOn": [
         "D-089.server",
@@ -8304,7 +8315,7 @@
         "D-048-fix-referrer-home-ux",
         "D-048-fix-referrer-home-private-copy"
       ],
-      "note": "D-327 packet §5.2 (Tier 1: renders the server payloads behind the switch; S-M). Builds the goal-native panel GoalReferralLinkPanel.tsx with referralLinkApi.ts through referrerData's shared fetch helpers (so the D-057 403 handling applies), mounts it once in GoalReferrerHome.tsx under the switch, adds the askedYouDirectly field to referrerData.ts, the 'Sent to you directly' dot-and-text marker on MyCompanyInbox.tsx queue rows, the §4.9 landing line in the D-048-p3-links goal landings and the switch-only FastTrackLink/VanityFastTrackLink pages, one GOAL_UI_COVERAGE.md component line, captures at 1280 and 390 (panel generated, named, editing, taken-name error, paused, step-up; landing with and without a name; queue row with the marker) into design/goal-ui/captures/request-inbox/, and the red-first tests U1-U7 of §5.2. Goal pages stay kit-import-free (D-241 boundary); Tier 1 is declared because MyCompanyInbox.tsx computes Tier 1 (declared-above-computed is not used to relax the review); not buildable until the D-089 (3) pre-build design/placement gate is met (packet §4.10) — release captures are not a waiver. Waits for D-048-fix-referrer-home-ux: both rows own GoalReferrerHome.tsx (this row switch-only), so the capacity-bar repair lands first (validateAssignments overlap rule). D-407 (3) explicitly preserves the owner approval hold for panel, landing and direct-marker placement (D-327 (6)). Release condition: record actual approved comp/placement evidence, or a grounded design dependency naming all three surfaces, then return this row to todo and claim through the normal picker. D-370 removes independent-review/model gates only; D-399/D-407 (4) allow merge/check refresh of an eligible existing draft while this hold stands, no UI build, enablement or landing. Re-read through D-410 on Nov 26 against main 6e64d7fe8 (official UNBLOCK GPT-6.1 Sol · fbc0, 510757f74); D-410 affects D-178.release only, so the D-407 (3) owner hold and unverified approval remain. D-414 (2) (owner, Nov 27): placement approved as packet §4.8, §4.9 and §5.2 specify; the D-407 (3) hold is cleared.",
+      "note": "D-327 packet §5.2 (Tier 1: renders the server payloads behind the switch; S-M). Builds the goal-native panel GoalReferralLinkPanel.tsx with referralLinkApi.ts through referrerData's shared fetch helpers (so the D-057 403 handling applies), mounts it once in GoalReferrerHome.tsx under the switch, adds the askedYouDirectly field to referrerData.ts, the 'Sent to you directly' dot-and-text marker on MyCompanyInbox.tsx queue rows, the §4.9 landing line in the D-048-p3-links goal landings and the switch-only FastTrackLink/VanityFastTrackLink pages, one GOAL_UI_COVERAGE.md component line, captures at 1280 and 390 (panel generated, named, editing, taken-name error, paused, step-up; landing with and without a name; queue row with the marker) into design/goal-ui/captures/request-inbox/, and the red-first tests U1-U7 of §5.2. Goal pages stay kit-import-free (D-241 boundary); Tier 1 is declared because MyCompanyInbox.tsx computes Tier 1 (declared-above-computed is not used to relax the review); not buildable until the D-089 (3) pre-build design/placement gate is met (packet §4.10) — release captures are not a waiver. Waits for D-048-fix-referrer-home-ux: both rows own GoalReferrerHome.tsx (this row switch-only), so the capacity-bar repair lands first (validateAssignments overlap rule). D-407 (3) explicitly preserves the owner approval hold for panel, landing and direct-marker placement (D-327 (6)). Release condition: record actual approved comp/placement evidence, or a grounded design dependency naming all three surfaces, then return this row to todo and claim through the normal picker. D-370 removes independent-review/model gates only; D-399/D-407 (4) allow merge/check refresh of an eligible existing draft while this hold stands, no UI build, enablement or landing. Re-read through D-410 on Nov 26 against main 6e64d7fe8 (official UNBLOCK GPT-6.1 Sol · fbc0, 510757f74); D-410 affects D-178.release only, so the D-407 (3) owner hold and unverified approval remain. D-414 (2) (owner, Nov 27): placement approved as packet §4.8, §4.9 and §5.2 specify; the D-407 (3) hold is cleared. Built behind REQUEST_INBOX_LINK_ENABLED (off) on Nov 28 by Claude Code · 77ec; the switch flips in the release row after live QA.",
       "epic": "D-089-request-inbox",
       "owns": [
         "client/src/components/referrer-home/GoalReferralLinkPanel.tsx",
@@ -8318,7 +8329,10 @@
         "client/src/pages/VanityFastTrackLink.tsx (switch only)",
         "client/src/pages/requestInboxLanding.test.tsx",
         "docs/plans/GOAL_UI_COVERAGE.md",
-        "design/goal-ui/captures/request-inbox/**"
+        "design/goal-ui/captures/request-inbox/**",
+        "client/src/components/goal/goalBoundary.test.ts (moved-surface entry only)",
+        "client/src/test/goalPagesBoundary.test.ts (audited entries only)",
+        "docs/plans/D-089-request-inbox.md (status line only)"
       ]
     },
     {
