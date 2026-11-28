@@ -154,6 +154,45 @@ describe("D-414 mobile sign-in", () => {
     expect(replace).toHaveBeenCalledWith(expect.anything(), "", "/sign-in");
   });
 
+  it.each([
+    { name: "bare marker", hash: "#email-link" },
+    { name: "missing plane", hash: "#email-link&e=person%40employer.example&c=123456" },
+    { name: "unknown plane", hash: "#email-link&e=person%40employer.example&c=123456&p=other" },
+  ].flatMap(link => [
+    { ...link, intent: "referrer", search: "?intent=referrer", referrer: true },
+    { ...link, intent: "seeker", search: "?intent=seeker", referrer: false },
+    { ...link, intent: "default seeker", search: "", referrer: false },
+  ]))("preserves $intent intent when restarting an invalid $name link", async ({ hash, search, referrer }) => {
+    open(search, 390, hash);
+    requests();
+    render(<GoalSignInPage mobileSignInEnabled emailLinkEnabled />);
+    expect(screen.getByRole("alert").textContent).toContain("This sign-in link is invalid.");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Send a new link" }));
+    expect(screen.queryByTestId("email-link-confirm")).toBeNull();
+    expect(screen.queryByRole("group", { name: "I am here to" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: referrer ? "Sign in with your work email." : "Sign in to get referred." })).toBeTruthy();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    if (referrer) {
+      expect(screen.getByTestId("referrer-work-email-otp")).toBeTruthy();
+      expect(screen.queryByLabelText("Email address")).toBeNull();
+      expect(screen.queryByRole("button", { name: /Continue with|password|More ways|passkey|saved device/i })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Email me a sign-in link" })).toBeNull();
+    } else {
+      expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
+      expect(screen.queryByLabelText("Work email")).toBeNull();
+    }
+    const email = referrer ? "person@employer.example" : "candidate@example.com";
+    fireEvent.change(screen.getByLabelText(referrer ? "Work email" : "Email address"), { target: { value: email } });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: referrer ? "Send my code" : "Email me a sign-in link" }));
+    await screen.findByLabelText("Six-digit code");
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(referrer ? "/api/auth/otp/send" : "/api/auth/workos/email-code/send", expect.objectContaining({ body: JSON.stringify({ email }) }));
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it.each([{ enabled: false, width: 390 }, { enabled: true, width: 1280 }])("preserves the incumbent surface with enabled=$enabled at $width", ({ enabled, width }) => {
     open("?intent=seeker", width);
     render(<GoalSignInPage mobileSignInEnabled={enabled} />);
