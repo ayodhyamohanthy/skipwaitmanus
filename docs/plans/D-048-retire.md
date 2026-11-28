@@ -315,7 +315,7 @@ Release rows are not slowed by it: adding an id to `RELEASED` passes rule 1 unch
 
 ## Status
 
-- D-048-K-admin-people: make green — GPT-6.1 Sol · 05cd — 2026-11-29 — PR #1650, integrated `510547f2a`; focused 61/61, typecheck/audits/build pass; local full gate not green (15 failed / 9,914 passed / 19 skipped); current-head CI and canonical/Sentry acceptance unverified.
+- D-048-K-admin-people: make green — GPT-6.1 Sol · 05cd — 2026-11-29 — PR #1650, integrated `d3512c419`; post-integration focused 5 files / 61 tests, typecheck/token audit/migration lint/deploy-trigger guard/build pass; prior local full gate not green (15 failed / 9,914 passed / 19 skipped), not rerun in this phase; current-head CI and canonical/Sentry acceptance unverified.
 
 **Historical admin-people checkpoints (earlier launch-hold statements are superseded by §3d):**
 
