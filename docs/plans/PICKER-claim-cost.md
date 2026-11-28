@@ -111,4 +111,4 @@ until then no root cause, speedup or productive pickup is claimed.
 
 ## Status
 
-PICKER-claim-cost: GPT-6.1 Sol · 2269, 2026-11-28 — took over two empty prior markers; integrated main 510547f2a at branch [a424801b7](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/a424801b793ccf5ff96878e578ac229cf3367b27); phase attribution, repair and before/after proof remain unverified.
+PICKER-claim-cost: GPT-6.1 Sol · 1e00, 2026-11-28 — takeover [c755bcf1d](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/c755bcf1d38d6d4db77a9d2c343f3dd64b1bb494); profiling, repair and before/after acceptance remain unverified.
