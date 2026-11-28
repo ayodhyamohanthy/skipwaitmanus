@@ -81,7 +81,11 @@ function emailedLink(enabled: boolean): EmailedLinkState {
 export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_ENABLED, mobileSignInEnabled = MOBILE_SIGNIN_V2 }: { emailLinkEnabled?: boolean; mobileSignInEnabled?: boolean } = {}) {
   const [link, setLink] = useState<EmailedLinkState>(() => emailedLink(emailLinkEnabled));
   const linkPlane = link.status === "valid" ? link.link.plane : link.status === "invalid" ? link.plane : null;
-  const [intent, setIntent] = useState<Intent>(() => (linkPlane === "r" || searchParam("intent") === "referrer" ? "referrer" : "seeker"));
+  const requestedIntent = searchParam("intent");
+  const [intent, setIntent] = useState<Intent>(() => {
+    if (link.status !== "valid" && (requestedIntent === "seeker" || requestedIntent === "referrer")) return requestedIntent;
+    return linkPlane === "r" ? "referrer" : "seeker";
+  });
   const phone = useSyncExternalStore(subscribePhone, isPhone, notPhone);
   const compact = mobileSignInEnabled && phone;
   const [roleChosen, setRoleChosen] = useState(() => link.status !== "absent" || searchParam("intent") === "seeker" || searchParam("intent") === "referrer");
@@ -131,7 +135,7 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
               {workEmailRefused ? <p role="status" className="mb-2 text-g-meta text-g-crimson">{PASSWORD_AUTH_COPY.use_work_email_code}</p> : null}
               {passwordElsewhere ? <p role="status" className="mb-2 text-g-meta text-g-crimson">{USE_PASSWORD_SIGN_IN_COPY}</p> : null}
               {link.status !== "absent"
-                ? <GoalEmailLinkConfirm link={link.status === "valid" ? link.link : null} returnTo={linkPlane === "r" ? referrerReturnTo : seekerReturnTo} onRestart={() => { setLink({ status: "absent" }); setIntent(linkPlane === "r" ? "referrer" : "seeker"); setRoleChosen(true); }} />
+                ? <GoalEmailLinkConfirm link={link.status === "valid" ? link.link : null} returnTo={linkPlane === "r" ? referrerReturnTo : seekerReturnTo} onRestart={() => { setLink({ status: "absent" }); setIntent(intent); setRoleChosen(true); }} />
                 : intent === "referrer"
                   ? <div data-testid="referrer-work-email-otp"><GoalReferrerCodeForm compact onSignedIn={() => window.location.assign(referrerReturnTo)} /></div>
                   : <GoalSeekerForm compact returnTo={seekerReturnTo} emailLinkEnabled={emailLinkEnabled} />}
