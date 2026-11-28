@@ -207,6 +207,26 @@ park at `owner` until the owner adds the repository secret `REVIEWER_EMPLOYER_PA
 extends the reset and the runner to the employer role, and the release rows resume. The K rows keep waiting
 on them (D-134). The independent-review report on PR #1210 is void under D-370.
 
+## 3g. In-place stale BANDED block cleared; acceptance stays open (November 29, D-417)
+
+D-417 applies D-200/D-032/D-378 only to GPT-6.1 Sol · 3584's obsolete D-370 park:
+§3d already satisfied D-388 when [BANDED-release #1664](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1664)
+merged `b54c03eb` on November 27. Source cleanup #1353 merged `d26b995ef`;
+[QA-only producer #1627](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1627)
+merged `2c86b828` on November 28, with [required CI 46191905688](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46191905688)
+passing typecheck, all three unit shards and aggregate, E2E, and production build.
+[Signed-in Live QA 46196377458](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46196377458)
+reports 10 seeker/referrer captures, all HTTP 200. The primary inspected all six
+relevant seeker images (`/explore/wipro`, actual seeker `/conversation/:id`,
+`/landed` at 1280/390) and verified the summary's canonical web/API `d3512c419`
+against fresh web-meta/API-readiness readbacks. Cleanup reports 0 known outstanding
+and 0 uncertain creates. The 24-hour Sentry all-recent-event and route queries
+remain **UNVERIFIED**; fresh acceptance-branch exact-head required CI is not
+evidenced here.
+Clear only the old report; retain `todo` on `agent/queue/d048-k-inplace-acceptance-5706`
+and every existing scope, owns, dependency, acceptance and decision-sync field.
+No runtime, current-release acceptance contract, assignment or completion change.
+
 ## 4. Rows
 
 ### D-048-K-policy: landing acceptance (November 20)
@@ -316,6 +336,7 @@ Release rows are not slowed by it: adding an id to `RELEASED` passes rule 1 unch
 ## Status
 
 - D-048-K-inplace: QA evidence/routing — GPT-6.1 Sol · 5706 — 2026-11-29 — source `69cf8265b`, integrated `8c9622e4c` with main `d3512c419`; [qualified release receipt](../evidence/D-048-K-inplace/release.json) for [producer #1627](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1627): completed local check, 327 focused tests, two original production builds and 48 synthetic captures/24 pairs (20 byte-identical; four desktop pairs each differ at 12 pixels, max delta 1/255; not final-head/full-suite/live proof). Current signed-in company-detail, actual seeker conversation and `/landed` 1280/390 and 24 h Sentry all-recent-events/route queries remain unverified. New dated readback (2026-11-29), reported by the primary's live `gh pr view`: exact published QA-support head `8c9622e4ca261ad463482462d3e5a1319a92dfcc` passed [CI 46185797897](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46185797897) (compiler, all test shards/aggregate, E2E and production build); current main `d3512c419` passed [CI 46184714474](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46184714474). This new CI observation does not relabel historical receipts; a new evidence-only commit needs its own required CI. Historical full-local RED/38 artifacts unchanged; `todo` successor `agent/queue/d048-k-inplace-acceptance-5706` still requires a normal picker claim after #1627 lands, then manual main journeys because the workflow checks out main; producer is not retirement done.
+- D-048-K-inplace: unblock ruling — GPT-6.1 Sol · d5aa — 2026-11-29 — [D-417](#3g-in-place-stale-banded-block-cleared-acceptance-stays-open-november-29-d-417); [Live QA 46196377458](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46196377458): visually inspected company detail, actual seeker conversation and `/landed` captures at 1280/390 on canonical web/API `d3512c419`; checked cleanup. 24 h Sentry and current acceptance-branch CI **UNVERIFIED**; row remains `todo`.
 - D-048-K-home: make green — GPT-6.1 Sol · 8417 — 2026-11-28 — [PR #1653](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1653), takeover `627477eff`; merged main `413df25a7`, preserving both status histories and all source/test changes; exact-head CI, drift/parity and canonical/Sentry acceptance remain unverified; root-routing continuation is tracked by #1721, not the already-satisfied BANDED hold.
 - D-048-K-home: in-progress refresh — `agent/queue/d048-k-home-fresh` — GPT-6.1 Sol · 5f14 — 2026-11-26 — takeover `381a8ea2d`, integrated `origin/main` `23c1cbe34` via merge `0fe38b154d75a275ba4db6594dc332fa25dcd5cb`. Current draft [PR #1653](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1653), exact-head CI [45820653802](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/45820653802): typecheck, all three unit shards, aggregate unit/component/route tests, E2E and production build passed. Focused Home checks passed 6 files / 53 tests. Local `pnpm check`, token audit, migration lint, deploy-trigger audit and `pnpm build` passed; build retained the existing missing Vite substitutions, Rollup annotation/import-attribute and large-chunk warnings. Scope check passed with four D-359 full-edit notices. Read receipt: BRIEF, PRD, AGENTS, BUILD_CONTINUITY, COLLABORATION, decisions through D-410 and this retirement packet; D-408–D-410 do not change this row. Registry status remains `owner`, draft remains draft, auto-merge OFF and D-370/D-388 hold until `BANDED-release` lands. No local full-suite, new captures, complete Kit-drift audit, canonical/Sentry release acceptance, ready, landing, done or block-clearance claim.
 
