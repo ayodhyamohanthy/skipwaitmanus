@@ -7784,12 +7784,12 @@
       "lane": "supply-inbox",
       "branch": "agent/queue/d089-request-inbox",
       "status": "todo",
-      "syncedTo": "D-354",
+      "syncedTo": "D-416",
       "dependsOn": [
         "D-089.server",
         "D-089.ui"
       ],
-      "note": "D-327 packet §5.3 (release row, D-223 (3)): flips REQUEST_INBOX_LINK_ENABLED after D-089.server and D-089.ui land; no-money QA on a preview (name set, copy, pause/resume, signed-out seeker sends through the vanity link, marker shows); 1280/390 captures go to the owner before the flip (D-089 (3), BACKLOG item 10; packet §4.10) together with the independent Tier 1 review (public payload, real-name check, D-019(e)); syncs AGENTS.md, PRD, BACKLOG item 10 and the §3b row D-089. Registered by D-327 (drafted Nov 2 as D-280, renumbered Nov 7 as D-289 and Nov 12 as D-327): the Oct 31 \"new rows paused\" clause was the coordinator's recommendation, not an owner restriction (D-274 correction), so the two build rows are rows on main and this row waits on them directly; the temporary D-090-BYOR and D-086-demand-list edges are dropped per packet §11 and the PICKER-owns-scope overlap clears through the build rows (scripts/nextTaskCore.mjs:350-356). D-099-bonus-pages keeps waiting for this row.",
+      "note": "D-327 packet §5.3 (release row, D-223 (3)): flips REQUEST_INBOX_LINK_ENABLED after D-089.server and D-089.ui land; no-money QA on a preview (name set, copy, pause/resume, signed-out seeker sends through the vanity link, marker shows); 1280/390 captures go to the owner before the flip (D-089 (3), BACKLOG item 10; packet §4.10), plus the §13 implementation/acceptance self-check (public payload, real-name check, D-019(e)) and green required CI on the exact head (D-370); syncs AGENTS.md, PRD, BACKLOG item 10 and the §3b row D-089. Registered by D-327 (drafted Nov 2 as D-280, renumbered Nov 7 as D-289 and Nov 12 as D-327): the Oct 31 \"new rows paused\" clause was the coordinator's recommendation, not an owner restriction (D-274 correction), so the two build rows are rows on main and this row waits on them directly; the temporary D-090-BYOR and D-086-demand-list edges are dropped per packet §11 and the PICKER-owns-scope overlap clears through the build rows (scripts/nextTaskCore.mjs:350-356). D-099-bonus-pages keeps waiting for this row.",
       "owns": [
         "shared/requestInboxLink.ts (switch only)",
         "AGENTS.md",
