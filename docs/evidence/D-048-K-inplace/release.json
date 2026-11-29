@@ -2,8 +2,9 @@
   "schemaVersion": 1,
   "task": "D-048-K-inplace",
   "recordedDate": "2026-11-29",
-  "status": "evidence-only; live artifacts and retrospective Sentry results recorded, including older affected-route errors; final required CI and protected merge pending",
+  "status": "evidence-only pre-merge snapshot; live acceptance recorded with qualified Sentry results; task closure takes effect only on protected green merge",
   "retirementComplete": false,
+  "qualification": "The top-level retirementComplete=false, historical sections and outstandingAcceptance are preserved pre-merge recording snapshots for the existing manual verifier, not an assertion that the task remains incomplete forever. currentClosure records the conditional closure; the authoritative GitHub PR outcome determines whether its protected-merge requirement has since been met. No CI or merge result is claimed by this snapshot.",
   "source": {
     "alreadyLandedCleanup": "d26b995ef4e0654e8540a61dafad38b0cdd71f52",
     "cleanupPR": "https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1353",
@@ -260,6 +261,54 @@
       "/remainingWorkRouting"
     ],
     "qualification": "Preserved prior-session snapshots, not current release identities or new executions. The current acceptance evidence below supersedes their outstanding capture/query work without rewriting those historical facts. The original 5706 packet status, source receipts and historicalFullLocalRED remain unchanged."
+  },
+  "currentClosure": {
+    "recordedDate": "2026-11-29",
+    "recordedBy": "GPT-6.1 Sol · 02e7",
+    "evidenceCheckpoint": "c431969d48ed32c711af638caff915a38fac0c30",
+    "sourceDeletionAccepted": true,
+    "liveEvidenceRecorded": true,
+    "status": "live acceptance recorded; protected closure pending as of recording",
+    "protectedMergeRequirement": [
+      "Every required CI check is green for this PR's final exact head and applicable merge result.",
+      "Current main's required CI is green.",
+      "This acceptance PR lands through the protected merge path without bypass."
+    ],
+    "protectedMergeClaimed": false,
+    "authoritativeMergeResult": "https://github.com/ayodhyamohanthy/skipwaitmanus/pulls?q=is%3Apr+head%3Aagent%2Fqueue%2Fd048-k-inplace-acceptance-5706",
+    "closureSemantics": "The D-048-K-inplace registry done declaration closes this task only once this same acceptance PR satisfies the protected-merge requirement and merges. Before then it is conditional, not an actual completion claim. After merge, consult that PR's outcome and checks rather than treating this pre-merge snapshot as a perpetual pending state; no follow-up status-only PR is required.",
+    "evidenceRefs": [
+      "/currentAcceptanceEvidence/landedPrerequisites",
+      "/currentAcceptanceEvidence/runArtifacts",
+      "/currentAcceptanceEvidence/primaryNativeReview",
+      "/currentAcceptanceEvidence/localValidation",
+      "/currentAcceptanceEvidence/sentry"
+    ],
+    "latestCanonicalReadback": {
+      "checkedAt": "2026-11-29T02:38:52.298Z",
+      "origin": "https://skipwait.me",
+      "expectedDeployedSha": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee",
+      "responses": [
+        {
+          "path": "/api/health/ready",
+          "status": 200,
+          "health": {
+            "ok": true,
+            "state": "ready",
+            "service": "skipwait-api",
+            "commitSha": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee"
+          }
+        },
+        {
+          "path": "/explore",
+          "status": 200,
+          "gitCommit": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee"
+        }
+      ]
+    },
+    "canonicalReadbackSource": "Primary's actual canonical-final.json readback, not a new HTTP request by this documentation worker.",
+    "sentryQualification": "The fixed retrospective 24-hour window records 19 events, including two older-web /queue dynamic-import errors in an unresolved issue. Current-web release count is zero; the current API has one script-src/eval CSP report naming /plans. CSP remains enforced and daily directive/host deduplication limits page attribution. Neither a fixed root cause, harmlessness nor zero global errors is claimed; the entire window was not on the current SHA.",
+    "scopeQualification": "Source cleanup #1353 already landed; #1627 supplied QA support only. Active RequestStates/GoalLanded and CompanyResponseSignal/CompanyClaim remain. This closes only the in-place task after protected merge, without repeating deletion or claiming the whole Kit layer removed."
   },
   "currentAcceptanceEvidence": {
     "recordedBy": "GPT-6.1 Sol · 02e7",
