@@ -185,63 +185,12 @@ export async function createGroupCheckoutPages(credentials: ChargebeeCredentials
   return opened;
 }
 
-/**
- * The provider event this adapter accepts. Chargebee sends `id` (max 40),
- * `occurred_at` in UTC seconds and a `content` object; `resource_version`
- * orders out-of-order deliveries. Raw bodies are never stored (§4.3).
- */
-export const groupProviderEventSchema = z.object({
-  id: z.string().min(1).max(40),
-  event_type: z.string().min(1).max(100),
-  occurred_at: z.number().int().nonnegative(),
-  resource_version: z.number().int().nonnegative().optional(),
-  content: z.object({
-    invoice: z.object({ id: z.string().min(1).max(100), status: z.string().max(50).optional(), total: z.number().int().optional(), currency_code: z.string().max(10).optional() }).optional(),
-    transaction: z.object({ id: z.string().min(1).max(100), status: z.string().max(50).optional(), amount: z.number().int().optional() }).optional(),
-    subscription: z.object({ id: z.string().min(1).max(100), status: z.string().max(50).optional() }).optional(),
-    customer: z.object({ id: z.string().min(1).max(100) }).optional(),
-  }),
-});
-export type GroupProviderEvent = z.infer<typeof groupProviderEventSchema>;
-
-/** The event types this adapter understands; anything else is reported, not guessed. */
-export const GROUP_PROVIDER_EVENT_TYPES = [
-  "invoice.paid",
-  "invoice.payment_failed",
-  "payment.succeeded",
-  "payment.failed",
-  "refund.created",
-  "refund.succeeded",
-] as const;
-
-export type GroupProviderEventOutcome = {
-  eventId: string;
-  eventType: string;
-  /** True when the adapter can act on this type; false means report it, never infer. */
-  supported: boolean;
-  /** The provider's own ordering value; a lower value than the stored one is stale. */
-  resourceVersion: number | null;
-};
-
-/** Parses one delivery and reports whether it is a type this adapter acts on. */
-export function readGroupProviderEvent(body: unknown): GroupProviderEventOutcome {
-  const event = groupProviderEventSchema.parse(body);
-  return {
-    eventId: event.id,
-    eventType: event.event_type,
-    supported: (GROUP_PROVIDER_EVENT_TYPES as readonly string[]).includes(event.event_type),
-    resourceVersion: event.resource_version ?? null,
-  };
-}
-
-/**
- * Out-of-order delivery: Chargebee retries for up to two days and can deliver an
- * older event after a newer one, so a lower `resource_version` than the stored
- * one is stale and must not overwrite it. A missing version is treated as stale
- * only when a version is already stored, because it cannot be ordered.
- */
-export function isStaleGroupProviderEvent(incoming: GroupProviderEventOutcome, storedResourceVersion: number | null): boolean {
-  if (storedResourceVersion === null) return false;
-  if (incoming.resourceVersion === null) return true;
-  return incoming.resourceVersion < storedResourceVersion;
-}
+export {
+  GROUP_PROVIDER_EVENT_TYPES,
+  groupProviderEventSchema,
+  isStaleGroupProviderEvent,
+  readGroupProviderEvent,
+  type GroupProviderEvent,
+  type GroupProviderEventOutcome,
+  type GroupProviderResourceVersion,
+} from "./groupPlanProviderEvents";

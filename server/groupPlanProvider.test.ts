@@ -4,9 +4,7 @@ import {
   groupCheckoutRequestSchema,
   groupIdempotencyKey,
   groupPageForm,
-  isStaleGroupProviderEvent,
   planGroupCheckout,
-  readGroupProviderEvent,
   type GroupCheckoutRequest,
 } from "./groupPlanProvider";
 
@@ -197,35 +195,5 @@ describe("createGroupCheckoutPages", () => {
     await createGroupCheckoutPages(credentials, singleBand);
     expect(seen).toHaveLength(2);
     expect(seen[0].headers["chargebee-idempotency-key"]).toBe(seen[1].headers["chargebee-idempotency-key"]);
-  });
-});
-
-describe("provider events", () => {
-  const event = {
-    id: "ev_fixture",
-    event_type: "invoice.paid",
-    occurred_at: 1_764_000_000,
-    resource_version: 7,
-    content: { invoice: { id: "inv_1", status: "paid", total: 22900, currency_code: "INR" } },
-  };
-
-  it("reads a supported event and keeps the provider's ordering value", () => {
-    expect(readGroupProviderEvent(event)).toEqual({ eventId: "ev_fixture", eventType: "invoice.paid", supported: true, resourceVersion: 7 });
-  });
-
-  it("reports an unknown type as unsupported instead of guessing", () => {
-    expect(readGroupProviderEvent({ ...event, event_type: "customer.moved" }).supported).toBe(false);
-  });
-
-  it("rejects a body without an id or content", () => {
-    expect(() => readGroupProviderEvent({ event_type: "invoice.paid", occurred_at: 1 })).toThrow();
-  });
-
-  it("treats a lower resource_version as stale and an unorderable one as stale once a version is stored", () => {
-    const incoming = readGroupProviderEvent(event);
-    expect(isStaleGroupProviderEvent(incoming, 7)).toBe(false);
-    expect(isStaleGroupProviderEvent(incoming, 8)).toBe(true);
-    expect(isStaleGroupProviderEvent({ ...incoming, resourceVersion: null }, 8)).toBe(true);
-    expect(isStaleGroupProviderEvent({ ...incoming, resourceVersion: null }, null)).toBe(false);
   });
 });
