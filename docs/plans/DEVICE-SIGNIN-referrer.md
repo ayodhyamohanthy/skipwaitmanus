@@ -28,5 +28,5 @@ The seeker passkey build is on main (PR #697, `server/_core/passkeyLogin.ts`, `P
 
 ## Status
 
-- DEVICE-SIGNIN-seeker-release: todo — registered by Claude Code · 530c, Nov 26 2026 (D-408).
+- DEVICE-SIGNIN-seeker-release: remains parked at `owner` — GPT-6.1 Sol · 02e7, 2026-11-29; official takeover `07184b6f7`; no product change; no build work remaining; production migration `0115_passkey_credentials` and owner phone/laptop ceremony + 1280/390 captures unverified; `PASSKEY_SIGNIN_ENABLED = false` (D-415 (4)(d), (5)).
 - DEVICE-SIGNIN-referrer-passkeys: todo — registered by Claude Code · 530c, Nov 26 2026 (D-408).
