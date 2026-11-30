@@ -75,11 +75,21 @@ Every enterprise role is a picker stage or a machine check, and a release counts
 |---|---|
 | D-054-analytics (server funnel counts) | After the owner switches on Cloudflare Web Analytics (0.2) |
 | D-060-pending-action-emails | Needs task 21 (notification kinds and preferences); D-038's reminders ship in-app first |
-| D-057-referrer-continuity | After the session gate (1.2b) |
+| [D-057-referrer-continuity](D-057-referrer-continuity.md) | Planning split: eleven file-owned contract/storage/build/QA/release children at the FIFO tail. Personal continuity releases independently; employer/gap activation waits on the exact old-work policy. Runtime remains unimplemented/unverified. |
 | P2 (D-028 link previews and company pages) | After stage 1; parallel-safe with stage 3 |
 | D-048 phase 3 (parallel split) | Runs as the 76-row split in [D-048-phase-3-split.md](D-048-phase-3-split.md) (D-134; the rollout map, #358, yields to it): W0, the signed-out landing, `/requests` and `/explore` are live; the foundation and lane packets come next. Open questions are decided there under D-123. |
 | Tasks 12, 13, 20 | Owned by opencode and Qoder (open PRs #308, #310, #311, #314) |
 | The rest of §3b | D-053 order; parked rows stay parked (29, 30, 31, lite mode, 40) |
+
+## Referrer continuity planning (D-057)
+
+[`D-057-referrer-continuity`](D-057-referrer-continuity.md) is a docs-only execution split,
+not feature delivery. Its eleven [packet-backed children](D-057-referrer-continuity.md#4-runnable-child-rows-append-in-this-exact-order)
+lock proof/storage contracts, verify the migration before models, then build source-bound personal linking,
+employment/history, the existing-flow cutover, goal UI, the deferred Find nudge and composed QA.
+All new creation starts off. Personal linking/private record/Find have their own release;
+only employer/gap release starts at `owner` for the exact old-company work/document/notice disposition.
+Existing queue order/holders remain, no runtime claim is created, and D-421 mobile acceptance is unchanged.
 
 ## Why lanes can or cannot run side by side
 - **P0 (0.1) and D-067 (1.1):** both edit `server/db.ts`, but different functions: the referral expiry and withdraw region versus DMs, wallet normalization and gifts. Git merges them; whoever lands second re-runs the gate.
@@ -125,4 +135,13 @@ follow-through on D-321/D-324/D-412. Measure the repeated state-read cost before
 repair; never trade authoritative freshness or first-push-wins for speed.
 Registration is not implementation, issue closure, speedup or release proof.
 Status lines for all three rows live in their packets; D-370 required CI applies.
+
+## D-099 migration-first split (November 30)
+
+[`D-099-bonus-migration.md`](D-099-bonus-migration.md) supplies the existing bonus
+task's exact 0127 migration and production checksum acceptance before its
+schema-dependent code lands. The child sits immediately before its parent;
+all other rows retain their order and claims. This registers no source claim,
+public bonus page, feature activation or completed migration.
+
 

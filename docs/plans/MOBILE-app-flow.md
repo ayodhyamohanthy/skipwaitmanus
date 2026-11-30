@@ -36,6 +36,16 @@ Built as packet `docs/plans/D-089-request-inbox.md` §4.8, §4.9 and §5.2 speci
 ## 4. Not changed
 Prices, plan contents, money rules, legal text (Terms, Privacy, Refund wording, cookie wording), the login rule's methods, referrer fairness. No switch goes on without its comparison and real-phone check.
 
+## Remaining work routing
+
+The work-email-only referrer's Find personal-login nudge remains unbuilt, as merged
+[#1744](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1744) records. Its registered
+[`D-057-referrer-continuity.find` child](D-057-referrer-continuity-find.md) consumes the real
+personal-login linking/UI result before adding the nudge on both existing discovery frames.
+Registration is neither nudge nor release completion and does not reopen completed `MOBILE-both-prompt`.
+D-421 keeps `MOBILE_LANDING_V2`, `MOBILE_SIGNIN_V2` and `BOTH_ROLES_PROMPT` off;
+the comparison, real-phone check and remaining release acceptance are not waived.
+
 ## Status
 - MOBILE-landing-choice: Claude Code · cb1d — 2026-11-30 — built behind `MOBILE_LANDING_V2` (off; switch in `shared/landingContent.ts`). Phone landing `client/src/pages/goal/home/GoalMobileLanding.tsx` (the packet's words; the seeker card holds the inline search and the page's one black commit — "(black)" read as the black commit, since a black card would hide it; the referrer card opens `referrerSignInHref()`, login rule unchanged); phones only (`useIsPhone`, <641px), desktop keeps GoalLandingV9; signed-in visitors still get HomeSignedIn. `/how-it-works` (`client/src/pages/goal/how-it-works/GoalHowItWorks.tsx`) renders the landing's proof sections, moved unchanged into `LandingProofSections.tsx` (GoalLandingV9's server markup is byte-identical to main). Route always present (the edge middleware must list it, `seoRouteCoverage`), but linked, prerendered and in the sitemap only when the switch is on. Cookie `variant="bar"`: same words and choices, smaller and in the page flow; one line is impossible with the unchanged wording (about 110 characters), so it is about two lines plus the buttons. Proof: `client/src/pages/landingMobileChoice.test.tsx` (12) plus 27 neighbouring suites (340 tests), `pnpm check`, token audit. Captures `design/goal-ui/captures/mobile-landing-choice/` (local Vite, switch forced on in the working tree only, every `/api` stubbed as signed out): the current phone landing is 7,070 px tall at 390x664 (before); the new one fits exactly one screen at 390x664, 375x667, 360x640 and 320x568, with and without the cookie bar. **Before the switch flips:** (1) the landing → search-start and sign-in completion comparison (rule 6) and a real-phone check; (2) the prerendered `/` snapshot is the desktop landing, so a phone loading `/` cold sees it until the bundle mounts; give the snapshot the phone layout or accept that swap; (3) below 375 px wide the search field sits beside its button and the hint "Company, job title or job link" is cut off (the field's label is complete for screen readers).
 - MOBILE-app-flow: Claude Code · 33aa, 2026-11-27 — packet written from the owner-approved mocks; rows registered (D-414); nothing built.
