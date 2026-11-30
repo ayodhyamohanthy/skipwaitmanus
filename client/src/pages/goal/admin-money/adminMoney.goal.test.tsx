@@ -259,8 +259,27 @@ describe("goal /admin/catalog-sync", () => {
   it("reads the dry run and shows its site and plan", async () => {
     const { container } = render(<GoalAdminCatalogSync />);
     expect(await screen.findByRole("heading", { name: "skipwait-test" })).toBeTruthy();
+    expect(screen.getByText(/test · checked/)).toBeTruthy();
     expect(screen.getByText(new RegExp(HASH.slice(0, 12)))).toBeTruthy();
     assertGoalPage(container, CATALOG_PAGE);
+  });
+
+  it("retries a failed catalog read with one more GET and never applies", async () => {
+    let reads = 0;
+    const fetchMock = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      reads += 1;
+      return reads === 1 ? reply({ error: "Catalog unavailable" }, false, 503) : reply(DRY_RUN);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GoalAdminCatalogSync />);
+    expect(await screen.findByText("Catalog unavailable")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "skipwait-test" })).toBeTruthy();
+    expect(reads).toBe(2);
+    expect(fetchMock.mock.calls.map(([url, init]) => [String(url), init?.method])).toEqual([
+      ["/api/admin/billing/catalog-sync", undefined],
+      ["/api/admin/billing/catalog-sync", undefined],
+    ]);
   });
 
   it("reads the dry-run counts and the check time in plain words, not raw values", async () => {

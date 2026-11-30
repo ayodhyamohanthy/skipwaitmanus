@@ -141,6 +141,33 @@ Only after all four routes have current-head behavior proof and synthetic 1280/3
 
 Routing verification uses the actual picker APIs with the known merged-release evidence, not a live claim: the original release branch projects `ineligible: done`; the registered fresh successor projects BUILD. K still names the unfinished R dependency. An initial throwaway assertion incorrectly expected every targeted K selection to be refused; the actual D-315 fallback can offer **draft build-ahead** with `ahead: [D-048-R-admin-money]` when no current branch/PR is modeled. That is not review, FIX or landing eligibility, and current remote locks/PR #1315 are not modeled by this projection. Preserve D-315's permitted draft preparation and D-134's dependency gates; never interpret this diagnostic as a source claim or permission to land early.
 
+### D-048-K-admin-money: Ported assertions (draft, December 1)
+
+The fresh carrier retains the owner's published seven-file retirement change
+(`34af7a4fe`) and completes the catalog/money-check wrappers. All four public
+default exports keep their lazy goal target and `Suspense fallback={null}`.
+No goal-page handler, request, schema, auth check or money rule changes.
+
+| Legacy assertion group | Goal destination / retirement reason |
+|---|---|
+| `adminCatalogSync.test.tsx`: signed-out sign-in, no catalog read | `adminMoneySwitch.goal.test.tsx` exercises all four public routes signed out, with administrator sign-in offered and zero fetches; `adminCatalogSignIn.goal.test.tsx` preserves the exact catalog return link and 401/403 recovery. |
+| Catalog environment, site and every dry-run list | `adminMoney.goal.test.tsx` checks site, environment and plan hash; `adminMoneyFindings.goal.test.tsx` checks every creation's parameters, expected/actual mismatch and sellability, blocked reason, and object-level extras/exclusions. Old Kit test IDs and section wording retire with that presentation. |
+| Blank/wrong-site apply refusal and exact confirmed POST body | Existing goal confirmation tests retain the blank refusal and exact hash/site body; the findings case also refuses a wrong site before accepting the exact site. Goal controls use `aria-disabled`, not the retired native-disabled presentation. |
+| Partial result, failed/not-attempted objects and deliberate read refresh | Existing findings cases retain created IDs/differences, failed ID/message, every not-attempted ID, one explicit GET, confirmation reset and retained prior report on read failure. The released wording does not falsely call an unconfirmed creation a confirmed refusal. |
+| Catalog read failure and exactly one deliberate retry | Ported to `adminMoney.goal.test.tsx`: two GETs to the catalog route, a visible failure before retry, then the returned plan; no apply. |
+| `adminMoneyCheck.test.tsx`: findings, unchanged cookie POST and actual email outcome | Existing `adminMoneyCheck.goal.test.tsx` checks findings, exact run request and owner-alert outcome; its no-findings case keeps the clear result distinct from failed/missing data. |
+| Money-check 403 recovery, 429 delay and failed-delivery banner/count | Existing goal cases keep the delay and delivery failure/count; the ported run-403 case proves administrator sign-in recovery with the exact return link after the run is refused. |
+| Money-check test alert and abandoned checkout preview/apply | Existing goal cases retain the exact test-alert call and returned outcome, `{apply:false}` before explicit `{apply:true}`, failure/retry and no repeat of an unconfirmed close. |
+| `adminPaymentsReview.test.tsx`: revocation, every parked-reason action, refund facts/count bounds, confirmations, refusal and resolved-row reload | All ten cases remain on the public lazy goal route, including the owner's assertion ports. No payment test case is deleted. |
+| Token recovery account/reference/reason/confirmation and history | Existing goal money/findings cases retain the exact grant body, no grant before required confirmation, and loading/error/retry without invented empty history. |
+| `adminMoneySwitch.goal.test.tsx`: four goal pages plus flag-off Kit/flag-call expectations | Keep the four public goal/sign-in/no-private-read cases without a surface mock. Delete the obsolete Kit-render and flag-call implementation assertions under D-332; no runtime switch remains to test. |
+
+The two legacy catalog/money-check suites are removed only after this mapping;
+existing goal coverage remains and the two missing consumer behaviors are ported.
+Baseline on integrated main had 76 passes and five obsolete switch failures.
+Candidate focused verification: six files, 74 tests passed. This is local proof,
+not canonical administrator acceptance or permission to land ahead of D-419.
+
 ## 3c. Post Opportunity required-link parity before retirement (D-368)
 
 **Evidence.** Official UNBLOCK `574065152`, GPT-6.1 Sol · 92ad. Read the current entry and continuity instructions, register through D-366, the D-048 retirement rules, and prior block `3b3d4795f` on [draft #1297](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1297) at `6e9cadb8`. [Exact-head red CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/44398361791) includes the missing native constraint and two separate retirement expectations; do not treat those wrapper expectations as source-repair acceptance. On main `80e089b2`, `PostOpportunity.tsx` still forwards `required` only in `hiring_now` mode, its unchanged legacy tests pin both modes, and `GoalPostOpportunity.tsx` still has only required help text. `post-opportunity` is already in `RELEASED` from #1020; neither original build #578 nor R4 is reopened. [Scope prerequisite #1361](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1361) changes no runtime code.
