@@ -140,7 +140,7 @@ Test (AGENTS.md product compass): the seeker gets a named, verified person to as
 - T8. A blocked pair still refuses the link ask (`BlockedPersonalLinkError`). This is a regression pin: the behaviour is unchanged.
 - T9. **Recipient stability, explicit rename.** A referrer with a chosen, shared name renames (or the name is retired by any row-owned path): the old `/refer/…/<old name>` URL either still reaches the original person or refuses. If it refuses, no request row is created, no credit is spent and no notification is sent, and a fresh open and a queued form both see the refusal. Fails today for its stated reason: no rename path exists and no recipient-stability protection exists, so nothing reaches the original person after a name change.
 - T10. **Recipient stability, implicit alias release.** The referrer re-verifies at a different domain and `getOrCreateReferrerFastTrackLink` re-mints the alias: the old shared name must not then resolve or submit to a different person. Same no-request/no-spend/no-notification requirement on refusal. Fails on `main` for its stated reason — the alias-release counterexample is reproduced against `main`'s own DB functions on the packet's fixture (the qualification's 5 counterexamples, contract 5 FAIL / 4 PASS).
-- T11. **Recipient stability, form already open.** A seeker opens the vanity landing before the rename and submits after it: the queued form must reach the original person or refuse with no request, no spend and no notification. Fails on `main` for its stated reason: form binding alone does not stop the submit from re-resolving the alias (the qualification's own bounded model rerun, depth 6).
+- T11. **Recipient stability, form already open across a company change (D-398 regression pin; expected green on current `main`, not red-first).** A seeker opens the chosen-name vanity landing before the referrer changes companies and submits afterward: the request must reach that original person or refuse before creating a request, spending a credit or sending a notification. D-398 (2026-11-25) is implemented on `main`: the chosen name stays with its person after a company change, and the old company slug refuses. An already-open form must not resolve to someone else through the changed company/alias; pin refusal with no request, spend or notification. Historical only: the pre-D-398 rename-based depth-6 model rerun diagnosed submit-time alias re-resolution; it is not evidence that this company-change case fails on current `main`.
 - T12. **Recipient stability, company slug collision (regression pin, not red-first).** `/refer/<companySlug>/<alias>` where the slug resolves to a company other than the alias's row refuses before any submit or wallet change. This is a regression pin (behaviour is unchanged), not a new red-on-`main` requirement. What exists today: the public resolver matches the URL slug against `companySlugFromDomain(link.companyDomain)` — slug comparison, not full-domain equality — and the full-domain job-company guard lives in `createCompanyReferralRequest` at submit time. T12 pins both as they are and does not substitute one for the other.
 
 ### 5.2 `D-089.ui` (Tier 1: renders the server payloads behind the switch; S–M)
@@ -179,12 +179,12 @@ Test (AGENTS.md product compass): the seeker gets a named, verified person to as
 - U7. The goal boundary test stays green (no kit import).
 
 ### 5.3 `D-089-request-inbox`: the release row (Tier 1; status `todo`, waits for its rows)
-**Owns:** `shared/requestInboxLink.ts` (switch only), `AGENTS.md`, `docs/PRD.md`, `docs/KIT_V4_BUILD_PLAN.md`, `docs/BACKLOG.md`.
+**Owns:** `shared/requestInboxLink.ts` (switch only), `server/privateReferralRoutes.requestInboxLink.test.ts` (tests only; no runtime changes), `AGENTS.md`, `docs/PRD.md`, `docs/KIT_V4_BUILD_PLAN.md`, `docs/BACKLOG.md`.
 
 **Steps:**
 1. Flip `REQUEST_INBOX_LINK_ENABLED` to true.
 2. QA on a preview, no money: a verified referrer sets a name, copies the link, pauses and resumes. A seeker opens the vanity link signed out, signs in and sends one request. The referrer sees it marked.
-3. Captures at 1280 and 390 go to the owner (§4.10) together with the independent Tier 1 review (privacy: the public payload, the real-name check, D-019(e)).
+3. Captures at 1280 and 390 go to the owner (§4.10). The privacy checks below are release self-checks; D-370 requires no independent review.
 4. Sync the AGENTS.md living map (the referrer link row), the PRD growth table (L4 live), BACKLOG item 10 (closed by this packet), and the §3b row.
 
 ## 6. Out of scope (every row)
@@ -207,7 +207,7 @@ Clarity: link copied and edit opened (consent-respecting, the existing `client/s
 
 The release row records before and after counts for: requests created through a link per week, the share of link requests answered within 5 days, and referrers with a chosen screen name. The source is a read-only query on `referralRequests` joined to the activity log, with numbers only in the PR.
 
-## 8. Privacy check (for the Tier 1 review)
+## 8. Privacy check (release self-check)
 - The public payload adds one field the referrer typed themselves (`screenName`), nullable, and nothing derived from name, email or id.
 - Seekers learn nothing new about other seekers.
 - A blocked pair is refused before any credit (unchanged).
@@ -235,7 +235,7 @@ D-327 (in `docs/DECISIONS.md`; first drafted D-248/D-263/D-266/D-268/D-276/D-280
 
 ## 12. Definition of done
 - **This packet task:** the packet, D-327 and the three rows are on `main` through a pull request whose required checks are green on its exact head (D-082); `validateAssignments` returns `[]`; `node scripts/decision-id-check.mjs` exits 0.
-- **`D-089.server`:** T1-T12 exist and pass after; T1-T7 and T9-T11 fail on `main` for the stated reasons before the fix, while T8 and T12 are regression pins as defined in §5.1; the switch is `false`; with it off, every public payload and inbox row is byte-identical to `main` (T4); scope-check passes on its owns; required CI is green on the exact head (D-370).
+- **`D-089.server`:** T1-T12 exist and pass after; T1-T7 and T9-T10 are the red-first cases that fail on `main` for the stated reasons before the fix; T8 and T12 are regression pins, and T11 is the D-398 company-change regression pin expected to pass on current `main` (§5.1); the switch is `false`; with it off, every public payload and inbox row is byte-identical to `main` (T4); scope-check passes on its owns; required CI is green on the exact head (D-370).
 - **`D-089.ui`:** U1-U7 as above; `assertGoalPage` holds on `/referrer-home`; captures at 1280 and 390 are in `design/goal-ui/captures/request-inbox/`; with the switch off nothing renders differently.
 - **Release row:** the flip lands only after both rows, the no-money preview QA, the owner's look at the captures (§4.10), the §13 implementation/acceptance self-check and green required CI on the exact head (D-370); AGENTS.md, PRD, BACKLOG item 10 and the §3b row say what is live.
 
@@ -248,13 +248,13 @@ D-327 (in `docs/DECISIONS.md`; first drafted D-248/D-263/D-266/D-268/D-276/D-280
 6. `askedYouDirectly` matches §4.7 exactly and `isClaimedByYou` is unchanged (`server/db.ts:2239`).
 7. Both new write routes are on D-057's gated list and its pin test, and answer 403 `work_email_code_required` with no store call (T7).
 8. No money, coverage, delivery, spend-key, price, plan, legal-text or availability change (§6); no migration or env key.
-9. Tests are honest: no removed `expect`, no `.skip`/`.only`, red-first proven.
+9. Tests are honest: no removed `expect`, no `.skip`/`.only`; red-first is proven where required, and T11 is a regression pin rather than a red-on-main claim.
 10. The §9 stop conditions were checked and none holds.
 
 ## Status
 - D-089.server: registered by D-327; implementation landed via PR #1597 at `64055bebd`. `shared/requestInboxLink.ts` exists and `REQUEST_INBOX_LINK_ENABLED` remains `false`; no assignment change is made here.
 - D-089.ui: Claude Code · 77ec — 2026-11-28 — built behind the switch (`REQUEST_INBOX_LINK_ENABLED` stays `false`) on [PR #1585](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1585): `GoalReferralLinkPanel` + `referralLinkApi` (referrerData's shared helpers, D-057 step-up, one-time name with confirm, no Edit after D-398, pause/resume), the §4.9 line on the goal link landing, the "Sent to you directly" queue marker, the coverage line; U1-U7 red then green in `goalReferralLinkPanel.test.tsx` and `requestInboxLanding.test.tsx`; 1280/390 captures (local switch forced on, API stubbed) in `design/goal-ui/captures/request-inbox/`. Unverified until the release row: live QA and required CI on the exact head.
-- D-089-request-inbox (release): GPT-6.1 Sol · d0da — 2026-11-29 — reviewed the 1280/390 capture matrix on [PR #1580](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1580); `REQUEST_INBOX_LINK_ENABLED` remains `false`. Unverified: T11's existing tests cover name locking and slug changes separately, but not submitting an already-open form after a recipient/company change with no-request/no-spend assertions; joined no-money browser journey; owner's capture look.
+- D-089-request-inbox (release): GPT-6.1 Sol · 7fdc — 2026-11-30 — T11 test coverage added at [PR #1580](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1580); validation pending. Joined real-server/MySQL/browser QA and the owner's capture look remain unverified; `REQUEST_INBOX_LINK_ENABLED` remains `false`.
 - Nov 1 2026, Hark · a442 (takeover from Antigravity · 5a06): merged `origin/main` `05d0f7de`; register entry renumbered D-248 → D-263 (D-248 was taken on `main`); §3 re-checked, §3.8 updated for the landed `D-048-p3-links`. Landing held: the packet adds rows `D-089.server` and `D-089.ui`, and the Oct 31 owner restriction ("new rows paused", `docs/BUILD_CONTINUITY.md`) is out to Instinct before it merges.
 - Nov 1 2026, Qoder · f00e: re-read on `e36c3d62`; entry renumbered D-263 → D-266; the restriction premise kept and the rows stayed unregistered.
 - Nov 1 2026, Claude Code · 1999 (takeover from Qoder · f00e): re-read on `f5b9afb9`; entry renumbered D-266 → D-276 (D-266 taken by `PRICING-banded-oct25`); the owner question was delivered as PR #811 comment 6552398955 and the rows stayed unregistered pending an owner word on `main`.
