@@ -148,7 +148,7 @@
       "lane": "search-worldwide-jobs",
       "branch": "agent/queue/search-worldwide-company-jobs",
       "status": "todo",
-      "syncedTo": "D-423",
+      "syncedTo": "D-424",
       "dependsOn": [],
       "owns": [
         "server/discoveredCompanyJobs.ts",
@@ -161,9 +161,14 @@
         "server/_core/index.ts",
         "docs/plans/SEARCH-worldwide-gaps.md",
         "docs/plans/assignments.json",
-        "design/goal-ui/captures/search-worldwide-jobs/**"
+        "design/goal-ui/captures/search-worldwide-jobs/**",
+        "server/discoveredJobBoards.ts",
+        "server/discoveredJobsPage.ts",
+        "server/jobSources/fetch.ts",
+        "docs/DECISIONS.md",
+        "AGENTS.md"
       ],
-      "note": "Owner, Nov 30 (D-423). Free, keyless public boards only (D-031); never invent a job; honest empty state.",
+      "note": "Owner, Nov 30 (D-423, D-424): every careers-board job of a worldwide company, paged, with LinkedIn-style filters. Free, keyless public boards only (D-031); a board shows only when it proves it is the company's; never an invented job; honest empty state.",
       "epic": "D-174"
     },
     {
