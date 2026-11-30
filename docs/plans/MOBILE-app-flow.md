@@ -38,11 +38,11 @@ Prices, plan contents, money rules, legal text (Terms, Privacy, Refund wording, 
 
 ## Remaining work routing
 
-The work-email-only referrer's Find personal-login nudge remains unbuilt, as the Status below and
-merged [#1744](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1744) record. The docs-only
-[`D-057-referrer-continuity` architect assignment](README.md#referrer-continuity-planning-d-057)
-must register a file-owned child whose nudge builds only after real in-portal personal-login linking exists.
-This is neither nudge nor release completion and does not reopen completed `MOBILE-both-prompt`.
+The work-email-only referrer's Find personal-login nudge remains unbuilt, as merged
+[#1744](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1744) records. Its registered
+[`D-057-referrer-continuity.find` child](D-057-referrer-continuity-find.md) consumes the real
+personal-login linking/UI result before adding the nudge on both existing discovery frames.
+Registration is neither nudge nor release completion and does not reopen completed `MOBILE-both-prompt`.
 D-421 keeps `MOBILE_LANDING_V2`, `MOBILE_SIGNIN_V2` and `BOTH_ROLES_PROMPT` off;
 the comparison, real-phone check and remaining release acceptance are not waived.
 
