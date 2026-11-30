@@ -104,7 +104,7 @@
       "tier": 2,
       "lane": "picker-single-flight",
       "branch": "agent/queue/picker-common-dir-lock",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-416",
       "dependsOn": [],
       "epic": "D-212",
