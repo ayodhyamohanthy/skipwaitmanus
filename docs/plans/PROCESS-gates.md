@@ -72,6 +72,16 @@ The rule this packet enforces is already the rule (D-074, D-082, D-085, D-151). 
 - **Owns:** `scripts/scorecard.mjs`, `scripts/scorecard.test.ts` (the pure classifier), `docs/DELEGATION.md` (one line: the CEO review starts from `node scripts/scorecard.mjs`).
 - **Depends on:** `PROCESS-id-check` (lane order only).
 
+### Follow-up: scorecard matching for synthetic issue tasks
+
+The D-166 scorecard currently matches merged PRs against static `assignments.json` rows.
+`PICKER-bug-issues` also creates official synthetic work directly from eligible GitHub issues;
+those tasks are not static rows. The [follow-up packet](PICKER-scorecard-issue-matching.md)
+uses #1805 / BUG-1798 as a concrete regression: the picker claim and landed report exist,
+but the scorecard counts the merged, post-QA fix as unmatched. Its repair must require
+picker-backed evidence and preserve fail-closed handling; a branch name or `Refs` string
+alone never proves queued work.
+
 ## POSTMERGE-oct22-review: review what reached main without review (Tier 1)
 These merged with no independent review and touch live money paths or ran migrations in production. Review them as they are on `main` (the D-149 post-landing pattern):
 - #465 API input checks (malformed JSON 400, checkout quantity and unknown keys);
