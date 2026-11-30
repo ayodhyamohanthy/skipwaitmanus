@@ -39,3 +39,5 @@ One actual docs drift was repaired here: the PRD's ten-company supply launch gat
 ## Handoff
 
 The PRD correction and bounded decision review are the only requested writes from this CEO assignment. Remaining runtime work belongs to existing holders and dependencies. Owner device ceremonies, employer credentials and private admin capture/Sentry receipts stay unverified in their existing rows. Protected PR CI and merge outcome must be read back separately before reporting this review landed.
+
+Integration: concurrent PR #1773 merged as `be248de91d1b1088064237a2e2f4da7686c293ed`, restoring PICKER-claim-cost's unfinished acceptance to its fresh carrier and adding a decision review through cursor D-135. This review merges that main, preserves the entire accepted entry and registry/packet changes, and treats its own D-126 slice as a parallel historical assessment. D-135 remains the canonical cursor; no second routing repair or task claim is added.
