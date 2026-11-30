@@ -64,18 +64,6 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/components/employer/EmployerFrame.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/employer/EmployerOverview.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/components/plans/BillingPanels.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
@@ -107,12 +95,6 @@
     },
     {
       "file": "client/src/components/plans/PlansReference.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/profile/PublicWorkGrid.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
       "decision": "D-332"
@@ -244,45 +226,9 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/pages/EmployerDashboard.tsx",
-      "kitImport": true,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/EmployerOpportunities.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/Home.tsx",
-      "kitImport": true,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/pages/Plans.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/PostOpportunity.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/Premium.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/Skippy.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
       "decision": "D-332"
     },
     {

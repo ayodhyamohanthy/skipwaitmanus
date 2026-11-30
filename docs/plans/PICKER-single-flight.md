@@ -35,7 +35,7 @@ mentions concurrency, and neither stops a second, fifth or hundredth run in the 
 
 A **per-clone single-flight lock** in `scripts/next-task.mjs`:
 
-1. Before any GitHub or Git read, atomically create `.git/next-task-run.lock` (`openSync` with `wx`)
+1. Before any GitHub or Git read, atomically create `<git common dir>/next-task-run.lock` (`openSync` with `wx`)
    holding `{ pid, startedAt }`.
 2. A run that finds the lock and whose recorded pid is **alive** prints one plain line
    (`another picker run is in progress on this clone; wait for it, or rerun in a minute`) and exits
@@ -47,6 +47,16 @@ A **per-clone single-flight lock** in `scripts/next-task.mjs`:
 
 Bounds: this governs one clone only. Two clones still race, which is correct (the claim ref is the
 real arbiter) and already tested by the ownership suites.
+
+### Linked-worktree scope (PICKER-common-dir-lock, November 30, 2026)
+
+The lock path is the clone's canonical Git common directory (`git rev-parse --git-common-dir`, resolved with
+`realpath`), so the root checkout, every linked worktree and symlinked access share one lock; an unresolvable
+common directory stops the run (exit 2) before any read. During cutover a live older picker's worktree-local
+lock (`<common>/worktrees/<name>/next-task-run.lock`) refuses the run with the same WAIT; a dead pid does not,
+and a malformed or unreadable record always refuses (no age fallback: it is no evidence the old owner died), naming the file for a person to check. That file is never changed.
+Proof: `scripts/nextTaskCommonDirLock.test.ts` ([PICKER-common-dir-lock](PICKER-common-dir-lock.md)).
+
 
 ## Red-first tests (`scripts/nextTaskSingleFlight.test.ts`, new)
 
@@ -64,6 +74,11 @@ real arbiter) and already tested by the ownership suites.
 `pnpm build`, design-token audit, migration lint, deploy-trigger checks; exact-head required CI is
 the landing gate (D-370).
 
+Verified on PR #1625 head `5a33a5d381e214b9572904b7beaffbb6e1e877fc`: focused suite 9/9; the
+old-live, missing-timestamp and fresh-unreadable regressions each fail against the previous rule;
+all exact-head required checks pass. Merge `ae57f6cc86bedb62e9474b334235175aa0061eea` has green
+main CI (`45592467105`) and its pushed task files are unchanged on `main`.
+
 ## Owns
 
 - `scripts/next-task.mjs` (the lock helpers and the entry point only)
@@ -73,5 +88,4 @@ the landing gate (D-370).
 
 ## Status
 
-- PICKER-single-flight: in progress — agent/queue/picker-lock-liveness — HungerG · e6a2 — 2026-11-25. Took over the quiet branch and integrated current main without dropping its short-session `renameSync` change. A live pid now refuses at any age or with a missing timestamp; dead/unparseable pids are taken over immediately; only an unreadable lock uses the 30-minute mtime fallback. Focused suite: 9/9 pass. Mutation-checked: the old-live, missing-timestamp and fresh-unreadable regressions all fail against the previous takeover rule. `--report` and `--heartbeat` remain exempt (D-085).
-- PICKER-single-flight: done — #1557 (lock) and #1625 (live-pid rule) merged; code verified on main: `acquireRunLock`, the live-pid guard and `RUN_LOCK_TAKEOVER_MS` at `scripts/next-task.mjs`, 6/6 suite mutation-checked. The row is stamped done so the picker stops re-handing landed work (D-373 (6)).
+- PICKER-single-flight: done — #1557 (lock) and #1625 (live-pid rule) merged; the latter landed as `ae57f6cc86bedb62e9474b334235175aa0061eea` — HungerG · e6a2 — 2026-11-25. A live pid refuses at any age or with a missing timestamp; dead/unparseable pids are taken over immediately; only an unreadable lock uses the 30-minute mtime fallback. Focused suite 9/9; all three critical regressions fail against the previous rule; exact-head required CI and main CI are green. `--report` and `--heartbeat` remain exempt (D-085).
