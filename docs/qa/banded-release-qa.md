@@ -8,6 +8,18 @@ Governing decisions:
 - **D-065 / AGENTS.md / QA_PAYMENTS.md:** No real-money QA; live payment test is owner UPI test only; agents never pay.
 - **D-392 (Nov 24):** Chargebee's invisible hCaptcha withholds its token from the automated browser (artifact 14906988474 of run 45366564445: card parsed, fields valid, Pay clicked, hCaptcha response empty). No session works around a bot check and no further automated card attempt is made. The international-card condition of D-370 (6) is met by one TEST payment the owner makes in their own browser; the runner then proves the rest from the provider record.
 
+## Current production state — November 30, 2026
+
+Official CEO REVIEW `GPT-6.1 Sol · 19a2`, source main `7cf6ff510202d127cda8e6cb1bb0e41986121e0e`:
+
+- [BANDED-release PR #1664](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1664) merged November 27 as `b54c03eb57893365043741ec40fc98ebacdf9cdc`; production `wrangler.jsonc` carries `BANDED_SALES_ENABLED: "true"`.
+- Read-only canonical probes returned `onSale:true` from `/api/chargebee/banded/offer`, API health/readiness 200 on `c43d5669516bdbaba744c93c7fd62994f30ba0a3` with schema ready, and web `git-commit` `1fb3140649954633c3b0e93610c735e4615ffb2f`. The web-input diff between those deployed commits is empty; separate path-filtered SHAs alone are not a defect.
+- The existing international TEST verification [run 45550727769](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/45550727769) reads completed/success on `5a076a29a7eb14f2b33745df369e6019c82f2e98`; its paid-invoice/refund/cancellation receipt is preserved in §0. No provider operation or payment was repeated.
+- Signed-in navigation [run 46426355325](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46426355325) reads completed/success. This session did not inspect its images or execute a checkout, so it does not certify the `/plans` visual criteria, hosted-page handshake or 24-hour Sentry watch.
+
+The dated off-switch statements below describe pre-activation history, not current sales policy. TEST current-id parity and the remaining live acceptance stay unverified; this documentation correction enables nothing and changes no price, refund or spending rule.
+
+
 ---
 
 ## 0. D-392 owner TEST payment and the `verify` mode
@@ -128,9 +140,9 @@ Tested against the isolated test environment and disposable real-MySQL database 
 
 **Observed production state, `2026-11-24T10:13:29Z`:** `GET /api/chargebee/banded/offer` returned `{"onSale":false}`. `GET /api/health` reported commit `ba99d626fd247649ea3d2d22808daa44101c322c`. The earlier `09:39:08Z` readback was ready on the same commit with `schemaReconciled:true`. PR #1483 changed documentation only; its live-handshake claim is withdrawn under D-383.
 
-The following are acceptance criteria for the reopened `BANDED-release`, not completed checks:
+The offer-state criterion below is now observed; the visual and hosted-page criteria remain incomplete:
 
-- **Offer Endpoint:** after protected activation and exact-SHA deployment, `GET /api/chargebee/banded/offer` must return `onSale:true` with plans, places left and the current price book.
+- **Offer Endpoint (observed November 30):** canonical `/api/chargebee/banded/offer` returned `onSale:true` on the ready API identified in the current-state receipt above. This readback alone is not checkout or payment proof.
 - **UI Inspection (`/plans`, 1280 and 390):** Early to Mid (₹229 / $4.49), Mid to Senior (₹899 / $17.99) and Senior to Executive ("Apply") must render. Badging must use the honest "Founding-member launch price" and real remaining-place counts; extras render for active plan members only.
 - **Hosted Page Handshake:** clicking "Buy" must call `/api/chargebee/banded/plan-checkout` with a UUID v4 idempotency key, reserve a founding place under row lock, return the hosted page URL and open the exact price without fee add-ons (D-367 (4)). Close/cancel before payment; zero cards charged and zero real money spent (D-065). Attach the run output and captures before marking this section complete.
 
