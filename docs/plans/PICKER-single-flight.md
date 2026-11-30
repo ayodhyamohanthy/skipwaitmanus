@@ -35,7 +35,7 @@ mentions concurrency, and neither stops a second, fifth or hundredth run in the 
 
 A **per-clone single-flight lock** in `scripts/next-task.mjs`:
 
-1. Before any GitHub or Git read, atomically create `.git/next-task-run.lock` (`openSync` with `wx`)
+1. Before any GitHub or Git read, atomically create `<git common dir>/next-task-run.lock` (`openSync` with `wx`)
    holding `{ pid, startedAt }`.
 2. A run that finds the lock and whose recorded pid is **alive** prints one plain line
    (`another picker run is in progress on this clone; wait for it, or rerun in a minute`) and exits
@@ -48,16 +48,14 @@ A **per-clone single-flight lock** in `scripts/next-task.mjs`:
 Bounds: this governs one clone only. Two clones still race, which is correct (the claim ref is the
 real arbiter) and already tested by the ownership suites.
 
-### Linked-worktree qualification (November 28, 2026)
+### Linked-worktree scope (PICKER-common-dir-lock, November 30, 2026)
 
-The completed fixture evidence above covers runs from the same working folder, not every linked worktree.
-On main `3508530aa`, `lockPathOf` uses `git rev-parse --git-dir`, so a root checkout and linked worktree
-can both acquire their own locks while sharing one canonical Git common directory. The not-yet-implemented
-bounded correction is [PICKER-common-dir-lock](PICKER-common-dir-lock.md). Under D-415 (4)(b), the owner
-moved it and PICKER-claim-cost to the top of the queue as an exception to FIFO. D-415 places the four picker
-rows ahead of all open work, after the four pinned owner-registered rows, ordered (c) PICKER-dep-about-to-land,
-(a) PICKER-durable-session, then (b)'s two rows: PICKER-common-dir-lock and PICKER-claim-cost. This correction preserves
-this row's completed live-PID work and does not claim the cross-worktree guarantee is implemented.
+The lock path is the clone's canonical Git common directory (`git rev-parse --git-common-dir`, resolved with
+`realpath`), so the root checkout, every linked worktree and symlinked access share one lock; an unresolvable
+common directory stops the run (exit 2) before any read. During cutover a live older picker's worktree-local
+lock (`<common>/worktrees/<name>/next-task-run.lock`) refuses the run with the same WAIT; a dead pid does not,
+and a malformed or unreadable record refuses until its mtime passes 30 minutes. That file is never changed.
+Proof: `scripts/nextTaskCommonDirLock.test.ts` ([PICKER-common-dir-lock](PICKER-common-dir-lock.md)).
 
 
 ## Red-first tests (`scripts/nextTaskSingleFlight.test.ts`, new)

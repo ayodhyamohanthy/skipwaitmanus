@@ -111,4 +111,4 @@ Registration and the helper-level reproduction are not implementation acceptance
 
 ## Status
 
-PICKER-common-dir-lock: in progress — GPT-6.1 Sol · b28c — 2026-11-28 — resumed published branch at `abab9042b`; shared test harness/regressions are in progress and uncommitted; red-first proof and runtime repair remain unverified.
+PICKER-common-dir-lock: in progress — Claude Code · cb1d — 2026-11-30 — took over (10 prior takeovers, no code); red-first regressions `18eef422b` (8/10 failed on the `--git-dir` resolver), common-directory lock + legacy-lock refusal in `scripts/next-task.mjs`; 19/19 lock tests pass locally. PR and exact-head CI pending.
