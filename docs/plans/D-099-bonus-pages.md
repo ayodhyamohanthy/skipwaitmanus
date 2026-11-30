@@ -161,6 +161,6 @@ Zod schemas, strict, so unknown keys fail.
 
 ## Status
 Two rows share this packet (D-134); each writes its own line.
-- D-099-bonus-pages: todo; waits for `D-090-BYOR`, `D-089-request-inbox`, `D-086-demand-list`, `D-048-F-flags` and `D-048-F-routes`.
+- D-099-bonus-pages: make-green verified — GPT-6.1 Sol · 3b4b — 2026-12-01 — runtime `cab97a490` passed [required CI 46501916471](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46501916471), including MySQL journeys; integrated main `bfd2f713e` and verified 0127 production acceptance; local typecheck, 162 focused tests, build and token/migration/deploy audits pass; flags-on QA/captures and feature release acceptance remain unverified; draft, auto-merge disabled, both bonus flags off.
 - D-099-bonus-line: todo; waits for `D-099-bonus-pages`, `D-048-p3-live-review-find` and `D-048-F-primitives`.
 - D-099-bonus-pages and D-099-bonus-line: re-synced to D-378 — Claude Code · e969 — 2026-11-22. Entries naming them since D-227: D-219 and D-221 (pricing re-sync lists; this packet has no credit or price wording, and its honesty line agrees), D-366 (7) (the bonus hold) and D-374 (the owner's answer). Slice A keeps data, admin entry and the report path and drops the public pages and sitemap. Slice B is one neutral, sourced fact line on `/explore/:slug` only. Dependencies are unchanged.
