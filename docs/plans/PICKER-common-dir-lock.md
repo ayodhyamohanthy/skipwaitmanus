@@ -111,4 +111,4 @@ Registration and the helper-level reproduction are not implementation acceptance
 
 ## Status
 
-PICKER-common-dir-lock: in progress — Claude Code · cb1d — 2026-11-30 — took over (10 prior takeovers, no code); red-first regressions `18eef422b` (8/10 failed on the `--git-dir` resolver), common-directory lock + legacy-lock refusal in `scripts/next-task.mjs`; 19/19 lock tests pass locally; malformed or unreadable legacy locks always refuse (packet step 4, PR1764 comment 7275664179). PR #1764, exact-head CI pending.
+PICKER-common-dir-lock: done — 55fc9730c — Claude Code · cb1d — 2026-11-30 — PR #1764 merged on green required CI: run lock per canonical Git common directory, live legacy worktree locks refuse, malformed/unreadable legacy locks always refuse (step 4); lock suites 19/19, picker 183/183.

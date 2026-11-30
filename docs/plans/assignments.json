@@ -104,7 +104,7 @@
       "tier": 2,
       "lane": "picker-single-flight",
       "branch": "agent/queue/picker-common-dir-lock",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-416",
       "dependsOn": [],
       "epic": "D-212",
@@ -138,6 +138,25 @@
       ],
       "note": "D-321/D-324/D-412 technical follow-through; appended FIFO. Session 9186 observed 300/900-second deadlines and an 847-second official retry with lost races before CEO REVIEW. Attribute phases first, then prove lower reader cost and unchanged freshness/unknown/lease/hold semantics; no manual claim or optimistic evidence. Coordinate shared picker files, never duplicate PICKER-bug-issues. D-415 (4)(b), owner Nov 28: moved to the top of the queue (owner exception to FIFO).",
       "epic": "D-212"
+    },
+    {
+      "id": "PICKER-scope-unblock-holder",
+      "title": "Scope check counts an Unblock marker as the task holder, so an unblock ruling that edits the register is not failed for files outside owns (D-370)",
+      "row": "D-212",
+      "packet": "docs/plans/PICKER-scope-unblock-holder.md",
+      "tier": 2,
+      "lane": "picker-scope-unblock-holder",
+      "branch": "agent/queue/picker-scope-unblock-holder",
+      "status": "done",
+      "syncedTo": "D-416",
+      "dependsOn": [],
+      "epic": "D-212",
+      "owns": [
+        "scripts/scope-check.mjs",
+        "scripts/scopeCheck.test.ts",
+        "docs/plans/PICKER-scope-unblock-holder.md"
+      ],
+      "note": "Hourly supervision (D-415 (1)), Nov 30: PR #1761 (PICKER-bug-issues ruling) failed scope-check because only Claim, Takeover and Fix claim markers counted as the holder."
     },
     {
       "id": "P0-goal-shell-sign-out",
