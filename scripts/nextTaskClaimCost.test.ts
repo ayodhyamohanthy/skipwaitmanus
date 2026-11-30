@@ -107,6 +107,26 @@ describe("bounded independent work", () => {
     expect(started).toEqual(items);
     expect([...seen.entries()]).toEqual(items.map(item => [item, 1]));
   });
+  it("waits for active reads to settle before propagating a failure", async () => {
+    let releaseRead: () => void = () => {};
+    const pending = new Promise<void>(resolve => { releaseRead = resolve; });
+    const failure = new Error("read failed");
+    let settled = false;
+    const started: number[] = [];
+    const run = picker.mapConcurrent([0, 1, 2], 2, async (item: number) => {
+      started.push(item);
+      if (item === 0) throw failure;
+      await pending;
+      return item;
+    });
+    const outcome = run.then(() => "success", error => { settled = true; return error; });
+    await Promise.resolve();
+    expect(started).toEqual([0, 1]);
+    expect(settled).toBe(false);
+    releaseRead();
+    expect(await outcome).toBe(failure);
+    expect(started).toEqual([0, 1, 2]);
+  });
 });
 
 type FixtureMode = "unchanged" | "move-list-ref" | "missing-commit" | "malformed-commit";

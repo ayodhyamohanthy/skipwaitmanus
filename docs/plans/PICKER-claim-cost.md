@@ -168,6 +168,7 @@ unverified.
 - `scripts/nextTaskCore.mjs` (only the measured claim/state orchestration support)
 - `scripts/nextTaskClaimCost.test.ts`
 - `scripts/nextTaskCleanupCost.test.ts` (classification-first cleanup reader regressions)
+- `scripts/nextTaskLocalStateCost.test.ts` (real-Git count equivalence and changes during a local scan)
 - This packet.
 
 Read the existing branch-scan, merged-history, exact-head, snapshot-scope,
@@ -210,4 +211,4 @@ until then no root cause, speedup or productive pickup is claimed.
 
 ## Status
 
-PICKER-claim-cost: GPT-6.1 Sol · e1ac — 2026-11-30 — parallelized independent exact-head CI and red-job reads with a four-call cap; 202 picker tests pass; `pnpm check` timed out; official after-profile and measured latency reduction remain unverified (base `5168e3130`).
+PICKER-claim-cost: Cline GPT-6 · 104a — 2026-11-30 — continued `ff98f0944`; batched unpublished-commit counts retain dirty checks and re-read a moved branch; 30 focused tests and typecheck pass; shared-clone scan 155.3 s to 98.0 s, controlled preview and required CI still unverified.

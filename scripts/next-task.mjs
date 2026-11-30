@@ -740,27 +740,75 @@ function useLoopSession(args) {
   console.log(loop.line);
 }
 
+/**
+ * Count each tip's commits outside origin in bounded graph reads, rather than walking all remote history once
+ * per local branch. Results live only for this localState call; unreadable/malformed batches use the old reads.
+ * @param {{ branch: string, sha: string }[]} branches
+ * @param {(...args: string[]) => string | null} [read]
+ */
+export function localUnpushedCounts(branches, read = tryGit) {
+  const counts = new Map();
+  const tips = [...new Set(branches.map(row => row.sha))];
+  for (let at = 0; at < tips.length; at += BRANCH_SCAN_CHUNK) {
+    const chunk = tips.slice(at, at + BRANCH_SCAN_CHUNK);
+    const rows = branches.filter(row => chunk.includes(row.sha));
+    const raw = chunk.every(sha => /^[a-f0-9]{40}$/.test(sha))
+      ? read("rev-list", "--parents", ...chunk, "--not", "--remotes=origin") : null;
+    const graph = new Map();
+    let valid = raw !== null;
+    for (const line of raw ? raw.split("\n") : []) {
+      const [sha, ...parents] = line.split(" ");
+      if (![sha, ...parents].every(value => /^[a-f0-9]{40}$/.test(value)) || graph.has(sha)
+        || parents.includes(sha) || new Set(parents).size !== parents.length) { valid = false; break; }
+      graph.set(sha, parents);
+    }
+    if (!valid) {
+      for (const { branch } of rows) counts.set(branch, Number(read("rev-list", "--count", branch, "--not", "--remotes=origin") ?? 0));
+      continue;
+    }
+    const byTip = new Map();
+    for (const tip of chunk) {
+      const seen = new Set(), pending = [tip];
+      while (pending.length) {
+        const sha = pending.pop();
+        if (seen.has(sha) || !graph.has(sha)) continue;
+        seen.add(sha);
+        pending.push(...graph.get(sha));
+      }
+      byTip.set(tip, seen.size);
+    }
+    for (const { branch, sha } of rows) counts.set(branch, byTip.get(sha));
+  }
+  return counts;
+}
+
 /** D-085: every local branch with commits no origin branch has, and every worktree with uncommitted changes. */
-function localState() {
-  const top = tryGit("rev-parse", "--show-toplevel") ?? ".";
+export function localState(read = tryGit) {
+  const top = read("rev-parse", "--show-toplevel") ?? ".";
   const worktrees = new Map();
-  for (const block of (tryGit("worktree", "list", "--porcelain") ?? "").split("\n\n")) {
+  for (const block of (read("worktree", "list", "--porcelain") ?? "").split("\n\n")) {
     const path = /^worktree (.+)$/m.exec(block)?.[1];
     const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1];
     if (path && branch) worktrees.set(branch, path);
   }
   const local = [];
-  for (const branch of (tryGit("for-each-ref", "--format=%(refname:strip=2)", "refs/heads") ?? "").split("\n").filter(Boolean)) {
+  const localBranches = (read("for-each-ref", "--format=%(refname:strip=2)%09%(objectname)", "refs/heads") ?? "")
+    .split("\n").filter(Boolean).map(line => { const [branch, sha] = line.split("\t"); return { branch, sha }; });
+  const unpublished = localUnpushedCounts(localBranches, read);
+  for (const { branch, sha } of localBranches) {
     const path = worktrees.get(branch) ?? top;
-    const unpushed = Number(tryGit("rev-list", "--count", branch, "--not", "--remotes=origin") ?? 0);
-    const dirty = worktrees.has(branch) && Boolean(tryGit("-C", path, "status", "--porcelain"));
+    const dirty = worktrees.has(branch) && Boolean(read("-C", path, "status", "--porcelain"));
+    // Another worktree can commit while this scan runs. A moved/missing branch gets the original live read.
+    const current = read("rev-parse", "--verify", "-q", `refs/heads/${branch}`);
+    const unpushed = current === sha ? unpublished.get(branch)
+      : Number(read("rev-list", "--count", branch, "--not", "--remotes=origin") ?? 0);
     if (!unpushed && !dirty) continue;
-    const onOrigin = tryGit("rev-parse", "--verify", "-q", `refs/remotes/origin/${branch}`) !== null;
-    const merged = tryGit("merge-base", "--is-ancestor", branch, "refs/remotes/origin/main") !== null;
+    const onOrigin = read("rev-parse", "--verify", "-q", `refs/remotes/origin/${branch}`) !== null;
+    const merged = read("merge-base", "--is-ancestor", branch, "refs/remotes/origin/main") !== null;
     // ahead: commits only this clone has; null means the branch itself is missing from origin with commits on it.
     local.push({ branch, ahead: onOrigin ? unpushed : (unpushed ? null : 0), dirty, path, merged });
   }
-  const mainBehind = tryGit("rev-parse", "--verify", "-q", "refs/heads/main") ? Number(tryGit("rev-list", "--count", "main..origin/main") ?? 0) : 0;
+  const mainBehind = read("rev-parse", "--verify", "-q", "refs/heads/main") ? Number(read("rev-list", "--count", "main..origin/main") ?? 0) : 0;
   return { local, mainBehind };
 }
 
