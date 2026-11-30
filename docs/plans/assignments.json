@@ -8414,14 +8414,14 @@
     },
     {
       "id": "D-099-bonus-line",
-      "title": "Referral-bonus pages, slice B: one 'Referral bonus: figure, source' line on /explore and /explore/:slug (D-099)",
+      "title": "Referral-bonus slice B: one neutral sourced employer fact on /explore/:slug only (D-374)",
       "row": "D-099",
       "packet": "docs/plans/D-099-bonus-pages.md",
       "tier": 2,
       "lane": "seo",
       "branch": "agent/queue/d099-bonus-line",
-      "status": "todo",
-      "syncedTo": "D-378",
+      "status": "done",
+      "syncedTo": "D-424",
       "dependsOn": [
         "D-099-bonus-pages",
         "D-048-p3-live-review-find",
@@ -8432,7 +8432,14 @@
         "client/src/pages/ExploreCompany.tsx",
         "client/src/components/goal/GoalListRow.tsx",
         "client/src/pages/explore/",
-        "client/src/pages/explore.bonusLine.test.tsx"
+        "client/src/pages/explore.bonusLine.test.tsx",
+        "client/src/components/bonus/ReportBonusFigure.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "design/goal-ui/captures/bonus-line/**",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md"
       ],
       "note": "D-374 (4), owner Nov 21: \"Drop the bonus lead\". Re-sync to D-374: one neutral, sourced fact line on the company page (/explore/:slug) only, with no line in the /explore list and no link to a bonus page; never a headline or a reason to refer. D-163 packet §5.5: the line goes into the pages D-048-p3-live-review-find redesigns, so it waits for that row as well as slice A. A failed bonus fetch shows no line and never blocks the directory. It also waits for D-048-F-primitives, which owns GoalListRow.tsx first. D-374 re-sync (2026-11-22): one neutral, sourced fact line on /explore/:slug only; no /explore list line, no bonus-page link."
     },
