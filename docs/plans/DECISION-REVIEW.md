@@ -898,3 +898,59 @@ Integration note: this review was written in parallel with d040's review below, 
 - **Cursor:** D-196. Earlier reviews, unresolved owner calls and D-222–D-320 review debt remain intact. This is a bounded decision review, not completed product acceptance.
 
 **Review integration (GPT-6.1 Sol · 27e6):** main `24416fdd9` adds #1791's D-172–D-195 review. Preserve that section and this PR's earlier records; the shared next cursor is now **D-196**, superseding the earlier local D-175 cursor. This additive ledger merge changes no decision, task, runtime or acceptance requirement.
+### 2026-11-30, GPT-6.1 Sol · 9642 (official CEO REVIEW; current-main user-gap pass)
+
+- **Read receipt:** current main `43e23099ad5a21045ac3ee33cf96e94fd0503bcb`; reviewed the current brief, PRD, AGENTS, BUILD_CONTINUITY, collaboration protocol, BUGFREE_GATE, queue and owner actions, plus D-420–D-424. The prior repo-only outcome is #1791 merged as `24416fdd9`; its ledger cursor is D-196. No earlier product work or task claim by this session. The official board returned CEO REVIEW after two claim races; this was a contention observation, not a controlled latency measurement. The active search, bug and picker holders remain authoritative.
+- **Current release evidence:** signed-in Live QA run [46478522328](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46478522328) succeeded on web `00eb6acb5` and API `e22ee274d`; PR #1806 records employer sign-in and `/employer`, `/employer/talent`, `/employer/billing` at 1280/390 with account menus and no page errors. #1806 remains open and behind main; its 24-hour Sentry watch remains unverified. Main CI run [46482155696](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46482155696) was still in progress on `43e23099a` when listed; a later run read returned HTTP 403, so no completion is inferred.
+- **Business evidence boundary:** no current D-018 flow-health values, D-054 web/product analytics readback or D-065 money-check result was obtained. `docs/SUPPLY_SPRINT.md` explicitly keeps the founder's message counts and company-level figures in a private tracker; its targets are not outcomes. Do not substitute CI, release or QA counts for funnel, revenue or supply results.
+- **Highest-leverage open gap:** completing `SEARCH-worldwide-open-request` closes the D-360/D-363 company-search-to-request path for a company without a referrer. The official board already assigns that slice; preserve its holder, branch and dependencies. No duplicate row or queue reorder.
+
+**Top five actual open tasks from the official picker board (holders preserved):**
+
+| Task / governing decisions | Rating | Goal fit, strongest downside and existing closure |
+| --- | --- | --- |
+| BUG-1730 — `/jobs` sign-in is outside the 320/360 px viewport (D-409, D-414) | 8/10 | Keeping sign-in visible protects the search entry; compressing the header can hide other navigation. Existing bug task owns 320/360/390/1280 proof; do not copy-edit outside it. |
+| BUG-1731 — discovered companies still say a request cannot start without a pasted job link (D-360, D-363, D-423) | 9/10 | A search result that cannot continue loses the core referral action; creating an unverified company or charging before visibility would be worse. The existing `SEARCH-worldwide-open-request` packet owns verified-domain creation, no-charge waiting and QA. |
+| BUG-1756 — `/referrer` scrolls sideways at 320 px and clips its primary action (D-150, D-414) | 8/10 | A clipped action blocks onboarding; shrinking controls can reduce readability. Keep the current owner and 320/360/390/1280 responsive regressions. |
+| BUG-1757 — the referrer work-email dialog begins below the fold (D-030, D-406, D-414) | 9/10 | A one-screen start lowers sign-in effort; referrer access must remain work-email-code only. The existing issue task owns the content and small-screen check; no method changes. |
+| BUG-1759 — Greenhouse returns the provider placeholder `N/A` as a job location (D-170, D-175, D-409) | 9/10 | Accurate location helps job selection; guessing a location is worse than no location. The existing parser task owns the provider regression and preserves honest unknowns. |
+
+**New owner decisions since the previous accepted review:**
+
+| Decision / status | Rating | Goal fit, strongest downside and action |
+| --- | --- | --- |
+| D-422 — Group Plan waits until after launch; sign-in and employer QA inputs are recorded | 9/10 | Deferring a multi-party payment/delegation flow protects launch stability; it delays that revenue path. Keep the 17 Group rows parked until the owner resumes them; the owner-reported sign-in check is not a general QA credential. |
+| D-423 — worldwide company, job and waiting-request search | 9/10 | Removing the company-coverage discovery dead end supports global search; uncertain entity or source matching could misroute a request. Keep the official-domain, free-source, no-charge-before-visibility and off-switch boundaries in the existing search packet. |
+| D-424 — paged careers jobs and LinkedIn-style filters from a proven company board | 9/10 | Relevant filters reduce search effort; no one board covers all employers and a false namesake board would mislead. Preserve the 2,000-job bound, official-board proof, source terms and honest empty/degraded states; the switch stays off. |
+
+D-420's employer-parity ruling (9/10) and D-421's bounded growth release (8/10) retain their prior ratings. Neither makes the remaining live QA/Sentry acceptance or owner-held switches complete.
+
+**Next 20 active entries from the D-196 cursor (surviving clauses):**
+
+| Decision / status | Rating | Goal fit; strongest downside and existing proof/action |
+| --- | --- | --- |
+| D-196 — active, unsold referrer-plan exception | 7/10 | Level-matched first access could fund the service; paid employee access can undermine trust. D-219's reviewed-routing and no-charge gates remain unmet; no pricing or build proposal here. |
+| D-200 — active, amended | 9/10 | Parallel sessions increase delivery capacity; claim races and stale state can waste that capacity. Keep fresh authoritative reads, ownership and protected CI; this review's retries are not a speed benchmark. |
+| D-201 — active, safety-gated | 9/10 | A shared assistant can reduce effort; an unsafe flag could expose data or money. Keep all Skippy flags off until the existing repair/release proof is complete. |
+| D-202 — active | 9/10 | Decision sync prevents obsolete work; a stamp without packet review is ritual. Continue the picker-enforced newest-decision check and task-specific resync. |
+| D-204 — active free-first tool rule | 9/10 | Existing free tools preserve budget; credits can fall through to card charges without a hard stop. No new service, paid plan or account action is proposed. |
+| D-205 — active, implemented in part | 9/10 | Safe cleanup reduces clone noise; ancestry mistakes can delete active work. Preserve the existing done-and-merged proof and live-claim protections. |
+| D-206 — active review method | 9/10 | Re-rating catches stale assumptions; review churn can delay implementation. Keep evidence, top-task ownership and honest missing-data caveats; this review changes no policy. |
+| D-212 — active release discipline | 9/10 | Required checks and post-release proof protect basic flows; too many gates can delay safe fixes. Keep exact-head CI, live QA and the 24-hour watch distinct. |
+| D-219 — active frozen seeker pricing | 9/10 | A single current price book avoids misquotes; missing checkout and conversion proof can overstate readiness. Preserve the frozen book, unsold legacy products and owner-only price changes. |
+| D-220 — active 24-hour poster first look | 8/10 | A short first look rewards the employee who sourced a role; stale routing could delay colleagues. Keep poster timing distinct from request expiry and paid priority; no timing change without evidence. |
+| D-221 — active supersession audit rule | 8/10 | Naming supersession prevents stale builds; an audit label cannot resolve a real owner conflict. Preserve affected-task references and current packet sync. |
+| D-222 — active personal referral-count display | 8/10 | A person's remaining allowance improves clarity; a referrer must not receive plan or purchase controls. Keep one grounded unit and the existing role-specific shell tests. |
+| D-223 — active file-owned task slicing | 9/10 | Small parallel tasks expose output dependencies; excessive handoffs can slow integration. Keep ownership, minimal dependency edges and composed-flow proof. |
+| D-224 — active dark-token compatibility contract | 9/10 | A constrained dark palette avoids light-theme regressions; token admission alone proves no route is safe. Preserve the owner hold and route/state/contrast acceptance. |
+| D-225 — active build-continuity rule, role clause amended | 9/10 | Current instructions and prior outcomes prevent stale restarts; preflight and picker cost can consume build time. Preserve one exact claim and use the existing claim-cost acceptance for latency work. |
+| D-227 — active privacy-bounded demand list | 9/10 | Aggregate demand can invite supply; small cells can identify people or imply coverage. Keep the three-person threshold, manual admission and no availability promise. |
+| D-235 — active session-continuation rule | 9/10 | One bounded handoff avoids repeated manual starts; a stale session can still lose its claim. Preserve exact session identity, pushed work and real progress after each handoff. |
+| D-238 — active release verification boundary, amended by D-240 | 9/10 | Per-surface release checks distinguish deployed from verified; partial deploys can be mislabeled. Keep runtime-only gates and exact live-SHA comparison. |
+| D-239 — active CI test-integrity contract | 9/10 | Pinned consumer checks protect core behavior; brittle pins can block unrelated safe work. Extend pins additively and retain meaningful negative controls. |
+| D-240 — active failed/partial deploy verification | 9/10 | Verifying failed and partial releases catches real production skew; duplicate alerts can distract responders. Preserve supersession and incident deduplication in the existing smoke planner tests. |
+
+- **Excluded from the active count:** D-197/199 and D-210–D-217 are completed coordination or one-time unblock records; D-198 was withdrawn; D-203's role wording is superseded by D-200/D-225; D-209's device decisions were replaced by D-408; D-226/D-228/D-231/D-236/D-237 are one-time dispositions; D-229 was proposed, not adopted; D-230/D-232's unsupported coordinator holds are historical. Absent IDs are not invented. Previously reviewed D-222–D-240 entries are re-rated here as the next cursor slice; their earlier ratings remain history.
+- **Disposition and owner input:** no new D-number, packet, task, queue reorder, switch, price, login method, legal text or spending action. Existing holders own the top-five fixes and worldwide-search completion. Recommendation **8/10** (carried from D-397, not a new request): the owner or an already-authorized runner should record a private read-only D-018/D-054/D-065 snapshot; strongest counterargument is that the founder can inspect the admin panel directly and a new automated read path may require privileged access. Use no new service, secret or public customer data. The existing public supply tracker remains blank by design; no result is claimed.
+- **Verification boundary:** live QA run 46478522328 is an inspected existing result, not rerun here. Main CI 46482155696 was in progress; subsequent authenticated run read returned HTTP 403. Funnel, outside-referrer supply, current money-check result and the 24-hour Sentry watch remain unverified.
+- **Cursor:** D-241. This is a bounded decision review, not product release acceptance or evidence that all goals are complete.
