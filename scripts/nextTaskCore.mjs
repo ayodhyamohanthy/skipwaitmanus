@@ -124,6 +124,121 @@ const RESERVED = ["agent/review/", "agent/heartbeat/", "agent/architect/", "agen
 /** Marker-only refs nobody commits work to; local copies of them are never "your work". */
 const MARKER_ONLY = ["agent/review/", "agent/heartbeat/", "agent/reports/", LAND_SLOT];
 
+/** PICKER-bug-issues: issue rows are live GitHub work, not rows persisted in assignments.json. */
+export const BUG_ISSUE_PAGE_SIZE = 100;
+export const BUG_ISSUE_PACKET = "docs/plans/QA-automated-testers.md";
+export const BUG_ISSUE_LANE = "picker-bug-issues";
+const BUG_ISSUE_ID = number => `BUG-${number}`;
+
+const issueLabelNames = issue => (Array.isArray(issue?.labels) ? issue.labels : [])
+  .map(label => typeof label === "string" ? label : label?.name)
+  .filter(label => typeof label === "string");
+
+/** The only issue classes that enter the picker. Pull requests and malformed issues are excluded. */
+export function eligibleBugIssue(issue) {
+  if (!issue || issue.state !== "open" || !Number.isSafeInteger(issue.number) || issue.number < 1) return null;
+  const labels = new Set(issueLabelNames(issue));
+  const bug = labels.has("bug") && (labels.has("automated") || labels.has("ai-tester"));
+  const ux = labels.has("ux-gap");
+  if (!bug && !ux) return null;
+  return { kind: bug ? "bug" : "ux-gap", labels: [...labels].sort() };
+}
+
+/** Complete-page reader shared by the picker tests and its GitHub REST loader. */
+export async function collectOpenIssues({ firstPage, fetchPage, maxPages = 20 }) {
+  if (!Array.isArray(firstPage)) return { issues: [], complete: false, reason: "the first issue page is not a list" };
+  const issues = [...firstPage];
+  let page = firstPage, read = 1;
+  while (page.length === BUG_ISSUE_PAGE_SIZE) {
+    if (read >= maxPages) return { issues, complete: false, reason: `issue page ${read} of ${maxPages} is still full` };
+    read += 1;
+    let next;
+    try { next = await fetchPage(read); }
+    catch (error) { return { issues, complete: false, reason: `issue page ${read} unreadable: ${error?.message ?? String(error)}` }; }
+    if (!Array.isArray(next)) return { issues, complete: false, reason: `issue page ${read} is not a list` };
+    issues.push(...next);
+    page = next;
+  }
+  return { issues, complete: true };
+}
+
+const issueSlug = title => String(title ?? "issue")
+  .normalize("NFKD").replace(/[^\x00-\x7F]/g, "")
+  .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "issue";
+
+export function bugIssueBranch(issue) {
+  if (!Number.isSafeInteger(issue?.number) || issue.number < 1) throw new TypeError("bug issue number is required");
+  return `agent/bug/${issue.number}-${issueSlug(issue.title)}`;
+}
+
+/** Static CI consumers can recognize a claimed issue branch before fetching the live issue body. */
+export function bugIssueTaskFromBranch(branch) {
+  const match = /^agent\/bug\/([1-9][0-9]*)-([a-z0-9.-]+)$/.exec(String(branch ?? ""));
+  if (!match) return null;
+  const number = Number(match[1]);
+  return {
+    id: BUG_ISSUE_ID(number),
+    title: `Issue #${number}`,
+    row: "PICKER-bug-issues",
+    packet: BUG_ISSUE_PACKET,
+    tier: 2,
+    lane: `${BUG_ISSUE_LANE}-${number}`,
+    branch,
+    status: "todo",
+    dependsOn: [],
+    note: `Live GitHub issue #${number}`,
+    bugIssue: true,
+    issueNumber: number,
+  };
+}
+
+/** Convert a fetched issue into the normal task shape consumed by buildView and claim(). */
+export function bugIssueTask(issue) {
+  const eligibility = eligibleBugIssue(issue);
+  if (!eligibility) return null;
+  return {
+    id: BUG_ISSUE_ID(issue.number),
+    title: issue.title || `Issue #${issue.number}`,
+    row: "PICKER-bug-issues",
+    packet: BUG_ISSUE_PACKET,
+    tier: 2,
+    lane: `${BUG_ISSUE_LANE}-${issue.number}`,
+    branch: bugIssueBranch(issue),
+    status: "todo",
+    dependsOn: [],
+    note: `GitHub issue #${issue.number}: ${eligibility.kind}`,
+    bugIssue: true,
+    issueNumber: issue.number,
+    issueUrl: typeof issue.html_url === "string" ? issue.html_url : null,
+    issueCreatedAt: typeof issue.created_at === "string" ? issue.created_at : null,
+    issueKind: eligibility.kind,
+    issueLabels: eligibility.labels,
+  };
+}
+
+/** Deduplicate dual-labelled issues and preserve the oldest-created-first dispatch order. */
+export function bugIssueTasks(issues) {
+  if (!Array.isArray(issues)) return [];
+  const unique = new Map();
+  for (const issue of issues) {
+    if (!Number.isSafeInteger(issue?.number)) continue;
+    if (unique.has(issue.number)) {
+      const prior = unique.get(issue.number);
+      prior.labels = [...(prior.labels ?? []), ...issueLabelNames(issue).map(name => ({ name }))];
+      continue;
+    }
+    unique.set(issue.number, { ...issue, labels: issueLabelNames(issue).map(name => ({ name })) });
+  }
+  return [...unique.values()].map(bugIssueTask).filter(Boolean).sort((a, b) => {
+    const at = Date.parse(a.issueCreatedAt ?? "");
+    const bt = Date.parse(b.issueCreatedAt ?? "");
+    return (Number.isFinite(at) ? at : Number.MAX_SAFE_INTEGER) - (Number.isFinite(bt) ? bt : Number.MAX_SAFE_INTEGER)
+      || a.issueNumber - b.issueNumber;
+  });
+}
+
+const isBugIssueTask = task => task?.bugIssue === true && Number.isSafeInteger(task.issueNumber);
+
 export const slugOf = branch => branch.split("/").pop();
 export const reviewLockOf = task => `agent/review/${slugOf(task.branch)}`;
 export const architectLockOf = task => `agent/architect/${slugOf(task.branch)}`;
@@ -212,8 +327,11 @@ const PAGE_SIZE = 100;
  * window that reaches back to its completeAt covers everything merged since. Per candidate: { state: "merged",
  * number, mergeSha } | { state: "unknown", reason } | absent (no merged pull request: none). Unknown is never done,
  * and evidence already found is kept when a later read fails.
+ * PICKER-landed-scan-depth: the cap is 60 pages (6,000 closed pull requests). At 12 the repository outgrew it
+ * (about 1,650 closed by Nov 30 2026), so no clone's cache could ever complete and rows that landed long ago were
+ * unknown and handed out again. A clone now reads every page once, then one page per run as before.
  */
-export async function collectLandedEvidence({ repo, candidates, firstPage, fetchPage, verify, cache = null, now, maxPages = 12 }) {
+export async function collectLandedEvidence({ repo, candidates, firstPage, fetchPage, verify, cache = null, now, maxPages = 60 }) {
   const usable = cache && cache.repo === repo && cache.completeAt && cache.merged && typeof cache.merged === "object" ? cache : null;
   const found = new Map();
   const add = (ref, entry) => {
@@ -414,6 +532,37 @@ export function chooseSessionName({ requested, newSession = false, records = {},
     ? heldAllBy({ ...state, claimant: rec.name, mainSha, now }).map(pick => ({ id: pick.task?.id ?? slugOf(pick.lock), movedAt: claimMovedAt(pick, state.branches, rec.name) }))
     : [];
   return resumeDecision({ requested, newSession, records, claims, tag, now });
+}
+
+/**
+ * PICKER-durable-session (D-415 (4)(a)): `scripts/agent-loop.mjs --session "<model>"` keeps one name for the loop's
+ * whole life and passes it to every run in this variable. Only that loop runs under the name, so a bare claim of the
+ * same model takes it as its own at once (no D-401 quiet wait) and is handed that name's unfinished claims.
+ */
+export const LOOP_SESSION_ENV = "SKIPWAIT_SESSION_NAME";
+const LOOP_TAG = /^[0-9A-Za-z_-]{1,16}$/;
+const D401 = "so this claim picks its name as usual (D-401)";
+
+/**
+ * The loop's name for a bare `--claim "<model>"`, from the variable's value `env`. It is used only when it is exactly
+ * what sessionName mints for that model and its tag; anything else is ignored with one line, never partly used.
+ * -> null (unset, or the claim names its session) | { name, line } | { ignored }
+ */
+export function loopSessionName({ requested, newSession = false, env }) {
+  if (env === undefined || env === null || env === "") return null;
+  const model = sanitizeName(requested);
+  if (model.includes(" · ")) return null;
+  const raw = String(env), shown = sanitizeName(raw);
+  if (newSession) return { ignored: `${LOOP_SESSION_ENV} "${shown}" ignored: --new-session asks for a separate session.` };
+  const at = raw.lastIndexOf(" · "), tag = at < 0 ? "" : raw.slice(at + 3);
+  if (shown !== raw || !LOOP_TAG.test(tag) || raw.indexOf(" · ") !== at) {
+    return { ignored: `${LOOP_SESSION_ENV} "${shown}" is not a session name of the form "<model> · <tag>"; ignored, ${D401}.` };
+  }
+  if (sessionName(model, tag) !== raw) return { ignored: `${LOOP_SESSION_ENV} "${raw}" is not a session of "${model}"; ignored, ${D401}.` };
+  return {
+    name: raw,
+    line: `Session name "${raw}" from this agent loop (${LOOP_SESSION_ENV}): its unfinished claims stay yours. Use exactly this name for --heartbeat, --report, --verdict and --fixed.\n`,
+  };
 }
 /** A refused marker push: lost to another agent ("race"), or anything else ("error", which must stop the run). */
 export function classifyPushError(stderr) {
@@ -1327,7 +1476,13 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
     // about to become landable: withheld solely by unmet dependencies, each of which already has an open pull request
     // with green required CI (and more than status notes, D-412 (3)). Anything else is passed over, so WAIT returns.
     const behindOf = v => { const n = prBehind.get(v.work); return Number.isSafeInteger(n) && n >= 0 ? n : null; };
-    const depAboutToLand = d => { const dep = byId.get(d); return Boolean(dep?.pr) && dep.ci === "green" && !dep.statusOnly; };
+    // PICKER-dep-about-to-land (D-415 (4)(c)): a dependency parked at `owner`, blocked, or itself waiting on unmet
+    // dependencies cannot land soon, whatever its pull request shows, so it never makes a draft worth refreshing.
+    const depAboutToLand = d => {
+      const dep = byId.get(d);
+      if (!dep?.pr || dep.ci !== "green" || dep.statusOnly) return false;
+      return dep.task.status !== "owner" && !dep.blockWaitingForEvidence && unmetOf(dep).length === 0;
+    };
     const withheld = v => v.task.status !== "owner" && !v.blockWaitingForEvidence && unmetOf(v).length > 0 && unmetOf(v).every(depAboutToLand);
     for (const v of view) {
       if ((only && v.task.id !== only) || v.done || !v.pr || !v.info || !withheld(v) || avoid.has(v.task.id) || staleOf(v) || !quiet(workAt(v))) continue;
@@ -1375,6 +1530,11 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   const heldBy = v => { if (v.task.status === "architect") return undefined; const lh = heldLanes.get(v.task.lane); return (lh && !dependsOnTask(byId.get(lh), v.task.id) ? lh : undefined) ?? v.task.dependsOn.map(d => heldIds.get(d)).find(Boolean); };
   // A restricted pick walks the rows above its target only for the holds they put on it (D-109); it hands none of them.
   const lastRow = only ? onlyAt : view.length - 1;
+  // Bug issues are a separate live pool: pending work and the claimant's own work still win, but the oldest
+  // eligible issue wins before an ordinary new build. Their lanes are unique per issue, so one blocked fix never
+  // prevents another independent issue from being repaired.
+  let bugPending = null;
+  let bugNew = null;
   for (let i = 0; i <= lastRow; i++) {
     if (mine && i >= mine.at) break;
     const holder = heldBy(view[i]);
@@ -1408,6 +1568,11 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
       if (action.landing) { landingWait ??= action; actions[i] = null; continue; }
       return action;
     }
+    if (isBugIssueTask(view[i].task)) {
+      if (PENDING_KINDS.has(action.kind)) bugPending ??= withHold(action);
+      else if (!bugNew) bugNew = withHold(action);
+      continue;
+    }
     if (!PENDING_KINDS.has(action.kind)) continue;
     // D-085: pending work ranked above your own comes first; your own claim waits, pushed.
     return withHold(mine ? { ...action, holds: { id: mine.task.id, branch: mine.work ?? mine.lock } } : action);
@@ -1420,6 +1585,8 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
     const { at, ...pick } = mine;
     return withHold(pick);
   }
+  if (bugPending) return bugPending;
+  if (bugNew) return bugNew;
   for (let i = 0; i < view.length; i++) {
     const action = actions[i];
     if (!action || action.kind === "gate" || PENDING_KINDS.has(action.kind)) continue;

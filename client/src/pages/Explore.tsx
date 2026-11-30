@@ -39,7 +39,9 @@ import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { UniversalSearchResults } from "./explore/UniversalSearchResults";
 import type { DiscoveredCompany } from "@shared/companies";
+import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
 import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
+import { DiscoveredCompanyJobs } from "./explore/DiscoveredCompanyJobs";
 
 // The goal line is the seeker's goal in their words; the directory IS the
 // next step, so the search lives inside the block. The page does not export
@@ -72,6 +74,9 @@ export default function Explore() {
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
   const companySearch = useUniversalSearch(query, typeahead);
+  // SEARCH-worldwide-company-jobs (D-423): the worldwide company the seeker picked; its jobs replace the search results.
+  const [pickedDiscovered, setPickedDiscovered] = useState<DiscoveredCompany | null>(null);
+  const discoveredJobs = typeahead && DISCOVERED_JOBS_ENABLED;
   // The server suggests by company name; the directory filter also matches function and industry.
   // "Unlisted" needs both: an answered search with no company and no directory row for the query.
   // Whether the company exists is a question about the query alone: the active
@@ -255,6 +260,7 @@ export default function Explore() {
           draftState={composer.draftState}
           error={composer.sendError}
           sent={composer.sent}
+          bothRolesPrompt={composer.bothRolesPrompt}
           onAnother={another}
         />
       ) : undefined}
@@ -266,7 +272,7 @@ export default function Explore() {
         <GoalNextStep reason="Search for your company, then request a referral.">
           <div>
             {typeahead ? (
-              <CompanyTypeahead value={query} onChange={setQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} />
+              <CompanyTypeahead value={query} onChange={setQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs ? setPickedDiscovered : undefined} />
             ) : (
               <GoalSearchInput label="Search companies" placeholder="Company, function or industry…" value={query} onChange={setQuery} />
             )}
@@ -285,7 +291,11 @@ export default function Explore() {
                       ? "Still loading companies."
                       : typeahead && companySearch.status === "loading"
                         ? "Still checking that name."
-                        : commitBlockedReason
+                        // A picked worldwide company's own jobs replace the results; the
+                        // commit never jumps to another company's keyword match.
+                        : discoveredJobs && pickedDiscovered
+                          ? `Pick a ${pickedDiscovered.name} job below, or paste a job link on the ask page.`
+                          : commitBlockedReason
               }
               onClick={findCompany}
             >
@@ -294,7 +304,7 @@ export default function Explore() {
           </div>
         </GoalNextStep>
         </div>
-        {typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
+        {discoveredJobs && pickedDiscovered ? <DiscoveredCompanyJobs company={pickedDiscovered} /> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
         <p className="mt-3 text-g-meta text-g-ink-3">{FREE_ASKS_CHIP}.</p>
         <div role="group" aria-label="Filter companies" className="mt-4 flex flex-wrap gap-2 max-gdesk:gap-y-3">
           <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); }} />
@@ -359,7 +369,7 @@ function DiscoveredLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
   );
 }
 
-function CompanyTypeahead({ value, onChange, search, unlisted, onOpen }: { value: string; onChange(value: string): void; search: UniversalSearchState; unlisted: boolean; onOpen(slug: string): void }) {
+function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDiscovered }: { value: string; onChange(value: string): void; search: UniversalSearchState; unlisted: boolean; onOpen(slug: string): void; onPickDiscovered?(company: DiscoveredCompany | null): void }) {
   const listId = useId();
   const [active, setActive] = useState(-1);
   const [dismissed, setDismissed] = useState(false);
@@ -377,6 +387,8 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen }: { value
 
   useEffect(() => { setActive(-1); }, [query, suggestions, discovered]);
   useEffect(() => { setConfirm(null); }, [query]);
+  // SEARCH-worldwide-company-jobs: the page shows the picked company's jobs while the pick stands.
+  useEffect(() => { onPickDiscovered?.(confirm); }, [confirm, onPickDiscovered]);
   useEffect(() => {
     if (!query || tracked.current === query) return;
     if (options.length > 0) { tracked.current = query; trackClarityEvent("journey_company_suggested"); }
