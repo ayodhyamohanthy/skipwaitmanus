@@ -25,7 +25,7 @@ export const ACCOUNTS = Object.freeze({
 
 /** Signed-in routes per role, each checked against client/src/App.tsx by the tests. */
 export const ROUTES = Object.freeze({
-  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support"]),
+  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]),
   referrer: Object.freeze(["/referrer-home", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]),
 });
 
