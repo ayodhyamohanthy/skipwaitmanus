@@ -10740,6 +10740,31 @@
       ],
       "syncedTo": "D-414",
       "note": "Owner, Nov 27 2026, in a Claude Code session: approved a safe clean-up after the first full sync on his Mac listed ~60 worktrees and 100+ branches as left for you. Never deletes anything unsaved or anything GitHub lacks; dry run by default. Claude Code builds it in the same session."
+    },
+    {
+      "id": "D-057-referrer-continuity",
+      "title": "Plan approved referrer continuity: personal-login linking, employer change, private gap record and deferred Find nudge (D-057)",
+      "row": "D-057-referrer-continuity",
+      "packet": null,
+      "tier": 1,
+      "lane": "referrer-continuity",
+      "branch": "agent/queue/d057-referrer-continuity",
+      "status": "architect",
+      "syncedTo": "D-421",
+      "dependsOn": [
+        "D-057-session-gate"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "docs/plans/D-057-referrer-continuity.md",
+        "docs/plans/D-057-referrer-continuity-*.md",
+        "docs/plans/assignments.json",
+        "docs/plans/README.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/MOBILE-app-flow.md",
+        "docs/DECISIONS.md"
+      ],
+      "note": "Docs-only architect assignment restoring approved D-057, not feature delivery. Audit current alias/auth, in-portal work-email enrollment/change, impact/history and own-employer paths plus active work and holders. Write an executable parent packet and file-owned child packets; register normal implementation, QA and separate release children at the FIFO tail under D-223, preserving in-flight work. Plan proven in-portal personal email/password or Google linking to the same canonical person with identityLinkAudits; a new work-email code moves employer and ends old-company access while history survives; a gap keeps only the private record with no referrer powers. Never merge distinct people with credits, requests or referrals. Lock shared contracts before logic and use migration-first children if storage changes are needed. Require red-first proof of linking/ownership, cross-user isolation, races, idempotency, response-loss recovery, employer-change/logout/suspension/session revocation and founder protection. Keep D-245 in-session step-up distinct from standalone sign-in; preserve D-398 screen-name/link stability, D-400 founder access, D-406/D-408 sign-in rules and D-414/D-415 own-employer protection across aliases and company domains. Include the omitted work-email-only referrer Find personal-login nudge (MOBILE packet, merged PR #1744) in a child after real continuity exists, not as a completed MOBILE-both-prompt feature. If current decisions do not settle money/document handling of existing old-employer claimed or accepted requests, leave an explicit owner question; invent no policy. Completion delivers planning docs and registered children only: no runtime owns, source claim, implementation or activation. Future build additions start off and release separately; D-421 mobile switches and acceptance remain unchanged."
     }
   ]
 }
