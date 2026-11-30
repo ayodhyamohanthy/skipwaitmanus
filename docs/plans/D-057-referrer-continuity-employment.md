@@ -7,7 +7,7 @@
 | Task / tier | `D-057-referrer-continuity.employment` / 1 |
 | Lane / branch | `d057-continuity-employment` / `agent/queue/d057-continuity-employment` |
 | Depends on | `D-057-referrer-continuity.storage` |
-| Checked | main `00eb6acb5f94d4dba933c7c726c10b7334ac7296`, D-424 |
+| Checked | main `2b7194d8031f9c22b82a34f39bc1b6193c62e439`, D-424 |
 
 ## Goal and governing rules
 
@@ -55,5 +55,5 @@ Done is a tested service boundary and explicit unresolved-policy refusal, not ac
 
 ## Status
 
-D-057-referrer-continuity.employment: in progress — GPT-6.1 Sol · 3603 — 2026-12-01 — branch `agent/queue/d057-continuity-employment`; storage dependency is not yet landed, so schema-backed transaction and concurrency acceptance remain unverified.
+D-057-referrer-continuity.employment: ahead work paused at dependency — GPT-6.1 Sol · 3603 — 2026-12-01 — branch `agent/queue/d057-continuity-employment`; main `2b7194d8`; the storage branch/PR contains only its claim/status, with no migration-backed model or transaction API. Need the storage output before implementing schema-backed employment/history services; no runtime implementation or acceptance claimed.
 D-057-referrer-continuity.employment: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — employment/gap/history services unbuilt; old-work policy and composed access/concurrency acceptance remain unverified.
