@@ -126,9 +126,9 @@
       "packet": "docs/plans/PICKER-claim-cost.md",
       "tier": 2,
       "lane": "picker-claim-cost",
-      "branch": "agent/queue/picker-claim-cost",
+      "branch": "agent/queue/picker-claim-cost-acceptance",
       "status": "todo",
-      "syncedTo": "D-416",
+      "syncedTo": "D-420",
       "dependsOn": [],
       "owns": [
         "scripts/next-task.mjs",
@@ -136,7 +136,7 @@
         "scripts/nextTaskClaimCost.test.ts",
         "docs/plans/PICKER-claim-cost.md"
       ],
-      "note": "D-321/D-324/D-412 technical follow-through; appended FIFO. Session 9186 observed 300/900-second deadlines and an 847-second official retry with lost races before CEO REVIEW. Attribute phases first, then prove lower reader cost and unchanged freshness/unknown/lease/hold semantics; no manual claim or optimistic evidence. Coordinate shared picker files, never duplicate PICKER-bug-issues. D-415 (4)(b), owner Nov 28: moved to the top of the queue (owner exception to FIFO).",
+      "note": "D-321/D-324/D-412 technical follow-through; appended FIFO. Session 9186 observed 300/900-second deadlines and an 847-second official retry with lost races before CEO REVIEW. Attribute phases first, then prove lower reader cost and unchanged freshness/unknown/lease/hold semantics; no manual claim or optimistic evidence. Coordinate shared picker files, never duplicate PICKER-bug-issues. D-415 (4)(b), owner Nov 28: moved to the top of the queue (owner exception to FIFO). D-200/D-373(6) continuation: PR #1768 merged 2a5f59aa5 with packet/cleanup optimizations, but its description and packet explicitly leave material latency acceptance unfinished. The merged branch makes the picker count this todo row done. Fresh unoccupied carrier preserves the row/order/lane/tier/owns/dependencies and prior proof; no claim is inherited. Re-profile current main, account for already-landed branch-scan batching, repair only measured remaining reads, then prove equivalent-snapshot cost/freshness and a real official pickup before completion. D-419/D-420 change no claim-cost contract.",
       "epic": "D-212"
     },
     {
@@ -7155,7 +7155,7 @@
       "tier": 2,
       "lane": "d048-retire-employer",
       "branch": "agent/queue/d048-k-employer-fresh",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-420",
       "dependsOn": [
         "D-048-release-platform"
@@ -7837,18 +7837,24 @@
       "lane": "supply-inbox",
       "branch": "agent/queue/d089-request-inbox",
       "status": "todo",
-      "syncedTo": "D-354",
+      "syncedTo": "D-421",
       "dependsOn": [
         "D-089.server",
         "D-089.ui"
       ],
-      "note": "D-327 packet §5.3 (release row, D-223 (3)): flips REQUEST_INBOX_LINK_ENABLED after D-089.server and D-089.ui land; no-money QA on a preview (name set, copy, pause/resume, signed-out seeker sends through the vanity link, marker shows); 1280/390 captures go to the owner before the flip (D-089 (3), BACKLOG item 10; packet §4.10) together with the independent Tier 1 review (public payload, real-name check, D-019(e)); syncs AGENTS.md, PRD, BACKLOG item 10 and the §3b row D-089. Registered by D-327 (drafted Nov 2 as D-280, renumbered Nov 7 as D-289 and Nov 12 as D-327): the Oct 31 \"new rows paused\" clause was the coordinator's recommendation, not an owner restriction (D-274 correction), so the two build rows are rows on main and this row waits on them directly; the temporary D-090-BYOR and D-086-demand-list edges are dropped per packet §11 and the PICKER-owns-scope overlap clears through the build rows (scripts/nextTaskCore.mjs:350-356). D-099-bonus-pages keeps waiting for this row.",
+      "note": "D-327 packet §5.3 (release row, D-223 (3)): flips REQUEST_INBOX_LINK_ENABLED after D-089.server and D-089.ui land; no-money QA on a preview (name set, copy, pause/resume, signed-out seeker sends through the vanity link, marker shows); 1280/390 captures go to the owner before the flip (D-089 (3), BACKLOG item 10; packet §4.10), plus the §13 implementation/acceptance self-check (public payload, real-name check, D-019(e)) and green required CI on the exact head (D-370); syncs AGENTS.md, PRD, BACKLOG item 10 and the §3b row D-089. Registered by D-327 (drafted Nov 2 as D-280, renumbered Nov 7 as D-289 and Nov 12 as D-327): the Oct 31 \"new rows paused\" clause was the coordinator's recommendation, not an owner restriction (D-274 correction), so the two build rows are rows on main and this row waits on them directly; the temporary D-090-BYOR and D-086-demand-list edges are dropped per packet §11 and the PICKER-owns-scope overlap clears through the build rows (scripts/nextTaskCore.mjs:350-356). D-099-bonus-pages keeps waiting for this row.",
       "owns": [
         "shared/requestInboxLink.ts (switch only)",
+        "server/privateReferralRoutes.requestInboxLink.test.ts (tests only; no runtime changes)",
         "AGENTS.md",
         "docs/PRD.md",
         "docs/KIT_V4_BUILD_PLAN.md",
-        "docs/BACKLOG.md"
+        "docs/BACKLOG.md",
+        "shared/requestInboxLink.test.ts",
+        "client/src/pages/goal/links/goalLinks.test.tsx",
+        "client/src/pages/fastTrack.dm.test.tsx",
+        "design/goal-ui/captures/request-inbox-link/**",
+        "e2e/personal-link.e2e.ts"
       ]
     },
     {
@@ -10273,13 +10279,13 @@
       "lane": "group-migration",
       "branch": "agent/queue/group-migration-implementation",
       "status": "todo",
-      "syncedTo": "D-407",
+      "syncedTo": "D-409",
       "dependsOn": [
         "GROUP-contracts"
       ],
       "epic": "GROUP",
       "owns": [
-        "drizzle/deploy/*_group_plan.sql",
+        "drizzle/deploy/0128_group_plan.sql",
         "e2e/group-plan-schema.e2e.ts",
         "docs/plans/GROUP-schema-contract.md",
         "docs/plans/GROUP-plan-split.md"

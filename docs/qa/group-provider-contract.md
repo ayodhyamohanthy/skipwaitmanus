@@ -19,6 +19,12 @@ were reused; their historical test results are not fresh validation of this cand
 | https://apidocs.chargebee.com/docs/api/idempotency | 2026-11-30 | Keys are bounded to 100 characters; the replay window is 30 minutes. Concurrent requests can return 409; changed replay parameters can return 422. No new-key retry around a failure is implemented. |
 | https://apidocs.chargebee.com/docs/api/events | 2026-11-30 | v2 underscore event names, event-ID deduplication and resource-local `resource_version` ordering; authentication and settlement are separate obligations. |
 | https://apidocs.chargebee.com/docs/api/getting-started | 2026-11-30 | Lists follow `next_offset` using `offset`, default 10 and maximum 100 per page. This adapter performs no listing; a recovery reader must exhaust pagination. |
+| https://apidocs.chargebee.com/docs/api/subscriptions/subscription-object and https://www.chargebee.com/docs/billing/2.0/subscriptions/subscriptions | 2026-11-30 | One subscription contains one plan price; remaining items are compatible addons/charges. Quantity does not create independent subscription terms. The documented 900-subscription customer limit includes inactive subscriptions. |
+| https://apidocs.chargebee.com/docs/api/gifts/gift-object and https://apidocs.chargebee.com/docs/api/gifts/claim-a-gift | 2026-11-30 | Gifts prepay a future subscription and finalize its invoice term on claim, but the claimed subscription is non-renewing. This is not evidence of buyer-funded recurring renewal. |
+| https://www.chargebee.com/docs/billing/2.0/subscriptions/gift-subscriptions and https://www.chargebee.com/docs/billing/2.0/kb/product-catalog/can-a-normal-plan-be-subscribed-as-a-gift-plan | 2026-11-30 | Gifting explicitly excludes Razorpay and requires gift plans; ordinary plans cannot simply use the gift checkout. This is a documented route limitation, not an inspection of existing site configuration. |
+| https://apidocs.chargebee.com/docs/api/subscriptions/charge-future-renewals | 2026-11-30 | Advance renewal invoicing requires an active subscription and the enabled site feature. It does not establish prepaid reservations for unknown future candidate claim times. |
+| https://apidocs.chargebee.com/docs/api/subscriptions/remove-scheduled-cancellation | 2026-11-30 | Removing scheduled cancellation explicitly excludes gift subscriptions; it is not a supported conversion to buyer-funded recurring gift renewal. |
+| https://apidocs.chargebee.com/docs/api/gifts/create-a-gift-subscription-for-items and https://apidocs.chargebee.com/docs/api/hosted_pages/checkout-gift-subscription-for-items | 2026-11-30 | Direct gift creation requires an existing receiver customer/name/email. Hosted gift checkout instead selects the first receiver customer matching the email, or creates one; neither establishes canonical candidate identity from an uploaded list. |
 
 ## 2. Supported boundary and remaining provider contract
 
@@ -29,13 +35,47 @@ reclassified as a charge, no arbitrary price override is sent, and no new Group 
 **D-413 plan-seat composition remains unverified.** The buyer prepays, but each candidate needs
 their own full provider-confirmed monthly term beginning on their future claim. Immediate quantity-N
 subscription checkout, one subscription per band, or merely splitting two pages does not prove that
-contract. Multiple plan prices are contemplated by current subscription documentation; the limitation
-here is the unproven claim-start/prepayment mapping, not a blanket multi-plan API prohibition.
+contract. A subscription contains exactly one plan price; its remaining items must be compatible
+addons or charges. Mixed bands therefore require separate subscriptions. Splitting pages alone
+still does not establish prepaid funding or independently claim-started terms.
 
-Bounded next design: establish an explicit prepaid-funding receipt and per-candidate activation/renewal
-mapping against the shared component contract, or obtain an authorized alternative. Prove invoice,
-term, refund and payer bindings in TEST before supporting plan sales. No such mapping, commercial
-change or production activation is selected or claimed by this repair.
+The existing shared contract also requires term evidence before a recurring component can become
+paid (`shared/groupPlanPayment.ts`). Prepaid funding before claim and a subsequently finalized
+service term must be represented separately, not fabricated as an already-active paid term.
+No provider mapping, commercial change or production activation is selected by this repair.
+
+### November 30 claim-start funding assessment
+
+The first-term claim clock is not the missing primitive: Chargebee Gifts document immediate
+gifter payment, a future receiver subscription, and a term finalized on claim. That route cannot
+be substituted silently into this adapter:
+
+- Chargebee's gifting guide explicitly excludes Razorpay, the approved INR gateway. Its normal-plan
+  FAQ also refuses gifting an ordinary plan. No gift-item/catalog or gateway change is authorized.
+- The gift invoice belongs to the gifter, while the subscription belongs to its receiver. Direct
+  creation requires an existing receiver customer plus name/email; the present component's one
+  customer field does not establish both identities or independent candidate proof.
+- Hosted gift checkout looks up the receiver by email, takes the first match or creates a customer.
+  That is not the candidate's inbox-proven canonical identity and must not replace it.
+- Claim leaves the gift subscription non-renewing. Ordinary removal of scheduled cancellation
+  forbids gifts, so it cannot establish the buyer's continuing renewal obligation.
+- Gift notification occurs immediately when `scheduled_at` is omitted, and claim requires an
+  unclaimed gift. Delaying that notification or setting `auto_claim` is not proof of the existing
+  candidate-controlled activation and capped notification contract.
+
+Standard subscription checkout starts a known lifecycle; quantity does not create separate
+claim clocks. Advance renewal invoicing operates on an active subscription and requires site
+configuration. Neither examined route establishes price-specific prepaid funds reserved until
+unknown claims. Reclassifying a plan as a one-time charge, overriding its price, issuing generic
+credits, or making the candidate pay again would not satisfy D-413.
+
+**Next contract evidence:** identify a documented, supported funding resource for the existing
+catalog/gateway that preserves each allocation's paid amount until claim, pays its first actual
+monthly invoice exactly once, and keeps the buyer liable for renewals. Then represent funding and
+finalized terms separately and prove the lifecycle in the authorized TEST runner. If the only
+available route requires catalog, gateway, settings or commercial changes, those specific changes
+need their existing owner authorization first. No conclusion that every possible Chargebee
+architecture is impossible is made; no compliant complete route has been established here.
 
 ## 3. Component mapping (packet §6.2)
 
