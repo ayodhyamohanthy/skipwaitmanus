@@ -84,6 +84,25 @@ and `branchHygiene.test.ts` suites pass 250 tests across four files. No change
 to classifier policy or cleanup output is claimed; CLI acceptance and candidate
 profiling remain unverified.
 
+### November 30 candidate measurement (Claude Code · cb1d)
+
+Same isolated full-history clone, main `9a254372a`, candidate `b08e5dbc8` (both fixes merged with that main), read-only
+`--as` previews run one after another (never concurrently), each twice, with a PATH `git` wrapper counting calls.
+Both versions returned the same `NEXT: CONTINUE PICKER-claim-cost`.
+
+| Run | git calls | `cat-file` | git time | wall time |
+|---|---|---|---|---|
+| main ×2 | 1,095 / 1,095 | 563 / 563 | 20.1 s / 20.3 s | 61.5 s / 61.6 s |
+| candidate ×2 | 813 / 813 | 283 / 283 | 19.7 s / 18.9 s | 59.3 s / 59.3 s |
+
+Git calls fall 26% and packet reads 50%. Wall time falls only about 3.6% on this clone, so the fixes help but are not
+the main cost. This clone has few local branches, so the cleanup fix is barely exercised here; its 538-to-317-call
+projection still applies to large clones. Measured remaining hot spots, each call distinct (no duplicates):
+per-branch ancestry, which is 85 `merge-base --is-ancestor <sha> origin/main`, 85 `rev-list --parents -n 1 <sha>` and
+63 `rev-list --count <branch>..origin/main` (about 233 calls, about 13 s of git time here), plus about 40 s outside
+git (GitHub reads). The next step is batching those ancestry facts into a few calls per snapshot, under the same
+freshness rules. This row stays `todo` until a measured material wall-time reduction exists.
+
 ## Contract and approach
 
 1. Attribute elapsed time and reader-call counts to the existing phases using
@@ -158,4 +177,4 @@ until then no root cause, speedup or productive pickup is claimed.
 
 ## Status
 
-PICKER-claim-cost: GPT-6.1 Sol · b16f, 2026-11-29 — packet-reader fix [6da19c030](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/6da19c030482dc6073e02b46e8d2d8801b30cf56) plus classification-first cleanup fix; 250 focused tests pass; candidate profiling, full candidate preview and required CI remain unverified.
+PICKER-claim-cost: in progress — Claude Code · cb1d — 2026-11-30 — took over; merged main, landing both fixes (269 picker tests pass, `pnpm check` 0); measured −26% git calls, −50% packet reads, −3.6% wall on equivalent previews (see November 30 measurement). Ancestry batching remains.
