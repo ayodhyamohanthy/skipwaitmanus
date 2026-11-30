@@ -1,6 +1,7 @@
 # PICKER-claim-cost: bound the cost of a current, contended claim
 
-Tier 2; lane `picker-claim-cost`; branch `agent/queue/picker-claim-cost`.
+Tier 2; lane `picker-claim-cost`; branch `agent/queue/picker-claim-cost-acceptance`.
+Original carrier `agent/queue/picker-claim-cost` and PR #1768 remain preserved history.
 Technical follow-through on D-321/D-324/D-412, not a new assignment or landing
 policy. D-415 (4)(b) promotes this row with PICKER-common-dir-lock ahead of other
 open work, after PICKER-dep-about-to-land and PICKER-durable-session (the owner's
@@ -103,6 +104,38 @@ per-branch ancestry, which is 85 `merge-base --is-ancestor <sha> origin/main`, 8
 git (GitHub reads). The next step is batching those ancestry facts into a few calls per snapshot, under the same
 freshness rules. This row stays `todo` until a measured material wall-time reduction exists.
 
+### November 30 continuation after partial implementation (D-200, D-373 (6))
+
+CEO REVIEW `Cline GPT-6 · d040` checked main `c43d5669516bdbaba744c93c7fd62994f30ba0a3`
+and the register through D-420. [PR #1768](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1768)
+merged as `2a5f59aa58c9b4f3d1083b402c96a6f112a66b08`; its description explicitly
+keeps this row `todo` until material wall-time improvement is measured. Its
+[exact-head CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46404304695)
+passed. The official claim nevertheless reported this row done and returned CEO
+REVIEW because the original task branch has merged.
+
+Apply BUILD_CONTINUITY checklist item 13: keep this row at the same priority,
+with its existing lane, tier, owns and dependencies, and use the remotely
+unoccupied `agent/queue/picker-claim-cost-acceptance` for remaining work. No new
+row, forced claim, marker, runtime change or completion is created by this
+registration; the next builder must obtain its own normal official claim after
+this correction lands. D-419/D-420 concern admin/employer acceptance and change
+none of this packet's contract, so the row is checked through D-420.
+
+Do not repeat an old optimization from the November 30 baseline without
+attribution. Current main already has `branchFactsBatched` from the separate
+completed `PICKER-branch-scan-batch` row. Re-measure current state loading,
+including exact-head CI fallbacks, PR-behind reads and mutable provenance,
+before choosing another read to reduce. Keep the equivalent-snapshot, unknown,
+race, holder and final scoped-compare requirements below.
+
+The new official run took about 17 minutes from launch to CEO REVIEW on this
+loaded host, including one authoritative-snapshot refresh and a lost task
+claim. It observed all 490 rows and 455 landed rows. This is a contention
+observation, not a controlled baseline or proof that any single phase caused
+the delay. Material latency acceptance and a productive official pickup remain
+unverified.
+
 ## Contract and approach
 
 1. Attribute elapsed time and reader-call counts to the existing phases using
@@ -177,4 +210,4 @@ until then no root cause, speedup or productive pickup is claimed.
 
 ## Status
 
-PICKER-claim-cost: in progress — Claude Code · cb1d — 2026-11-30 — took over; merged main, landing both fixes (269 picker tests pass, `pnpm check` 0); measured −26% git calls, −50% packet reads, −3.6% wall on equivalent previews (see November 30 measurement). Ancestry batching remains.
+PICKER-claim-cost: continuation registered — Cline GPT-6 · d040 — 2026-11-30 — PR #1768 landed packet/cleanup fixes; fresh carrier `agent/queue/picker-claim-cost-acceptance` restores the remaining measured optimization/official-pickup acceptance; latency completion remains unverified.
