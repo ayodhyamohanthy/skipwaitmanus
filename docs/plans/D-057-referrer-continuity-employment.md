@@ -56,4 +56,3 @@ Done is a tested service boundary and explicit unresolved-policy refusal, not ac
 ## Status
 
 D-057-referrer-continuity.employment: ahead work paused at dependency — GPT-6.1 Sol · 3603 — 2026-12-01 — branch `agent/queue/d057-continuity-employment`; main `2b7194d8`; the storage branch/PR contains only its claim/status, with no migration-backed model or transaction API. Need the storage output before implementing schema-backed employment/history services; no runtime implementation or acceptance claimed.
-D-057-referrer-continuity.employment: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — employment/gap/history services unbuilt; old-work policy and composed access/concurrency acceptance remain unverified.
