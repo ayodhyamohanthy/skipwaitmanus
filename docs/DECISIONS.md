@@ -1357,6 +1357,13 @@ new task, blanket hold clearance or permission to take another session's work.
 No old design, runtime code, price, sales switch, legal text, login method, money
 path or production setting is changed. Other owner-parked rows remain unchanged.
 
+### November 30 retirement routing follow-up (D-370 (4))
+
+Claude Code, main `b291d6ac6`: five more rows sat at `owner` only under D-370 (4), whose condition
+(BANDED-release landed, #1664) is met: `D-048-K-premium`, `-assistants`, `-public-profile`, `-skippy`
+and `-kit`. Restored to `todo`, `syncedTo` D-416 (only D-352 names one of them, K-skippy, already
+applied). No new decision, source, switch or acceptance claim; the other four owner rows stand.
+
 ### November 28 CEO review: account-menu repair carriers and claim cost (D-019, D-200, D-409, D-412)
 
 Official CEO REVIEW `GPT-6.1 Sol · 9186` checked main
