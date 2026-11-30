@@ -1508,3 +1508,20 @@ Local admin/Sentry gaps are not global blocks; D-407 (1)(c)/(d) forbids blocked
 reports for unfinished dependency/acceptance. `admin-money` stays RELEASED: no
 switch replay, live apply, credits, refunds, money-check action, new auth/credential/setting,
 product change, gate waiver or completion is authorized or claimed.
+
+### November 30 referrer-continuity planning-routing receipt (D-200, D-223, D-373 (6))
+
+**Technical execution under existing decisions, not a new owner decision.** CEO REVIEW,
+GPT-6.1 Sol · 2c94, checked main `5c3d33064` through D-421: D-057's approved personal-login
+linking, employer move and private gap record remain in §3b but absent from the 490-row registry.
+The completed [session-gate packet](plans/D-057-session-gate.md) explicitly excludes linking;
+the [mobile packet](plans/MOBILE-app-flow.md) and merged [#1744](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1744)
+explicitly leave the work-email-only referrer's Find personal-login nudge unbuilt pending continuity.
+Append exactly one docs-only `architect` row, `D-057-referrer-continuity`, at the FIFO tail,
+depending only on completed `D-057-session-gate`; preserve all 490 existing rows and holders.
+Its output is executable, file-owned implementation/QA/release child packets and normal queue rows,
+including the omitted Find nudge only after linking exists; no runtime owns or delivery from planning.
+Any undecided money/document treatment of existing old-employer claimed or accepted requests
+stays an owner question, not invented policy. D-245 step-up and D-398/D-400/D-406/D-408/D-414/D-415 stand.
+Registration creates no claim, implementation, migration, release or activation; future additions start off.
+D-421 keeps `MOBILE_LANDING_V2`, `MOBILE_SIGNIN_V2` and `BOTH_ROLES_PROMPT` off with their acceptance intact.

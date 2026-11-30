@@ -65,7 +65,7 @@ Skippy is a chat front door to what the product already does. It asks, shows an 
 - **Before any seeker-facing launch:** confirm provider data terms, set the global spend cap, pass the red-team injection test, founder sees a demo on the live URL, run a trademark and name-clearance search for "Skippy" (also a known food brand).
 
 ## Pricing
-The admin catalog sync prepares the D-367 plan and per-level extra-referral prices in INR/USD from the frozen family. Its create-only, hash-confirmed apply does not enable checkout or sales; BANDED-release owns test-site acceptance and activation (D-370).
+The admin catalog sync prepares the D-367 plan and per-level extra-referral prices in INR/USD from the frozen family. Its create-only, hash-confirmed apply does not enable checkout or sales. BANDED-release #1664 separately enabled production sales under D-370; current state and remaining checkout/payment proof are recorded in `docs/PRICING.md`.
 
 Banded sales are enabled by the merged release configuration (`BANDED_SALES_ENABLED=true`, PR #1664); legacy packs and passes remain off (`CREDIT_PACKS_ON_SALE=false`, `PASS_SALES_ENABLED=false`). The quote/charge contract uses included allowance at the request's level, then monthly free allowance, then purchased allowance at that level; outside-band requests use only free allowance. Stale source or cycle confirmations return 409 without a committed request or charge. Catalog sync remains provisioning only; current live verification and future price or switch changes retain their separate gates.
 

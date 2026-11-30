@@ -4,6 +4,8 @@
 
 > Read `docs/BRIEF.md` first, then this packet. You need nothing else unless a section below names it. Never open `server/db.ts` or `server/privateReferralRoutes.ts` whole; this packet needs neither.
 
+> **Migration-first execution split (November 30, D-200/D-223):** [D-099-bonus-migration](D-099-bonus-migration.md) applies the exact migration 0127 from preserved PR #1594 and records production checksum acceptance before slice A's schema-dependent code lands. This is the existing BRIEF/AGENTS migration rule, not a new feature or release decision. The parent keeps its branch, source, claims and prior evidence; both bonus flags remain off. D-378–D-421 change no D-374 bonus scope; D-421 supplies the already-decided request-inbox dependency's release, not bonus activation. Required CI, normal release gates and feature QA remain mandatory; registration claims none of them.
+
 | Field | Value |
 |---|---|
 | Queue rows | `D-099-bonus-pages` (slice A: data, admin entry and the report path; no public pages and no sitemap entries (D-374); Tier 1 because it adds a migration) and `D-099-bonus-line` (slice B: one neutral, sourced fact line on `/explore/:slug` only (D-374); Tier 2). There is no §3b row: status goes in this packet's Status section (D-134). |
