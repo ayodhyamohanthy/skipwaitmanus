@@ -75,11 +75,22 @@ Every enterprise role is a picker stage or a machine check, and a release counts
 |---|---|
 | D-054-analytics (server funnel counts) | After the owner switches on Cloudflare Web Analytics (0.2) |
 | D-060-pending-action-emails | Needs task 21 (notification kinds and preferences); D-038's reminders ship in-app first |
-| D-057-referrer-continuity | After the session gate (1.2b) |
+| [D-057-referrer-continuity](../KIT_V4_BUILD_PLAN.md) | Queued `architect` at the FIFO tail; the session gate (1.2b) is done. Planning only; executable file-owned children come next, runtime unimplemented/unverified. |
 | P2 (D-028 link previews and company pages) | After stage 1; parallel-safe with stage 3 |
 | D-048 phase 3 (parallel split) | Runs as the 76-row split in [D-048-phase-3-split.md](D-048-phase-3-split.md) (D-134; the rollout map, #358, yields to it): W0, the signed-out landing, `/requests` and `/explore` are live; the foundation and lane packets come next. Open questions are decided there under D-123. |
 | Tasks 12, 13, 20 | Owned by opencode and Qoder (open PRs #308, #310, #311, #314) |
 | The rest of §3b | D-053 order; parked rows stay parked (29, 30, 31, lite mode, 40) |
+
+## Referrer continuity planning (D-057)
+
+`D-057-referrer-continuity` restores the approved [§3b scope](../KIT_V4_BUILD_PLAN.md)
+as one docs-only architect row, depending only on completed `D-057-session-gate`.
+The planner audits current identity/auth/work-email/history/privacy paths and active holders,
+then writes executable file-owned implementation, QA and separate release packets and registers
+their children normally. Include the [mobile Find nudge](MOBILE-app-flow.md#remaining-work-routing)
+only after real personal-login continuity exists; leave unsettled old-employer request money/document
+policy as owner questions. Planning claims no runtime delivery or activation: new additions start off,
+and D-421's mobile switches and release acceptance stay unchanged.
 
 ## Why lanes can or cannot run side by side
 - **P0 (0.1) and D-067 (1.1):** both edit `server/db.ts`, but different functions: the referral expiry and withdraw region versus DMs, wallet normalization and gifts. Git merges them; whoever lands second re-runs the gate.
@@ -125,4 +136,13 @@ follow-through on D-321/D-324/D-412. Measure the repeated state-read cost before
 repair; never trade authoritative freshness or first-push-wins for speed.
 Registration is not implementation, issue closure, speedup or release proof.
 Status lines for all three rows live in their packets; D-370 required CI applies.
+
+## D-099 migration-first split (November 30)
+
+[`D-099-bonus-migration.md`](D-099-bonus-migration.md) supplies the existing bonus
+task's exact 0127 migration and production checksum acceptance before its
+schema-dependent code lands. The child sits immediately before its parent;
+all other rows retain their order and claims. This registers no source claim,
+public bonus page, feature activation or completed migration.
+
 

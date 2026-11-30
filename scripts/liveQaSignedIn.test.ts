@@ -14,13 +14,14 @@ const SOURCE = readFileSync(path.join(root, "scripts/live-qa-signed-in.mjs"), "u
 const WORKFLOW = readFileSync(path.join(root, ".github/workflows/live-qa.yml"), "utf8");
 const SEEKER_PW = "seeker-fixture-password-0001";
 const REFERRER_PW = "referrer-fixture-password-02";
+const EMPLOYER_PW = "employer-fixture-password-03";
 const API_SHA = "a".repeat(40);
 const WEB_SHA = "b".repeat(40);
 
 type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; signOutVisible?: boolean; throws?: string };
 
 /** A fake Playwright: records every call so the tests can prove what was (and was not) requested. */
-function harness({ signIn = { seeker: 200, referrer: 200 } as Record<string, number>, pages = {} as Record<string, PageScript>, echoPasswordInError = false } = {}) {
+function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Record<string, number>, pages = {} as Record<string, PageScript>, echoPasswordInError = false } = {}) {
   const calls: string[] = [];
   const files = new Map<string, string>();
   const lines: string[] = [];
@@ -118,31 +119,35 @@ describe("constants", () => {
     expect(ORIGIN).toBe("https://skipwait.me");
     expect(SOURCE).toContain('export const ORIGIN = "https://skipwait.me";');
     const envNames = [...SOURCE.matchAll(/process\.env\.([A-Z_]+)/g)].map(m => m[1]);
-    expect([...new Set(envNames)].sort()).toEqual(["GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "LIVE_QA_ROLES", "LIVE_QA_TRIGGER", "REVIEWER_REFERRER_PASSWORD", "REVIEWER_SEEKER_PASSWORD"]);
+    expect([...new Set(envNames)].sort()).toEqual(["GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "LIVE_QA_ROLES", "LIVE_QA_TRIGGER", "REVIEWER_EMPLOYER_PASSWORD", "REVIEWER_REFERRER_PASSWORD", "REVIEWER_SEEKER_PASSWORD"]);
     expect(SOURCE).not.toMatch(/process\.argv\[[2-9]\]/);
     // Any URL in the source is skipwait.me itself, ending there (not skipwait.me.evil.example).
     expect(SOURCE).not.toMatch(/https?:\/\/(?!skipwait\.me(?:["'`\s)/]|$))/m);
   });
-  it("uses only the two public demo accounts, never admin", () => {
+  it("uses only the public seeker, referrer and employer demo accounts, never admin", () => {
     expect(ACCOUNTS).toEqual({
       seeker: { email: "seeker@reviewer.skipwait.me", secret: "REVIEWER_SEEKER_PASSWORD" },
       referrer: { email: "referrer@reviewer.skipwait.me", secret: "REVIEWER_REFERRER_PASSWORD" },
+      employer: { email: "employer@reviewer.skipwait.me", secret: "REVIEWER_EMPLOYER_PASSWORD" },
     });
   });
   it("captures the packet's routes at 1280 and 390 and never /admin", () => {
     expect(ROUTES.seeker).toEqual(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support"]);
     expect(ROUTES.referrer).toEqual(["/referrer-home", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]);
+    expect(ROUTES.employer).toEqual(["/employer", "/employer/talent", "/employer/billing"]);
     expect(VIEWPORTS).toEqual([{ width: 1280, height: 900 }, { width: 390, height: 844 }]);
-    expect([...ROUTES.seeker, ...ROUTES.referrer].some(r => r.startsWith("/admin"))).toBe(false);
+    expect(Object.values(ROUTES).flat().some(r => r.startsWith("/admin"))).toBe(false);
     const app = readFileSync(path.join(root, "client/src/App.tsx"), "utf8");
-    for (const route of new Set([...ROUTES.seeker, ...ROUTES.referrer])) expect(app, route).toContain(`path="${route}"`);
+    for (const route of new Set(Object.values(ROUTES).flat())) expect(app, route).toContain(`path="${route}"`);
   });
   it("parses the roles input and refuses anything else", () => {
     expect(parseRoles(undefined)).toEqual(["seeker", "referrer"]);
     expect(parseRoles("both")).toEqual(["seeker", "referrer"]);
     expect(parseRoles("seeker")).toEqual(["seeker"]);
     expect(parseRoles("referrer")).toEqual(["referrer"]);
-    expect(() => parseRoles("admin")).toThrow(/both, seeker or referrer/);
+    expect(parseRoles("employer")).toEqual(["employer"]);
+    expect(parseRoles("all")).toEqual(["seeker", "referrer", "employer"]);
+    expect(() => parseRoles("admin")).toThrow(/both, seeker, referrer, employer or all/);
   });
   it("names captures after the route and width", () => {
     expect(captureName("/plans", 1280)).toBe("plans-1280.png");
@@ -339,6 +344,59 @@ describe("runLiveQa", () => {
     expect(h.calls.some(c => c.includes("seeker@"))).toBe(false);
   });
 
+  it("captures only the employer's three routes at both widths when requested", async () => {
+    const h = harness();
+    const { code, summary } = await run(h, { roles: parseRoles("employer"), passwords: { employer: EMPLOYER_PW } });
+    expect(code).toBe(0);
+    expect(h.calls.filter(c => c.startsWith("POST"))).toEqual([`POST ${ORIGIN}/api/auth/reviewer/sign-in employer@reviewer.skipwait.me`]);
+    expect(h.calls.filter(c => c.startsWith("GOTO"))).toEqual([
+      `GOTO ${ORIGIN}/employer 1280`, `GOTO ${ORIGIN}/employer/talent 1280`, `GOTO ${ORIGIN}/employer/billing 1280`,
+      `GOTO ${ORIGIN}/employer 390`, `GOTO ${ORIGIN}/employer/talent 390`, `GOTO ${ORIGIN}/employer/billing 390`,
+    ]);
+    expect(summary.roles.map((r: { role: string }) => r.role)).toEqual(["employer"]);
+    expect(h.files.has(path.join("live-qa", "employer", "employer-billing-390.png"))).toBe(true);
+    expect(h.summaries.join("")).toContain("| employer | /employer/talent | 1280 | 200 |");
+    expect(everything(h)).not.toContain(EMPLOYER_PW);
+  });
+
+  it("runs all three roles once, while the existing default still needs no employer password", async () => {
+    const h = harness();
+    const { code, summary } = await run(h, { roles: parseRoles("all"), passwords: { seeker: SEEKER_PW, referrer: REFERRER_PW, employer: EMPLOYER_PW } });
+    expect(code).toBe(0);
+    expect(summary.roles.map((r: { role: string }) => r.role)).toEqual(["seeker", "referrer", "employer"]);
+    expect(h.calls.filter(c => c.startsWith("POST"))).toHaveLength(3);
+    const defaultRun = harness();
+    expect((await run(defaultRun)).code).toBe(0);
+    expect(defaultRun.calls.some(c => c.includes("employer@"))).toBe(false);
+  });
+
+  it("refuses employer capture without its secret before making any request", async () => {
+    const h = harness();
+    const { code, summary } = await run(h, { roles: ["employer"], passwords: { employer: "" } });
+    expect(code).toBe(1);
+    expect(summary).toBeNull();
+    expect(h.calls).toEqual([]);
+    expect(h.lines.join("\n")).toContain("REVIEWER_EMPLOYER_PASSWORD not set");
+  });
+
+  it("never retries a refused employer sign-in or visits its pages", async () => {
+    const h = harness({ signIn: { employer: 401 } });
+    const { code, summary } = await run(h, { roles: ["employer"], passwords: { employer: EMPLOYER_PW } });
+    expect(code).toBe(1);
+    expect(summary.roles[0].signIn).toMatchObject({ ok: false, status: 401 });
+    expect(h.calls.filter(c => c.startsWith("POST"))).toHaveLength(1);
+    expect(h.calls.some(c => c.startsWith("GOTO"))).toBe(false);
+    expect(everything(h)).not.toContain(EMPLOYER_PW);
+  });
+
+  it("redacts the employer password from page errors, console output, files and summaries", async () => {
+    const h = harness({ pages: { "employer/employer": { pageError: `failure ${EMPLOYER_PW}`, consoleError: `console ${EMPLOYER_PW}` } } });
+    const { code } = await run(h, { roles: ["employer"], passwords: { employer: EMPLOYER_PW } });
+    expect(code).toBe(1);
+    expect(everything(h)).toContain("[redacted]");
+    expect(everything(h)).not.toContain(EMPLOYER_PW);
+  });
+
   it("renders a Markdown table with the release line", () => {
     const md = markdownOf({ origin: ORIGIN, release: { api: API_SHA, web: WEB_SHA }, roles: [{ role: "seeker", signIn: { ok: true, status: 200 }, routes: [{ route: "/plans", width: 1280, status: 200, title: "Plans", fails: [], findings: [] }] }] });
     expect(md).toContain(`web \`${WEB_SHA.slice(0, 8)}\``);
@@ -349,20 +407,22 @@ describe("runLiveQa", () => {
 describe("workflow", () => {
   it("runs on demand and after a successful production release on main, never on push or pull_request", () => {
     expect(WORKFLOW).toMatch(/^on:\n  workflow_dispatch:\n/m);
-    expect(WORKFLOW).toMatch(/roles:[\s\S]*options: \[both, seeker, referrer\][\s\S]*default: both/);
+    expect(WORKFLOW).toMatch(/roles:[\s\S]*options: \[both, seeker, referrer, employer, all\][\s\S]*default: both/);
     expect(WORKFLOW).toContain('workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]');
     expect(WORKFLOW).toContain("branches: [main]");
     expect(WORKFLOW).toContain("github.event.workflow_run.conclusion == 'success'");
     expect(WORKFLOW).not.toMatch(/^\s+(push|pull_request|pull_request_target):/m);
   });
   it("reads the secrets only through env, masks them first and never puts them in a command", () => {
-    const uses = WORKFLOW.match(/secrets\.REVIEWER_(SEEKER|REFERRER)_PASSWORD/g) ?? [];
+    const uses = WORKFLOW.match(/secrets\.REVIEWER_(SEEKER|REFERRER|EMPLOYER)_PASSWORD/g) ?? [];
     expect(uses.length).toBeGreaterThan(0);
     expect(WORKFLOW).not.toMatch(/run:[^\n]*secrets\./);
     expect(WORKFLOW).not.toMatch(/with:[\s\S]{0,200}secrets\.REVIEWER/);
     const mask = WORKFLOW.indexOf("::add-mask::");
     expect(mask).toBeGreaterThan(0);
     expect(mask).toBeLessThan(WORKFLOW.indexOf("node scripts/live-qa-signed-in.mjs"));
+    expect(WORKFLOW).toContain('for value in "$SEEKER" "$REFERRER" "$EMPLOYER"; do');
+    expect(WORKFLOW).toContain("REVIEWER_EMPLOYER_PASSWORD: ${{ secrets.REVIEWER_EMPLOYER_PASSWORD }}");
   });
   it("keeps the job narrow: read-only token, one run at a time, 20 minutes, main, the artifact for 14 days", () => {
     expect(WORKFLOW).toMatch(/permissions:\n\s+contents: read/);

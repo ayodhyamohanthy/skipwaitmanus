@@ -15,10 +15,20 @@ platform and raise bugs ... instead of users signing and never coming back".
 - Tests: `scripts/qaFileBugs.test.ts` (dedupe, update, close, redaction, no PII), workflow contract test.
 
 ## PICKER-bug-issues (Tier 2)
-- `scripts/next-task.mjs` reads open issues labelled `bug` + (`automated` or `ai-tester`) via the REST API it already
-  uses; `scripts/nextTaskCore.mjs` hands the oldest as `FIX BUG #n` after red main and own work, before new builds,
-  on branch `agent/bug/<n>-<slug>`; the queue gate accepts `agent/bug/*` branches whose PR body says `Fixes #n`.
-- Tests: picker order, no double hand-out (claim marker), closed issue no longer handed out.
+- `scripts/next-task.mjs` reads complete pages of open issues through the GitHub REST API. Eligible issues are
+  `open AND ((bug AND (automated OR ai-tester)) OR ux-gap)`; dual-labelled issues are one oldest-created-first pool.
+  `scripts/nextTaskCore.mjs` hydrates each as synthetic work and hands it out as `FIX BUG #n` after red-main,
+  pending and own work, before ordinary new builds, on stable `agent/bug/<n>-<slug>` branches. Existing claim,
+  takeover, heartbeat, ownership, CI and landing lifecycle rules remain the source of truth.
+- The queue gate verifies the live eligible issue, exact stable branch and non-closing `Refs #n` association. It
+  rejects `Fixes`/`Closes`/`Resolves` links in the PR body or commits and refuses an unreadable, closed or mismatched
+  issue. A merge leaves the issue open and awaiting later matching QA; only that QA may close it or re-dispatch the
+  same issue after a matching post-fix failure.
+- `review-gate.mjs` and `scope-check.mjs` recognize synthetic issue branches before the normal CI checks run, so an
+  issue fix cannot bypass path-tier review or the existing scope/claim checks merely because it is not in the static
+  assignment registry.
+- Tests: complete pagination and fail-closed reads, bug/UX eligibility and deduplication, unified FIFO routing,
+  claim-marker no-double-handout, closed issues, and exact non-closing queue-gate linkage.
 
 ## QA-ai-explorer (Tier 3, no repo code required)
 
@@ -87,5 +97,5 @@ REPORT
 
 ## Status
 - QA-auto-issues: in progress — Claude Code · 530c — 2026-11-26 — branch agent/queue/qa-auto-issues. `scripts/qa-file-bugs.mjs` + `scripts/qaFileBugs.test.ts` (10 cases, red first); `live-qa.yml` gains the 6-hour schedule, job-only `issues: write` and the filing step; 20 workflow-scanning suites (481 tests) pass. Live proof is the first scheduled run after landing.
-- PICKER-bug-issues: todo — registered by Claude Code · 530c, Nov 26 2026 (D-409).
+- PICKER-bug-issues: in progress — GPT-6.1 Sol · 751a — 2026-11-30 — dynamic issue hydration, synthetic branch lifecycle, non-closing queue gate and focused tests; exact required CI and post-fix QA proof remain unverified.
 - QA-ai-explorer: in progress — GPT-6.1 Sol · 807e — 2026-11-26 — branch `agent/queue/qa-ai-explorer`; published prompt and setup checklist preserved, current main `994fb2dd3ecf45ceafeb9fb29f3abfed0730f7e8` merged and D-406–D-410 checked. Daily schedule, duplicate-task check, environment/subscription usage and first completed run remain UNVERIFIED; this session lacks authenticated subscription-scheduler access and will use `--avoid QA-ai-explorer` (D-407).
