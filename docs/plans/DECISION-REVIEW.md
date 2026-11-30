@@ -674,3 +674,50 @@ The primary adopts these recommendations. Excluded from this slice: retired/merg
 - **Disposition/owner questions:** below-10 gaps remain with the existing linked scopes and ownership; no new policy, D-ID, owner call, queue row/order, status, price, legal wording, login method or activation change. D-370's required-CI/no-review/no-model rule remains; no prior hold or evidence gap is cleared.
 - **Verification boundary:** appendix local-link existence, preservation of prior text and diff whitespace only; no product tests, live proof or in-place acceptance is established by this ledger step.
 - **Cursor:** D-106. The 20 entries above are rated; D-097 was already reviewed. D-103 counts only for its surviving safeguards. Newer coverage remains through D-416; D-222–D-320 and all other older unreviewed debt remain, not a completed full-register review.
+
+### 2026-11-30, Cline · 84ff (bounded D-206 continuation; current queue and D-419/D-420)
+- **Scope/basis:** current `origin/main` `c43d5669516bdbaba744c93c7fd62994f30ba0a3`, register through D-420, current picker board, assignments, packets and the prior D-106 cursor. This is a review receipt, not a new product decision, queue reorder or acceptance claim.
+- **Goal check:** the referral goal is helped most by (a) removing picker contention without weakening first-push ownership and freshness, and (b) keeping broken sign-out/account controls from making seekers or referrers abandon a working referral flow. Current business funnel and supply outcomes remain unverified: the inspected artifacts contain no new D-018 production reading, D-054 analytics result or D-065 money-check result.
+
+**Actual earliest unfinished rows in the current assignments register:**
+| Task | Rating | Strongest counterargument; cheapest closing evidence |
+| --- | --- | --- |
+| `PICKER-claim-cost` | 8/10 | Reader reductions can reuse stale mutable facts and hand out another session's work. The packet's measured candidate reduced Git calls 26% and packet reads 50%, but wall time only 3.6% on the tested clone; batch ancestry only after deterministic freshness/race tests and a current-origin official preview. |
+| `P0-goal-shell-sign-out` | 9/10 | A menu can pass a component test while failing on a real route or viewport. The current signed-in QA run `46426355325` is green at `c43d5669`; retain the route/1280/390 artifact and exact served-SHA readback before calling the P0 acceptance complete. |
+| `P0-support-account-menu` | 9/10 | Repairing the signed-in frame could alter signed-out Support or policy chrome. The packet requires unchanged public/policy text and no nested shell; retain the current-release 1280/390 signed-in and signed-out/policy inspection, not only issue closure. |
+| `PICKER-speed-fixes` | 8/10 | Routing rules that avoid empty work can hide a legitimate dependency or leave a stale PR unrefreshed. Keep the existing dependency, docs-only, merged-unblocker and quiet-lease regression fixtures green and verify the board's next pick from current `origin/main`. |
+| `QA-live-interactions` | 9/10 | A green workflow can still omit a route or only capture a subset of menu states. Run `46426355325` completed the signed-in capture job successfully; inspect its complete artifact/summary for every route at 1280/390 and preserve issue filing/closure evidence. |
+
+**Newest rulings since the prior ledger (D-416):**
+| Decision | Rating | Disposition |
+| --- | --- | --- |
+| D-419 | 9/10 | Parking admin release acceptance at `owner` prevents repeated takeovers and protects real admin data. The counter-risk is an indefinitely stale release row; close only after the owner's private 1280/390 captures, exact web/API identities/readiness and 24-hour Sentry watch are actually recorded. No demo-admin account or public capture is appropriate. |
+| D-420 | 9/10 | Retiring unreachable employer kit code while restoring missing goal doors is a good parity-preserving repair. The counter-risk is claiming deletion is harmless without checking imports and the current goal routes; PR #1624 merged at `80368d07`, and current `EmployerGoalFrame` contains Overview, Talent, Sponsor roles, Billing and For companies doors. The remaining employer release rows still retain D-416's real employer acceptance hold. |
+
+**Oldest active/unrated continuation (20 entries after the prior D-106 cursor):**
+| Decision | Rating | Goal fit, strongest downside and action |
+| --- | --- | --- |
+| D-107 | 8/10 | Aggregate company claiming could attract employer supply without exposing people; mailbox possession is not ownership. Keep flags off until same-account link, threshold, delivery and cross-side QA proof. |
+| D-108 | 8/10 | A distinctive brand reduces search confusion, but a broad text sweep can touch historical/internal identifiers. Preserve the explicit internal-name exceptions and require a current rendered-copy inventory before any further sweep. |
+| D-109 | 9/10 | Capability-neutral execution increases throughput; unreadable CI or an owner-reserved conflict can still make a bad handoff look eligible. Preserve per-task skip, exact CI and owner-hold behavior. |
+| D-110 | 3/10 | Per-level pricing is understandable but superseded by D-219's banded model; reviving it would create money and copy drift. No implementation action. |
+| D-111 | 8/10 | Building approved work for live reduces translation loss, but approval does not replace flags, QA or payment reliability. Preserve off switches and exact release gates. |
+| D-112 | 3/10 | A privacy pass could help employed seekers, but it is not current catalog authority and passes remain unsold. Treat as historical/superseded by D-146/D-219. |
+| D-113 | 3/10 | A visible one-time ladder may simplify purchase choice, but it is superseded by later pricing freezes and would risk charging the wrong product. Do not build. |
+| D-114 | 3/10 | Retiring plans before recovery rules are proven would risk paid users; it is superseded history, not a current retirement instruction. Preserve recovery code and current catalog truth. |
+| D-115 | 3/10 | A two-book monthly dropdown is not the current commercial model; its old prices cannot be used as fixtures or copy. D-219/`docs/PRICING.md` govern. |
+| D-116 | 9/10 | Meritocratic, changeable decisions prevent sunk-cost design, but flexibility without evidence becomes churn. Keep evidence, owner-reserved gates and explicit current-best status. |
+| D-117 | 4/10 | Showing level before cost supports informed choice, but inferred seeker levels and linear cost are superseded/open under D-148/D-219. Preserve seeker choice and current banded quote contracts. |
+| D-118 | 3/10 | A planner can clarify value, but the old perks shape is superseded and could imply matching/rank that is not sold. No current build follows it. |
+| D-119 | 7/10 | Optional referrer extras might create sustainable value, but pricing could pressure voluntary employees or imply paid outcomes. Keep basic referring free and wait for the owner-controlled routing/design decision. |
+| D-120 | 9/10 | One goal design improves coherence; migration can still damage behavior if treated as a recolor. Require doctrine, parity, behavior, 1280/390 and retirement evidence. |
+| D-121 | 9/10 | Fullstack synchronization prevents orphan contracts, but a label cannot prove end-to-end readiness. Use the owning packet's API/data/UI/tests and release proof. |
+| D-122 | 3/10 | Country-aware pricing may reduce mismatch, but the old draft conflicts with the frozen banded model and current payment constraints. No implementation authority. |
+| D-123 | 9/10 | Autonomous current-best decisions reduce founder bottlenecks, but owner-reserved money, legal, login, settings and representation calls must not be inferred. Keep those holds explicit. |
+| D-124 | 3/10 | Discounts can improve conversion, but the old ladder/prices are superseded and discount copy risks false savings. Use only current frozen pricing sources. |
+| D-125 | 5/10 | Gifting could support word of mouth, but stored-value abuse, refunds and tax make it unsafe without a complete approved design. Keep off and do not create payment paths. |
+| D-126 | 8/10 | Re-evaluability supports learning, but “flexible” cannot silently override frozen current rules or safety gates. Require evidence and a new recorded decision for changes. |
+
+- **Disposition:** all ratings below 10 identify evidence or superseded-history boundaries only. No new D-ID, owner question, queue row/order, status, price, legal wording, login method, switch activation or release hold is changed. D-370's green-required-CI/no-review/no-model rule remains. D-419's owner hold and D-420's current employer retirement outcome are preserved.
+- **Verification boundary:** this review verified current `origin/main`, register parsing (`latest id D-420`), assignment validation (`[]`), current task packets, PR/issue state, current employer frame source, and Live QA run `46426355325` job success. It did not claim private admin captures, Sentry watch, current funnel/supply metrics, payment completion, or full artifact visual inspection.
+- **Cursor:** **D-127.** D-107 through D-126 are rated here; D-097 was already reviewed. D-110/D-112–D-115/D-117–D-118/D-122/D-124 are historical or superseded for implementation. Newer coverage remains through D-420; D-222–D-320 and all other older unreviewed debt remain outside this bounded continuation.
