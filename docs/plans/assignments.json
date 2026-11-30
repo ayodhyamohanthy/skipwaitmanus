@@ -5170,8 +5170,8 @@
       "tier": 1,
       "lane": "d048-retire-premium",
       "branch": "agent/queue/d048-k-premium",
-      "status": "owner",
-      "syncedTo": "D-349",
+      "status": "todo",
+      "syncedTo": "D-416",
       "dependsOn": [
         "D-048-R-premium"
       ],
@@ -5188,7 +5188,7 @@
         "client/src/pages/premium.totalLabel.test.tsx",
         "client/src/pages/tokenRecovery.routes.test.tsx"
       ],
-      "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); it replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: premium. Built by D-048-p3-premium; released by D-048-R-premium (not live yet: the 7-day soak starts when that row lands). Follow docs/plans/D-048-retire.md exactly: delete the kit body and the goalSurfaceOn switch in each page file so the file renders the goal page alone; delete a kit test only after its assertions are ported (the Ported assertions table, GATE-test-integrity rule 4); delete a non-goal component only when nothing imports it any more; change no behaviour, copy, route or price. Never land before the soak ends with no new Sentry issue on the surface; before that this row may be built ahead as a draft (D-315). The owns list is the build row's files plus the tests that import its pages, measured on main baff2550; if the deletion needs a path outside it, stop and ask for a widening (D-200), never edit outside owns. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4): parked until BANDED-release lands, then back to todo in this order.",
+      "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); it replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: premium. Built by D-048-p3-premium; released by D-048-R-premium (not live yet: the 7-day soak starts when that row lands). Follow docs/plans/D-048-retire.md exactly: delete the kit body and the goalSurfaceOn switch in each page file so the file renders the goal page alone; delete a kit test only after its assertions are ported (the Ported assertions table, GATE-test-integrity rule 4); delete a non-goal component only when nothing imports it any more; change no behaviour, copy, route or price. Never land before the soak ends with no new Sentry issue on the surface; before that this row may be built ahead as a draft (D-315). The owns list is the build row's files plus the tests that import its pages, measured on main baff2550; if the deletion needs a path outside it, stop and ask for a widening (D-200), never edit outside owns. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition.",
       "epic": "D-048-p3"
     },
     {
@@ -6157,8 +6157,8 @@
       "tier": 1,
       "lane": "d048-retire-assistants",
       "branch": "agent/queue/d048-k-assistants",
-      "status": "owner",
-      "syncedTo": "D-349",
+      "status": "todo",
+      "syncedTo": "D-416",
       "dependsOn": [
         "D-048-R-assistants"
       ],
@@ -6175,7 +6175,7 @@
         "client/src/pages/connectAssistant.test.tsx",
         "client/src/components/assistants/**"
       ],
-      "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); it replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: assistants. Built by D-048-p3-assistants and D-048-p3-agents; released by D-048-R-assistants (not live yet: the 7-day soak starts when that row lands). Follow docs/plans/D-048-retire.md exactly: delete the kit body and the goalSurfaceOn switch in each page file so the file renders the goal page alone; delete a kit test only after its assertions are ported (the Ported assertions table, GATE-test-integrity rule 4); delete a non-goal component only when nothing imports it any more; change no behaviour, copy, route or price. Never land before the soak ends with no new Sentry issue on the surface; before that this row may be built ahead as a draft (D-315). The owns list is the build row's files plus the tests that import its pages, measured on main baff2550; if the deletion needs a path outside it, stop and ask for a widening (D-200), never edit outside owns. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4): parked until BANDED-release lands, then back to todo in this order.",
+      "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); it replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: assistants. Built by D-048-p3-assistants and D-048-p3-agents; released by D-048-R-assistants (not live yet: the 7-day soak starts when that row lands). Follow docs/plans/D-048-retire.md exactly: delete the kit body and the goalSurfaceOn switch in each page file so the file renders the goal page alone; delete a kit test only after its assertions are ported (the Ported assertions table, GATE-test-integrity rule 4); delete a non-goal component only when nothing imports it any more; change no behaviour, copy, route or price. Never land before the soak ends with no new Sentry issue on the surface; before that this row may be built ahead as a draft (D-315). The owns list is the build row's files plus the tests that import its pages, measured on main baff2550; if the deletion needs a path outside it, stop and ask for a widening (D-200), never edit outside owns. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition.",
       "epic": "D-048-p3"
     },
     {
@@ -6741,8 +6741,8 @@
       "tier": 1,
       "lane": "d048-retire-public-profile",
       "branch": "agent/queue/d048-k-public-profile",
-      "status": "owner",
-      "syncedTo": "D-349",
+      "status": "todo",
+      "syncedTo": "D-416",
       "dependsOn": [
         "D-048-R-public-profile"
       ],
@@ -6751,7 +6751,7 @@
         "client/src/pages/goal/public-profile/**",
         "client/src/pages/profileWork.test.tsx"
       ],
-      "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); it replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: public-profile. Built by D-048-p3-public-profile; released by D-048-R-public-profile (not live yet: the 7-day soak starts when that row lands). Follow docs/plans/D-048-retire.md exactly: delete the kit body and the goalSurfaceOn switch in each page file so the file renders the goal page alone; delete a kit test only after its assertions are ported (the Ported assertions table, GATE-test-integrity rule 4); delete a non-goal component only when nothing imports it any more; change no behaviour, copy, route or price. Never land before the soak ends with no new Sentry issue on the surface; before that this row may be built ahead as a draft (D-315). The owns list is the build row's files plus the tests that import its pages, measured on main baff2550; if the deletion needs a path outside it, stop and ask for a widening (D-200), never edit outside owns. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4): parked until BANDED-release lands, then back to todo in this order.",
+      "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); it replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: public-profile. Built by D-048-p3-public-profile; released by D-048-R-public-profile (not live yet: the 7-day soak starts when that row lands). Follow docs/plans/D-048-retire.md exactly: delete the kit body and the goalSurfaceOn switch in each page file so the file renders the goal page alone; delete a kit test only after its assertions are ported (the Ported assertions table, GATE-test-integrity rule 4); delete a non-goal component only when nothing imports it any more; change no behaviour, copy, route or price. Never land before the soak ends with no new Sentry issue on the surface; before that this row may be built ahead as a draft (D-315). The owns list is the build row's files plus the tests that import its pages, measured on main baff2550; if the deletion needs a path outside it, stop and ask for a widening (D-200), never edit outside owns. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition.",
       "epic": "D-048-p3"
     },
     {
@@ -6955,8 +6955,8 @@
       "tier": 1,
       "lane": "d048-retire-skippy",
       "branch": "agent/queue/d048-k-skippy",
-      "status": "owner",
-      "syncedTo": "D-352",
+      "status": "todo",
+      "syncedTo": "D-416",
       "dependsOn": [
         "D-048-R-skippy"
       ],
@@ -6964,8 +6964,36 @@
         "client/src/pages/Skippy.tsx",
         "client/src/pages/Skippy.test.tsx"
       ],
-      "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); it replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: skippy. Built by D-048-p3-skippy; released by D-048-R-skippy (not live yet: the 7-day soak starts when that row lands). Follow docs/plans/D-048-retire.md exactly: delete the kit body and the goalSurfaceOn switch in each page file so the file renders the goal page alone; delete a kit test only after its assertions are ported (the Ported assertions table, GATE-test-integrity rule 4); delete a non-goal component only when nothing imports it any more; change no behaviour, copy, route or price. Never land before the soak ends with no new Sentry issue on the surface; before that this row may be built ahead as a draft (D-315). The owns list is the build row's files plus the tests that import its pages, measured on main baff2550; if the deletion needs a path outside it, stop and ask for a widening (D-200), never edit outside owns. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-352 (Nov 16): out of the launch set (owner: \"skippy also we can push later\"). Skippy stays switched off in production at launch (D-201), so this row follows the launch set. D-370 (4): parked until BANDED-release lands, then back to todo in this order.",
+      "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); it replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: skippy. Built by D-048-p3-skippy; released by D-048-R-skippy (not live yet: the 7-day soak starts when that row lands). Follow docs/plans/D-048-retire.md exactly: delete the kit body and the goalSurfaceOn switch in each page file so the file renders the goal page alone; delete a kit test only after its assertions are ported (the Ported assertions table, GATE-test-integrity rule 4); delete a non-goal component only when nothing imports it any more; change no behaviour, copy, route or price. Never land before the soak ends with no new Sentry issue on the surface; before that this row may be built ahead as a draft (D-315). The owns list is the build row's files plus the tests that import its pages, measured on main baff2550; if the deletion needs a path outside it, stop and ask for a widening (D-200), never edit outside owns. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-352 (Nov 16): out of the launch set (owner: \"skippy also we can push later\"). Skippy stays switched off in production at launch (D-201), so this row follows the launch set. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition.",
       "epic": "D-048-p3"
+    },
+    {
+      "id": "OPS-reviewer-employer-role",
+      "title": "The reviewer reset and the signed-in Live QA runner cover the employer demo account from one more plaintext secret, so the employer release rows can close (D-416)",
+      "row": "D-212",
+      "packet": "docs/plans/OPS-live-qa-runner.md",
+      "tier": 1,
+      "lane": "ops-deploy-secrets",
+      "branch": "agent/queue/ops-reviewer-employer-role",
+      "status": "todo",
+      "syncedTo": "D-416",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-api.yml",
+        ".github/workflows/reviewer-qa-passwords.yml",
+        ".github/workflows/live-qa.yml",
+        "scripts/build-deploy-secrets.mjs",
+        "scripts/buildDeploySecrets.test.ts",
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts",
+        "server/cloudflareContainerRelease.test.ts",
+        "server/configContract.test.ts",
+        ".env.example",
+        "docs/plans/OPS-live-qa-runner.md",
+        "docs/plans/OPS-deploy-secrets-file.md"
+      ],
+      "note": "D-416 (3): after the owner adds REVIEWER_EMPLOYER_PASSWORD, one agent row extends the D-373 reviewer reset and the Live QA runner to the employer role. Registered Nov 30 so it can be built now (D-399); build docs/plans/OPS-live-qa-runner.md section 3b. Backward compatible: with the employer secret unset the reset and the runner behave exactly as today. Lands on green required CI (D-370). Done needs one real reset and a Live QA run with roles=employer signed in on that exact release; that artifact is the signed-in capture D-048-R-employer-talent and D-048-R-employer-billing link.",
+      "epic": "D-212"
     },
     {
       "id": "D-048-R-employer-talent",
@@ -7214,8 +7242,8 @@
       "tier": 2,
       "lane": "design-core",
       "branch": "agent/queue/d048-k-kit",
-      "status": "owner",
-      "syncedTo": "D-349",
+      "status": "todo",
+      "syncedTo": "D-416",
       "dependsOn": [
         "D-048-K-home",
         "D-048-K-sign-in",
@@ -7270,7 +7298,7 @@
         "client/src/test/goalDesignRatchet.test.ts",
         "client/src/test/goalDesignRatchet.baseline.json"
       ],
-      "note": "Last retirement row (D-332; the split's D-048-K-kit, registered at last). Lands only when every D-048-K row is done and a repository search shows no import of client/src/components/kit and no goalSurfaceOn call outside the flag module. Then the kit folder, kit.css, the Kit v4 token block above the phase-2 marker in index.css and the flag module go, and the token audit's legacy rules with them. Shell parts (AccountMenu, NotificationBell, BetaNotice, CookieConsent) belong to D-048-F-shell-parts, which waits for the owner; this row cannot finish before that row does if those parts still import the kit. The flags-on CI build step keeps working with the module gone (an unused env value); removing that step is a workflow edit this row does not make. D-346 (2) (Nov 16): this row depends on the employer retirement rows, so it follows them after the launch set. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4): parked until BANDED-release lands, then back to todo in this order.",
+      "note": "Last retirement row (D-332; the split's D-048-K-kit, registered at last). Lands only when every D-048-K row is done and a repository search shows no import of client/src/components/kit and no goalSurfaceOn call outside the flag module. Then the kit folder, kit.css, the Kit v4 token block above the phase-2 marker in index.css and the flag module go, and the token audit's legacy rules with them. Shell parts (AccountMenu, NotificationBell, BetaNotice, CookieConsent) belong to D-048-F-shell-parts, which waits for the owner; this row cannot finish before that row does if those parts still import the kit. The flags-on CI build step keeps working with the module gone (an unused env value); removing that step is a workflow edit this row does not make. D-346 (2) (Nov 16): this row depends on the employer retirement rows, so it follows them after the launch set. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition.",
       "epic": "D-048-p3"
     },
     {
