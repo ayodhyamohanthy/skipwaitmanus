@@ -1,0 +1,60 @@
+// MOBILE-landing-choice (D-414, packet docs/plans/MOBILE-app-flow.md): the phone landing is one
+// screen. One goal line, then "What brings you here?" with the two roles side by side in thumb
+// reach: the seeker card holds the search inline and the page's one black commit; the referrer card
+// opens the work-email sign-in with the role carried (login rule D-030: referrer surfaces offer only
+// the work-email code, via referrerSignInHref). The long proof sections live on /how-it-works.
+// Shown only on phones while MOBILE_LANDING_V2 is on (Home.tsx); desktop keeps GoalLandingV9.
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { Link, useLocation } from "wouter";
+import CookieConsent from "@/components/CookieConsent";
+import { GoalButton, GoalSearchInput } from "@/components/goal";
+import { GoalBrandMark } from "@/components/goal/GoalBrandMark";
+import { GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { MOBILE_LANDING, mobileLandingFreeNote } from "@shared/landingContent";
+import { FREE_ASKS_PER_MONTH } from "@shared/moneyCopy";
+
+export default function GoalMobileLanding() {
+  const [, setLocation] = useLocation();
+  const [q, setQ] = useState("");
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const term = q.trim();
+    setLocation(term ? `/explore?q=${encodeURIComponent(term)}` : "/explore");
+  };
+  return (
+    <div className="g-scope flex min-h-[100dvh] flex-col bg-white font-g-sans text-g-ink" data-testid="goal-mobile-landing">
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-g-hairline px-4">
+        <Link href="/" aria-label="skipwait.me home" className="inline-flex items-center"><GoalBrandMark /></Link>
+        <Link href="/sign-in" className="text-g-small font-medium">Sign in</Link>
+      </header>
+
+      <main className="flex flex-1 flex-col gap-3 px-4 pb-3 pt-4">
+        <h1 className="text-[28px] font-semibold leading-[1.05] tracking-[-0.03em]">{MOBILE_LANDING.h1}</h1>
+        <p className="text-g-small leading-[1.5] text-g-ink-2">{MOBILE_LANDING.lead}</p>
+        <p className="mt-1 text-g-label font-semibold text-g-ink">{MOBILE_LANDING.question}</p>
+
+        <section aria-labelledby={GOAL_NEXT_STEP_HEADING_ID} className="rounded-g-popover border-2 border-g-ink p-3">
+          <h2 id={GOAL_NEXT_STEP_HEADING_ID} className="text-[17px] font-semibold">{MOBILE_LANDING.seekerTitle}</h2>
+          <form onSubmit={submit} className="mt-2 flex flex-col gap-2" role="search">
+            <GoalSearchInput label={MOBILE_LANDING.seekerPlaceholder} value={q} onChange={setQ} placeholder={MOBILE_LANDING.seekerPlaceholder} />
+            <GoalButton type="submit" variant="primary" touch="large" className="w-full">{MOBILE_LANDING.seekerSubmit}</GoalButton>
+          </form>
+          <p className="mt-2 text-g-meta text-g-ink-2">{mobileLandingFreeNote(FREE_ASKS_PER_MONTH)}</p>
+        </section>
+
+        <Link href={referrerSignInHref()} className="block rounded-g-popover border border-g-hairline p-3 hover:bg-g-surface-hover" data-testid="mobile-landing-referrer">
+          <span className="block text-[17px] font-semibold">{MOBILE_LANDING.referrerTitle} <span aria-hidden="true">&rarr;</span></span>
+          <span className="mt-1 block text-g-small leading-[1.5] text-g-ink-2">{MOBILE_LANDING.referrerBody}</span>
+        </Link>
+
+        <div className="mt-auto flex items-baseline justify-between gap-3 pt-1">
+          <p className="text-g-meta text-g-ink-3">{MOBILE_LANDING.smallPrint}</p>
+          <Link href="/how-it-works" className="shrink-0 text-g-meta font-medium text-g-ink underline underline-offset-2">{MOBILE_LANDING.howLink}</Link>
+        </div>
+      </main>
+      <CookieConsent variant="bar" />
+    </div>
+  );
+}
