@@ -64,6 +64,20 @@ The demo usernames are public in `server/_core/reviewerLogin.ts`: `seeker@review
 
 **Done means:** green required CI on the pull request. After the two secrets exist (section 4), one real run on `main` with both sign-ins passing and the artifact uploaded. Its run link is the evidence `LAUNCH-live-qa` attaches.
 
+## 3b. Row OPS-reviewer-employer-role: the employer demo account joins the reset and the runner (D-416)
+
+**Why.** `D-048-R-employer-talent` and `D-048-R-employer-billing` need signed-in employer captures on skipwait.me. `server/_core/reviewerLogin.ts` already defines `employer@reviewer.skipwait.me` (`REVIEWER_EMPLOYER_PASSWORD_HASH`), but the reset and the runner carry only the seeker and referrer passwords, so nobody can sign in as the employer (D-416 (2)).
+
+**Change** (same pattern as section 2, backward compatible):
+1. One more workflow-only repository secret, `REVIEWER_EMPLOYER_PASSWORD`, declared in `.env.example` beside the other two and in the config-contract test.
+2. The reset path of Deploy API and `Reviewer QA passwords` pass it to `scripts/build-deploy-secrets.mjs`, which derives `REVIEWER_EMPLOYER_PASSWORD_HASH` exactly as for the other two. The employer secret is optional: unset, the reset behaves as today and leaves the employer binding untouched; set but shorter than 16 characters, it fails before any production step. Masking, the 0600 file and the "no value in arguments, logs or artifacts" rules apply unchanged.
+3. `scripts/live-qa-signed-in.mjs` gains the `employer` role with routes `/employer`, `/employer/talent` and `/employer/billing` (checked against `client/src/App.tsx` by the tests); `roles` accepts `employer` and `all`. The default stays `both`, so existing runs are unchanged; a run asking for `employer` without its secret exits 1 like the other roles.
+4. Section 4 gains the third secret; recovery guidance in `reviewer-qa-passwords.yml` names it.
+
+**Tests** (red first, synthetic values only): employer hash derived and accepted by `verifyReviewerPassword`; unset keeps today's two-role file; short value refused; route list matches `App.tsx`; `parseRoles` cases; no password in output, summary or errors.
+
+**Done means:** green required CI. After the owner adds `REVIEWER_EMPLOYER_PASSWORD`, one real reset and one Live QA run with `roles=employer` signed in on that exact release; its artifact is the signed-in capture the two employer release rows link.
+
 ## 4. Provisioning, once (the owner, or a session with secret access)
 
 1. In GitHub, open the repository's **Settings → Secrets and variables → Actions → New repository secret**. Add `REVIEWER_SEEKER_PASSWORD` and `REVIEWER_REFERRER_PASSWORD`: two different passwords of at least 16 characters. Keep them in a password manager if you want to sign in yourself; nobody else needs them.
@@ -87,3 +101,4 @@ One line per row (D-134): `<id>: in progress — <who> — <date> — branch <b>
 - D-374 (2), 2026-11-21: the owner adds the two plaintext secrets (section 4, step 1). No session sets them or asks for their values. Steps 2 and 3 are any session's once `OPS-reviewer-plaintext-reset` lands.
 - OPS-reviewer-plaintext-reset: landed through #1457 (merge `2186b0ba`) — Claude Code · e969 — 2026-11-21. Live acceptance, one real reset with both demo sign-ins on that exact release, waits for the owner's two secrets (D-374 (2), section 4 step 1). The first `OPS-live-qa-runner` run is that proof.
 - OPS-live-qa-runner: in progress — Claude Code · e969 — 2026-11-21 — branch agent/queue/ops-live-qa-runner
+- OPS-reviewer-employer-role: registered — Claude Code · f89c — 2026-11-30 — D-416 (3) named this row but it was never added; section 3b. Buildable now (switch-free, backward compatible); live proof waits for the owner's `REVIEWER_EMPLOYER_PASSWORD`.
