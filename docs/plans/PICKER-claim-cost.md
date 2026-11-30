@@ -2,8 +2,9 @@
 
 Tier 2; lane `picker-claim-cost`; branch `agent/queue/picker-claim-cost`.
 Technical follow-through on D-321/D-324/D-412, not a new assignment or landing
-policy. Append after existing queued work. Status belongs here, not in the
-shared D-212 plan row.
+policy. D-415 (4)(b) promotes this row with PICKER-common-dir-lock ahead of other
+open work, after PICKER-dep-about-to-land and PICKER-durable-session (the owner's
+explicit FIFO exception). Status belongs here, not in the shared D-212 plan row.
 
 ## Evidence and uncertainty
 
@@ -33,9 +34,74 @@ Raw local transcripts are not publication artifacts.
 Inspected `scripts/next-task.mjs`: every claim-race retry calls the complete
 `state()` loader again. It refreshes refs, reads PR/CI histories, loads branch
 facts and landed evidence, reads release state and reports, then scans local
-state. Exact-head CI fallback and red-run job reads are sequential. Which
-phase dominates on this host is **unverified**; do not assume network, git,
-cache misses or retained worktrees are the cause without phase evidence.
+state. Exact-head CI fallback and red-run job reads are sequential. At initial
+inspection, phase attribution was unverified; the bounded measurement below
+does not establish the sole cause or authorize reusing mutable state.
+
+### November 29 packet-reader checkpoint
+
+The primary session's authenticated preview on unchanged main
+[`d3512c419`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/d3512c419ac9dc70c75f6bcbf433975de5ba84ee)
+returned exit 0, `CONTINUE PICKER-claim-cost`, in 305265.563 ms: 1,895 Git calls
+took 258614 ms. Packet validation made 476 `cat-file` reads taking 38881 ms,
+with 197 unique paths and 279 duplicate successful reads. Cleanup and other
+state costs remain separate; this baseline is not a candidate speedup result.
+
+Test-first proof: the isolated three-row CLI preview still returned `BUILD A`
+but failed the new duplicate-read assertion (3 reads, expected 2). Moving its
+symbolic list ref after the list read also reproduced mixed-register/deleted-
+packet validation errors. The repair pins list, register and packet checks to
+one resolved commit per state load and reuses only successful exact packet
+reads within that load. Null reads retry; every reload gets a fresh reader.
+The existing ref capture, mutable reads, retry bounds and final guards are
+unchanged. No generic Git cache, cleanup or concurrency changes are included.
+
+Local verification: `scripts/nextTaskClaimCost.test.ts` passes 18 tests; together
+with `nextTask.test.ts`, authoritative-ref, compact-board, bootstrap and
+single-flight suites, 254 tests pass across six files. `pnpm check` passes.
+Candidate profiling on equivalent snapshots/layouts, the remaining broader
+regressions and protected required CI are still outstanding. No latency
+improvement or completed task acceptance is claimed.
+
+### Classification-first cleanup checkpoint
+
+On unchanged main `d3512c419`, the isolated cleanup baseline made 538 Git calls
+in 83.940 s: 389 ancestry checks, 147 deletion attempts, and two enumerations.
+Across 389 local branches in the diagnostic clone, the existing `classifyLocal`
+identified 168 ancestry-dependent candidates; 219 upstream-present branches
+and two protected branches did not need ancestry. This supports skipping 221
+calls on that layout (538 projected to 317), while preserving the expected 147
+deletions, 242 keeps and zero failed deletes. This is a call-count projection,
+not measured candidate latency or evidence about the shared 480-worktree clone.
+
+Test-first on `6da19c030`: output and deletion-refusal logs matched, but the
+fixture made 8 ancestry reads where 3 were needed; a second-invocation mutation
+case made 3 where 1 was needed. The fix asks `classifyLocal` which rows are
+`unmerged-local`, and runs the original ancestry read only for those rows before
+classifying final results. Each invocation still re-enumerates worktrees and
+branches; there is no cache. Focused cleanup, packet-cost, `nextTask.test.ts`
+and `branchHygiene.test.ts` suites pass 250 tests across four files. No change
+to classifier policy or cleanup output is claimed; CLI acceptance and candidate
+profiling remain unverified.
+
+### November 30 candidate measurement (Claude Code · cb1d)
+
+Same isolated full-history clone, main `9a254372a`, candidate `b08e5dbc8` (both fixes merged with that main), read-only
+`--as` previews run one after another (never concurrently), each twice, with a PATH `git` wrapper counting calls.
+Both versions returned the same `NEXT: CONTINUE PICKER-claim-cost`.
+
+| Run | git calls | `cat-file` | git time | wall time |
+|---|---|---|---|---|
+| main ×2 | 1,095 / 1,095 | 563 / 563 | 20.1 s / 20.3 s | 61.5 s / 61.6 s |
+| candidate ×2 | 813 / 813 | 283 / 283 | 19.7 s / 18.9 s | 59.3 s / 59.3 s |
+
+Git calls fall 26% and packet reads 50%. Wall time falls only about 3.6% on this clone, so the fixes help but are not
+the main cost. This clone has few local branches, so the cleanup fix is barely exercised here; its 538-to-317-call
+projection still applies to large clones. Measured remaining hot spots, each call distinct (no duplicates):
+per-branch ancestry, which is 85 `merge-base --is-ancestor <sha> origin/main`, 85 `rev-list --parents -n 1 <sha>` and
+63 `rev-list --count <branch>..origin/main` (about 233 calls, about 13 s of git time here), plus about 40 s outside
+git (GitHub reads). The next step is batching those ancestry facts into a few calls per snapshot, under the same
+freshness rules. This row stays `todo` until a measured material wall-time reduction exists.
 
 ## Contract and approach
 
@@ -68,6 +134,7 @@ cache misses or retained worktrees are the cause without phase evidence.
 - `scripts/next-task.mjs`
 - `scripts/nextTaskCore.mjs` (only the measured claim/state orchestration support)
 - `scripts/nextTaskClaimCost.test.ts`
+- `scripts/nextTaskCleanupCost.test.ts` (classification-first cleanup reader regressions)
 - This packet.
 
 Read the existing branch-scan, merged-history, exact-head, snapshot-scope,
@@ -110,4 +177,4 @@ until then no root cause, speedup or productive pickup is claimed.
 
 ## Status
 
-PICKER-claim-cost: todo — registered by GPT-6.1 Sol · 9186, 2026-11-28; official retry took 847 seconds before CEO REVIEW; phase attribution, repair and before/after proof remain unverified.
+PICKER-claim-cost: in progress — Claude Code · cb1d — 2026-11-30 — took over; merged main, landing both fixes (269 picker tests pass, `pnpm check` 0); measured −26% git calls, −50% packet reads, −3.6% wall on equivalent previews (see November 30 measurement). Ancestry batching remains.

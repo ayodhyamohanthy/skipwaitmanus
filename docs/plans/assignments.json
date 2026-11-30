@@ -104,18 +104,20 @@
       "tier": 2,
       "lane": "picker-single-flight",
       "branch": "agent/queue/picker-common-dir-lock",
-      "status": "todo",
-      "syncedTo": "D-414",
+      "status": "done",
+      "syncedTo": "D-416",
       "dependsOn": [],
       "epic": "D-212",
       "owns": [
         "scripts/next-task.mjs",
         "scripts/nextTaskSingleFlight.test.ts",
+        "scripts/nextTaskSingleFlight.testkit.ts",
+        "scripts/nextTaskCommonDirLock.test.ts",
         "docs/plans/PICKER-common-dir-lock.md",
         "docs/plans/PICKER-single-flight.md",
         "docs/BUILD_CONTINUITY.md"
       ],
-      "note": "CEO review GPT-6.1 Sol · 02ca, main 3508530aa, D-200/D-324: production lock helper acquired separate locks for root and linked worktree sharing one canonical Git common directory. Append-only FIFO corrective row; original PICKER-single-flight remains done. Resolve a canonical common-directory lock, refuse live legacy worktree-local owners during cutover, preserve liveness/takeover and heartbeat/report exemptions, and prove root/sibling/symlink exclusion plus independent-clone concurrency with real-CLI fixtures. No claim, eligibility, product, settings or money change. Registration is not implementation acceptance. D-415 (4)(b), owner Nov 28: moved to the top of the queue (owner exception to FIFO)."
+      "note": "CEO review GPT-6.1 Sol · 02ca, main 3508530aa, D-200/D-324: production lock helper acquired separate locks for root and linked worktree sharing one canonical Git common directory. Original PICKER-single-flight remains done. Resolve a canonical common-directory lock, refuse live legacy worktree-local owners during cutover, preserve liveness/takeover and heartbeat/report exemptions, and prove root/sibling/symlink exclusion plus independent-clone concurrency with real-CLI fixtures. No claim, eligibility, product, settings or money change. Registration is not implementation acceptance. D-415 (4)(b), owner Nov 28: moves PICKER-common-dir-lock and PICKER-claim-cost to the top of the queue as an owner exception to FIFO; the four picker rows are ahead of all open work, after the four pinned owner-registered rows, ordered (c), (a), then (b)'s two rows."
     },
     {
       "id": "PICKER-claim-cost",
@@ -126,7 +128,7 @@
       "lane": "picker-claim-cost",
       "branch": "agent/queue/picker-claim-cost",
       "status": "todo",
-      "syncedTo": "D-414",
+      "syncedTo": "D-416",
       "dependsOn": [],
       "owns": [
         "scripts/next-task.mjs",
@@ -136,6 +138,25 @@
       ],
       "note": "D-321/D-324/D-412 technical follow-through; appended FIFO. Session 9186 observed 300/900-second deadlines and an 847-second official retry with lost races before CEO REVIEW. Attribute phases first, then prove lower reader cost and unchanged freshness/unknown/lease/hold semantics; no manual claim or optimistic evidence. Coordinate shared picker files, never duplicate PICKER-bug-issues. D-415 (4)(b), owner Nov 28: moved to the top of the queue (owner exception to FIFO).",
       "epic": "D-212"
+    },
+    {
+      "id": "PICKER-scope-unblock-holder",
+      "title": "Scope check counts an Unblock marker as the task holder, so an unblock ruling that edits the register is not failed for files outside owns (D-370)",
+      "row": "D-212",
+      "packet": "docs/plans/PICKER-scope-unblock-holder.md",
+      "tier": 2,
+      "lane": "picker-scope-unblock-holder",
+      "branch": "agent/queue/picker-scope-unblock-holder",
+      "status": "done",
+      "syncedTo": "D-416",
+      "dependsOn": [],
+      "epic": "D-212",
+      "owns": [
+        "scripts/scope-check.mjs",
+        "scripts/scopeCheck.test.ts",
+        "docs/plans/PICKER-scope-unblock-holder.md"
+      ],
+      "note": "Hourly supervision (D-415 (1)), Nov 30: PR #1761 (PICKER-bug-issues ruling) failed scope-check because only Claim, Takeover and Fix claim markers counted as the holder."
     },
     {
       "id": "P0-goal-shell-sign-out",
@@ -306,7 +327,7 @@
       "tier": 2,
       "lane": "mobile-landing-choice",
       "branch": "agent/queue/mobile-landing-choice",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-414",
       "dependsOn": [],
       "owns": [
@@ -317,7 +338,11 @@
         "scripts/prerender-public-pages.tsx",
         "client/src/components/CookieConsent.tsx",
         "client/src/pages/landing*.test.tsx",
-        "docs/plans/MOBILE-app-flow.md"
+        "docs/plans/MOBILE-app-flow.md",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "shared/publicRoutes.ts",
+        "functions/_middleware.ts"
       ],
       "note": "Switch MOBILE_LANDING_V2 starts off. Cookie wording unchanged (layout only). Figures keep their sources.",
       "epic": "D-212"
@@ -3860,8 +3885,8 @@
       "tier": 1,
       "lane": "d048-release-admin-money",
       "branch": "agent/queue/d048-r-admin-money-live-acceptance",
-      "status": "todo",
-      "syncedTo": "D-371",
+      "status": "owner",
+      "syncedTo": "D-419",
       "dependsOn": [
         "D-048-p3-admin-money"
       ],
@@ -3879,7 +3904,7 @@
         "design/goal-ui/captures/admin-money/**",
         "client/src/test/goalPagesBoundary.test.ts"
       ],
-      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): original release #1204/df6559ce3 merged November 17; the previous acceptance carrier merged as #1365/3d1656f13 on November 22, without closing canonical acceptance. Preserve #1204/#1315/#1365, old refs/reports, synthetic proof and all history; inherit no PASS. admin-money stays RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/payments, /admin/catalog-sync, /admin/token-recovery and /admin/money-check at 1280 and 390 are inspected and linked, exact deployed web/API identities and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve the four-route parity and assertion contract in D-048-retire.md section 3b, current-head required CI and protected landing; synthetic proof is not live acceptance. D-370 removes independent review, not acceptance; D-349 waives only the conditional seven-day soak. K retains its existing R dependency: land this docs-only correction separately before K source publication, then integrate authoritative main; K must not land to establish its prerequisite. A draft alone is no durable hold against auto-land. Registration creates no branch or source assignment; only a later legitimate picker claim authorizes successor work. This ancillary TAKE OVER routing is not an UNBLOCK; local admin/Sentry gaps are not global blocks and D-407 (1)(c)/(d) forbids blocked reports for unfinished dependency/acceptance. No live apply, credits, refunds, money-check action, new auth/credential/setting or product change is authorized; no acceptance or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md.",
+      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): original release #1204/df6559ce3 merged November 17; the previous acceptance carrier merged as #1365/3d1656f13 on November 22, without closing canonical acceptance. Preserve #1204/#1315/#1365, old refs/reports, synthetic proof and all history; inherit no PASS. admin-money stays RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/payments, /admin/catalog-sync, /admin/token-recovery and /admin/money-check at 1280 and 390 are inspected and linked, exact deployed web/API identities and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve the four-route parity and assertion contract in D-048-retire.md section 3b, current-head required CI and protected landing; synthetic proof is not live acceptance. D-370 removes independent review, not acceptance; D-349 waives only the conditional seven-day soak. K retains its existing R dependency: land this docs-only correction separately before K source publication, then integrate authoritative main; K must not land to establish its prerequisite. A draft alone is no durable hold against auto-land. Registration creates no branch or source assignment; only a later legitimate picker claim authorizes successor work. This ancillary TAKE OVER routing is not an UNBLOCK; local admin/Sentry gaps are not global blocks and D-407 (1)(c)/(d) forbids blocked reports for unfinished dependency/acceptance. No live apply, credits, refunds, money-check action, new auth/credential/setting or product change is authorized; no acceptance or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row.",
       "epic": "D-048-p3"
     },
     {
@@ -3890,8 +3915,8 @@
       "tier": 1,
       "lane": "d048-release-admin-people",
       "branch": "agent/queue/d048-r-admin-people-acceptance",
-      "status": "todo",
-      "syncedTo": "D-344",
+      "status": "owner",
+      "syncedTo": "D-419",
       "dependsOn": [
         "D-048-p3-admin-people"
       ],
@@ -3903,7 +3928,7 @@
         "client/src/pages/goal/admin-people/**",
         "design/goal-ui/captures/admin-people/**"
       ],
-      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): PR #1205 merged as 276c0fea1da3722b919e6859b4d742238a4fdabb on November 16, but canonical acceptance remains unverified. Preserve old PR/refs/reports/history; inherit no PASS. admin-people is already RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/users and /admin/privacy-requests at 1280 and 390 are inspected and linked, exact deployed web/API identity and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve existing behavior/parity and current-head required CI/protected landing. D-370 removes independent review, not acceptance; D-349 waives the conditional seven-day soak, not the 24-hour watch. K retains its existing R dependency. This ancillary MAKEGREEN routing is not an UNBLOCK; D-407 (1)(c)/(d) forbids blocked reports for unfinished dependencies/acceptance. Registration creates no branch or source assignment: only a later legitimate picker claim authorizes successor work. No auth, payout, product, price, schema, live effect or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md.",
+      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): PR #1205 merged as 276c0fea1da3722b919e6859b4d742238a4fdabb on November 16, but canonical acceptance remains unverified. Preserve old PR/refs/reports/history; inherit no PASS. admin-people is already RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/users and /admin/privacy-requests at 1280 and 390 are inspected and linked, exact deployed web/API identity and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve existing behavior/parity and current-head required CI/protected landing. D-370 removes independent review, not acceptance; D-349 waives the conditional seven-day soak, not the 24-hour watch. K retains its existing R dependency. This ancillary MAKEGREEN routing is not an UNBLOCK; D-407 (1)(c)/(d) forbids blocked reports for unfinished dependencies/acceptance. Registration creates no branch or source assignment: only a later legitimate picker claim authorizes successor work. No auth, payout, product, price, schema, live effect or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row.",
       "epic": "D-048-p3"
     },
     {
@@ -6739,7 +6764,7 @@
       "tier": 1,
       "lane": "d048-retire-public-profile",
       "branch": "agent/queue/d048-k-public-profile",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-416",
       "dependsOn": [
         "D-048-R-public-profile"
@@ -6953,7 +6978,7 @@
       "tier": 1,
       "lane": "d048-retire-skippy",
       "branch": "agent/queue/d048-k-skippy",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-416",
       "dependsOn": [
         "D-048-R-skippy"
@@ -7131,7 +7156,7 @@
       "lane": "d048-retire-employer",
       "branch": "agent/queue/d048-k-employer-fresh",
       "status": "todo",
-      "syncedTo": "D-414",
+      "syncedTo": "D-420",
       "dependsOn": [
         "D-048-release-platform"
       ],
@@ -7143,7 +7168,7 @@
         "client/src/pages/employerDashboard.test.tsx",
         "client/src/components/employer/**"
       ],
-      "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); it replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: employer. Built by D-048-p3-employer; released by D-048-release-platform (live since Nov 9 or earlier: the 7-day soak ends Nov 16). Follow docs/plans/D-048-retire.md exactly: delete the kit body and the goalSurfaceOn switch in each page file so the file renders the goal page alone; delete a kit test only after its assertions are ported (the Ported assertions table, GATE-test-integrity rule 4); delete a non-goal component only when nothing imports it any more; change no behaviour, copy, route or price. Never land before the soak ends with no new Sentry issue on the surface; before that this row may be built ahead as a draft (D-315). The owns list is the build row's files plus the tests that import its pages, measured on main baff2550; if the deletion needs a path outside it, stop and ask for a widening (D-200), never edit outside owns. D-346 (2) (Nov 16): the employer surfaces follow the launch set (owner: \"employers model can pushed a bit later\"). Work already in progress, such as PR #1210, continues; new employer builds come after the launch set. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-388 launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 28, preserving queue order, current claims and every surface release/parity condition. Rebuild on fresh branch agent/queue/d048-k-employer-fresh from current main instead of merging stale PR #1352 (on agent/queue/d048-k-employer, over 1,100 commits behind main); close #1352 with a comment linking the new pull request. A signed-in Live QA run (OPS-live-qa-runner) capturing this surface at 1280 and 390 on the current release may serve as the signed-in acceptance its release row lacked; link the run.",
+      "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); it replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: employer. Built by D-048-p3-employer; released by D-048-release-platform (live since Nov 9 or earlier: the 7-day soak ends Nov 16). Follow docs/plans/D-048-retire.md exactly: delete the kit body and the goalSurfaceOn switch in each page file so the file renders the goal page alone; delete a kit test only after its assertions are ported (the Ported assertions table, GATE-test-integrity rule 4); delete a non-goal component only when nothing imports it any more; change no behaviour, copy, route or price. Never land before the soak ends with no new Sentry issue on the surface; before that this row may be built ahead as a draft (D-315). The owns list is the build row's files plus the tests that import its pages, measured on main baff2550; if the deletion needs a path outside it, stop and ask for a widening (D-200), never edit outside owns. D-346 (2) (Nov 16): the employer surfaces follow the launch set (owner: \"employers model can pushed a bit later\"). Work already in progress, such as PR #1210, continues; new employer builds come after the launch set. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-388 launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 28, preserving queue order, current claims and every surface release/parity condition. Rebuild on fresh branch agent/queue/d048-k-employer-fresh from current main instead of merging stale PR #1352 (on agent/queue/d048-k-employer, over 1,100 commits behind main); close #1352 with a comment linking the new pull request. A signed-in Live QA run (OPS-live-qa-runner) capturing this surface at 1280 and 390 on the current release may serve as the signed-in acceptance its release row lacked; link the run. D-420 (Nov 30): unblocked; the kit bodies are unreachable (all four employer surfaces are RELEASED), so their deletion is behaviour-preserving; this row also adds Talent, Billing and For companies links to EmployerGoalFrame with a focused test (live parity gap, fix-in-place).",
       "epic": "D-048-p3"
     },
     {
