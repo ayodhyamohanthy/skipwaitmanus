@@ -84,6 +84,25 @@ const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
 // regression exercises these exact bindings instead of a copy of them.
 export const git = boundedGitReader({ env: GIT_ENV });
 export const tryGit = nullableBoundedGitReader({ env: GIT_ENV });
+
+/**
+ * Successful exact-path reads belong only to this immutable state load; failed reads may recover.
+ * @param {string} commit
+ * @param {(...args: string[]) => string | null} [read]
+ * @returns {(packet: string) => boolean}
+ */
+export function packetExistsAt(commit, read = tryGit) {
+  if (typeof commit !== "string" || commit.length !== 40 || !/^[a-f0-9]{40}$/.test(commit)) throw new TypeError("packet checks require a lowercase 40-hex commit SHA");
+  /** @type {Set<string>} */
+  const existing = new Set();
+  return packet => {
+    if (existing.has(packet)) return true;
+    const exists = read("cat-file", "-e", `${commit}:${packet}`) !== null;
+    if (exists) existing.add(packet);
+    return exists;
+  };
+}
+
 class CliFailure extends Error {
   constructor(message, code) {
     super(message);
@@ -239,8 +258,13 @@ export function runLocalCleanup({ tryGit, log = console.log, err = console.error
     if (!forEach) return { deleted: [], kept: [], failed: [] };
     const branches = forEach.split("\n").filter(Boolean).map(line => {
       const [name, sha, track = ""] = line.split("\t");
-      return { name, sha, upstreamGone: track.includes("gone"), inMain: tryGit("merge-base", "--is-ancestor", sha, "refs/remotes/origin/main") !== null, worktree: worktrees.get(name) ?? null };
+      return { name, sha, upstreamGone: track.includes("gone"), inMain: false, worktree: worktrees.get(name) ?? null };
     });
+    // Let the existing policy identify ancestry-dependent rows; protected, checked-out and tracked rows cannot be deleted.
+    const eligibility = classifyLocal({ local: branches });
+    for (const [index, branch] of branches.entries()) {
+      if (eligibility[index].reason === "unmerged-local") branch.inMain = tryGit("merge-base", "--is-ancestor", branch.sha, "refs/remotes/origin/main") !== null;
+    }
     const rows = classifyLocal({ local: branches });
     const doomed = rows.filter(r => r.action === "delete");
     const deleted = [], failed = [];
@@ -916,17 +940,19 @@ function keepClaim(pick, who, branches, provenanceBody) {
 
 async function state({ withRelease = false } = {}) {
   const refreshedRefs = refreshAuthoritativeRefs();
-  const raw = tryGit("show", `${LIST_REF}:${LIST}`);
+  const listCommit = tryGit("rev-parse", "--verify", `${LIST_REF}^{commit}`);
+  if (listCommit === null || listCommit.length !== 40 || !/^[a-f0-9]{40}$/.test(listCommit)) fail(`STOP: task-list ref ${LIST_REF} did not resolve to a lowercase 40-hex commit SHA`, 2);
+  const raw = tryGit("show", `${listCommit}:${LIST}`);
   if (raw === null) fail(`${LIST} is missing on ${LIST_REF}`);
   let doc;
   try { doc = JSON.parse(raw); } catch (e) { fail(`${LIST} is not valid JSON: ${e.message}`); }
-  // D-202: the decision register is read with the list, from the same ref, and an unreadable
+  // D-202: the decision register is read with the list, from the same pinned commit, and an unreadable
   // register stops the picker: a guess at which decision is newest would hand out stale work.
-  const registerRaw = tryGit("show", `${LIST_REF}:${REGISTER}`);
+  const registerRaw = tryGit("show", `${listCommit}:${REGISTER}`);
   if (registerRaw === null) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   let register;
   try { register = parseDecisionRegister(registerRaw); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
-  const errors = validateAssignments(doc, p => tryGit("cat-file", "-e", `${LIST_REF}:${p}`) !== null, register);
+  const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
   if (errors.length) fail(`${LIST} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
   captureDecisionRefs(doc.tasks, refreshedRefs, register);
   // D-085: every GitHub read is known or unknown; an unknown one stops the picker instead of looking like "nothing there".

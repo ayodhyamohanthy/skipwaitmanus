@@ -133,6 +133,24 @@ it("D-356: solHoldsTask reads only this task's Claim, Takeover and Fix claim mar
   expect(solHoldsTask("D-100.csp-release", ["Takeover D-100Xcsp-release: GPT-6.1 Sol · ca98"])).toBe(false);
 });
 
+it("PICKER-scope-unblock-holder: an Unblock marker holds the task like a claim; another task's or a lookalike does not", async () => {
+  const { solHoldsTask, solSessionOf } = await import("./scope-check.mjs");
+  expect(solSessionOf("A", ["docs: ruling", "Heartbeat A: GPT-6.1 Sol · 24e8", "Unblock A: GPT-6.1 Sol · 24e8"])).toBe("GPT-6.1 Sol");
+  expect(solHoldsTask("A", ["Unblock A: Claude Code · 77ec"])).toBe(true);
+  expect(solHoldsTask("A", ["Heartbeat A: GPT-6.1 Sol · 24e8"])).toBe(false);
+  expect(solHoldsTask("A", ["Unblock B: GPT-6.1 Sol · 24e8"])).toBe(false);
+  expect(solHoldsTask("A", ["Unblock AB: GPT-6.1 Sol · 24e8"])).toBe(false);
+  expect(solHoldsTask("A", ["Unblocked A: GPT-6.1 Sol · 24e8"])).toBe(false);
+  expect(solHoldsTask("A", ["Unblock A: Codex · 1a2b"])).toBe(false);
+});
+
+it("PICKER-scope-unblock-holder: an unblock ruling's register edit passes with a notice, as PR #1761's did not", () => {
+  const run = scopeCheckOwned("docs/DECISIONS.md", "Unblock A: GPT-6.1 Sol · 24e8");
+  expect(run.status).toBe(0);
+  expect(`${run.stdout}${run.stderr}`).toContain("docs/DECISIONS.md: outside this task's owns");
+  expect(scopeCheckOwned("docs/DECISIONS.md", "Heartbeat A: GPT-6.1 Sol · 24e8").status).toBe(1);
+});
+
 // D-357 (owner, Nov 18): "make sure this model has full rights on works too not only 6.1". A GPT-6 Sol session gets
 // exactly the GPT-6.1 Sol rights. D-359 widens this to every GPT and Claude name (below).
 it("D-357: a GPT-6 Sol claim lets the branch change files outside owns, with a notice naming the session", () => {
