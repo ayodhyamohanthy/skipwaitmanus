@@ -327,8 +327,11 @@ const PAGE_SIZE = 100;
  * window that reaches back to its completeAt covers everything merged since. Per candidate: { state: "merged",
  * number, mergeSha } | { state: "unknown", reason } | absent (no merged pull request: none). Unknown is never done,
  * and evidence already found is kept when a later read fails.
+ * PICKER-landed-scan-depth: the cap is 60 pages (6,000 closed pull requests). At 12 the repository outgrew it
+ * (about 1,650 closed by Nov 30 2026), so no clone's cache could ever complete and rows that landed long ago were
+ * unknown and handed out again. A clone now reads every page once, then one page per run as before.
  */
-export async function collectLandedEvidence({ repo, candidates, firstPage, fetchPage, verify, cache = null, now, maxPages = 12 }) {
+export async function collectLandedEvidence({ repo, candidates, firstPage, fetchPage, verify, cache = null, now, maxPages = 60 }) {
   const usable = cache && cache.repo === repo && cache.completeAt && cache.merged && typeof cache.merged === "object" ? cache : null;
   const found = new Map();
   const add = (ref, entry) => {
