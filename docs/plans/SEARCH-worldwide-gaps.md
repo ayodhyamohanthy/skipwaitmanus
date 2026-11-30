@@ -33,4 +33,4 @@ Prices, money rules, the login rule, employer resolution for job links of direct
 
 ## Status
 - SEARCH-worldwide-gaps: registered by Claude Code · cb1d, 2026-11-30 (D-423); nothing built yet.
-- SEARCH-worldwide-company-jobs: in progress — Claude Code · c9d4 — 2026-11-30 — branch agent/queue/search-worldwide-company-jobs
+- SEARCH-worldwide-company-jobs: done — be444fd41 — Claude Code · c9d4, 2026-11-30: built dark behind DISCOVERED_JOBS_ENABLED (every job, LinkedIn-style filters, D-424); unverified until the owner's release word flips the switch and a live check runs.
