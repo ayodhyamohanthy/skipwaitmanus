@@ -56,7 +56,7 @@ export function applyAnalyticsConsent(choice: CookieConsentChoice | null): void 
 // as the card (the wording is the owner's privacy text, so both render COOKIE_WORDS); smaller
 // controls, and it sits in the page's flow at the bottom of the one-screen layout instead of
 // floating over it, so nothing on that screen is ever covered.
-const BAR_CHOICE_CLASS = "inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-9 px-3 select-none";
+const BAR_CHOICE_CLASS = "inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
 
 function CookieWords({ className }: { className: string }) {
   return <p className={className}><strong>Cookies, honestly.</strong> Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads. <Link href="/privacy" className="underline">Privacy</Link></p>;
@@ -102,9 +102,9 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
 
   if (variant === "bar") {
     return (
-      <div role="dialog" aria-label="Cookie choices" data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <CookieWords className="text-[12px] leading-[1.4] text-g-ink" />
-        <div className="mt-1.5 flex justify-end gap-2">
+      <div role="dialog" aria-label="Cookie choices" data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+        <CookieWords className="text-[12px] leading-[1.35] text-g-ink" />
+        <div className="mt-1 flex justify-end gap-2">
           <button type="button" onClick={() => save("essential")} className={BAR_CHOICE_CLASS}>Essential only</button>
           <button type="button" onClick={() => save("all")} className={BAR_CHOICE_CLASS}>Accept all</button>
         </div>

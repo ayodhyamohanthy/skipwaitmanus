@@ -25,31 +25,32 @@ export default function GoalMobileLanding() {
   };
   return (
     <div className="g-scope flex min-h-[100dvh] flex-col bg-white font-g-sans text-g-ink" data-testid="goal-mobile-landing">
-      <header className="flex h-12 shrink-0 items-center justify-between border-b border-g-hairline px-4">
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-g-hairline px-4 max-[360px]:h-11">
         <Link href="/" aria-label="skipwait.me home" className="inline-flex items-center"><GoalBrandMark /></Link>
         <Link href="/sign-in" className="text-g-small font-medium">Sign in</Link>
       </header>
 
-      <main className="flex flex-1 flex-col gap-3 px-4 pb-3 pt-4">
-        <h1 className="text-[28px] font-semibold leading-[1.05] tracking-[-0.03em]">{MOBILE_LANDING.h1}</h1>
-        <p className="text-g-small leading-[1.5] text-g-ink-2">{MOBILE_LANDING.lead}</p>
-        <p className="mt-1 text-g-label font-semibold text-g-ink">{MOBILE_LANDING.question}</p>
+      <main className="flex flex-1 flex-col gap-3 px-4 pb-3 pt-3.5 max-[360px]:gap-2 max-[360px]:pb-2 max-[360px]:pt-3">
+        <h1 className="text-[26px] font-semibold leading-[1.05] tracking-[-0.03em] max-[360px]:text-[23px]">{MOBILE_LANDING.h1}</h1>
+        <p className="text-g-small leading-[1.45] text-g-ink-2 max-[360px]:text-g-meta">{MOBILE_LANDING.lead}</p>
+        <p className="text-g-label font-semibold text-g-ink">{MOBILE_LANDING.question}</p>
 
-        <section aria-labelledby={GOAL_NEXT_STEP_HEADING_ID} className="rounded-g-popover border-2 border-g-ink p-3">
+        <section aria-labelledby={GOAL_NEXT_STEP_HEADING_ID} className="rounded-g-popover border-2 border-g-ink p-3 max-[360px]:p-2.5">
           <h2 id={GOAL_NEXT_STEP_HEADING_ID} className="text-[17px] font-semibold">{MOBILE_LANDING.seekerTitle}</h2>
-          <form onSubmit={submit} className="mt-2 flex flex-col gap-2" role="search">
-            <GoalSearchInput label={MOBILE_LANDING.seekerPlaceholder} value={q} onChange={setQ} placeholder={MOBILE_LANDING.seekerPlaceholder} />
-            <GoalButton type="submit" variant="primary" touch="large" className="w-full">{MOBILE_LANDING.seekerSubmit}</GoalButton>
+          {/* Stacked so the whole hint shows; side by side below 375px wide, where height runs out. */}
+          <form onSubmit={submit} className="mt-2 flex flex-col gap-1.5 max-[374px]:flex-row max-[374px]:items-center max-[374px]:gap-2" role="search">
+            <div className="min-w-0 flex-1"><GoalSearchInput label={MOBILE_LANDING.seekerPlaceholder} value={q} onChange={setQ} placeholder={MOBILE_LANDING.seekerPlaceholder} /></div>
+            <GoalButton type="submit" variant="primary" touch="large" className="w-full max-[374px]:w-auto max-[374px]:shrink-0">{MOBILE_LANDING.seekerSubmit}</GoalButton>
           </form>
-          <p className="mt-2 text-g-meta text-g-ink-2">{mobileLandingFreeNote(FREE_ASKS_PER_MONTH)}</p>
+          <p className="mt-1 text-g-meta text-g-ink-2">{mobileLandingFreeNote(FREE_ASKS_PER_MONTH)}</p>
         </section>
 
-        <Link href={referrerSignInHref()} className="block rounded-g-popover border border-g-hairline p-3 hover:bg-g-surface-hover" data-testid="mobile-landing-referrer">
+        <Link href={referrerSignInHref()} className="block rounded-g-popover border border-g-hairline p-3 hover:bg-g-surface-hover max-[360px]:p-2.5" data-testid="mobile-landing-referrer">
           <span className="block text-[17px] font-semibold">{MOBILE_LANDING.referrerTitle} <span aria-hidden="true">&rarr;</span></span>
-          <span className="mt-1 block text-g-small leading-[1.5] text-g-ink-2">{MOBILE_LANDING.referrerBody}</span>
+          <span className="mt-0.5 block text-g-small leading-[1.45] text-g-ink-2 max-[360px]:text-g-meta">{MOBILE_LANDING.referrerBody}</span>
         </Link>
 
-        <div className="mt-auto flex items-baseline justify-between gap-3 pt-1">
+        <div className="mt-auto flex items-baseline justify-between gap-3">
           <p className="text-g-meta text-g-ink-3">{MOBILE_LANDING.smallPrint}</p>
           <Link href="/how-it-works" className="shrink-0 text-g-meta font-medium text-g-ink underline underline-offset-2">{MOBILE_LANDING.howLink}</Link>
         </div>
