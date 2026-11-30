@@ -97,6 +97,7 @@ REPORT
 
 ## Matched issue repair evidence
 
+- [#1759](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1759) — GPT-6.1 Sol · 8bf6, 2026-11-30: the shared job-location parser treats trimmed, case-insensitive `N/A`, `NA`, `TBD`, `none` and `-` as no location/unknown work mode. Greenhouse office fallback uses the same parser; Ashby and Lever preserve unknown unless their provider supplies an explicit workplace type. The defect reproduced twice before editing; 48 adapter tests pass. The existing daily `job-catalog-sync` upserts corrected normalized locations into stored rows; raw provider text stays available as source evidence. No direct database patch or client filtering. Required CI, production catalog refresh and matching post-fix QA remain unverified; the issue stays open.
 - [#1798](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1798) — GPT-6.1 Sol · 8735, 2026-11-30: the employer frame renders the existing account menu independently of employer data; [1280](../../design/goal-ui/captures/employer/bug-1798-menu-1280.png)/[390](../../design/goal-ui/captures/employer/bug-1798-menu-390.png) synthetic Chromium captures prove menu access, Escape focus return, preserved navigation and no horizontal overflow. The corrected menu/talent/billing suites pass 57 tests; token audit, migration lint and deploy-filter checks pass. Local typecheck exceeded 900 seconds on the overloaded host; required CI and post-release live QA remain unverified. The issue stays open.
 
 ## Status
