@@ -239,6 +239,25 @@
       "note": "Hourly supervision (D-415 (1)), Nov 30: PR #1761 (PICKER-bug-issues ruling) failed scope-check because only Claim, Takeover and Fix claim markers counted as the holder."
     },
     {
+      "id": "PICKER-landed-scan-depth",
+      "title": "The picker reads every closed pull request once per clone (60-page cap, was 12), so rows that landed long ago are never handed out again as new work",
+      "row": "D-212",
+      "packet": "docs/plans/PICKER-landed-scan-depth.md",
+      "tier": 2,
+      "lane": "picker-landed-scan-depth",
+      "branch": "agent/queue/picker-landed-scan-depth",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [],
+      "epic": "D-212",
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskLandedMarkerContinuity.test.ts",
+        "docs/plans/PICKER-landed-scan-depth.md"
+      ],
+      "note": "Hourly supervision (D-415 (1)), Nov 30: about 1,650 closed PRs exceed the 12-page landed scan, so caches never complete and old landed rows resurface (jobs-list, #1447)."
+    },
+    {
       "id": "P0-goal-shell-sign-out",
       "title": "P0: the goal shell's account avatar opens the account menu, so signed-in people can sign out on /explore, /requests, /ask, /inbox and the conversation views (D-019, D-412 (6))",
       "row": "D-212",
@@ -9187,13 +9206,13 @@
       "tier": 2,
       "lane": "d174-journey-jobs",
       "branch": "agent/queue/d174-journey-jobs",
-      "status": "todo",
       "syncedTo": "D-370",
       "dependsOn": [
         "D-174-job-catalog",
         "D-174-seeker-journey-build.door-neutral"
       ],
-      "note": "Current packet section 6.5, re-synced through D-370: browse permitted catalog jobs with or without referrers; use authoritative presence for each job's label and share invite, never infer absence from openToReferrals. Keep goal placement, filters, honest completeness and the open-request handoff. Banded pricing is separate. COMPANY_JOBS_ENABLED stays false until the parent release proves the real presence input from the separately re-synced payload row and the wired request path. No API or scope change in this docs re-sync.",
+      "status": "done",
+      "note": "Implemented in PR #1447 (merge 6bc75fa5c) and enabled by the parent D-394 release (ba2af5d7b). The client browses permitted catalog jobs with or without referrers; uses authoritative presence for each label and share invite; and preserves goal placement, filters, honest completeness and the request handoff. Parent live journey acceptance remains unverified; no API, pricing or money change in this row.",
       "epic": "D-174-seeker-journey-build",
       "owns": [
         "client/src/pages/explore/companyJobsApi.ts",
