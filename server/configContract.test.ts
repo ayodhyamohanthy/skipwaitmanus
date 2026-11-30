@@ -172,6 +172,15 @@ describe("config contract", () => {
     expect(missing, `worker passthrough keys missing from .env.example: ${missing.join(", ")}`).toEqual([]);
   });
 
+  it("keeps every plaintext reviewer password workflow-only, never in the container", () => {
+    const example = exampleKeys();
+    const forwarded = new Set(workerPassthroughKeys());
+    for (const key of ["REVIEWER_SEEKER_PASSWORD", "REVIEWER_REFERRER_PASSWORD", "REVIEWER_EMPLOYER_PASSWORD"]) {
+      expect(example.has(key), `missing workflow-only declaration: ${key}`).toBe(true);
+      expect(forwarded.has(key), `plaintext must not reach the container: ${key}`).toBe(false);
+    }
+  });
+
   it("forwards runtime server secrets that must reach the container", () => {
     // Regression: PROMO_GRANTS_ENABLED and TRUST_CLOUDFLARE_CONNECTING_IP were
     // read server-side but silently dropped at the Worker→container boundary.

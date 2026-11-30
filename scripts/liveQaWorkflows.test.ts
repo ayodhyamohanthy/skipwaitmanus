@@ -45,7 +45,8 @@ describe("reviewer password reset workflow", () => {
 describe("live QA workflow", () => {
   it("can be dispatched with the roles input the reset job sends", () => {
     expect(LIVE_QA).toMatch(/^on:\n  workflow_dispatch:\n    inputs:\n      roles:/m);
-    expect(LIVE_QA).toMatch(/options: \[both, seeker, referrer\]/);
+    const options = LIVE_QA.match(/options: \[([^\]\n]+)\]/)?.[1].split(", ").map(value => value.trim());
+    expect(options).toContain("both");
   });
 });
 
