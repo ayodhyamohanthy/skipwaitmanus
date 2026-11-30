@@ -51,4 +51,4 @@ Review checklist: exact source binding, provider capability evidence, inbox-sett
 
 ## Status
 
-D-057-referrer-continuity.linking: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — source-bound password/Google services unbuilt; provider, concurrency and end-to-end acceptance remain unverified.
+D-057-referrer-continuity.linking: in progress — Codex GPT-6 · 5e18 — 2026-12-01 — branch `agent/queue/d057-continuity-linking`; dependency [storage #1821](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1821) has no published models/readers yet; source-bound services and all runtime acceptance remain unverified.
