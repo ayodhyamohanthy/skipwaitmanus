@@ -1357,6 +1357,13 @@ new task, blanket hold clearance or permission to take another session's work.
 No old design, runtime code, price, sales switch, legal text, login method, money
 path or production setting is changed. Other owner-parked rows remain unchanged.
 
+### November 30 retirement routing follow-up (D-370 (4))
+
+Claude Code, main `b291d6ac6`: five more rows sat at `owner` only under D-370 (4), whose condition
+(BANDED-release landed, #1664) is met: `D-048-K-premium`, `-assistants`, `-public-profile`, `-skippy`
+and `-kit`. Restored to `todo`, `syncedTo` D-416 (only D-352 names one of them, K-skippy, already
+applied). No new decision, source, switch or acceptance claim; the other four owner rows stand.
+
 ### November 28 CEO review: account-menu repair carriers and claim cost (D-019, D-200, D-409, D-412)
 
 Official CEO REVIEW `GPT-6.1 Sol · 9186` checked main
@@ -1465,3 +1472,36 @@ CI; D-349 waives the conditional seven-day retirement soak, not the 24-hour watc
 D-407 (1)(c)/(d) forbids a fabricated blocked report for this unfinished dependency
 or acceptance. `admin-people` stays RELEASED: no switch replay, auth, payout,
 product, price, schema or live effect, gate waiver or completion is claimed.
+
+### November 29 admin-money release-acceptance routing receipt (D-200, D-373 (6))
+
+**Technical execution under existing decisions, not a new owner decision or UNBLOCK.**
+Ancillary routing for assigned TAKE OVER `D-048-K-admin-money`,
+`GPT-6.1 Sol · 5706`, checked main `6aad1cd7b3c0a0e56ba8fe23f73011d15ef8e749`
+through D-416. Original release [#1204](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1204)
+merged `df6559ce3` on November 17; the registered acceptance carrier's
+[#1365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1365) merged
+`3d1656f13ab4eb2f2eac5bddc8523a2c765cd565` on November 22 at 14:24:33 UTC.
+The picker therefore calls R done despite `todo`; ancestry supplies no missing acceptance.
+
+Apply D-200 (2), BUILD_CONTINUITY checklist item 13 and D-373 (6): change only
+`D-048-R-admin-money`'s branch and remaining-work note to register the remotely
+unoccupied `agent/queue/d048-r-admin-money-live-acceptance`. Preserve all 488 rows
+and their order, R's `todo`, `D-371` sync stamp, lane, tier, owns and dependencies,
+and K's existing R dependency. Preserve #1204/#1315/#1365 and old refs/reports/proof;
+inherit no PASS. Land this correction as a separate protected docs-only PR before
+K source publication, then integrate authoritative main; K's own landing cannot
+establish its prerequisite. A green draft may be readied after two hours quiet,
+so draft alone is no durable hold. Registration creates no branch or source claim;
+only a later legitimate picker claim authorizes successor work.
+
+The [release packet](plans/D-048-phase-3-split.md) still requires current canonical
+signed-in administrator captures and inspection of `/admin/payments`, `/admin/catalog-sync`,
+`/admin/token-recovery` and `/admin/money-check` at 1280 and 390, exact deployed
+web/API identities and readiness, and the 24-hour production Sentry release/route
+watch. This evidence remains **unverified**. D-370 removes independent review,
+not acceptance or required CI; D-349 waives only the conditional seven-day soak.
+Local admin/Sentry gaps are not global blocks; D-407 (1)(c)/(d) forbids blocked
+reports for unfinished dependency/acceptance. `admin-money` stays RELEASED: no
+switch replay, live apply, credits, refunds, money-check action, new auth/credential/setting,
+product change, gate waiver or completion is authorized or claimed.
