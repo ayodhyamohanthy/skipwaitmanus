@@ -75,15 +75,16 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("DiscoveredCompanyJobs", () => {
   it("lists every job with its careers-site link, honest presence label and the board it came from", async () => {
-    stub(() => json(200, listed([job(1), job(2, { title: "Data Analyst", workMode: "remote", level: 3, locations: [] })])));
+    stub(() => json(200, listed([job(1), job(2, { title: "Data Analyst", workMode: "remote", level: 3, locations: [] }), job(3, { title: "Remote Designer", workMode: "remote", locations: ["Remote"] })])));
     wrap(<DiscoveredCompanyJobs company={zalando} />);
     const list = await screen.findByRole("list", { name: "Jobs at Zalando" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
     expect(list.textContent).toContain("Berlin · Hybrid · Senior · Tech");
     expect(list.textContent).toContain("Location not stated · Remote · Early mid-level");
-    expect(within(list).getAllByText("No referrers yet")).toHaveLength(2);
+    expect(list.textContent).not.toContain("Remote · Remote");
+    expect(within(list).getAllByText("No referrers yet")).toHaveLength(3);
     expect(within(list).getByRole("link", { name: "Apply on the careers site for Data Analyst" }).getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando/jobs/2");
-    expect(screen.getByTestId("discovered-jobs-count").textContent).toBe("Showing 2 of 2 jobs");
+    expect(screen.getByTestId("discovered-jobs-count").textContent).toBe("Showing 3 of 3 jobs");
     expect(screen.getByText(/open jobs on Zalando’s public Greenhouse careers board/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Open the careers board/ }).getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando");
     expect(screen.queryByRole("button", { name: "Load more jobs" })).toBeNull();
@@ -168,6 +169,7 @@ describe("DiscoveredCompanyJobs", () => {
     await screen.findByText("Software Engineer 1");
     fireEvent.change(screen.getByLabelText("On-site or remote"), { target: { value: "remote" } });
     expect(await screen.findByText("No jobs match these filters.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Clear filters" })).toHaveLength(1);
     cleanup();
     stub(() => json(200, listed([], { facets: { locations: {}, workModes: {}, levels: {}, functions: {} } })));
     wrap(<DiscoveredCompanyJobs company={zalando} />);
@@ -199,6 +201,10 @@ describe("/explore with a worldwide company picked", () => {
     expect(within(section).getByRole("heading", { name: "Jobs at Zalando" })).toBeTruthy();
     await within(section).findByText("Software Engineer 1");
     expect(jobCalls(fetchMock)[0].searchParams.get("domain")).toBe("zalando.de");
+    // The black commit never jumps to another company's keyword match while the pick stands.
+    const commit = screen.getByRole("button", { name: /^Find/ });
+    expect(commit.getAttribute("aria-disabled")).toBe("true");
+    expect(commit.getAttribute("aria-describedby") && document.getElementById(commit.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Pick a Zalando job below, or paste a job link on the ask page.");
     fireEvent.click(within(card).getByRole("button", { name: "Back to results" }));
     await waitFor(() => expect(screen.queryByTestId("discovered-company-jobs")).toBeNull());
   });

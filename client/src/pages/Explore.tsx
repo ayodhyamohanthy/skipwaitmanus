@@ -291,7 +291,11 @@ export default function Explore() {
                       ? "Still loading companies."
                       : typeahead && companySearch.status === "loading"
                         ? "Still checking that name."
-                        : commitBlockedReason
+                        // A picked worldwide company's own jobs replace the results; the
+                        // commit never jumps to another company's keyword match.
+                        : discoveredJobs && pickedDiscovered
+                          ? `Pick a ${pickedDiscovered.name} job below, or paste a job link on the ask page.`
+                          : commitBlockedReason
               }
               onClick={findCompany}
             >

@@ -7,7 +7,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import type { DiscoveredCompany } from "@shared/companies";
-import { discoveredJobsResponseSchema, DISCOVERED_JOBS_MAX, type DiscoveredJobsResponse } from "@shared/discoveredJobs";
+import { discoveredJobsResponseSchema, DISCOVERED_JOBS_MAX, type DiscoveredJob, type DiscoveredJobsResponse } from "@shared/discoveredJobs";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
 import { GoalButton, GoalField, GoalNum, GoalSearchInput, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
 import { readApiJson } from "@/lib/apiResponse";
@@ -23,6 +23,13 @@ const WORK_MODE_LABELS: Record<string, string> = { remote: "Remote", hybrid: "Hy
 const POSTED_LABELS: [string, string][] = [["day", "Past 24 hours"], ["week", "Past week"], ["month", "Past month"]];
 const SELECT_CLASS = "h-(--g-control-h) w-full min-w-0 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12";
 const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
+
+/** "Berlin · Hybrid · Senior · Tech": the work mode is left out when a location already says it ("Remote"). */
+function jobMeta(job: DiscoveredJob): string {
+  const mode = WORK_MODE_LABELS[job.workMode];
+  const saysMode = mode && job.locations.some(place => place.toLowerCase() === mode.toLowerCase());
+  return [job.locations.join(" · ") || "Location not stated", saysMode ? null : mode, levelLabel(job.level), job.department].filter(Boolean).join(" · ");
+}
 
 const isJobLevel = (value: number): value is JobLevel => Number.isInteger(value) && value >= 1 && value <= 10;
 const levelLabel = (value: number) => (isJobLevel(value) ? JOB_LEVEL_LABELS[value] : null);
@@ -116,7 +123,8 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
   } else if (first && first.total === 0) {
     body = <p className="mt-4 text-g-meta text-g-ink-2">{company.name}’s careers board lists no open jobs right now.</p>;
   } else if (first && jobs.length === 0) {
-    body = <div className="mt-4 text-g-meta text-g-ink-2"><p>No jobs match these filters.</p><GoalButton variant="ghost" flush onClick={clear}>Clear filters</GoalButton></div>;
+    // "Clear filters" sits right above with the filters, so the empty state does not repeat it.
+    body = <p className="mt-4 text-g-meta text-g-ink-2">No jobs match these filters.</p>;
   } else if (first) {
     const last = query.data?.pages[query.data.pages.length - 1];
     const beyondHeld = first.total > DISCOVERED_JOBS_MAX && !query.hasNextPage;
@@ -127,7 +135,7 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
         {jobs.map(job => <li key={job.id} className="flex gap-4 py-4 max-gdesk:flex-col max-gdesk:gap-3">
           <div className="min-w-0 flex-1">
             <h3 className="break-words text-g-label text-g-ink">{job.title}</h3>
-            <p className="mt-1 break-words text-g-meta text-g-ink-3">{[job.locations.join(" · ") || "Location not stated", WORK_MODE_LABELS[job.workMode], levelLabel(job.level), job.department].filter(Boolean).join(" · ")}</p>
+            <p className="mt-1 break-words text-g-meta text-g-ink-3">{jobMeta(job)}</p>
             <p className="mt-2 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />No referrers yet</p>
             {job.publishedAt ? <p className="mt-1 text-g-meta text-g-ink-3">Posted <GoalNum>{formatDay(job.publishedAt)}</GoalNum></p> : null}
           </div>
