@@ -327,7 +327,7 @@
       "tier": 2,
       "lane": "mobile-landing-choice",
       "branch": "agent/queue/mobile-landing-choice",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-414",
       "dependsOn": [],
       "owns": [
