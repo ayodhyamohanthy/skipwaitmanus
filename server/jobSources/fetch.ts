@@ -25,10 +25,35 @@ export type GuardedFetchFailure =
   | { ok: false; reason: "invalid_input" };
 export type GuardedFetchResult = { ok: true; payload: unknown; bytes: number } | GuardedFetchFailure;
 
-export async function fetchGuardedJson(
+export type GuardedTextResult = { ok: true; text: string; bytes: number } | GuardedFetchFailure;
+type GuardedFetchOptions = { allowedHost: string | readonly string[]; fetchImpl?: typeof undiciFetch };
+
+export async function fetchGuardedJson(url: string, opts: GuardedFetchOptions): Promise<GuardedFetchResult> {
+  const res = await fetchGuardedBytes(url, { ...opts, accept: "application/json", maxBytes: JOB_SOURCE_MAX_BYTES });
+  if (!res.ok) return res;
+  let payload: unknown;
+  try {
+    payload = JSON.parse(res.body.toString("utf8"));
+  } catch {
+    return { ok: false, reason: "invalid_json" };
+  }
+  return { ok: true, payload, bytes: res.bytes };
+}
+
+/**
+ * SEARCH-worldwide-company-jobs (D-423): a board's own public page, read as text under the same guard
+ * (one allowlisted host, no redirects, timeout, byte cap) so its company name and website can be read.
+ */
+export async function fetchGuardedText(url: string, opts: GuardedFetchOptions & { maxBytes: number }): Promise<GuardedTextResult> {
+  const res = await fetchGuardedBytes(url, { ...opts, accept: "text/html" });
+  if (!res.ok) return res;
+  return { ok: true, text: res.body.toString("utf8"), bytes: res.bytes };
+}
+
+async function fetchGuardedBytes(
   url: string,
-  opts: { allowedHost: string | readonly string[]; fetchImpl?: typeof undiciFetch }
-): Promise<GuardedFetchResult> {
+  opts: GuardedFetchOptions & { accept: string; maxBytes: number }
+): Promise<{ ok: true; body: Buffer; bytes: number } | GuardedFetchFailure> {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -56,7 +81,7 @@ export async function fetchGuardedJson(
       dispatcher,
       redirect: "manual",
       signal: AbortSignal.timeout(JOB_SOURCE_TIMEOUT_MS),
-      headers: { accept: "application/json", "user-agent": "skipwait.me job catalog" },
+      headers: { accept: opts.accept, "user-agent": "skipwait.me job catalog" },
     });
   } catch {
     return { ok: false, reason: "network_error" };
@@ -70,7 +95,7 @@ export async function fetchGuardedJson(
     return { ok: false, reason: "http_error", status: response.status };
   }
   const declared = Number(response.headers.get("content-length") || 0);
-  if (declared > JOB_SOURCE_MAX_BYTES) {
+  if (declared > opts.maxBytes) {
     await response.body?.cancel().catch(() => undefined);
     return { ok: false, reason: "over_cap" };
   }
@@ -82,17 +107,11 @@ export async function fetchGuardedJson(
     const { done, value } = await reader.read();
     if (done) break;
     total += value.byteLength;
-    if (total > JOB_SOURCE_MAX_BYTES) {
+    if (total > opts.maxBytes) {
       await reader.cancel().catch(() => undefined);
       return { ok: false, reason: "over_cap" };
     }
     chunks.push(value);
   }
-  let payload: unknown;
-  try {
-    payload = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  } catch {
-    return { ok: false, reason: "invalid_json" };
-  }
-  return { ok: true, payload, bytes: total };
+  return { ok: true, body: Buffer.concat(chunks), bytes: total };
 }

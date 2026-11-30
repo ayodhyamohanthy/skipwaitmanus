@@ -92,6 +92,10 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     expect(parseGreenhouseLocation("NYC")).toEqual({ locations: ["New York"], workMode: "onsite" });
   });
 
+  it.each(["N/A", "n/a", "NA", "tBd", "NONE", "-"])("treats %s as an unknown location", (raw) => {
+    expect(parseGreenhouseLocation(` ${raw} `)).toEqual({ locations: [], workMode: "unknown" });
+  });
+
   it("empty or missing location is unknown, never invented", () => {
     expect(parseGreenhouseLocation("")).toEqual({ locations: [], workMode: "unknown" });
     expect(parseGreenhouseLocation(null)).toEqual({ locations: [], workMode: "unknown" });
@@ -99,6 +103,19 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
 });
 
 describe("greenhouse job payload parsing", () => {
+  it("does not reintroduce placeholders from the offices fallback", () => {
+    const jobs = parseGreenhouseJobs({
+      jobs: [
+        { id: 1, title: "Engineer", absolute_url: "https://example.com/jobs/1", location: { name: "N/A" }, offices: [{ name: "TBD" }] },
+        { id: 2, title: "Engineer", absolute_url: "https://example.com/jobs/2", location: { name: "Hybrid" }, offices: [{ name: "N/A" }, { name: "Bangalore" }] },
+      ],
+    });
+    expect(jobs[0].locations).toEqual([]);
+    expect(jobs[0].workMode).toBe("unknown");
+    expect(jobs[1].locations).toEqual(["Bengaluru"]);
+    expect(jobs[1].workMode).toBe("hybrid");
+  });
+
   it("normalizes a real board response shape and strips HTML from content", () => {
     const payload = {
       jobs: [

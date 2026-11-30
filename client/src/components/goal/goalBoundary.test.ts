@@ -17,6 +17,9 @@ MOVED_SURFACES.add("components/requests/ReconfirmRequest.tsx");
 // P0 (Nov 24): the job-link line draws a mismatch with the crimson GoalFieldError; it is rendered only by the moved
 // AskDrawer and Ask pages.
 MOVED_SURFACES.add("pages/explore/JobLinkFromPosting.tsx");
+// D-099 slice A (D-374): the report form is new and goal-native, rendered only by the moved ExploreCompany fact line.
+MOVED_SURFACES.add("components/bonus/ReportBonusFigure.tsx");
+MOVED_SURFACES.add("pages/explore/CompanyBonusLine.tsx");
 // D-394 (SEARCH-universal): the one-box results (a resolved posting and careers-site jobs), new and goal-native,
 // rendered only by the already-moved Explore page.
 MOVED_SURFACES.add("pages/explore/UniversalSearchResults.tsx");
@@ -26,6 +29,9 @@ MOVED_SURFACES.add("components/requests/BothRolesSheet.tsx");
 // D-089.ui (D-414 (2)): the referral-link panel, new and goal-native, mounted only by the goal /referrer-home aside
 // while REQUEST_INBOX_LINK_ENABLED is on.
 MOVED_SURFACES.add("components/referrer-home/GoalReferralLinkPanel.tsx");
+// SEARCH-worldwide-company-jobs (D-423/D-424): a worldwide company's careers-board jobs with filters, new and
+// goal-native, rendered only by the already-moved Explore page while DISCOVERED_JOBS_ENABLED is on.
+MOVED_SURFACES.add("pages/explore/DiscoveredCompanyJobs.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
