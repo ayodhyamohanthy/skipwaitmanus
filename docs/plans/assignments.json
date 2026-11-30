@@ -970,6 +970,8 @@
         "scripts/nextTaskCore.mjs",
         "scripts/nextTaskText.mjs",
         "scripts/queue-gate.mjs",
+        "scripts/review-gate.mjs",
+        "scripts/scope-check.mjs",
         "scripts/nextTaskBugIssues.test.ts",
         "docs/plans/QA-automated-testers.md"
       ],
@@ -7853,7 +7855,8 @@
         "shared/requestInboxLink.test.ts",
         "client/src/pages/goal/links/goalLinks.test.tsx",
         "client/src/pages/fastTrack.dm.test.tsx",
-        "design/goal-ui/captures/request-inbox-link/**"
+        "design/goal-ui/captures/request-inbox-link/**",
+        "e2e/personal-link.e2e.ts"
       ]
     },
     {
