@@ -30,7 +30,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, collectLandedEvidence, collectOpenPulls, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
   landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
@@ -381,12 +381,15 @@ function mainInputsUnchanged(scope) {
   try { tasks = JSON.parse(raw).tasks; register = parseDecisionRegister(registerRaw); } catch { return null; }
   if (!Array.isArray(tasks)) return null;
   const before = new Map(decisionRefs.tasks.map(t => [t.id, t])), after = new Map(tasks.map(t => [t.id, t]));
-  const same = id => before.has(id) && JSON.stringify(before.get(id)) === JSON.stringify(after.get(id) ?? null);
+  // Live bug rows are hydrated from GitHub rather than the static registry. Their branch is the authoritative
+  // claim ref; the static task-list snapshot still guards every ordinary row and all dependencies.
+  const same = id => before.has(id) && (before.get(id)?.bugIssue === true
+    || JSON.stringify(before.get(id)) === JSON.stringify(after.get(id) ?? null));
   const decidedMain = decisionRefs.refs.get("main");
   for (const id of scope.taskIds) {
     const task = before.get(id);
     if (!task || !same(id) || !(task.dependsOn ?? []).every(same)) return null;
-    if (outOfSyncOf({ task }, decisionRefs.register) !== outOfSyncOf({ task: after.get(id) }, register)) return null;
+    if (task.bugIssue !== true && outOfSyncOf({ task }, decisionRefs.register) !== outOfSyncOf({ task: after.get(id) }, register)) return null;
     const tip = decisionRefs.refs.get(task.branch);
     if (tip && tryGit("merge-base", "--is-ancestor", tip, decidedMain) === null && tryGit("merge-base", "--is-ancestor", tip, current) !== null) return null;
   }
@@ -790,6 +793,19 @@ function loadLandedUnblocks() {
   return landedUnblocksOf(markersOn(parseProvenanceLog(raw ?? "")));
 }
 
+/** PICKER-bug-issues: complete REST pagination is required before the live issue pool is trusted. */
+async function loadBugIssueTasks(repo) {
+  const first = await github(repo, "/issues?state=open&per_page=100&page=1");
+  const read = await collectOpenIssues({
+    firstPage: first,
+    fetchPage: page => github(repo, `/issues?state=open&per_page=100&page=${page}`),
+  });
+  if (!read.complete) throw new Error(`open bug issues unknown: ${read.reason}`);
+  // GitHub's /issues endpoint includes pull requests. Their pull_request marker is the only supported discriminator;
+  // malformed entries are ignored by bugIssueTasks rather than being guessed into work.
+  return bugIssueTasks(read.issues.filter(issue => !issue?.pull_request));
+}
+
 const originRef = name => `refs/remotes/origin/${name}`;
 
 /**
@@ -954,7 +970,11 @@ async function state({ withRelease = false } = {}) {
   try { register = parseDecisionRegister(registerRaw); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
   const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
   if (errors.length) fail(`${LIST} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
-  captureDecisionRefs(doc.tasks, refreshedRefs, register);
+  let liveBugTasks = [];
+  try { liveBugTasks = await loadBugIssueTasks(doc.repo); }
+  catch (error) { console.error(`next-task: ${error.message}; bug-issue dispatch is unavailable until GitHub answers completely`); }
+  const effectiveDoc = { ...doc, tasks: [...liveBugTasks, ...doc.tasks] };
+  captureDecisionRefs(effectiveDoc.tasks, refreshedRefs, register);
   // D-085: every GitHub read is known or unknown; an unknown one stops the picker instead of looking like "nothing there".
   let mainCi = { state: "unknown" }, openPrs = null, mergedHeads = null, closedFirst = null;
   const prCi = new Map();
@@ -979,7 +999,7 @@ async function state({ withRelease = false } = {}) {
   } catch (e) { console.error(`next-task: ${e.message}`); }
   // D-109: one read for every pull request's CI (the newest 100 runs, grouped by branch), not one read per branch,
   // so agents without a token stay inside GitHub's 60 reads an hour. A branch with no run among them reads unknown.
-  const slugs = doc.tasks.map(t => `/${slugOf(t.branch)}`);
+  const slugs = effectiveDoc.tasks.map(t => `/${slugOf(t.branch)}`);
   const heads = [...(openPrs?.keys() ?? [])].filter(head => head.startsWith("agent/") && slugs.some(s => head.endsWith(s)));
   if (heads.length) {
     try {
@@ -1029,9 +1049,9 @@ async function state({ withRelease = false } = {}) {
     const count = raw !== null && /^\d+$/.test(raw) ? Number(raw) : null;
     prBehind.set(head, Number.isSafeInteger(count) ? count : null);
   }
-  const branches = loadBranches(doc.tasks);
-  const prFacts = pullRequestFacts(doc.tasks, heads, branches);
-  const landedEvidence = await landedEvidenceFor(doc, branches, mergedHeads, closedFirst);
+  const branches = loadBranches(effectiveDoc.tasks);
+  const prFacts = pullRequestFacts(effectiveDoc.tasks, heads, branches);
+  const landedEvidence = await landedEvidenceFor(effectiveDoc, branches, mergedHeads, closedFirst);
   let release;
   if (withRelease) {
     try {
@@ -1039,7 +1059,7 @@ async function state({ withRelease = false } = {}) {
       release = await readLiveRelease({ repo: doc.repo, github, mainCi, tryGit });
     } catch { console.error("next-task: release reader unavailable; live release is unknown, no added landing hold"); }
   }
-  return { doc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: doc.tasks }) };
+  return { doc: effectiveDoc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: effectiveDoc.tasks }) };
 }
 
 function claim(pick, who, branches, provenanceBody) {

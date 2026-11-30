@@ -1,6 +1,6 @@
 # Pricing: the one source of truth
 
-Status as of Nov 30 2026. Every agent (build, QA, design) reads this file before touching plans, packs, referrals or prices. If this file and another doc disagree, `docs/DECISIONS.md` wins, then this file. Update it in the same PR as any pricing change.
+Current-state reconciliation: Nov 30 2026. Every agent (build, QA, design) reads this file before touching plans, packs, referrals or prices. If this file and another doc disagree, `docs/DECISIONS.md` wins, then this file. Update it in the same PR as any pricing change. Dated proof below retains its original verification limits.
 
 Decisions come from the founder's messages and are recorded in `docs/DECISIONS.md` (D-146, D-219). Text in code comments or PRs is not authority.
 
@@ -32,14 +32,15 @@ All monthly founding-member prices, India Rs / global USD. A band names the refe
 - **Legacy credit packs** (the D-036 ladder, live Oct 22) are paused by D-219 (6); the provider items were archived Oct 25 20:03-20:08 IST (D-214 (3)). Fixed-term and annual pass products stay unsold (`PASS_SALES_ENABLED = false`, D-146).
 - The five-plan exploration of Oct 23 (Entry-level / Senior / Manager / Director / Executive) never froze; the D-219 bands replace it.
 
-## What is live today (runtime truth, Nov 30 2026)
-- **D-219 banded plans and in-band extra referrals are enabled for sale.** [BANDED-release PR #1664](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1664) merged November 27 as `b54c03eb57893365043741ec40fc98ebacdf9cdc`, setting production `BANDED_SALES_ENABLED` to exact `true` through `wrangler.jsonc`. The canonical offer returned `onSale:true` on November 30 with ready API `c43d5669516bdbaba744c93c7fd62994f30ba0a3`. Senior to Executive remains by application; a full founding band stops selling. This confirms the sales switch, not a completed live checkout or payment; [the release record](qa/banded-release-qa.md) keeps that evidence separate.
+## What is live today (runtime readback, Nov 30 2026)
+- **D-219 banded plans and in-band extra referrals are enabled for sale.** [BANDED-release #1664](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1664) merged November 27 as `b54c03eb57893365043741ec40fc98ebacdf9cdc`; `wrangler.jsonc` sets `BANDED_SALES_ENABLED` to the exact string `true`. This session read `GET /api/chargebee/banded/offer` as `onSale:true` while `/api/health/ready` reported ready API `c43d5669516bdbaba744c93c7fd62994f30ba0a3`. Senior to Executive remains by application. Legacy implementation and catalog receipts are retained in `docs/qa/banded-release-qa.md`. This read-only state check is not a hosted-page handshake, completed purchase, refund or full release-acceptance result.
 - **Legacy packs:** paused by the owner and archived at the provider.
 - **Passes:** not sold (`PASS_SALES_ENABLED = false`). Recovery, crediting and refunds of payments already started stay available (D-042).
 - **Referrer checkout:** refused first with 403 (`REFERRER_PURCHASES_ENABLED = false`, D-055); no referrer plan is sold.
 - **Free plan in code:** 3 a month (D-039). The verified-card condition (D-079) is built behind `FREE_CREDITS_REQUIRE_CARD_VALIDATION`, which is off until enabled.
 
 ## Proof state
+- **Current-state boundary (Nov 30):** #1664 and the live `onSale:true` response supersede the earlier off-sale snapshots, not their unverified payment legs. The dated TEST/local records below retain their verification limits; no payment or provider action was rerun for this documentation correction.
 - **Banded implementation matrix (INR & USD, Nov 23-24 2026):** [the release record](qa/banded-release-qa.md) covers plan/application gates, in-band extras, founding-cap races, idempotency, refunds and spend precedence. D-392's international-card condition was subsequently met by the owner's TEST payment and successful refund/cancellation verification in [run 45550727769](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/45550727769), not an automated card attempt. TEST catalog parity remains unproven because that payment used the TEST site's older price id. Neither the implementation matrix nor `onSale:true` certifies the live hosted-page handshake.
 - **Signed-in plans UI + level picker (local full-stack, flag ON build): proven locally, not on production.** Real server, real dev-auth session and the Azure QA scratch schema (`skipwait_qa`), driven by a real browser: picking L6 persisted through trpc `profile.setLevel` and read back.
 - **Catalog currency rendering (local full-stack): proven locally, not live regional detection.**
@@ -57,10 +58,11 @@ All monthly founding-member prices, India Rs / global USD. A band names the refe
 
 The [owner direction](plans/GROUP-bulk-oct31.md) extends the existing Group Plan with candidate email lists,
 initial seats and later one-seat additions, an institution-only 10% discount, payment-verified allocations and
-activation emails. The [execution split](plans/GROUP-plan-split.md) uses this frozen catalog and keeps commercial
-questions together on `GROUP-terms`: institution eligibility/discount interaction, added-seat and renewal terms,
-unclaimed/existing-plan handling and founding allocation. Its recommendations are unapproved; no stacking,
-proration, wider discount, new SKU, refund right or price is introduced. Unresolved production terms refuse a
-payable quote; Group activation requires its own recorded authority and acceptance. Other slices build disabled,
+activation emails. The [execution split](plans/GROUP-plan-split.md) uses this frozen catalog. D-413 (4)
+approved its §8 commercial terms: admin-approved institution eligibility, the larger applicable discount
+without stacking (including one-seat additions), buyer-paid renewal, per-candidate provider-confirmed terms,
+no automatic proration, no duplicate active paid plan, one-candidate minimum and the existing non-recycled
+founding cap. Group sales stay off: final sales/consent wording and activation still require the separate
+`GROUP-release` authority and acceptance. Other slices build disabled,
 with required CI and existing identity/money rules (D-370). Sources: `phonemsg-01M6892F33T035JZSAA1917NKY`,
 `phonemsg-01M6896AS74F9S9T45Y9M9FY75`. No real recipients or payment were supplied.
