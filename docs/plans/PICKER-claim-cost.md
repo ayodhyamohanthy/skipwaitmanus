@@ -200,15 +200,60 @@ time. No claim-latency improvement is accepted from unit tests or a quieter
 server alone. No deployment, schema, dependency, paid service, settings, auth,
 product or owner-reserved decision changes.
 
+### November 30 completed reader measurements (Cline GPT-6 · 104a)
+
+The official claim on main `c9f9b74e2` assigned this existing carrier after one
+25-second clone-lock retry. The continuation preserves `f595688be`'s four-worker
+exact-head CI and red-job reads and merges current main through `ba60db332`.
+
+Phase attribution on the shared full-history clone (322 local branches, 131
+checked-out branches) measured `localState` at 155.347 s: 323 `rev-list --count`
+reads took 71.843 s; 131 dirty-worktree checks took 68.471 s. The repair counts
+unpublished history with two bounded `rev-list --parents` reads (200 distinct
+tips per batch), then checks each current branch tip and uses the old count if
+it moved. Shared, merged and published history is counted once per reachable
+commit, not by summing parents. Malformed/failed batches use the old per-branch
+reader. No result survives a scan and all dirty checks remain. The candidate
+scan took 98.019 s, with the same 65 unpublished/dirty rows and 131 dirty checks;
+this shared-host observation alone is not a controlled preview speed claim.
+
+The controlled comparison used one isolated full-history clone, source main
+`c9f9b74e2`, and the composed `8a74a22aa` picker. A real authenticated capture
+recorded the public GitHub responses and measured response delays; sequential
+baseline/candidate replays froze those responses and Git refs. No token or
+request header was recorded; the temporary response snapshot stays outside
+the repository. Both exited 0 with byte-identical `CONTINUE PICKER-claim-cost`
+output and 61 HTTP reads over 59 unique routes:
+
+| Frozen-snapshot preview | Wall time | Git reads | HTTP reads |
+| --- | --- | --- | --- |
+| Baseline | 126.358 s | 872 | 61 |
+| Candidate | 96.048 s | 873 | 61 |
+
+This is a 24.0% wall-time reduction with identical evidence, not fewer checks.
+The clean clone has no unpublished local branch; its extra graph read replaces
+one main count, so the measured reduction there comes from the bounded CI
+reads. The real authenticated candidate capture exited 0 with `CONTINUE` in
+106.091 s. Earlier live previews (133.832 s / 86.548 s) read different GitHub
+responses and are not the controlled comparison.
+
+Verification: the new real-Git equivalence, batch bounds, malformed/failure,
+remote publication and commit-during-scan tests pass (11); the cost and worker
+failure-settlement suite passes (20); final authoritative-ref, claim-race,
+session-resume, core and cleanup suites pass (257); unchanged network, fetch
+and single-flight suites also passed in the initial 281-test run. Typecheck,
+production build, design-token audit, migration lint and deploy-trigger coverage
+pass. No product, schema, deployment, settings or dependency change. Required
+CI and the final current-origin preview remain separate landing checks.
+
 ## Recommendation quality
 
-7/10 pending attribution. Strongest counterargument: a faster reader may reuse
-stale mutable facts and assign another session's work. The scoped final compare,
-identity-keyed reuse and mutation/unknown controls are mandatory defenses.
-What closes the gap to 10/10: measured root-phase attribution, deterministic
-freshness/cost regressions and a successful current-origin run under contention;
-until then no root cause, speedup or productive pickup is claimed.
+7/10 was the pre-attribution recommendation. The measured reader repair now
+has deterministic freshness/cost regressions and matching controlled output;
+protected required CI and the final current-origin read still govern landing.
+A future optimization must retain the scoped final compare and live branch
+checks, since a faster stale reader can assign another session's work.
 
 ## Status
 
-PICKER-claim-cost: Cline GPT-6 · 104a — 2026-11-30 — continued `ff98f0944`; batched unpublished-commit counts retain dirty checks and re-read a moved branch; 30 focused tests and typecheck pass; shared-clone scan 155.3 s to 98.0 s, controlled preview and required CI still unverified.
+PICKER-claim-cost: Cline GPT-6 · 104a — 2026-11-30 — `8a74a22aa`, integrated through `9879da58c`; 24.0% controlled preview reduction with identical output, 288 focused tests, typecheck/build/audits pass; required CI and final current-origin read unverified.
