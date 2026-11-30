@@ -929,14 +929,14 @@
     },
     {
       "id": "PICKER-bug-issues",
-      "title": "The picker hands open automated bug issues to agents as fix work ahead of new features (D-409)",
+      "title": "The picker hands open automated/AI bug issues and UX gaps to agents ahead of new features (D-409, D-414)",
       "row": "D-212",
       "packet": "docs/plans/QA-automated-testers.md",
       "tier": 2,
       "lane": "picker-bug-issues",
       "branch": "agent/queue/picker-bug-issues",
       "status": "todo",
-      "syncedTo": "D-412",
+      "syncedTo": "D-418",
       "dependsOn": [
         "QA-auto-issues"
       ],
@@ -948,24 +948,24 @@
         "scripts/nextTaskBugIssues.test.ts",
         "docs/plans/QA-automated-testers.md"
       ],
-      "note": "Owner D-409, Nov 26: automated testers raise bugs before users hit them. D-412 (7)(c) (Nov 27): scope unchanged; build it next so automated and ai-tester bug issues reach agents.",
+      "note": "D-418 reconciles D-409/D-412 bug routing with D-414 UX gaps: one oldest-first pool after red main/own work, non-closing Refs #n, durable fix/run association and matched post-fix QA before closure or corrective dispatch. Scope/closure ruling only; no fix implementation or acceptance proof. Remains todo/unbuilt for the normal source claim and required CI.",
       "epic": "D-212"
     },
     {
       "id": "QA-ai-explorer",
-      "title": "A daily AI exploratory tester walks skipwait.me like a seeker and referrer and files UX and functional bugs (D-409)",
+      "title": "Read back the existing daily QA routine's bug/UX-gap prompt and acceptance, preserving two UX gaps/day (D-409, D-414)",
       "row": "D-212",
       "packet": "docs/plans/QA-automated-testers.md",
       "tier": 3,
       "lane": "qa-ai-explorer",
-      "branch": "agent/queue/qa-ai-explorer",
+      "branch": "agent/queue/qa-ai-explorer-ux-gaps",
       "status": "todo",
-      "syncedTo": "D-409",
+      "syncedTo": "D-418",
       "dependsOn": [],
       "owns": [
         "docs/plans/QA-automated-testers.md"
       ],
-      "note": "Owner D-409, Nov 26: automated testers raise bugs before users hit them.",
+      "note": "D-414 (6)/D-418: preserve #1694's outcome, D-412's 02:41 UTC schedule, D-413's owner-enabled GitHub connector on SkipWait daily QA explorer, and actual Nov 28-30 UX issues #1731/#1757/#1760. Fresh D-373 (6) carrier only reads back that EXISTING routine's prompt/caps/environment/subscription, reuses its Nov 28-30 completed run report first, updates only a demonstrated prompt gap and records proof. Separate five bugs/day and two UX gaps/day. Remote saved-prompt/readback acceptance remains UNVERIFIED here, not absent/obsolete; no new runner, duplicate schedule, automatic new run or spend.",
       "epic": "D-212"
     },
     {
