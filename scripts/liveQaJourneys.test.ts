@@ -37,9 +37,30 @@ describe("sandbox journeys", () => {
     expect(h.remaining()).toEqual([]);
     expect(h.writes.find(write => write.path === path.join("live-qa", "summary.json"))?.remaining).toEqual([]);
     const captures = h.calls.filter(call => call.method === "CAPTURE");
-    expect(captures.map(call => [call.path, call.width])).toEqual(expect.arrayContaining([
-      ["/queue", 1280], ["/queue", 390], ["/conversation/9001", 1280], ["/conversation/9001", 390],
-    ]));
+    const matrix = [
+      ["seeker", `/explore/${SANDBOX_COMPANY.slug}`], ["referrer", "/queue"],
+      ["referrer", "/conversation/9001"], ["seeker", "/conversation/9001"], ["seeker", "/landed"],
+    ].flatMap(([role, route]) => [1280, 390].map(width => [role, route, width]));
+    expect(captures.map(call => [call.role, call.path, call.width])).toEqual(matrix);
+    expect(summary.captures.map((capture: { role: string; route: string; width: number }) => [capture.role, capture.route, capture.width])).toEqual(matrix);
+    const index = (method: string, target: string) => h.calls.findIndex(call => call.method === method && call.path === target);
+    expect(index("GET", `/api/companies/${SANDBOX_COMPANY.slug}`)).toBeLessThan(index("CAPTURE", `/explore/${SANDBOX_COMPANY.slug}`));
+    expect(index("CAPTURE", `/explore/${SANDBOX_COMPANY.slug}`)).toBeLessThan(index("POST", "/api/documents"));
+    const seekerThread = h.calls.findIndex(call => call.method === "CAPTURE" && call.role === "seeker" && call.path === "/conversation/9001");
+    expect(seekerThread).toBeGreaterThan(index("GET", "/api/documents/501"));
+    expect(seekerThread).toBeLessThan(index("POST", "/api/company-referrals/9001/step-back"));
+    expect(index("CAPTURE", "/landed")).toBeGreaterThan(index("POST", "/api/job-link/preview"));
+    expect(index("CAPTURE", "/landed")).toBeLessThan(h.calls.findLastIndex(call => call.method === "FETCH"));
+    expect(posts(h).map(call => [call.role, call.path])).toEqual([
+      ["seeker", "/api/documents"], ["seeker", "/api/company-referrals"],
+      ["referrer", "/api/company-referrals/9001/claim"], ["referrer", "/api/company-referrals/9001/one-click-review"],
+      ["referrer", "/api/company-referrals/9001/withdraw"], ["referrer", "/api/company-referrals/9001/step-back"],
+      ["seeker", "/api/company-referrals/9001/withdraw"], ["seeker", "/api/documents"],
+      ["seeker", "/api/company-referrals"], ["seeker", "/api/company-referrals/9002/withdraw"],
+      ["seeker", "/api/documents"], ["seeker", "/api/company-referrals"],
+      ["referrer", "/api/company-referrals/9003/claim"], ["referrer", "/api/company-referrals/9003/one-click-review"],
+      ["seeker", "/api/company-referrals/9003/withdraw"], ["seeker", "/api/job-link/preview"],
+    ]);
     expect(h.calls.filter(call => call.role === "referrer" && call.method === "GET" && call.path === "/api/documents/501").length).toBeGreaterThanOrEqual(4);
     for (const suffix of ["", "/preview"]) expect(h.calls.some(call => call.role === "seeker" && call.path === `/api/company-referrals/9001${suffix}`)).toBe(true);
     expect(posts(h).some(call => call.role === "referrer" && call.path === "/api/company-referrals/9001/withdraw")).toBe(true);
@@ -250,7 +271,7 @@ describe("sandbox journeys", () => {
   // its one browser console line are expected; every other error still fails the capture.
   const PROBE_CONSOLE = "Failed to load resource: the server responded with a status of 404 ()";
   const withProbe = (id: number, extra: { client?: string[]; console?: string[] } = {}) => harness({ capture: (call, capture) =>
-    call.path === `/conversation/${id}` ? { ...capture, clientErrors: [`404 GET /api/company-referrals/${id}/preview`, ...(extra.client ?? [])], consoleErrors: [PROBE_CONSOLE, ...(extra.console ?? [])] } : capture });
+    call.role === "referrer" && call.path === `/conversation/${id}` ? { ...capture, clientErrors: [`404 GET /api/company-referrals/${id}/preview`, ...(extra.client ?? [])], consoleErrors: [PROBE_CONSOLE, ...(extra.console ?? [])] } : capture });
 
   it("accepts only the by-design /preview probe on the run's own accepted conversation, and says so", async () => {
     const h = withProbe(9001);
@@ -291,6 +312,38 @@ describe("sandbox journeys", () => {
   it("never accepts a console 404 line without the probe request itself", async () => {
     const h = harness({ capture: (call, capture) => call.path === "/conversation/9001" ? { ...capture, consoleErrors: [PROBE_CONSOLE] } : capture });
     expect((await run(h)).code).toBe(1);
+  });
+
+  it.each([`/explore/${SANDBOX_COMPANY.slug}`, "/conversation/9001", "/landed"])("never excuses the referrer preview probe on seeker %s", async target => {
+    const h = harness({ capture: (call, capture) => call.role === "seeker" && call.path === target ? {
+      ...capture, clientErrors: ["404 GET /api/company-referrals/9001/preview"], consoleErrors: [PROBE_CONSOLE],
+    } : capture });
+    expect((await run(h)).code).toBe(1);
+    expect(h.remaining()).toEqual([]);
+  });
+
+  it.each([`/explore/${SANDBOX_COMPANY.slug}`, "/conversation/9001", "/landed"].flatMap(target =>
+    [1280, 390].flatMap(width => ["http", "page", "console", "client", "navigation", "throw"].map(fault => ({ target, width, fault }))),
+  ))("fails seeker $target at $width on $fault and preserves owned cleanup", async ({ target, width, fault }) => {
+    const h = harness({ capture: (call, capture) => {
+      if (call.role !== "seeker" || call.path !== target || call.width !== width) return capture;
+      if (fault === "throw") throw new Error("Fixture capture disconnected");
+      if (fault === "http") return { ...capture, status: 503 };
+      if (fault === "navigation") return { ...capture, navigationError: "Not ready" };
+      return { ...capture, [fault === "page" ? "pageErrors" : fault === "console" ? "consoleErrors" : "clientErrors"]: ["Fixture product error"] };
+    } });
+    const { code, summary } = await run(h);
+    expect(code).toBe(1);
+    expect(h.remaining()).toEqual([]);
+    expect(summary.remainingRequests).toEqual([]);
+    expect(h.writes.every(write => write.remaining.length === 0)).toBe(true);
+    if (target.startsWith("/explore/")) expect(posts(h)).toEqual([]);
+    if (target.startsWith("/conversation/")) {
+      expect(h.requests.size).toBe(1);
+      expect(posts(h).filter(call => call.path.endsWith("/claim"))).toHaveLength(1);
+      expect(posts(h).some(call => call.path.endsWith("/step-back"))).toBe(true);
+    }
+    if (target === "/landed") expect(h.requests.size).toBe(3);
   });
 
   it.each(["duplicate-debit", "wrong-key", "missing-refund", "decline-refund"])("rejects a defective keyed ledger: %s", async fault => {
