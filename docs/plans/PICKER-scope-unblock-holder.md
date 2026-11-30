@@ -32,5 +32,6 @@ No other gate changes: the queue gate, review gate, decision-id check and test-i
 
 ## Status
 
-- Nov 30 2026: built and landed through its own pull request by Claude Code · 77ec under the hourly supervision
-  authorized in D-415 (1).
+- Nov 30 2026: registered by Claude Code · 77ec under the hourly supervision authorized in D-415 (1); the fix is
+  PR #1765 on `agent/queue/picker-scope-unblock-holder` (red first, then green; lands once this row is on main, D-166).
+- Nov 30 2026: row registered by PR #1767; PR #1765 merges main and lands the fix, flipping the row to `done`.

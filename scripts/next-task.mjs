@@ -26,7 +26,7 @@
 import { loadTrustedProvenance, markerReferences, parseProvenanceLog, PROVENANCE_LOG_FORMAT, resolveTaskProvenance, routeIdentity } from "./modelProvenance.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
@@ -103,7 +103,54 @@ const fail = (message, code = 1) => {
  */
 export const RUN_LOCK_TAKEOVER_MS = 30 * 60 * 1000;
 
-const lockPathOf = () => path.join(tryGit("rev-parse", "--git-dir") ?? ".git", "next-task-run.lock");
+const RUN_LOCK_NAME = "next-task-run.lock";
+
+/**
+ * PICKER-common-dir-lock (D-324, D-415 (4)(b)): the lock lives in the clone's Git common directory, as a canonical
+ * absolute path, so the root checkout, every linked worktree and symlinked access share one lock. `--git-dir` in a
+ * linked worktree is `<common>/worktrees/<name>`, which gave each worktree its own lock beside the shared scan.
+ * Unresolvable means STOP before any read: never a second, independent fallback lock.
+ */
+function commonDirOf() {
+  const dir = tryGit("rev-parse", "--git-common-dir");
+  if (!dir) fail("STOP: the Git common directory cannot be resolved here; run the picker inside a SkipWait clone. Nothing was picked.", 2);
+  try { return realpathSync(path.resolve(dir)); } catch (error) {
+    return fail(`STOP: the Git common directory ${dir} is unreadable (${error?.code ?? error?.message}). Nothing was picked.`, 2);
+  }
+}
+
+/**
+ * Cutover: an older picker in a linked worktree holds `<common>/worktrees/<name>/next-task-run.lock`. Read from
+ * Git's own worktree metadata, never from working folders. A live owner refuses; a dead integer pid does not;
+ * a malformed or unreadable record is no evidence of a dead owner, so it always refuses (fail closed, packet step 4)
+ * and the WAIT names the file for a person to check. Never changed or removed here.
+ */
+export function legacyRunLockHolder(commonDir) {
+  let names;
+  try { names = readdirSync(path.join(commonDir, "worktrees")); } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    return { file: path.join(commonDir, "worktrees"), pid: null, startedAt: null };
+  }
+  for (const name of names.sort()) {
+    const file = path.join(commonDir, "worktrees", name, RUN_LOCK_NAME);
+    let raw;
+    try { raw = readFileSync(file, "utf8"); } catch (error) {
+      if (error?.code === "ENOENT" || error?.code === "ENOTDIR") continue;
+      raw = null;
+    }
+    let body = null;
+    try { body = raw === null ? null : JSON.parse(raw); } catch { body = null; }
+    const pid = Number(body?.pid);
+    if (Number.isInteger(pid) && pid > 0) {
+      if (pidAlive(pid)) return { file, pid, startedAt: typeof body?.startedAt === "string" ? body.startedAt : null };
+      continue;
+    }
+    return { file, pid: null, startedAt: null, unreadable: true };
+  }
+  return null;
+}
+
+const lockPathOf = commonDir => path.join(commonDir, RUN_LOCK_NAME);
 
 const pidAlive = pid => {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -1041,16 +1088,30 @@ async function main() {
   // short marker writes are exempt: blocking a --heartbeat behind a long scan would let the very
   // claim it protects decay (D-085), and neither one does the expensive reads.
   const lightMarker = Boolean(args.report || args.heartbeat);
-  const lockFile = lockPathOf();
   if (!lightMarker) {
-    const lock = acquireRunLock(lockFile);
-    if (!lock.acquired) {
-      const mine = lock.held ? ` (pid ${lock.held.pid}, since ${lock.held.startedAt})` : "";
+    // PICKER-common-dir-lock: one lock per Git common directory, taken before the legacy check, and on a
+    // refusal only the lock this run took is released.
+    const commonDir = commonDirOf();
+    const lockFile = lockPathOf(commonDir);
+    const wait = held => {
+      if (held?.unreadable) {
+        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${held.file} is unreadable or malformed, so it is treated as live); if no picker is running in that worktree, a person removes that file and reruns. Nothing was picked.\n`);
+        process.exitCode = EXIT.wait;
+        return;
+      }
+      const mine = held ? ` (pid ${held.pid}, since ${held.startedAt}${held.file ? `, ${held.file}` : ""})` : "";
       console.log(`NEXT: WAIT\nanother picker run is in progress on this clone${mine}; wait for it to finish, or rerun in a minute. Nothing was picked.\n`);
       process.exitCode = EXIT.wait;
-      return;
-    }
+    };
+    const lock = acquireRunLock(lockFile);
+    if (!lock.acquired) return wait(lock.held);
     heldRunLock = lockFile;
+    const legacy = legacyRunLockHolder(commonDir);
+    if (legacy) {
+      releaseRunLock(lockFile);
+      heldRunLock = null;
+      return wait(legacy);
+    }
   }
   if (args.claim) {
     autoSyncSetup();
