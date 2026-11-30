@@ -39,8 +39,8 @@ describe("/fast/:linkCode", () => {
   it("keeps the links page goal-only without a surface override", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok(ACTIVE_LINK)));
     const { container } = render(<FastTrackLink />);
-    await screen.findByRole("heading", { level: 1, name: "Get referred at acme.example." });
-    assertGoalPage(container, { goalLine: "Get referred at acme.example." });
+    await screen.findByRole("heading", { level: 1, name: "Ask a verified employee at acme.example." });
+    assertGoalPage(container, { goalLine: "Ask a verified employee at acme.example." });
     expect(screen.queryByRole("heading", { name: "Request a referral at acme.example." })).toBeNull();
     expect(screen.queryByRole("button", { name: /Start private request/ })).toBeNull();
   });
@@ -49,10 +49,10 @@ describe("/fast/:linkCode", () => {
     const fetchMock = vi.fn(async () => ok(ACTIVE_LINK));
     vi.stubGlobal("fetch", fetchMock);
     const { container } = render(<FastTrackLink />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Get referred at acme.example." })).toBeTruthy();
-    assertGoalPage(container, { goalLine: "Get referred at acme.example." });
+    expect(await screen.findByRole("heading", { level: 1, name: "Ask a verified employee at acme.example." })).toBeTruthy();
+    assertGoalPage(container, { goalLine: "Ask a verified employee at acme.example." });
     expect(fetchMock).toHaveBeenCalledWith("/api/referrer-fast-track/abc123", expect.objectContaining({ cache: "no-store" }));
-    expect(screen.getByText(/identity stays private/i)).toBeTruthy();
+    expect(screen.getByText(/Your request goes only to them/i)).toBeTruthy();
     expect(screen.getByText(/does not bypass the employer’s application process or guarantee a referral/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Start your referral request" }));
     expect(go).toHaveBeenCalledWith("/start?fast=abc123");
@@ -72,8 +72,9 @@ describe("/fast/:linkCode", () => {
     const longDomain = "fabrikaminternationalholding.example";
     vi.stubGlobal("fetch", vi.fn(async () => ok({ link: { companyDomain: longDomain, isActive: true } })));
     render(<FastTrackLink />);
-    expect(await screen.findByRole("heading", { level: 1, name: `Get referred at ${longDomain}.` })).toBeTruthy();
-    expect(screen.getByText(new RegExp(`A verified employee at ${longDomain} shared this link`))).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: `Ask a verified employee at ${longDomain}.` })).toBeTruthy();
+    // D-421: the released body is the inbox-link privacy line, which names no domain; the full domain stays in the goal line.
+    expect(screen.getByText(/Your request goes only to them/i)).toBeTruthy();
   });
 
   it("shows a loading state before the link answers", async () => {
@@ -95,7 +96,7 @@ describe("/fast/:linkCode", () => {
     expect(screen.getByText(/Nothing was changed/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Start a referral request" }).getAttribute("href")).toBe("/start");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Get referred at acme.example." })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Ask a verified employee at acme.example." })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(attempts).toBe(2);
   });
@@ -121,8 +122,8 @@ describe("/refer/:companySlug/:vanityAlias", () => {
   it("keeps the vanity landing goal-only without a surface override", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok(ACTIVE_LINK)));
     const { container } = render(<VanityFastTrackLink />);
-    await screen.findByRole("heading", { level: 1, name: "Get referred at acme.example." });
-    assertGoalPage(container, { goalLine: "Get referred at acme.example." });
+    await screen.findByRole("heading", { level: 1, name: "Ask a verified employee at acme.example." });
+    assertGoalPage(container, { goalLine: "Ask a verified employee at acme.example." });
     expect(screen.queryByRole("heading", { name: "Request a referral at acme.example." })).toBeNull();
   });
 
@@ -130,8 +131,8 @@ describe("/refer/:companySlug/:vanityAlias", () => {
     const fetchMock = vi.fn(async () => ok(ACTIVE_LINK));
     vi.stubGlobal("fetch", fetchMock);
     const { container } = render(<VanityFastTrackLink />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Get referred at acme.example." })).toBeTruthy();
-    assertGoalPage(container, { goalLine: "Get referred at acme.example." });
+    expect(await screen.findByRole("heading", { level: 1, name: "Ask a verified employee at acme.example." })).toBeTruthy();
+    assertGoalPage(container, { goalLine: "Ask a verified employee at acme.example." });
     expect(fetchMock).toHaveBeenCalledWith("/api/referrer-fast-track/vanity/acme/jordan", expect.objectContaining({ cache: "no-store" }));
     fireEvent.click(screen.getByRole("button", { name: "Start your referral request" }));
     expect(go).toHaveBeenCalledWith("/start?referCompany=acme&referAlias=jordan");
@@ -147,7 +148,7 @@ describe("/refer/:companySlug/:vanityAlias", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("This private referral link is unavailable");
     assertGoalPage(container, { goalLine: "This private link isn’t available." });
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Get referred at acme.example." })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Ask a verified employee at acme.example." })).toBeTruthy();
     expect(attempts).toBe(2);
   });
 });
