@@ -23,6 +23,15 @@ it("demo test billing defaults off and reaches the server through the Worker", (
   expect(workerPassthroughKeys()).toContain("DEMO_TEST_BILLING_ENABLED");
 });
 
+it("group flags default off; only server keys reach the container", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  const forwarded = workerPassthroughKeys();
+  for (const key of ["GROUP_PLAN_ENABLED", "GROUP_DELEGATED_SEND_ENABLED", "VITE_GROUP_PLAN"]) {
+    expect(example).toMatch(new RegExp(`^${key}=false$`, "m"));
+    expect(forwarded.includes(key)).toBe(key !== "VITE_GROUP_PLAN");
+  }
+});
+
 // Ambient toolchain keys that are never application config.
 const AMBIENT = /^(CI|GITHUB_|NPM_|PATH|HOME|PWD|SHELL|TERM|LANG|TZ|VITEST_|NODE_OPTIONS|DOTENV_)/;
 
@@ -161,6 +170,15 @@ describe("config contract", () => {
     const example = exampleKeys();
     const missing = workerPassthroughKeys().filter(key => !example.has(key));
     expect(missing, `worker passthrough keys missing from .env.example: ${missing.join(", ")}`).toEqual([]);
+  });
+
+  it("keeps every plaintext reviewer password workflow-only, never in the container", () => {
+    const example = exampleKeys();
+    const forwarded = new Set(workerPassthroughKeys());
+    for (const key of ["REVIEWER_SEEKER_PASSWORD", "REVIEWER_REFERRER_PASSWORD", "REVIEWER_EMPLOYER_PASSWORD"]) {
+      expect(example.has(key), `missing workflow-only declaration: ${key}`).toBe(true);
+      expect(forwarded.has(key), `plaintext must not reach the container: ${key}`).toBe(false);
+    }
   });
 
   it("forwards runtime server secrets that must reach the container", () => {

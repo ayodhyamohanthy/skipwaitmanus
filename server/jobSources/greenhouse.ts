@@ -93,12 +93,23 @@ const LOCATION_ALIASES: Record<string, string> = {
   sf: "San Francisco",
 };
 
+const LOCATION_PLACEHOLDERS: Record<string, true> = {
+  "-": true,
+  na: true,
+  "n/a": true,
+  none: true,
+  tbd: true,
+};
+
 export function parseGreenhouseLocation(raw: string | null | undefined): {
   locations: string[];
   workMode: "onsite" | "hybrid" | "remote" | "unknown";
 } {
   if (!raw || !raw.trim()) return { locations: [], workMode: "unknown" };
   let text = raw.trim();
+  if (LOCATION_PLACEHOLDERS[text.toLowerCase()] === true) {
+    return { locations: [], workMode: "unknown" };
+  }
   let workMode: "onsite" | "hybrid" | "remote" = "onsite";
   if (/\bhybrid\b/i.test(text)) {
     workMode = "hybrid";
@@ -142,7 +153,9 @@ export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
     const parsed = parseGreenhouseLocation(rawLocation);
     // Boards that label the location with only a work-mode word ("Hybrid")
     // carry the real cities in the offices list (Cloudflare: 346/454 jobs).
-    const locations = parsed.locations.length === 0 && job.offices?.length ? job.offices.map((o) => o.name) : parsed.locations;
+    const locations = parsed.locations.length === 0 && job.offices?.length
+      ? job.offices.flatMap((office) => parseGreenhouseLocation(office.name).locations)
+      : parsed.locations;
     const workMode = parsed.workMode;
     const updatedAt = job.updated_at ? new Date(job.updated_at) : null;
     return {

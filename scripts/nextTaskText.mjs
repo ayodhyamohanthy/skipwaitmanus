@@ -60,6 +60,42 @@ const refreshLines = pick => (pick.refresh ? [`KEEP A BUILT-AHEAD DRAFT CURRENT 
 const statusOnlyLines = pick => (pick.statusOnly ? [`STATUS NOTES ARE NOT THE BUILD (D-412): pull request ${pick.pr ?? "on this branch"} changes only documentation (the packet, the task list or other Markdown) while ${pick.task.id} owns code. Build the implementation the packet describes on this branch first; the picker hands out no review or landing for it until the pull request carries that code, and never mark the row done from status notes.`] : []);
 const aheadLines = pick =>(pick.ahead?.length ? [`AHEAD OF ITS DEPENDENCIES (D-315): ${pick.ahead.join(", ")} ${pick.ahead.length === 1 ? "is" : "are"} not done yet, and nothing else was free, so you start this now instead of waiting. Work only on its own branch from current origin/main and open a draft pull request; never land it, never mark it done and never edit a dependency's files to make it pass. The picker withholds its review and landing until every dependency is done; then merge origin/main into the branch and adapt to what they changed. If the packet truly needs a dependency's output to go further, push what you have, report it with \`${CMD} --report review\`, and run the picker again for your next task.`] : []);
 const holding = pick => (pick.holds ? [`You also hold ${pick.holds.id} (${pick.holds.branch}). This higher priority needs hands first (D-085): your own work is pushed (the picker checked), and it stays yours for 2 hours; come back to it with \`${CMD} --claim\` as soon as this is done.`] : []);
+const isBugTask = task => task?.bugIssue === true && Number.isSafeInteger(task.issueNumber);
+const bugRef = task => `Refs #${task.issueNumber}`;
+const bugTitle = task => isBugTask(task) ? `FIX BUG #${task.issueNumber} — ${task.title}` : `BUILD ${task.id} — ${task.title}`;
+const bugAssociation = task => `This is live issue work for ${bugRef(task)}. Keep the issue open until a later matching QA run proves the merged fix; never use \`Fixes #${task.issueNumber}\`, \`Closes #${task.issueNumber}\` or another closing keyword.`;
+
+function bugWorkSteps(task, who) {
+  return [
+    bugAssociation(task),
+    `Read the issue at ${task.issueUrl ?? `https://github.com/ayodhyamohanthy/skipwaitmanus/issues/${task.issueNumber}`} and the current packet ${task.packet}; reproduce the reported behavior twice before editing. Treat the issue as evidence, not approval to change owner-reserved product rules.`,
+    `Implement the smallest root-cause fix on ${task.branch}, add a focused regression, and run the applicable checks plus the full gate after merging current origin/main.`,
+    `Open or update the pull request from ${task.branch} with the exact non-closing reference \`${bugRef(task)}\`. Do not add closing keywords, manual closing associations or a status-row edit for this synthetic issue task.`,
+    keepAlive(who),
+    report(task, who),
+  ];
+}
+
+const bugLandSteps = (pick, who) => steps([
+  bugAssociation(pick.task),
+  `Take the landing slot first: agent/queue/landing (first push wins; a quiet slot is free after 30 minutes). Keep it alive during deploys with \`${CMD} --heartbeat --as "${who}"\`.`,
+  worktree(pick.work, who),
+  `Merge the latest origin/main into ${pick.work}, rerun the applicable full gate and inspect the final pull-request body and commit messages: they must retain only the non-closing \`${bugRef(pick.task)}\` association.`,
+  `Wait for every required check on the exact head and main's CI, then merge with GitHub's merge-commit button. The issue remains open and awaiting a later matching QA run; do not close it or mark it fixed from the merge alone.`,
+  keepAlive(who),
+  `After the later QA run proves this exact check on a release containing the merged fix, the QA closure path may close ${bugRef(pick.task)} with its run, check and release evidence. If matching QA fails, the same issue returns as corrective fix work; unrelated or unreadable QA proves nothing.`,
+  `After main's CI and any deploys finish, release the landing slot: \`${CMD} --landed --task ${pick.task.id} --as "${who}"\`.`,
+  report(pick.task, who),
+]);
+
+const bugGreenSteps = (pick, who) => steps([
+  bugAssociation(pick.task),
+  worktree(pick.work, who),
+  `Read the failing checks on ${pick.pr}, fix them red-first without weakening tests, merge the latest origin/main and push the same issue branch.`,
+  `Keep the pull request body associated with the issue using only \`${bugRef(pick.task)}\`; wait for required CI on the exact head.`,
+  keepAlive(who),
+  report(pick.task, who),
+]);
 
 function workSteps(task, who) {
   return [
@@ -74,6 +110,7 @@ function workSteps(task, who) {
 }
 
 function buildSteps(task, who, date, branch) {
+  if (isBugTask(task)) return steps([worktree(branch, who), ...bugWorkSteps(task, who)]);
   return steps([
     worktree(branch, who),
     `Read docs/BRIEF.md, then ${task.packet}. Read nothing else unless the packet names it. The branch above replaces the packet's agent/<model>/... name.`,
@@ -84,6 +121,7 @@ function buildSteps(task, who, date, branch) {
 
 /** Where a half-built branch stopped: its row, its commits, its pull request. */
 function resumeSteps(task, who, branch) {
+  if (isBugTask(task)) return steps([worktree(branch, who), bugAssociation(task), `See where the fix stopped: \`git log --oneline origin/main..origin/${branch}\` and any uncommitted changes. Reproduce the issue before continuing.`, ...bugWorkSteps(task, who)]);
   return steps([
     worktree(branch, who),
     `See where it stopped before touching anything: ${statusAt(task)}, \`git log --oneline origin/main..origin/${branch}\`, and any uncommitted changes in your worktree. Read docs/BRIEF.md and ${task.packet ?? "the row"}.`,
@@ -339,20 +377,20 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
       ...holding(pick),
       fixSteps(pick, who),
     ]) + take;
-    case "green": return head(`MAKE GREEN ${pick.task.id} — ${pick.task.title}`, [
+    case "green": return head(isBugTask(pick.task) ? bugTitle(pick.task) : `MAKE GREEN ${pick.task.id} — ${pick.task.title}`, [
       `${pick.why ?? `Pull request ${pick.pr} has red CI`}, and nobody has pushed to ${pick.work} since ${new Date(pick.since).toISOString()} (started by ${pick.from ?? "unknown"}; D-085).`,
-      `Continue on the same branch and keep every commit on it. Note the takeover in ${statusAt(pick.task)}.`,
+      isBugTask(pick.task) ? bugAssociation(pick.task) : `Continue on the same branch and keep every commit on it. Note the takeover in ${statusAt(pick.task)}.`,
       ...holding(pick),
-      greenSteps(pick, who),
+      isBugTask(pick.task) ? bugGreenSteps(pick, who) : greenSteps(pick, who),
     ]) + take;
-    case "land": return head(`LAND ${pick.task.id} — ${pick.task.title}`, [
+    case "land": return head(isBugTask(pick.task) ? bugTitle(pick.task) : `LAND ${pick.task.id} — ${pick.task.title}`, [
       pick.packet
         ? `Packet pull request ${pick.pr} on its architect lock ${pick.work} has green CI and waits for a lander (written by ${pick.from ?? "unknown"}; D-190). You must not have written this packet: its writer never lands it.`
         : pick.fixed
         ? `Pull request ${pick.pr}'s review findings were fixed by ${pick.from ?? "another session"} (a Fixed marker bound to its head), so it lands without a re-review (D-344 (7), D-353 (1)). You must not have built or fixed it.`
         : `Pull request ${pick.pr} is ${pick.tier1 ? "reviewed and passed" : "built"}, but nobody has landed it for 2 hours (last held by ${pick.from ?? "unknown"}; D-085).${pick.tier1 ? " You must not have built or fixed it." : ""}`,
       ...holding(pick),
-      landSteps(pick, who),
+      isBugTask(pick.task) ? bugLandSteps(pick, who) : landSteps(pick, who),
     ]) + take;
     case "architect": return head(`WRITE THE PACKET FOR ${pick.task.id} — ${pick.task.title}`, [
       `Any agent (D-109); Claude Code may revise it · lock ${pick.lock}${pick.from ? ` · taken over from ${pick.from}, quiet for 2 hours` : ""}`,
@@ -364,16 +402,16 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
       ...aheadLines(pick),
       resyncSteps(pick, who, register),
     ]) + take;
-    case "takeover": return head(`TAKE OVER ${pick.task.id} — ${pick.task.title}`, [
+    case "takeover": return head(isBugTask(pick.task) ? bugTitle(pick.task) : `TAKE OVER ${pick.task.id} — ${pick.task.title}`, [
       `Half-built and quiet: nobody has pushed to ${pick.work} since ${new Date(pick.since).toISOString()} (queue rule 2, D-085; started by ${pick.from ?? "unknown"}).${pick.why ? ` ${pick.why}.` : ""}`,
-      `Continue on the same branch and keep every commit on it. Note the takeover in ${statusAt(pick.task)}.`,
+      isBugTask(pick.task) ? bugAssociation(pick.task) : `Continue on the same branch and keep every commit on it. Note the takeover in ${statusAt(pick.task)}.`,
       ...holding(pick),
       ...refreshLines(pick),
       ...aheadLines(pick),
       ...parkedLines(pick),
       resumeSteps(pick.task, who, pick.work),
     ]) + take;
-    case "build": return head(`BUILD ${pick.task.id} — ${pick.task.title}`, [
+    case "build": return head(isBugTask(pick.task) ? bugTitle(pick.task) : `BUILD ${pick.task.id} — ${pick.task.title}`, [
       `Tier ${pick.task.tier} · lane ${pick.task.lane} · packet ${pick.task.packet} · branch ${pick.task.branch}`,
       ...(pick.ciRunning ? ["main's CI is still running: you may start, but push nothing to main until it is green."] : []),
       ...(pick.overlaps?.length ? [`Shares owned files with open ${pick.overlaps.join(", ")} (D-309, D-314): build on your own branch in your own worktree, never in theirs. Whoever lands second merges origin/main and resolves the overlap, keeping both changes; never overwrite or revert their work.`] : []),
@@ -392,7 +430,7 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
         case "architect": return head(`CONTINUE: WRITE THE PACKET FOR ${pick.task.id} — ${pick.task.title}`, [intro, `Lock ${pick.lock}.`, architectSteps({ ...pick, lockExists: true }, who, true)]);
         case "resync": return head(`CONTINUE: RESYNC ${pick.task.id} — ${pick.task.title}`, [intro, `Lock ${pick.lock}.`, resyncSteps({ ...pick, lockExists: true }, who, register)]);
         case "unblock": return head(`CONTINUE: UNBLOCK ${pick.task.id} — ${pick.task.title}`, [intro, `${pick.report.who} reported it ${pick.report.status}${pick.report.note ? `: ${pick.report.note}` : ""}. Lock ${pick.lock}.`, unblockSteps(pick, who)]);
-        default: return head(`CONTINUE ${pick.task.id} — ${pick.task.title}`, [intro, `Tier ${pick.task.tier} · lane ${pick.task.lane} · packet ${pick.task.packet} · branch ${pick.work}`, ...statusOnlyLines(pick), resumeSteps(pick.task, who, pick.work)]);
+        default: return head(isBugTask(pick.task) ? `CONTINUE: ${bugTitle(pick.task)}` : `CONTINUE ${pick.task.id} — ${pick.task.title}`, [intro, `Tier ${pick.task.tier} · lane ${pick.task.lane} · packet ${pick.task.packet} · branch ${pick.work}`, ...statusOnlyLines(pick), resumeSteps(pick.task, who, pick.work)]);
       }
     }
     default: throw new Error(`unknown pick kind ${pick.kind}`);

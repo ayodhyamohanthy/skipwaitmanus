@@ -10,6 +10,7 @@
 // preview and the catalog jobs table. Presence is the one referrer fact a
 // public answer may carry (D-360 (5), D-363) and is never availability (D-176).
 import { and, eq, isNull, like, or } from "drizzle-orm";
+import { getDomainWithoutSuffix } from "tldts";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
@@ -217,11 +218,17 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     let discovered: DiscoveredCompany[] = [];
     let discoveryState: "ok" | "degraded" | undefined;
     if (!owner && host) {
-      const label = workDomainFor(host).split(".")[0] ?? "";
+      const workDomain = workDomainFor(host);
+      const brand = shape === "company-website" ? getDomainWithoutSuffix(workDomain) : null;
+      const label = brand ?? workDomain.split(".")[0] ?? "";
       const outcome = await discoverSafely(deps, label, clientKey);
       discoveryState = outcome.state;
-      discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" })
-        .filter(candidate => domainMatches(host, candidate.domain) || domainMatches(workDomainFor(host), candidate.domain));
+      const candidates = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
+      discovered = candidates.filter(candidate => domainMatches(host, candidate.domain) || domainMatches(workDomain, candidate.domain));
+      if (!discovered.length && brand) {
+        const match = candidates.find(candidate => getDomainWithoutSuffix(candidate.domain) === brand);
+        if (match) discovered = [match];
+      }
     }
     return searchResponseSchema.parse({
       kind: shape,

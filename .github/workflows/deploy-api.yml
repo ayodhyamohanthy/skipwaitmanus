@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       reset_reviewer_passwords:
-        description: "Reset the two demo reviewer passwords from protected repository secrets"
+        description: "Reset demo reviewer passwords from protected secrets (employer optional)"
         required: false
         type: boolean
         default: false
@@ -83,6 +83,7 @@ jobs:
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
+          REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
 
   # Source retirement: read-only, after unchanged exact-head CI gate.
@@ -126,6 +127,7 @@ jobs:
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
+          REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
       - name: Apply pending production migrations
         env:
@@ -204,6 +206,7 @@ jobs:
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
+          REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
 
       - name: Ensure admin smoke signing secret exists
@@ -250,6 +253,7 @@ jobs:
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
+          REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
           EXPECTED_SHA: ${{ github.sha }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

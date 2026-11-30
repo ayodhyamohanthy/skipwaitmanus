@@ -26,11 +26,11 @@
 import { loadTrustedProvenance, markerReferences, parseProvenanceLog, PROVENANCE_LOG_FORMAT, resolveTaskProvenance, routeIdentity } from "./modelProvenance.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
-  chooseSessionName, modelOfSession, parseSessionRecords, recordSession,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, collectLandedEvidence, collectOpenPulls, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
+  chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
   landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
@@ -84,6 +84,25 @@ const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
 // regression exercises these exact bindings instead of a copy of them.
 export const git = boundedGitReader({ env: GIT_ENV });
 export const tryGit = nullableBoundedGitReader({ env: GIT_ENV });
+
+/**
+ * Successful exact-path reads belong only to this immutable state load; failed reads may recover.
+ * @param {string} commit
+ * @param {(...args: string[]) => string | null} [read]
+ * @returns {(packet: string) => boolean}
+ */
+export function packetExistsAt(commit, read = tryGit) {
+  if (typeof commit !== "string" || commit.length !== 40 || !/^[a-f0-9]{40}$/.test(commit)) throw new TypeError("packet checks require a lowercase 40-hex commit SHA");
+  /** @type {Set<string>} */
+  const existing = new Set();
+  return packet => {
+    if (existing.has(packet)) return true;
+    const exists = read("cat-file", "-e", `${commit}:${packet}`) !== null;
+    if (exists) existing.add(packet);
+    return exists;
+  };
+}
+
 class CliFailure extends Error {
   constructor(message, code) {
     super(message);
@@ -103,7 +122,54 @@ const fail = (message, code = 1) => {
  */
 export const RUN_LOCK_TAKEOVER_MS = 30 * 60 * 1000;
 
-const lockPathOf = () => path.join(tryGit("rev-parse", "--git-dir") ?? ".git", "next-task-run.lock");
+const RUN_LOCK_NAME = "next-task-run.lock";
+
+/**
+ * PICKER-common-dir-lock (D-324, D-415 (4)(b)): the lock lives in the clone's Git common directory, as a canonical
+ * absolute path, so the root checkout, every linked worktree and symlinked access share one lock. `--git-dir` in a
+ * linked worktree is `<common>/worktrees/<name>`, which gave each worktree its own lock beside the shared scan.
+ * Unresolvable means STOP before any read: never a second, independent fallback lock.
+ */
+function commonDirOf() {
+  const dir = tryGit("rev-parse", "--git-common-dir");
+  if (!dir) fail("STOP: the Git common directory cannot be resolved here; run the picker inside a SkipWait clone. Nothing was picked.", 2);
+  try { return realpathSync(path.resolve(dir)); } catch (error) {
+    return fail(`STOP: the Git common directory ${dir} is unreadable (${error?.code ?? error?.message}). Nothing was picked.`, 2);
+  }
+}
+
+/**
+ * Cutover: an older picker in a linked worktree holds `<common>/worktrees/<name>/next-task-run.lock`. Read from
+ * Git's own worktree metadata, never from working folders. A live owner refuses; a dead integer pid does not;
+ * a malformed or unreadable record is no evidence of a dead owner, so it always refuses (fail closed, packet step 4)
+ * and the WAIT names the file for a person to check. Never changed or removed here.
+ */
+export function legacyRunLockHolder(commonDir) {
+  let names;
+  try { names = readdirSync(path.join(commonDir, "worktrees")); } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    return { file: path.join(commonDir, "worktrees"), pid: null, startedAt: null };
+  }
+  for (const name of names.sort()) {
+    const file = path.join(commonDir, "worktrees", name, RUN_LOCK_NAME);
+    let raw;
+    try { raw = readFileSync(file, "utf8"); } catch (error) {
+      if (error?.code === "ENOENT" || error?.code === "ENOTDIR") continue;
+      raw = null;
+    }
+    let body = null;
+    try { body = raw === null ? null : JSON.parse(raw); } catch { body = null; }
+    const pid = Number(body?.pid);
+    if (Number.isInteger(pid) && pid > 0) {
+      if (pidAlive(pid)) return { file, pid, startedAt: typeof body?.startedAt === "string" ? body.startedAt : null };
+      continue;
+    }
+    return { file, pid: null, startedAt: null, unreadable: true };
+  }
+  return null;
+}
+
+const lockPathOf = commonDir => path.join(commonDir, RUN_LOCK_NAME);
 
 const pidAlive = pid => {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -192,8 +258,13 @@ export function runLocalCleanup({ tryGit, log = console.log, err = console.error
     if (!forEach) return { deleted: [], kept: [], failed: [] };
     const branches = forEach.split("\n").filter(Boolean).map(line => {
       const [name, sha, track = ""] = line.split("\t");
-      return { name, sha, upstreamGone: track.includes("gone"), inMain: tryGit("merge-base", "--is-ancestor", sha, "refs/remotes/origin/main") !== null, worktree: worktrees.get(name) ?? null };
+      return { name, sha, upstreamGone: track.includes("gone"), inMain: false, worktree: worktrees.get(name) ?? null };
     });
+    // Let the existing policy identify ancestry-dependent rows; protected, checked-out and tracked rows cannot be deleted.
+    const eligibility = classifyLocal({ local: branches });
+    for (const [index, branch] of branches.entries()) {
+      if (eligibility[index].reason === "unmerged-local") branch.inMain = tryGit("merge-base", "--is-ancestor", branch.sha, "refs/remotes/origin/main") !== null;
+    }
     const rows = classifyLocal({ local: branches });
     const doomed = rows.filter(r => r.action === "delete");
     const deleted = [], failed = [];
@@ -310,12 +381,15 @@ function mainInputsUnchanged(scope) {
   try { tasks = JSON.parse(raw).tasks; register = parseDecisionRegister(registerRaw); } catch { return null; }
   if (!Array.isArray(tasks)) return null;
   const before = new Map(decisionRefs.tasks.map(t => [t.id, t])), after = new Map(tasks.map(t => [t.id, t]));
-  const same = id => before.has(id) && JSON.stringify(before.get(id)) === JSON.stringify(after.get(id) ?? null);
+  // Live bug rows are hydrated from GitHub rather than the static registry. Their branch is the authoritative
+  // claim ref; the static task-list snapshot still guards every ordinary row and all dependencies.
+  const same = id => before.has(id) && (before.get(id)?.bugIssue === true
+    || JSON.stringify(before.get(id)) === JSON.stringify(after.get(id) ?? null));
   const decidedMain = decisionRefs.refs.get("main");
   for (const id of scope.taskIds) {
     const task = before.get(id);
     if (!task || !same(id) || !(task.dependsOn ?? []).every(same)) return null;
-    if (outOfSyncOf({ task }, decisionRefs.register) !== outOfSyncOf({ task: after.get(id) }, register)) return null;
+    if (task.bugIssue !== true && outOfSyncOf({ task }, decisionRefs.register) !== outOfSyncOf({ task: after.get(id) }, register)) return null;
     const tip = decisionRefs.refs.get(task.branch);
     if (tip && tryGit("merge-base", "--is-ancestor", tip, decidedMain) === null && tryGit("merge-base", "--is-ancestor", tip, current) !== null) return null;
   }
@@ -634,6 +708,20 @@ function saveSession(entry) {
   } catch (e) { console.error(`next-task: could not record this session for a later resume: ${e.message}`); }
 }
 
+/**
+ * PICKER-durable-session (D-415 (4)(a)): inside `scripts/agent-loop.mjs --session`, a bare claim of the loop's model
+ * takes the loop's own name, so runCommand skips the D-401 choice and the picker hands that name its unfinished claims.
+ * Without the variable nothing changes; a name for another model or a malformed one is ignored with one line.
+ */
+function useLoopSession(args) {
+  const loop = loopSessionName({ requested: args.requested, newSession: Boolean(args.newSession), env: process.env[LOOP_SESSION_ENV] });
+  if (loop?.ignored) console.error(`next-task: ${loop.ignored}`);
+  if (!loop?.name) return;
+  args.claim = loop.name;
+  args.named = true;
+  console.log(loop.line);
+}
+
 /** D-085: every local branch with commits no origin branch has, and every worktree with uncommitted changes. */
 function localState() {
   const top = tryGit("rev-parse", "--show-toplevel") ?? ".";
@@ -703,6 +791,19 @@ function loadReports(context) {
 function loadLandedUnblocks() {
   const raw = tryGit("log", "--no-merges", "-E", "--grep=^Unblock [^:]+: ", `--format=${PROVENANCE_LOG_FORMAT}`, "--name-only", "origin/main");
   return landedUnblocksOf(markersOn(parseProvenanceLog(raw ?? "")));
+}
+
+/** PICKER-bug-issues: complete REST pagination is required before the live issue pool is trusted. */
+async function loadBugIssueTasks(repo) {
+  const first = await github(repo, "/issues?state=open&per_page=100&page=1");
+  const read = await collectOpenIssues({
+    firstPage: first,
+    fetchPage: page => github(repo, `/issues?state=open&per_page=100&page=${page}`),
+  });
+  if (!read.complete) throw new Error(`open bug issues unknown: ${read.reason}`);
+  // GitHub's /issues endpoint includes pull requests. Their pull_request marker is the only supported discriminator;
+  // malformed entries are ignored by bugIssueTasks rather than being guessed into work.
+  return bugIssueTasks(read.issues.filter(issue => !issue?.pull_request));
 }
 
 const originRef = name => `refs/remotes/origin/${name}`;
@@ -855,19 +956,25 @@ function keepClaim(pick, who, branches, provenanceBody) {
 
 async function state({ withRelease = false } = {}) {
   const refreshedRefs = refreshAuthoritativeRefs();
-  const raw = tryGit("show", `${LIST_REF}:${LIST}`);
+  const listCommit = tryGit("rev-parse", "--verify", `${LIST_REF}^{commit}`);
+  if (listCommit === null || listCommit.length !== 40 || !/^[a-f0-9]{40}$/.test(listCommit)) fail(`STOP: task-list ref ${LIST_REF} did not resolve to a lowercase 40-hex commit SHA`, 2);
+  const raw = tryGit("show", `${listCommit}:${LIST}`);
   if (raw === null) fail(`${LIST} is missing on ${LIST_REF}`);
   let doc;
   try { doc = JSON.parse(raw); } catch (e) { fail(`${LIST} is not valid JSON: ${e.message}`); }
-  // D-202: the decision register is read with the list, from the same ref, and an unreadable
+  // D-202: the decision register is read with the list, from the same pinned commit, and an unreadable
   // register stops the picker: a guess at which decision is newest would hand out stale work.
-  const registerRaw = tryGit("show", `${LIST_REF}:${REGISTER}`);
+  const registerRaw = tryGit("show", `${listCommit}:${REGISTER}`);
   if (registerRaw === null) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   let register;
   try { register = parseDecisionRegister(registerRaw); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
-  const errors = validateAssignments(doc, p => tryGit("cat-file", "-e", `${LIST_REF}:${p}`) !== null, register);
+  const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
   if (errors.length) fail(`${LIST} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
-  captureDecisionRefs(doc.tasks, refreshedRefs, register);
+  let liveBugTasks = [];
+  try { liveBugTasks = await loadBugIssueTasks(doc.repo); }
+  catch (error) { console.error(`next-task: ${error.message}; bug-issue dispatch is unavailable until GitHub answers completely`); }
+  const effectiveDoc = { ...doc, tasks: [...liveBugTasks, ...doc.tasks] };
+  captureDecisionRefs(effectiveDoc.tasks, refreshedRefs, register);
   // D-085: every GitHub read is known or unknown; an unknown one stops the picker instead of looking like "nothing there".
   let mainCi = { state: "unknown" }, openPrs = null, mergedHeads = null, closedFirst = null;
   const prCi = new Map();
@@ -892,7 +999,7 @@ async function state({ withRelease = false } = {}) {
   } catch (e) { console.error(`next-task: ${e.message}`); }
   // D-109: one read for every pull request's CI (the newest 100 runs, grouped by branch), not one read per branch,
   // so agents without a token stay inside GitHub's 60 reads an hour. A branch with no run among them reads unknown.
-  const slugs = doc.tasks.map(t => `/${slugOf(t.branch)}`);
+  const slugs = effectiveDoc.tasks.map(t => `/${slugOf(t.branch)}`);
   const heads = [...(openPrs?.keys() ?? [])].filter(head => head.startsWith("agent/") && slugs.some(s => head.endsWith(s)));
   if (heads.length) {
     try {
@@ -942,9 +1049,9 @@ async function state({ withRelease = false } = {}) {
     const count = raw !== null && /^\d+$/.test(raw) ? Number(raw) : null;
     prBehind.set(head, Number.isSafeInteger(count) ? count : null);
   }
-  const branches = loadBranches(doc.tasks);
-  const prFacts = pullRequestFacts(doc.tasks, heads, branches);
-  const landedEvidence = await landedEvidenceFor(doc, branches, mergedHeads, closedFirst);
+  const branches = loadBranches(effectiveDoc.tasks);
+  const prFacts = pullRequestFacts(effectiveDoc.tasks, heads, branches);
+  const landedEvidence = await landedEvidenceFor(effectiveDoc, branches, mergedHeads, closedFirst);
   let release;
   if (withRelease) {
     try {
@@ -952,7 +1059,7 @@ async function state({ withRelease = false } = {}) {
       release = await readLiveRelease({ repo: doc.repo, github, mainCi, tryGit });
     } catch { console.error("next-task: release reader unavailable; live release is unknown, no added landing hold"); }
   }
-  return { doc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: doc.tasks }) };
+  return { doc: effectiveDoc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: effectiveDoc.tasks }) };
 }
 
 function claim(pick, who, branches, provenanceBody) {
@@ -1027,16 +1134,30 @@ async function main() {
   // short marker writes are exempt: blocking a --heartbeat behind a long scan would let the very
   // claim it protects decay (D-085), and neither one does the expensive reads.
   const lightMarker = Boolean(args.report || args.heartbeat);
-  const lockFile = lockPathOf();
   if (!lightMarker) {
-    const lock = acquireRunLock(lockFile);
-    if (!lock.acquired) {
-      const mine = lock.held ? ` (pid ${lock.held.pid}, since ${lock.held.startedAt})` : "";
+    // PICKER-common-dir-lock: one lock per Git common directory, taken before the legacy check, and on a
+    // refusal only the lock this run took is released.
+    const commonDir = commonDirOf();
+    const lockFile = lockPathOf(commonDir);
+    const wait = held => {
+      if (held?.unreadable) {
+        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${held.file} is unreadable or malformed, so it is treated as live); if no picker is running in that worktree, a person removes that file and reruns. Nothing was picked.\n`);
+        process.exitCode = EXIT.wait;
+        return;
+      }
+      const mine = held ? ` (pid ${held.pid}, since ${held.startedAt}${held.file ? `, ${held.file}` : ""})` : "";
       console.log(`NEXT: WAIT\nanother picker run is in progress on this clone${mine}; wait for it to finish, or rerun in a minute. Nothing was picked.\n`);
       process.exitCode = EXIT.wait;
-      return;
-    }
+    };
+    const lock = acquireRunLock(lockFile);
+    if (!lock.acquired) return wait(lock.held);
     heldRunLock = lockFile;
+    const legacy = legacyRunLockHolder(commonDir);
+    if (legacy) {
+      releaseRunLock(lockFile);
+      heldRunLock = null;
+      return wait(legacy);
+    }
   }
   if (args.claim) {
     autoSyncSetup();
@@ -1045,6 +1166,7 @@ async function main() {
     args.requested = args.claim;
     args.tag = randomBytes(3).toString("hex").slice(0, 4);
     args.claim = sessionName(args.claim, args.tag);
+    useLoopSession(args);
   }
   for (let attempt = 1; attempt <= 3; attempt++) {
     try { return await runCommand(args); }
@@ -1179,6 +1301,7 @@ async function runCommand(args) {
     const { doc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
     const now = Date.now();
     // PICKER-short-session (D-401): chosen once per run, on the first loaded state; every retry keeps that name.
+    // An agent loop's own name (PICKER-durable-session) was already taken in main, so it is never replaced here.
     if (args.claim && !args.named) {
       const mainSha = mainCi.state === "red" || mainCi.state === "running-after-red" ? mainCi.sha : null;
       const choice = chooseSessionName({
