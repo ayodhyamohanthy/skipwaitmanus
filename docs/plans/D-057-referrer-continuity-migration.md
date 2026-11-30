@@ -38,4 +38,7 @@ Review checklist: the exact locked blueprint, no allocated-number collision, con
 
 ## Status
 
+D-057-referrer-continuity.migration: in progress — Cline · 7686 — 2026-12-01 — branch agent/queue/d057-continuity-migration; prerequisite contract blueprint not yet published on `agent/queue/d057-continuity-contracts`; no SQL, number reservation, or database change until that exact blueprint exists.
+
+
 D-057-referrer-continuity.migration: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — no number reserved, SQL written or database changed; blueprint, MySQL and production checksum acceptance remain unverified.
