@@ -40,19 +40,19 @@ All monthly founding-member prices, India Rs / global USD. A band names the refe
 - **Free plan in code:** 3 a month (D-039). The verified-card condition (D-079) is built behind `FREE_CREDITS_REQUIRE_CARD_VALIDATION`, which is off until enabled.
 
 ## Proof state
-- **Current-state boundary (Nov 30):** #1664 and the live `onSale:true` response supersede the earlier off-sale snapshots, not their unverified payment legs. The dated TEST/local records below remain historical evidence with their stated limits; no QA or provider action was rerun for this documentation correction.
-- **Banded checkout & TEST-site QA record (INR & USD, Nov 23-24 2026):** `docs/qa/banded-release-qa.md` records plans (Early to Mid, Mid to Senior), the Senior to Executive application gate (`403 application_required`), in-band extras with volume discounts, an 8-buyer founding-cap race, idempotent replay within 25 min (`chargebee-idempotency-key`), unspent-balance refund calculation and spend precedence (`included -> free -> purchased`), with implementation-focused e2e files beside those paths. This record is not live release acceptance. **Nov 24: the TEST site does not match the live catalog** — it carries the banded prices under an older id generation, and the reviewed apply refuses it because its SkipWait objects span three product families. The hosted page renders the exact frozen price and reaches the card form, but the provider's payment component keeps no card state under automation. International-card acceptance stays UNVERIFIED and production sales stay off; see `docs/qa/banded-release-qa.md` §2b.
+- **Current-state boundary (Nov 30):** #1664 and the live `onSale:true` response supersede the earlier off-sale snapshots, not their unverified payment legs. The dated TEST/local records below retain their verification limits; no payment or provider action was rerun for this documentation correction.
+- **Banded implementation matrix (INR & USD, Nov 23-24 2026):** [the release record](qa/banded-release-qa.md) covers plan/application gates, in-band extras, founding-cap races, idempotency, refunds and spend precedence. D-392's international-card condition was subsequently met by the owner's TEST payment and successful refund/cancellation verification in [run 45550727769](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/45550727769), not an automated card attempt. TEST catalog parity remains unproven because that payment used the TEST site's older price id. Neither the implementation matrix nor `onSale:true` certifies the live hosted-page handshake.
 - **Signed-in plans UI + level picker (local full-stack, flag ON build): proven locally, not on production.** Real server, real dev-auth session and the Azure QA scratch schema (`skipwait_qa`), driven by a real browser: picking L6 persisted through trpc `profile.setLevel` and read back.
 - **Catalog currency rendering (local full-stack): proven locally, not live regional detection.**
-- **Additive Chargebee catalog items** for the D-132 plans and rungs were created on TEST and LIVE on Oct 23 (create-only, zero subscriptions or invoices; `docs/qa/v2-live-catalog-apply.md`). They are not sold.
-- A TEST-site purchase flow was proven for a legacy fixed-term item on Oct 22; it is not a live sales path. PayPal is the live USD method (hosted page opened, nothing paid). INR on the real URL, live gateway and webhook config: UNVERIFIED.
+- **Additive Chargebee catalog items** for the D-132 plans and rungs were created on TEST and LIVE on Oct 23 (create-only; no subscription, invoice or customer record was touched; `docs/qa/v2-live-catalog-apply.md`). They are not sold.
+- A historical legacy fixed-term TEST purchase was proven on Oct 22; it is not a current sales path. That legacy USD hosted page used PayPal without payment; current banded INR and USD use Razorpay (D-367). Live real-money completion remains outside agent QA (D-065).
 
-## Release state and remaining acceptance
-1. Banded checkout build is complete across the implementation rows (`docs/plans/PRICING-banded-checkout.md`).
-2. The accepted-price guard is enforced inside BANDED-spend (`server/bandedSpend.ts`).
-3. Preserve the TEST-site matrix, international-card receipts and any unresolved gateway/recovery legs in `docs/qa/banded-release-qa.md`; this reconciliation certifies none of them anew.
-4. Production activation landed in #1664 and the current offer returns `onSale:true`. Exact-release `/plans` captures at 1280/390 and the no-payment hosted-page handshake remain separate acceptance; do not infer them from a merged flag or the offer response.
-5. Real purchases and refunds remain owner-only (D-065); agents never execute real payments or revive a paused pack to test it.
+## Release status and remaining proof (D-370, D-383, D-392)
+1. Banded implementation rows and the accepted-price guard are merged; ownership and implementation evidence remain in `docs/plans/PRICING-banded-checkout.md`.
+2. The international TEST-card condition is verified by run 45550727769 (paid invoice, successful refund, cancellation); current-id TEST catalog parity remains unverified. Do not repeat the owner payment or automate around the provider's bot check.
+3. Production activation landed in PR #1664 and the November 30 canonical read returned `onSale:true`; do not describe the banded plans as off or request the same activation approval again.
+4. Exact-release `/plans` inspection at 1280/390 and the live hosted-page handshake without paying remain unverified in this record. Preserve those acceptance requirements; activation and navigation-only QA do not satisfy them.
+5. Live payments remain owner-only (D-065); agents never pay. The historical ₹99 UPI pack test does not authorize reactivating a paused legacy pack.
 
 ## Group Plan and scoped institution discount (Oct 31)
 
