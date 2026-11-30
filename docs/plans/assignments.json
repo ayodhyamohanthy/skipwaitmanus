@@ -8234,6 +8234,25 @@
       "note": "D-283: follow-up to the landed GATE-migration-apply (f305e2e3, PR #967) by the route in #967 comment 6581005262: CLI + owned regression test + packet, ci-checks serialization, no workflow, settings or DB schema change. Scope: after skipwait_head is created, the S1, S2 and summary-throw paths make at least one cleanup attempt, the normal paths keep exactly one drop, the primary is never dropped, and the raised error keeps the FAILED verdict when cleanup fails (CL-1 to CL-3c, ER-3a/b; the other settled items stay green). U1-U11 stay unsettled and undecided: no warning or fallback policy is added. prepare() only; the test is a Vitest .test.ts adapted from the W5 candidate (#967 comment 6579717344), with no committed skip; the H-2 and K controls run as red-first evidence. migrationGate.test.ts (24 tests) and ci.yml are unchanged. Builder: a development session other than the Claude Code session through the picker (D-225). Tier 2 is not a waiver: a separate independent final-head review and a separate lander are required before landing (packet section 9; prose, not machine-enforced). Probe for overlapping e2e-server.mjs work at claim time (Qoder 11b2 availability unconfirmed)."
     },
     {
+      "id": "D-099-bonus-migration",
+      "title": "Apply and verify the exact sourced referral-bonus tables before schema-dependent bonus code lands",
+      "row": "D-099",
+      "packet": "docs/plans/D-099-bonus-migration.md",
+      "tier": 1,
+      "lane": "seo-bonus-migration",
+      "branch": "agent/queue/d099-bonus-migration",
+      "status": "todo",
+      "syncedTo": "D-421",
+      "dependsOn": [],
+      "epic": "D-099",
+      "owns": [
+        "drizzle/deploy/0127_company_referral_bonuses.sql",
+        "e2e/referral-bonus-migration.e2e.ts",
+        "docs/plans/D-099-bonus-migration.md"
+      ],
+      "note": "D-200/D-223 decomposition of the existing D-099/D-374 migration-first requirement, following BANDED-schema-migration. Copy the exact 0127 SQL from PR #1594, SHA-256 7e808db44e4e1254d1b2040458539024eca692ea7fe95fed85726ce5284d4251; prove real-MySQL apply/replay, constraints and preservation, then production checksum acceptance through normal green-main Deploy API. No runtime model, reader, flag, provider or public page. Registration is not a claim or migration acceptance; parent D-099-bonus-pages cannot land first."
+    },
+    {
       "id": "D-099-bonus-pages",
       "title": "Referral-bonus pages, slice A (D-099, loop L5): sourced figures, admin entry, /bonuses and /bonuses/:slug, sitemap; flags off",
       "row": "D-099",
@@ -8242,8 +8261,9 @@
       "lane": "seo",
       "branch": "agent/claude/d099-bonus-pages",
       "status": "todo",
-      "syncedTo": "D-378",
+      "syncedTo": "D-421",
       "dependsOn": [
+        "D-099-bonus-migration",
         "D-174-held-ask-reconfirm",
         "D-174-sample-job-removal",
         "D-174-job-catalog",

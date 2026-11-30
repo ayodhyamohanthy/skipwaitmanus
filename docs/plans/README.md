@@ -137,3 +137,12 @@ repair; never trade authoritative freshness or first-push-wins for speed.
 Registration is not implementation, issue closure, speedup or release proof.
 Status lines for all three rows live in their packets; D-370 required CI applies.
 
+## D-099 migration-first split (November 30)
+
+[`D-099-bonus-migration.md`](D-099-bonus-migration.md) supplies the existing bonus
+task's exact 0127 migration and production checksum acceptance before its
+schema-dependent code lands. The child sits immediately before its parent;
+all other rows retain their order and claims. This registers no source claim,
+public bonus page, feature activation or completed migration.
+
+
