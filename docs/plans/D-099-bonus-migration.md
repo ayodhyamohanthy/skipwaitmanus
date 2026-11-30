@@ -24,6 +24,11 @@ The SQL creates empty `companyReferralBonuses` and `companyBonusReports` tables 
 4. Seed a bonus and report, replay the exact SQL, and prove both rows and their values survive unchanged. Run the normal prepare/apply-twice and drift checks; extra new tables relative to main's old model are expected, missing old-model schema is not. Keep test data isolated by a unique suffix and delete only the test's own rows.
 5. Run migration lint, the focused MySQL test, `pnpm check`, `pnpm build` and required exact-head CI. Use the protected PR and merge-commit auto-merge; D-370 requires no independent-review marker. Keep this row `todo` until production acceptance is recorded.
 
+## MySQL ENUM verification correction
+
+The takeover's [CI run 46492838528](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46492838528) reproduced the failed assertion at the omitted `reason` insert: MySQL accepts it and stores the first ENUM member, `figure_changed`, even though information_schema reports no explicit default. The focused suite now checks that stored value separately and proves explicit NULL is refused with `ER_BAD_NULL_ERROR`; invalid enum members, uniqueness, foreign keys, replay preservation and the exact SQL checksum stay covered. This corrects the verification contract, with no migration-byte or runtime change.
+
+
 ## Production acceptance and recovery
 
 The existing Deploy API workflow on green main is the only executor: release gate, `migrate-db`, then runtime classification/deployment. Do not connect directly to production, deploy a branch, change a workflow/secret, or apply SQL by hand.
@@ -36,4 +41,4 @@ Only after production acceptance may this row become done. The parent holder the
 
 ## Status
 
-D-099-bonus-migration: in progress — GPT-6.1 Sol · e4ff — 2026-11-30 — branch `agent/queue/d099-bonus-migration`; SQL copied byte-for-byte from #1594 (SHA-256 `7e808db44e4e1254d1b2040458539024eca692ea7fe95fed85726ce5284d4251`); real-MySQL constraint/replay suite added; migration lint, checksum test and focused TypeScript pass. Local MySQL unavailable; full MySQL CI and production application/acceptance pending.
+D-099-bonus-migration: make-green takeover — Cline GPT-6 · 5ae6 — 2026-11-30 — [PR #1801](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1801): integrated main `acb2d4dff`; correct the MySQL ENUM omission assertion and retain explicit NULL/invalid-value rejection; exact SQL checksum unchanged; composed-head MySQL CI and production acceptance pending.

@@ -96,6 +96,15 @@ test("the actual migration starts empty and supplies defaults and report lookup 
   });
 });
 
+test("an omitted report reason uses MySQL's first enum value without changing the declared default", async () => {
+  await withDatabase(async ({ db }) => {
+    await db.query("INSERT INTO companyBonusReports (companyId,reporterUserId) VALUES (1,2)");
+    const { reports } = await bonusSnapshot(db);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ companyId: 1, reporterUserId: 2, reason: "figure_changed", status: "open" });
+  });
+});
+
 test("company uniqueness, company foreign keys and closed reason/status sets reject invalid writes", async () => {
   await withDatabase(async ({ db }) => {
     await insertBonus(db);
@@ -103,7 +112,7 @@ test("company uniqueness, company foreign keys and closed reason/status sets rej
     await expect(insertBonus(db, 999)).rejects.toMatchObject({ code: "ER_NO_REFERENCED_ROW_2" });
     await expect(insertReport(db, 999)).rejects.toMatchObject({ code: "ER_NO_REFERENCED_ROW_2" });
     await expect(insertReport(db, 1, "invented")).rejects.toMatchObject({ code: "WARN_DATA_TRUNCATED" });
-    await expect(db.query("INSERT INTO companyBonusReports (companyId,reporterUserId) VALUES (1,2)")).rejects.toMatchObject({ code: "ER_NO_DEFAULT_FOR_FIELD" });
+    await expect(db.execute("INSERT INTO companyBonusReports (companyId,reporterUserId,reason) VALUES (1,2,NULL)")).rejects.toMatchObject({ code: "ER_BAD_NULL_ERROR" });
     for (const reason of ["figure_changed", "source_gone", "not_this_company", "new_source", "other"]) await insertReport(db, 1, reason);
     await expect(db.query("UPDATE companyBonusReports SET status='invented' WHERE companyId=1")).rejects.toMatchObject({ code: "WARN_DATA_TRUNCATED" });
     await expect(db.query("UPDATE companyReferralBonuses SET status='invented' WHERE companyId=1")).rejects.toMatchObject({ code: "WARN_DATA_TRUNCATED" });
