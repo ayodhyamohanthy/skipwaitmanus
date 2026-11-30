@@ -357,3 +357,28 @@ release/route watch. D-370 removes independent review, not acceptance or require
 CI; D-349 waives the conditional seven-day soak, not that watch. D-407 (1)(c)/(d)
 requires routing unfinished acceptance rather than a fabricated blocked report.
 No auth, payout, product, price, schema, live effect or completion is claimed.
+
+### Admin-money remaining acceptance carrier (November 29, 2026)
+
+Under D-200 (2), BUILD_CONTINUITY checklist item 13 and D-373 (6), the existing
+`D-048-R-admin-money` now routes to `agent/queue/d048-r-admin-money-live-acceptance`;
+only its branch/note change. Original release #1204/`df6559ce3` (November 17) and
+acceptance repair [#1365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1365)/`3d1656f13`
+(November 22) remain history, not canonical acceptance. Preserve every prior
+receipt, synthetic proof, ref and report; inherit no PASS. `admin-money` stays
+RELEASED with no switch replay. The earlier capture-unblock contract is historical
+routing; its synthetic-fixture safeguards and §3b of `D-048-retire.md` still bind.
+
+Still **unverified**: current canonical signed-in administrator captures and
+inspection of `/admin/payments`, `/admin/catalog-sync`, `/admin/token-recovery`
+and `/admin/money-check` at 1280 and 390, exact deployed web/API identities and
+readiness, and the 24-hour production Sentry release/route watch. Keep current-head
+required CI, protected landing and the existing four-route parity/assertion contract.
+D-349 waives only the conditional seven-day soak; D-370 removes review, not acceptance.
+K keeps its R dependency and may build ahead, never land before R acceptance.
+Land this docs-only correction separately before K source publication, then
+integrate authoritative main; do not use K's landing to establish its prerequisite
+or rely on draft status alone as an auto-land hold. Registration is no branch or
+source claim; a later legitimate picker claim authorizes work. Local admin/Sentry
+gaps are not global blocks (D-407 (1)(c)/(d)). No live apply, credits, refunds,
+money-check action, new auth/credential/setting, product change or completion is authorized.

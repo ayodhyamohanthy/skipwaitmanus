@@ -2,8 +2,9 @@
   "schemaVersion": 1,
   "task": "D-048-K-inplace",
   "recordedDate": "2026-11-29",
-  "status": "evidence-only; remaining acceptance unverified",
+  "status": "evidence-only pre-merge snapshot; live acceptance recorded with qualified Sentry results; task closure takes effect only on protected green merge",
   "retirementComplete": false,
+  "qualification": "The top-level retirementComplete=false, historical sections and outstandingAcceptance are preserved pre-merge recording snapshots for the existing manual verifier, not an assertion that the task remains incomplete forever. currentClosure records the conditional closure; the authoritative GitHub PR outcome determines whether its protected-merge requirement has since been met. No CI or merge result is claimed by this snapshot.",
   "source": {
     "alreadyLandedCleanup": "d26b995ef4e0654e8540a61dafad38b0cdd71f52",
     "cleanupPR": "https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1353",
@@ -253,6 +254,362 @@
     "matchesExistingArtifactRelease": true,
     "qualification": "Separate web and API release identities match the existing artifact; this does not make its November 28 navigation run a fresh November 29 journey or prove a new producer release."
   },
+  "historicalSnapshots": {
+    "sections": [
+      "/existingLiveNavigation",
+      "/primaryCanonicalReadback",
+      "/remainingWorkRouting"
+    ],
+    "qualification": "Preserved prior-session snapshots, not current release identities or new executions. The current acceptance evidence below supersedes their outstanding capture/query work without rewriting those historical facts. The original 5706 packet status, source receipts and historicalFullLocalRED remain unchanged."
+  },
+  "currentClosure": {
+    "recordedDate": "2026-11-29",
+    "recordedBy": "GPT-6.1 Sol · 02e7",
+    "evidenceCheckpoint": "c431969d48ed32c711af638caff915a38fac0c30",
+    "sourceDeletionAccepted": true,
+    "liveEvidenceRecorded": true,
+    "status": "live acceptance recorded; protected closure pending as of recording",
+    "protectedMergeRequirement": [
+      "Every required CI check is green for this PR's final exact head and applicable merge result.",
+      "Current main's required CI is green.",
+      "This acceptance PR lands through the protected merge path without bypass."
+    ],
+    "protectedMergeClaimed": false,
+    "authoritativeMergeResult": "https://github.com/ayodhyamohanthy/skipwaitmanus/pulls?q=is%3Apr+head%3Aagent%2Fqueue%2Fd048-k-inplace-acceptance-5706",
+    "closureSemantics": "The D-048-K-inplace registry done declaration closes this task only once this same acceptance PR satisfies the protected-merge requirement and merges. Before then it is conditional, not an actual completion claim. After merge, consult that PR's outcome and checks rather than treating this pre-merge snapshot as a perpetual pending state; no follow-up status-only PR is required.",
+    "evidenceRefs": [
+      "/currentAcceptanceEvidence/landedPrerequisites",
+      "/currentAcceptanceEvidence/runArtifacts",
+      "/currentAcceptanceEvidence/primaryNativeReview",
+      "/currentAcceptanceEvidence/localValidation",
+      "/currentAcceptanceEvidence/sentry"
+    ],
+    "latestCanonicalReadback": {
+      "checkedAt": "2026-11-29T02:38:52.298Z",
+      "origin": "https://skipwait.me",
+      "expectedDeployedSha": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee",
+      "responses": [
+        {
+          "path": "/api/health/ready",
+          "status": 200,
+          "health": {
+            "ok": true,
+            "state": "ready",
+            "service": "skipwait-api",
+            "commitSha": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee"
+          }
+        },
+        {
+          "path": "/explore",
+          "status": 200,
+          "gitCommit": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee"
+        }
+      ]
+    },
+    "canonicalReadbackSource": "Primary's actual canonical-final.json readback, not a new HTTP request by this documentation worker.",
+    "sentryQualification": "The fixed retrospective 24-hour window records 19 events, including two older-web /queue dynamic-import errors in an unresolved issue. Current-web release count is zero; the current API has one script-src/eval CSP report naming /plans. CSP remains enforced and daily directive/host deduplication limits page attribution. Neither a fixed root cause, harmlessness nor zero global errors is claimed; the entire window was not on the current SHA.",
+    "scopeQualification": "Source cleanup #1353 already landed; #1627 supplied QA support only. Active RequestStates/GoalLanded and CompanyResponseSignal/CompanyClaim remain. This closes only the in-place task after protected merge, without repeating deletion or claiming the whole Kit layer removed."
+  },
+  "currentAcceptanceEvidence": {
+    "recordedBy": "GPT-6.1 Sol · 02e7",
+    "evidencePreparationHead": "6aaf5cdbb9edd3311db4a4f1e0e58417a67b0331",
+    "artifactProjectionObservedAt": "2026-11-29T02:19:18.986146+00:00",
+    "provenance": "Primary inspected downloaded Actions summaries and all 18 original PNGs; this documentation worker verified the allow-listed projection against their actual SHA-256 hashes and PNG dimensions. No raw archive or real-account payload is committed.",
+    "freshLiveQADispatchedByPrimary": false,
+    "executionQualification": "Both runs occurred on November 28. The journey was dispatched by the previous session, not rerun by GPT-6.1 Sol · 02e7. Artifact inspection and the November 29 canonical/Sentry reads are new evidence, not newly executed journeys.",
+    "landedPrerequisites": {
+      "source": "Primary authenticated GitHub PR readback, not a new request by this documentation worker.",
+      "cleanup": { "pr": 1353, "mergedAt": "2026-11-20T05:04:43Z", "mergeCommit": "d26b995ef4e0654e8540a61dafad38b0cdd71f52" },
+      "producer": { "pr": 1627, "mergedAt": "2026-11-28T21:34:30Z", "mergeCommitAbbreviated": "2c86b828a", "finalHeadAbbreviated": "89f20a527" },
+      "qualification": "Landed source cleanup and QA support are prerequisites, not a protected merge or completion claim for this evidence-only acceptance change."
+    },
+    "localValidation": {
+      "source": "Bounded verification worker's actual command-results.json and logs; projected here, not rerun by this documentation worker.",
+      "sourceReceiptSHA256": "f4501387e65b38ed91300a2543ed2783dc5eb6f39a082e89d6f5584cb375a477",
+      "startedAt": "2026-11-29T02:19:47.282Z",
+      "completedAt": "2026-11-29T02:34:29.341Z",
+      "initialHead": "1abd0445b90cf8c4ac4f2c184949f0d968417a6a",
+      "finalHead": "6aaf5cdbb9edd3311db4a4f1e0e58417a67b0331",
+      "originMainAtStart": "745341266781488b82b415339ab43fedca0d664f",
+      "commands": [
+        {
+          "id": "01-focused-qa-support",
+          "command": "LANG=en_US.UTF-8 pnpm vitest run scripts/liveQaJourneys.test.ts scripts/liveQaJourneyBrowser.test.ts scripts/inplaceRetirementCapture.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=/private/tmp/opencode/d048-inplace-02e7/validation/focused-qa-support.vitest.json",
+          "startedAt": "2026-11-29T02:20:11.875Z", "completedAt": "2026-11-29T02:21:15.206Z",
+          "headBefore": "1abd0445b90cf8c4ac4f2c184949f0d968417a6a", "headAfter": "6aaf5cdbb9edd3311db4a4f1e0e58417a67b0331", "exitCode": 0,
+          "files": 3, "passed": 159, "failed": 0, "pending": 0
+        },
+        {
+          "id": "02-typecheck", "command": "LANG=en_US.UTF-8 pnpm check",
+          "startedAt": "2026-11-29T02:22:27.431Z", "completedAt": "2026-11-29T02:33:07.672Z",
+          "headBefore": "6aaf5cdbb9edd3311db4a4f1e0e58417a67b0331", "headAfter": "6aaf5cdbb9edd3311db4a4f1e0e58417a67b0331", "exitCode": 0
+        },
+        {
+          "id": "03-decision-id-check", "command": "LANG=en_US.UTF-8 node scripts/decision-id-check.mjs",
+          "startedAt": "2026-11-29T02:33:07.939Z", "completedAt": "2026-11-29T02:33:11.602Z",
+          "headBefore": "6aaf5cdbb9edd3311db4a4f1e0e58417a67b0331", "headAfter": "6aaf5cdbb9edd3311db4a4f1e0e58417a67b0331", "exitCode": 0
+        },
+        {
+          "id": "04-registry-packet",
+          "command": "LANG=en_US.UTF-8 pnpm vitest run scripts/nextTask.test.ts -t 'is valid and every packet it names exists' --maxWorkers=1 --reporter=default --reporter=json --outputFile=/private/tmp/opencode/d048-inplace-02e7/validation/registry-packet.vitest.json",
+          "startedAt": "2026-11-29T02:33:11.845Z", "completedAt": "2026-11-29T02:33:43.823Z",
+          "headBefore": "6aaf5cdbb9edd3311db4a4f1e0e58417a67b0331", "headAfter": "6aaf5cdbb9edd3311db4a4f1e0e58417a67b0331", "exitCode": 0,
+          "files": 1, "passed": 1, "failed": 0, "filteredOut": 182
+        },
+        {
+          "id": "05-live-release-verifier",
+          "command": "LANG=en_US.UTF-8 EXPECTED_SHA=d3512c419ac9dc70c75f6bcbf433975de5ba84ee bash scripts/verify-live-release.sh",
+          "startedAt": "2026-11-29T02:34:25.049Z", "completedAt": "2026-11-29T02:34:29.341Z",
+          "headBefore": "6aaf5cdbb9edd3311db4a4f1e0e58417a67b0331", "headAfter": "6aaf5cdbb9edd3311db4a4f1e0e58417a67b0331", "exitCode": 0,
+          "expectedDeployedApiSha": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee",
+          "output": "live sha=d3512c419ac9 state=ready expected=d3512c419ac9\nCONVERGED"
+        }
+      ],
+      "concurrentHeadChange": {
+        "observedAt": "2026-11-29T02:22:27.421Z",
+        "from": "1abd0445b90cf8c4ac4f2c184949f0d968417a6a", "to": "6aaf5cdbb9edd3311db4a4f1e0e58417a67b0331",
+        "paths": ["docs/plans/DECISION-REVIEW.md"], "qaSourceUnchanged": true, "interruptedHarnessExitCode": 1,
+        "qualification": "First harness stopped at its HEAD guard before typecheck; executed commands passed. Verifier inspected the document-only change and continued without changing repository files or repeating the focused suites."
+      },
+      "qualification": "Focused local checks only, with original timestamps and HEAD boundaries retained. No full-suite, final-head CI, protected merge or fresh journey is claimed; historical full-local RED and artifacts remain unchanged."
+    },
+    "canonicalReadback": {
+      "readAt": "2026-11-29T02:09:50.971Z",
+      "source": "Primary canonical public HTTP readback, not requests made by this documentation worker.",
+      "api": {
+        "url": "https://skipwait.me/api/health/ready",
+        "httpStatus": 200,
+        "payload": {
+          "ok": true,
+          "state": "ready",
+          "service": "skipwait-api",
+          "commitSha": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee"
+        }
+      },
+      "web": {
+        "url": "https://skipwait.me/explore",
+        "httpStatus": 200,
+        "gitCommitMeta": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee"
+      },
+      "matchesBothArtifactReleases": true
+    },
+    "runArtifacts": [
+      {
+        "mode": "journeys",
+        "runId": 46196377458,
+        "artifactId": 15283254901,
+        "runURL": "https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46196377458",
+        "artifactURL": "https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46196377458/artifacts/15283254901",
+        "startedAt": "2026-11-28T22:23:01Z",
+        "completedAt": "2026-11-28T22:25:08Z",
+        "workflowHeadAbbreviated": "6aad1cd7b",
+        "workflowCheckout": "main",
+        "origin": "https://skipwait.me",
+        "summarySHA256": "f3abd2b9efe34ce6b638acac8f39a1ff030d2aed0560bc6274d4c49376888790",
+        "release": {
+          "api": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee",
+          "web": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee"
+        },
+        "captures": [
+          { "role": "seeker", "route": "/explore/wipro", "width": 1280, "status": 200, "artifactMember": "seeker/explore-wipro-1280.png", "pngWidth": 1280, "pngHeight": 1420, "pngSHA256": "1e432f0d8ae5170d8991bb117bcc490d9aea8b21aa8dacef67d6306a2aa62dd5" },
+          { "role": "seeker", "route": "/explore/wipro", "width": 390, "status": 200, "artifactMember": "seeker/explore-wipro-390.png", "pngWidth": 390, "pngHeight": 1684, "pngSHA256": "ade67ce715becc44a28e38f987db8fcfe5dfab9a062e4200070f88555693616a" },
+          { "role": "referrer", "route": "/queue", "width": 1280, "status": 200, "artifactMember": "referrer/queue-1280.png", "pngWidth": 1280, "pngHeight": 900, "pngSHA256": "7bd07072f5c0d4aa2fe208f2e8db2d220bbcd33b88d21bdc22743e0ac5f41d03" },
+          { "role": "referrer", "route": "/queue", "width": 390, "status": 200, "artifactMember": "referrer/queue-390.png", "pngWidth": 390, "pngHeight": 844, "pngSHA256": "3ae9c8d5ca897b66d9329f920ce14e03d15d801e81c5d90baa1bec8b20eea57a" },
+          { "role": "referrer", "route": "/conversation/28", "width": 1280, "status": 200, "artifactMember": "referrer/conversation-28-1280.png", "pngWidth": 1280, "pngHeight": 906, "pngSHA256": "71009de86da07ac0e6dc5f935fcb08e7aeb6b475468c20005acca118cd8f720c" },
+          { "role": "referrer", "route": "/conversation/28", "width": 390, "status": 200, "artifactMember": "referrer/conversation-28-390.png", "pngWidth": 390, "pngHeight": 1074, "pngSHA256": "e86e4a70808ef3cc82b0828df0b1ba1644f8412fe042f7278de568f921f24726" },
+          { "role": "seeker", "route": "/conversation/28", "width": 1280, "status": 200, "artifactMember": "seeker/conversation-28-1280.png", "pngWidth": 1280, "pngHeight": 900, "pngSHA256": "6930c57ee12b25c50e2f6087540bc4166fbdbb1f06b6e26966b56a358725e00e" },
+          { "role": "seeker", "route": "/conversation/28", "width": 390, "status": 200, "artifactMember": "seeker/conversation-28-390.png", "pngWidth": 390, "pngHeight": 936, "pngSHA256": "4c26aea37a2b8e2a459db648b6d58b10ecc11e43ff9b12bb6a7d894ee47fe7b7" },
+          { "role": "seeker", "route": "/landed", "width": 1280, "status": 200, "artifactMember": "seeker/landed-1280.png", "pngWidth": 1280, "pngHeight": 900, "pngSHA256": "2360a9af3fa74434fd4c99625b59a65a30ace9cb48af1a4b6ec829c9c3533b99" },
+          { "role": "seeker", "route": "/landed", "width": 390, "status": 200, "artifactMember": "seeker/landed-390.png", "pngWidth": 390, "pngHeight": 844, "pngSHA256": "2ae6353e7056ab0cf3207335577524a8f9a7879d63ac7c2189726e27cae19ce7" }
+        ],
+        "stepsPassed": 45,
+        "stepsTotal": 45,
+        "remainingRequests": [],
+        "uncertainCreates": 0,
+        "ledger": {
+          "28": [
+            { "id": 104, "kind": "credit_spend", "credits": -1, "bucket": "cycle", "reference": { "type": "referral_request", "id": "28#1" } },
+            { "id": 105, "kind": "withdrawal_refund", "credits": 1, "bucket": "cycle", "reference": { "type": "referral_request", "id": "28#refund#1" } }
+          ],
+          "29": [
+            { "id": 106, "kind": "credit_spend", "credits": -1, "bucket": "cycle", "reference": { "type": "referral_request", "id": "29#1" } },
+            { "id": 107, "kind": "withdrawal_refund", "credits": 1, "bucket": "cycle", "reference": { "type": "referral_request", "id": "29#refund#1" } }
+          ],
+          "30": [
+            { "id": 108, "kind": "credit_spend", "credits": -1, "bucket": "cycle", "reference": { "type": "referral_request", "id": "30#1" } }
+          ]
+        },
+        "cleanupQualification": "Zero known remaining requests and zero uncertain creates in the original run. Sandbox cycle debits 28 and 29 each have one keyed withdrawal refund; declined request 30 has no refund. This is the recorded run outcome, not a new cleanup execution."
+      },
+      {
+        "mode": "navigation",
+        "runId": 46203000582,
+        "artifactId": 15286212268,
+        "runURL": "https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46203000582",
+        "artifactURL": "https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46203000582/artifacts/15286212268",
+        "startedAt": "2026-11-28T23:43:57Z",
+        "completedAt": "2026-11-28T23:46:26Z",
+        "workflowHeadAbbreviated": "745341266",
+        "workflowCheckout": "main",
+        "origin": "https://skipwait.me",
+        "summarySHA256": "fa6b9aaf8635e2b7d0b038bd9c70870726bb15a8a7ca6ae0745997843ada5a08",
+        "release": {
+          "api": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee",
+          "web": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee"
+        },
+        "captures": [
+          { "role": "seeker", "route": "/requests", "width": 1280, "status": 200, "artifactMember": "seeker/requests-1280.png", "pngWidth": 1280, "pngHeight": 1784, "pngSHA256": "f82bb5ae7d9f3a68d0d62064542ff3e6cd83228ce2c18d0f16b7b9ba6867e1bb" },
+          { "role": "seeker", "route": "/ask", "width": 1280, "status": 200, "artifactMember": "seeker/ask-1280.png", "pngWidth": 1280, "pngHeight": 1208, "pngSHA256": "5ce422939130aa4f319d139ed032df772b079e511e6dbac76f4aa9b9decd271f" },
+          { "role": "seeker", "route": "/explore", "width": 1280, "status": 200, "artifactMember": "seeker/explore-1280.png", "pngWidth": 1280, "pngHeight": 2960, "pngSHA256": "8e61bd03b8e0765e71a7a45523833c0aa42fc190ec7bb4da71e07a4e13f3fff0" },
+          { "role": "seeker", "route": "/requests", "width": 390, "status": 200, "artifactMember": "seeker/requests-390.png", "pngWidth": 390, "pngHeight": 1772, "pngSHA256": "dc137e3dfb3518bb931b073d66e3d612fb47ccff14bc5d4dfb1537237c349c3a" },
+          { "role": "seeker", "route": "/ask", "width": 390, "status": 200, "artifactMember": "seeker/ask-390.png", "pngWidth": 390, "pngHeight": 1548, "pngSHA256": "015fc610ee4e864687e285d22e0fe8820f8f0411e12870568d2ffc9a07052e0d" },
+          { "role": "seeker", "route": "/explore", "width": 390, "status": 200, "artifactMember": "seeker/explore-390.png", "pngWidth": 390, "pngHeight": 3588, "pngSHA256": "33b599856c5ba2212be3d04f04031cde5f7f1dcbb7df12bc6b7eafbbb76101b1" },
+          { "role": "referrer", "route": "/queue", "width": 1280, "status": 200, "artifactMember": "referrer/queue-1280.png", "pngWidth": 1280, "pngHeight": 900, "pngSHA256": "f7b1e6607039eaeb0eecbbf3765d03e5bccd901871569d97d5346a97674f51b8" },
+          { "role": "referrer", "route": "/queue", "width": 390, "status": 200, "artifactMember": "referrer/queue-390.png", "pngWidth": 390, "pngHeight": 844, "pngSHA256": "4af96c6bf2fcbd1ad34c7d63ac56b08106f3e96dd5e23ffd96341b2fb206113d" }
+        ],
+        "selectedRoutes": 8,
+        "checks": "HTTP200, same finalPath, no sideways scroll, navigation/page/console/network/client error, fail or finding; both demo sign-ins200"
+      }
+    ],
+    "primaryNativeReview": {
+      "reviewer": "GPT-6.1 Sol · 02e7",
+      "capturesOpened": 18,
+      "widths": [1280, 390],
+      "finding": "All 10 journey and 8 navigation original PNGs opened natively; goal layouts and primary actions readable, no observed horizontal clipping. Fixed bottom navigation is the normal screenshot overlay.",
+      "qualification": "Visual inspection is attributed to the primary, not this documentation worker. It does not turn the archived runs into a new execution or certify uncaptured states."
+    },
+    "sentry": {
+      "schemaVersion": 1,
+      "recordedBy": "GPT-6.1 Sol · 02e7",
+      "tool": "Authenticated preinstalled sentry 0.45.0, invoked by absolute path by the primary; no credentials copied.",
+      "window": {
+        "start": "2026-11-28T02:13:47Z",
+        "end": "2026-11-29T02:13:47Z",
+        "hours": 24
+      },
+      "dataset": "errors",
+      "environment": "production",
+      "resolutionStatusFilter": false,
+      "unresolvedOnlyFilter": false,
+      "groupAgeFilter": false,
+      "results": [
+        { "project": "skipwait-webapp", "filter": "all", "query": "", "exitCode": 0, "readAt": "2026-11-29T02:13:55.351181Z", "count": 15, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "current-release", "query": "release:d3512c419ac9dc70c75f6bcbf433975de5ba84ee", "exitCode": 0, "readAt": "2026-11-29T02:13:54.404277Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "transaction:/queue", "query": "transaction:\"/queue\"", "exitCode": 0, "readAt": "2026-11-29T02:14:02.346625Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "url:/queue", "query": "url:\"https://skipwait.me/queue\"", "exitCode": 0, "readAt": "2026-11-29T02:14:02.146384Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "transaction:/ask", "query": "transaction:\"/ask\"", "exitCode": 0, "readAt": "2026-11-29T02:14:09.646427Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "url:/ask", "query": "url:\"https://skipwait.me/ask\"", "exitCode": 0, "readAt": "2026-11-29T02:14:08.255921Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "transaction:/explore", "query": "transaction:\"/explore\"", "exitCode": 0, "readAt": "2026-11-29T02:14:15.526839Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "url:/explore", "query": "url:\"https://skipwait.me/explore\"", "exitCode": 0, "readAt": "2026-11-29T02:14:15.849340Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "transaction:/explore/*", "query": "transaction:\"/explore/*\"", "exitCode": 0, "readAt": "2026-11-29T02:14:22.965609Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "url:/explore/*", "query": "url:\"https://skipwait.me/explore/*\"", "exitCode": 0, "readAt": "2026-11-29T02:14:23.446573Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "transaction:/requests", "query": "transaction:\"/requests\"", "exitCode": 0, "readAt": "2026-11-29T02:14:31.308493Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "url:/requests", "query": "url:\"https://skipwait.me/requests\"", "exitCode": 0, "readAt": "2026-11-29T02:14:30.550444Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "transaction:/conversation/*", "query": "transaction:\"/conversation/*\"", "exitCode": 0, "readAt": "2026-11-29T02:14:38.497444Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "url:/conversation/*", "query": "url:\"https://skipwait.me/conversation/*\"", "exitCode": 0, "readAt": "2026-11-29T02:14:38.147889Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "transaction:/landed", "query": "transaction:\"/landed\"", "exitCode": 0, "readAt": "2026-11-29T02:14:45.047362Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-webapp", "filter": "url:/landed", "query": "url:\"https://skipwait.me/landed\"", "exitCode": 0, "readAt": "2026-11-29T02:14:45.960910Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "all", "query": "", "exitCode": 0, "readAt": "2026-11-29T02:14:52.347750Z", "count": 4, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "current-release", "query": "release:d3512c419ac9dc70c75f6bcbf433975de5ba84ee", "exitCode": 0, "readAt": "2026-11-29T02:14:51.962465Z", "count": 1, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "transaction:/queue", "query": "transaction:\"/queue\"", "exitCode": 0, "readAt": "2026-11-29T02:15:00.950665Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "url:/queue", "query": "url:\"https://skipwait.me/queue\"", "exitCode": 0, "readAt": "2026-11-29T02:15:00.058454Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "transaction:/ask", "query": "transaction:\"/ask\"", "exitCode": 0, "readAt": "2026-11-29T02:15:08.748276Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "url:/ask", "query": "url:\"https://skipwait.me/ask\"", "exitCode": 0, "readAt": "2026-11-29T02:15:09.952404Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "transaction:/explore", "query": "transaction:\"/explore\"", "exitCode": 0, "readAt": "2026-11-29T02:15:15.558368Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "url:/explore", "query": "url:\"https://skipwait.me/explore\"", "exitCode": 0, "readAt": "2026-11-29T02:15:17.999563Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "transaction:/explore/*", "query": "transaction:\"/explore/*\"", "exitCode": 0, "readAt": "2026-11-29T02:15:21.306159Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "url:/explore/*", "query": "url:\"https://skipwait.me/explore/*\"", "exitCode": 0, "readAt": "2026-11-29T02:15:25.257105Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "transaction:/requests", "query": "transaction:\"/requests\"", "exitCode": 0, "readAt": "2026-11-29T02:15:27.863253Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "url:/requests", "query": "url:\"https://skipwait.me/requests\"", "exitCode": 0, "readAt": "2026-11-29T02:15:32.261426Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "transaction:/conversation/*", "query": "transaction:\"/conversation/*\"", "exitCode": 0, "readAt": "2026-11-29T02:15:34.558728Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "url:/conversation/*", "query": "url:\"https://skipwait.me/conversation/*\"", "exitCode": 0, "readAt": "2026-11-29T02:15:39.504613Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "transaction:/landed", "query": "transaction:\"/landed\"", "exitCode": 0, "readAt": "2026-11-29T02:15:40.701830Z", "count": 0, "hasMore": false, "hasPrev": false },
+        { "project": "skipwait-backend", "filter": "url:/landed", "query": "url:\"https://skipwait.me/landed\"", "exitCode": 0, "readAt": "2026-11-29T02:15:46.448500Z", "count": 0, "hasMore": false, "hasPrev": false }
+      ],
+      "relativeURLQueries": {
+        "schemaVersion": 1,
+        "sourceReceiptSHA256": "48ce5b1df06991ab50f07b2b9c74408a5e8fe14c34451830efebbcd1f9c724cd",
+        "window": { "start": "2026-11-28T02:13:47Z", "end": "2026-11-29T02:13:47Z" },
+        "dataset": "errors", "environment": "production",
+        "qualification": "Relative URL filters cover the actual scrubbed web url field; earlier absolute-only URL filters cannot establish route absence. No resolution-state filter.",
+        "results": [
+          { "project": "skipwait-webapp", "route": "/queue", "query": "url:\"/queue\"", "exitCode": 0, "readAt": "2026-11-29T02:33:04.372562+00:00", "rows": [{ "release": "89fc7d1b79f75cfe25ed6d7420cb0de87d157590", "issue": "SKIPWAIT-WEBAPP-2", "count": 2 }], "count": 2, "hasMore": false, "hasPrev": false },
+          { "project": "skipwait-webapp", "route": "/ask", "query": "url:\"/ask\"", "exitCode": 0, "readAt": "2026-11-29T02:33:04.439969+00:00", "rows": [], "count": 0, "hasMore": false, "hasPrev": false },
+          { "project": "skipwait-webapp", "route": "/explore", "query": "url:\"/explore\"", "exitCode": 0, "readAt": "2026-11-29T02:33:20.123347+00:00", "rows": [], "count": 0, "hasMore": false, "hasPrev": false },
+          { "project": "skipwait-webapp", "route": "/explore/*", "query": "url:\"/explore/*\"", "exitCode": 0, "readAt": "2026-11-29T02:33:19.873097+00:00", "rows": [], "count": 0, "hasMore": false, "hasPrev": false },
+          { "project": "skipwait-webapp", "route": "/requests", "query": "url:\"/requests\"", "exitCode": 0, "readAt": "2026-11-29T02:33:33.023436+00:00", "rows": [], "count": 0, "hasMore": false, "hasPrev": false },
+          { "project": "skipwait-webapp", "route": "/conversation/*", "query": "url:\"/conversation/*\"", "exitCode": 0, "readAt": "2026-11-29T02:33:33.483683+00:00", "rows": [], "count": 0, "hasMore": false, "hasPrev": false },
+          { "project": "skipwait-webapp", "route": "/landed", "query": "url:\"/landed\"", "exitCode": 0, "readAt": "2026-11-29T02:33:48.174470+00:00", "rows": [], "count": 0, "hasMore": false, "hasPrev": false },
+          { "project": "skipwait-backend", "route": "/queue", "query": "url:\"/queue\"", "exitCode": 0, "readAt": "2026-11-29T02:33:47.742625+00:00", "rows": [], "count": 0, "hasMore": false, "hasPrev": false },
+          { "project": "skipwait-backend", "route": "/ask", "query": "url:\"/ask\"", "exitCode": 0, "readAt": "2026-11-29T02:34:01.924978+00:00", "rows": [], "count": 0, "hasMore": false, "hasPrev": false },
+          { "project": "skipwait-backend", "route": "/explore", "query": "url:\"/explore\"", "exitCode": 0, "readAt": "2026-11-29T02:34:04.074655+00:00", "rows": [], "count": 0, "hasMore": false, "hasPrev": false },
+          { "project": "skipwait-backend", "route": "/explore/*", "query": "url:\"/explore/*\"", "exitCode": 0, "readAt": "2026-11-29T02:34:15.095051+00:00", "rows": [], "count": 0, "hasMore": false, "hasPrev": false },
+          { "project": "skipwait-backend", "route": "/requests", "query": "url:\"/requests\"", "exitCode": 0, "readAt": "2026-11-29T02:34:19.474674+00:00", "rows": [], "count": 0, "hasMore": false, "hasPrev": false },
+          { "project": "skipwait-backend", "route": "/conversation/*", "query": "url:\"/conversation/*\"", "exitCode": 0, "readAt": "2026-11-29T02:34:28.275255+00:00", "rows": [], "count": 0, "hasMore": false, "hasPrev": false },
+          { "project": "skipwait-backend", "route": "/landed", "query": "url:\"/landed\"", "exitCode": 0, "readAt": "2026-11-29T02:34:34.386211+00:00", "rows": [], "count": 0, "hasMore": false, "hasPrev": false }
+        ]
+      },
+      "summary": {
+        "queryRows": 32,
+        "allRecentEventCount": 19,
+        "webapp": { "all": 15, "currentRelease": 0 },
+        "backend": { "all": 4, "currentRelease": 1 },
+        "originalRouteFilterRows": 28,
+        "originalRouteFilterMatches": 0,
+        "paginationRemaining": false,
+        "knownOlderWebQueueEvents": 2,
+        "relativeURLQueryRows": 14,
+        "relativeURLMatches": { "webapp": 2, "backend": 0 },
+        "relativeURLClassification": "Two recorded /queue web errors on older release 89fc7d1b79f75cfe25ed6d7420cb0de87d157590; six other web and all seven backend relative-URL filters returned zero. Current-release web aggregate is zero; root-cause resolution is not established."
+      },
+      "primaryMessageInspection": {
+        "source": "Primary authenticated named-column reads in addition to the aggregate receipt; the documentation worker did not issue these queries.",
+        "webappGroups": [
+          { "issue": "WEBAPP-2", "count": 14, "class": "dynamic-import failure; recorded paths include /profile and /queue", "release": "89fc7d1b79f75cfe25ed6d7420cb0de87d157590" },
+          { "issue": "WEBAPP-M", "count": 1, "class": "fetch failure", "release": "356a954b65152802f08f3aded47a7037f498355a" }
+        ],
+        "webRelativeURLCorrection": {
+          "source": "Primary's real CLI grouping by URL, confirmed by the 14-query relative-URL receipt and specific-event reads.",
+          "route": "/queue",
+          "count": 2,
+          "issue": "WEBAPP-2",
+          "release": "89fc7d1b79f75cfe25ed6d7420cb0de87d157590",
+          "events": [
+            { "eventId": "e5c6a9986d754be19a8229b91ca832e0", "timestamp": "2026-11-28T05:08:27Z" },
+            { "eventId": "f2e0da5feb234d9a9a7d662b9cb68a9d", "timestamp": "2026-11-28T05:08:13Z" }
+          ],
+          "message": "Failed to fetch dynamically imported module: https://skipwait.me/assets/MyCompanyInbox-DUDeztt6.js TypeError /queue",
+          "group": { "issue": "SKIPWAIT-WEBAPP-2", "status": "unresolved", "firstSeen": "2026-05-27T18:30:35.634Z", "lastSeen": "2026-11-28T05:08:35.545Z", "permalink": "https://skipwait.sentry.io/issues/123149403/" },
+          "qualification": "Actual affected-route errors on an older web release, not current-release events. The current-web aggregate is zero and successful current-release captures follow these events, but neither observation proves the root cause fixed or all errors gone."
+        },
+        "backendMessages": [
+          { "count": 1, "directive": "script-src", "blockedHost": "eval", "documentPath": "/plans", "release": "b4ea38c7a9a11ec492c7fda5b50d128f78773364" },
+          { "count": 1, "directive": "script-src", "blockedHost": "eval", "documentPath": "/", "release": "b4ea38c7a9a11ec492c7fda5b50d128f78773364" },
+          { "count": 1, "directive": "script-src", "blockedHost": "eval", "documentPath": "/plans", "release": "b5bc9666f841b9ee1ec3ae95b755ac2802c945a5" },
+          { "count": 1, "directive": "script-src", "blockedHost": "eval", "documentPath": "/plans", "release": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee" }
+        ],
+        "currentBackendEvent": {
+          "eventId": "b4c8c98f58c74595b626f92bbd831e07",
+          "timestamp": "2026-11-28T20:23:15Z",
+          "issue": "SKIPWAIT-BACKEND-1M",
+          "tags": {
+            "csp_directive": "script-src",
+            "csp_blocked_host": "eval",
+            "csp_day": "2026-11-28"
+          },
+          "documentPathInSanitizedMessage": "/plans"
+        },
+        "reporterSource": "server/cspReport.ts:168-215; primary verified reporter source unchanged against the deployed release.",
+        "attributionLimits": [
+          "Web event URL fields are relative. The original absolute-URL filters missed two recorded /queue events on the older web release. The secondary relative-URL queries record these two errors; they must not be reported as zero affected-route events.",
+          "The normalized document route appears only in the sanitized CSP message. The collector transaction and URL fields are not page attribution; zero route-filtered events cannot alone establish zero page CSP violations.",
+          "The CSP is enforced despite the reporter's historical report-only wording. Deduplication by directive plus blocked host per UTC day suppresses repeated reports, so zero route matches is not proof of zero underlying violations.",
+          "The recorded backend messages retain the known script-src/eval class and name /plans or /, not an affected route. Neither harmlessness nor Sentry-probe causation is proven."
+        ]
+      },
+      "qualification": "A retrospective fixed 24-hour errors-dataset query across older deployments as well as d3512c419. The current release was present by approximately November 28 20:23 UTC, not for this entire window. These evidence-only changes do not establish a new 24-hour current-SHA soak or restart a runtime clock. Counts are 15 web and 4 backend, not zero total errors. The original 28 transaction/absolute-URL filters returned zero but missed relative web URLs; the 14 secondary relative-URL queries record two older-release /queue errors. Current-web aggregate zero and subsequent successful captures do not prove root-cause resolution. Backend CSP attribution/deduplication limitations remain; no harmlessness or Sentry-probe causation is established."
+    }
+  },
   "outstandingAcceptance": {
     "finalIntegratedRequiredCI": "pending/unverified; no green CI or protected landing claimed",
     "currentSignedInCaptures": [
@@ -263,7 +620,9 @@
           1280,
           390
         ],
-        "status": "unverified"
+        "status": "captured and natively inspected by primary on the canonical release",
+        "proofRef": "/currentAcceptanceEvidence/runArtifacts/0",
+        "capturedRoute": "/explore/wipro"
       },
       {
         "surface": "actual seeker-specific conversation",
@@ -272,7 +631,10 @@
           1280,
           390
         ],
-        "status": "unverified"
+        "status": "captured and natively inspected by primary on the canonical release",
+        "proofRef": "/currentAcceptanceEvidence/runArtifacts/0",
+        "capturedRoute": "/conversation/28",
+        "capturedRole": "seeker"
       },
       {
         "surface": "landed",
@@ -281,23 +643,25 @@
           1280,
           390
         ],
-        "status": "unverified"
+        "status": "captured and natively inspected by primary on the canonical release",
+        "proofRef": "/currentAcceptanceEvidence/runArtifacts/0"
       }
     ],
     "sentry": {
-      "status": "unverified",
+      "status": "32 original and 14 relative-URL query results recorded; two older-web /queue errors in an unresolved issue, current-web aggregate zero; root-cause resolution not established",
+      "proofRef": "/currentAcceptanceEvidence/sentry",
       "requiredWindowHours": 24,
       "requiredQueries": [
         "all recent events, not only unresolved issues",
         "route-scoped recent-event queries for the affected surfaces"
       ],
-      "eventCount": null,
+      "eventCount": 19,
       "primaryLocalCapabilityReport": {
         "sentryCLICommandExitCode": 127,
         "environmentNamesContainingSENTRY": "none reported; no values read/copied",
         "clientMCPResources": "empty reported"
       },
-      "qualification": "Local capability limitation, not a global task block or an invented zero-event result."
+      "qualification": "The preserved primaryLocalCapabilityReport is historical, not a current access failure. Authenticated primary queries record 15 web and 4 backend events, including two older-release /queue errors confirmed by relative-URL filters. Neither zero affected-route events, zero total errors nor a fixed root cause is claimed. CSP attribution/deduplication limitations remain, and final acceptance gating belongs to the primary."
     },
     "freshFullLocalSuite": "not supplied; historical RED is preserved separately"
   },
