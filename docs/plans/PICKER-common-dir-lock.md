@@ -13,7 +13,7 @@ CEO review `GPT-6.1 Sol · 02ca` was returned by the unchanged official picker o
 `docs/BUILD_CONTINUITY.md`, `docs/PRD.md`, `COLLABORATION.md`, the current queue and decisions through D-414.
 The prior single-flight work remains done: PR #1557 added the lock and PR #1625
 (`ae57f6cc86bedb62e9474b334235175aa0061eea`) fixed live-PID handling. Neither claimed a linked-worktree test.
-This row is a bounded corrective extension under D-200, appended at the FIFO tail; it takes no active claim.
+D-415 (4)(b), the owner's Nov 28 exception to FIFO, moved this row and PICKER-claim-cost to the top of the queue. The four picker rows sit ahead of all open work, after the four pinned owner-registered rows, in this order: (c) PICKER-dep-about-to-land, (a) PICKER-durable-session, then (b)'s two rows, PICKER-common-dir-lock and PICKER-claim-cost. At registration, it took no active claim.
 
 ## Evidence
 
@@ -67,6 +67,8 @@ and [bounded scope](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#is
 
 - `scripts/next-task.mjs`: run-lock path resolution, bounded legacy-lock discovery and entry-point cleanup only.
 - `scripts/nextTaskSingleFlight.test.ts`: extend the existing real-CLI Git fixtures.
+- `scripts/nextTaskSingleFlight.testkit.ts`: reusable real-CLI Git fixtures and controlled GitHub-read barrier.
+- `scripts/nextTaskCommonDirLock.test.ts`: companion common-directory regression suite, keeping each test file below 300 lines.
 - `docs/plans/PICKER-common-dir-lock.md`, `docs/plans/PICKER-single-flight.md` and `docs/BUILD_CONTINUITY.md`.
 
 No changes to claim markers, FIFO order, task leases, branch cleanup, local-state scanning, auto-land,
@@ -75,8 +77,10 @@ Do not solve all picker performance issues in this row. Existing source owners i
 
 ## Regression and verification
 
-Write the missing regression before the repair. Reuse the existing fixture's controlled GitHub-read barrier,
-not wall-clock speed assertions, external requests or host process counts:
+Write the missing regression before the repair. Share the existing fixture's controlled GitHub-read barrier
+through `scripts/nextTaskSingleFlight.testkit.ts`, with common-directory cases in
+`scripts/nextTaskCommonDirLock.test.ts` so each test file stays below 300 lines.
+Use no wall-clock speed assertions, external requests or host process counts:
 
 - Start a CLI run in the root checkout and hold it inside its mocked reads; a run in its linked worktree
   must exit 4 with the ordinary live-owner message before a second scan or any marker. Test the reverse
@@ -88,8 +92,9 @@ not wall-clock speed assertions, external requests or host process counts:
 - Normal exit and a thrown failure release this run's common lock; refusal never removes another owner's lock.
 - Existing live/dead PID, missing timestamp, unreadable-file age and light-marker exemptions remain covered.
 
-Run the focused single-flight suite and `scripts/nextTask.test.ts` once on the completed change, plus
-`pnpm check`. Required exact-head CI is the landing gate (D-370); no independent-review/model gate.
+Run `scripts/nextTaskSingleFlight.test.ts`, `scripts/nextTaskCommonDirLock.test.ts` and
+`scripts/nextTask.test.ts` once on the completed change, plus `pnpm check`.
+Required exact-head CI is the landing gate (D-370); no independent-review/model gate.
 No production deployment or live product mutation is needed for this local CLI correction.
 
 ## Risk and acceptance
@@ -106,5 +111,4 @@ Registration and the helper-level reproduction are not implementation acceptance
 
 ## Status
 
-PICKER-common-dir-lock: queued — GPT-6.1 Sol · 02ca — 2026-11-28 — [CEO scope](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#issuecomment-7229223404); helper-level defect reproduced, runtime repair and real-CLI regression unimplemented.
-
+PICKER-common-dir-lock: done — 55fc9730c — Claude Code · cb1d — 2026-11-30 — PR #1764 merged on green required CI: run lock per canonical Git common directory, live legacy worktree locks refuse, malformed/unreadable legacy locks always refuse (step 4); lock suites 19/19, picker 183/183.
