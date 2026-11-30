@@ -56,12 +56,12 @@ export function GoalWorkspaceNav({ view }: { view?: View }) {
 
 function GoalOverview({ onPreviewAsks }: { onPreviewAsks: () => void }) {
   return (
-    <section className="mt-6 grid gap-4">
+    <section className="mt-6 grid grid-cols-1 gap-4">
       <div className="max-w-[640px]">
         <GoalNextStep>
           <p className="mt-2 text-g-body font-semibold text-g-ink">Help when the fit feels right.</p>
           <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">You decide your pace, your criteria, and every introduction. Passing is private and always okay.</p>
-          <div className="mt-4"><GoalButton variant="primary" onClick={onPreviewAsks}>Preview incoming referral requests<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton></div>
+          <div className="mt-4"><GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" onClick={onPreviewAsks}>Preview incoming referral requests<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton></div>
         </GoalNextStep>
       </div>
       <ul className="grid max-w-[640px] gap-2">
