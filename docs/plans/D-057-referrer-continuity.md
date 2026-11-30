@@ -98,4 +98,4 @@ A changed authoritative decision or provider capability pauses only its affected
 
 ## Status
 
-D-057-referrer-continuity: planning implemented — GPT-6.1 Sol · 1d65 — 2026-12-01 — [branch](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/architect/d057-referrer-continuity); real 506-row validator, preserved-row/order and packet-link checks pass; local Vitest unavailable (missing module), required CI and runtime acceptance unverified.
+D-057-referrer-continuity: planning-only landing handoff — GPT-6.1 Sol · a977 — 2026-12-01 — [PR #1812](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1812); real 506-row validator, preservation/order and packet links pass; scripts rerun: 105 files passed/1 failed, 2,435 tests passed/1 failed/1 skipped; isolated classifier: 53 passed/1 failed (400-commit fixture, unchanged 20 s timeout; local infrastructure limitation, not a global task block); exact-head required CI pending; runtime acceptance unverified.

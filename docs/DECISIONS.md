@@ -1558,4 +1558,3 @@ runtime, SQL, migration, provider call, mail, payment, price, legal wording, log
 method or activation is changed here. D-421 mobile switches/acceptance and D-422
 Group parking remain. Feature and production acceptance stay unverified;
 protected green required CI remains mandatory.
-
