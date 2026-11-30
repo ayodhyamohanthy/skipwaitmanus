@@ -1528,3 +1528,27 @@ Any undecided money/document treatment of existing old-employer claimed or accep
 stays an owner question, not invented policy. D-245 step-up and D-398/D-400/D-406/D-408/D-414/D-415 stand.
 Registration creates no claim, implementation, migration, release or activation; future additions start off.
 D-421 keeps `MOBILE_LANDING_V2`, `MOBILE_SIGNIN_V2` and `BOTH_ROLES_PROMPT` off with their acceptance intact.
+
+### November 30 employer acceptance hold release (D-200, D-416, D-422)
+
+**Execution receipt, not a new owner decision or completed release.** Official CEO REVIEW,
+`GPT-6.1 Sol · 756f`, checked main `43e23099a` through D-424 and downloaded
+[Live QA 46478522328](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46478522328).
+Its summary records employer sign-in 200 and all three employer routes at 1280/390
+with no findings; the four talent/billing account-menu captures were inspected.
+Web `00eb6acb5` and ready API `e22ee274` match the artifact. The shared-menu repair
+[PR #1805](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1805) is merged;
+automated issues #1798, #1799 and #1800 closed on that passing run.
+
+D-416 parks only until the employer secret and runner can establish signed-in
+acceptance. D-422 records the secret, and the passing run proves the pipeline
+prerequisite. Restore `D-048-R-employer-talent` and `D-048-R-employer-billing` from
+`owner` to `todo`, checked through D-424. Preserve both branches, current holders,
+FIFO position, owns, tiers, dependencies and all prior evidence, including billing
+[draft #1804](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1804).
+
+The complete 24-hour production Sentry release/route watch remains **unverified**
+and is unfinished acceptance under D-407 (1)(d), not a renewed credential hold.
+Neither row is done, neither release switch is replayed, and both retirement rows
+keep their release dependencies. No claim transfer, source work, paid action,
+credential/settings change, legal/product rule or acceptance/required-CI waiver.
