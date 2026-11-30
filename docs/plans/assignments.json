@@ -140,6 +140,25 @@
       "epic": "D-212"
     },
     {
+      "id": "PICKER-scope-unblock-holder",
+      "title": "Scope check counts an Unblock marker as the task holder, so an unblock ruling that edits the register is not failed for files outside owns (D-370)",
+      "row": "D-212",
+      "packet": "docs/plans/PICKER-scope-unblock-holder.md",
+      "tier": 2,
+      "lane": "picker-scope-unblock-holder",
+      "branch": "agent/queue/picker-scope-unblock-holder",
+      "status": "todo",
+      "syncedTo": "D-416",
+      "dependsOn": [],
+      "epic": "D-212",
+      "owns": [
+        "scripts/scope-check.mjs",
+        "scripts/scopeCheck.test.ts",
+        "docs/plans/PICKER-scope-unblock-holder.md"
+      ],
+      "note": "Hourly supervision (D-415 (1)), Nov 30: PR #1761 (PICKER-bug-issues ruling) failed scope-check because only Claim, Takeover and Fix claim markers counted as the holder."
+    },
+    {
       "id": "P0-goal-shell-sign-out",
       "title": "P0: the goal shell's account avatar opens the account menu, so signed-in people can sign out on /explore, /requests, /ask, /inbox and the conversation views (D-019, D-412 (6))",
       "row": "D-212",
