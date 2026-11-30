@@ -15,7 +15,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { ownsEntry, ownsMatches, slugOf } from "./nextTaskCore.mjs";
+import { bugIssueTaskFromBranch, ownsEntry, ownsMatches, slugOf } from "./nextTaskCore.mjs";
 import { runQueueGate } from "./queue-gate.mjs";
 // D-370 switch; a standalone copy without scripts/sessionPolicy.mjs reads the same test-only variable.
 let MODEL_ROUTES_ENFORCED = globalThis.process?.env?.SKIPWAIT_LEGACY_REVIEW_RULES === "on";
@@ -87,7 +87,9 @@ export function checkBranch(taskId) {
   const tasks = doc.tasks ?? [];
   // CI has no task id in hand, only the branch: match it by the slug the picker already uses.
   const branch = process.env.GITHUB_HEAD_REF || git(["rev-parse", "--abbrev-ref", "HEAD"]);
-  const task = taskId === "--branch" ? tasks.find(t => slugOf(t.branch) === slugOf(branch)) : tasks.find(t => t.id === taskId);
+  const task = taskId === "--branch"
+    ? tasks.find(t => slugOf(t.branch) === slugOf(branch)) ?? bugIssueTaskFromBranch(branch)
+    : tasks.find(t => t.id === taskId);
   if (!task) throw new Error(taskId === "--branch" ? `no task in origin/main uses the branch ${branch}` : `task ${taskId} is not in origin/main's task list`);
   const owns = Array.isArray(task.owns) ? task.owns : [];
   if (!owns.length) return { owns, violations: [], skipped: `task ${task.id} declares no owns` };
