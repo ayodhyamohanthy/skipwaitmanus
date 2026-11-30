@@ -246,7 +246,7 @@
       "tier": 2,
       "lane": "picker-landed-scan-depth",
       "branch": "agent/queue/picker-landed-scan-depth",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-424",
       "dependsOn": [],
       "epic": "D-212",
