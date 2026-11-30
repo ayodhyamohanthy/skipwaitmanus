@@ -336,3 +336,49 @@ The D-048 rows share the plan row "D-048", so nobody edits that row: each task w
 - D-048-R-admin-approvals: review — agent/queue/d048-r-admin-approvals — code `fe13a4eb` (draft PR #1206) — Codex · 4f96 — 2026-11-16. Adds only `admin-approvals` to `RELEASED` and its exact-list pin. **Red first:** 1/6 failed only for the absent ID, then 6/6 passed. **With ID on:** goal pages, switch tests, goalSurfaces, loginRule and signIn = 6 files / 67 tests passed. **Kit drift:** `git log c6565b2b..origin/main -- client/src/pages/AdminApprovalQueue.tsx client/src/pages/AdminApprovalRecord.tsx` finds only #993's honest failure-copy fix, using the same `approvalsData` helpers already used by goal pages; no port needed. **Preview:** production build passed; saved manifest confirms 24 captures from 12 committed fixtures at 1280 and 390, all with `Decide this approval.`, one next-step, one primary, and zero horizontal overflow. Payment review is synthetic. Failed and uncertain saves retain disabled controls pending reload; privacy/access and signed-out states covered. Images/report: `/tmp/skipwait-aa-captures/manifest.json` and `/tmp/skipwait-aa-capture.log`; auth fallback and mocked 404 console warnings are fixture-environment output, not page errors. Refreshed payment, request and uncertain-decision images inspected. **Gate:** token audit, migration lint, deploy-trigger, assignment and scope checks passed; `pnpm check` and production build passed. Full local suite finished 7,281 passed / 9 failed / 18 skipped under heavy host load; failures preserved in `/tmp/skipwait-aa-full.log`, no test or timeout altered. **CI on code head `fe13a4eb`:** [run 43823469334](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/43823469334) passed 7,290 tests / 18 skipped, build, e2e and the Typecheck step; only the independent Tier 1 review gate failed (no passing review yet; scope step consequently skipped). Independent review and required CI on the final head remain owed; no live acceptance claimed.
 - D-048-p3-home: done — `e5208a07` (#409, signed-out visitors)
 - D-048-R4: review — agent/queue/d048-r4 — fe8fd984 — Antigravity · 92b1 — 2026-11-07 — Release 4, referrer: referrer, referrer-home, invite, post-opportunity added to RELEASED in client/src/lib/goalSurfaces.ts; behavior tests re-run with ids on (61/61 green); all gate checks green (check, token audit, scope-check, both builds); 1280 and 390 captures verified for all 4 surfaces; draft PR ready for independent review
+
+### Admin-people remaining acceptance carrier (November 29, 2026)
+
+Technical routing under D-200 (2), BUILD_CONTINUITY checklist item 13 and D-373 (6),
+checked main `2c86b828a412ed8be24470cc4928fb6f3aeabe7b` through D-416:
+[PR #1205](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1205) merged as
+`276c0fea1da3722b919e6859b4d742238a4fdabb` on November 16; live acceptance remains
+unclaimed. The existing still-`todo` R row now routes to
+`agent/queue/d048-r-admin-people-acceptance`, with no other row fields changed
+except its note. Old PR/refs/reports/history remain; no PASS is inherited and
+`admin-people` stays RELEASED, with no switch replay. K retains its existing R
+dependency. This ancillary MAKEGREEN routing is not an UNBLOCK or source claim;
+only a later legitimate picker claim authorizes successor work.
+
+Still **unverified**: current canonical signed-in administrator captures and
+inspection of `/admin/users` and `/admin/privacy-requests` at 1280 and 390, exact
+deployed web/API identity and readiness, and the 24-hour production Sentry
+release/route watch. D-370 removes independent review, not acceptance or required
+CI; D-349 waives the conditional seven-day soak, not that watch. D-407 (1)(c)/(d)
+requires routing unfinished acceptance rather than a fabricated blocked report.
+No auth, payout, product, price, schema, live effect or completion is claimed.
+
+### Admin-money remaining acceptance carrier (November 29, 2026)
+
+Under D-200 (2), BUILD_CONTINUITY checklist item 13 and D-373 (6), the existing
+`D-048-R-admin-money` now routes to `agent/queue/d048-r-admin-money-live-acceptance`;
+only its branch/note change. Original release #1204/`df6559ce3` (November 17) and
+acceptance repair [#1365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1365)/`3d1656f13`
+(November 22) remain history, not canonical acceptance. Preserve every prior
+receipt, synthetic proof, ref and report; inherit no PASS. `admin-money` stays
+RELEASED with no switch replay. The earlier capture-unblock contract is historical
+routing; its synthetic-fixture safeguards and §3b of `D-048-retire.md` still bind.
+
+Still **unverified**: current canonical signed-in administrator captures and
+inspection of `/admin/payments`, `/admin/catalog-sync`, `/admin/token-recovery`
+and `/admin/money-check` at 1280 and 390, exact deployed web/API identities and
+readiness, and the 24-hour production Sentry release/route watch. Keep current-head
+required CI, protected landing and the existing four-route parity/assertion contract.
+D-349 waives only the conditional seven-day soak; D-370 removes review, not acceptance.
+K keeps its R dependency and may build ahead, never land before R acceptance.
+Land this docs-only correction separately before K source publication, then
+integrate authoritative main; do not use K's landing to establish its prerequisite
+or rely on draft status alone as an auto-land hold. Registration is no branch or
+source claim; a later legitimate picker claim authorizes work. Local admin/Sentry
+gaps are not global blocks (D-407 (1)(c)/(d)). No live apply, credits, refunds,
+money-check action, new auth/credential/setting, product change or completion is authorized.
