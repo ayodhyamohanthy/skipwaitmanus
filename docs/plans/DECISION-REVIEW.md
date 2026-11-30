@@ -674,3 +674,47 @@ The primary adopts these recommendations. Excluded from this slice: retired/merg
 - **Disposition/owner questions:** below-10 gaps remain with the existing linked scopes and ownership; no new policy, D-ID, owner call, queue row/order, status, price, legal wording, login method or activation change. D-370's required-CI/no-review/no-model rule remains; no prior hold or evidence gap is cleared.
 - **Verification boundary:** appendix local-link existence, preservation of prior text and diff whitespace only; no product tests, live proof or in-place acceptance is established by this ledger step.
 - **Cursor:** D-106. The 20 entries above are rated; D-097 was already reviewed. D-103 counts only for its surviving safeguards. Newer coverage remains through D-416; D-222–D-320 and all other older unreviewed debt remain, not a completed full-register review.
+
+### 2026-11-30, Cline GPT-6 · 2838 (bounded D-206 CEO review; current main c43d56695)
+
+- **Scope and evidence:** Re-read `docs/BRIEF.md`, `AGENTS.md`, `docs/DECISIONS.md` through D-420, `docs/PRD.md`, `docs/BUGFREE_GATE.md`, the current queue and its packets. The actual first five unfinished rows are `PICKER-claim-cost`, `P0-goal-shell-sign-out`, `P0-support-account-menu`, `PICKER-speed-fixes` and `QA-live-interactions`; the earlier ledger cursor was D-106. This is a bounded review, not a full-register re-review or fresh production test.
+
+#### Top-five open task foundations
+
+| Decision / task | Rating | Goal fit, strongest downside and cheapest existing proof |
+|---|---:|---|
+| D-321 / D-324 / D-412 / D-415 (4)(b) — `PICKER-claim-cost` | 7/10 | Reducing claim cost can return capacity to shipping, but reused mutable state could hand out stale or another holder's work. Keep exact freshness/unknown controls and compare equivalent snapshots with the existing harness. |
+| D-019 / D-412 (6) — `P0-goal-shell-sign-out` | 9/10 | Restoring the account menu directly protects task completion and trust. The risk is shared-shell regression; use goal-shell tests plus the signed-in 1280/390 menu check. |
+| D-019 / D-409 / D-412 — `P0-support-account-menu` | 9/10 | Sign-out on Support fixes a basic failure without changing policy text. Preserve the public/signed-out frame and prove both states with packet tests and exact-release capture. |
+| D-412 / D-415 — `PICKER-speed-fixes` | 8/10 | Less status churn helps delivery, but an over-broad shortcut could skip a dependency or acceptance hold. Keep fail-closed dependency/docs-only/quiet-claim fixtures and compare output to the board. |
+| D-409 / D-412 — `QA-live-interactions` | 9/10 | Menu checks find abandonment defects early. Demo-only coverage can miss real-provider/admin paths; retain the demo boundary and require existing 1280/390 evidence before closure. |
+
+#### Next oldest active/unrated slice: D-106–D-126
+
+| ID | Status | Rating | Goal fit, counterargument and existing closure |
+|---|---|---:|---|
+| D-106 | Active, flag off | 9/10 | Aggregate impact can motivate voluntary sharing without exposing seekers; thin samples or implied endorsement could mislead. Preserve min-three and payload allowlist checks before enabling. |
+| D-107 | Draft, flag off | 8/10 | Company insight may help employers and supply; mailbox proof is not ownership proof. Keep no-person/no-role-change rules and complete email, DB and cross-side QA. |
+| D-108 | Active, amended | 8/10 | Consistent skipwait.me branding improves recall; a broad sweep can touch internal/history identifiers. Keep the existing scope and do not rename those identifiers. |
+| D-109 | Active, amended | 9/10 | Parallel work improves referral speed; unreadable CI or broad holds can hide risk or stop unrelated lanes. Preserve fail-closed unknowns and lane-local holds with current picker tests. |
+| D-110 | Superseded by D-219 | 2/10 as a build target | Job-level pricing could be understandable, but conflicts with the frozen banded model and risks selling outcomes by seniority. Historical only; no classifier, price or checkout work. |
+| D-111 | Active standing rule, amended | 8/10 | Recording approved work first reduces drift; “approved for live” could be mistaken for release or payment permission. Keep flags, QA, CI and owner money/legal boundaries explicit. |
+| D-112 | Superseded / unsold | 2/10 as a build target | A privacy pass could appeal to employed seekers, but its product and price are superseded. Preserve history and do not revive the catalog. |
+| D-113 | Superseded by D-115/D-219 | 2/10 as a build target | A visible ladder may improve comprehension, but it is not the current book and could mismatch charges. Use current pricing fixtures only. |
+| D-115 | Superseded by D-219 | 2/10 as a build target | Two price books might fit regions, but the old dropdown would misprice current banded sales. Retain historical context and owner-controlled activation gates only. |
+| D-116 | Active standing principle | 9/10 | Merit-based iteration supports a global product; flexibility must not reopen frozen money or login rules. Apply it to recommendations, never go-live without the owner gate. |
+| D-117 | Superseded/amended by D-148/D-219 | 3/10 as a build target | Level matching could improve relevance, but inferred levels and seniority pricing risk unfairness and conflict with current bands. Use only the seeker-chosen level contract where applicable. |
+| D-118 | Superseded by D-132/D-219 | 2/10 as a build target | A planner could help budgeting, but the old plan shape and perks are not current. Do not build or enable it. |
+| D-119 | Active draft scope, unbuilt | 5/10 | Optional referrer extras could monetize basic free participation, but paid senior access can look like buying priority and damage employer trust. Keep unsold and owner-reserved. |
+| D-120 | Active, amended | 9/10 | One goal design reduces confusion; migration can regress legacy surfaces or accessibility. Preserve per-surface release/retirement gates and 1280/390 evidence. |
+| D-121 | Active standing rule | 9/10 | Full-stack synchronization prevents orphaned flows; paperwork can substitute for composed behavior. Use neighboring-flow acceptance, not a “fullstack” label alone. |
+| D-122 | Superseded/amended by D-219 | 2/10 as a build target | Billing-country matching can reduce surprises, but the old price-book design is not current. Preserve only current region/tax safety principles. |
+| D-123 | Active standing owner boundary | 9/10 | Explicit owner control protects users and money; over-routing routine technical choices slows delivery. Reserve only the named prices, legal, live-money, settings and representation calls. |
+| D-124 | Superseded by D-132/D-219 | 2/10 as a build target | Progressive discounts could improve comprehension, but old numbers are not the frozen book. Do not reintroduce them. |
+| D-125 | Active draft, flag off | 5/10 | Gifting could support word of mouth, but refunds, abuse, tax and stored-value recovery carry material risk. Keep unbuilt and owner-reserved. |
+| D-126 | Active standing principle | 8/10 | Merit-based flexibility supports learning, but “no rigid rules” cannot override frozen money, login, safety or release controls. Apply it through evidence and the existing owner boundary. |
+
+- **Actions/disposition:** ratings and evidence gaps only. No new D-number, policy, task, reorder, status change, price, legal wording, login change, activation, settings mutation or production action. Existing packets own every closure; superseded rows remain historical.
+- **Owner questions:** none added. Existing owner-reserved calls and D-416/D-419 evidence requirements remain unchanged; no approval is inferred.
+- **Verification boundary:** inspected repository evidence and named test targets only. No product tests, live QA, screenshots, payment, deployment or release acceptance was run or claimed.
+- **Cursor:** D-127. D-106–D-126 are rated here; prior bounded coverage and older unreviewed debt remain, not a full-register completion claim.
