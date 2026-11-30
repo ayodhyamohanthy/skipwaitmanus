@@ -8,7 +8,7 @@ import { useAuth } from "@/_core/auth";
 import { ADMIN_ACCESS_MESSAGE, AdminAccessError, ADMIN_NETWORK_ERROR } from "@/components/admin/adminApi";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
-import { formatBonus, type PublicBonus } from "@shared/referralBonus";
+import { currencyFractionDigits, formatBonus, type PublicBonus } from "@shared/referralBonus";
 import { AdminGoalFrame, AdminGoalHeading } from "./AdminGoalFrame";
 
 export const GOAL_PAGE = { goalLine: "Keep every published referral bonus sourced and current." } as const;
@@ -67,7 +67,7 @@ export default function GoalAdminBonuses() {
 
   const save = useMutation({
     mutationFn: async (row: AdminRow) => {
-      const digits = form.currency === "JPY" ? 0 : 2;
+      const digits = currencyFractionDigits(form.currency);
       const amountMinor = Math.round(Number(form.amount) * 10 ** digits);
       return call("/api/admin/company-bonuses/" + row.company.id, "PUT", getToken, {
         amountMinor,
@@ -115,7 +115,7 @@ export default function GoalAdminBonuses() {
                     {row.openReports > 0 ? ` · ${row.openReports} open report${row.openReports === 1 ? "" : "s"}` : ""}
                   </p>
                 </div>
-                <GoalButton size="sm" variant="outline" onClick={() => { setSelected(row); setForm(row.bonus ? { amount: String(row.bonus.amountMinor / 10 ** (row.bonus.currency === "JPY" ? 0 : 2)), currency: row.bonus.currency, upTo: row.bonus.upTo, scopeNote: row.bonus.scopeNote ?? "", sourceUrl: row.bonus.sourceUrl, checkedAt: row.bonus.checkedAt.slice(0, 10) } : emptyForm()); }}>Edit</GoalButton>
+                <GoalButton size="sm" variant="outline" onClick={() => { setSelected(row); setForm(row.bonus ? { amount: String(row.bonus.amountMinor / 10 ** currencyFractionDigits(row.bonus.currency)), currency: row.bonus.currency, upTo: row.bonus.upTo, scopeNote: row.bonus.scopeNote ?? "", sourceUrl: row.bonus.sourceUrl, checkedAt: row.bonus.checkedAt.slice(0, 10) } : emptyForm()); }}>Edit</GoalButton>
               </div>
               {selected?.company.id === row.company.id && (
                 <div className="mt-3 space-y-2 rounded-g-card border border-g-hairline p-3">

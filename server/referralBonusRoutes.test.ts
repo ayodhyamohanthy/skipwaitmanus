@@ -2,7 +2,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { BONUS_REPORT_LIMIT_MESSAGE, BONUS_SOURCE_DOMAIN_ERROR } from "../shared/referralBonus";
+import { BONUS_REPORT_LIMIT_MESSAGE, BONUS_SOURCE_DOMAIN_ERROR, sourceHostOf } from "../shared/referralBonus";
 import { registerReferralBonusRoutes, type ReferralBonusRouteDeps } from "./referralBonusRoutes";
 import type { AdminBonusRow, AdminReportRow, BonusCompanyIdentity, PublicBonusEntry, ReferralBonusStore, StoredBonus } from "./referralBonusStore";
 
@@ -65,7 +65,7 @@ function fakeStore(seed: { bonuses?: Map<number, StoredBonus>; reports?: number 
     async listAdmin(now): Promise<AdminBonusRow[]> {
       return [...companies.values()].map(company => {
         const bonus = bonuses.get(company.id);
-        return { company, bonus: bonus ? { ...bonus, stale: now.getTime() - bonus.checkedAt.getTime() > 365 * 24 * 60 * 60 * 1000 } : null, openReports: reports.filter(report => report.companyId === company.id && report.status === "open").length };
+        return { company, bonus: bonus ? { ...bonus, sourceHost: sourceHostOf(bonus.sourceUrl), stale: now.getTime() - bonus.checkedAt.getTime() > 365 * 24 * 60 * 60 * 1000 } : null, openReports: reports.filter(report => report.companyId === company.id && report.status === "open").length };
       });
     },
     async countReportsSince(reporterUserId, since) { return reports.filter(report => report.reporterUserId === reporterUserId && report.createdAt >= since).length; },

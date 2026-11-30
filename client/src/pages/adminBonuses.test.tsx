@@ -47,6 +47,28 @@ describe("AdminBonuses", () => {
     expect(screen.getByText("No figure")).toBeTruthy();
   });
 
+  it.each([
+    { currency: "KWD", amountMinor: 1234, displayed: "1.234", entered: "2.345", saved: 2345 },
+    { currency: "KRW", amountMinor: 1234, displayed: "1234", entered: "1500", saved: 1500 },
+    { currency: "USD", amountMinor: 105, displayed: "1.05", entered: "2.25", saved: 225 },
+  ])("edits and saves $currency using its own minor unit", async ({ currency, amountMinor, displayed, entered, saved }) => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/admin/company-bonuses" && init?.method === "GET") return { ok: true, status: 200, json: async () => ({ bonuses: [{ ...rows[0], bonus: { ...rows[0].bonus, currency, amountMinor } }] }) } as Response;
+      return { ok: true, status: 200, json: async () => ({ reports: [] }) } as Response;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /^edit$/i }));
+    const amount = screen.getByRole<HTMLInputElement>("textbox", { name: /^amount$/i });
+    expect(amount.value).toBe(displayed);
+    fireEvent.change(amount, { target: { value: entered } });
+    fireEvent.click(screen.getByRole("button", { name: /save figure/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/admin/company-bonuses/10", expect.objectContaining({
+      method: "PUT",
+      body: expect.stringContaining(`"amountMinor":${saved},"currency":"${currency}"`),
+    })));
+  });
+
   it("shows the server's 400 message under the form", async () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Wipro")).toBeTruthy());

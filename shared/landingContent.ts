@@ -175,3 +175,41 @@ export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, stri
   { title: "People", links: [["/referrer", "Join as a referrer"], ["/help", "Help"], ["/contact", "Contact"]] },
   { title: "Legal", links: [["/terms", "Terms"], ["/privacy", "Privacy"], ["/refunds", "Refunds"], ["/cancellations", "Cancellation"]] },
 ];
+
+/**
+ * MOBILE-landing-choice (D-414): the one-screen phone landing and the /how-it-works page.
+ * Off until the release row compares landing -> search-start and sign-in completion with the
+ * current landing (D-414 rule 6). While off, `/`, the prerendered pages and the sitemap are
+ * exactly as before, and /how-it-works is routed but linked, prerendered and listed nowhere.
+ * Desktop keeps GoalLandingV9 either way.
+ */
+export const MOBILE_LANDING_V2 = false;
+
+/** The owner-approved phone landing words (D-414, packet docs/plans/MOBILE-app-flow.md). */
+export const MOBILE_LANDING = {
+  h1: "Referrals, straight from people inside.",
+  lead: "Verified employees, private requests, no application pile.",
+  question: "What brings you here?",
+  seekerTitle: "I want a referral",
+  seekerPlaceholder: "Company, job title or job link",
+  seekerSubmit: "Search",
+  referrerTitle: "I can refer someone",
+  referrerBody: "Help good people in through your company's own process. Always free.",
+  smallPrint: "A referral is an introduction, never a promise of a job.",
+  howLink: "How it works",
+} as const;
+
+/** "3 free requests a month": the number follows the Free plan, never hard-coded. */
+export function mobileLandingFreeNote(freePerMonth: number): string {
+  return `${freePerMonth} free requests a month`;
+}
+
+/** /how-it-works: the landing's proof content on one indexable page (D-414 rule 5). */
+export const HOW_IT_WORKS = {
+  title: "How SkipWait works",
+  description: "Why a referral beats mass applying, with sourced hiring-time figures; how a private referral request goes; why you can trust it; and the fair rules both sides keep.",
+  h1: "How a referral request works.",
+  lead: "Verified employees at the company see your request privately and decide. Here is what that changes, with the figures and their source.",
+  nextStepReason: "Search a company, job title or job link to see who can refer you.",
+  nextStepCta: "Find your company",
+} as const;

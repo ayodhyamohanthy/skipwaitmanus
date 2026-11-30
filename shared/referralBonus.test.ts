@@ -139,7 +139,12 @@ describe("strict schemas (§7 test 1)", () => {
 
   it("rejects a detail payload that claims published with no bonus", () => {
     const company = { slug: "wipro", name: "Wipro", initials: "W" };
-    expect(bonusDetailResponseSchema.safeParse({ company, state: "published", bonus: null }).success).toBe(true);
+    expect(bonusDetailResponseSchema.safeParse({ company, state: "published", bonus: null }).success).toBe(false);
+  });
+
+  it("rejects an unpublished detail carrying a bonus", () => {
+    const company = { slug: "wipro", name: "Wipro", initials: "W" };
+    expect(bonusDetailResponseSchema.safeParse({ company, state: "not_published", bonus }).success).toBe(false);
   });
 
   it("rejects an unknown report reason and accepts the four offered ones", () => {

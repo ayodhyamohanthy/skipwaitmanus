@@ -23,7 +23,7 @@ export type PublicBonusEntry = { company: { slug: string; name: string; initials
 
 export type AdminBonusRow = {
   company: BonusCompanyIdentity;
-  bonus: (StoredBonus & { stale: boolean }) | null;
+  bonus: (StoredBonus & { sourceHost: string; stale: boolean }) | null;
   openReports: number;
 };
 
@@ -170,7 +170,7 @@ export function createReferralBonusStore(db: Db): ReferralBonusStore {
       const openByCompany = new Map(openCounts.map(row => [row.companyId, Number(row.total)]));
       return rows.map(row => ({
         company: identityOf(row.company),
-        bonus: row.bonus ? { ...storedOf(row.bonus), stale: !isFresh(row.bonus.checkedAt, now) } : null,
+        bonus: row.bonus ? { ...storedOf(row.bonus), sourceHost: sourceHostOf(row.bonus.sourceUrl), stale: !isFresh(row.bonus.checkedAt, now) } : null,
         openReports: openByCompany.get(row.company.id) ?? 0,
       }));
     },

@@ -14,7 +14,7 @@ Sources of truth: `docs/DECISIONS.md` (the register; it wins over every other do
   - Never choose an option that spends the owner's money (D-031). Referrers are never paid; basic referring is free (D-055). Referrer priority plans (D-219 (7)) charge nothing until their routing is designed and tested.
   - Fairness (D-006, D-040): never sell referrals, a ranking of people, priority (except that unlaunched plan), visibility or seeker-to-referrer payments; company plans charge nothing until built and tested; employers buy only labeled ads and tooling; referrers never see a seeker's plan; at most 2 open asks per company.
   - A money path that cannot deliver is switched off, never deleted without the owner's say-so (D-042); nothing is offered that the code does not grant (D-044).
-  - Credits: an ask to a company with an available referrer spends 1 credit at send (no credit, no ask); one to a company with none waits free (D-034, D-061), spends when a referrer first sees it, or is held if the seeker has none, never free/billed later (D-047). Pre-pickup withdrawal returns it once unless month/plan ended; post-pickup stays spent (D-021, D-050). D-035 rejected (D-147): all declines keep credits spent; reason display unapproved. D-038 unchanged. Expiry clocks (7-day unclaimed, 90-day cap, day-30 reconfirm (D-060)) suspended for launch (D-174); amounts unchanged.
+  - Charges follow the banded quote: included, monthly free, then purchased at the request level (D-367). Uncovered requests wait free; charge once at first visibility, hold on shortfall (D-034/D-047). Refunds return eligible original sources; employee declines stay charged (D-147). No request expiry; confirm after 30 days before delivery/spend (D-174/D-193/D-411). D-038 timers still run.
   - Say it in referral-only words (D-173, D-180): no page says "credit(s)" or the noun "ask"; requested, accepted and submitted stay distinct. Import money lines from `shared/moneyCopy.ts`. Never call referrals simply "free".
   - Catalog: 3 free referrals a month at any level with a verified card (D-219; D-079 switch off), no welcome credits, no reverse trial (D-051); legacy packs paused (D-219, D-214); passes unsold (`PASS_SALES_ENABLED = false`); Pro/Max gone (D-067). Banded sync provisions prices only (D-367). "India price", no GST (D-007).
   - Pricing (D-219, docs/PRICING.md): frozen banded seeker plans with per-level extra referrals; D-132's credit model is superseded (code off). Nothing goes live without the owner's word (D-123). Writing rule (D-153, frozen): intent first: say what users can do, get and pay; promise only what works.
@@ -25,7 +25,7 @@ Sources of truth: `docs/DECISIONS.md` (the register; it wins over every other do
 - **Design (D-120, D-150).** Every screen, landing to admin, is redesigned to the goal doctrine, UI and UX (goal line, one next step, one black commit), never the old layout in black (`design/goal-ui/DOCTRINE.md`); until one moves, keep its tokens.
 - **Public repo (D-059).** Never commit a secret or put one in a `VITE_*` key; no business numbers or personal data in docs, fixtures or commits.
 
-- Off: [banded](plans/PRICING-banded-checkout.md); [D-193](plans/D-193-journey-foundations.md).
+- Release flags: [banded](plans/PRICING-banded-checkout.md) `BANDED_SALES_ENABLED=true`; [no-expiry/reconfirm](plans/D-174-expiry-clock-removal.md) `ASK_NO_EXPIRY_ENABLED=true`, `ASK_RECONFIRM_ENABLED=true`. Legacy off: `CREDIT_PACKS_ON_SALE=false`, `PASS_SALES_ENABLED=false`.
 
 ## Working with the owner
 

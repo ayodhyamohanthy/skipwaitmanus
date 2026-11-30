@@ -62,11 +62,10 @@ export const bonusListResponseSchema = z.object({
 }).strict();
 export type BonusListResponse = z.infer<typeof bonusListResponseSchema>;
 
-export const bonusDetailResponseSchema = z.object({
-  company: companyIdentitySchema,
-  state: z.enum(["published", "not_published"]),
-  bonus: publicBonusSchema.nullable(),
-}).strict();
+export const bonusDetailResponseSchema = z.discriminatedUnion("state", [
+  z.object({ company: companyIdentitySchema, state: z.literal("published"), bonus: publicBonusSchema }).strict(),
+  z.object({ company: companyIdentitySchema, state: z.literal("not_published"), bonus: z.null() }).strict(),
+]);
 export type BonusDetailResponse = z.infer<typeof bonusDetailResponseSchema>;
 
 /** Admin upsert (ruling 1-3). `checkedAt` may not be in the future. */
