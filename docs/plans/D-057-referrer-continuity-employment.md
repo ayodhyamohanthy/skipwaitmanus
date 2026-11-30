@@ -55,4 +55,5 @@ Done is a tested service boundary and explicit unresolved-policy refusal, not ac
 
 ## Status
 
+D-057-referrer-continuity.employment: in progress — GPT-6.1 Sol · 3603 — 2026-12-01 — branch `agent/queue/d057-continuity-employment`; storage dependency is not yet landed, so schema-backed transaction and concurrency acceptance remain unverified.
 D-057-referrer-continuity.employment: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — employment/gap/history services unbuilt; old-work policy and composed access/concurrency acceptance remain unverified.
