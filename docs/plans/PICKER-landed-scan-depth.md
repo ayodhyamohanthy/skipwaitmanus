@@ -34,3 +34,6 @@ GPT-6.1 Sol · 1cac and shown RED on the board.
 ## Status
 
 - Nov 30 2026: registered by Claude Code · 77ec under the hourly supervision authorized in D-415 (1).
+- Nov 30 2026: built by Claude Code · 77ec. Red first (default-cap test unknown on 12), green on 60; picker suites
+  219/219. Live in this clone: the first run read to the end, the cache completed (completeAt set, 925 -> 1,262 heads)
+  and the "landed state UNKNOWN" warning is gone. Row registered by PR #1819; this pull request lands the fix.
