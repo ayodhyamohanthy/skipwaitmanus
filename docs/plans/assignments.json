@@ -147,7 +147,7 @@
       "tier": 2,
       "lane": "picker-scope-unblock-holder",
       "branch": "agent/queue/picker-scope-unblock-holder",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-416",
       "dependsOn": [],
       "epic": "D-212",
