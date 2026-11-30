@@ -7155,7 +7155,7 @@
       "tier": 2,
       "lane": "d048-retire-employer",
       "branch": "agent/queue/d048-k-employer-fresh",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-420",
       "dependsOn": [
         "D-048-release-platform"
