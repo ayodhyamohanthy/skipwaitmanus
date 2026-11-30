@@ -6978,7 +6978,7 @@
       "tier": 1,
       "lane": "d048-retire-skippy",
       "branch": "agent/queue/d048-k-skippy",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-416",
       "dependsOn": [
         "D-048-R-skippy"
