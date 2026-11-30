@@ -323,10 +323,6 @@
       "id": "MOBILE-landing-choice",
       "title": "Mobile landing is one screen: role choice (search inline for seekers), benefit copy, proof moved to /how-it-works, slim cookie bar, signed-in users go home (D-414)",
       "row": "D-212",
-      "packet": "client/src/pages/GoalLandingV9.tsx",
-      "packet": "client/src/pages/goal/home/GoalMobileLanding.tsx",
-      "packet": "shared/publicRoutes.ts",
-      "packet": "functions/_middleware.ts",
       "packet": "docs/plans/MOBILE-app-flow.md",
       "tier": 2,
       "lane": "mobile-landing-choice",
@@ -342,7 +338,11 @@
         "scripts/prerender-public-pages.tsx",
         "client/src/components/CookieConsent.tsx",
         "client/src/pages/landing*.test.tsx",
-        "docs/plans/MOBILE-app-flow.md"
+        "docs/plans/MOBILE-app-flow.md",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "shared/publicRoutes.ts",
+        "functions/_middleware.ts"
       ],
       "note": "Switch MOBILE_LANDING_V2 starts off. Cookie wording unchanged (layout only). Figures keep their sources.",
       "epic": "D-212"
