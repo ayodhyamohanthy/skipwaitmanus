@@ -48,3 +48,7 @@ No new owner decision, D-ID, task row, queue reorder, product change, price, log
 
 - `node scripts/decision-id-check.mjs`: no reused decision ID or migration number on the branch.
 - `pnpm vitest run scripts/briefContract.test.ts`: 1 file, 56 tests passed.
+
+## Integration receipt
+
+PR #1781 merged the concurrent `ffde` review while this PR was open. Merging main `5c3d33064` preserved both appended reviews; its D-172 remains the canonical cursor, not this review's historical D-163 slice. D-421 was read in full after integration: only the pool-nudge/request-inbox growth set is authorized for release, with required CI, live QA and 24-hour Sentry checks retained. Other feature holds remain. This documentation review flips no switch and claims no runtime release.
