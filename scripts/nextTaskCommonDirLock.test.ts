@@ -99,26 +99,30 @@ describe("legacy worktree-local locks during cutover", () => {
     expect(existsSync(f.lock)).toBe(false);
   }, 120_000);
 
-  it("refuses on fresh malformed legacy evidence without changing it, and ignores it once it is stale", () => {
+  it("refuses on malformed legacy evidence at any age, naming the file and leaving it unchanged", () => {
     const f = fixture();
     const wt = f.worktree("wt-old");
     writeFileSync(wt.legacyLock, "{");
     expectRefused(f.picker(["--as", "Fixture · probe"]));
     expect(readFileSync(wt.legacyLock, "utf8")).toBe("{");
+    // Age is no evidence that the older owner died: an old malformed record still refuses (packet step 4).
     const old = new Date(Date.now() - 3 * 60 * 60 * 1000);
     utimesSync(wt.legacyLock, old, old);
     const res = f.picker(["--as", "Fixture · probe"]);
-    expect(outOf(res)).not.toContain(WAIT);
+    expectRefused(res);
+    expect(outOf(res)).toContain(wt.legacyLock);
     expect(readFileSync(wt.legacyLock, "utf8")).toBe("{");
+    expect(existsSync(f.lock)).toBe(false);
   }, 120_000);
 
-  it("refuses on an unparseable legacy pid while the record is fresh", () => {
+  it("refuses on an unparseable legacy pid", () => {
     const f = fixture();
     const wt = f.worktree("wt-old");
     const body = JSON.stringify({ pid: "not-a-pid", startedAt: new Date().toISOString() });
     writeFileSync(wt.legacyLock, body);
     expectRefused(f.picker(["--as", "Fixture · probe"]));
     expect(readFileSync(wt.legacyLock, "utf8")).toBe(body);
+    expect(existsSync(f.lock)).toBe(false);
   }, 120_000);
 });
 

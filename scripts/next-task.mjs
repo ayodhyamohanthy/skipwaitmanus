@@ -122,9 +122,10 @@ function commonDirOf() {
 /**
  * Cutover: an older picker in a linked worktree holds `<common>/worktrees/<name>/next-task-run.lock`. Read from
  * Git's own worktree metadata, never from working folders. A live owner refuses; a dead integer pid does not;
- * a malformed record or an unreadable one refuses until its mtime passes the takeover age. Never changed here.
+ * a malformed or unreadable record is no evidence of a dead owner, so it always refuses (fail closed, packet step 4)
+ * and the WAIT names the file for a person to check. Never changed or removed here.
  */
-export function legacyRunLockHolder(commonDir, nowMs = Date.now()) {
+export function legacyRunLockHolder(commonDir) {
   let names;
   try { names = readdirSync(path.join(commonDir, "worktrees")); } catch (error) {
     if (error?.code === "ENOENT") return null;
@@ -144,9 +145,7 @@ export function legacyRunLockHolder(commonDir, nowMs = Date.now()) {
       if (pidAlive(pid)) return { file, pid, startedAt: typeof body?.startedAt === "string" ? body.startedAt : null };
       continue;
     }
-    let mtimeMs = nowMs;
-    try { mtimeMs = statSync(file).mtimeMs; } catch { /* unreadable: treat as fresh */ }
-    if (nowMs - mtimeMs <= RUN_LOCK_TAKEOVER_MS) return { file, pid: null, startedAt: new Date(mtimeMs).toISOString() };
+    return { file, pid: null, startedAt: null, unreadable: true };
   }
   return null;
 }
@@ -1095,6 +1094,11 @@ async function main() {
     const commonDir = commonDirOf();
     const lockFile = lockPathOf(commonDir);
     const wait = held => {
+      if (held?.unreadable) {
+        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${held.file} is unreadable or malformed, so it is treated as live); if no picker is running in that worktree, a person removes that file and reruns. Nothing was picked.\n`);
+        process.exitCode = EXIT.wait;
+        return;
+      }
       const mine = held ? ` (pid ${held.pid}, since ${held.startedAt}${held.file ? `, ${held.file}` : ""})` : "";
       console.log(`NEXT: WAIT\nanother picker run is in progress on this clone${mine}; wait for it to finish, or rerun in a minute. Nothing was picked.\n`);
       process.exitCode = EXIT.wait;

@@ -54,7 +54,7 @@ The lock path is the clone's canonical Git common directory (`git rev-parse --gi
 `realpath`), so the root checkout, every linked worktree and symlinked access share one lock; an unresolvable
 common directory stops the run (exit 2) before any read. During cutover a live older picker's worktree-local
 lock (`<common>/worktrees/<name>/next-task-run.lock`) refuses the run with the same WAIT; a dead pid does not,
-and a malformed or unreadable record refuses until its mtime passes 30 minutes. That file is never changed.
+and a malformed or unreadable record always refuses (no age fallback: it is no evidence the old owner died), naming the file for a person to check. That file is never changed.
 Proof: `scripts/nextTaskCommonDirLock.test.ts` ([PICKER-common-dir-lock](PICKER-common-dir-lock.md)).
 
 
