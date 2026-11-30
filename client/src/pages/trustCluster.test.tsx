@@ -3,6 +3,12 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../../../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import Safety from "./Safety";
 import Help from "./Help";
 import Landed from "./Landed";
@@ -35,6 +41,9 @@ describe("Trust cluster", () => {
     // The pay answer points at the live Report flow instead of a preview-only promise.
     fireEvent.click(screen.getByRole("button", { name: "What if someone asks me to pay?" }));
     expect(screen.getByRole("link", { name: "Report" }).getAttribute("href")).toBe("/report");
+    // The employer-rules answer points to the employee guide (D-323)
+    fireEvent.click(screen.getByRole("button", { name: "Does this fit my employer's referral rules?" }));
+    expect(screen.getByRole("link", { name: "How referring works here" }).getAttribute("href")).toBe("/how-employees-refer-candidates");
     expect(container.textContent).not.toMatch(/DESIGN PREVIEW|before the platform launches|This design preview/i);
     expect(screen.queryByText(/DESIGN PREVIEW/i)).toBeNull();
     expect(screen.queryByText(/before the platform launches/i)).toBeNull();
@@ -86,12 +95,15 @@ describe("Trust cluster", () => {
     expect(screen.queryByRole("button", { name: /Thank your referrer/ })).toBeNull();
   });
 
-  it("offers intent choice on the goal design, never a password form", () => {
+  it("offers intent choice on the goal design, never a password form for referrers", () => {
     render(<SignIn />);
     expect(screen.getByRole("heading", { name: "Sign in to find or give a referral." })).toBeTruthy();
-    expect(screen.queryByLabelText(/Password/)).toBeNull();
-    expect(screen.queryByText(/Forgot password/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
+    expect(screen.getByLabelText(/Password/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Forgot password?" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(screen.queryByLabelText(/Password/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Forgot password?" })).toBeNull();
     expect(screen.getByText("Sign in with your company email. A one-time code proves where you work.")).toBeTruthy();
   });
 });
@@ -104,5 +116,16 @@ describe("Decision copy pins (DECISION-COPY-oct26)", () => {
     const blob = JSON.stringify(Object.values(guides));
     expect(blob).not.toMatch(/credit leaves your balance when you send/i);
     expect(blob).toMatch(/A referral request is used only when a verified employee can see it/);
+  });
+
+  it("the guides include the calm employer-rules answer (D-323)", async () => {
+    const guides = await import("@/content/guides");
+    const guide = guides.guideFor("/how-employees-refer-candidates");
+    expect(guide).toBeDefined();
+    const section = guide?.sections.find(s => s.heading === "Does this fit my employer's referral rules?");
+    expect(section).toBeDefined();
+    expect(section?.paragraphs[0]).toContain("That depends on your employer's policy, and it wins.");
+    expect(section?.paragraphs[1]).toContain("Work-email verification shows you control an address at your company.");
+    expect(section?.points).toHaveLength(5);
   });
 });

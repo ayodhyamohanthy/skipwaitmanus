@@ -63,9 +63,12 @@ const RefundPolicy = lazy(() => import("./pages/RefundPolicy"));
 const ShippingPolicy = lazy(() => import("./pages/ShippingPolicy"));
 const CancellationPolicy = lazy(() => import("./pages/CancellationPolicy"));
 const About = lazy(() => import("./pages/About"));
+// MOBILE-landing-choice (D-414 rule 5). Routed always (the edge serves it, seoRouteCoverage), but linked,
+// prerendered and in the sitemap only while MOBILE_LANDING_V2 is on.
+const GoalHowItWorks = lazy(() => import("./pages/goal/how-it-works/GoalHowItWorks"));
 const Contact = lazy(() => import("./pages/Contact"));
 const Pricing = lazy(() => import("./pages/Pricing"));
-const Support = lazy(() => import("./pages/Support"));
+const SupportRoute = lazy(() => import("./pages/Support").then(module => ({ default: module.SupportRoute })));
 const Guidelines = lazy(() => import("./pages/Guidelines"));
 // One component for all three guides: it reads its own path, so adding a guide
 // is a new Route here and a new entry in @shared/publicRoutes.ts.
@@ -87,6 +90,8 @@ const AdminCatalogSync = lazy(() => import("./pages/AdminCatalogSync"));
 const AdminApprovalQueue = lazy(() => import("./pages/AdminApprovalQueue"));
 const AdminApprovalRecord = lazy(() => import("./pages/AdminApprovalRecord"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers"));
+// ADMIN-support-view (D-393): one person's whole state on one admin page.
+const AdminSupport = lazy(() => import("./pages/goal/admin/GoalAdminSupport"));
 const EmployerDashboard = lazy(() => import("./pages/EmployerDashboard"));
 const TalentDiscovery = lazy(() => import("./pages/TalentDiscovery"));
 const EmployerBilling = lazy(() => import("./pages/EmployerBilling"));
@@ -238,9 +243,10 @@ function Router() {
           <Route path="/shipping" component={ShippingPolicy} />
           <Route path="/cancellations" component={CancellationPolicy} />
           <Route path="/about" component={About} />
+          <Route path="/how-it-works" component={GoalHowItWorks} />
           <Route path="/contact" component={Contact} />
           <Route path="/pricing" component={Pricing} />
-          <Route path="/support" component={Support} />
+          <Route path="/support" component={SupportRoute} />
           <Route path="/guidelines" component={Guidelines} />
           <Route path="/job-referral-platforms" component={GuidePage} />
           <Route path="/choosing-a-job-referral-platform" component={GuidePage} />
@@ -264,6 +270,7 @@ function Router() {
           <Route path="/admin/flow-health" component={AdminFlowHealth} />
           <Route path="/admin/token-recovery" component={AdminTokenRecovery} />
           <Route path="/admin/users" component={AdminUsers} />
+          <Route path="/admin/users/:id/support" component={AdminSupport} />
           <Route path="/admin/schema" component={AdminSchema} />
           <Route path="/admin/smoke" component={AdminSmoke} />
           <Route path="/admin/money-check" component={AdminMoneyCheck} />

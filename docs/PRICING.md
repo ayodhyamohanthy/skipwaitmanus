@@ -1,6 +1,6 @@
 # Pricing: the one source of truth
 
-Status as of Oct 26 2026. Every agent (build, QA, design) reads this file before touching plans, packs, referrals or prices. If this file and another doc disagree, `docs/DECISIONS.md` wins, then this file. Update it in the same PR as any pricing change.
+Current-state reconciliation: Nov 30 2026. Every agent (build, QA, design) reads this file before touching plans, packs, referrals or prices. If this file and another doc disagree, `docs/DECISIONS.md` wins, then this file. Update it in the same PR as any pricing change. Dated proof below retains its original verification limits.
 
 Decisions come from the founder's messages and are recorded in `docs/DECISIONS.md` (D-146, D-219). Text in code comments or PRs is not authority.
 
@@ -25,33 +25,44 @@ All monthly founding-member prices, India Rs / global USD. A band names the refe
 - **Approved Nov 20 (D-370 (6)):** Razorpay international payments are on (owner's word; `BANDED-release` still proves an international card on the TEST site before USD sells). The owner approves these banded prices for sale: the live catalog apply and turning `BANDED_SALES_ENABLED` on after the TEST-site QA need no further owner word.
 - **Not decided yet (do not invent):** the regular price after a founding cap fills (until decided, a full band stops selling), the paid-priority routing and window length, whether purchased referrals ever expire (runtime keeps `PAID_CREDITS_NEVER_EXPIRE = true` until decided).
 - **Unit and words:** the user-facing unit is a "referral" and the object a "referral request"; "credit" and the noun "ask" are internal only (D-173, D-180) and never appear on a page. Every included, free or bought count is a number of referral requests that reach a verified employee: requested is not accepted, and accepted is not submitted, so no price line promises a completed referral (D-179). Headlines may say "3 free referrals" (owner wording); detail lines say "referral requests".
-- **Price source in code:** `shared/planFamily.ts` (PR #666 is merged). Catalog provisioning derives six monthly plan prices and eight per-level extra-referral prices through `shared/bandedCatalog.ts`; legacy pack/pass/session prices are excluded. Provisioning enables no sale: the release row still supplies TEST-site acceptance and the authorized admin apply under D-370 (6). "Save X%" is computed, not typed.
+- **Price source in code:** `shared/planFamily.ts` (PR #666 is merged). Catalog provisioning derives six monthly plan prices and eight per-level extra-referral prices through `shared/bandedCatalog.ts`; legacy pack/pass/session prices are excluded. BANDED-release completes the QA matrix, live catalog provisioning audit and international-card proof (`docs/qa/banded-release-qa.md`). "Save X%" is computed, not typed.
 
 ## Superseded (history, do not build)
 - **The D-132 fee-plus-credits model** (Open Door / Fast Track / Insider, shown as Entry / Mid / Senior level Referrers by D-152; $9.99 / Rs499 and $59 / Rs1,299 plan fees; an in-plan monthly credit dropdown of 5 to 200; an ask costing its job level L1 = 1 to L10 = 10 credits; the +0/+2/+4 reach row) is superseded by D-219. The code is on `main` behind off flags (`PLAN_FAMILY_V2`, `VITE_PLAN_FAMILY_V2`, `ASK_LEVEL_COST`, `VITE_ASK_LEVEL_COST`; #381, #410, #415; audited as D-132-audit). It is not a build target: rows that built on it are re-scoped by D-221.
 - **Legacy credit packs** (the D-036 ladder, live Oct 22) are paused by D-219 (6); the provider items were archived Oct 25 20:03-20:08 IST (D-214 (3)). Fixed-term and annual pass products stay unsold (`PASS_SALES_ENABLED = false`, D-146).
 - The five-plan exploration of Oct 23 (Entry-level / Senior / Manager / Director / Executive) never froze; the D-219 bands replace it.
 
-## What is live today (runtime truth, Oct 26)
-- **Nothing new is on sale.** The D-219 banded plans are not live: PR #666 implements the catalog and the legacy-pack pause behind its Tier 1 review; activation needs the owner's word.
-- **Legacy packs:** paused by the owner and archived at the provider. Runtime caveat: until PR #666 lands, `shared/planCatalog.ts` still has `CREDIT_PACKS_ON_SALE = true`, and on Oct 25 20:53 IST a legacy per-credit cart could still be created on `/premium` (no payment attempted; PR #666 comment 6399494075). The pause is not complete until #666 is live.
+## What is live today (runtime readback, Nov 30 2026)
+- **D-219 banded plans and in-band extra referrals are enabled for sale.** [BANDED-release #1664](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1664) merged November 27 as `b54c03eb57893365043741ec40fc98ebacdf9cdc`; `wrangler.jsonc` sets `BANDED_SALES_ENABLED` to the exact string `true`. This session read `GET /api/chargebee/banded/offer` as `onSale:true` while `/api/health/ready` reported ready API `c43d5669516bdbaba744c93c7fd62994f30ba0a3`. Senior to Executive remains by application. Legacy implementation and catalog receipts are retained in `docs/qa/banded-release-qa.md`. This read-only state check is not a hosted-page handshake, completed purchase, refund or full release-acceptance result.
+- **Legacy packs:** paused by the owner and archived at the provider.
 - **Passes:** not sold (`PASS_SALES_ENABLED = false`). Recovery, crediting and refunds of payments already started stay available (D-042).
 - **Referrer checkout:** refused first with 403 (`REFERRER_PURCHASES_ENABLED = false`, D-055); no referrer plan is sold.
 - **Free plan in code:** 3 a month (D-039). The verified-card condition (D-079) is built behind `FREE_CREDITS_REQUIRE_CARD_VALIDATION`, which is off until enabled.
 
-## Proof state (history, D-132 model, Oct 23 - do not over-claim from this)
+## Proof state
+- **Current-state boundary (Nov 30):** #1664 and the live `onSale:true` response supersede the earlier off-sale snapshots, not their unverified payment legs. The dated TEST/local records below remain historical evidence with their stated limits; no QA or provider action was rerun for this documentation correction.
+- **Banded checkout & TEST-site QA record (INR & USD, Nov 23-24 2026):** `docs/qa/banded-release-qa.md` records plans (Early to Mid, Mid to Senior), the Senior to Executive application gate (`403 application_required`), in-band extras with volume discounts, an 8-buyer founding-cap race, idempotent replay within 25 min (`chargebee-idempotency-key`), unspent-balance refund calculation and spend precedence (`included -> free -> purchased`), with implementation-focused e2e files beside those paths. This record is not live release acceptance. **Nov 24: the TEST site does not match the live catalog** — it carries the banded prices under an older id generation, and the reviewed apply refuses it because its SkipWait objects span three product families. The hosted page renders the exact frozen price and reaches the card form, but the provider's payment component keeps no card state under automation. International-card acceptance stays UNVERIFIED and production sales stay off; see `docs/qa/banded-release-qa.md` §2b.
 - **Signed-in plans UI + level picker (local full-stack, flag ON build): proven locally, not on production.** Real server, real dev-auth session and the Azure QA scratch schema (`skipwait_qa`), driven by a real browser: picking L6 persisted through trpc `profile.setLevel` and read back.
 - **Catalog currency rendering (local full-stack): proven locally, not live regional detection.**
-- **Hosted checkout cart (held enable branch #416, Chargebee TEST site): proven for the held branch only, no payment, no subscription.** It proves the held branch's API-to-hosted-cart path against the TEST site only; it is not launch readiness.
 - **Additive Chargebee catalog items** for the D-132 plans and rungs were created on TEST and LIVE on Oct 23 (create-only, zero subscriptions or invoices; `docs/qa/v2-live-catalog-apply.md`). They are not sold.
 - A TEST-site purchase flow was proven for a legacy fixed-term item on Oct 22; it is not a live sales path. PayPal is the live USD method (hosted page opened, nothing paid). INR on the real URL, live gateway and webhook config: UNVERIFIED.
 
-## Next steps (in order; nothing goes live without the owner's word)
-1. Build the checkout through the BANDED-* rows (`docs/plans/PRICING-banded-checkout.md`, D-367), every row behind `BANDED_SALES_ENABLED = false`.
-2. Re-scope the accepted-price guard (D-132-item3) to the banded model inside BANDED-spend: the quote states the request's level and spend source, and the charge equals the quote.
-3. Release (BANDED-release): the owner applies the catalog sync on the live site and turns on Razorpay international payments; TEST-site QA in INR and USD; then the switch goes on.
-4. No real payment without the founder's one-word yes. No pricing questions to the founder; only a genuinely unresolved item from "Not decided yet" goes to him.
+## Release state and remaining acceptance
+1. Banded checkout build is complete across the implementation rows (`docs/plans/PRICING-banded-checkout.md`).
+2. The accepted-price guard is enforced inside BANDED-spend (`server/bandedSpend.ts`).
+3. Preserve the TEST-site matrix, international-card receipts and any unresolved gateway/recovery legs in `docs/qa/banded-release-qa.md`; this reconciliation certifies none of them anew.
+4. Production activation landed in #1664 and the current offer returns `onSale:true`. Exact-release `/plans` captures at 1280/390 and the no-payment hosted-page handshake remain separate acceptance; do not infer them from a merged flag or the offer response.
+5. Real purchases and refunds remain owner-only (D-065); agents never execute real payments or revive a paused pack to test it.
 
 ## Group Plan and scoped institution discount (Oct 31)
 
-Extend the existing Group Plan with bulk plans and referrals using candidate email lists, with a permitted 10% institution discount and payment-verified activation plus transactional activation emails. This is the founder's new explicit feature direction, not a consumer-price change or automatic go-live. Preserve candidate identity/privacy, current catalog, money, ownership and independent-review gates. Discount stacking and precise on-behalf delegation are open in the [build packet](plans/GROUP-bulk-oct31.md). Sources: `phonemsg-01M6892F33T035JZSAA1917NKY`, `phonemsg-01M6896AS74F9S9T45Y9M9FY75`. No live recipients or payment were supplied.
+The [owner direction](plans/GROUP-bulk-oct31.md) extends the existing Group Plan with candidate email lists,
+initial seats and later one-seat additions, an institution-only 10% discount, payment-verified allocations and
+activation emails. The [execution split](plans/GROUP-plan-split.md) uses this frozen catalog. D-413 (4)
+approved its §8 commercial terms: admin-approved institution eligibility, the larger applicable discount
+without stacking (including one-seat additions), buyer-paid renewal, per-candidate provider-confirmed terms,
+no automatic proration, no duplicate active paid plan, one-candidate minimum and the existing non-recycled
+founding cap. Group sales stay off: final sales/consent wording and activation still require the separate
+`GROUP-release` authority and acceptance. Other slices build disabled,
+with required CI and existing identity/money rules (D-370). Sources: `phonemsg-01M6892F33T035JZSAA1917NKY`,
+`phonemsg-01M6896AS74F9S9T45Y9M9FY75`. No real recipients or payment were supplied.

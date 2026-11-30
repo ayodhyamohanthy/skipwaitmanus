@@ -12,8 +12,8 @@
  * written to be read on their own. They must stay true to what the page
  * renders: no count, price, or outcome the product does not itself produce.
  */
-import { LANDING_SUMMARY, LANDING_TITLE } from "./landingContent";
-import { ASK_COST_SENTENCE, PAID_PLANS_SENTENCE } from "./moneyCopy";
+import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2 } from "./landingContent";
+import { PAID_PLANS_SENTENCE } from "./moneyCopy";
 
 export type ChangeFreq = "hourly" | "daily" | "weekly" | "monthly";
 
@@ -36,13 +36,15 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/explore", title: "Explore companies", description: "Request a referral at skipwait.me, Wipro, Neutrinos, TCS, and Merkle.", changefreq: "weekly", priority: "0.7" },
   { route: "/wall", title: "Internal openings shared by verified employees", description: "Hiring-now roles and walk-in events published privately by verified employees, with the company domain and the role details.", changefreq: "hourly", priority: "0.9" },
   { route: "/referrer", title: "Verify a work email to review private referrals", description: "Employees verify a company email once, then review private referral requests for their own company and choose whether to help.", changefreq: "weekly", priority: "0.6" },
-  { route: "/premium", title: "Buy referral credit packs", description: `${ASK_COST_SENTENCE} Extra credits are sold in one-time packs and never expire.`, changefreq: "weekly", priority: "0.7" },
+  { route: "/premium", title: "Get more referral requests", description: "Extra referral requests are paused. Existing balances still work. Get help with a recent payment.", changefreq: "weekly", priority: "0.7" },
   { route: "/plans", title: "Plans and credits", description: PAID_PLANS_SENTENCE, changefreq: "weekly", priority: "0.6" },
   { route: "/pricing", title: "Pricing", description: "Prices are in Indian rupees (INR) for India and US dollars (USD) everywhere else. The price you pay is shown before checkout.", changefreq: "weekly", priority: "0.6" },
   { route: "/employer", title: "Hire on skipwait.me", description: "Sponsor roles to opt-in job seekers, unlock anonymized opt-in talent, and manage a self-serve promotion budget.", changefreq: "monthly", priority: "0.4" },
   { route: "/job-referral-platforms", title: "Job referral platforms", description: "What a job referral platform is: the three models behind it, who each one suits, how they charge, and what a referral does and does not change.", changefreq: "monthly", priority: "0.6" },
   { route: "/choosing-a-job-referral-platform", title: "Choosing a job referral platform", description: "Four checks that separate a real referral service from a job board with extra steps, plus five red flags and a shortlist template.", changefreq: "monthly", priority: "0.6" },
   { route: "/how-employees-refer-candidates", title: "How employees refer candidates", description: "What happens between an employee deciding to help and the candidate hearing back: what the reviewer reads, how they choose, and what you get.", changefreq: "monthly", priority: "0.6" },
+  // MOBILE-landing-choice (D-414 rule 5): listed (sitemap, prerender) only while MOBILE_LANDING_V2 is on.
+  ...(MOBILE_LANDING_V2 ? [{ route: "/how-it-works", title: HOW_IT_WORKS.title, description: HOW_IT_WORKS.description, changefreq: "monthly", priority: "0.6" } satisfies PublicRoute] : []),
   { route: "/about", title: "About skipwait.me", description: "skipwait.me connects job seekers with verified employees who can refer them for a specific role at their company. What we do, what we sell, and who runs it.", changefreq: "monthly", priority: "0.4" },
   { route: "/contact", title: "Contact skipwait.me", description: "Questions about a payment, a referral request, or your account? Email us and a person will reply.", changefreq: "monthly", priority: "0.4" },
   { route: "/support", title: "Support", description: "Most questions are answered by a screen you already have access to. Money, verification, or data questions reach an administrator.", changefreq: "monthly", priority: "0.3" },

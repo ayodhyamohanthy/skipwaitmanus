@@ -2,7 +2,13 @@
 // drizzle query path, so the join, the status filter and the domain match are
 // exercised rather than asserted. `jobs.company` holds a DOMAIN; a row whose
 // company column carries the company NAME counts nothing (never fuzzy-matched).
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import { canonicalPeople, jobs, profiles, referralRequests, referralTransitionEvents, users, type Row } from "../drizzle/schema";
 import type { DemandCompany } from "../shared/companyDemand";
 import { isAskExpired } from "../shared/referral";
@@ -48,6 +54,19 @@ describe("loadCompanyDemand", () => {
   it("counts a name-only jobs.company value as nothing, never fuzzy-matching it", async () => {
     const db = store({ asks: [ask(100, 10, 1), ask(101, 13, 2)] });
     expect(await loadCompanyDemand([acme], NOW, db.db)).toEqual([{ slug: "acme", name: "Acme", people: 1 }]);
+  });
+
+  // D-393 (a): the demo seeker's sandbox requests are invisible to every real count.
+  it("never counts a sandbox request from the demo seeker as demand", async () => {
+    const db = store({
+      users: [user(1), user(2), user(9, { email: "seeker@reviewer.skipwait.me" })],
+      asks: [ask(100, 10, 1), ask(101, 10, 9), ask(102, 12, 9)],
+    });
+    expect(await loadCompanyDemand([acme, globex], NOW, db.db)).toEqual([
+      { slug: "acme", name: "Acme", people: 1 },
+      { slug: "globex", name: "Globex", people: 0 },
+    ]);
+    expect(await loadUnlistedDemand(["acme.com", "acme.io", "globex.com"], NOW, db.db)).toEqual([]);
   });
 
   it("excludes suspended accounts, suspended people, admins and non-pending requests", async () => {

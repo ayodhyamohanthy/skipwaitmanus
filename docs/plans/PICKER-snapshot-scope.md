@@ -39,6 +39,10 @@ Measured on origin on Nov 21: about four updates to these refs every ten minutes
    - Unreadable or shallow history still stops with no write.
    - The documented recheck-to-push race is not closed; no atomic multi-ref protocol is added.
 
+## Report append follow-up (D-372)
+
+The report command has a narrower late-parent refresh in [PICKER-report-append-snapshot](PICKER-report-append-snapshot.md): only a proven fast-forward of empty native reports for other task IDs may update its captured log parent before the ordinary final guard and non-force append. Same-task, unknown, file-changing, merge, rewritten or unreadable deltas still cause refusal/reread; a created log still invalidates the original snapshot. Claim and other marker write policies remain unchanged. This does not add an atomic multi-ref protocol or widen the approved one-task bootstrap exception.
+
 ## Tests (`scripts/nextTaskAuthoritativeRefs.test.ts`)
 
 Red first: the first two cases below reproduced the exact STOP on unchanged source.
@@ -50,6 +54,25 @@ All 17 earlier cases still pass, including:
 - bounded churn on the picked task's own heartbeat still stops with no write;
 - a created report-log, landing-slot, review or architect input still forces a reread;
 - deleted and new refs, report and heartbeat push retries, unavailable origin and shallow history behave as before.
+
+## Claim-race re-pick (D-324, November 24 2026)
+
+Measured dead end: with several sessions claiming at once, a claim that lost the race for its
+picked task threw `RefSnapshotChanged` out of the six-claim loop, so the command spent its three
+whole snapshot rereads on the same task and ended in `STOP: authoritative refs kept changing`
+without an assignment. A rival claim moves the picked task's own work branch, which is a lost
+race, not churn.
+
+Change (`scripts/next-task.mjs` only): `RefSnapshotChanged` carries the scoped refs that moved.
+When the picked task's own work branch is among them, the claim loop treats it as a lost race and
+re-picks inside the same bounded six-claim loop. Every other moved ref keeps the existing
+three-reread stop, so a task whose own heartbeat or lock keeps moving still ends in STOP with no
+write. Non-force pushes, main-by-content, the shared report/landing inputs and every eligibility
+rule are unchanged.
+
+Red first in `scripts/nextTaskAuthoritativeRefs.test.ts`: "re-picks when a rival claims the picked
+task during the read" reproduced exit 2 on unchanged source and passes with the change; the
+existing bounded-churn STOP case still passes.
 
 ## Status
 

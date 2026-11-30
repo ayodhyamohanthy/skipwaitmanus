@@ -11,6 +11,8 @@ import {
   IDLE_MS, ciStateFromRuns, epicSummaries, localSyncIssues, markerSubject, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderPick } from "./nextTaskText.mjs";
+import { branchFactsBatched, branchFactsPerRef, runLocalCleanup } from "./next-task.mjs";
+import { nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
 import { scopeViolations } from "./scope-check.mjs";
 
 const root = path.resolve(__dirname, "..");
@@ -96,7 +98,7 @@ const ownsOverlapHere = (a: unknown[], b: unknown[]) =>
  * The first version of this property returned early on `stop`/`wait` (zero assertions), asserted `build`
  * unconditionally (so a legitimate architect-first registry failed) and let a `resync`/`architect` re-hand of a
  * closed row through. This restatement has no early return, treats every handable kind as first-class, and is
- * pinned by 14 fixed boards and an assertion count. It imports nothing from the picker: the staleness and `owns`
+ * pinned by 16 fixed boards and an assertion count. It imports nothing from the picker: the staleness and `owns`
  * rules below are restated from their prose, so a production mistake cannot satisfy both sides of the comparison.
  */
 const emptyBoardEligibleRow = (tasks: ReturnType<typeof task>[], register: RegisterEntry[] = []): Outcome => {
@@ -118,6 +120,10 @@ const emptyBoardEligibleRow = (tasks: ReturnType<typeof task>[], register: Regis
     if (laneHeld || filesHeld) continue;
     return { kind: "build", id: t.id };
   }
+  // D-399: with nothing else eligible, the first in-sync row parked at `owner` that has a packet is built ahead
+  // (never landed: an `owner` row gets no review, fix or landing). A stale one stays with the owner (D-202).
+  const parked = tasks.find(t => t.status === "owner" && typeof t.packet === "string" && !stale(t));
+  if (parked) return { kind: "build", id: parked.id };
   return { kind: "none", id: null };
 };
 
@@ -179,7 +185,7 @@ describe("the task list Claude Code keeps (docs/plans/assignments.json)", () => 
     expect(ran).toBe(10);
   });
 
-  it("restates the first-pick property on 14 fixed boards, each rejecting a specific wrong picker", () => {
+  it("restates the first-pick property on 16 fixed boards, each rejecting a specific wrong picker", () => {
     // The wrong pickers the first version of the property let through (owner findings, PR #952, 2026-11-02):
     // returning the second or the last eligible row, handing a closed, `in-review` or `owner` row, handing a row
     // whose dependency is not done, answering `none`/`wait` while work is outstanding, never answering `architect`,
@@ -193,7 +199,9 @@ describe("the task list Claude Code keeps (docs/plans/assignments.json)", () => 
       { name: "first row closed", tasks: [task("A", { status: "done" }), task("B")], expect: { kind: "build", id: "B" } },
       { name: "only the last row is open", tasks: [task("A", { status: "done" }), task("B", { status: "done" }), task("C")], expect: { kind: "build", id: "C" } },
       { name: "two todo rows", tasks: [task("A"), task("B")], expect: { kind: "build", id: "A" } },
-      { name: "owner row is never handed", tasks: [task("A", { status: "owner" }), task("B")], expect: { kind: "build", id: "B" } },
+      { name: "owner row is never handed before a todo row", tasks: [task("A", { status: "owner" }), task("B")], expect: { kind: "build", id: "B" } },
+      { name: "owner row alone is built ahead (D-399)", tasks: [task("A", { status: "done" }), task("B", { status: "owner" })], expect: { kind: "build", id: "B" } },
+      { name: "owner row without a packet is never handed", tasks: [task("A", { status: "owner", packet: null })], expect: { kind: "none", id: null } },
       { name: "in-review row is never handed", tasks: [task("A", { status: "in-review" }), task("B")], expect: { kind: "build", id: "B" } },
       { name: "dependency not done, hand the dependency", tasks: [task("A", { dependsOn: ["B"] }), task("B")], expect: { kind: "build", id: "B" } },
       { name: "dependency done, hand the row", tasks: [task("A", { dependsOn: ["B"] }), task("B", { status: "done" })], expect: { kind: "build", id: "A" } },
@@ -212,8 +220,8 @@ describe("the task list Claude Code keeps (docs/plans/assignments.json)", () => 
       return `${actual.kind}:${actual.id}`;
     });
     // The boards pin every handable kind and are not one repeated answer, so a property that answered a constant —
-    // `none`, `wait`, or always the first or the last row — cannot satisfy all 14 lines above.
-    expect(answers).toHaveLength(14);
+    // `none`, `wait`, or always the first or the last row — cannot satisfy all 16 lines above.
+    expect(answers).toHaveLength(16);
     expect(new Set(answers).size).toBeGreaterThanOrEqual(6);
     for (const kind of ["none", "build", "architect", "resync"]) expect(answers.some(a => a.startsWith(`${kind}:`))).toBe(true);
   });
@@ -276,8 +284,10 @@ describe("main's CI decides first (D-082)", () => {
     const other = pick([task("A")], { ci: red, branches: [held] });
     expect(other).toMatchObject({ kind: "build", task: { id: "A" }, mainRedNote: true });
     expect(renderPick(other, { who: "Qwen · s1", date: "2026-11-11", claimed: false })).toContain("land nothing and merge nothing into main until main's CI is green");
-    // With nothing else eligible the honest answer is still red main's wait.
-    expect(pick([task("A", { status: "owner" })], { ci: red, branches: [held] })).toMatchObject({ kind: "wait", mainRed: true });
+    // With nothing else eligible the honest answer is still red main's wait (an owner row with no packet has nothing to build).
+    expect(pick([task("A", { status: "owner", packet: null })], { ci: red, branches: [held] })).toMatchObject({ kind: "wait", mainRed: true });
+    // D-399 with D-324: red main holds landings only, so a parked row with a packet is built ahead on its branch meanwhile.
+    expect(pick([task("A", { status: "owner" })], { ci: red, branches: [held] })).toMatchObject({ kind: "build", task: { id: "A" }, parked: "it waits for the owner" });
     const stale: [string, Branch] = ["agent/queue/fix-main-cccccccc", claimBy("Kimi · s2", "fix-main-cccccccc", 30)];
     expect(pick([task("A")], { ci: red, branches: [stale] })).toMatchObject({ kind: "fix-main", parent: "agent/queue/fix-main-cccccccc" });
   });
@@ -285,7 +295,7 @@ describe("main's CI decides first (D-082)", () => {
   it("stops when CI cannot be read; while CI re-runs after a failure, work goes on and landings wait (D-324)", () => {
     expect(pick([task("A")], { ci: { state: "unknown" } }).kind).toBe("stop");
     expect(pick([task("A")], { ci: { state: "running-after-red" } })).toMatchObject({ kind: "build", task: { id: "A" }, mainRedNote: true });
-    expect(pick([task("A", { status: "owner" })], { ci: { state: "running-after-red" } })).toMatchObject({ kind: "wait", mainRed: true });
+    expect(pick([task("A", { status: "owner", packet: null })], { ci: { state: "running-after-red" } })).toMatchObject({ kind: "wait", mainRed: true });
     expect(pick([task("A")], { ci: { state: "running" } })).toMatchObject({ kind: "build", ciRunning: true });
   });
 });
@@ -298,7 +308,10 @@ describe("new work: order, dependencies, lanes and claims", () => {
     ];
     const writing: [string, Branch] = ["agent/architect/a", claimBy("Kimi · s3", "A", 1)];
     const result = pick(tasks, { branches: [["agent/queue/c", claimBy("Qwen · s1", "C")], writing] });
-    expect(result).toMatchObject({ kind: "build", task: { id: "F" } });
+    // D-399: D shares C's busy lane, which no longer holds a build, so the oldest free row D comes before F.
+    expect(result).toMatchObject({ kind: "build", task: { id: "D" } });
+    const withoutD = tasks.filter(t => t.id !== "D");
+    expect(pick(withoutD, { branches: [["agent/queue/c", claimBy("Qwen · s1", "C")], writing] })).toMatchObject({ kind: "build", task: { id: "F" } });
     // D-109: nobody is writing A's packet, so the next agent writes it first.
     expect(pick(tasks, { branches: [["agent/queue/c", claimBy("Qwen · s1", "C")]] })).toMatchObject({ kind: "architect", task: { id: "A" } });
   });
@@ -318,7 +331,7 @@ describe("new work: order, dependencies, lanes and claims", () => {
   });
 
   it("says why nothing is pickable", () => {
-    const result = pick([task("A", { status: "done" }), task("B", { status: "owner" })]);
+    const result = pick([task("A", { status: "done" }), task("B", { status: "owner", packet: null })]);
     expect(result).toEqual({ kind: "none", skipped: [{ id: "A", reason: "done" }, { id: "B", reason: "waits for the owner" }] });
   });
 });
@@ -516,7 +529,15 @@ describe("dependsOn holds a landing, not only a build (D-134)", () => {
     const red = pick(tasks, { branches: [quietB], prs: [prB], prCi: [["agent/queue/b", "red"]], claimant: "Kimi · s2" });
     expect(red).toMatchObject({ kind: "build", task: { id: "A" } });
     const writingA: [string, Branch] = ["agent/queue/a", claimBy("Mistral · s5", "A", 0.5)];
-    const none = pick(tasks, { branches: [writingA, quietB], prs: [prB], prCi: [["agent/queue/b", "red"]], claimant: "Kimi · s2" });
+    // D-407 (4) amends D-134 here: with nothing else free, a QUIET withheld draft whose CI is red is handed out to be
+    // kept current (never landed); its normal stages stay withheld until A is done. D-412 (1): only once A itself has
+    // an open pull request with green required CI (B is about to become landable).
+    const prA: [string, string] = ["agent/queue/a", "https://github.com/o/r/pull/7"];
+    expect(pick(tasks, { branches: [writingA, quietB], prs: [prA, prB], prCi: [["agent/queue/a", "green"], ["agent/queue/b", "red"]], claimant: "Kimi · s2" }))
+      .toMatchObject({ kind: "takeover", task: { id: "B" }, refresh: "its draft's required CI is red" });
+    // While B's own holder is active, B is still theirs and nothing is handed out.
+    const activeB: [string, Branch] = ["agent/queue/b", claimBy("Qwen · s1", "B", 0.5)];
+    const none = pick(tasks, { branches: [writingA, activeB], prs: [prB], prCi: [["agent/queue/b", "red"]], claimant: "Kimi · s2" });
     expect(none).toMatchObject({ kind: "none" });
     expect(none.kind === "none" && none.skipped.find(x => x.id === "B")?.reason).toBe("waits for A");
   });
@@ -600,7 +621,7 @@ describe("dependsOn holds a landing, not only a build (D-134)", () => {
     const tasks = [task("B", { lane: "L", dependsOn: ["A"] }), task("A", { lane: "L" })];
     expect(pick(tasks, { branches: [busyB], prs: [prB], prCi: [["agent/queue/b", "red"]], claimant: "Kimi · s2" })).toMatchObject({ kind: "build", task: { id: "A" } });
   });
-  it("tasks that share a plan row write their status in their packet, and landing is fast-forward only", () => {
+  it("tasks that share a plan row write their status in their packet, and landing is via merge button (BRANCH-HYGIENE-2)", () => {
     const ctx = { who: "Kimi · s2", date: "2026-10-21", claimed: true };
     const shared = [task("A", { row: "D-048", lane: "a" }), task("B", { row: "D-048", lane: "b" })];
     const text = renderPick(pick(shared, { claimant: "Kimi · s2" }), ctx);
@@ -608,8 +629,9 @@ describe("dependsOn holds a landing, not only a build (D-134)", () => {
     expect(text).not.toContain("§3b row \"D-048\" to \"in progress");
     const own = renderPick(pick([task("C")], { claimant: "Kimi · s2" }), ctx);
     expect(own).toContain("§3b row \"C\"");
-    expect(own).toContain("git push origin <sha>:main");
-    expect(own).not.toContain("merge the pull request");
+    expect(own).toContain("gh pr merge <number> --merge");
+    expect(own).toContain("node scripts/branch-cleanup.mjs --apply --only <task id>");
+    expect(own).not.toContain("git push origin <sha>:main");
   });
   it("a lane-mate that depends on a task never makes that task's lane busy (no deadlock)", () => {
     const tasks = [task("A", { lane: "L" }), task("B", { lane: "L", dependsOn: ["A"] })];
@@ -750,6 +772,17 @@ describe("local and origin stay in sync (D-085)", () => {
   it("notes a local main behind origin so nobody reads stale docs", () => {
     expect(localSyncIssues({ local: [], branches: remote, claimant: null, mainBehind: 7 }).notes.join("\n")).toContain("7 commits behind origin/main");
   });
+
+  it("shows a local branch that is merged but not deleted as a note, never as blocking (BRANCH-HYGIENE-2)", () => {
+    const out = localSyncIssues({
+      local: [{ branch: "agent/queue/a", ahead: 2, dirty: false, path: "/wt/a", merged: true }],
+      branches: remote,
+      claimant: "Qwen · s1",
+    });
+    expect(out.blocking).toEqual([]);
+    expect(out.unpushed).toEqual([]);
+    expect(out.notes.join("\n")).toContain("agent/queue/a is merged but not deleted: git branch -d agent/queue/a");
+  });
 });
 
 describe("markers and printed steps", () => {
@@ -761,11 +794,13 @@ describe("markers and printed steps", () => {
     expect(parseMarker("Fix the claim flow")).toBeNull();
   });
 
-  it("tells a Tier 1 builder to stop at a draft PR, and a Tier 2 builder to land only when green", () => {
+  it("tells a Tier 1 and a Tier 2 builder alike to land only when green (D-370, D-389)", () => {
     const ctx = { who: "Qwen · s1", date: "2026-10-20", claimed: true };
     const t1 = renderPick({ kind: "build", task: task("M", { tier: 1 }), ciRunning: false }, ctx);
-    expect(t1).toContain("DRAFT pull request");
-    expect(t1).toContain("Never land it yourself");
+    expect(t1).toContain("Land under D-082");
+    expect(t1).toContain("auto-merge");
+    expect(t1).not.toContain("DRAFT");
+    expect(t1).not.toContain("different session");
     const t2 = renderPick({ kind: "build", task: task("N"), ciRunning: true }, ctx);
     expect(t2).toContain("Land under D-082");
     expect(t2).toContain('"status" to "done" in docs/plans/assignments.json');
@@ -800,14 +835,13 @@ describe("markers and printed steps", () => {
     const land1 = renderPick({ kind: "land", task: task("M", { tier: 1 }), work: "agent/queue/m", pr: "https://github.com/o/r/pull/9", lock: "agent/review/m", tier1: true, from: "Mistral · r1" }, ctx);
     expect(land1).toContain("LAND M");
     expect(land1).toContain("re-run the full gate");
-    // D-134 (6): landing is a fast-forward to the exact green commit (the merge button only for an up-to-date branch), never squash, with a step for a refused push.
-    expect(land1).toContain("git push origin <sha>:main");
-    expect(land1).toContain("If that push is refused because main moved");
-    expect(land1).toContain("never squash or rebase-merge");
+    expect(land1).toContain("gh pr merge <number> --merge");
+    expect(land1).toContain("never `--admin`, `--squash` or `--rebase`");
+    expect(land1).toContain("node scripts/branch-cleanup.mjs --apply --only <task id>");
     const fixMain = renderPick({ kind: "fix-main", sha: "c".repeat(40), url: "https://ci/run/2", lock: "agent/queue/fix-main-cccccccc", parent: null, from: null }, ctx);
-    expect(fixMain).toContain("git push origin <sha>:main");
-    expect(fixMain).not.toContain("Then merge it");
-    expect(fixMain).toContain("if that push is refused because main moved");
+    expect(fixMain).toContain("gh pr merge <number> --merge");
+    expect(fixMain).toContain("never `--admin`, `--squash` or `--rebase`");
+    expect(fixMain).toContain("node scripts/branch-cleanup.mjs --apply --only <task id>");
     // D-074: a Tier 1 landing checks that nothing was pushed after the pass verdict.
     expect(land1).toContain("was never reviewed (D-074)");
     expect(land1).toContain("<reviewed>..origin/agent/queue/m ^origin/main");
@@ -1191,7 +1225,7 @@ describe("hardening from the D-085 review", () => {
     for (const p of [{ kind: "fix-main", sha: "c".repeat(40), url: "u", lock: "agent/queue/fix-main-cccccccc" }, { kind: "continue", of: "fix-main", sha: "c".repeat(40), url: "u", lock: "agent/queue/fix-main-cccccccc" }]) {
       const text = renderPick(p, ctx);
       expect(text).toContain('--heartbeat --as "Kimi · s2"');
-      expect(text).toContain("worktree add ../skipwaitmanus-wt/fix-main-cccccccc agent/queue/fix-main-cccccccc");
+      expect(text).toContain("worktree add ../skipwaitmanus-wt/fix-main-cccccccc-s2 agent/queue/fix-main-cccccccc");
       expect(text).not.toContain("main's own CI is green");
     }
   });
@@ -1199,7 +1233,7 @@ describe("hardening from the D-085 review", () => {
   it("a freshly claimed packet's worktree tracks the lock the claim pushed", () => {
     const text = renderPick({ kind: "architect", task: task("P", { status: "architect", packet: null }), lock: "agent/architect/p", lockExists: false }, { who: "Claude Code · s9", date: "d", claimed: true });
     expect(text).not.toContain("-b agent/architect/p origin/main");
-    expect(text).toContain("worktree add ../skipwaitmanus-wt/architect-p agent/architect/p");
+    expect(text).toContain("worktree add ../skipwaitmanus-wt/architect-p-s9 agent/architect/p");
   });
 
   it("local sync covers packets, fixes and landings; never tells anyone to push onto someone else's branch", () => {
@@ -1795,19 +1829,31 @@ describe("PICKER-lane-busy", () => {
   it("builds disjoint work while the builder's green Tier 1 PR awaits independent review", () => {
     expect(pick(laneTasks(["client/a.ts"], ["client/b.ts"]), waiting())).toMatchObject({ kind: "build", task: { id: "B" } });
   });
-  it("keeps overlapping ownership blocked even with a green PR", () => {
-    expect(pick(laneTasks(["client/"], ["client/b.ts"]), waiting()).kind).not.toBe("build");
+  // D-399 (owner, Nov 25: "no wait no holds"): a busy lane never holds a build. Overlapping files are named, so the
+  // builder works in its own worktree and the second lander merges main (D-309, D-314); unknown ownership names none.
+  it("builds same-lane work with overlapping ownership, naming the overlap", () => {
+    expect(pick(laneTasks(["client/"], ["client/b.ts"]), waiting())).toMatchObject({ kind: "build", task: { id: "B" }, overlaps: ["A"] });
   });
   it.each([[undefined, ["client/b.ts"]], [["client/a.ts"], undefined], [undefined, undefined]])(
-    "does not assume missing ownership is disjoint (%j, %j)", (a, b) => {
-      expect(pick(laneTasks(a, b), waiting()).kind).not.toBe("build");
+    "builds same-lane work with missing ownership, naming no overlap (%j, %j)", (a, b) => {
+      const result = pick(laneTasks(a, b), waiting());
+      expect(result).toMatchObject({ kind: "build", task: { id: "B" } });
+      expect(result).not.toHaveProperty("overlaps");
     },
   );
-  it.each(["red", "running", "running-after-red", "unknown", "error"])("does not release an active %s PR", ci => {
-    expect(pick(laneTasks(["client/a.ts"], ["client/b.ts"]), waiting(ci)).kind).not.toBe("build");
+  // Another session is handed B; A's own builder keeps its own work first (D-085), which is not a lane hold.
+  it("hands A's pending review first when its CI is unknown (real work, not a hold)", () => {
+    expect(pick(laneTasks(["client/a.ts"], ["client/b.ts"]), { ...waiting("unknown"), claimant: "Kimi · next" })).toMatchObject({ kind: "review", task: { id: "A" } });
   });
-  it("keeps a claimed build with no PR in its lane", () => {
-    expect(pick(laneTasks(["client/a.ts"], ["client/b.ts"]), { ...waiting(), prs: [] }).kind).not.toBe("build");
+  // A red task still holds its own lane (D-109, unchanged by D-399's busy-lane change).
+  it("keeps the same-lane hold of a red PR whose builder is making it green", () => {
+    expect(pick(laneTasks(["client/a.ts"], ["client/b.ts"]), { ...waiting("red"), claimant: "Kimi · next" }).kind).not.toBe("build");
+  });
+  it.each(["running", "running-after-red", "error"])("builds disjoint same-lane work beside an active %s PR", ci => {
+    expect(pick(laneTasks(["client/a.ts"], ["client/b.ts"]), { ...waiting(ci), claimant: "Kimi · next" })).toMatchObject({ kind: "build", task: { id: "B" } });
+  });
+  it("builds disjoint same-lane work beside a claimed build with no PR", () => {
+    expect(pick(laneTasks(["client/a.ts"], ["client/b.ts"]), { ...waiting(), prs: [], claimant: "Kimi · next" })).toMatchObject({ kind: "build", task: { id: "B" } });
   });
   it("releases disjoint work while a green Tier 2 PR waits for landing", () => {
     const tasks = laneTasks(["client/a.ts"], ["client/b.ts"]);
@@ -2112,5 +2158,128 @@ describe("D-202: every pick opens with the newest decisions", () => {
       { kind: "continue", of: "resync", task: task("A"), lock: "agent/architect/a" },
     ];
     for (const p of picks) expect(renderPick(p as never, ctx).startsWith("Newest decisions (read before you work):")).toBe(true);
+  });
+});
+
+describe("runLocalCleanup (BRANCH-HYGIENE-2)", () => {
+  it("deletes merged local branches whose upstream is gone and reports one line", () => {
+    const deleted: string[] = [];
+    const logs: string[] = [];
+    const errors: string[] = [];
+    const mockTryGit = (cmd: string, ...args: string[]) => {
+      if (cmd === "worktree" && args[0] === "list") return "worktree /repo\nbranch refs/heads/main\n\n";
+      if (cmd === "for-each-ref") {
+        return "main\t" + "a".repeat(40) + "\t\n" +
+               "agent/queue/done-task\t" + "b".repeat(40) + "\t[gone]\n" +
+               "agent/queue/active-task\t" + "c".repeat(40) + "\t[ahead 1]\n";
+      }
+      if (cmd === "merge-base" && args[0] === "--is-ancestor") {
+        return args[1] === "b".repeat(40) ? "" : null;
+      }
+      if (cmd === "branch" && args[0] === "-d") {
+        deleted.push(args[1]);
+        return "";
+      }
+      return null;
+    };
+    const res = runLocalCleanup({
+      tryGit: mockTryGit as any,
+      log: (msg: string) => logs.push(msg),
+      err: (msg: string) => errors.push(msg),
+    });
+    expect(deleted).toEqual(["agent/queue/done-task"]);
+    expect(res.deleted).toEqual(["agent/queue/done-task"]);
+    expect(logs.some(l => l.includes("LOCAL: deleted 1 of 1 merged local branches"))).toBe(true);
+  });
+
+  it("never blocks on git failure", () => {
+    const mockTryGit = () => { throw new Error("git crash"); };
+    const res = runLocalCleanup({ tryGit: mockTryGit as any });
+    expect(res.deleted).toEqual([]);
+    expect(res.failed).toEqual([]);
+  });
+});
+
+// PICKER-branch-scan-batch (D-324): the picker's branch scan reads every ref in a bounded number of git processes,
+// not three per ref, and answers exactly what the per-ref read answers for the same tips.
+describe("PICKER-branch-scan-batch: batched branch scan", () => {
+  const fixture = () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "branch-scan-"));
+    const id = { GIT_AUTHOR_NAME: "Fixture", GIT_AUTHOR_EMAIL: "fixture@example.invalid", GIT_COMMITTER_NAME: "Fixture", GIT_COMMITTER_EMAIL: "fixture@example.invalid" };
+    const g = (args: string[], input?: string, env: Record<string, string> = {}) =>
+      execFileSync("git", args, { cwd: dir, encoding: "utf8", input, env: { ...process.env, ...id, ...env } }).trim();
+    g(["init", "-q"]);
+    const tree = (files: Record<string, string>) => g(["mktree"], Object.entries(files).map(([name, body]) => `100644 blob ${g(["hash-object", "-w", "--stdin"], body)}\t${name}\n`).join(""));
+    let clock = 1_790_000_000;
+    const commit = (t: string, parents: string[], subject: string, at = (clock += 60)) =>
+      g(["commit-tree", t, ...parents.flatMap(p => ["-p", p]), "-m", subject], undefined, { GIT_AUTHOR_DATE: `${at} +0000`, GIT_COMMITTER_DATE: `${at} +0000` });
+    const base = tree({ "a.txt": "a" });
+    const a = commit(base, [], "main one");
+    const mainTree = tree({ "a.txt": "a", "b.txt": "b" });
+    const b = commit(mainTree, [a], "main two");
+    g(["update-ref", "refs/remotes/origin/main", b]);
+    const tips: Record<string, string> = {};
+    tips.merged = a;
+    // Marker-only chain on main, including two markers in the same second.
+    const c1 = commit(mainTree, [b], "Claim TASK-1: Fixture · aaaa", 1_800_000_000);
+    tips.markerOnly = commit(mainTree, [c1], "Heartbeat TASK-1: Fixture · aaaa", 1_800_000_000);
+    // File-changing work then a marker.
+    const w1 = commit(tree({ "a.txt": "a", "b.txt": "b", "w.txt": "w" }), [b], "Work on TASK-2");
+    tips.work = commit(tree({ "a.txt": "a", "b.txt": "b", "w.txt": "w" }), [w1], "Claim TASK-2: Fixture · bbbb");
+    // An empty commit whose subject is not a marker.
+    tips.emptyNonMarker = commit(mainTree, [b], "just a note");
+    // Clock skew: the child is older than its parent.
+    const s1 = commit(mainTree, [b], "Claim TASK-3: Fixture · cccc", 1_900_000_000);
+    tips.skew = commit(mainTree, [s1], "Heartbeat TASK-3: Fixture · cccc", 1_700_000_000);
+    // Main merged into a branch that forked before main's second commit.
+    const f1 = commit(tree({ "a.txt": "a", "f.txt": "f" }), [a], "Fork work");
+    const m1 = commit(tree({ "a.txt": "a", "b.txt": "b", "f.txt": "f" }), [f1, b], "Merge main into fork");
+    tips.mainMergedIn = commit(tree({ "a.txt": "a", "b.txt": "b", "f.txt": "f" }), [m1], "Claim TASK-4: Fixture · dddd");
+    // Two side lines beyond main merged together (a non-linear range).
+    const x = commit(tree({ "a.txt": "a", "b.txt": "b", "x.txt": "x" }), [b], "Side x", 1_850_000_000);
+    const y = commit(tree({ "a.txt": "a", "b.txt": "b", "y.txt": "y" }), [b], "Side y", 1_850_000_000);
+    tips.sideMerge = commit(tree({ "a.txt": "a", "b.txt": "b", "x.txt": "x", "y.txt": "y" }), [x, y], "Merge side y");
+    tips.sameTip = tips.work;
+    const read = nullableBoundedGitReader({ cwd: dir, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+    let calls = 0;
+    const counted = (...args: string[]) => { calls += 1; return read(...args); };
+    return { dir, tips, commit, mainTree, b, read, counted, calls: () => calls, reset: () => { calls = 0; } };
+  };
+
+  it("equals the per-ref read for merged, marker-only, work, skewed, merge-holding and deleted refs", () => {
+    const f = fixture();
+    try {
+      const all = [...Object.values(f.tips), "0123456789abcdef0123456789abcdef01234567"];
+      const batched = branchFactsBatched(all, f.read);
+      for (const tip of all) expect(batched.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+      expect(batched.get(f.tips.merged)).toEqual({ merged: true, commits: [], merges: 0 });
+      expect(batched.get(f.tips.skew)?.commits.map(c => c.subject)).toEqual(["Claim TASK-3: Fixture · cccc", "Heartbeat TASK-3: Fixture · cccc"]);
+      expect(batched.get(f.tips.sideMerge)?.merges).toBe(1);
+      expect(batched.get(f.tips.mainMergedIn)?.commits.map(c => c.subject)).toEqual(["Fork work", "Claim TASK-4: Fixture · dddd"]);
+    } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  });
+
+  it("reads N linear refs in two git processes, plus one ordered log per range that holds a merge commit", () => {
+    const f = fixture();
+    try {
+      const linear = Array.from({ length: 40 }, (_, i) => f.commit(f.mainTree, [f.b], `Heartbeat TASK-${i}: Fixture · eeee`));
+      f.reset();
+      const batched = branchFactsBatched([...linear, f.tips.merged, f.tips.work, f.tips.markerOnly], f.counted);
+      expect(f.calls()).toBe(2);
+      f.reset();
+      branchFactsBatched([...linear, f.tips.sideMerge, f.tips.mainMergedIn], f.counted);
+      expect(f.calls()).toBe(4);
+      for (const tip of linear) expect(batched.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+    } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  });
+
+  it("falls back to the per-ref read when the batched read fails, never to a guess", () => {
+    const f = fixture();
+    try {
+      const failing = (...args: string[]) => (args[0] === "rev-list" && args[1] === "--parents" ? null : f.read(...args));
+      const tips = Object.values(f.tips);
+      const batched = branchFactsBatched(tips, failing);
+      for (const tip of tips) expect(batched.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+    } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 });

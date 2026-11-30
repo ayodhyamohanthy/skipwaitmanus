@@ -17,7 +17,7 @@ afterEach(() => {
 
 describe("goalSurfaces flag module", () => {
   it("releases only what RELEASED lists", () => {
-    expect(releasedGoalSurfaces()).toEqual(["home",  "home-signed-in",  "referrer",  "referrer-home",  "invite",  "post-opportunity",  "admin",  "admin-money",  "admin-approvals",  "admin-ops",  "admin-people",  "alerts",  "assistants",  "conversation",  "developers",  "discovery",  "email-review",  "employer",  "employer-billing",  "employer-talent",  "for-companies",  "inbox",  "landed",  "links",  "messages",  "onboarding",  "plans",  "policy",  "pricing",  "profile",  "settings",  "share",  "start",  "suggest-company",  "support",  "system",  "verify",  "sign-in",  "public-profile"]);
+    expect(releasedGoalSurfaces()).toEqual(["home",  "home-signed-in",  "referrer",  "referrer-home",  "invite",  "post-opportunity",  "admin",  "admin-money",  "admin-approvals",  "admin-ops",  "admin-people",  "alerts",  "assistants",  "conversation",  "developers",  "discovery",  "email-review",  "employer",  "employer-billing",  "employer-talent",  "for-companies",  "inbox",  "landed",  "links",  "messages",  "onboarding",  "plans",  "policy",  "pricing",  "profile",  "settings",  "share",  "start",  "suggest-company",  "support",  "system",  "verify",  "sign-in",  "public-profile",  "premium",  "skippy"]);
     for (const id of releasedGoalSurfaces()) {
       expect(goalSurfaceIds()).toContain(id);
     }
@@ -59,18 +59,21 @@ describe("goalSurfaces flag module", () => {
     expect(goalSurfaceDecision("home", "production", "")).toBe(true);
     expect(goalSurfaceDecision("home-signed-in", "production", "")).toBe(true);
     expect(goalSurfaceDecision("inbox", "production", "")).toBe(true);
-    expect(goalSurfaceDecision("skippy", "production", "")).toBe(false);
+    expect(goalSurfaceDecision("skippy", "production", "")).toBe(true);
+    expect(goalSurfaceDecision("queue", "production", "")).toBe(false);
     // deploy-pages.yml must never pass the retired landing flags or
     // VITE_GOAL_SURFACES (D-097: production truth in code).
     const workflow = readFileSync(join(__dirname, "..", "..", "..", ".github", "workflows", "deploy-pages.yml"), "utf8");
     expect(workflow).not.toMatch(/VITE_GOAL_UI_LANDING/);
     expect(workflow).not.toMatch(/VITE_GOAL_SURFACES/);
-    // Home still reads goalSurfaces; retired sign-in keeps only its goal routes.
+    // Retired Home and sign-in render only their goal routes, without a design switch.
     const home = readFileSync(join(__dirname, "..", "pages", "Home.tsx"), "utf8");
     const signIn = readFileSync(join(__dirname, "..", "pages", "SignIn.tsx"), "utf8");
     expect(home).not.toMatch(/@\/lib\/goalFlags/);
     expect(signIn).not.toMatch(/@\/lib\/goalFlags/);
-    expect(home).toMatch(/goalSurfaceOn\("home"\)/);
+    expect(home).not.toMatch(/goalSurfaceOn|components\/kit/);
+    expect(home).toContain("<GoalLandingV9 />");
+    expect(home).toContain("<HomeSignedIn />");
     expect(signIn).not.toMatch(/goalSurfaceOn|@\/components\/kit/);
     expect(signIn).toContain("<GoalSignInPage />");
     expect(signIn).toContain("<GoalSignIn />");

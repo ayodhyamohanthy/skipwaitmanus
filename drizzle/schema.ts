@@ -1,4 +1,4 @@
-import { bigint, boolean, check, customType, index, int, mysqlEnum, mysqlTable, primaryKey, text, timestamp, uniqueIndex, varchar, foreignKey, ForeignKeyBuilder } from "drizzle-orm/mysql-core";
+import { bigint, boolean, check, customType, index, int, json, mysqlEnum, mysqlTable, primaryKey, text, timestamp, uniqueIndex, varchar, foreignKey, ForeignKeyBuilder } from "drizzle-orm/mysql-core";
 import { sql } from "drizzle-orm";
 import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 
@@ -369,10 +369,16 @@ export const assistantApprovals = mysqlTable("assistantApprovals", {
   attachmentIds: text("attachmentIds"),
   idempotencyKey: varchar("idempotencyKey", { length: 64 }),
   executedRequestId: int("executedRequestId"),
+  // SKIPPY-6 (D-290 (1)): set when a seeker's own agent requested the send, so
+  // approve can check that grant's live state and count its sends. Null for
+  // seeker-initiated approvals, which keep today's behaviour.
+  grantId: int("grantId").references(() => seekerAgentGrants.id, { onDelete: "set null" }),
+  // SKIPPY-7 (D-201 (4)): 'seeker' | 'agent_auto'. Null for rows created before SKIPPY-7.
+  decidedBy: varchar("decidedBy", { length: 16 }),
   expiresAt: timestamp("expiresAt").notNull(),
   decidedAt: timestamp("decidedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-}, table => [index("assistant_approvals_user_idx").on(table.userId), index("assistant_approvals_status_idx").on(table.status), index("assistant_approvals_expiry_idx").on(table.expiresAt)]);
+}, table => [index("assistant_approvals_user_idx").on(table.userId), index("assistant_approvals_status_idx").on(table.status), index("assistant_approvals_expiry_idx").on(table.expiresAt), index("assistant_approvals_grant_idx").on(table.grantId, table.createdAt)]);
 
 export const jobs = mysqlTable("jobs", {
   id: int("id").autoincrement().primaryKey(),
@@ -649,12 +655,16 @@ export const referralReviewDeliveries = mysqlTable("referralReviewDeliveries", {
   leaseOwner: varchar("leaseOwner", { length: 64 }),
   leaseExpiresAt: timestamp("leaseExpiresAt"),
   nextAttemptAt: timestamp("nextAttemptAt"),
+  ownerAlertStatus: mysqlEnum("ownerAlertStatus", ["pending", "leased", "sent"]),
+  ownerAlertLeaseOwner: varchar("ownerAlertLeaseOwner", { length: 64 }),
+  ownerAlertLeaseExpiresAt: timestamp("ownerAlertLeaseExpiresAt"),
+  ownerAlertSentAt: timestamp("ownerAlertSentAt"),
   providerMessageId: varchar("providerMessageId", { length: 255 }),
   lastError: varchar("lastError", { length: 255 }),
   sentAt: timestamp("sentAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, table => [ foreignKey({ name: "referralReviewDeliveries_referralRequestId_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),uniqueIndex("referral_review_delivery_recipient_unique").on(table.referralRequestId, table.referrerId, table.channel, table.grantVersion), index("referral_review_delivery_claim_idx").on(table.status, table.nextAttemptAt, table.leaseExpiresAt)]);
+}, table => [ foreignKey({ name: "referralReviewDeliveries_referralRequestId_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),uniqueIndex("referral_review_delivery_recipient_unique").on(table.referralRequestId, table.referrerId, table.channel, table.grantVersion), index("referral_review_delivery_claim_idx").on(table.status, table.nextAttemptAt, table.leaseExpiresAt), index("referral_review_owner_alert_idx").on(table.ownerAlertStatus, table.ownerAlertLeaseExpiresAt, table.id)]);
 
 export const workEmailOtpCodes = mysqlTable("workEmailOtpCodes", {
   id: int("id").autoincrement().primaryKey(),
@@ -1334,6 +1344,11 @@ export const seekerAgentGrants = mysqlTable("seekerAgentGrants", {
   keyHash: varchar("keyHash", { length: 64 }).notNull(),
   canLookup: boolean("canLookup").default(true).notNull(),
   canDraft: boolean("canDraft").default(true).notNull(),
+  // SKIPPY-6 (D-290 (1)): off by default. Only lets the agent *request* a send;
+  // the seeker approves every one in their own session.
+  canSend: boolean("canSend").default(false).notNull(),
+  // SKIPPY-7 (D-201 (4), D-141): opt-in auto-send within the grant's limits.
+  autoSend: boolean("autoSend").default(false).notNull(),
   maxCreditsPerAsk: int("maxCreditsPerAsk").notNull(),
   maxCreditsPerDay: int("maxCreditsPerDay").notNull(),
   maxCreditsPerWeek: int("maxCreditsPerWeek").notNull(),
@@ -1381,6 +1396,19 @@ export const seekerAgentEvents = mysqlTable("seekerAgentEvents", {
   detail: varchar("detail", { length: 600 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [index("seeker_agent_events_grant_idx").on(table.grantId, table.createdAt), index("seeker_agent_events_user_idx").on(table.userId, table.createdAt)]);
+
+/**
+ * SKIPPY-6 (D-142 label): how an ask was started. `agent` means a seeker's own
+ * AI agent drafted it and the seeker approved the send, so the referrer sees
+ * "Sent via the seeker's assistant". `skippy` is Skippy's own send, for
+ * analytics only. One row per ask; an ask without a row is a normal page send.
+ */
+export const askOrigins = mysqlTable("askOrigins", {
+  referralRequestId: int("referralRequestId").primaryKey().references(() => referralRequests.id, { onDelete: "cascade" }),
+  channel: mysqlEnum("channel", ["skippy", "agent"]).notNull(),
+  agentGrantId: int("agentGrantId").references(() => seekerAgentGrants.id, { onDelete: "set null" }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [index("ask_origins_channel_idx").on(table.channel, table.createdAt)]);
 
 /** D-148 (0107): the level a seeker picks for themselves (1-10). Display only (plans "Who you can ask"); never inferred. */
 export const seekerLevels = mysqlTable("seekerLevels", {
@@ -1466,4 +1494,37 @@ export const bandedFoundingMemberships = mysqlTable("bandedFoundingMemberships",
   foreignKey({ name: "banded_founding_counter_fk", columns: [table.site, table.planId], foreignColumns: [bandedFoundingCounters.site, bandedFoundingCounters.planId] }),
   check("banded_founding_sequence_cap", sql`${table.issuedSequence} IS NULL OR ${table.issuedSequence} BETWEEN 1 AND CASE ${table.planId} WHEN 'early_to_mid' THEN 500 WHEN 'mid_to_senior' THEN 250 WHEN 'senior_to_executive' THEN 100 ELSE 0 END`),
   check("banded_founding_state", sql`(${table.status} = 'reserved' AND ${table.issuedSequence} IS NULL AND ${table.issuedAt} IS NULL AND ${table.releasedAt} IS NULL) OR (${table.status} = 'issued' AND ${table.issuedSequence} IS NOT NULL AND ${table.issuedAt} IS NOT NULL AND ${table.releasedAt} IS NULL) OR (${table.status} = 'released' AND ${table.issuedSequence} IS NULL AND ${table.issuedAt} IS NULL AND ${table.releasedAt} IS NOT NULL)`),
+]);
+
+// 0124: BANDED-grants-intents-migration: durable checkout ownership before fulfillment.
+export const bandedCheckoutIntents = mysqlTable("bandedCheckoutIntents", {
+  id: int("id").autoincrement().primaryKey(),
+  site: mysqlEnum("site", ["test", "live"]).notNull(),
+  checkoutIntentId: varchar("checkoutIntentId", { length: 96 }).notNull(),
+  userId: int("userId").references(() => users.id, { onDelete: "set null" }),
+  kind: mysqlEnum("kind", ["plan", "referral"]).notNull(),
+  planId: mysqlEnum("planId", ["early_to_mid", "mid_to_senior", "senior_to_executive"]),
+  billingRoute: mysqlEnum("billingRoute", ["IN", "INTL"]).notNull(),
+  currency: mysqlEnum("currency", ["INR", "USD"]).notNull(),
+  expectedTotal: int("expectedTotal", { unsigned: true }).notNull(),
+  fingerprint: varchar("fingerprint", { length: 64 }).notNull(),
+  cart: json("cart").notNull(),
+  hostedPageId: varchar("hostedPageId", { length: 128 }),
+  invoiceId: varchar("invoiceId", { length: 128 }),
+  subscriptionId: varchar("subscriptionId", { length: 80 }),
+  status: mysqlEnum("status", ["creating", "pending", "fulfilled", "requires_review", "cancelled"]).default("creating").notNull(),
+  failureReason: varchar("failureReason", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  replayDeadline: timestamp("replayDeadline").notNull(),
+  lastCheckedAt: timestamp("lastCheckedAt"),
+  fulfilledAt: timestamp("fulfilledAt"),
+}, table => [
+  uniqueIndex("banded_intents_checkout_unique").on(table.site, table.checkoutIntentId),
+  uniqueIndex("banded_intents_hosted_page_unique").on(table.site, table.hostedPageId),
+  uniqueIndex("banded_intents_invoice_unique").on(table.site, table.invoiceId),
+  index("banded_intents_reconcile_idx").on(table.status, table.lastCheckedAt, table.createdAt),
+  index("banded_intents_recovery_idx").on(table.userId, table.site, table.createdAt),
+  check("banded_intents_expected_total_positive", sql`${table.expectedTotal} > 0`),
 ]);

@@ -2,6 +2,12 @@
 // over live requests, k-anonymous from 3 up, and the liveness predicate is the
 // runtime's own isAskExpired (imported, never re-implemented).
 import { afterEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("./askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("./askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import type { isAskExpired } from "./referral";
 
 // The clock-removal proof needs isAskExpired stubbed to "never expires". The
@@ -24,7 +30,6 @@ import {
   companyDemandListResponseSchema,
   countDemandPeople,
   countUnlistedDemand,
-  demandBonusLine,
   demandCountLine,
   demandFewLine,
   demandHelpLine,
@@ -267,10 +272,11 @@ describe("copy", () => {
     expect(demandLine({ state: "count", people: 3 }, "Acme")).toBe("3 people are asking for a referral at Acme.");
   });
 
-  it("invites employees to verify and never promises a payout", () => {
+  it("invites employees to verify without bonus language (D-374)", () => {
     expect(demandHelpLine("Acme")).toBe("Work at Acme? Verify your work email to help.");
-    expect(demandBonusLine("Acme")).toBe("If Acme pays employees a referral bonus, Acme sets and pays it under its own rules. skipwait.me never pays referrers.");
-    expect(demandBonusLine("Acme")).not.toMatch(/\d|[$₹€£]|guarantee/i);
+    expect(demandHelpLine("Acme")).not.toMatch(/bonus/i);
+    expect(demandHelpLine("Acme")).not.toMatch(/credit/i);
+    expect(demandHelpLine("Acme")).not.toMatch(/payout/i);
   });
 
   it("says what the list covers and what an unlisted company can do", () => {
@@ -279,7 +285,7 @@ describe("copy", () => {
   });
 
   it("uses referral words only: no credit, no noun ask, no availability framing", () => {
-    const lines = [demandCountLine("Acme", 20), demandFewLine("Acme"), demandHelpLine("Acme"), demandBonusLine("Acme"), DEMAND_UNLISTED_SEEKER_LINE, DEMAND_UNLISTED_EMPLOYEE_LINE];
+    const lines = [demandCountLine("Acme", 20), demandFewLine("Acme"), demandHelpLine("Acme"), DEMAND_UNLISTED_SEEKER_LINE, DEMAND_UNLISTED_EMPLOYEE_LINE];
     for (const line of lines) {
       expect(line).not.toMatch(/credit/i);
       expect(line).not.toMatch(/\b(an?|the|my|your) ask\b/i);
