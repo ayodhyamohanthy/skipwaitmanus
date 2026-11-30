@@ -1435,3 +1435,66 @@ No source deletion, test run of the product, production action, payment,
 price, legal wording, login method, money rule or completed retirement is
 claimed by this ruling. Required CI and protected auto-merge remain mandatory.
 
+
+### November 29 admin-people release-acceptance routing receipt (D-200, D-373 (6))
+
+**Technical execution under existing decisions, not a new owner decision or UNBLOCK.**
+Ancillary routing for assigned MAKEGREEN `D-048-K-admin-people`,
+`GPT-6.1 Sol · 05cd`, checked main `2c86b828a412ed8be24470cc4928fb6f3aeabe7b`
+through D-416. [PR #1205](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1205)
+merged as `276c0fea1da3722b919e6859b4d742238a4fdabb` on November 16, but its
+live acceptance is explicitly unclaimed. Merged-branch ancestry makes the picker
+call the still-`todo` release done; it does not supply that missing evidence.
+
+Apply D-200 (2), `docs/BUILD_CONTINUITY.md` checklist item 13 and D-373 (6):
+change only the existing `D-048-R-admin-people` branch and remaining-work note in
+`docs/plans/assignments.json` to register the remotely unoccupied carrier
+`agent/queue/d048-r-admin-people-acceptance`. Preserve its ID, position, `todo`,
+`D-344` sync stamp, lane, tier, owns and dependencies, all other rows and K's
+existing R dependency. Preserve PR #1205, old refs/reports/history and inherit no
+PASS. A separate protected docs-only PR exposes the remaining acceptance without
+making that registration depend on K's own landing. Registration creates no
+branch or source assignment; only a later legitimate picker claim authorizes work.
+
+The [release packet](plans/D-048-phase-3-split.md) still requires current canonical
+signed-in administrator captures and inspection of `/admin/users` and
+`/admin/privacy-requests` at 1280 and 390, exact deployed web/API identity and
+readiness, and the 24-hour production Sentry release/route watch. This evidence
+remains **unverified**. D-370 removes independent review, not acceptance or required
+CI; D-349 waives the conditional seven-day retirement soak, not the 24-hour watch.
+D-407 (1)(c)/(d) forbids a fabricated blocked report for this unfinished dependency
+or acceptance. `admin-people` stays RELEASED: no switch replay, auth, payout,
+product, price, schema or live effect, gate waiver or completion is claimed.
+
+### November 29 admin-money release-acceptance routing receipt (D-200, D-373 (6))
+
+**Technical execution under existing decisions, not a new owner decision or UNBLOCK.**
+Ancillary routing for assigned TAKE OVER `D-048-K-admin-money`,
+`GPT-6.1 Sol · 5706`, checked main `6aad1cd7b3c0a0e56ba8fe23f73011d15ef8e749`
+through D-416. Original release [#1204](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1204)
+merged `df6559ce3` on November 17; the registered acceptance carrier's
+[#1365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1365) merged
+`3d1656f13ab4eb2f2eac5bddc8523a2c765cd565` on November 22 at 14:24:33 UTC.
+The picker therefore calls R done despite `todo`; ancestry supplies no missing acceptance.
+
+Apply D-200 (2), BUILD_CONTINUITY checklist item 13 and D-373 (6): change only
+`D-048-R-admin-money`'s branch and remaining-work note to register the remotely
+unoccupied `agent/queue/d048-r-admin-money-live-acceptance`. Preserve all 488 rows
+and their order, R's `todo`, `D-371` sync stamp, lane, tier, owns and dependencies,
+and K's existing R dependency. Preserve #1204/#1315/#1365 and old refs/reports/proof;
+inherit no PASS. Land this correction as a separate protected docs-only PR before
+K source publication, then integrate authoritative main; K's own landing cannot
+establish its prerequisite. A green draft may be readied after two hours quiet,
+so draft alone is no durable hold. Registration creates no branch or source claim;
+only a later legitimate picker claim authorizes successor work.
+
+The [release packet](plans/D-048-phase-3-split.md) still requires current canonical
+signed-in administrator captures and inspection of `/admin/payments`, `/admin/catalog-sync`,
+`/admin/token-recovery` and `/admin/money-check` at 1280 and 390, exact deployed
+web/API identities and readiness, and the 24-hour production Sentry release/route
+watch. This evidence remains **unverified**. D-370 removes independent review,
+not acceptance or required CI; D-349 waives only the conditional seven-day soak.
+Local admin/Sentry gaps are not global blocks; D-407 (1)(c)/(d) forbids blocked
+reports for unfinished dependency/acceptance. `admin-money` stays RELEASED: no
+switch replay, live apply, credits, refunds, money-check action, new auth/credential/setting,
+product change, gate waiver or completion is authorized or claimed.
