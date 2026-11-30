@@ -146,3 +146,12 @@ all other rows retain their order and claims. This registers no source claim,
 public bonus page, feature activation or completed migration.
 
 
+## Scorecard matching for synthetic issue work (November 30)
+
+[`PICKER-scorecard-issue-matching.md`](PICKER-scorecard-issue-matching.md) appends FIFO
+to correct D-166's unmatched-product metric for verified picker-issued `BUG-N` work.
+PR #1805 has the exact issue branch, claim and landed report, but no static assignment row;
+the post-fix Live QA run closes the issue as D-409 requires. Match only evidence-backed
+synthetic work, never a branch name or issue reference alone. No picker, product or release
+behavior changes in the registration.
+

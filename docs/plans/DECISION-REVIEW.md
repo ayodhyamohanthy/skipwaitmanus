@@ -898,3 +898,68 @@ Integration note: this review was written in parallel with d040's review below, 
 - **Cursor:** D-196. Earlier reviews, unresolved owner calls and D-222–D-320 review debt remain intact. This is a bounded decision review, not completed product acceptance.
 
 **Review integration (GPT-6.1 Sol · 27e6):** main `24416fdd9` adds #1791's D-172–D-195 review. Preserve that section and this PR's earlier records; the shared next cursor is now **D-196**, superseding the earlier local D-175 cursor. This additive ledger merge changes no decision, task, runtime or acceptance requirement.
+
+### 2026-11-30, GPT-6.1 Sol · 1054 (official CEO REVIEW; current-main continuation)
+
+- **Basis:** the official picker returned CEO REVIEW on current main `43e23099ad5a21045ac3ee33cf96e94fd0503bcb`; register D-424; the accepted D-206 cursor D-196 and prior repo-only reviews #1781/#1787. The shared clone had a live lock, so this review used a separate full-history clone and the normal origin picker. No task holder was taken over.
+- **Prior outcome checked:** #1781 is the accepted review through D-195/D-421. The latest task-specific product result is #1805 for BUG-1798, followed by successful Live QA run [46478522328](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46478522328); the automated issue closed after the post-fix run. The earlier review's current task set and holders were reread. No work from those sessions was repeated.
+
+**Current delivery evidence:**
+
+| Read | Result |
+| --- | --- |
+| `node scripts/scorecard.mjs` on current main | Exit 0; last-seven-day request, 100-PR sample covers only five days (counts are a floor): 92 merged PRs (29 product, 1 tests-only, 14 scripts, 48 docs); one product merge classified untracked (#1805); 22 Tier 1 merges without an independent pass, which is not a D-370 violation; 0 head-pin timing violations; median open-to-merge 0.2 h, longest 138.4 h (#1580); 0 reverts; 387 board reports (25 green, 10 red, 30 blocked, 240 review, 82 landed). |
+| Scorecard live identities | API `e22ee274`, web `00eb6acb`, main `43e23099`; 7 and 3 commits behind respectively. The API readiness probe returned `ready` on `e22ee274`. D-003 path filtering means the SHA difference alone does not establish a release defect. |
+| #1805 and issue #1798 | PR #1805 merged at `00eb6acb`; its branch is `agent/bug/1798-live-qa-employer-employer-account-menu-button-account-menu-is-not-visible`, it has `Refs #1798`, branch claim marker `3919e3b0`, and report-log marker `Report BUG-1798: landed` (`aa00db48`). Live QA run 46478522328 succeeded on `00eb6acb`; issue #1798 closed after that run. This is picker-issued synthetic issue work, not an unqueued product merge. |
+| PR #1805 required checks | All required listed checks passed: typecheck, unit shards, e2e journeys, production build and release-plan capture. No release or code change was made here. |
+| Main CI | Run 46482155696 was observed `in_progress`; typecheck and production build had passed while tests and e2e were running. A later run read returned HTTP 403 rate limit, so final status is **unverified**. |
+| Funnel, referrer supply and current money-check data | Not read; business outcome and conversion effects remain unverified. |
+
+The scorecard false-positive is a measurement defect: `scripts/scorecard.mjs` matches product PRs against static assignment rows, while D-409's picker also creates synthetic `BUG-N` tasks from eligible issues. A legitimate issue task has no static row. Recommendation **9/10**: add a narrow scorecard follow-up, **PROCESS-scorecard-issue-matching**, at the FIFO tail. Strongest counterargument: accepting a branch name or a `Refs` link without proof can hide an actually unqueued merge. The packet requires claim/report-backed matching, exact issue identity, fail-closed handling when evidence is unreadable, and tests that reject branch/reference-only lookalikes. This changes reporting only; no current metric is retroactively relabeled in this review.
+
+**Five highest-ranked open tasks at pickup (existing owners and packets retained):**
+
+| Task | Rating | Goal fit, strongest downside and existing route |
+| --- | --- | --- |
+| BUG-1730 — `/jobs` header overflows at 360px | 8/10 | A visible sign-in route keeps mobile job search usable; an ad-hoc header fix can collide with current navigation work. Holder `GPT-6.1 Sol · c24f`; use the existing issue claim only. |
+| BUG-1731 — company with no referrer cannot start a waiting request | 9/10 | An open referral path directly supports sending requests; duplicate implementation would collide with D-423's current search/open-request task. Holder `GPT-6.1 Sol · dc74` reports this exact path is assigned to `SEARCH-worldwide-open-request` holder `6027`; no separate fix claimed. |
+| BUG-1756 — referrer page overflows at 320px | 8/10 | A usable work phone helps employees review requests; viewport repair must preserve privacy and controls. Holder `GPT-6.1 Sol · ffd7`. |
+| BUG-1757 — referrer code dialog and send button fall below the phone fold | 9/10 | A visible work-email verification action reduces friction for verified employee supply; shorter copy cannot weaken the work-email-only login rule. Holder `GPT-6.1 Sol · 8735`. |
+| BUG-1759 — provider placeholder shown as job location | 8/10 | Honest job data helps seekers decide where to apply; blank data must not be replaced with an invented location. Holder `Cline GPT-6 · 518f`. |
+
+**New decisions since the preceding review:**
+
+| Decision | Rating | Goal fit, strongest downside and current acceptance |
+| --- | --- | --- |
+| D-422 — Group Plan waits until after launch | 8/10 | Protecting launch focus avoids diverting work into an unfinished commercial flow; delay also postpones the approved Group direction. Preserve the owner's hold and do not refresh parked drafts. The owner-reported sign-in check adds no agent acceptance claim. |
+| D-423 — universal worldwide company/job/referral search | 9/10 | One search and an open waiting-request path address the core seeker's job-to-referral journey; unverified sources could invent jobs or create legal/provider risk. Existing free, verified sources and D-424's boundaries govern. |
+| D-424 — company jobs and LinkedIn-style filters from a proven company board | 9/10 | Job listings and filters improve discovery; limiting unsupported career systems leaves gaps, while unverified boards risk namesake listings. Existing source-proof, honest-empty/unavailable states, 2,000-job server limit and disabled release flag remain. |
+
+**Twenty oldest review entries after the accepted D-196 cursor** (surviving clauses only):
+
+| Decision / surviving status | Rating | Goal fit, strongest downside and closure |
+| --- | --- | --- |
+| D-196 — opt-in referrer priority proposal, unsold | 8/10 | Level-matched first access could improve referrer participation; priority could undermine free-referrer fairness. D-219 prices/contents and D-220's poster-first 24-hour protection stand; paid activation still needs reviewed routing and owner authority. |
+| D-197 — historical coordination rulings, with D-200 superseding approval/model exclusions | 8/10 | Correct task-specific ownership and findings prevent unreviewed behavior; dated routes can be mistaken for current process. D-200, current picker rules and current packets control; no old landing hold is restored. |
+| D-199 — legacy pull requests require registered scope | 8/10 | Registration keeps the CI gate meaningful; legacy branch exceptions can create one-off handling. Preserve normal queue-gate and PR requirements. |
+| D-200 — speed with queue, CI and owner boundaries | 9/10 | Parallel authorized work improves capacity; speed can tempt bypasses. Required CI, protected PRs and owner-reserved changes remain. |
+| D-201 — Skippy stays off until its release evidence | 9/10 | Shared rules and staged safety protect seeker data and money; the gated assistant delivers no user value until release. Keep its flags off until the existing acceptance and owner release steps. |
+| D-202 — packet synchronization against latest decisions | 9/10 | Current task scope avoids building superseded behavior; sync overhead can slow harmless work. Use `syncedTo` and only re-sync tasks actually named by a newer decision. |
+| D-204 — free-first tools with a hard no-card stop | 9/10 | Protects the owner's funds; stopping at exhausted credits may interrupt tooling. Prefer wired/free options and preserve the non-chargeable cap; no tool or spend is authorized here. |
+| D-205 — safe branch and clone hygiene | 8/10 | Removing only proven-merged branches reduces stale work; erroneous cleanup could erase a live claim. Retain the report log, active branches and safe-delete checks. |
+| D-206 — recurring evidence-based decision review | 8/10 | A bounded review keeps decisions tied to the goal; process review can displace product evidence. Keep this review bounded and explicitly mark business metrics unavailable. |
+| D-209 — remembered-email fix separated from passkey scope | 8/10 | Preserving existing login methods avoids lockout; its former default against referrer passkeys is superseded by D-408. Follow current D-406/D-408 and the current device-sign-in packet only. |
+| D-210 — task-specific merge-tree block resolution | 8/10 | Evidence-based integration avoids needless waiting; one clean pair does not prove every conflict harmless. This historical resolution changes no current landing gate. |
+| D-211 — decision-sync scope and history boundaries | 8/10 | Truthful current docs avoid misleading users; treating too much as history can hide stale current guidance. Keep scope-specific documents current and preserve declared history. |
+| D-212 — seven release lights and live failure visibility | 9/10 | Release proof and monitoring catch broken seeker/referrer flows; adding gates can slow harmless changes. Required CI, exact release acceptance and existing monitoring remain the closure, not guessed green state. |
+| D-213 — tooling gaps do not create a queue-wide stop | 8/10 | Independent work continues despite a local limitation; sensitive or owner-only inputs must not be bypassed. Keep only the affected step waiting and use the approved QA route. |
+| D-214 — authorized QA alias route and catalog correction | 8/10 | A safe account route enables real QA; old catalog language can outlive provider truth. Preserve current D-219 pricing and no-secret QA handling; no catalog operation is authorized. |
+| D-215 — separate typecheck failure from scope-check failure | 8/10 | Accurate diagnostics send fixes to the right place; moving files without ownership proof can hide scope drift. Use the packet's exact owned paths and current checks. |
+| D-216 — owner-held draft prevents premature landing | 8/10 | Incomplete live acceptance must not land from green CI alone; an owner status can become stale. Release only on the named populated-UI evidence and update the row when met. |
+| D-217 — shell fix precedes dependent referrer-home work | 9/10 | Shared shell privacy/copy behavior should have one owner; a stale dependency can hold unrelated work. Preserve only true output dependencies and the current page's owned scope. |
+| D-219 — frozen banded seeker pricing and safeguards | 9/10 | Clear level-based allowances avoid surprise spending; prices and coverage may not fit every job seeker. Frozen terms and current provider/release acceptance remain; no price or sale change proposed. |
+| D-220 — poster's first 24-hour look | 9/10 | Protects the employee who posted the role; an early wait can slow the seeker's referral. Preserve the bounded first look and free participation; do not conflate it with request expiry or paid-plan access. |
+
+- **Disposition:** preserve current holders and existing issue routing. Add the evidence-backed scorecard follow-up at FIFO tail; it does not fix, close or reclassify #1805 and does not change the picker or product. No new numbered decision, owner question, runtime behavior, price, legal wording, login method, secret, setting, migration or activation.
+- **Verification boundary:** scorecard and read-only public/API checks completed; no signed-in browser session or private funnel/supply/money data was used. Live QA #46478522328 and PR #1805 checks were read as existing evidence, not rerun. Main CI on `43e23099` remained unverified after GitHub returned HTTP 403 on its final read. Required PR CI and protected landing remain outstanding.
+- **Cursor:** D-221. D-420 was already rated in earlier accepted reviews; D-421 was rated in #1781. D-422–D-424 are rated above. Older review debt and all owner-held acceptance remain; this is not a full-register or product-release completion claim.

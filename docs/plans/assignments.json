@@ -10865,6 +10865,27 @@
         "docs/DECISIONS.md"
       ],
       "note": "Docs-only architect assignment restoring approved D-057, not feature delivery. Audit current alias/auth, in-portal work-email enrollment/change, impact/history and own-employer paths plus active work and holders. Write an executable parent packet and file-owned child packets; register normal implementation, QA and separate release children at the FIFO tail under D-223, preserving in-flight work. Plan proven in-portal personal email/password or Google linking to the same canonical person with identityLinkAudits; a new work-email code moves employer and ends old-company access while history survives; a gap keeps only the private record with no referrer powers. Never merge distinct people with credits, requests or referrals. Lock shared contracts before logic and use migration-first children if storage changes are needed. Require red-first proof of linking/ownership, cross-user isolation, races, idempotency, response-loss recovery, employer-change/logout/suspension/session revocation and founder protection. Keep D-245 in-session step-up distinct from standalone sign-in; preserve D-398 screen-name/link stability, D-400 founder access, D-406/D-408 sign-in rules and D-414/D-415 own-employer protection across aliases and company domains. Include the omitted work-email-only referrer Find personal-login nudge (MOBILE packet, merged PR #1744) in a child after real continuity exists, not as a completed MOBILE-both-prompt feature. If current decisions do not settle money/document handling of existing old-employer claimed or accepted requests, leave an explicit owner question; invent no policy. Completion delivers planning docs and registered children only: no runtime owns, source claim, implementation or activation. Future build additions start off and release separately; D-421 mobile switches and acceptance remain unchanged."
+    },
+    {
+      "id": "PROCESS-scorecard-issue-matching",
+      "title": "The weekly scorecard counts picker-claimed synthetic bug issues as queued work",
+      "row": "D-166",
+      "packet": "docs/plans/PICKER-scorecard-issue-matching.md",
+      "tier": 3,
+      "lane": "process-scorecard-issue-matching",
+      "branch": "agent/queue/scorecard-issue-matching",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [],
+      "epic": "D-166",
+      "owns": [
+        "scripts/scorecard.mjs",
+        "scripts/scorecard.test.ts",
+        "docs/plans/PICKER-scorecard-issue-matching.md",
+        "docs/plans/PROCESS-gates.md",
+        "docs/plans/README.md"
+      ],
+      "note": "D-206 CEO review, GPT-6.1 Sol · 1054, main 43e23099: scorecard reports #1805 as untracked, although official synthetic task BUG-1798 has Claim marker 3919e3b0, stable agent/bug/1798 branch, non-closing Refs #1798, a landed report and post-fix Live QA 46478522328. The static assignments list does not contain each dynamic issue task. Count only evidence-backed issue work; branch names and references alone are insufficient. No picker, CI, product, release or user behavior change."
     }
   ]
 }
