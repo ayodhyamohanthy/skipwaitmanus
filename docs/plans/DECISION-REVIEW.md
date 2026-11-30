@@ -701,6 +701,8 @@ The primary adopts these recommendations. Excluded from this slice: retired/merg
 | D-111 | Active standing rule, amended | 8/10 | Recording approved work first reduces drift; “approved for live” could be mistaken for release or payment permission. Keep flags, QA, CI and owner money/legal boundaries explicit. |
 | D-112 | Superseded / unsold | 2/10 as a build target | A privacy pass could appeal to employed seekers, but its product and price are superseded. Preserve history and do not revive the catalog. |
 | D-113 | Superseded by D-115/D-219 | 2/10 as a build target | A visible ladder may improve comprehension, but it is not the current book and could mismatch charges. Use current pricing fixtures only. |
+| D-114 | Superseded by D-115/D-219 | 2/10 as a build target | Removing plans could simplify choice, but conflicts with current catalog/recovery history. No retirement or checkout change belongs here. |
+
 | D-115 | Superseded by D-219 | 2/10 as a build target | Two price books might fit regions, but the old dropdown would misprice current banded sales. Retain historical context and owner-controlled activation gates only. |
 | D-116 | Active standing principle | 9/10 | Merit-based iteration supports a global product; flexibility must not reopen frozen money or login rules. Apply it to recommendations, never go-live without the owner gate. |
 | D-117 | Superseded/amended by D-148/D-219 | 3/10 as a build target | Level matching could improve relevance, but inferred levels and seniority pricing risk unfairness and conflict with current bands. Use only the seeker-chosen level contract where applicable. |
