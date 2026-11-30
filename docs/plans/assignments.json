@@ -10259,7 +10259,7 @@
       "lane": "group-provider",
       "branch": "agent/queue/group-provider",
       "status": "todo",
-      "syncedTo": "D-407",
+      "syncedTo": "D-419",
       "dependsOn": [
         "GROUP-contracts"
       ],
