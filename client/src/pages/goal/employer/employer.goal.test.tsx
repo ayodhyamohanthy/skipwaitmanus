@@ -126,6 +126,9 @@ describe("goal /employer states", () => {
     expect(await screen.findByText("Your employer application is in review")).toBeTruthy();
     // Ported from the retired kit test: a pending application shows no live-role count.
     expect(screen.getByText("Live roles").parentElement?.querySelector("[data-testid='goal-num']")?.textContent).toBe("—");
+    // Ported: no open-account action and no checklist into tools that would refuse.
+    expect(screen.queryByText("Get started")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Top up for talent unlocks and sponsored roles/ })).toBeNull();
   });
 });
 
@@ -234,6 +237,8 @@ describe("ported kit assertions on the goal /employer page (D-048-K-employer)", 
     expect(stat("Sponsored now")).toBe("1");
     // The 90-day-old unlock is outside the 30-day window.
     expect(screen.getByText("Spent on talent unlocks").nextElementSibling?.textContent).toBe("1");
+    // Ported negative assertion: no example or fabricated figures.
+    expect(screen.queryByText(/EXAMPLE NUMBERS|Verified referrers|Asks received/)).toBeNull();
   });
 
   it("every employer door the kit nav offered is still reachable from the goal page", async () => {
@@ -243,10 +248,9 @@ describe("ported kit assertions on the goal /employer page (D-048-K-employer)", 
     // known, so querying the nav during the loading frame would read an empty one.
     await screen.findByText("Talent unlock balance");
     const nav = screen.getByRole("navigation", { name: "Employer" });
-    expect(within(nav).getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(["/employer", "/employer/opportunities"]);
-    // /employer/talent and /employer/billing stay reachable through the page's
-    // own next step and checklist rather than the kit header.
-    expect(screen.getAllByRole("link", { name: /Sponsor a role/ }).length).toBeGreaterThanOrEqual(1);
+    // D-420: the kit nav's doors in its order, plus its For companies link.
+    expect(within(nav).getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(["/employer", "/employer/talent", "/employer/opportunities", "/employer/billing", "/for-companies"]);
+    expect(within(nav).getByRole("link", { name: "For companies" }).getAttribute("href")).toBe("/for-companies");
   });
 
   it("just joined: the three kit checklist destinations are still the goal page's own links", async () => {
@@ -287,6 +291,31 @@ describe("ported kit assertions on the goal /employer page (D-048-K-employer)", 
       const post = vi.mocked(fetch).mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "POST");
       expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ companyName: "Globex" });
     });
+  });
+
+  it("open account: Get started stays inactive until a name is typed, then shows the returned account", async () => {
+    let account: unknown = null;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input).replace(/^https?:\/\/[^/]+/, "").split("?")[0];
+      const json = (status: number, body: unknown) => ({ ok: status < 400, status, headers: new Headers({ "content-type": "application/json" }), json: async () => body });
+      if (path === "/api/employer/account" && init?.method === "POST") { account = { ...ACCOUNT, companyName: "Globex", credits: 0, budgetMonthlyUsdCents: 0 }; return json(201, { account }); }
+      if (path === "/api/employer/account") return json(200, { account });
+      if (path === "/api/employer/opportunities") return json(200, { opportunities: [] });
+      if (path === "/api/employer/spend-history") return json(200, { spend: [] });
+      return json(404, { error: "not mocked" });
+    }) as never);
+    renderPage(<GoalEmployer />);
+    const input = await screen.findByLabelText("Company name");
+    const button = () => screen.getByRole("button", { name: "Get started" });
+    expect(button().getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(button());
+    expect(vi.mocked(fetch).mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "POST")).toBe(false);
+    fireEvent.change(input, { target: { value: "Globex" } });
+    expect(button().getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(button());
+    expect(await screen.findByText("Talent unlock balance")).toBeTruthy();
+    const post = vi.mocked(fetch).mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "POST");
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ companyName: "Globex" });
   });
 
   it("loading: the goal skeleton renders before the account resolves", () => {
