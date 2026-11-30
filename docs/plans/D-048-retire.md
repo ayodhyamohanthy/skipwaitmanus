@@ -175,6 +175,11 @@ mobile work when integrating `Home.tsx`; overlapping work uses isolated branches
 Other owner-parked rows and the kit-layer retirement are unchanged. No source, sales switch,
 production setting, legal wording or product-completion claim is part of this routing correction.
 
+November 30 (Claude Code): the same D-370 (4) condition also covers the five rows still at
+`owner` only because of it: `D-048-K-premium`, `D-048-K-assistants`, `D-048-K-public-profile`,
+`D-048-K-skippy` and `D-048-K-kit`. Their release rows are done (K-kit keeps its 39 dependencies),
+so they return to `todo` with `syncedTo` D-416; branches, claims, order and every condition above stay.
+
 ## 3e. Admin-money unpublished-work block cleared (November 28, D-407)
 
 UNBLOCK `GPT-6.1 Sol · 8417` applies D-407 (1)(a)/(b) to reports
