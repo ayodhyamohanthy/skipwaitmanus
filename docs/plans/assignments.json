@@ -6764,7 +6764,7 @@
       "tier": 1,
       "lane": "d048-retire-public-profile",
       "branch": "agent/queue/d048-k-public-profile",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-416",
       "dependsOn": [
         "D-048-R-public-profile"

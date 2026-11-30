@@ -112,12 +112,6 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/components/profile/PublicWorkGrid.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/components/referrer-home/ShareImpactCard.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
