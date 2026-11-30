@@ -500,6 +500,24 @@ export function isTransientGithubFailure(error) {
 
 const RETRY_DELAY_MS = 400;
 
+/** Run independent async work with a fixed worker bound while keeping result order. */
+export async function mapConcurrent(items, concurrency, mapItem) {
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw new RangeError("concurrency must be a positive safe integer");
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      results[index] = await mapItem(items[index], index);
+    }
+  });
+  const settled = await Promise.allSettled(workers);
+  const failed = settled.find(result => result.status === "rejected");
+  if (failed?.status === "rejected") throw failed.reason;
+  return results;
+}
+
 export async function github(repo, path, { signal } = {}) {
   // D-109: any token raises GitHub's limit from 60 reads an hour; `gh auth token` covers agents signed in with the GitHub CLI.
   const token = githubTokenOf();
@@ -990,28 +1008,28 @@ async function state({ withRelease = false } = {}) {
       for (const head of heads) prCi.set(head, { state: "error" });
     }
     // PICKER-land-exact-head (D-293): find the tip's run when it has aged out of the newest 100 runs.
-    for (const head of heads) {
+    await mapConcurrent(heads, 4, async head => {
       const ci = prCi.get(head);
-      if (ci?.state === "error") continue;
+      if (ci?.state === "error") return;
       const tipSha = tryGit("rev-parse", "--verify", "-q", originRef(head));
-      if (!tipSha || ci?.sha === tipSha) continue;
+      if (!tipSha || ci?.sha === tipSha) return;
       try {
         const runs = (await github(doc.repo, `/actions/workflows/ci.yml/runs?head_sha=${tipSha}&per_page=10`)).workflow_runs;
         if (Array.isArray(runs) && runs.length) prCi.set(head, ciStateFromRuns(runs));
       } catch (e) {
         console.error(`next-task: ${e.message}`);
       }
-    }
+    });
     // PICKER-gate-red-review-route (D-291): a red run on the branch's exact tip gets one read of its jobs, so a red
     // that is only the review gate's own step can be handed REVIEW. Fail closed: a missing run id, a run not on the
     // tip, or any fetch or parse error leaves gateOnly false and the picker keeps handing MAKE GREEN.
-    for (const head of heads) {
+    await mapConcurrent(heads, 4, async head => {
       const ci = prCi.get(head);
-      if (ci?.state !== "red") continue;
+      if (ci?.state !== "red") return;
       ci.gateOnly = false;
       ci.legacyScope = false;
       const tipSha = tryGit("rev-parse", "--verify", "-q", originRef(head));
-      if (!Number.isSafeInteger(ci.runId) || !tipSha || ci.sha !== tipSha) continue;
+      if (!Number.isSafeInteger(ci.runId) || !tipSha || ci.sha !== tipSha) return;
       try {
         const jobs = await github(doc.repo, `/actions/runs/${ci.runId}/jobs?per_page=100`);
         ci.gateOnly = gateOnlyRedFromJobs(jobs) === true;
@@ -1019,7 +1037,7 @@ async function state({ withRelease = false } = {}) {
         ci.legacyScope = !ci.gateOnly && legacyScopeRedFromJobs(jobs) === true;
       }
       catch (e) { console.error(`next-task: ${e.message}`); }
-    }
+    });
   }
   // Count main-only commits, not branch-only commits. Missing refs stay unknown,
   // never a misleading zero; use argv (not a shell) for branch names from GitHub.

@@ -210,4 +210,4 @@ until then no root cause, speedup or productive pickup is claimed.
 
 ## Status
 
-PICKER-claim-cost: continuation registered — Cline GPT-6 · d040 — 2026-11-30 — PR #1768 landed packet/cleanup fixes; fresh carrier `agent/queue/picker-claim-cost-acceptance` restores the remaining measured optimization/official-pickup acceptance; latency completion remains unverified.
+PICKER-claim-cost: GPT-6.1 Sol · e1ac — 2026-11-30 — parallelized independent exact-head CI and red-job reads with a four-call cap; 202 picker tests pass; `pnpm check` timed out; official after-profile and measured latency reduction remain unverified (base `5168e3130`).
