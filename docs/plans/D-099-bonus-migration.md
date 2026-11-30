@@ -36,4 +36,4 @@ Only after production acceptance may this row become done. The parent holder the
 
 ## Status
 
-D-099-bonus-migration: registered — GPT-6.1 Sol · 7117 — 2026-11-30 — ancillary split from MAKE GREEN [PR #1594](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1594); source checksum read, no implementation claim, MySQL run, migration application or acceptance yet.
+D-099-bonus-migration: in progress — GPT-6.1 Sol · e4ff — 2026-11-30 — branch `agent/queue/d099-bonus-migration`, claim `553b1c9b3`; exact-SQL MySQL constraint/replay proof underway; production application and acceptance unverified.
