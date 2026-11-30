@@ -4,7 +4,7 @@
 // shared/planFamily.ts. Buying (BANDED-ui, D-367) follows only the server's
 // banded offer passed in as `sales`: with no offer, or an offer that is not on
 // sale, every card keeps the read-only "not switched on" state.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   BAND_LEVELS,
   FOUNDING_TERMS,
@@ -65,25 +65,29 @@ function BandRow({ planId }: { planId: PlanFamilyId }) {
   );
 }
 
-function PlanCard({ planId, book, sales }: { planId: PlanFamilyId; book: PlanPriceBook; sales?: BandedSales }) {
+// BUG-1760 (D-414 rules 1 and 5): on phones one plan shows at a time and its price and action sit right under its
+// name; the details follow. Desktop keeps all three cards side by side, unchanged. Layout only: every word,
+// price and action is the same on both.
+function PlanCard({ planId, book, sales, phoneHidden }: { planId: PlanFamilyId; book: PlanPriceBook; sales?: BandedSales; phoneHidden: boolean }) {
   const entry = PLAN_FAMILY.find(p => p.id === planId)!;
   const copy = CARD_COPY[planId];
   const fee = planFeeMinor(planId, book);
   return (
-    <section aria-label={entry.label} className="flex flex-col rounded-2xl border border-g-hairline bg-g-surface p-5 gdesk:p-6">
-      <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">{entry.label}</p>
-      <h2 className="mt-2 text-[22px] font-semibold leading-tight tracking-[-0.01em]">{copy.tagline}</h2>
+    <section aria-label={entry.label} data-phone-hidden={phoneHidden || undefined} className={`flex flex-col rounded-2xl border border-g-hairline bg-g-surface p-4 gdesk:p-6${phoneHidden ? " max-gdesk:hidden" : ""}`}>
+      {/* On a phone the plan picker right above already names the plan. */}
+      <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3 max-gdesk:sr-only">{entry.label}</p>
+      <h2 className="mt-2 text-[22px] font-semibold leading-tight tracking-[-0.01em] max-gdesk:mt-0 max-gdesk:text-[19px]">{copy.tagline}</h2>
       <p className="mt-1 text-g-small text-g-ink-2">
         Founding price {money(fee, book)} / month{entry.byApplication ? " - by application" : ""}
       </p>
-      <IncludedList planId={planId} book={book} />
-      <BandRow planId={planId} />
-      <ul className="mt-4 space-y-1.5 border-t border-g-hairline pt-4">
+      <div className="max-gdesk:order-2"><IncludedList planId={planId} book={book} /></div>
+      <div className="max-gdesk:order-2"><BandRow planId={planId} /></div>
+      <ul className="mt-4 space-y-1.5 border-t border-g-hairline pt-4 max-gdesk:order-2">
         <li className="flex items-start gap-2 text-g-small text-g-ink-2"><span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-g-ink" />Founding member {entry.foundingCap} spots - price locked while your membership stays active</li>
         <li className="flex items-start gap-2 text-g-small text-g-ink-2"><span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-g-ink" />Extra referrals only inside your band - buying never unlocks another level</li>
         <li className="flex items-start gap-2 text-g-small text-g-ink-2"><span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-g-ink" />Cost shown before every referral - included first, then your free allowance, then bought</li>
       </ul>
-      <div className="mt-auto pt-5">
+      <div className="mt-auto pt-5 max-gdesk:order-1 max-gdesk:pt-4">
         <BandedPlanAction planId={planId} sales={sales} primary={bandedPrimaryTarget(sales) === planId} offPrimary={copy.primary} />
       </div>
     </section>
@@ -98,7 +102,7 @@ function TopUpTable({ book }: { book: PlanPriceBook }) {
       <p className="mt-2 max-w-[640px] text-g-small text-g-ink-3">
         One price per level, the same in every plan. Buy only within your band. Volume saves up to {maxDiscount.savePct}% at {maxDiscount.minQuantity}+ referrals.
       </p>
-      <div className="mt-4 grid gap-4 gdesk:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-3 gdesk:grid-cols-4 gdesk:gap-4">
         {(Object.keys(TOPUP_PRICE) as ReferralLevel[]).map(level => (
           <div key={level} className="rounded-2xl border border-g-hairline bg-g-surface p-4">
             <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">{LEVEL_DISPLAY_NAME[level]}</p>
@@ -140,26 +144,46 @@ export default function PlansV2({ book = "INR", sales }: { book?: PlanPriceBook;
     return () => { el.removeEventListener("scroll", update); window.removeEventListener("resize", update); };
   }, []);
   void cmpCanScrollRight;
+  const howId = useId();
+  const [howOpen, setHowOpen] = useState(false);
+  // The plan a phone shows first: the one the page already makes the black commit, else the recommended card.
+  const target = bandedPrimaryTarget(sales);
+  const recommended = PLAN_FAMILY.find(plan => plan.id === target)?.id ?? PLAN_FAMILY.find(plan => CARD_COPY[plan.id].primary)?.id ?? PLAN_FAMILY[0].id;
+  const [picked, setPicked] = useState<PlanFamilyId | null>(null);
+  const shown = picked ?? recommended;
   return (
-    <div className="mx-auto max-w-[1120px] px-5 py-8 gdesk:px-8 gdesk:py-12">
-      <h1 className="text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">Choose your referrers.</h1>
-      <p className="mt-3 max-w-[640px] text-g-body text-g-ink-2">
+    <div className="mx-auto max-w-[1120px] px-5 py-6 gdesk:px-8 gdesk:py-12">
+      <h1 className="text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">Choose your referrers.</h1>
+      <p className="mt-3 max-w-[640px] text-g-body text-g-ink-2 max-gdesk:mt-2">
         Every account starts with {FREE_REFERRALS_PER_MONTH} free referrals every month at any level, with a verified card. Plans add monthly referrals inside a band of referrer levels.
+        {/* BUG-1760: on phones the lines below sit behind this toggle, unchanged, so the plans come first; desktop shows them as before. */}
+        <button type="button" aria-expanded={howOpen} aria-controls={howId} onClick={() => setHowOpen(open => !open)} className="g-hit ml-1 inline font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] gdesk:hidden">How plans work</button>
       </p>
-      <p className="mt-2 text-g-small text-g-ink-3">
-        {book === "INR"
-          ? "Founding-member prices for India - set by your profile location, confirmed against your card's billing country at checkout."
-          : "Founding-member global prices - set by your profile location, confirmed against your card's billing country at checkout."}
-      </p>
-      <p className="mt-2 max-w-[640px] text-g-small text-g-ink-3">Plan names say which referrers you can reach, not how senior you are.</p>
-      <p className="mt-1 max-w-[640px] text-g-small text-g-ink-3">Reach sets who you can ask. It never changes your place in a queue.</p>
-      <p className="mt-1 max-w-[640px] text-g-small text-g-ink-3">Bands overlap at Mid and Senior on purpose. The free allowance spans every level, Executive included.</p>
-      <p className="mt-1 max-w-[640px] text-g-small text-g-ink-3">Counts are referral requests that reach a verified employee; they never promise or guarantee an accepted, submitted or completed referral.</p>
+      <div id={howId} data-testid="how-plans-work" className={howOpen ? "" : "max-gdesk:hidden"}>
+        <p className="mt-2 text-g-small text-g-ink-3">
+          {book === "INR"
+            ? "Founding-member prices for India - set by your profile location, confirmed against your card's billing country at checkout."
+            : "Founding-member global prices - set by your profile location, confirmed against your card's billing country at checkout."}
+        </p>
+        <p className="mt-2 max-w-[640px] text-g-small text-g-ink-3">Plan names say which referrers you can reach, not how senior you are.</p>
+        <p className="mt-1 max-w-[640px] text-g-small text-g-ink-3">Reach sets who you can ask. It never changes your place in a queue.</p>
+        <p className="mt-1 max-w-[640px] text-g-small text-g-ink-3">Bands overlap at Mid and Senior on purpose. The free allowance spans every level, Executive included.</p>
+        <p className="mt-1 max-w-[640px] text-g-small text-g-ink-3">Counts are referral requests that reach a verified employee; they never promise or guarantee an accepted, submitted or completed referral.</p>
+      </div>
       <OfferError sales={sales} />
-      <div className="mt-8 grid gap-4 gdesk:grid-cols-3">
-        <PlanCard planId="early_to_mid" book={book} sales={sales} />
-        <PlanCard planId="mid_to_senior" book={book} sales={sales} />
-        <PlanCard planId="senior_to_executive" book={book} sales={sales} />
+      <fieldset className="mt-4 gdesk:hidden">
+        <legend className="sr-only">Show plan</legend>
+        <div className="grid grid-cols-3 rounded-[10px] border border-g-control-edge p-1">
+          {PLAN_FAMILY.map(plan => (
+            <label key={plan.id} className="relative">
+              <input type="radio" name="plan-on-phone" value={plan.id} checked={shown === plan.id} onChange={() => setPicked(plan.id)} className="peer sr-only" />
+              <span className="flex min-h-11 cursor-pointer items-center justify-center rounded-[8px] px-1 text-center text-g-badge font-semibold leading-tight text-g-ink-2 peer-checked:bg-g-ink peer-checked:text-g-surface peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">{plan.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="mt-8 grid gap-4 max-gdesk:mt-3 gdesk:grid-cols-3">
+        {PLAN_FAMILY.map(plan => <PlanCard key={plan.id} planId={plan.id} book={book} sales={sales} phoneHidden={plan.id !== shown} />)}
       </div>
       <TopUpTable book={book} />
       <BandedExtraReferrals sales={sales} primary={bandedPrimaryTarget(sales) === "referrals"} />

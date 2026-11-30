@@ -12,7 +12,8 @@ import { z } from "zod";
  * and the routes read one binding without an import cycle, and a test can force either state with
  * `vi.mock` instead of a test-only setter.
  */
-export const REQUEST_INBOX_LINK_ENABLED = false;
+// D-421 (owner, Nov 30 2026): released. Set it back to false to restore the pre-release payloads.
+export const REQUEST_INBOX_LINK_ENABLED = true;
 
 /** The generated alias form (`ref-` + 10 hex). A generated alias is never shown as a screen name. */
 export const GENERATED_SCREEN_NAME_PREFIX = "ref-";
