@@ -120,6 +120,79 @@
       "note": "CEO review GPT-6.1 Sol · 02ca, main 3508530aa, D-200/D-324: production lock helper acquired separate locks for root and linked worktree sharing one canonical Git common directory. Original PICKER-single-flight remains done. Resolve a canonical common-directory lock, refuse live legacy worktree-local owners during cutover, preserve liveness/takeover and heartbeat/report exemptions, and prove root/sibling/symlink exclusion plus independent-clone concurrency with real-CLI fixtures. No claim, eligibility, product, settings or money change. Registration is not implementation acceptance. D-415 (4)(b), owner Nov 28: moves PICKER-common-dir-lock and PICKER-claim-cost to the top of the queue as an owner exception to FIFO; the four picker rows are ahead of all open work, after the four pinned owner-registered rows, ordered (c), (a), then (b)'s two rows."
     },
     {
+      "id": "SEARCH-website-brand-match",
+      "title": "A company website on another country domain still finds the company (zalando.com finds Zalando, official site zalando.de) (D-423)",
+      "row": "D-174",
+      "packet": "docs/plans/SEARCH-worldwide-gaps.md",
+      "tier": 2,
+      "lane": "search-website-brand",
+      "branch": "agent/queue/search-website-brand-match",
+      "status": "todo",
+      "syncedTo": "D-423",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-worldwide-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Nov 30 (D-423): universal search must reach worldwide companies. Website branch keeps a same-label candidate when no exact domain matches.",
+      "epic": "D-174"
+    },
+    {
+      "id": "SEARCH-worldwide-company-jobs",
+      "title": "A worldwide (discovered) company lists its open jobs from its public careers board, behind DISCOVERED_JOBS_ENABLED (off) (D-423)",
+      "row": "D-174",
+      "packet": "docs/plans/SEARCH-worldwide-gaps.md",
+      "tier": 2,
+      "lane": "search-worldwide-jobs",
+      "branch": "agent/queue/search-worldwide-company-jobs",
+      "status": "todo",
+      "syncedTo": "D-423",
+      "dependsOn": [],
+      "owns": [
+        "server/discoveredCompanyJobs.ts",
+        "server/discoveredCompanyJobs.test.ts",
+        "server/discoveredJobsRoutes.ts",
+        "shared/discoveredJobs.ts",
+        "client/src/pages/explore/DiscoveredCompanyJobs.tsx",
+        "client/src/pages/explore/discoveredCompanyJobs.test.tsx",
+        "client/src/pages/Explore.tsx",
+        "server/_core/index.ts",
+        "docs/plans/SEARCH-worldwide-gaps.md",
+        "docs/plans/assignments.json",
+        "design/goal-ui/captures/search-worldwide-jobs/**"
+      ],
+      "note": "Owner, Nov 30 (D-423). Free, keyless public boards only (D-031); never invent a job; honest empty state.",
+      "epic": "D-174"
+    },
+    {
+      "id": "SEARCH-worldwide-open-request",
+      "title": "A seeker can send a waiting referral request to a worldwide company: it joins the directory from its verified official domain and waits free (D-363), behind DISCOVERED_REQUEST_ENABLED (off) (D-423)",
+      "row": "D-174",
+      "packet": "docs/plans/SEARCH-worldwide-gaps.md",
+      "tier": 1,
+      "lane": "search-worldwide-request",
+      "branch": "agent/queue/search-worldwide-open-request",
+      "status": "todo",
+      "syncedTo": "D-423",
+      "dependsOn": [],
+      "owns": [
+        "server/companyDirectory.ts",
+        "server/companyDirectoryRoutes.ts",
+        "server/discoveredCompanyAdd.ts",
+        "server/discoveredCompanyAdd.test.ts",
+        "shared/companies.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/discoveryHandoff.ts",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "docs/plans/SEARCH-worldwide-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Nov 30 (D-423). Server re-runs discovery for the domain; one directory row per domain; no charge until a verified referrer can see it (D-034); QA on the D-393 sandbox before the flip.",
+      "epic": "D-174"
+    },
+    {
       "id": "PICKER-claim-cost",
       "title": "Measure and remove redundant picker snapshot work so a contended official claim does not cost repeated minutes, without weakening freshness",
       "row": "D-212",
@@ -8234,6 +8307,25 @@
       "note": "D-283: follow-up to the landed GATE-migration-apply (f305e2e3, PR #967) by the route in #967 comment 6581005262: CLI + owned regression test + packet, ci-checks serialization, no workflow, settings or DB schema change. Scope: after skipwait_head is created, the S1, S2 and summary-throw paths make at least one cleanup attempt, the normal paths keep exactly one drop, the primary is never dropped, and the raised error keeps the FAILED verdict when cleanup fails (CL-1 to CL-3c, ER-3a/b; the other settled items stay green). U1-U11 stay unsettled and undecided: no warning or fallback policy is added. prepare() only; the test is a Vitest .test.ts adapted from the W5 candidate (#967 comment 6579717344), with no committed skip; the H-2 and K controls run as red-first evidence. migrationGate.test.ts (24 tests) and ci.yml are unchanged. Builder: a development session other than the Claude Code session through the picker (D-225). Tier 2 is not a waiver: a separate independent final-head review and a separate lander are required before landing (packet section 9; prose, not machine-enforced). Probe for overlapping e2e-server.mjs work at claim time (Qoder 11b2 availability unconfirmed)."
     },
     {
+      "id": "D-099-bonus-migration",
+      "title": "Apply and verify the exact sourced referral-bonus tables before schema-dependent bonus code lands",
+      "row": "D-099",
+      "packet": "docs/plans/D-099-bonus-migration.md",
+      "tier": 1,
+      "lane": "seo-bonus-migration",
+      "branch": "agent/queue/d099-bonus-migration",
+      "status": "todo",
+      "syncedTo": "D-421",
+      "dependsOn": [],
+      "epic": "D-099",
+      "owns": [
+        "drizzle/deploy/0127_company_referral_bonuses.sql",
+        "e2e/referral-bonus-migration.e2e.ts",
+        "docs/plans/D-099-bonus-migration.md"
+      ],
+      "note": "D-200/D-223 decomposition of the existing D-099/D-374 migration-first requirement, following BANDED-schema-migration. Copy the exact 0127 SQL from PR #1594, SHA-256 7e808db44e4e1254d1b2040458539024eca692ea7fe95fed85726ce5284d4251; prove real-MySQL apply/replay, constraints and preservation, then production checksum acceptance through normal green-main Deploy API. No runtime model, reader, flag, provider or public page. Registration is not a claim or migration acceptance; parent D-099-bonus-pages cannot land first."
+    },
+    {
       "id": "D-099-bonus-pages",
       "title": "Referral-bonus pages, slice A (D-099, loop L5): sourced figures, admin entry, /bonuses and /bonuses/:slug, sitemap; flags off",
       "row": "D-099",
@@ -8242,8 +8334,9 @@
       "lane": "seo",
       "branch": "agent/claude/d099-bonus-pages",
       "status": "todo",
-      "syncedTo": "D-378",
+      "syncedTo": "D-421",
       "dependsOn": [
+        "D-099-bonus-migration",
         "D-174-held-ask-reconfirm",
         "D-174-sample-job-removal",
         "D-174-job-catalog",
@@ -10258,8 +10351,8 @@
       "tier": 1,
       "lane": "group-provider",
       "branch": "agent/queue/group-provider",
-      "status": "todo",
-      "syncedTo": "D-407",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -10270,7 +10363,7 @@
         "docs/qa/group-provider-contract.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.2. Current official source URLs/dates, mock HTTP first: quantities, recurring/one-time components, fixed discounts, paid invoices/terms/refunds, timeouts and idempotency. No new SKU, live write, automated card attempt, copied API assumption or commercial default. TEST credentials remain Actions-only; unsupported composition is explicit, never a fixture-only success claim."
+      "note": "Packet section 6.2. Current official source URLs/dates, mock HTTP first: quantities, recurring/one-time components, fixed discounts, paid invoices/terms/refunds, timeouts and idempotency. No new SKU, live write, automated card attempt, copied API assumption or commercial default. TEST credentials remain Actions-only; unsupported composition is explicit, never a fixture-only success claim. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-migration",
@@ -10280,8 +10373,8 @@
       "tier": 1,
       "lane": "group-migration",
       "branch": "agent/queue/group-migration-implementation",
-      "status": "todo",
-      "syncedTo": "D-409",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -10292,7 +10385,7 @@
         "docs/plans/GROUP-schema-contract.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.3 and the contracts row's exact DDL blueprint. Allocate next free SQL number after main/open-PR check, pin its exact path in this row, apply-twice real MySQL proof, retain historical identity/wallet/ledger rows. No seed allocations/grants, destructive changes or runtime model. Done requires production migration checksum/apply acceptance through normal exact-green-main gates. D-200/D-373(6)/D-407 carrier reconciliation: PR #1630 merged preparation documentation only. SQL, real-MySQL apply-twice/parity proof and production checksum acceptance remain unverified. Fresh implementation carrier preserves prior history; exact upstream DDL precedes SQL and production migration acceptance precedes GROUP-schema landing."
+      "note": "Packet section 6.3 and the contracts row's exact DDL blueprint. Allocate next free SQL number after main/open-PR check, pin its exact path in this row, apply-twice real MySQL proof, retain historical identity/wallet/ledger rows. No seed allocations/grants, destructive changes or runtime model. Done requires production migration checksum/apply acceptance through normal exact-green-main gates. D-200/D-373(6)/D-407 carrier reconciliation: PR #1630 merged preparation documentation only. SQL, real-MySQL apply-twice/parity proof and production checksum acceptance remain unverified. Fresh implementation carrier preserves prior history; exact upstream DDL precedes SQL and production migration acceptance precedes GROUP-schema landing. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-schema",
@@ -10302,8 +10395,8 @@
       "tier": 1,
       "lane": "group-schema",
       "branch": "agent/queue/group-schema",
-      "status": "todo",
-      "syncedTo": "D-407",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-migration"
       ],
@@ -10314,7 +10407,7 @@
         "server/groupPlanSchema.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.3. Exact matching models/readiness only after production SQL acceptance; compare constraints, indexes, nullability and retained receipts with the migration. No order, grant, provider action or activation. Other schema work may proceed on isolated branches; preserve both changes on integration."
+      "note": "Packet section 6.3. Exact matching models/readiness only after production SQL acceptance; compare constraints, indexes, nullability and retained receipts with the migration. No order, grant, provider action or activation. Other schema work may proceed on isolated branches; preserve both changes on integration. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-orders",
@@ -10324,8 +10417,8 @@
       "tier": 1,
       "lane": "group-orders",
       "branch": "agent/queue/group-orders",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-schema"
       ],
@@ -10337,7 +10430,7 @@
         "server/groupPlanOrders.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.4. Typed repositories, immutable snapshot/fingerprint and allocation ownership. Same-key additions count once; a failed addition changes no original seat; foreign group/order/allocation 404. No account-existence answer or wallet grant. Red-first real store races/rollback plus buyer/candidate isolation; no production commercial default."
+      "note": "Packet section 6.4. Typed repositories, immutable snapshot/fingerprint and allocation ownership. Same-key additions count once; a failed addition changes no original seat; foreign group/order/allocation 404. No account-existence answer or wallet grant. Red-first real store races/rollback plus buyer/candidate isolation; no production commercial default. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-quote",
@@ -10369,8 +10462,8 @@
       "tier": 1,
       "lane": "group-checkout",
       "branch": "agent/queue/group-checkout",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-orders",
         "GROUP-quote",
@@ -10387,7 +10480,7 @@
         "server/bandedCheckoutStore.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.5. Disabled route factory; confirmed immutable intent before provider action, same-key fingerprint, catalog/policy/application/band/founding checks, atomic site/plan counter ordering and page-loss recovery. Reject unconfirmed terms and unauthorized group before provider calls. Shared group subscription ids cannot be copied into the consumer membership unique index. No live activation or new cap."
+      "note": "Packet section 6.5. Disabled route factory; confirmed immutable intent before provider action, same-key fingerprint, catalog/policy/application/band/founding checks, atomic site/plan counter ordering and page-loss recovery. Reject unconfirmed terms and unauthorized group before provider calls. Shared group subscription ids cannot be copied into the consumer membership unique index. No live activation or new cap. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-payments",
@@ -10397,8 +10490,8 @@
       "tier": 1,
       "lane": "group-payments",
       "branch": "agent/queue/group-payments",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-checkout"
       ],
@@ -10412,7 +10505,7 @@
         "server/chargebeeRoutes.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.5. One settlement service for authenticated webhook, return and reconcile. Bind real site/customer/intent/item/quantity/paid invoice/term/amount/currency; subscription active or browser return is insufficient. Duplicate/reordered/refund-before-paid/partial component/transaction rollback tests; no group event falls into legacy crediting or an unrelated account. Existing non-group obligations remain."
+      "note": "Packet section 6.5. One settlement service for authenticated webhook, return and reconcile. Bind real site/customer/intent/item/quantity/paid invoice/term/amount/currency; subscription active or browser return is insufficient. Duplicate/reordered/refund-before-paid/partial component/transaction rollback tests; no group event falls into legacy crediting or an unrelated account. Existing non-group obligations remain. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-claim",
@@ -10422,8 +10515,8 @@
       "tier": 1,
       "lane": "group-claim",
       "branch": "agent/queue/group-claim",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-payments"
       ],
@@ -10435,7 +10528,7 @@
         "server/groupPlanClaimRoutes.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.6. Exact verified alias, canonical owner, paid/refund state, hashed claim token and authenticated POST; no consumption on GET, automatic user creation, alias merge, login method or buyer account-existence disclosure. Red-first theft/replay/concurrency/unverified/deleted/suspended/cross-candidate tests. Paid allocation and candidate consent are separate durable states."
+      "note": "Packet section 6.6. Exact verified alias, canonical owner, paid/refund state, hashed claim token and authenticated POST; no consumption on GET, automatic user creation, alias merge, login method or buyer account-existence disclosure. Red-first theft/replay/concurrency/unverified/deleted/suspended/cross-candidate tests. Paid allocation and candidate consent are separate durable states. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-grants",
@@ -10445,8 +10538,8 @@
       "tier": 1,
       "lane": "group-grants",
       "branch": "agent/queue/group-grants",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-claim"
       ],
@@ -10460,7 +10553,7 @@
         "server/groupPlanLedger.integration.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.6. No existing subscription overwrite or invented term extension. Keys distinguish site/allocation/invoice or term/level/kind; same invoice can fund different candidates once each. Execute actual grant/spend/withdraw/decline/refund/later-purchase tests, concurrent claim/refund, old/new term order and expired cycle controls. Use existing balances and keyed ledger, typed adapters, no duplicate scalar crediting."
+      "note": "Packet section 6.6. No existing subscription overwrite or invented term extension. Keys distinguish site/allocation/invoice or term/level/kind; same invoice can fund different candidates once each. Execute actual grant/spend/withdraw/decline/refund/later-purchase tests, concurrent claim/refund, old/new term order and expired cycle controls. Use existing balances and keyed ledger, typed adapters, no duplicate scalar crediting. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-notifications",
@@ -10470,8 +10563,8 @@
       "tier": 1,
       "lane": "group-notifications",
       "branch": "agent/queue/group-notifications",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-payments"
       ],
@@ -10481,7 +10574,7 @@
         "server/groupPlanNotifications.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.7. Existing transactional sender/canonical origin, durable activation obligation only after payment, per-person/day cap and preferences, leases/backoff/five-attempt review and separate provider acceptance from inbox delivery. Crash/response-loss and duplicate payment tests with fake recipients/provider only. No marketing, real email, passwords or claim tokens in logs."
+      "note": "Packet section 6.7. Existing transactional sender/canonical origin, durable activation obligation only after payment, per-person/day cap and preferences, leases/backoff/five-attempt review and separate provider acceptance from inbox delivery. Crash/response-loss and duplicate payment tests with fake recipients/provider only. No marketing, real email, passwords or claim tokens in logs. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-recovery",
@@ -10491,8 +10584,8 @@
       "tier": 1,
       "lane": "group-recovery",
       "branch": "agent/queue/group-recovery",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-grants",
         "GROUP-notifications"
@@ -10513,7 +10606,7 @@
         "client/src/pages/goal/admin-money/adminMoney.goal.test.tsx",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.7. Bounded recovery through the same settlement/grant services, allocation-owned unspent revocation, spent/partial/unknown review, no negative wallet or later-purchase seizure. Refund-before-paid/claim, delayed renewal/cancellation, restart and alert-ack tests. Review is admin-only with audit. New-creation switches off never disable existing money/outbox recovery. No new refund promise or automated real-money refund."
+      "note": "Packet section 6.7. Bounded recovery through the same settlement/grant services, allocation-owned unspent revocation, spent/partial/unknown review, no negative wallet or later-purchase seizure. Refund-before-paid/claim, delayed renewal/cancellation, restart and alert-ack tests. Review is admin-only with audit. New-creation switches off never disable existing money/outbox recovery. No new refund promise or automated real-money refund. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-delegation",
@@ -10523,8 +10616,8 @@
       "tier": 1,
       "lane": "group-delegation",
       "branch": "agent/queue/group-delegation",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-claim"
       ],
@@ -10537,7 +10630,7 @@
         "shared/groupPlan.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.8 and 4.5 changeable assumption under D-200/D-141: candidate approves every send, buyer only drafts/proposes. Bind group/buyer/candidate/scope/expiry/revision, immediate revocation; paid seat is not consent or document access. Cross-buyer, revoked/regranted/expired/suspended and response-field privacy tests. No API key, impersonation, auto-send or purchase scope."
+      "note": "Packet section 6.8 and 4.5 changeable assumption under D-200/D-141: candidate approves every send, buyer only drafts/proposes. Bind group/buyer/candidate/scope/expiry/revision, immediate revocation; paid seat is not consent or document access. Cross-buyer, revoked/regranted/expired/suspended and response-field privacy tests. No API key, impersonation, auto-send or purchase scope. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-send",
@@ -10547,8 +10640,8 @@
       "tier": 1,
       "lane": "group-send",
       "branch": "agent/queue/group-send",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-delegation",
         "GROUP-grants"
@@ -10563,7 +10656,7 @@
         "server/db.groupPlanSend.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.8. Fresh candidate approval selects owned resume/final note/company/job/current quote and rechecks grant revision, block, cap, availability and creator rules. Serialize revoke versus send, replay response loss to the same request, record preparer and candidate separately, no second charge or early name/file reveal. Preserve waiting/free/decline/refund behavior and every real-account limit."
+      "note": "Packet section 6.8. Fresh candidate approval selects owned resume/final note/company/job/current quote and rechecks grant revision, block, cap, availability and creator rules. Serialize revoke versus send, replay response loss to the same request, record preparer and candidate separately, no second charge or early name/file reveal. Preserve waiting/free/decline/refund behavior and every real-account limit. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-api",
@@ -10573,8 +10666,8 @@
       "tier": 1,
       "lane": "group-api",
       "branch": "agent/queue/group-api",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-recovery",
         "GROUP-send"
@@ -10590,7 +10683,7 @@
         "AGENTS.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.9. Sole service/job mount owner: real identity/storage/provider/sender adapters under /api/group-plans; no placeholder wiring. Full Express auth/owner/privacy/off-before-read tests, same-origin mutation gates, recovery while sales off, one registered bounded job per obligation. Update living map. Preserve non-group webhook and scheduled job contracts."
+      "note": "Packet section 6.9. Sole service/job mount owner: real identity/storage/provider/sender adapters under /api/group-plans; no placeholder wiring. Full Express auth/owner/privacy/off-before-read tests, same-origin mutation gates, recovery while sales off, one registered bounded job per obligation. Update living map. Preserve non-group webhook and scheduled job contracts. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-buyer-ui",
@@ -10600,8 +10693,8 @@
       "tier": 1,
       "lane": "group-buyer-ui",
       "branch": "agent/queue/group-buyer-ui",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-api"
       ],
@@ -10616,7 +10709,7 @@
         "docs/BRIEF.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.10. Existing Goal design, reference research, real API, one next step/black commit, full loading/empty/error/offline/stale-price/pending/partial/email-review states and actual 1280/390 captures. Feature off hides entry. Preview all invalid/duplicate recipients before checkout; show exact cost/renewal/payment components and recover original group/add one. No live-looking sample data or account-existence leak."
+      "note": "Packet section 6.10. Existing Goal design, reference research, real API, one next step/black commit, full loading/empty/error/offline/stale-price/pending/partial/email-review states and actual 1280/390 captures. Feature off hides entry. Preview all invalid/duplicate recipients before checkout; show exact cost/renewal/payment components and recover original group/add one. No live-looking sample data or account-existence leak. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-candidate-ui",
@@ -10626,8 +10719,8 @@
       "tier": 1,
       "lane": "group-candidate-ui",
       "branch": "agent/queue/group-candidate-ui",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-api"
       ],
@@ -10642,7 +10735,7 @@
         "docs/BRIEF.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.10. Existing sign-in, private paid claim and separate consent/expiry/revoke; candidate selects own resume and exact final note/job/cost for every send. Existing Goal design/research and real routes; both viewport captures and loading/empty/refusal/pending/error/offline controls. No new auth method, automatic consent, buyer resume access or hidden price change. Preserve buyer App routes on merge."
+      "note": "Packet section 6.10. Existing sign-in, private paid claim and separate consent/expiry/revoke; candidate selects own resume and exact final note/job/cost for every send. Existing Goal design/research and real routes; both viewport captures and loading/empty/refusal/pending/error/offline controls. No new auth method, automatic consent, buyer resume access or hidden price change. Preserve buyer App routes on merge. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-qa",
@@ -10652,8 +10745,8 @@
       "tier": 1,
       "lane": "group-qa",
       "branch": "agent/queue/group-qa",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-buyer-ui",
         "GROUP-candidate-ui"
@@ -10666,7 +10759,7 @@
         "design/goal-ui/captures/groups/acceptance/**",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.11. Real stack and QA MySQL, fictional buyer/two candidates/referrer, mock email/provider TEST or mocks only. Initial/add-one, partial payment, claim/grant, included/free/purchased spend, privacy, approve/decline/revoke, duplicate/refund/cancel/restart evidence at exact SHA with 1280/390 pixels. No production SQL, actual recipients, real payment or captcha workaround. Keep flags shipped off; fixture checks alone are not provider acceptance."
+      "note": "Packet section 6.11. Real stack and QA MySQL, fictional buyer/two candidates/referrer, mock email/provider TEST or mocks only. Initial/add-one, partial payment, claim/grant, included/free/purchased spend, privacy, approve/decline/revoke, duplicate/refund/cancel/restart evidence at exact SHA with 1280/390 pixels. No production SQL, actual recipients, real payment or captcha workaround. Keep flags shipped off; fixture checks alone are not provider acceptance. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "GROUP-release",
@@ -10676,8 +10769,8 @@
       "tier": 1,
       "lane": "group-release",
       "branch": "agent/queue/group-release",
-      "status": "todo",
-      "syncedTo": "D-400",
+      "status": "owner",
+      "syncedTo": "D-422",
       "dependsOn": [
         "GROUP-qa",
         "GROUP-terms",
@@ -10697,7 +10790,7 @@
         "AGENTS.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.11. Group-specific activation is not granted by consumer BANDED-release. Require recorded section 8 answers, exact owner Group sales/consent activation authority, all child acceptance and TEST/provider proof first. Only then protected config release, canonical exact web/API/readiness and 1280/390 proof; live hosted-page handshake stops before paying. Rollback stops creation/send, retains paid/refund/email recovery. Never mark shipped from packet/fixtures or missing evidence."
+      "note": "Packet section 6.11. Group-specific activation is not granted by consumer BANDED-release. Require recorded section 8 answers, exact owner Group sales/consent activation authority, all child acceptance and TEST/provider proof first. Only then protected config release, canonical exact web/API/readiness and 1280/390 proof; live hosted-page handshake stops before paying. Rollback stops creation/send, retains paid/refund/email recovery. Never mark shipped from packet/fixtures or missing evidence. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
     },
     {
       "id": "XINGCHI-turn-guard",
