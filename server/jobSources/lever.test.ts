@@ -138,6 +138,19 @@ describe("lever source fetch (D-174-job-sources-more)", () => {
 });
 
 describe("lever job payload parsing (fixtures from real Lever boards)", () => {
+  it("keeps placeholder-only locations unknown while preserving explicit workplace types", () => {
+    for (const location of ["N/A", " na ", "tBd", "none", "-"]) {
+      const base = { id: "unknown-location", text: "Engineer", hostedUrl: "https://example.com/jobs/1", categories: { location, allLocations: ["TBD"] } };
+      const jobs = parseLeverJobs([base, { ...base, workplaceType: "onsite" }, { ...base, workplaceType: "remote" }]);
+      expect(jobs[0].locations).toEqual([]);
+      expect(jobs[0].workMode).toBe("unknown");
+      expect(jobs[1].locations).toEqual([]);
+      expect(jobs[1].workMode).toBe("onsite");
+      expect(jobs[2].locations).toEqual(["Remote"]);
+      expect(jobs[2].workMode).toBe("remote");
+    }
+  });
+
   it("normalizes a Lever posting fixture and extracts clean snippet and locations", () => {
     const payload = [
       {
