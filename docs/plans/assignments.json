@@ -10273,13 +10273,13 @@
       "lane": "group-migration",
       "branch": "agent/queue/group-migration-implementation",
       "status": "todo",
-      "syncedTo": "D-407",
+      "syncedTo": "D-409",
       "dependsOn": [
         "GROUP-contracts"
       ],
       "epic": "GROUP",
       "owns": [
-        "drizzle/deploy/*_group_plan.sql",
+        "drizzle/deploy/0128_group_plan.sql",
         "e2e/group-plan-schema.e2e.ts",
         "docs/plans/GROUP-schema-contract.md",
         "docs/plans/GROUP-plan-split.md"
