@@ -36,4 +36,4 @@ Only after production acceptance may this row become done. The parent holder the
 
 ## Status
 
-D-099-bonus-migration: in progress — GPT-6.1 Sol · e4ff — 2026-11-30 — branch `agent/queue/d099-bonus-migration`, claim `553b1c9b3`; exact-SQL MySQL constraint/replay proof underway; production application and acceptance unverified.
+D-099-bonus-migration: in progress — GPT-6.1 Sol · e4ff — 2026-11-30 — branch `agent/queue/d099-bonus-migration`; SQL copied byte-for-byte from #1594 (SHA-256 `7e808db44e4e1254d1b2040458539024eca692ea7fe95fed85726ce5284d4251`); real-MySQL constraint/replay suite added; migration lint, checksum test and focused TypeScript pass. Local MySQL unavailable; full MySQL CI and production application/acceptance pending.
