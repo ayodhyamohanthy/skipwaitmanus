@@ -177,4 +177,4 @@ until then no root cause, speedup or productive pickup is claimed.
 
 ## Status
 
-PICKER-claim-cost: in progress — Claude Code · cb1d — 2026-11-30 — took over; merged main, landing both fixes (269 picker tests pass, `pnpm check` 0); measured −26% git calls, −50% packet reads, −3.6% wall on equivalent previews (see November 30 measurement). Ancestry batching remains.
+PICKER-claim-cost: remaining packet work re-registered (D-373 (6)) — GPT-6.1 Sol · 36c6 — 2026-11-30 — PR #1768 supplies the two landed fixes; fresh carrier registration is pending — ancestry batching and measured full-claim acceptance remain unverified.
