@@ -112,12 +112,6 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/components/profile/PublicWorkGrid.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/components/referrer-home/ShareImpactCard.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
@@ -256,21 +250,9 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/pages/Home.tsx",
-      "kitImport": true,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/pages/Plans.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/PostOpportunity.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
       "decision": "D-332"
     },
     {
