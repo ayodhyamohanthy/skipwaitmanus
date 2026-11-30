@@ -1,247 +1,206 @@
 /**
- * GROUP-provider (packet docs/plans/GROUP-plan-split.md §6.2): the typed
- * Chargebee adapter for a Group Plan order's immutable component contract.
- *
- * It takes components (item price id, quantity, recurring or one-time) and
- * never a recipient list, so no candidate identity can reach the provider.
- * Amounts are never sent: Chargebee charges the provisioned item prices, and
- * the only computed figure is the approved fixed discount, sent as a whole
- * minor-unit amount so the page total equals the quote.
- *
- * Chargebee has one hosted-page endpoint for a subscription checkout and a
- * different one for one-time charges. An order that holds both therefore needs
- * two pages. This module says so explicitly (`requiresSeparatePages`) and never
- * claims the two pages are atomic: the caller must show the components and the
- * payment progress for confirmation (§6.2).
- *
- * No Group SKU is introduced here, no live write happens without an explicit
- * caller, and no commercial default is invented: an unresolved policy refuses
- * before any provider call.
+ * GROUP-provider: immutable shared components, never candidate identities.
+ * Only existing one-time charge items are supported. Recurring plans (including
+ * one added seat) cannot yet establish D-413's independent claim-start terms.
+ * No two-page fallback, price override, subscription or entitlement is created.
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { chargebeeRequest, type ChargebeeCredentials } from "./chargebeeApi";
+import { providerComponentSchema, type ProviderComponent } from "../shared/groupPlanPayment";
+import { groupPlanVersionLabelSchema } from "../shared/groupPlanPolicy";
+import {
+  groupPlanCurrencySchema, groupPlanEnvironmentSchema, groupPlanIdSchema,
+  groupPlanMinorSchema, groupPlanSiteSchema,
+} from "../shared/groupPlanStates";
+import { ChargebeeApiError, chargebeeRequest, type ChargebeeSite } from "./chargebeeApi";
 
-/** One provider component: an existing item price and how many of it. */
-export const groupComponentSchema = z.object({
-  itemPriceId: z.string().min(1).max(100),
-  quantity: z.number().int().positive().max(1000),
-  kind: z.enum(["recurring", "one_time"]),
+const identity = (max: number) => z.string().min(1).max(max).regex(/^[A-Za-z0-9_.:-]+$/)
+  .refine(value => value === value.trim());
+const itemPriceIdSchema = identity(100);
+// Preserve exact immutable bytes: the shared schema's trim must not repair an unsafe checkout input.
+const checkoutComponentSchema = z.preprocess((value, context) => {
+  if (value && typeof value === "object" && Object.values(value).some(field =>
+    typeof field === "string" && (field !== field.trim() || /[\u0000-\u001f\u007f]/.test(field)))) {
+    context.addIssue({ code: "custom", message: "Component strings must be canonical and control-free" });
+    return z.NEVER;
+  }
+  return value;
+}, providerComponentSchema);
+const text = z.string().min(1).max(150)
+  .refine(value => value === value.trim() && !/[\u0000-\u001f\u007f]/.test(value));
+const httpsUrl = z.string().url().max(250).refine(value => {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return url.protocol === "https:" && !url.username && !url.password && !url.hash
+    && !/[\s\u0000-\u001f\u007f]/.test(value);
 });
-export type GroupComponent = z.infer<typeof groupComponentSchema>;
-
-const customerSchema = z.object({
-  id: z.string().min(1).max(100).optional(),
-  email: z.string().email().max(200).optional(),
-  firstName: z.string().min(1).max(100).optional(),
-  lastName: z.string().min(1).max(100).optional(),
+const customerSchema = z.strictObject({
+  id: identity(50),
+  email: z.string().email().max(70).optional(),
+  firstName: text.optional(),
+  lastName: text.optional(),
 });
 
-/**
- * The immutable order projection this adapter accepts. `policyVersion` is
- * required so a caller cannot reach the provider with an unversioned quote.
- */
-export const groupCheckoutRequestSchema = z.object({
-  site: z.string().min(1).max(100),
-  policyVersion: z.string().min(1).max(100),
-  currency: z.enum(["INR", "USD"]),
-  components: z.array(groupComponentSchema).min(1).max(50),
-  /** Whole minor units, already allocated by the approved policy. */
-  discountAmount: z.number().int().min(0),
-  checkoutIntentId: z.string().min(1).max(200),
-  redirectUrl: z.string().url().max(250),
-  cancelUrl: z.string().url().max(250),
+/** Server-owned checkout projection; parsing alone is not policy/catalog approval. */
+export const groupCheckoutRequestSchema = z.strictObject({
+  site: groupPlanSiteSchema.refine(site => site === site.trim()),
+  environment: groupPlanEnvironmentSchema,
+  orderId: groupPlanIdSchema,
+  policyVersion: groupPlanVersionLabelSchema.refine(value => value === value.trim()).nullish(),
+  currency: groupPlanCurrencySchema,
+  components: z.array(checkoutComponentSchema).min(1).max(50),
+  /** Approved invoice discount, applied once; component amounts are expected net receipts. */
+  discountAmount: groupPlanMinorSchema,
+  checkoutIntentId: identity(200),
+  redirectUrl: httpsUrl,
+  cancelUrl: httpsUrl,
   billingCountry: z.enum(["IN", "INTL"]),
-  customer: customerSchema.optional(),
+  customer: customerSchema,
+}).superRefine((order, context) => {
+  const ids = new Set<string>(), prices = new Set<string>(), keys = new Set<string>();
+  let total = Number.isSafeInteger(order.discountAmount) ? BigInt(order.discountAmount) : BigInt(0);
+  order.components.forEach((component, index) => {
+    if (ids.has(component.id) || prices.has(component.itemPriceId) || keys.has(component.idempotencyKey)
+      || component.orderId !== order.orderId || component.site !== order.site
+      || component.environment !== order.environment || component.currency !== order.currency
+      || component.providerCustomerId !== order.customer.id
+      || !itemPriceIdSchema.safeParse(component.itemPriceId).success
+      || !["pending", "creating_checkout"].includes(component.state)
+      || [component.providerPageId, component.providerInvoiceId, component.providerSubscriptionId,
+        component.termStart, component.termEnd, component.paidAt].some(value => value !== null)) {
+      context.addIssue({ code: "custom", path: ["components", index], message: "Invalid component binding or checkout state" });
+    }
+    ids.add(component.id); prices.add(component.itemPriceId); keys.add(component.idempotencyKey);
+    if (Number.isSafeInteger(component.amount)) total += BigInt(component.amount);
+  });
+  if (total > BigInt(Number.MAX_SAFE_INTEGER)) {
+    context.addIssue({ code: "custom", path: ["components"], message: "Checkout total must be a safe minor-unit amount" });
+  }
+  if ((order.currency === "INR") !== (order.billingCountry === "IN")) {
+    context.addIssue({ code: "custom", path: ["billingCountry"], message: "Billing route must match currency" });
+  }
 });
 export type GroupCheckoutRequest = z.infer<typeof groupCheckoutRequestSchema>;
-
-export type GroupCheckoutPageKind = "recurring" | "one_time";
-
 export type GroupCheckoutPage = {
-  kind: GroupCheckoutPageKind;
-  components: GroupComponent[];
-  /** Deterministic per intent and page, so a retried call replays the same page. */
+  kind: "one_time";
+  components: readonly ProviderComponent[];
   idempotencyKey: string;
 };
+export type GroupCheckoutPlan = { pages: [GroupCheckoutPage]; requiresSeparatePages: false; discountAmount: number };
 
-export type GroupCheckoutPlan = {
-  pages: GroupCheckoutPage[];
-  /** True when the order needs both endpoints; the caller must not claim atomicity. */
-  requiresSeparatePages: boolean;
-  discountAmount: number;
-};
-
-/** A refusal the caller must show, never swallow. */
+type RefusalCode = "invalid_input" | "wrong_site" | "policy_unresolved" | "unsupported_composition"
+  | "invalid_response" | "provider_error" | "provider_timeout" | "provider_unavailable";
+/** No submitted values, provider messages, raw responses or causes escape this boundary. */
 export class GroupProviderRefusal extends Error {
-  constructor(readonly code: "wrong_site" | "unsupported_composition" | "policy_unresolved", message: string) {
+  constructor(readonly code: RefusalCode, message: string, readonly status?: number) {
     super(message);
     this.name = "GroupProviderRefusal";
   }
 }
 
-/** Chargebee's documented idempotency-key bound (server/chargebeeApi.ts enforces 1-100). */
-const IDEMPOTENCY_MAX = 100;
-
-/**
- * A stable key per intent and page kind. Chargebee replays the first answer for
- * the same key inside its 30-minute window, so a retried request opens the same
- * page instead of a second one.
- */
-export function groupIdempotencyKey(checkoutIntentId: string, kind: GroupCheckoutPageKind): string {
-  const key = `group-${checkoutIntentId}-${kind}`;
-  if (key.length <= IDEMPOTENCY_MAX) return key;
-  // Keep the head (readable) and a content hash of the whole key, so two long
-  // intents that differ only near the end cannot collapse onto one key.
-  const digest = createHash("sha256").update(key).digest("base64url").slice(0, 12);
-  return `${key.slice(0, IDEMPOTENCY_MAX - 13)}-${digest}`;
-}
-
-/**
- * Maps an order's components onto hosted pages without any provider call.
- * Refuses a wrong site and an order whose policy version is unresolved, so the
- * caller learns the exact reason before anything is created.
- */
-export function planGroupCheckout(input: GroupCheckoutRequest, configuredSite: string): GroupCheckoutPlan {
-  const order = groupCheckoutRequestSchema.parse(input);
+function validatedOrder(input: GroupCheckoutRequest, configuredSite: string): GroupCheckoutRequest {
+  if (input && (input.policyVersion == null || (typeof input.policyVersion === "string" && !input.policyVersion.trim()))) {
+    throw new GroupProviderRefusal("policy_unresolved", "An approved policy version is required before Group checkout.");
+  }
+  const parsed = groupCheckoutRequestSchema.safeParse(input);
+  if (!parsed.success || !groupPlanSiteSchema.safeParse(configuredSite).success) {
+    throw new GroupProviderRefusal("invalid_input", "Invalid Group checkout input or component binding.");
+  }
+  const order = parsed.data;
   if (order.site !== configuredSite) {
-    throw new GroupProviderRefusal("wrong_site", `This order belongs to site ${order.site}, not ${configuredSite}; refusing to open a page on the wrong site.`);
+    throw new GroupProviderRefusal("wrong_site", "Group checkout belongs to a different configured site.");
   }
-  if (order.policyVersion.trim() === "") {
-    throw new GroupProviderRefusal("policy_unresolved", "The order carries no approved policy version, so no payable page may be created.");
+  if (order.components.some(component => component.kind !== "one_time" || component.purpose !== "referrals")) {
+    throw new GroupProviderRefusal("unsupported_composition", "Group plan terms starting independently on candidate claim are not supported. No checkout was opened.");
   }
-  const recurring = order.components.filter(component => component.kind === "recurring");
-  const oneTime = order.components.filter(component => component.kind === "one_time");
-  const pages: GroupCheckoutPage[] = [];
-  if (recurring.length > 0) pages.push({ kind: "recurring", components: recurring, idempotencyKey: groupIdempotencyKey(order.checkoutIntentId, "recurring") });
-  if (oneTime.length > 0) pages.push({ kind: "one_time", components: oneTime, idempotencyKey: groupIdempotencyKey(order.checkoutIntentId, "one_time") });
-  return { pages, requiresSeparatePages: pages.length > 1, discountAmount: order.discountAmount };
+  return order;
 }
 
-const hostedPageSchema = z.object({ hosted_page: z.object({ id: z.string().min(1).max(70), url: z.string().url().max(250) }) });
-
-export type GroupHostedPage = { kind: GroupCheckoutPageKind; hostedPageId: string; checkoutUrl: string };
-
-/** Hosted one-time pages are slower than subscription pages in live traffic (server/chargebee.ts). */
-const RECURRING_TIMEOUT_MS = 20_000;
-const ONE_TIME_TIMEOUT_MS = 25_000;
-
-function setCommon(form: URLSearchParams, order: GroupCheckoutRequest) {
-  if (order.customer?.id) form.set("customer[id]", order.customer.id);
-  if (order.customer?.email) form.set("customer[email]", order.customer.email);
-  if (order.customer?.firstName) form.set("customer[first_name]", order.customer.firstName);
-  if (order.customer?.lastName) form.set("customer[last_name]", order.customer.lastName);
-  // The India book is charged only with an Indian billing address (D-122, shared/billingRegion.ts).
-  if (order.billingCountry === "IN") form.set("billing_address[country]", "IN");
-  form.set("redirect_url", order.redirectUrl);
-  form.set("cancel_url", order.cancelUrl);
-  form.set("pass_thru_content", order.checkoutIntentId);
+/** Full immutable intent binding, bounded below Chargebee's 100-character limit. */
+function intentKey(order: GroupCheckoutRequest): string {
+  // State/timestamps are mutable recovery metadata, not part of the payment intent.
+  const components = order.components.map(component => ({
+    id: component.id, purpose: component.purpose, kind: component.kind,
+    itemPriceId: component.itemPriceId, quantity: component.quantity, amount: component.amount,
+    idempotencyKey: component.idempotencyKey,
+  }));
+  return `group-${createHash("sha256").update(JSON.stringify({ ...order, components })).digest("hex")}`;
+}
+export function groupIdempotencyKey(input: GroupCheckoutRequest, configuredSite: string): string {
+  return intentKey(validatedOrder(input, configuredSite));
+}
+export function planGroupCheckout(input: GroupCheckoutRequest, configuredSite: string): GroupCheckoutPlan {
+  const order = validatedOrder(input, configuredSite);
+  return { pages: [{ kind: "one_time", components: order.components, idempotencyKey: intentKey(order) }],
+    requiresSeparatePages: false, discountAmount: order.discountAmount };
 }
 
-/** The exact form for one page. Exported so a test can pin every field name. */
-export function groupPageForm(page: GroupCheckoutPage, order: GroupCheckoutRequest): URLSearchParams {
+/** Exact current checkout_one_time_for_items fields; no price override or recurring serializer. */
+function pageForm(order: GroupCheckoutRequest): URLSearchParams {
   const form = new URLSearchParams();
-  if (page.kind === "recurring") {
-    page.components.forEach((component, index) => {
-      form.set(`subscription_items[item_price_id][${index}]`, component.itemPriceId);
-      form.set(`subscription_items[quantity][${index}]`, String(component.quantity));
-    });
-  } else {
-    page.components.forEach((component, index) => {
-      form.set(`item_prices[item_price_id][${index}]`, component.itemPriceId);
-      form.set(`item_prices[quantity][${index}]`, String(component.quantity));
-    });
-    form.set("currency_code", order.currency);
-  }
+  order.components.forEach((component, index) => {
+    form.set(`item_prices[item_price_id][${index}]`, component.itemPriceId);
+    form.set(`item_prices[quantity][${index}]`, String(component.quantity));
+  });
+  form.set("currency_code", order.currency);
   if (order.discountAmount > 0) {
     form.set("discounts[apply_on][0]", "invoice_amount");
     form.set("discounts[amount][0]", String(order.discountAmount));
   }
-  setCommon(form, order);
+  form.set("customer[id]", order.customer.id);
+  if (order.customer.email) form.set("customer[email]", order.customer.email);
+  if (order.customer.firstName) form.set("customer[first_name]", order.customer.firstName);
+  if (order.customer.lastName) form.set("customer[last_name]", order.customer.lastName);
+  if (order.billingCountry === "IN") form.set("billing_address[country]", "IN");
+  form.set("redirect_url", order.redirectUrl);
+  form.set("cancel_url", order.cancelUrl);
+  form.set("pass_thru_content", order.checkoutIntentId);
   return form;
 }
-
-/**
- * Opens every page the plan needs. Each page carries its own idempotency key, so
- * a retry after a lost response replays the same page rather than creating a
- * second one. A failure on a later page leaves the earlier page created: the
- * caller must treat the order as partially opened and show it, never as paid.
- */
-export async function createGroupCheckoutPages(credentials: ChargebeeCredentials, input: GroupCheckoutRequest): Promise<GroupHostedPage[]> {
-  const order = groupCheckoutRequestSchema.parse(input);
-  const plan = planGroupCheckout(order, credentials.site);
-  const opened: GroupHostedPage[] = [];
-  for (const page of plan.pages) {
-    const path = page.kind === "recurring" ? "/hosted_pages/checkout_new_for_items" : "/hosted_pages/checkout_one_time_for_items";
-    const body = await chargebeeRequest(credentials, {
-      method: "POST",
-      path,
-      form: groupPageForm(page, order),
-      timeoutMs: page.kind === "recurring" ? RECURRING_TIMEOUT_MS : ONE_TIME_TIMEOUT_MS,
-      idempotencyKey: page.idempotencyKey,
-    }, hostedPageSchema);
-    opened.push({ kind: page.kind, hostedPageId: body.hosted_page.id, checkoutUrl: body.hosted_page.url });
-  }
-  return opened;
+/** Direct serialization has exactly the same support and input guards as HTTP. */
+export function groupPageForm(input: GroupCheckoutRequest, configuredSite: string): URLSearchParams {
+  return pageForm(validatedOrder(input, configuredSite));
 }
 
-/**
- * The provider event this adapter accepts. Chargebee sends `id` (max 40),
- * `occurred_at` in UTC seconds and a `content` object; `resource_version`
- * orders out-of-order deliveries. Raw bodies are never stored (§4.3).
- */
-export const groupProviderEventSchema = z.object({
-  id: z.string().min(1).max(40),
-  event_type: z.string().min(1).max(100),
-  occurred_at: z.number().int().nonnegative(),
-  resource_version: z.number().int().nonnegative().optional(),
-  content: z.object({
-    invoice: z.object({ id: z.string().min(1).max(100), status: z.string().max(50).optional(), total: z.number().int().optional(), currency_code: z.string().max(10).optional() }).optional(),
-    transaction: z.object({ id: z.string().min(1).max(100), status: z.string().max(50).optional(), amount: z.number().int().optional() }).optional(),
-    subscription: z.object({ id: z.string().min(1).max(100), status: z.string().max(50).optional() }).optional(),
-    customer: z.object({ id: z.string().min(1).max(100) }).optional(),
-  }),
-});
-export type GroupProviderEvent = z.infer<typeof groupProviderEventSchema>;
-
-/** The event types this adapter understands; anything else is reported, not guessed. */
-export const GROUP_PROVIDER_EVENT_TYPES = [
-  "invoice.paid",
-  "invoice.payment_failed",
-  "payment.succeeded",
-  "payment.failed",
-  "refund.created",
-  "refund.succeeded",
-] as const;
-
-export type GroupProviderEventOutcome = {
-  eventId: string;
-  eventType: string;
-  /** True when the adapter can act on this type; false means report it, never infer. */
-  supported: boolean;
-  /** The provider's own ordering value; a lower value than the stored one is stale. */
-  resourceVersion: number | null;
+export type GroupHostedPage = {
+  kind: "one_time"; hostedPageId: string; checkoutUrl: string;
+  site: string; environment: "test" | "live"; orderId: string;
+  expectedProviderCustomerId: string; componentIds: string[]; idempotencyKey: string;
 };
 
-/** Parses one delivery and reports whether it is a type this adapter acts on. */
-export function readGroupProviderEvent(body: unknown): GroupProviderEventOutcome {
-  const event = groupProviderEventSchema.parse(body);
-  return {
-    eventId: event.id,
-    eventType: event.event_type,
-    supported: (GROUP_PROVIDER_EVENT_TYPES as readonly string[]).includes(event.event_type),
-    resourceVersion: event.resource_version ?? null,
-  };
-}
-
 /**
- * Out-of-order delivery: Chargebee retries for up to two days and can deliver an
- * older event after a newer one, so a lower `resource_version` than the stored
- * one is stale and must not overwrite it. A missing version is treated as stale
- * only when a version is already stored, because it cannot be ordered.
+ * One request only; no automatic retries. Same immutable intent replays within
+ * Chargebee's 30-minute window. Caller must persist/reconcile uncertain intents
+ * beyond that window, and verify actual customer/invoice evidence at settlement:
+ * Chargebee may create a different customer if customer[id] was not found.
  */
-export function isStaleGroupProviderEvent(incoming: GroupProviderEventOutcome, storedResourceVersion: number | null): boolean {
-  if (storedResourceVersion === null) return false;
-  if (incoming.resourceVersion === null) return true;
-  return incoming.resourceVersion < storedResourceVersion;
+export async function createGroupCheckoutPages(credentials: ChargebeeSite, input: GroupCheckoutRequest): Promise<GroupHostedPage[]> {
+  const order = validatedOrder(input, credentials.site);
+  if (credentials.environment !== order.environment || !credentials.apiKey?.trim()) {
+    throw new GroupProviderRefusal("invalid_input", "Invalid Group checkout configuration or environment.");
+  }
+  const idempotencyKey = intentKey(order);
+  const hostedPageSchema = z.object({ hosted_page: z.object({ id: identity(70), url: httpsUrl.refine(value => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return url.origin === `https://${credentials.site}.chargebee.com`;
+  }) }) });
+  try {
+    const body = await chargebeeRequest(credentials, {
+      method: "POST", path: "/hosted_pages/checkout_one_time_for_items", form: pageForm(order),
+      timeoutMs: 25_000, idempotencyKey,
+    }, hostedPageSchema);
+    return [{ kind: "one_time", hostedPageId: body.hosted_page.id, checkoutUrl: body.hosted_page.url,
+      site: order.site, environment: order.environment, orderId: order.orderId,
+      expectedProviderCustomerId: order.customer.id, componentIds: order.components.map(component => component.id), idempotencyKey }];
+  } catch (error) {
+    if (error instanceof ChargebeeApiError) {
+      const code = error.status === 502 && error.apiErrorCode === "invalid_response" ? "invalid_response" : "provider_error";
+      throw new GroupProviderRefusal(code, `Group checkout provider request failed (${error.status}).`, error.status);
+    }
+    if (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name)) {
+      throw new GroupProviderRefusal("provider_timeout", "Group checkout timed out; reconcile the existing intent before retrying.");
+    }
+    throw new GroupProviderRefusal("provider_unavailable", "Group checkout outcome is uncertain; reconcile the existing intent before retrying.");
+  }
 }

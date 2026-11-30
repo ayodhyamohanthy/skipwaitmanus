@@ -38,11 +38,13 @@ const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /**
  * D-356 (owner, Nov 17 2026): "let the gpt 6.1 sol have full rights to edit anything"; D-357 (Nov 18): "not only 6.1";
  * D-359 (Nov 18): "let all gpt models have full access", "claude ,gpt models can have full access". Returns the model
- * name when one of the branch's commit subjects is this task's `Claim`, `Takeover` or `Fix claim` marker by a session
- * whose model name contains GPT or Claude, else null.
+ * name when one of the branch's commit subjects is this task's `Claim`, `Takeover`, `Fix claim` or `Unblock` marker by a
+ * session whose model name contains GPT or Claude, else null. An `Unblock` marker holds the task's architect lock exactly
+ * as a claim does (the board reads it as the holder), and its ruling is register and packet text by nature
+ * (PICKER-scope-unblock-holder).
  */
 export function solSessionOf(taskId, subjects) {
-  const marker = new RegExp(`^(?:Claim|Takeover|Fix claim) ${escapeRegExp(taskId)}: ([^·]+?)(?: · \\S+)?$`);
+  const marker = new RegExp(`^(?:Claim|Takeover|Fix claim|Unblock) ${escapeRegExp(taskId)}: ([^·]+?)(?: · \\S+)?$`);
   for (const subject of subjects) {
     const match = marker.exec(subject.trim());
     if (match && FULL_EDIT_MODEL.test(match[1])) return match[1];
