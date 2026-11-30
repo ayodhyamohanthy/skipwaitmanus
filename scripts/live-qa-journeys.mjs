@@ -113,13 +113,14 @@ export async function runJourneys({ passwords, trigger, clientFor, fetchText, mk
   // claimed the request that probe answers 404 by design (server/privateReferralRoutes.ts). On this run's own
   // accepted conversation only, that one request and its one browser console line are expected (run 46084378112);
   // every other page, console or client error still fails the capture, and a failure names what it saw.
-  const capture = async (target, name, probeId = null) => {
+  const capture = async (role, target, name, probeId = null) => {
     for (const width of [1280, 390]) {
-      const result = await clients.referrer.capture(target, width);
+      const result = await clients[role].capture(target, width);
       const wellFormed = [result.pageErrors, result.consoleErrors, result.clientErrors].every(errors => Array.isArray(errors));
       const client = wellFormed ? [...result.clientErrors] : [];
       const consoleLines = wellFormed ? [...result.consoleErrors] : [];
-      const probeAt = probeId ? client.indexOf(`404 GET /api/company-referrals/${probeId}/preview`) : -1;
+      const probeAt = role === "referrer" && target === `/conversation/${probeId}` && probeId
+        ? client.indexOf(`404 GET /api/company-referrals/${probeId}/preview`) : -1;
       if (probeAt >= 0) {
         client.splice(probeAt, 1);
         const lineAt = consoleLines.findIndex(line => /^Failed to load resource: the server responded with a status of 404\b/.test(line));
@@ -127,7 +128,7 @@ export async function runJourneys({ passwords, trigger, clientFor, fetchText, mk
       }
       const ok = wellFormed && result.status === 200 && Boolean(result.capture) && !result.navigationError
         && result.pageErrors.length === 0 && client.length === 0 && consoleLines.length === 0;
-      summary.captures.push({ capture: result.capture, width, status: result.status, ok });
+      summary.captures.push({ role, route: target, capture: result.capture, width, status: result.status, ok });
       const seen = [
         ...client,
         ...(consoleLines.length ? [`${consoleLines.length} console error(s)`] : []),
@@ -185,12 +186,13 @@ export async function runJourneys({ passwords, trigger, clientFor, fetchText, mk
     requireStep("wallet-before", before !== null && before.free >= MIN_CREDITS, "free-only allowance required; no purchase was attempted");
     const directory = await clients.seeker.get(`/api/companies/${SANDBOX_COMPANY.slug}`);
     requireStep("route", directory.status === 200 && directoryCompany(directory.body) !== null, "validated sandbox company required");
+    await capture("seeker", `/explore/${SANDBOX_COMPANY.slug}`, "company");
 
     const ask = await create("ask", 0, "QA demo request: privacy and acceptance check, withdrawn by this run.");
     const inbox = await clients.referrer.get("/api/company-referrals/inbox?scope=new");
     requireStep("inbox", inbox.status === 200 && Array.isArray(inbox.body?.requests) && inbox.body.requests.some(row => row.id === ask.id), `HTTP ${inbox.status}`);
     await locked(`/api/company-referrals/${ask.id}/preview`, "preview-privacy", ask.id);
-    await capture("/queue", "queue");
+    await capture("referrer", "/queue", "queue");
     await denyDocument(ask.attachmentId, "document-denied");
     await claim("claim", ask.id);
     await locked(`/api/company-referrals/${ask.id}`, "claimed-privacy", ask.id);
@@ -201,7 +203,8 @@ export async function runJourneys({ passwords, trigger, clientFor, fetchText, mk
     requireStep("reveal", detail.status === 200 && detail.body?.request?.id === ask.id && revealProblems(detail.body).length === 0 && fileMatches === true, `HTTP ${detail.status}; accepted upload required`);
     const opened = await clients.referrer.get(`/api/documents/${ask.attachmentId}`);
     requireStep("document-open", opened.status === 200, `HTTP ${opened.status}`);
-    await capture(`/conversation/${ask.id}`, "accepted", ask.id);
+    await capture("referrer", `/conversation/${ask.id}`, "accepted", ask.id);
+    await capture("seeker", `/conversation/${ask.id}`, "seeker-accepted");
     for (const suffix of ["", "/preview"]) {
       const denied = await clients.seeker.get(`/api/company-referrals/${ask.id}${suffix}`);
       requireStep(`cross-role-denied${suffix}`, denied.status === 403 && denied.body?.code === "work_email_code_required", `HTTP ${denied.status}`);
@@ -230,6 +233,7 @@ export async function runJourneys({ passwords, trigger, clientFor, fetchText, mk
     requireStep("wallet-after", afterReply.status === 200 && freeWallet(afterReply.body) !== null, "consistent free-only wallet required; sandbox top-ups prevent aggregate-delta proof");
     const link = await post("seeker", "/api/job-link/preview", { url: JOB_LINK_FIXTURE });
     requireStep("job-link", link.status === 200 && link.body?.companyDomain === JOB_LINK_COMPANY && link.body?.status === "fresh", `HTTP ${link.status}`);
+    await capture("seeker", "/landed", "landed");
     const finalRelease = await releaseOf(fetchText);
     requireStep("release-stable", finalRelease.api === summary.release.api && finalRelease.web === summary.release.web, "web/API releases must remain unchanged during the journey");
   } catch {
