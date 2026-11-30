@@ -7855,7 +7855,8 @@
         "shared/requestInboxLink.test.ts",
         "client/src/pages/goal/links/goalLinks.test.tsx",
         "client/src/pages/fastTrack.dm.test.tsx",
-        "design/goal-ui/captures/request-inbox-link/**"
+        "design/goal-ui/captures/request-inbox-link/**",
+        "e2e/personal-link.e2e.ts"
       ]
     },
     {
