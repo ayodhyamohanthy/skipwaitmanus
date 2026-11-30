@@ -9187,7 +9187,6 @@
       "tier": 2,
       "lane": "d174-journey-jobs",
       "branch": "agent/queue/d174-journey-jobs",
-      "status": "todo",
       "syncedTo": "D-370",
       "dependsOn": [
         "D-174-job-catalog",
