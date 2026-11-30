@@ -1507,3 +1507,22 @@ Local admin/Sentry gaps are not global blocks; D-407 (1)(c)/(d) forbids blocked
 reports for unfinished dependency/acceptance. `admin-money` stays RELEASED: no
 switch replay, live apply, credits, refunds, money-check action, new auth/credential/setting,
 product change, gate waiver or completion is authorized or claimed.
+
+### November 30 claim-cost remaining-work carrier (D-200, D-373 (6), D-415)
+
+Official CEO REVIEW `GPT-6.1 Sol · be42` checked main
+`c43d5669516bdbaba744c93c7fd62994f30ba0a3` through D-420.
+[#1768](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1768) merged as
+`2a5f59aa58c9b4f3d1083b402c96a6f112a66b08`, landing packet-reader and cleanup
+fixes. The packet's controlled comparison shows about 3.6% less wall time and
+explicitly leaves ancestry batching and material latency acceptance unfinished.
+The picker nevertheless calls the still-`todo` row done from merged ancestry.
+
+Apply D-373 (6): retarget only `PICKER-claim-cost` to the remotely unoccupied
+`agent/queue/picker-claim-cost-ancestry` and append its remaining-work note.
+Preserve its ID, priority, `todo`, sync stamp, dependencies, lane, tier, owns,
+past contributions and proof. A normal picker claim authorizes implementation;
+this registration creates no source claim and inherits no completed acceptance.
+No new owner decision, runtime, product, settings, secret, spending or gate change.
+The existing packet's freshness, unknown-read, race, lease and measured-proof
+requirements remain mandatory.

@@ -126,7 +126,7 @@
       "packet": "docs/plans/PICKER-claim-cost.md",
       "tier": 2,
       "lane": "picker-claim-cost",
-      "branch": "agent/queue/picker-claim-cost",
+      "branch": "agent/queue/picker-claim-cost-ancestry",
       "status": "todo",
       "syncedTo": "D-416",
       "dependsOn": [],
@@ -136,7 +136,7 @@
         "scripts/nextTaskClaimCost.test.ts",
         "docs/plans/PICKER-claim-cost.md"
       ],
-      "note": "D-321/D-324/D-412 technical follow-through; appended FIFO. Session 9186 observed 300/900-second deadlines and an 847-second official retry with lost races before CEO REVIEW. Attribute phases first, then prove lower reader cost and unchanged freshness/unknown/lease/hold semantics; no manual claim or optimistic evidence. Coordinate shared picker files, never duplicate PICKER-bug-issues. D-415 (4)(b), owner Nov 28: moved to the top of the queue (owner exception to FIFO).",
+      "note": "D-321/D-324/D-412 technical follow-through; appended FIFO. Session 9186 observed 300/900-second deadlines and an 847-second official retry with lost races before CEO REVIEW. Attribute phases first, then prove lower reader cost and unchanged freshness/unknown/lease/hold semantics; no manual claim or optimistic evidence. Coordinate shared picker files, never duplicate PICKER-bug-issues. D-415 (4)(b), owner Nov 28: moved to the top of the queue (owner exception to FIFO). D-373 (6), Nov 30: PR #1768 merged the packet-reader and cleanup fixes only; its controlled wall-time gain is about 3.6%, and packet acceptance remains unfinished. Fresh carrier restores normal dispatch for measured ancestry batching and a material equivalent-snapshot latency reduction, preserving every freshness, unknown, race, lease and landing guard. No implementation claim or inherited acceptance.",
       "epic": "D-212"
     },
     {
