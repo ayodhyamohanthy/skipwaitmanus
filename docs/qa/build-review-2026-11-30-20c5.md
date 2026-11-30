@@ -14,7 +14,7 @@ Prior outcomes: #1773 restored `PICKER-claim-cost` on its fresh carrier; #1775 m
 - That scorecard read API `c43d5669` and web `1fb31406`; those older surface SHAs are not by themselves drift because deploys are path-filtered. Private funnel, supply and money-check data remain unverified.
 - On current main, `POOL_NUDGES_ENABLED` is true (PR #1780); `REQUEST_INBOX_LINK_ENABLED` remains false. The newest `Live QA (signed in)` run readable during this review was [46426355325](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46426355325) on `c43d5669`, before #1780. No post-#1780 signed-in run or 24-hour Sentry watch was read. The owner-approved release does not substitute for those post-release observations.
 - Issues [#1730](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1730), [#1756](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1756) and [#1759](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1759) were OPEN on the last successful read. These are reports, not reproductions or fixes by this session; `PICKER-bug-issues` owns issue routing.
-- GitHub REST reads then returned HTTP 403 `API rate limit exceeded`; current-head CI/PR status and later post-release QA are therefore unverified. Last confirmed main CI is [46430175820](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46430175820) on `50fcab519`, not current-main verification.
+- GitHub REST reads then returned HTTP 403 `API rate limit exceeded`; current-head CI/PR status and later post-release QA are therefore unverified. Last confirmed main CI is [46435741006](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46435741006) on `92df7834e`, not current-main verification.
 
 ## Current top-five rows
 
