@@ -7839,7 +7839,7 @@
       "lane": "supply-inbox",
       "branch": "agent/queue/d089-request-inbox",
       "status": "todo",
-      "syncedTo": "D-416",
+      "syncedTo": "D-421",
       "dependsOn": [
         "D-089.server",
         "D-089.ui"
@@ -7851,7 +7851,11 @@
         "AGENTS.md",
         "docs/PRD.md",
         "docs/KIT_V4_BUILD_PLAN.md",
-        "docs/BACKLOG.md"
+        "docs/BACKLOG.md",
+        "shared/requestInboxLink.test.ts",
+        "client/src/pages/goal/links/goalLinks.test.tsx",
+        "client/src/pages/fastTrack.dm.test.tsx",
+        "design/goal-ui/captures/request-inbox-link/**"
       ]
     },
     {
