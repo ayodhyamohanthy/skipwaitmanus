@@ -159,6 +159,10 @@ export function isUnknownCompany(source: CompanyIdentitySource): boolean {
 /** D-174 search: one `q`, no other keys; results carry no availability field (D-176). */
 export const companySearchQuerySchema = z.strictObject({ q: z.string().trim().max(80) });
 
+/** Opaque reach proof: base64url payload and lowercase HMAC-SHA256; verification is server-only.
+ * Kept with discovery contracts so both search responses share it without an import cycle. */
+export const reachWitnessSchema = z.string().max(768).regex(/^[A-Za-z0-9_-]+\.[a-f0-9]{64}$/);
+
 /** A worldwide discovery candidate (D-174-worldwide-discovery): resolved from a free source, keyed by its
  *  official domain. Never a directory row: no slug, no availability, no referrer claims. */
 
@@ -167,11 +171,12 @@ export const discoveredCompanySchema = z.strictObject({
   domain: discoveredDomainSchema,
   logoUrl: z.string().url().max(500).optional(),
   source: z.enum(["wikidata"]),
+  reachWitness: reachWitnessSchema.optional(),
 });
 export type DiscoveredCompany = z.infer<typeof discoveredCompanySchema>;
 
-/** SEARCH-worldwide-open-request (D-423): shipped dark; activation needs the owner's separate release word. */
-export const DISCOVERED_REQUEST_ENABLED = false;
+/** SEARCH-worldwide-request-release: owner release word D-431; verified-domain admission and free waiting stay enforced. */
+export const DISCOVERED_REQUEST_ENABLED = true;
 /** A pick is a lookup request, never proof that the client owns or identified the domain. */
 export const discoveredCompanyRequestSchema = discoveredCompanySchema.pick({ name: true, domain: true }).strict();
 export type DiscoveredCompanyRequest = z.infer<typeof discoveredCompanyRequestSchema>;

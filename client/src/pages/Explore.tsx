@@ -37,11 +37,12 @@ import { directorySummary, filterCompanies, FILTER_FUNCTIONS } from "./explore/f
 import { useAskComposer } from "./explore/useAskComposer";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
-import { UniversalSearchResults } from "./explore/UniversalSearchResults";
+import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
 import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
 import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
 import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
 import { DiscoveredCompanyJobs } from "./explore/DiscoveredCompanyJobs";
+import CookieConsent from "@/components/CookieConsent";
 
 // The goal line is the seeker's goal in their words; the directory IS the
 // next step, so the search lives inside the block. The page does not export
@@ -142,10 +143,14 @@ export default function Explore() {
   // D-394: the box's own answer commits first - a resolved posting opens its
   // company with the link ready to ask, a single named company opens its door,
   // and a job-title answer opens the first job's company with that job's link.
+  // SEARCH-company-first-jobs (D-426): when the query names a company, the commit acts only on that company's own
+  // jobs, never on another company's job that merely mentions the name (searching "google" never opens OpenAI).
+  const named = typeahead && companySearch.status === "ready" ? namedCompany(companySearch) : null;
+  const commitJobs = named ? companySearch.jobs.filter(job => named.slug !== null && job.companySlug === named.slug) : companySearch.jobs;
   const universalCommit = typeahead && companySearch.status === "ready"
     ? (companySearch.jobLink?.companySlug ? { slug: companySearch.jobLink.companySlug, url: companySearch.jobLink.url } : null)
       ?? (companySearch.suggestions.length === 1 ? { slug: companySearch.suggestions[0].slug, url: null } : null)
-      ?? (companySearch.jobs.length > 0 ? { slug: companySearch.jobs[0].companySlug, url: companySearch.jobs[0].applyUrl } : null)
+      ?? (commitJobs.length > 0 ? { slug: commitJobs[0].companySlug, url: commitJobs[0].applyUrl } : null)
     : null;
   // An enabled commit must always do something (N6): the one remaining no-op is
   // an empty filtered list where the query names several (or no) companies.
@@ -300,7 +305,7 @@ export default function Explore() {
               }
               onClick={findCompany}
             >
-              {typeahead && companySearch.status === "ready" && companySearch.jobs.length > 0 && companySearch.suggestions.length === 0 && !companySearch.jobLink ? "Find a job" : "Find your company"}
+              {typeahead && companySearch.status === "ready" && commitJobs.length > 0 && companySearch.suggestions.length === 0 && !companySearch.jobLink ? "Find a job" : "Find your company"}
             </GoalButton>
           </div>
           ) : null}
@@ -336,6 +341,7 @@ export default function Explore() {
           </ol>
         </section>
       </div>
+      <CookieConsent />
     </GoalAppShell>
   );
 }

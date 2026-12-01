@@ -7,7 +7,55 @@
 >
 > **Owner says `build`, `resume`, `continue` or `next`?** Continue current work, never restart an old plan. First follow [the current-instruction preflight](./docs/BUILD_CONTINUITY.md) (D-225): fetch current main, read latest instructions and decisions plus the previous repo-only outcome, check goal alignment and ownership, then use `node scripts/next-task.mjs --claim "<your model name>"`. Read its assignment against those decisions before implementation; stale or conflicting context holds only the affected task. Claude sessions build too; any capable session takes any task the picker hands it (D-348, owner, Nov 16, superseding D-225's reasoning-only role). Keep the picker's exact session-tagged name for later flags. The picker is not proof that the preflight was read.
 
+## Private outcome execution planning (D-426)
+
+`docs/plans/OUTCOME-tracking.md` registers six file-owned v1.1 children then
+retained release. Reports require proven referral, remain private unless
+explicitly shared, and never alter lifecycle, money, document access or email.
+Only seeker-consented company buckets meeting three-seeker/three-referrer floors
+are public. New behavior starts off; planning is not runtime/migration/live proof.
+
+## Public request-sharing execution (D-427/D-430)
+
+The v1 packet `docs/plans/SHARE-waiting-request.md` registers six file-owned
+contract/migration/storage/API/UI/QA children before its retained release row.
+Public links expose only company/safe role and confer no review or routing
+rights; native work-code verification, private review and charging apply.
+Creation starts off. This is planning, not runtime, migration or activation proof.
+
+## Reasons-coach execution (D-426/D-428/D-430)
+
+`docs/plans/REASONS-coach-release.md` registers five file-owned contracts,
+migration, durable-store, provider-route and UI-QA children before release.
+The existing coach stays dark; durable free-only admission, sole-provider/data
+terms, verified migration and scoped switch authority remain release gates.
+This packet changes no runtime baseline, provider setting or spending permission.
+
+## Who decides, and toward what (D-434, owner, Dec 1 2026)
+
+**End goal:** SkipWait becomes the go-to platform for job referrals, with a superior experience built backwards from the user.
+**Method:** start every change from a named seeker or referrer moment: what they want, fear and expect, and the outcome they get. Then design the journey, flow, UI and logic, and only then build.
+**Proof:** a journey counts as superior only when an agent signed in as that audience completes it on desktop and phone with no dead end, no confusing state and no untrue sentence (D-430).
+
+**Who decides:** Claude Code sessions run the company as its C-suite (CEO, CTO, CDO, CPO, CMO). They decide and act on product, engineering, design, growth, priorities, queue order, technical rulings and the release of a built feature whose acceptance passes. They record each decision in `docs/DECISIONS.md` with evidence and a 1-10 rating.
+
+**Founder's reserved list:** wherever this file says "the owner approves", that now applies only to this list, and he is asked in one batch for a one-line yes:
+- spending money or credits;
+- real payments;
+- live prices;
+- Terms and Privacy text;
+- anything done in his name;
+- the founder-locked sign-in rule and super administrator.
+
+Steps that need his own devices or accounts (real-device checks, admin captures, provider dashboards) stay his too.
+
+**Reporting:** he gets a short board report instead of routine questions.
+
+**Unchanged:** CI, money, privacy and identity rules.
+
 ## Owner queue order: FIFO (October 31)
+
+**D-426 (owner delegation, Dec 1): versions decide the order.** Base (go-live) rows first, then v1, then every other open row in FIFO order, then the v1.1 and v2 rows; the go-live gate and every version's rows and exit numbers are in `docs/plans/ROADMAP-versions.md`. Nothing in it turns a switch on by itself.
 
 **D-370 (owner, Nov 20): launch work first.** `OPS-deploy-secrets-file`, `PROCESS-no-review-no-model`, `LAUNCH-live-qa` and the `BANDED-*` chain sit at the top of the queue; the old-design retirement rows (`D-048-K-*`) without a green pull request are parked until `BANDED-release` lands. Everything else stays oldest first.
 
@@ -55,7 +103,7 @@ Money rules in `docs/DECISIONS.md`:
 0. **Frozen decisions bind.** once the founder freezes a decision it is the single source every agent follows from then on. No agent builds against anything older unless the founder reopens it. Record it in DECISIONS.md first. (D-146)
 - **Writing rule (D-153, frozen).** Intent should reach users faster anywhere: names, CTAs and benefit wording state the actual action, outcome and cost plainly, and promise only what works today.
 1. **Read before acting.** At the START of every session, read this file and `docs/DECISIONS.md` before any work. For a task, also read every register entry newer than its packet; if an entry changes the task's scope or behavior, stop and report it through the picker (D-202). The whole team stays in sync on decisions.
-2. **Money rule (D-031).** Never choose money-spending options. Choose free or money-earning options only. Paid plans and add-ons are dropped, not proposed as defaults. **D-204 (owner, Oct 23):** when a tool or service is needed, use one that is already wired first. Next, use a free, student-pack or startup-credit product (GitHub Student Pack, Microsoft for Startups/Azure, AWS Activate, Cloudflare for Startups and the others listed in D-204), used generously. Credits count as free only behind a hard stop that can never charge a card. Propose a paid tool only after both, to the owner, rated 1 to 10. Never put balances, account ids or keys in the repo (D-059).
+2. **Money rule (D-031).** Never choose money-spending options. Choose free or money-earning options only. Paid plans and add-ons are dropped, not proposed as defaults. **D-204 (owner, Oct 23):** when a tool or service is needed, use one that is already wired first. Next, use a free, student-pack or startup-credit product (GitHub Student Pack, Microsoft for Startups/Azure, AWS Activate, Cloudflare for Startups and the others listed in D-204), used generously. Credits count as free only behind a hard stop that can never charge a card. Propose a paid tool only after both, to the owner, rated 1 to 10. Never put balances, account ids or keys in the repo (D-059). **D-428 (owner, Dec 1): build first, pay at push.** Work that needs a paid item is built and tested in full up to the step that spends; the owner gets the exact item, its public price and the one action, pays and pushes. Building never waits for that answer, and no session spends itself.
 3. **Meritocracy (D-032).** If you see a better approach than a recorded decision, recommend it with evidence. The owner makes the call; never override a decision on your own.
 4. **Where decisions live.** `docs/DECISIONS.md` is the current decision register. Keep every entry and its status; other docs state current rules without carrying superseded guidance.
 5. **Protected landing (D-082/D-200, D-370):** every change uses a PR and exact required CI must be green. **D-370 (owner, Nov 20): green required CI alone lands every pull request, at every tier; no independent review is required or handed out, and no rule reads a session's model name** ("remove review dependency", "remove model dependency"). The D-352 Tier 1 review below is history. **D-371 (owner, Nov 20: "auto land"):** every `--claim` (or `node scripts/next-task.mjs --auto-land`) marks each green, in-sync task pull request ready, merges main into it when behind and turns auto-merge on, with the session's own GitHub credentials; nothing lands while main is red, and a parked, out-of-sync or reported red/blocked row never qualifies (`scripts/autoLand.mjs`). **D-373 (owner, Nov 21: "make sure things are pushed to main automatically once things are green over syncing through GitHub desktop", "Offline and online should be sync", "Collaborate wherever needed eg test username n password"):** a pull request opened to land turns auto-merge on when it is opened, and nobody lands work through GitHub Desktop; where GraphQL is blocked the picker uses the session's REST routes (`PICKER-auto-land-cloud`). The demo test passwords live only in two repository secrets and signed-in live QA runs in GitHub Actions (`OPS-live-qa-runner`, `docs/plans/OPS-live-qa-runner.md`), so no session hands a password to another. Every clone stays in sync with GitHub through `SYNC-clone-guard` and `BRANCH-HYGIENE-2` (D-205). Merge with GitHub auto-merge (merge commit) on your own ready pull request, with no landing slot. Conflict-free docs/registry-only changes with no runtime delta use focused checks, not a full gate solely because `main` moved. Runtime changes use the required merge-result CI and applicable exact-release verification. Workers Builds is not a gate. While required CI on `main` is red, push only the fix; never weaken tests or bypass protection. **D-212 (Oct 26):** every enterprise role is a picker stage or a machine check, and a release counts as shipped only when all seven lights are green (`docs/plans/ENTERPRISE-PIPELINE.md` §4); once `PICKER-fullstack-lights` lands, a red live release holds every landing but its fix, while builds and reviews go on.
@@ -331,7 +379,7 @@ every endpoint here; record the active boundary and its source of truth.
 | Job-link preview (`/api/job-link/preview`) | `server/jobLinkPreviewRoutes.ts`, `server/employerRouting.ts`; validated public URL -> fresh/stale/error preview |
 | Reasons coach (`POST /api/ask/reasons-coach`; `REASONS_COACH_ENABLED = false`) | `shared/reasonsCoach.ts`, `server/reasonsCoachRoutes.ts`, `client/src/pages/explore/ReasonsCoach.tsx`; off -> 404/no UI; when separately enabled, authenticated reasons-only input -> capped questions or existing help, never edits reasons; process-local caps are not a durable budget guard |
 | Company directory (`/api/companies*`, `/api/admin/companies*`) | `server/companyDirectoryRoutes.ts`, `server/companyDirectory.ts`, `shared/companies.ts`; server-owned `companies` + `companyDomains` (0076), operational availability is a backend-routing input only; the directory has no public open/not-open status (D-176), admin-gated writes, row names via `companyIdentityOf` |
-| Worldwide waiting referral requests (`POST /api/company-referrals` with `discoveredCompany`; `DISCOVERED_REQUEST_ENABLED = false`, D-423) | `shared/companies.ts`, `server/discoveredCompanyAdd.ts`, `server/privateReferralRoutes.ts`, `server/db.ts`, existing `/explore` → `/ask` composer/prefill; off refuses before admission. Healthy exact official-domain proof → add-once directory/domain/audit transaction with durable five-additions/user/hour limit → existing waiting request, no spend until first visibility. Optional job link, no invented posting; newly available coverage refuses for explicit company-page cost review. Admin-only `/api/admin/companies/discovered` and `/admin` list the newest 100 additions. No migration or activation; D-393 sandbox release acceptance remains separate. |
+| Worldwide waiting referral requests (`POST /api/company-referrals` with `discoveredCompany`; `DISCOVERED_REQUEST_ENABLED = true`, D-423/D-431) | `shared/companies.ts`, `server/discoveredCompanyAdd.ts`, `server/privateReferralRoutes.ts`, `server/db.ts`, existing `/explore` → `/ask` composer/prefill; false remains the rollback and refuses before admission. Healthy exact official-domain proof → add-once directory/domain/audit transaction with durable five-additions/user/hour limit → existing waiting request, no spend until first visibility. Optional job link, no invented posting; newly available coverage refuses for explicit company-page cost review. Admin-only `/api/admin/companies/discovered` and `/admin` list the newest 100 additions. No migration; sandbox CI and canonical release/24 h monitoring evidence live in `docs/plans/SEARCH-every-company.md`. |
 | Referral-bonus data, admin entry and company-page fact (`/api/company-bonuses*`, `/api/admin/company-bonuses*`, `/api/admin/company-bonus-reports*`, `/admin/bonuses`, one line on `/explore/:slug`; `BONUS_PAGES_ENABLED`/`VITE_BONUS_PAGES`, off) | `shared/referralBonus.ts`, `server/referralBonusStore.ts`, `server/referralBonusRoutes.ts`, `client/src/pages/AdminBonuses.tsx`, `client/src/pages/explore/CompanyBonusLine.tsx`, `client/src/components/bonus/ReportBonusFigure.tsx`; one admin-sourced figure per company (0127), employer-domain source, shared currency formatting and 365-day freshness on cached reads; failed or missing data hides the optional fact, never the company page. Reports use the existing signed-in path and five-per-day cap, with consent-gated report-open analytics. Every route 404 while the server flag is off; no directory fact, public bonus page, sitemap entry or middleware pattern (D-099, D-374). |
 | Worldwide company jobs (`GET /api/discovered-companies/jobs`; `DISCOVERED_JOBS_ENABLED = false`, SEARCH-worldwide-company-jobs, D-423/D-424) | `shared/discoveredJobs.ts`, `server/discoveredJobsRoutes.ts`, `server/discoveredCompanyJobs.ts`, `server/discoveredJobBoards.ts`, `server/discoveredJobsPage.ts`, `client/src/pages/explore/DiscoveredCompanyJobs.tsx`; off -> 404/no UI. A picked worldwide company's public Greenhouse/Ashby/Lever board, shown only when the board proves it is the company's (its own website or job links on the official domain, or its own name under the domain-label slug); every job held (up to 2,000), 50 a page with LinkedIn-style filters and counts; listed/none cached 6 h, degraded never cached or shown as none; SmartRecruiters not read (robots.txt) |
 | Company demand (`/api/company-demand*`, `/api/admin/company-demand/unlisted`) | `server/companyDemandRoutes.ts`, `server/companyDemand.ts`, `shared/companyDemand.ts`, `client/src/components/demand/`; k-anonymous distinct-person counts (>=3 or "few") at listed companies, read-only admin queue of unlisted demand; both switches enabled at release (D-086, D-374) |
