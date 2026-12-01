@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 // SEARCH-worldwide-company-jobs (D-423): picking a worldwide company on /explore lists its careers-board
-// jobs, 50 at a time, with LinkedIn-style filters, behind DISCOVERED_JOBS_ENABLED (off on main).
+// jobs, 50 at a time, with LinkedIn-style filters; the release and switch-off rollback are both exercised.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse } from "@shared/companies";
 import type { DiscoveredJob, DiscoveredJobsResponse } from "@shared/discoveredJobs";
+import type * as DiscoveredJobsModule from "@shared/discoveredJobs";
 
-const { go, flags, events } = vi.hoisted(() => ({ go: vi.fn(), flags: { typeahead: true, jobs: false }, events: [] as string[] }));
+const { go, flags, events } = vi.hoisted(() => ({ go: vi.fn(), flags: { typeahead: true, jobs: undefined as boolean | undefined }, events: [] as string[] }));
 
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: "user-7", getToken: async () => "test-token" }),
@@ -27,7 +28,10 @@ vi.mock("@/lib/clarity", async importOriginal => ({
   trackClarityEvent: (name: string) => { events.push(name); },
 }));
 vi.mock("./useCompanySearch", async importOriginal => ({ ...(await importOriginal<typeof import("./useCompanySearch")>()), get COMPANY_TYPEAHEAD_ENABLED() { return flags.typeahead; } }));
-vi.mock("@shared/discoveredJobs", async importOriginal => ({ ...(await importOriginal<typeof import("@shared/discoveredJobs")>()), get DISCOVERED_JOBS_ENABLED() { return flags.jobs; } }));
+vi.mock("@shared/discoveredJobs", async importOriginal => {
+  const original = await importOriginal<typeof DiscoveredJobsModule>();
+  return { ...original, get DISCOVERED_JOBS_ENABLED() { return flags.jobs ?? original.DISCOVERED_JOBS_ENABLED; } };
+});
 
 import Explore from "../Explore";
 import { DiscoveredCompanyJobs } from "./DiscoveredCompanyJobs";
@@ -66,7 +70,7 @@ const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new 
 
 beforeEach(() => {
   flags.typeahead = true;
-  flags.jobs = false;
+  flags.jobs = undefined;
   events.length = 0;
   go.mockReset();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
@@ -186,6 +190,7 @@ describe("/explore with a worldwide company picked", () => {
   }
 
   it("switch off: the page is unchanged and no jobs are read", async () => {
+    flags.jobs = false;
     const fetchMock = stub(() => json(200, listed([job(1)])));
     await pickZalando();
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
@@ -193,8 +198,7 @@ describe("/explore with a worldwide company picked", () => {
     expect(jobCalls(fetchMock)).toHaveLength(0);
   });
 
-  it("switch on: picking the company lists its jobs; going back to results hides them", async () => {
-    flags.jobs = true;
+  it("released default: picking the company lists its jobs; going back to results hides them", async () => {
     const fetchMock = stub(() => json(200, listed([job(1)])));
     const card = await pickZalando();
     const section = await screen.findByTestId("discovered-company-jobs");
