@@ -119,9 +119,9 @@ export default function GoalAdminCatalogSync() {
   return (
     <AdminMoneyGoalFrame screen="admin-catalog-sync" current="/admin/catalog-sync">
       <AdminMoneyHeading current="/admin/catalog-sync" />
-      <GoalNextStep reason={refreshRequired ? "The apply attempt has ended. Read a fresh dry run before another apply; this button only reads the catalog." : error ? "The catalog did not answer. Read the dry run again before applying anything." : dryRun ? `Apply the ${dryRun.toCreate.length} object${dryRun.toCreate.length === 1 ? "" : "s"} listed above on the ${dryRun.environment} site. Existing prices are never changed.` : "Read the dry run first: it classifies the configured site against the sold catalog and changes nothing."}>
-        {refreshRequired || !dryRun ? (
-          <GoalButton variant="primary" className="mt-3" busy={loading || applying} busyLabel={applying ? "Applying…" : "Reading the dry run…"} onClick={() => { void load(); }}>{refreshRequired ? "Run the dry run again" : error ? "Reload the dry run" : "Read the dry run"}</GoalButton>
+      <GoalNextStep reason={refreshRequired ? "The apply attempt has ended. Read a fresh dry run before another apply; this button only reads the catalog." : error ? "The catalog did not answer. Read the dry run again before applying anything." : dryRun && dryRun.toCreate.length === 0 ? `The ${dryRun.environment} site already matches the catalog, so there is nothing to apply. Read the dry run again to recheck.` : dryRun ? `Apply the ${dryRun.toCreate.length} object${dryRun.toCreate.length === 1 ? "" : "s"} listed below on the ${dryRun.environment} site. Existing prices are never changed.` : "Read the dry run first: it classifies the configured site against the sold catalog and changes nothing."}>
+        {refreshRequired || !dryRun || dryRun.toCreate.length === 0 ? (
+          <GoalButton variant="primary" className="mt-3" busy={loading || applying} busyLabel={applying ? "Applying…" : "Reading the dry run…"} onClick={() => { void load(); }}>{refreshRequired || dryRun ? "Run the dry run again" : error ? "Reload the dry run" : "Read the dry run"}</GoalButton>
         ) : (
           <>
             <label className="mt-3 block text-g-label text-g-ink">Type the site to confirm
