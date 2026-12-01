@@ -86,7 +86,7 @@ const drift = [
   // All seeded region grants remain valid; only the definition is deliberately incompatible.
   ["CHECK logical grouping", "ALTER TABLE openReferralConsents DROP CHECK open_consent_fields_ck, ADD CONSTRAINT open_consent_fields_ck CHECK ((consent = 0 AND jobFunction IS NULL AND levelBand IS NULL AND preferenceKind IS NULL AND countryCode IS NULL) OR (consent = 1 AND jobFunction IS NOT NULL AND levelBand IS NOT NULL AND preferenceKind IS NOT NULL AND (preferenceKind = 'remote' AND countryCode IS NULL)) OR (preferenceKind = 'region' AND countryCode IS NOT NULL))"],
   ["CHECK enforcement", "ALTER TABLE openReferralWeekCounters ALTER CHECK open_week_used_ck NOT ENFORCED"],
-  ["FK action", "ALTER TABLE openReferralInterests DROP FOREIGN KEY open_interest_request_fk, ADD CONSTRAINT open_interest_request_fk FOREIGN KEY (referralRequestId) REFERENCES referralRequests(id) ON DELETE CASCADE"],
+  ["FK action", "ALTER TABLE openReferralInterests DROP FOREIGN KEY open_interest_request_fk; ALTER TABLE openReferralInterests ADD CONSTRAINT open_interest_request_fk FOREIGN KEY (referralRequestId) REFERENCES referralRequests(id) ON DELETE CASCADE"],
 ] as const;
 for (const [name, alteration] of drift) {
   test(`0131 refuses ${name} drift without repairing or rewriting stored data`, async () => {

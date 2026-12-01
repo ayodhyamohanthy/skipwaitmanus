@@ -226,7 +226,7 @@ SELECT (SELECT COUNT(*) FROM expected AS e LEFT JOIN actual AS k ON BINARY k.TAB
   WHERE k.CONSTRAINT_NAME IS NULL OR BINARY k.COLUMN_NAME <> BINARY e.column_name OR BINARY k.REFERENCED_TABLE_NAME <> BINARY e.referenced_table
     OR BINARY k.REFERENCED_COLUMN_NAME <> BINARY 'id' OR BINARY k.REFERENCED_TABLE_SCHEMA <> BINARY DATABASE()
     OR BINARY k.UNIQUE_CONSTRAINT_SCHEMA <> BINARY DATABASE() OR k.POSITION_IN_UNIQUE_CONSTRAINT <> 1
-    OR k.UPDATE_RULE <> 'RESTRICT' OR k.DELETE_RULE <> 'RESTRICT' OR k.MATCH_OPTION <> 'NONE')
+    OR k.UPDATE_RULE NOT IN ('RESTRICT', 'NO ACTION') OR k.DELETE_RULE <> 'RESTRICT' OR k.MATCH_OPTION <> 'NONE')
   + (SELECT COUNT(*) FROM actual AS k LEFT JOIN expected AS e ON BINARY k.TABLE_NAME = BINARY e.table_name AND BINARY k.CONSTRAINT_NAME = BINARY e.constraint_name AND k.ORDINAL_POSITION = 1 WHERE e.constraint_name IS NULL)
 INTO @open_fk_mismatch;
 
@@ -252,6 +252,8 @@ INTO @open_check_mismatch;
 -- A small shunting-yard comparison then ignores redundant grouping but retains
 -- AND/OR/comparison/addition precedence. Thus a changed logical grouping fails.
 -- MySQL may print DATE_ADD as addition; admit exactly that equivalent spelling.
+-- INFORMATION_SCHEMA escapes quote delimiters as backslash-quote; decode that
+-- metadata layer before tokenizing, without dropping literal or grouping bytes.
 -- Each recursive CTE is capped below MySQL's default 1,000 iterations. Reaching
 -- either cap is a mismatch, not a truncated successful comparison.
 SET @open_token_pattern = CONCAT(
@@ -277,11 +279,11 @@ WITH RECURSIVE expected_expressions AS (
   SELECT table_name, expression_name, 'expected', 1, 'expiresAt = (createdAt + INTERVAL 14 DAY)'
   FROM expected_expressions WHERE expression_name = 'check:open_interest_window_ck'
   UNION ALL
-  SELECT e.table_name, e.expression_name, 'actual', 0, c.GENERATION_EXPRESSION
+  SELECT e.table_name, e.expression_name, 'actual', 0, REPLACE(c.GENERATION_EXPRESSION, CONCAT(CHAR(92), CHAR(39)), CHAR(39))
   FROM expected_expressions AS e JOIN information_schema.COLUMNS AS c
     ON c.TABLE_SCHEMA = DATABASE() AND BINARY c.TABLE_NAME = BINARY e.table_name AND BINARY CONCAT('column:', c.COLUMN_NAME) = BINARY e.expression_name
   UNION ALL
-  SELECT e.table_name, e.expression_name, 'actual', 0, c.CHECK_CLAUSE
+  SELECT e.table_name, e.expression_name, 'actual', 0, REPLACE(c.CHECK_CLAUSE, CONCAT(CHAR(92), CHAR(39)), CHAR(39))
   FROM expected_expressions AS e JOIN information_schema.TABLE_CONSTRAINTS AS t
     ON t.TABLE_SCHEMA = DATABASE() AND BINARY t.TABLE_NAME = BINARY e.table_name AND BINARY CONCAT('check:', t.CONSTRAINT_NAME) = BINARY e.expression_name
   JOIN information_schema.CHECK_CONSTRAINTS AS c ON c.CONSTRAINT_SCHEMA = t.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME = t.CONSTRAINT_NAME
