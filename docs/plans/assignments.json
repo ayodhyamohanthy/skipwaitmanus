@@ -1107,14 +1107,14 @@
       "packet": "docs/plans/QA-automated-testers.md",
       "tier": 3,
       "lane": "qa-ai-explorer",
-      "branch": "agent/queue/qa-ai-explorer",
+      "branch": "agent/queue/qa-ai-explorer-acceptance",
       "status": "todo",
-      "syncedTo": "D-409",
+      "syncedTo": "D-424",
       "dependsOn": [],
       "owns": [
         "docs/plans/QA-automated-testers.md"
       ],
-      "note": "Owner D-409, Nov 26: automated testers raise bugs before users hit them.",
+      "note": "Owner D-409, Nov 26: automated testers raise bugs before users hit them. Dec 1, D-200/D-373 (6): PR #1694 merged the prompt, not acceptance; fresh carrier preserves this row/order. Reuse the named SkipWait daily QA explorer (connector owner-reported on in D-413); read back exact enabled schedule, environment/network, subscription-only usage and duplicate check, then completed-run report/captures/issues or zero-findings proof. Apply D-414 (6)'s separate two/day ux-gap addendum; external acceptance remains unverified.",
       "epic": "D-212"
     },
     {
