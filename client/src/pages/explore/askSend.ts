@@ -7,6 +7,7 @@ import { composeWhyMe } from "@shared/whyMe";
 import { dedupeAskWorkItemIds } from "@shared/askWorkItems";
 import type { FastTrackAskFields } from "@/lib/fastTrackHandoff";
 import type { AcceptedAskCost } from "@shared/acceptedAskCost";
+import type { DiscoveredCompanyRequest } from "@shared/companies";
 
 export const ASK_IDEMPOTENCY_KEY = "skipwait-ask-idempotency-key";
 
@@ -23,6 +24,8 @@ export function buildAskBody(input: {
   reasons: readonly string[];
   resumeId: number;
   companySlug: string | null;
+  /** A discovery pick is verified on Send; never invent a directory slug. */
+  discoveredCompany?: DiscoveredCompanyRequest | null;
   fastTrack: FastTrackAskFields;
   confirmedCompanyDomain: string | undefined;
   /** D-022: an ask opened from a posted role keeps the post so the poster sees it first. */
@@ -44,6 +47,13 @@ export function buildAskBody(input: {
     attachmentIds: [input.resumeId],
     candidateMessage: composeWhyMe(input.reasons),
   };
+  if (input.discoveredCompany) {
+    body.discoveredCompany = input.discoveredCompany;
+    body.expectedCoverage = "waiting_for_company_coverage";
+    if (input.targetRoleUrl.trim()) body.targetRoleUrl = input.targetRoleUrl.trim();
+    if (input.workItemIds?.length) body.workItemIds = dedupeAskWorkItemIds(input.workItemIds);
+    return body;
+  }
   // D-174 §6.6: a picked catalog job is the job identity; an empty link is not sent as an override.
   if (!input.catalogJobId && input.targetRoleUrl.trim()) body.targetRoleUrl = input.targetRoleUrl.trim();
   if (input.workItemIds?.length) body.workItemIds = dedupeAskWorkItemIds(input.workItemIds);

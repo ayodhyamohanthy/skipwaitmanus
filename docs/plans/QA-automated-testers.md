@@ -15,19 +15,119 @@ platform and raise bugs ... instead of users signing and never coming back".
 - Tests: `scripts/qaFileBugs.test.ts` (dedupe, update, close, redaction, no PII), workflow contract test.
 
 ## PICKER-bug-issues (Tier 2)
-- `scripts/next-task.mjs` reads open issues labelled `bug` + (`automated` or `ai-tester`) via the REST API it already
-  uses; `scripts/nextTaskCore.mjs` hands the oldest as `FIX BUG #n` after red main and own work, before new builds,
-  on branch `agent/bug/<n>-<slug>`; the queue gate accepts `agent/bug/*` branches whose PR body says `Fixes #n`.
-- Tests: picker order, no double hand-out (claim marker), closed issue no longer handed out.
+- `scripts/next-task.mjs` reads complete pages of open issues through the GitHub REST API. Eligible issues are
+  `open AND ((bug AND (automated OR ai-tester)) OR ux-gap)`; dual-labelled issues are one oldest-created-first pool.
+  `scripts/nextTaskCore.mjs` hydrates each as synthetic work and hands it out as `FIX BUG #n` after red-main,
+  pending and own work, before ordinary new builds, on stable `agent/bug/<n>-<slug>` branches. Existing claim,
+  takeover, heartbeat, ownership, CI and landing lifecycle rules remain the source of truth.
+- The queue gate verifies the live eligible issue, exact stable branch and non-closing `Refs #n` association. It
+  rejects `Fixes`/`Closes`/`Resolves` links in the PR body or commits and refuses an unreadable, closed or mismatched
+  issue. A merge leaves the issue open and awaiting later matching QA; only that QA may close it or re-dispatch the
+  same issue after a matching post-fix failure.
+- `review-gate.mjs` and `scope-check.mjs` recognize synthetic issue branches before the normal CI checks run, so an
+  issue fix cannot bypass path-tier review or the existing scope/claim checks merely because it is not in the static
+  assignment registry.
+- Tests: complete pagination and fail-closed reads, bug/UX eligibility and deduplication, unified FIFO routing,
+  claim-marker no-double-handout, closed issues, and exact non-closing queue-gate linkage.
 
 ## QA-ai-explorer (Tier 3, no repo code required)
-- A daily scheduled Claude Code session in the `skipwaitmanus` environment (skipwait.me allowed). Prompt kept in this
-  packet. It browses signed-out journeys with Playwright at 1280 and 390 (home, search, a company page, jobs, pricing,
-  sign-in pages, referrer landing), reads the newest live-QA artifact captures, and files at most 5 new issues a day
-  labelled `bug` + `ai-tester` after searching for duplicates. Never signs up, pays, emails, posts publicly or
-  touches production settings.
+
+A daily Claude Code cloud session in the existing `skipwaitmanus` environment, with network access to `skipwait.me`. Reuse one matching task if it exists; never create a duplicate. Use existing subscription quota only; do not enable extra usage credits or overage. See [official Claude Code scheduled-task documentation](https://code.claude.com/docs/en/routines) and manage tasks at [claude.ai/code/routines](https://claude.ai/code/routines). Scheduled tasks use subscription usage; usage credits are separate and must remain off.
+
+### Setup and acceptance
+
+1. In the official scheduled-task UI, inspect existing tasks for this repository, environment and purpose. Reuse/update a matching task; create one daily task only if none exists. Select the existing `skipwaitmanus` cloud environment and allow `skipwait.me` network access. Verify the saved prompt, daily cadence, enabled state and environment from the UI; record a name, ID or scheduled time only after reading it there. Do not substitute another scheduler.
+2. Keep the task within existing/free subscription quota. Never enable usage credits or metered overage. If quota, environment, network access or task history is unavailable, report the specific item as unverified; do not claim a run or schedule was verified.
+3. Use the task's **Run now** action once for acceptance. Inspect its saved run history and confirm a completed run with the durable report, evidence links and issue links (or explicit zero-new-finding evidence). A saved schedule alone is not acceptance.
+4. Mark this row done only after the enabled daily schedule and correct environment are read back, no duplicate is present, and the first completed run has a reviewable report, Live QA artifact/captures, and actual issue links or zero-finding evidence. Otherwise keep status unverified with the exact remaining evidence.
+
+### Acceptance routing receipt (2026-12-01)
+
+- Under D-200/D-373 (6), the existing `QA-ai-explorer` row stays `todo` in its original order and moves only its carrier to `agent/queue/qa-ai-explorer-acceptance`: [PR #1694](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1694), head `6140685e`, merged as `2e86c3e5830cf07e35aa31e05c81375041069c85`, published the prompt/checklist while its body explicitly called the work unfinished/not for landing. Report `fae992795678523ca438210f8b9c4c4d9dac282b` still leaves acceptance unverified. A merged prompt is not a completed external routine.
+- **Reuse first:** D-413 (1) records the owner's report that the GitHub connector is on the named **SkipWait daily QA explorer** scheduled task. Preserve that partial evidence; do not invent an absent routine or create a duplicate. Inspect/reuse that task before considering anything else. Remaining readback: exact enabled daily schedule (D-412 (7)(b) specifies 02:41 UTC), saved prompt plus addendum, `skipwaitmanus` environment and `skipwait.me` access, subscription-only usage with credits/overage off, and duplicate-task check; then one completed acceptance run with durable report, actual web/API identities, Live QA artifact/captures and issue links or explicit zero-new-finding evidence. None of that external acceptance was verified or changed by this docs correction.
+- Decisions newer than D-409 through D-424 were checked: D-413's connector evidence and D-414 (6)'s bounded UX-gap instruction are incorporated; unrelated release, mobile, Group and search decisions grant this routine no extra action permissions. Original prompt and prior handoffs remain below. [Public coordination](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#issuecomment-7300157757).
+- Local routing/check results: the inline pure `nextTaskCore.mjs` reproduction passed at fixed `2026-12-01T12:00:00Z`, claimant `GPT-6.1 Sol`, green main, no branches/open PRs/reports, full parsed D-424 register and merged evidence keyed only to the old branch: original row -> CEO/done; changing only its branch -> build `QA-ai-explorer`. All 507 IDs/order, 506 other rows, original prompt/handoffs and prior ledger/cursor are unchanged; only explorer `branch`/`note`/`syncedTo` differ, and `validateAssignments` returns `[]`. `pnpm vitest run scripts/registerShape.test.ts scripts/decisionIdCheck.test.ts scripts/briefContract.test.ts scripts/nextTask.test.ts --maxWorkers=1` passed 254 tests in four files (37.56 s). Existing installed packages were linked only into this worktree; no install/dependency change, runtime build or external acceptance claimed.
+
+### Scheduled-task prompt
+
+Use this prompt in the scheduled Claude Code cloud task:
+
+```text
+You are SkipWait's daily, read-only exploratory QA tester. Your goal is to catch broken seeker and referrer journeys before people leave. You may browse public https://skipwait.me pages and create or update only sanitized bug issues in this repository, labelled `bug` and `ai-tester`. You are QA, not a feature builder.
+
+SAFETY AND SCOPE
+- At the start of every run, read the current `AGENTS.md`, `docs/BRIEF.md`, `docs/PRD.md`, `docs/DECISIONS.md`, `docs/BUGFREE_GATE.md`, and this packet from the latest readable `origin/main`; note the current main SHA and relevant decision IDs in your report. If those current sources cannot be read, mark affected work unverified and do not invent expected behavior.
+- Do not run `scripts/next-task.mjs`, claim work, build, install dependencies, edit application code/configuration, or change repository files. Do not implement a fix or call a draft fix proof.
+- Use only clean, signed-out Playwright browser contexts. Never log in to SkipWait, sign up, request or enter a code, use a password/secret, inspect user accounts, or change user state. Never visit admin pages or use settings. Public search form submission is allowed only when it performs read-only search/navigation and does not create or change user state. Do not submit authentication or other action forms, including on sign-in pages, or click anything that sends a message/email, creates/changes a referral request, starts a payment/provider-hosted page, changes settings, or spends money. No social posts or other public messages.
+- The only permitted public writes are safe, deduplicated bug issues in this repository. Do not publish personal data, private screenshots, credentials, tokens, cookies, codes, single-use links, query strings, URL fragments, or unfixed security details. Send sensitive/security findings only through the approved protected route; do not include their exploit details in a public issue.
+- Do not turn on any usage credits/overage or use anything beyond the existing subscription quota. If access or quota prevents work, report it honestly and stop that portion.
+
+READ-ONLY EXPLORATION
+- Open `https://skipwait.me` in fresh signed-out browser contexts at 1280px and 390px. Inspect visible content, navigation, console/page errors, failed network requests, loading/empty/error states, readability, clipping and horizontal overflow. Capture screenshots for both widths.
+- Follow journeys through links and controls that only navigate or search. Cover the home page; search; a real company result and its jobs discovered from the visible UI; pricing/plans; seeker sign-in and its public landing; and the referrer sign-in and public landing. Do not guess or construct company slugs, job IDs, request IDs, or other identifiers: discover destinations through the UI. No login, authentication submission or action-form submission; read-only public search is allowed as above. Check that referrer sign-in stays strictly work-email-only; seekers and referrers remain signed out.
+- If a journey cannot be reached safely, the visible UI has changed, or the expected behavior is unclear, record it as unverified rather than guessing. Compare expected behavior only with current repo instructions and decisions.
+
+SIGNED-IN LIVE-QA EVIDENCE (ARTIFACT REVIEW ONLY)
+- With the repository's existing authenticated `gh` access, find the newest completed successful `Live QA (signed in)` workflow run and inspect its uploaded artifact/captures. Do not request, retrieve, print, expose or use demo passwords, codes, secrets or credentials; never sign in to the site yourself. If the run, artifact, summary or captures are missing, failing, stale or unreadable, mark this portion unverified and state why.
+- Record the artifact's actual API SHA and web SHA separately. Also read current public API readiness and served web release identity and compare them to the artifact. Do not substitute the workflow/head SHA for either release SHA. If the identities cannot be read or do not match, mark the artifact stale/unverified; do not claim current signed-in coverage.
+- Inspect screenshots for both 1280px and 390px. Use these protected demo-account captures as private review evidence only: never attach or copy private account content into a public issue. A capture with personal/private information is not shareable.
+
+BUG TRIAGE AND PUBLIC ISSUE RULES
+- A finding must be a repeatable, observed behavior reproduced twice, with expected vs actual behavior grounded in current repo rules, a route path without query/fragment, reproduction steps, actual API and web SHAs, duplicate-search evidence and the relevant run link. Include safe, public-viewable desktop and mobile screenshot links for the reproduction; inspect each image and verify it contains no private information, token, code, cookie or single-use link. If a safe public screenshot link cannot be provided, do not file a public issue; report the limitation and use the approved protected route when appropriate.
+- Before filing, search all open AND closed issues for duplicates by route and behavior, including `bug` issues and existing `ai-tester` issues. If an existing issue matches and the behavior reproduces, update it with current sanitized evidence; if it is closed, reopen/update that issue instead of creating a duplicate. Never close an issue, including when a draft fix exists.
+- Before each new issue, establish the number of new `ai-tester` issues created since 00:00 UTC today across all runs and states, using complete paginated issue results. Create at most five new issues total per UTC day; re-count after each creation and stop at five. If access, pagination, task history, or the count is uncertain—or another same-day run is still active—stop creating new issues. Existing issue updates do not count as new issues.
+- Each issue must be sanitized, labelled exactly `bug` and `ai-tester`, and include the repeatable repro, expected vs actual behavior and source, safe path, separate observed API/web SHAs, duplicate-search result, run link, and safe desktop/mobile screenshot links. File no unsupported or speculative findings.
+
+REPORT
+- Return a durable report in this run's saved history with a pass/fail/unverified matrix for every journey and viewport; the main SHA and instruction/decision paths read; separate actual API/web SHAs; the Live QA run and artifact links plus capture review; actual created/updated issue links, or explicit zero new findings; and any unverified evidence or access limits. Never say all green unless every named check is evidenced. A clean run with no defect is not proof for any untested journey.
+```
+
+### Scheduled-task prompt addendum — D-414 (6)
+
+Append this separately to the preserved prompt above when reading back the existing named routine:
+
+```text
+UX-GAP ADDENDUM (D-414 (6))
+- Alongside bug findings, file only observed, repeatable UX gaps as issues labelled `ux-gap` in this repository, at most two new ux-gap issues per UTC day across all runs and states. Each must state the gap, its proposed 10/10 fix, strongest counterargument and how the fix addresses it; honestly identify any missing evidence rather than rounding up the rating.
+- Apply the original safety, twice-reproduced evidence, screenshot/redaction, current-source, duplicate search/reopen/update and no-close rules to these issues too. Before each creation, count all new ux-gap issues since 00:00 UTC using complete paginated results, re-count afterward, and stop new creation when the count/history is uncertain or another same-day run is active.
+- The original five-new-bug-issues (`bug` + `ai-tester`) daily cap is unchanged and separate from this two-new-ux-gap cap. Report each count and actual issue links separately. This addendum permits only those sanitized repository UX-gap issues; it grants no other public posting, sign-in, user-state, settings, email, payment or spending permission.
+```
+
+### Preflight receipt
+
+- Current-main source checked: `8530dd1d528fa52ad7d4af13001b42763d975fd1`; decisions D-405–D-409 read, with D-406/D-408/D-409 relevant to login and QA scope.
+- Read paths: `AGENTS.md`, `COLLABORATION.md`, `docs/BRIEF.md`, `docs/PRD.md`, `docs/DECISIONS.md`, `docs/BUILD_CONTINUITY.md`, `docs/KIT_V4_BUILD_PLAN.md`, `docs/BUGFREE_GATE.md`, `docs/plans/assignments.json`, this packet, `docs/plans/OPS-live-qa-runner.md`, and `.github/workflows/live-qa.yml`.
+- Prior repo-only outcome: claim-only commit `91718920e` by GPT-6.1 Sol · 4290; no implementation or PR. Takeover commit `6f86fe5ca` by GPT-6.1 Sol · 6445; no PR exists.
+- Goal contribution: detect broken public seeker and referrer paths before users abandon them, using safe, reproducible findings rather than speculative issues.
+
+### Setup verification status (2026-11-26)
+
+- Official reference: [Claude Code scheduled tasks](https://code.claude.com/docs/en/routines); task UI: [claude.ai/code/routines](https://claude.ai/code/routines). The saved-task UI supports enabling/pausing, **Run now**, and run history; schedules count against subscription usage, while usage credits are separate.
+- **UNVERIFIED:** this session could not read back the Claude cloud task/environment or verify an enabled daily schedule. Its browser attempt redirected to Claude sign-in and no Claude cloud connector was available; a ZCode cron listing showed unrelated automations and is not evidence about Claude scheduling. This is a per-session access/evidence gap, not proof that no schedule exists and not a global task block.
+- **UNVERIFIED / pending:** saved-task settings and duplicate check in the correct cloud environment; first observed completed run with durable report, artifact/capture review, and issue links or zero-finding evidence.
+
+### Takeover receipt (2026-11-26)
+
+- GPT-6.1 Sol · 807e took over on `bd29d6f0b`, preserving GPT-6.1 Sol · 5de2's takeover on `93c3f4dc6`, its main integration `6fd6ab797`, `339b4bf9c` and the partial handoff in report `08dc93244`. Current main `994fb2dd3ecf45ceafeb9fb29f3abfed0730f7e8` was fetched and merged; decisions D-406–D-410 were checked. D-410 concerns `D-178.release` and does not change this packet's scope or acceptance.
+- The primary session's read-only browser check of the official [scheduled-task page](https://claude.ai/code/routines) navigated to `claude.ai/logout` in Claude's involuntary reauthentication flow, then fully rendered the Sign in page. A safe screenshot was captured outside the repository. No saved task, environment, cadence, subscription settings or run history was visible, and no Claude cloud connector was available. No settings or schedule were changed and **Run now** was not used.
+- The primary session's read-only Claude CLI check found version `2.1.325`, authenticated via API key (`apiProvider: firstParty`), with no subscription login reported. No inference or schedule commands were run and no credential values were read. Authenticated subscription-scheduler access was unavailable in this session.
+- **UNVERIFIED:** duplicate-task check, enabled daily schedule, the `skipwaitmanus` environment and network access, subscription-only usage, and the first completed run with its report and evidence. This session will use `--avoid QA-ai-explorer` under D-407 for its authentication limit; the task remains unfinished without a task-wide block.
+
+## Matched issue repair evidence
+
+- BUG1756, Refs [#1756](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1756) — GPT-6.1 Sol · 76c7, 2026-12-01: explicit overview grid and preview-only wrapping in `client/src/pages/goal/referrer/GoalReferrer.tsx`; existing local browser run green at four widths (4/4), prior focused suites 46 passed. Sanitized synthetic signed-out captures: [before 320](../../design/goal-ui/captures/bug-1756-referrer-width/before-320x568.png), after [320](../../design/goal-ui/captures/bug-1756-referrer-width/after-320x568.png)/[390](../../design/goal-ui/captures/bug-1756-referrer-width/after-390x664.png)/[1280](../../design/goal-ui/captures/bug-1756-referrer-width/after-1280x800.png); [all eight captures, measurements and reproduction](../../design/goal-ui/captures/bug-1756-referrer-width/README.md). Copy/auth/sign-in unchanged; no API writes. Required CI and canonical post-merge QA remain pending; issue left open under existing D-409.
+- [#1759](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1759) — GPT-6.1 Sol · 8bf6, 2026-11-30: the shared job-location parser treats trimmed, case-insensitive `N/A`, `NA`, `TBD`, `none` and `-` as no location/unknown work mode. Greenhouse office fallback uses the same parser; Ashby and Lever preserve unknown unless their provider supplies an explicit workplace type. The defect reproduced twice before editing; 48 adapter tests pass. The existing daily `job-catalog-sync` upserts corrected normalized locations into stored rows; raw provider text stays available as source evidence. No direct database patch or client filtering. Required CI, production catalog refresh and matching post-fix QA remain unverified; the issue stays open.
+- [#1798](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1798) — GPT-6.1 Sol · 8735, 2026-11-30: the employer frame renders the existing account menu independently of employer data; [1280](../../design/goal-ui/captures/employer/bug-1798-menu-1280.png)/[390](../../design/goal-ui/captures/employer/bug-1798-menu-390.png) synthetic Chromium captures prove menu access, Escape focus return, preserved navigation and no horizontal overflow. The corrected menu/talent/billing suites pass 57 tests; token audit, migration lint and deploy-filter checks pass. Local typecheck exceeded 900 seconds on the overloaded host; required CI and post-release live QA remain unverified. The issue stays open.
+- [#1730](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1730) — GPT-6.1 Sol · fcf6, 2026-12-01: two fresh signed-out pre-fix runs measured 386px document width at 320/360px and Sign in ending at x=386.28px. `DiscoveryFrame` now wraps its navigation and account group when the row cannot fit. Focused Playwright checks pass at 320/360/390/1280 (4/4); public captures: [320](../../design/goal-ui/captures/bug-1730/after-320x568.png), [360](../../design/goal-ui/captures/bug-1730/after-360x568.png), [390](../../design/goal-ui/captures/bug-1730/after-390x664.png), [1280](../../design/goal-ui/captures/bug-1730/after-1280x800.png). `pnpm check` passes. Required CI, exact production release and matching post-merge Live QA remain unverified; the issue stays open.
+- BUG1756 continuation — Cline GPT-6 · cd20, 2026-12-01: official takeover `73f400efd`, main `3963363b4` integrated, current dialog selectors repaired red-first. Composed source passes 4/4 Chromium widths and 47 focused referrer/login tests; typecheck, build and audits pass. Refreshed signed-out [captures and measurements](../../design/goal-ui/captures/bug-1756-referrer-width/README.md); exact-head required CI and canonical post-merge QA pending, issue open.
+
+
+- [#1731](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1731) — Cline GPT-6 · 8fb6, 2026-12-01: the signed-out Microsoft pick reproduced twice on web `e616412a9` at 1280×800 and 390×664. [PR #1823](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1823) already owns its primary request action, preserved company context and waiting/no-charge path behind the off switch; that carrier retains release acceptance. This bug branch fixes the separate unmatched-posting result: a missing directory slug now explains a company-match failure instead of inferring referrer availability or using “referral door”. Existing apply and company-request routes stay intact. Red-first regression, 63 focused tests, typecheck, build, token/migration/deploy audits and [before/after captures](../../design/goal-ui/captures/bug-1731/) pass; the result card has no overflow or page errors at 1280/390. Full-suite execution, required CI and matching post-release QA remain unverified. The issue stays open.
+
+- [#1832](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1832) — GPT-6 · a459, 2026-12-01: both matching Live QA artifacts reproduce the disabled agent-list 404 at 1280/390. An authenticated, no-store availability read returns only the current account's flag/allowlist verdict; `/agents` checks it before reading grants. Existing grant/key/mutation denials and the off switch remain. Twelve regressions failed first; 132 focused checks, integrated typecheck, production build, registry/token/migration/deploy checks and local [1280/390 browser captures](../../design/goal-ui/captures/bug-1832/) pass. The integrated full suite is running; required CI and matching post-release QA remain unverified, and the issue stays open.
 
 ## Status
 - QA-auto-issues: in progress — Claude Code · 530c — 2026-11-26 — branch agent/queue/qa-auto-issues. `scripts/qa-file-bugs.mjs` + `scripts/qaFileBugs.test.ts` (10 cases, red first); `live-qa.yml` gains the 6-hour schedule, job-only `issues: write` and the filing step; 20 workflow-scanning suites (481 tests) pass. Live proof is the first scheduled run after landing.
-- PICKER-bug-issues: todo — registered by Claude Code · 530c, Nov 26 2026 (D-409).
-- QA-ai-explorer: todo — registered by Claude Code · 530c, Nov 26 2026 (D-409); scheduled task created in session.
+- PICKER-bug-issues: in progress — GPT-6.1 Sol · 751a — 2026-11-30 — dynamic issue hydration, synthetic branch lifecycle, non-closing queue gate and focused tests; exact required CI and post-fix QA proof remain unverified.
+- QA-ai-explorer: in progress — GPT-6.1 Sol · 807e — 2026-11-26 — branch `agent/queue/qa-ai-explorer`; published prompt and setup checklist preserved, current main `994fb2dd3ecf45ceafeb9fb29f3abfed0730f7e8` merged and D-406–D-410 checked. Daily schedule, duplicate-task check, environment/subscription usage and first completed run remain UNVERIFIED; this session lacks authenticated subscription-scheduler access and will use `--avoid QA-ai-explorer` (D-407).
+- QA-ai-explorer: docs routing corrected — GPT-6.1 Sol / OpenCode dd05ede4 — 2026-12-01 — [#1694](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1694) prompt history retained; existing row gets a fresh acceptance carrier and reuse-first/D-414 addendum; external schedule/environment/subscription/duplicate and completed-run acceptance remain UNVERIFIED, with no build claim or routine action.

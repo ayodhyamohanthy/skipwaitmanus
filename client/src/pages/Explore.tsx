@@ -26,7 +26,7 @@ import {
   GoalSearchInput,
   GoalSkeletonRows,
 } from "@/components/goal";
-import { FREE_ASKS_CHIP } from "@shared/moneyCopy";
+import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { CompanyDemandList } from "@/components/demand/CompanyDemandList";
 import { trackClarityEvent } from "@/lib/clarity";
@@ -37,9 +37,11 @@ import { directorySummary, filterCompanies, FILTER_FUNCTIONS } from "./explore/f
 import { useAskComposer } from "./explore/useAskComposer";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
-import { UniversalSearchResults } from "./explore/UniversalSearchResults";
-import type { DiscoveredCompany } from "@shared/companies";
+import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
+import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
+import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
 import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
+import { DiscoveredCompanyJobs } from "./explore/DiscoveredCompanyJobs";
 
 // The goal line is the seeker's goal in their words; the directory IS the
 // next step, so the search lives inside the block. The page does not export
@@ -72,6 +74,9 @@ export default function Explore() {
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
   const companySearch = useUniversalSearch(query, typeahead);
+  // SEARCH-worldwide-company-jobs (D-423): the worldwide company the seeker picked; its jobs replace the search results.
+  const [pickedDiscovered, setPickedDiscovered] = useState<DiscoveredCompany | null>(null);
+  const discoveredJobs = typeahead && DISCOVERED_JOBS_ENABLED;
   // The server suggests by company name; the directory filter also matches function and industry.
   // "Unlisted" needs both: an answered search with no company and no directory row for the query.
   // Whether the company exists is a question about the query alone: the active
@@ -137,10 +142,14 @@ export default function Explore() {
   // D-394: the box's own answer commits first - a resolved posting opens its
   // company with the link ready to ask, a single named company opens its door,
   // and a job-title answer opens the first job's company with that job's link.
+  // SEARCH-company-first-jobs (D-426): when the query names a company, the commit acts only on that company's own
+  // jobs, never on another company's job that merely mentions the name (searching "google" never opens OpenAI).
+  const named = typeahead && companySearch.status === "ready" ? namedCompany(companySearch) : null;
+  const commitJobs = named ? companySearch.jobs.filter(job => named.slug !== null && job.companySlug === named.slug) : companySearch.jobs;
   const universalCommit = typeahead && companySearch.status === "ready"
     ? (companySearch.jobLink?.companySlug ? { slug: companySearch.jobLink.companySlug, url: companySearch.jobLink.url } : null)
       ?? (companySearch.suggestions.length === 1 ? { slug: companySearch.suggestions[0].slug, url: null } : null)
-      ?? (companySearch.jobs.length > 0 ? { slug: companySearch.jobs[0].companySlug, url: companySearch.jobs[0].applyUrl } : null)
+      ?? (commitJobs.length > 0 ? { slug: commitJobs[0].companySlug, url: commitJobs[0].applyUrl } : null)
     : null;
   // An enabled commit must always do something (N6): the one remaining no-op is
   // an empty filtered list where the query names several (or no) companies.
@@ -255,6 +264,7 @@ export default function Explore() {
           draftState={composer.draftState}
           error={composer.sendError}
           sent={composer.sent}
+          bothRolesPrompt={composer.bothRolesPrompt}
           onAnother={another}
         />
       ) : undefined}
@@ -266,11 +276,12 @@ export default function Explore() {
         <GoalNextStep reason="Search for your company, then request a referral.">
           <div>
             {typeahead ? (
-              <CompanyTypeahead value={query} onChange={setQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} />
+              <CompanyTypeahead value={query} onChange={setQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs || DISCOVERED_REQUEST_ENABLED ? setPickedDiscovered : undefined} />
             ) : (
               <GoalSearchInput label="Search companies" placeholder="Company, function or industry…" value={query} onChange={setQuery} />
             )}
           </div>
+          {!(DISCOVERED_REQUEST_ENABLED && pickedDiscovered) ? (
           <div className="mt-3 max-gdesk:grid">
             <GoalButton
               variant="primary"
@@ -285,16 +296,21 @@ export default function Explore() {
                       ? "Still loading companies."
                       : typeahead && companySearch.status === "loading"
                         ? "Still checking that name."
-                        : commitBlockedReason
+                        // A picked worldwide company's own jobs replace the results; the
+                        // commit never jumps to another company's keyword match.
+                        : discoveredJobs && pickedDiscovered
+                          ? `Pick a ${pickedDiscovered.name} job below, or paste a job link on the ask page.`
+                          : commitBlockedReason
               }
               onClick={findCompany}
             >
-              {typeahead && companySearch.status === "ready" && companySearch.jobs.length > 0 && companySearch.suggestions.length === 0 && !companySearch.jobLink ? "Find a job" : "Find your company"}
+              {typeahead && companySearch.status === "ready" && commitJobs.length > 0 && companySearch.suggestions.length === 0 && !companySearch.jobLink ? "Find a job" : "Find your company"}
             </GoalButton>
           </div>
+          ) : null}
         </GoalNextStep>
         </div>
-        {typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
+        {discoveredJobs && pickedDiscovered ? <DiscoveredCompanyJobs company={pickedDiscovered} /> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
         <p className="mt-3 text-g-meta text-g-ink-3">{FREE_ASKS_CHIP}.</p>
         <div role="group" aria-label="Filter companies" className="mt-4 flex flex-wrap gap-2 max-gdesk:gap-y-3">
           <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); }} />
@@ -359,7 +375,7 @@ function DiscoveredLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
   );
 }
 
-function CompanyTypeahead({ value, onChange, search, unlisted, onOpen }: { value: string; onChange(value: string): void; search: UniversalSearchState; unlisted: boolean; onOpen(slug: string): void }) {
+function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDiscovered }: { value: string; onChange(value: string): void; search: UniversalSearchState; unlisted: boolean; onOpen(slug: string): void; onPickDiscovered?(company: DiscoveredCompany | null): void }) {
   const listId = useId();
   const [active, setActive] = useState(-1);
   const [dismissed, setDismissed] = useState(false);
@@ -377,6 +393,8 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen }: { value
 
   useEffect(() => { setActive(-1); }, [query, suggestions, discovered]);
   useEffect(() => { setConfirm(null); }, [query]);
+  // SEARCH-worldwide-company-jobs: the page shows the picked company's jobs while the pick stands.
+  useEffect(() => { onPickDiscovered?.(confirm); }, [confirm, onPickDiscovered]);
   useEffect(() => {
     if (!query || tracked.current === query) return;
     if (options.length > 0) { tracked.current = query; trackClarityEvent("journey_company_suggested"); }
@@ -442,11 +460,23 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen }: { value
       ) : null}
       {confirm ? (
         <div data-testid="company-discovery-confirm" className="mt-3 grid gap-1">
-          <p className="text-g-body text-g-ink">{confirm.name} · {confirm.domain}</p>
-          <p className="text-g-meta text-g-ink-3">No referral door at {confirm.name} yet, so this pick can't start an ask by itself. On the ask page you paste a {confirm.name} job link yourself, or we can open the door.</p>
-          <Link href="/ask" onClick={() => saveDiscoveryHandoff({ name: confirm.name, domain: confirm.domain })} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Paste a job link on the ask page</Link>
-          <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Ask us to open the door</Link></p>
-          <button type="button" onClick={() => setConfirm(null)} className="justify-self-start text-g-meta text-g-ink-3 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Back to results</button>
+          <p className="wrap-anywhere text-g-body text-g-ink">{confirm.name} · {confirm.domain}</p>
+          {DISCOVERED_REQUEST_ENABLED ? (
+            <>
+              <p className="text-pretty text-g-meta text-g-ink-3">Request a referral without a job link. It waits for a verified employee who can see it; availability and a referral are not guaranteed.</p>
+              <p className="text-pretty text-g-meta text-g-ink-2">{askCostLine({ open: false, balance: null }).line}.</p>
+              <GoalButton asChild variant="primary" touch="large" className="mt-2 w-fit max-gdesk:w-full">
+                <Link href="/ask" onClick={() => saveDiscoveryHandoff({ name: confirm.name, domain: confirm.domain })}>Request a referral</Link>
+              </GoalButton>
+            </>
+          ) : (
+            <>
+              <p className="text-pretty text-g-meta text-g-ink-3">{confirm.name} is not in the company directory yet. Paste its job link on the request page, or request this company.</p>
+              <Link href="/ask" onClick={() => saveDiscoveryHandoff({ name: confirm.name, domain: confirm.domain })} className="inline-flex min-h-11 items-center text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Paste a job link on the ask page</Link>
+              <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="inline-flex min-h-11 items-center underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request this company</Link></p>
+            </>
+          )}
+          <button type="button" onClick={() => setConfirm(null)} className="min-h-11 justify-self-start text-g-meta text-g-ink-3 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Back to results</button>
         </div>
       ) : null}
       {search.discoveryState === "degraded" && status === "ready" ? (

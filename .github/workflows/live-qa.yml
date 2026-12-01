@@ -1,9 +1,9 @@
 name: Live QA (signed in)
 
-# OPS-live-qa-runner (D-373 (3), docs/plans/OPS-live-qa-runner.md section 3): signs in as the demo seeker and referrer on
-# https://skipwait.me only, captures their routes at 1280 and 390, and uploads the screenshots and summary. Navigation
-# only: no click, no form, no money, never /admin. The two passwords come from repository secrets the owner sets once
-# (section 4), reach the script only through env, and are masked first. Never runs on push or pull_request.
+# OPS-live-qa-runner (D-373 (3), D-416): signs in as the selected demo seeker, referrer or employer on
+# https://skipwait.me only, captures their routes at 1280 and 390, and uploads the screenshots and summary. Navigate
+# mode opens the account menu and checks Sign out without selecting it; no form, no money, never /admin. Passwords
+# come from repository secrets (section 4), reach the script only through env, and are masked first. Never runs on push or pull_request.
 on:
   workflow_dispatch:
     inputs:
@@ -11,7 +11,7 @@ on:
         description: "Which demo accounts to check"
         required: false
         type: choice
-        options: [both, seeker, referrer]
+        options: [both, seeker, referrer, employer, all]
         default: both
       mode:
         description: "navigate (default) or journeys (demo accounts only, no money)"
@@ -66,9 +66,10 @@ jobs:
         env:
           SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          EMPLOYER: ${{ secrets.REVIEWER_EMPLOYER_PASSWORD }}
         shell: bash
         run: |
-          for value in "$SEEKER" "$REFERRER"; do
+          for value in "$SEEKER" "$REFERRER" "$EMPLOYER"; do
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
       - name: Sign in and capture
@@ -77,6 +78,7 @@ jobs:
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          REVIEWER_EMPLOYER_PASSWORD: ${{ secrets.REVIEWER_EMPLOYER_PASSWORD }}
           LIVE_QA_ROLES: ${{ inputs.roles || 'both' }}
           LIVE_QA_TRIGGER: ${{ github.event_name }}
         run: node scripts/live-qa-signed-in.mjs
