@@ -32,6 +32,18 @@ One protected PR turns this switch on after focused controls/runtime gate and ex
 
 Only when the owner answer, composed acceptance and exact live proof exist may this child and the full D-057 product outcome be called released. Record what was actually inspected; no new users, real payments, founder/admin QA, private public captures or shared passwords. An owner question is a hold on this release and the affected mutations, not on independent contract/linking/history work.
 
+## Build-ahead prerequisite readback (December 1, 2026)
+
+On main `82c990073`, `shared/referrerContinuity.ts` does not exist. The prerequisite
+personal-release [#1836](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1836)
+at `51a9261f88d7a6af007d163b38633819cf29906a` and QA
+[#1835](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1835) at
+`932295b4444360134f9a1ce78ba92c14fccbb143` each change only their own packet.
+Their inspected file lists establish documentation handoffs, not implemented
+continuity, composed QA or permission to activate employer/gap changes.
+Keep this carrier draft without auto-merge; the exact owner answer and all
+implementation, provider, lifecycle, canonical and 24-hour watch proof remain owed.
+
 ## Status
 
-D-057-referrer-continuity.employment-release: owner — GPT-6.1 Sol · 1d65 — 2026-12-01 — exact old-employer allocated/claimed/accepted/document disposition pending; switch stays off and production acceptance is unverified.
+D-057-referrer-continuity.employment-release: draft held — GPT-6.1 Sol · 580c — 2026-12-01 — [claim 876ed9dc9](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/876ed9dc9); inspected missing activation module and docs-only prerequisite heads. Owner question in §1 remains unanswered; implementation and production acceptance are unverified, with no switch change.
