@@ -15,17 +15,19 @@ export function DiscoveryFrame({ screen, page, current, account, children }: { s
   return (
     <div data-skipwait-screen={screen} data-goal-page={page} className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
       <header className="border-b border-g-hairline bg-g-surface">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 gdesk:px-5">
+        <div className="mx-auto flex h-auto min-h-14 max-w-5xl items-center justify-between gap-2 px-4 gdesk:h-14 gdesk:gap-4 gdesk:px-5">
           <a href="/" aria-label="skipwait.me home" className="inline-flex shrink-0 items-center"><GoalBrandMark /></a>
-          <nav aria-label="Discover" className="flex min-w-0 items-center gap-3 text-g-meta text-g-ink-2 gdesk:gap-4">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 gdesk:flex-nowrap gdesk:gap-4">
+            <nav aria-label="Discover" className="flex min-w-0 items-center gap-2 text-g-meta text-g-ink-2 gdesk:gap-4">
             {DOORS.map(door => (
               <a key={door.href} href={door.href} aria-current={door.href === current ? "page" : undefined}
                 className={door.href === current ? "text-g-ink underline decoration-g-ink underline-offset-[6px]" : door.href === "/explore" ? "max-gdesk:hidden hover:text-g-ink" : "hover:text-g-ink"}>
                 {door.label}
               </a>
             ))}
+            </nav>
             {account}
-          </nav>
+          </div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 gdesk:px-5 gdesk:pt-8">{children}</main>
