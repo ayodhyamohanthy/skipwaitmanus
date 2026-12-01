@@ -180,7 +180,7 @@
       "tier": 1,
       "lane": "reach-contracts",
       "branch": "agent/queue/reach-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
@@ -358,11 +358,13 @@
       "owns": [
         "client/src/components/CookieConsent.tsx",
         "client/src/components/CookieConsent.test.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.test.tsx",
         "design/goal-ui/captures/xp-cookie-notice/",
         "docs/plans/XP-first-experience.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Same words, choices and consent behaviour; a slim bottom bar on phones; captures on / and /explore at 390.",
+      "note": "Same wording, choices and consent behavior; a slim pinned phone bar plus a mount on the existing Explore page, where no dialog previously rendered; captures at 390.",
       "epic": "ROADMAP"
     },
     {
@@ -760,7 +762,7 @@
       "lane": "share-waiting-request",
       "branch": "agent/queue/share-waiting-request",
       "status": "architect",
-      "syncedTo": "D-427",
+      "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
@@ -1143,6 +1145,25 @@
         "docs/plans/PICKER-landed-scan-depth.md"
       ],
       "note": "Hourly supervision (D-415 (1)), Nov 30: about 1,650 closed PRs exceed the 12-page landed scan, so caches never complete and old landed rows resurface (jobs-list, #1447)."
+    },
+    {
+      "id": "QA-account-menu-wait",
+      "title": "Signed-in Live QA waits for the account menu to render before failing a page, so a slow header no longer files a bug that closes itself minutes later (D-430 (3))",
+      "row": "D-212",
+      "packet": "docs/plans/QA-account-menu-wait.md",
+      "tier": 3,
+      "lane": "qa-account-menu-wait",
+      "branch": "agent/queue/qa-account-menu-wait",
+      "status": "done",
+      "syncedTo": "D-430",
+      "dependsOn": [],
+      "epic": "D-212",
+      "owns": [
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts",
+        "docs/plans/QA-account-menu-wait.md"
+      ],
+      "note": "Hourly supervision, Dec 1: four self-closing account-menu issues on four pages in ~22 h (#1771, #1794, #1830, #1866) from an immediate isVisible check."
     },
     {
       "id": "P0-goal-shell-sign-out",
