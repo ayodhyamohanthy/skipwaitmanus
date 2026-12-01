@@ -226,6 +226,33 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "SEARCH-careers-site-detect",
+      "title": "Find a company's careers page from its official site, detect its ATS from the job links, and read schema.org JobPosting where no ATS is readable, as LinkedIn, Indeed and Google for Jobs do (Base, D-431)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-careers-site-detect",
+      "branch": "agent/queue/search-careers-site-detect",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [],
+      "owns": [
+        "server/careersSite.ts",
+        "server/careersSite.test.ts",
+        "server/careersSiteDetect.ts",
+        "server/careersSiteDetect.test.ts",
+        "server/careersSiteJsonLd.ts",
+        "server/careersSiteJsonLd.test.ts",
+        "server/discoveredJobBoards.ts",
+        "server/discoveredCompanyJobs.ts",
+        "server/scheduledJobRegistry.ts",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "BYOR-release",
       "title": "Turn on the seeker's one-time invite link: BYOR_LINK_ENABLED and VITE_BYOR_LINK true (Base, D-090, D-426)",
       "row": "ROADMAP",

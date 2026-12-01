@@ -53,6 +53,23 @@ Read more permitted, keyless careers sources with the D-424 (3) ownership proof 
 - A company with no readable source answers "No listed jobs we can read yet" with its careers link.
 - Every one of those states still offers the referral request (row above).
 
+
+### SEARCH-careers-site-detect (Tier 2)
+Owner, Dec 1 2026 (later the same day): "look how linkedin and other job boards get jobs from different companies and implement".
+
+**How the large boards get jobs** (researched Dec 1):
+- **LinkedIn** shows free "Basic Jobs" taken in from partner ATSs, partner job boards and company career sites, and its paid Job Wrapping "scans your company's career site" ([LinkedIn Job Posting overview](https://learn.microsoft.com/en-us/linkedin/talent/job-postings/job-posting-overview), [Manatal on job wrapping](https://support.manatal.com/docs/linkedin-job-wrapping)).
+- **Indeed** takes XML feeds pushed by employers and ATSs and, where no integration exists, keeps scanning public career sites ([Indeed XML feed guide](https://docs.indeed.com/job-sync-xml/xml-feed), [Indeed: what is aggregation](https://uk.indeed.com/help/employers/articles/what-is-aggregation)).
+- **Google for Jobs** crawls each job's own page and reads its schema.org `JobPosting` structured data ([Google JobPosting docs](https://developers.google.com/search/docs/appearance/structured-data/job-posting)).
+
+Pushed feeds and paid partnerships are not available to SkipWait (D-031). The free, permitted equivalents are the two below.
+
+**What this row builds**, all read-only, keyless, honouring robots.txt and crawl delays, with a named user agent, bounded and cached:
+1. **Find the careers page** from the company's official domain: the homepage's Careers or Jobs link, the common paths (`/careers`, `/jobs`, `careers.` and `jobs.` subdomains), and the site's own sitemap.
+2. **Detect the ATS** from that page's job links, embeds and scripts: Greenhouse, Lever, Ashby, Workable, Recruitee, Personio, BambooHR, Teamtailor, Rippling, Workday, iCIMS, JazzHR, Breezy and SmartRecruiters. Return the provider and board slug, and read the board through its existing or new reader. A board found this way is proven the company's because the link comes from the company's own official domain (D-424 (3)). SmartRecruiters is detected but still not read (D-424 (4)).
+3. **Read structured job data, as Google for Jobs does:** where no readable ATS is found, take the job pages linked from the careers page or listed in the site's sitemap, and read each page's `JobPosting` JSON-LD. Only on the company's own domain, only where robots.txt allows, within the same caps.
+4. **Cache what was found** per company (provider, slug or careers page, and when it was checked), so a page view never crawls. Refresh with the existing scheduled-job pattern.
+
 ## Unchanged
 No price, money rule, login rule or legal text changes. Nothing is charged before a referrer can see a request (D-034). Free and keyless sources only (D-031, D-204).
 
