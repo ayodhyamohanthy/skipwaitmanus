@@ -132,6 +132,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink }: CompanyJobsP
       </div>
       {available && !query.isPlaceholderData ? <p data-testid="company-jobs-count" className="mt-2 text-g-meta text-g-ink-3"><GoalNum>{shownJobs.length}</GoalNum>{needle ? ` matching ${shownJobs.length === 1 ? "job" : "jobs"} loaded` : ` ${shownJobs.length === 1 ? "job" : "jobs"} loaded`}{needle && query.hasNextPage ? "; search covers loaded jobs. Load more to search further." : null}</p> : null}
     </div> : null}
+    {available && first?.completeness === "partial" ? <p className="mt-2 text-g-meta text-g-ink-2">This list is partial and may omit openings.</p> : null}
     <div aria-live="polite">{body}</div>
     {available && !query.isPending && !query.isPlaceholderData ? <>
       {query.isFetchNextPageError ? <p role="alert" className="mt-3 text-g-meta text-g-ink-2">We couldn’t load the next jobs. Your loaded results are still here.</p> : null}
@@ -144,7 +145,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink }: CompanyJobsP
     </div> : null}
     {available ? <details className="mt-3 text-g-meta text-g-ink-3"><summary className="min-h-11 cursor-pointer py-3 text-g-ink-2">Careers source details</summary>
       <p>Jobs from {company.name}’s verified careers source.{first?.syncedAt ? <> Last synced <GoalNum>{formatDay(first.syncedAt)}</GoalNum>.</> : null}</p>
-      <p className="mt-1">{first?.completeness === "partial" ? "This list is partial and may omit openings." : "This list covers this source only, not every company opening."}</p>
+      {first?.completeness === "partial" ? null : <p className="mt-1">This list covers this source only, not every company opening.</p>}
     </details> : null}
     <p className="mt-2 text-g-meta text-g-ink-3">Have another role in mind?{onPasteJobLink ? <GoalButton variant="ghost" flush className="ml-1" onClick={() => onPasteJobLink()}>Paste a job link</GoalButton> : <> <Link href="/ask" className={`inline-flex min-h-11 items-center ${TEXT_LINK}`}>Paste a job link</Link></>}</p>
   </section>;

@@ -302,6 +302,22 @@ describe("Company presence is independent of careers inventory", () => {
 });
 
 describe("Honest catalog read states", () => {
+  it("keeps the partial-list warning on screen, not folded into the source details (D-174 honest completeness, D-153)", async () => {
+    stubCatalog({ ...catalog, completeness: "partial" });
+    renderJobs();
+    const warning = await screen.findByText("This list is partial and may omit openings.");
+    expect(warning.closest("details")).toBeNull();
+    expect(screen.queryByText("This list covers this source only, not every company opening.")).toBeNull();
+  });
+
+  it("folds the routine source note into the source details when the list is complete", async () => {
+    stubCatalog({ ...catalog, completeness: "complete" });
+    renderJobs();
+    const note = await screen.findByText("This list covers this source only, not every company opening.");
+    expect(note.closest("details")).not.toBeNull();
+    expect(screen.queryByText("This list is partial and may omit openings.")).toBeNull();
+  });
+
   it.each(["complete", "partial"] as const)("limits the %s inventory claim to the actual source", async completeness => {
     stubCatalog({ ...catalog, completeness, jobs: [] });
     renderJobs();
