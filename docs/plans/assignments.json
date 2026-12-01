@@ -310,6 +310,116 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "MOBILE-v2-release",
+      "title": "Release the built one-screen phone landing and sign-in: MOBILE_LANDING_V2 and MOBILE_SIGNIN_V2 true after agent journeys at 390/320 (Base, D-435 (4))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 1,
+      "lane": "mobile-v2-release",
+      "branch": "agent/queue/mobile-v2-release",
+      "status": "todo",
+      "syncedTo": "D-435",
+      "dependsOn": [],
+      "owns": [
+        "shared/landingContent.ts (switch only)",
+        "client/src/pages/goal/sign-in/GoalSignInPage.tsx (switch only)",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "client/src/pages/goal/sign-in/mobileSignIn.test.tsx",
+        "design/goal-ui/captures/mobile-v2-release/**",
+        "docs/BUGFREE_GATE.md",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-435 (4): no pre-launch traffic to compare; agent-signed-in journeys (seeker, referrer, signed out) at 390x664 and 320x568 with captures, then flip both constants only. Post-launch comparison; roll back if search-start or sign-in completion drops.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MOBILE-app-shell",
+      "title": "On phones every app screen uses the goal app shell: tab bar, back arrow, kept tab state, 150-250 ms transitions, pull to refresh; /jobs joins (Base, D-435 (1))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 2,
+      "lane": "mobile-app-shell",
+      "branch": "agent/queue/mobile-app-shell",
+      "status": "todo",
+      "syncedTo": "D-435",
+      "dependsOn": [],
+      "owns": [
+        "shared/mobileApp.ts",
+        "shared/mobileApp.test.ts",
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/components/goal/nav.ts",
+        "client/src/components/goal/nav.test.ts",
+        "client/src/components/goal/useGoalShellMeta.ts",
+        "client/src/components/goal/mobileAppShell.test.tsx",
+        "client/src/hooks/usePullToRefresh.ts",
+        "client/src/hooks/usePullToRefresh.test.ts",
+        "client/src/pages/JobExplorer.tsx",
+        "client/src/index.css",
+        "design/goal-ui/captures/mobile-app-shell/**",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "MOBILE_APP_SHELL off. Desktop unchanged; reduced motion respected; animation rules (<300 ms).",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MOBILE-install",
+      "title": "Install SkipWait on the phone: one-time prompt after the first success (Android beforeinstallprompt, iOS steps), app badge with unread count (Base, D-435 (2))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 2,
+      "lane": "mobile-install",
+      "branch": "agent/queue/mobile-install",
+      "status": "todo",
+      "syncedTo": "D-435",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/install/InstallPrompt.tsx",
+        "client/src/components/install/installPrompt.test.tsx",
+        "client/src/lib/appBadge.ts",
+        "client/src/lib/appBadge.test.ts",
+        "client/src/components/PwaStatus.tsx",
+        "client/src/main.tsx",
+        "client/public/manifest.webmanifest",
+        "design/goal-ui/captures/mobile-install/**",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "MOBILE_INSTALL_PROMPT off. Once, dismissible, never after a dismissal (localStorage in try/catch); never on first visit.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MOBILE-device-native",
+      "title": "Use the phone's own features: native share, one-tap job-link paste, resume from Files/Drive, one-time-code autofill, near-me filter on tap, haptic tick, Android share target (Base, D-435 (3))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 2,
+      "lane": "mobile-device-native",
+      "branch": "agent/queue/mobile-device-native",
+      "status": "todo",
+      "syncedTo": "D-435",
+      "dependsOn": [],
+      "owns": [
+        "client/src/lib/deviceNative.ts",
+        "client/src/lib/deviceNative.test.ts",
+        "client/src/components/goal/GoalShareButton.tsx",
+        "client/src/components/goal/goalShareButton.test.tsx",
+        "client/src/pages/ShareTarget.tsx",
+        "client/src/pages/shareTarget.test.tsx",
+        "client/src/App.tsx",
+        "client/public/manifest.webmanifest",
+        "client/src/components/goal/GoalSeekerSignIn.tsx",
+        "client/src/pages/goal/sign-in/GoalSeekerEmailCode.tsx",
+        "design/goal-ui/captures/mobile-device-native/**",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "MOBILE_DEVICE_NATIVE off. Every feature has a fallback; location only on tap and never stored; no Contacts API. loginRule/signIn pins must stay green (seeker code autofill is D-406's code).",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "BYOR-release",
       "title": "Turn on the seeker's one-time invite link: BYOR_LINK_ENABLED and VITE_BYOR_LINK true (Base, D-090, D-426)",
       "row": "ROADMAP",
@@ -1659,6 +1769,25 @@
       ],
       "note": "Owner D-408. Build is on main (PR #697). Real-device proof required before the flip. D-415 (4)(d), (5), owner Nov 28: parked at owner until the owner's real-device session; then flip in production with the owner present (migration 0115 confirmed first), rollback.yml on any failure.",
       "epic": "D-172"
+    },
+    {
+      "id": "PUSH-notifications",
+      "title": "Free web push, opt-in and capped: referrers see new requests in seconds (v1.1, D-427)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "push-notifications",
+      "branch": "agent/queue/push-notifications",
+      "status": "architect",
+      "syncedTo": "D-435",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Architect first: VAPID keys as declared Worker secrets, opt-in after a benefit line, no personal data in payloads, caps and quiet hours, one-tap off; email stays the record (D-060). D-435 (5): moved from v1.1 to v1.",
+      "epic": "ROADMAP"
     },
     {
       "id": "PICKER-dep-about-to-land",
@@ -12858,25 +12987,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "Architect first: the release gates for SHARE_IMPACT_CARD_ENABLED and VITE_SHARE_IMPACT_CARD.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "PUSH-notifications",
-      "title": "Free web push, opt-in and capped: referrers see new requests in seconds (v1.1, D-427)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
-      "tier": 2,
-      "lane": "push-notifications",
-      "branch": "agent/queue/push-notifications",
-      "status": "architect",
-      "syncedTo": "D-427",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Architect first: VAPID keys as declared Worker secrets, opt-in after a benefit line, no personal data in payloads, caps and quiet hours, one-tap off; email stays the record (D-060).",
       "epic": "ROADMAP"
     },
     {
