@@ -486,12 +486,42 @@
       "owns": [
         "shared/landingContent.ts",
         "client/src/pages/GoalLanding.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/components/goal/GoalSearchInput.tsx",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "docs/plans/MOBILE-app-flow.md",
         "client/src/pages/GoalLanding.test.tsx",
         "design/goal-ui/captures/xp-landing-mobile/",
         "docs/plans/XP-first-experience.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Compare live against MOBILE_LANDING_V2 at 390x844 and 320x568, record it in the packet, release the version that meets the bar (D-421 (2), D-430 (4)); fix the empty black block's cause.",
+      "note": "Preparation only: preserve the recorded live/dormant comparison, repair Reveal visibility, cold search/query handoff and narrow input fit; MOBILE_LANDING_V2 stays false. XP-landing-mobile-release retains physical-phone/sign-in comparison and canonical activation acceptance (D-414, D-421, D-430). A merged preparation is not a completed Base release.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "XP-landing-mobile-release",
+      "title": "Verify the prepared phone landing comparison and real-device journey before activation (D-414/D-430)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/XP-first-experience.md",
+      "tier": 2,
+      "lane": "xp-landing-mobile-release",
+      "branch": "agent/queue/xp-landing-mobile-release",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": ["XP-landing-mobile"],
+      "owns": [
+        "shared/landingContent.ts",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "design/goal-ui/captures/xp-landing-mobile/",
+        "docs/plans/XP-first-experience.md",
+        "docs/plans/MOBILE-app-flow.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Retained Base acceptance immediately after its preparation. Record landing-to-search and completed-sign-in comparisons plus a physical-phone check; viewport emulation and demo-login alone do not meet those gates. Then release MOBILE_LANDING_V2 only under D-430's comparison condition, green exact-head CI, canonical 1280/390 proof, D-430 journeys and 24h scoped Sentry watch. No activation is authorized by this registration.",
       "epic": "ROADMAP"
     },
     {

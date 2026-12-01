@@ -1753,3 +1753,22 @@ precedes schema landing; default-off, D-430 journeys/captures, exact required CI
 canonical/seven-light acceptance and the 24-hour watch stay release gates. No
 new owner-policy ID, price, legal wording, founder rule, dependency, setting,
 spending or production change is introduced.
+
+## December 2: preserve mobile landing preparation and its release acceptance
+
+Codex GPT-6 · 6e8f took the official XP-landing-mobile takeover `471ae84ae`
+after three 25-second lock retries, read through D-431 and inspected prior
+implementation `3fcc43a13`, its passing CI `46595578732`, comparison/captures
+and the unanswered coordination question `7303166050`. The prepared narrow
+search, cold-render handoff and visible Reveal fixes remain behind the existing
+off landing switch. No physical-phone or completed-sign-in comparison is claimed.
+
+Under D-223 and D-373 (6), `XP-landing-mobile-release` immediately follows the
+existing preparation at its Base position and depends on that output. It retains
+the D-414/D-421 comparisons, physical-phone check, D-430 condition, exact-head
+CI, canonical/browser/seven-light proof and 24-hour scoped Sentry watch. The
+preparation may land with `MOBILE_LANDING_V2=false`; its merge is never evidence
+that the release or Base gate passed. All unrelated rows/order/holders remain.
+Affects tasks: XP-landing-mobile, XP-landing-mobile-release. This is execution
+routing of decided work, no new owner-policy ID, activation, price, legal,
+login, money, credential, setting, migration or spending permission.
