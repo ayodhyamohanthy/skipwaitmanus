@@ -105,10 +105,11 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(landingSnapshot([])).toContain("__swLandingScrollY");
   });
 
-  it("the snapshot prints no FAQ, no pre-goal landing copy, and exactly one H1", () => {
-    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+  it("prints no FAQ or pre-goal copy, with one H1 per responsive view", () => {
+    const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
     expect(doc.querySelector("dl")).toBeNull();
-    expect(doc.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelector('[data-testid="landing-desktop-snapshot"]')?.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.querySelectorAll("h1").length).toBe(1);
     expect(flat(doc.querySelector("main")?.textContent ?? null)).not.toContain("INTRODUCINGSKIPWAIT.ME");
   });
 

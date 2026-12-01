@@ -248,6 +248,13 @@
       "owns": [
         "shared/landingContent.ts",
         "client/src/pages/GoalLanding.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/components/goal/GoalSearchInput.tsx",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "docs/plans/MOBILE-app-flow.md",
         "client/src/pages/GoalLanding.test.tsx",
         "design/goal-ui/captures/xp-landing-mobile/",
         "docs/plans/XP-first-experience.md",

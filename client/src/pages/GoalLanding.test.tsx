@@ -3,8 +3,8 @@
 // goal line opens the screen, exactly one black commit, no kit/yellow-blue
 // classes, fair rules + honest copy from shared moneyCopy, footer legal links.
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import GoalLanding from "./GoalLanding";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import GoalLanding, { Reveal } from "./GoalLanding";
 import { ASK_COST_SENTENCE, REFERRING_FREE_LINE } from "@shared/moneyCopy";
 
 afterEach(cleanup);
@@ -86,5 +86,21 @@ describe("GoalLanding (D-120)", () => {
       const link = document.querySelector(`footer a[href="${href}"]`);
       expect(link?.textContent).toBe(label);
     }
+  });
+});
+
+describe("landing content before a scroll observer fires", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps the band content visible even when its observer never reports an intersection", () => {
+    vi.stubGlobal("IntersectionObserver", class {
+      observe() {}
+      disconnect() {}
+    });
+    const { container } = render(<Reveal><h2>A referral is an introduction</h2></Reveal>);
+    const content = container.firstElementChild as HTMLElement;
+    expect(content.textContent).toContain("A referral is an introduction");
+    expect(content.style.opacity).not.toBe("0");
+    expect(content.style.transform).not.toBe("translateY(12px)");
   });
 });

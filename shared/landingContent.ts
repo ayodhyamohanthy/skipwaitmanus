@@ -178,9 +178,8 @@ export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, stri
 
 /**
  * MOBILE-landing-choice (D-414): the one-screen phone landing and the /how-it-works page.
- * Off until the release row compares landing -> search-start and sign-in completion with the
- * current landing (D-414 rule 6). While off, `/`, the prerendered pages and the sitemap are
- * exactly as before, and /how-it-works is routed but linked, prerendered and listed nowhere.
+ * The compared phone entry now has a matching responsive snapshot. The switch stays off
+ * until the remaining D-414 real-phone/sign-in-completion acceptance is supplied.
  * Desktop keeps GoalLandingV9 either way.
  */
 export const MOBILE_LANDING_V2 = false;
@@ -207,7 +206,7 @@ export function mobileLandingFreeNote(freePerMonth: number): string {
 /** /how-it-works: the landing's proof content on one indexable page (D-414 rule 5). */
 export const HOW_IT_WORKS = {
   title: "How SkipWait works",
-  description: "Why a referral beats mass applying, with sourced hiring-time figures; how a private referral request goes; why you can trust it; and the fair rules both sides keep.",
+  description: "How a private referral request works, with sourced hiring-time figures, verified employees and the fair rules both sides keep.",
   h1: "How a referral request works.",
   lead: "Verified employees at the company see your request privately and decide. Here is what that changes, with the figures and their source.",
   nextStepReason: "Search a company, job title or job link to see who can refer you.",
