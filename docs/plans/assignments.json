@@ -11229,6 +11229,36 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner question only: exact old-company allocated/claimed/accepted work, active grants, live posts and pending/leased dispatch disposition. Return to todo only after the owner answer is in the register, affected packets/normal fixes and composed QA prove it. No default refund, retained document access or activation. Personal release is independent."
+    },
+    {
+      "id": "SEARCH-worldwide-qa",
+      "title": "Prove worldwide search through jobs and a free waiting request with composed browser, HTTP and MySQL acceptance",
+      "row": "D-174",
+      "packet": "docs/plans/SEARCH-worldwide-qa.md",
+      "tier": 1,
+      "lane": "search-worldwide-qa",
+      "branch": "agent/queue/search-worldwide-qa",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [
+        "SEARCH-website-brand-match",
+        "SEARCH-worldwide-company-jobs",
+        "SEARCH-worldwide-open-request"
+      ],
+      "epic": "D-174",
+      "owns": [
+        "e2e/worldwide-search.browser.ts",
+        "e2e/worldwide-search.playwright.config.ts",
+        "e2e/support/worldwide-provider-fixtures.ts",
+        "scripts/e2e-worldwide-build.mjs",
+        "scripts/e2e-server.mjs",
+        ".github/workflows/ci.yml",
+        "design/goal-ui/captures/search-worldwide-qa/**",
+        "docs/qa/search-worldwide-qa.md",
+        "docs/plans/SEARCH-worldwide-qa.md",
+        "docs/plans/SEARCH-worldwide-gaps.md"
+      ],
+      "note": "CTO; loops L1/L6. D-200/D-223 technical verification under D-393/D-423/D-424, appended at FIFO tail without changing existing rows. Reuse existing suites and deterministic provider transport seams; dedicated throwaway flag-on browser to real app HTTP to local/CI MySQL, never mocked app APIs. Existing MySQL e2e job only; scripts/e2e-server.mjs dedicated mode only; parent packet outcome Status only. No business logic, source switches, migration, env, dependencies, paid effects or activation. Normal uncovered proof uses a fictional non-demo seeker; demo sandbox and canonical release acceptance stay separate and pending. Executed assertions, inspected 1280/390 captures, sanitized SHA evidence and owned cleanup required; fixtures/list-tests alone do not complete it."
     }
   ]
 }
