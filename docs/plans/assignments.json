@@ -610,7 +610,7 @@
       "lane": "seo-company-pages",
       "branch": "agent/queue/seo-company-pages",
       "status": "architect",
-      "syncedTo": "D-426",
+      "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
