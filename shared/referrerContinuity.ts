@@ -1,6 +1,7 @@
 // D-057 continuity v1. Structural contracts only: trusted services acquire proof and enforce current authority.
 import { z } from "zod";
 import { companyDomainSchema, companyIdentityFieldsSchema } from "./companies";
+import { normalizeVerifiedEmail } from "./loginIdentity";
 import { PASSWORD_MAX, passwordPolicyError, resetTokenSchema } from "./passwordAuth";
 
 export const REFERRER_CONTINUITY_ENABLED = false;
@@ -17,7 +18,7 @@ export const continuityChallengeSchema = z.string().min(43).max(171).regex(/^[A-
   return remainder !== 1 && (remainder === 0 || last % (remainder === 2 ? 16 : 4) === 0);
 }, "Use canonical unpadded base64url (32–128 random bytes)");
 // Same normalization as server/db.ts normalizeVerifiedEmail; never Gmail/dot/plus equivalence.
-export const continuityEmailSchema = z.string().transform(value => value.trim().normalize("NFKC").toLowerCase())
+export const continuityEmailSchema = z.string().transform(normalizeVerifiedEmail)
   .pipe(z.email().max(320));
 export const continuityTimeSchema = z.string().regex(/^[1-9]\d{3}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
   .refine(value => Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value, "Use an exact UTC timestamp");
