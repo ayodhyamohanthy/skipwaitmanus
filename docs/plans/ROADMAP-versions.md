@@ -15,7 +15,7 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | BUG-1730, BUG-1731, BUG-1756, BUG-1757, BUG-1759 | in progress | The live-QA defects on /jobs, /explore and /referrer (BUG-1760 merged as #1808) |
 | SEARCH-worldwide-open-request | building | A waiting request to any company in the world (D-363, D-423) |
 | SEARCH-company-first-jobs | new, below | A company search shows that company's jobs first; other companies' mentions are labelled |
-| SEARCH-worldwide-jobs-release | new, below | Turns on a worldwide company's careers-board jobs (D-424) |
+| SEARCH-worldwide-jobs-release | implementation verified locally; release acceptance pending | Turns on a worldwide company's careers-board jobs (D-424) |
 | BYOR-release | new, below | Turns on the seeker's one-time invite link (D-090): every seeker can bring the one person they know |
 | REACH-contracts → REACH-migration → REACH-backend → REACH-ui → REACH-dashboard | packet-backed Base build/release (D-429/D-430) | Recorded company-resolution reach and the private founder outreach list; collection remains unimplemented/off until the release row |
 | XP-company-jobs-scannable, XP-cookie-notice, XP-landing-mobile | new (D-430) | The first-experience fixes from the Dec 1 walk and signed-in journeys (`docs/plans/XP-first-experience.md`) |
@@ -81,6 +81,8 @@ When the text query names a company (a directory suggestion or a worldwide candi
 ### SEARCH-worldwide-jobs-release (Tier 2, Base)
 Set `DISCOVERED_JOBS_ENABLED` to true in `shared/discoveredJobs.ts` and its test pin, nothing else. Before landing: the full find-page suite, a local run against real boards (one listed, one none), captures at 1280 and 390. After landing: the live check on skipwait.me (Airbnb or Notion listed, Google none) and a 24 h Sentry watch on `/api/discovered-companies/jobs`. Rollback: set it back to false.
 
+Local release proof, December 1: the default route and picked-company page failed with the switch off, then all 260 tests in the server jobs suite and full `client/src/pages/explore/` set passed with it on. Typecheck, production build, token audit, migration lint and deploy-trigger coverage passed. Real keyless boards returned Airbnb `listed` (191 Greenhouse jobs) and Google `none`. The production-built page, using the local real API and live discovery/boards, loaded 50 then 100 Airbnb jobs, filtered to 21 remote jobs and restored the cached 100 on Clear filters. [Release captures](../../design/goal-ui/captures/search-worldwide-jobs/) cover listed/filtered and Google no-board states at 1280 and 390 without horizontal overflow; no page errors occurred on that built preview. The ordinary development server's React preamble error is not a release failure and was not patched here. Canonical deployment and the post-release 24-hour Sentry window are not established by this local proof.
+
 ### BYOR-release (Tier 1, Base)
 Set `BYOR_LINK_ENABLED=true` (the `wrangler.jsonc` vars) and `VITE_BYOR_LINK=true` (the Pages build), with the config-contract test, nothing else. Before landing: the `docs/plans/D-090-BYOR.md` §7 scenarios on the D-393 sandbox with the demo seeker and referrer (create, land, claim by a verified same-domain employee, reservation-first delivery, the weekly cap of 5, expiry, revoke, the flag-off rollback), captures at 1280 and 390 of the C5 screens. After landing: `verify-live-release.sh` on the exact commit and a 24 h Sentry watch. Money unchanged: no charge until a referrer can see the request (D-034).
 
@@ -137,4 +139,5 @@ Packet first: the seeker's own connections export, matched in memory against dir
 - ROADMAP-versions: written by Claude Code · c9d4, 2026-12-01 (D-426); queue reordered in the same pull request.
 - SEARCH-company-first-jobs: done — Claude Code · c9d4, 2026-12-01: a company search lists its own jobs first and labels other companies' mentions; the commit acts only on the named company's jobs.
 - REACH-dashboard: re-synced — GPT-6.1 Sol · 4008, 2026-12-01: D-430 packet, first-experience acceptance and outreach-start requirements added; architect split, implementation and release remain unverified.
-- SEO-company-pages: re-synced — GPT-6.1 Sol · 0f4b, 2026-12-01: D-427–D-430 requirements carried forward; full packet, file-owned split, implementation and release remain unverified.
+- SEO-company-pages: re-synced — GPT-6.1 Sol · d2ff, 2026-12-01: reused validated resync `4cd04c022` (cherry-picked as `3608eee4f`); D-427–D-430 requirements carried forward; full packet, file-owned split, architecture, implementation and release remain unverified.
+- SEARCH-worldwide-jobs-release: takeover — GPT-6.1 Sol · 0b94, 2026-12-01: enabled the default jobs route and UI with rollback coverage and [local captures](../../design/goal-ui/captures/search-worldwide-jobs/); exact-head required CI, canonical release and 24-hour Sentry acceptance remain unverified.
