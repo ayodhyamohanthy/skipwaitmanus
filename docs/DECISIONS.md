@@ -1558,3 +1558,39 @@ runtime, SQL, migration, provider call, mail, payment, price, legal wording, log
 method or activation is changed here. D-421 mobile switches/acceptance and D-422
 Group parking remain. Feature and production acceptance stay unverified;
 protected green required CI remains mandatory.
+
+### December 1 assistants acceptance unblock (D-373, D-378, D-407)
+
+Official UNBLOCK `GPT-6.1 Sol · 0d27`, lock `275293bfb`, checked main
+`77aea2efbd8464f49236e72639e0add422a2a5c9` through D-424 on December 1, 2026.
+This applies existing D-200/D-378/D-407 rules, not a new numbered owner decision.
+
+[PR #1308](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1308) merged
+November 19 at 05:57:25 UTC as `09626b57ac8eafe2f30c76b15c1f13b9f5d4bc3a`;
+[PR #1669](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1669) merged
+December 1 at 00:00:16 UTC as `3963363b47206bab6ea98eec49c76803fba607ea`.
+Both are ancestors of checked main. #1669 changed tests, docs and Live QA's
+route list, not runtime. Earlier Live QA's actual `/agents` 404 was fixed by
+[PR #1834](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1834), merged
+December 1 at 00:45:58 UTC as `82c990073079013111ec8a5d5cbbfc6f0486609d`.
+
+[Live QA 46561126218](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46561126218) succeeded, completing December 1 at 02:29:56 UTC;
+[artifact 15446023281](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46561126218/artifacts/15446023281)
+records web and API `82c990073079013111ec8a5d5cbbfc6f0486609d`, with `/assistants`,
+`/approve`, `/connect-assistant` and `/agents` each HTTP 200/ok at 1280 and 390.
+The primary unblocker inspected all eight ordinary PNGs: readable goal pages,
+expected empty/unavailable states, visible sidebar/top/bottom navigation, no apparent clipping.
+No images, accounts or private artifact paths are added.
+
+Qualified 24-hour production Sentry release/route acceptance remains **UNVERIFIED**;
+no new Sentry query or elapsed watch is claimed. The packet does not establish
+a mandatory wait until December 2 at 00:00 UTC from #1669's merge alone. Tie
+the required watch receipt to the actual deployed runtime/route release,
+including #1834, not an arbitrary docs merge; no new monitoring policy or deadline.
+
+Under D-407 (1)(d), unfinished acceptance is remaining work, not a task-wide
+block. The legitimate unblocker's `review` report clears only that block, not
+the watch, task completion, activation or gates. Preserve `todo`, assignment,
+scope, holder, current feature flags and the 24-hour acceptance contract.
+The current task holder can attach signed-in evidence and complete qualified monitoring.
+No runtime, API, export, schema, settings, migration or deploy changes.
