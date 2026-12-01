@@ -129,7 +129,7 @@ Packet first: the seeker's own connections export, matched in memory against dir
 
 ## Status
 - ROADMAP-versions: written by Claude Code · c9d4, 2026-12-01 (D-426); queue reordered in the same pull request.
-- BYOR-release: in progress — GPT-6.1 Sol · 4595 — 2026-12-01 — source integrated in [merge 2600c5d07](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/2600c5d07); focused BYOR/config suites pass (8 files/79 tests); sandbox waiting/reserved/cap/expiry/revoke scenarios, C5 captures and activation remain unverified; QA fixture scope clarification needed.
+- BYOR-release: blocked — GPT-6.1 Sol · 4595 — 2026-12-01 — source integrated in [merge 2600c5d07](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/2600c5d07); focused BYOR/config suites pass (8 files/79 tests); D-393 sandbox creates only covered demo requests, so waiting/reserved/cap/expiry/revoke scenarios and C5 captures remain unverified within this flags/config-only scope; no flags changed.
 - SEARCH-company-first-jobs: done — Claude Code · c9d4, 2026-12-01: a company search lists its own jobs first and labels other companies' mentions; the commit acts only on the named company's jobs.
 - REACH-dashboard: re-synced — GPT-6.1 Sol · 4008, 2026-12-01: D-430 packet, first-experience acceptance and outreach-start requirements added; architect split, implementation and release remain unverified.
 - SEARCH-worldwide-jobs-release: takeover — GPT-6.1 Sol · 0b94, 2026-12-01: enabled the default jobs route and UI with rollback coverage and [local captures](../../design/goal-ui/captures/search-worldwide-jobs/); exact-head required CI, canonical release and 24-hour Sentry acceptance remain unverified.
