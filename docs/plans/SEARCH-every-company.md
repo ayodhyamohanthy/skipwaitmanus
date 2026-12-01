@@ -46,6 +46,8 @@ Read more permitted, keyless careers sources with the D-424 (3) ownership proof 
 | Teamtailor career sites | disallows only app paths |
 | Recruitee tenant (`<slug>.recruitee.com`) | no robots; `api.recruitee.com` disallows all and is not used |
 | schema.org `JobPosting` on the company's own official careers page | only where that site's robots allow, e.g. `jobs.zalando.com` allows |
+| BambooHR (`<slug>.bamboohr.com`) | adapter covered by fixtures, live read disabled: BambooHR terms checked Dec 1 forbid automated copying without permission |
+
 | Workday (`myworkdayjobs.com`) | only if its robots and terms permit; the Dec 1 check did not load |
 
 - SmartRecruiters stays unread (D-424 (4)).
@@ -76,3 +78,4 @@ No price, money rule, login rule or legal text changes. Nothing is charged befor
 ## Status
 - SEARCH-careers-site-detect: in progress — GPT-6.1 Sol · 9fb4 — 2026-12-01 — branch agent/queue/search-careers-site-detect
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
+- `SEARCH-jobs-more-sources` implements the bounded feed/structured-data readers and official-link ownership checks; `SEARCH-careers-site-detect` separately owns finding careers links from homepages/sitemaps, broader ATS detection and scheduled refresh. No duplicate discovery path is added here.

@@ -95,6 +95,14 @@ describe("DiscoveredCompanyJobs", () => {
     await waitFor(() => expect(events).toContain("journey_discovered_jobs_viewed"));
   });
 
+  it.each([['workable', 'Workable'], ['personio', 'Personio'], ['bamboohr', 'BambooHR'], ['rippling', 'Rippling'], ['teamtailor', 'Teamtailor'], ['recruitee', 'Recruitee'], ['schema', 'structured-data']] as const)("names the %s source in the existing jobs flow", async (provider, label) => {
+    stub(() => json(200, listed([job(1)], { source: { provider, boardUrl: 'https://zalando.de/careers' } })));
+    wrap(<DiscoveredCompanyJobs company={zalando} />);
+    await screen.findByText(new RegExp(`public ${label} careers board`));
+    expect(screen.getByRole('link', { name: /Open the careers board/ }).getAttribute('href')).toBe('https://zalando.de/careers');
+  });
+
+
   it("loads every page with Load more jobs", async () => {
     const page1 = Array.from({ length: 50 }, (_, i) => job(i + 1));
     const fetchMock = stub(url => json(200, url.searchParams.get("offset") === "50"
