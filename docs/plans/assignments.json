@@ -150,6 +150,111 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "SEARCH-worldwide-request-release",
+      "title": "Turn on the referral request at any worldwide company: DISCOVERED_REQUEST_ENABLED true after the sandbox journey (Base, D-431)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 1,
+      "lane": "search-worldwide-request-release",
+      "branch": "agent/queue/search-worldwide-request-release",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "SEARCH-worldwide-open-request"
+      ],
+      "owns": [
+        "shared/companies.ts",
+        "e2e/discovered-request.e2e.ts",
+        "client/src/pages/explore/discoveredRequest.test.tsx",
+        "server/discoveredRequestRoutes.test.ts",
+        "design/goal-ui/captures/search-worldwide-request/",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/SEARCH-worldwide-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner's release word D-431 (Dec 1). Sandbox acceptance, captures, flip, live check, 24 h Sentry watch. Rollback: false.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-find-every-company",
+      "title": "A company whose name is also a word (Notion, Rippling) is still found as a company (Base, D-431)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-find-every-company",
+      "branch": "agent/queue/search-find-every-company",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/searchRoutes.ts",
+        "server/companyDiscovery.ts",
+        "server/companyDiscoverySources.ts",
+        "server/companyDiscoverySources.test.ts",
+        "server/companyDiscovery.test.ts",
+        "server/search.test.ts",
+        "shared/search.ts",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/useCompanySearch.ts",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Live Dec 1: 'Notion' and 'Rippling' returned nothing (read as job titles).",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-jobs-more-sources",
+      "title": "More companies show their careers jobs: Workable, Personio, BambooHR, Rippling, Teamtailor, Recruitee and schema.org JobPosting, each proven the company's (Base, D-431)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-jobs-more-sources",
+      "branch": "agent/queue/search-jobs-more-sources",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/",
+        "server/discoveredJobBoards.ts",
+        "server/discoveredCompanyJobs.ts",
+        "server/discoveredCompanyJobs.test.ts",
+        "server/discoveredJobsPage.ts",
+        "shared/discoveredJobs.ts",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Permitted keyless sources only, robots/terms re-checked at build; D-424 (3) ownership proof; SmartRecruiters stays unread.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-careers-site-detect",
+      "title": "Find a company's careers page from its official site, detect its ATS from the job links, and read schema.org JobPosting where no ATS is readable, as LinkedIn, Indeed and Google for Jobs do (Base, D-431)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-careers-site-detect",
+      "branch": "agent/queue/search-careers-site-detect",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [],
+      "owns": [
+        "server/careersSite.ts",
+        "server/careersSite.test.ts",
+        "server/careersSiteDetect.ts",
+        "server/careersSiteDetect.test.ts",
+        "server/careersSiteJsonLd.ts",
+        "server/careersSiteJsonLd.test.ts",
+        "server/discoveredJobBoards.ts",
+        "server/discoveredCompanyJobs.ts",
+        "server/scheduledJobRegistry.ts",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "BYOR-release",
       "title": "Turn on the seeker's one-time invite link: BYOR_LINK_ENABLED and VITE_BYOR_LINK true (Base, D-090, D-426)",
       "row": "ROADMAP",
@@ -203,7 +308,7 @@
       "tier": 1,
       "lane": "reach-migration",
       "branch": "agent/queue/reach-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-430",
       "dependsOn": [
         "REACH-contracts"
@@ -215,7 +320,7 @@
         "docs/plans/REACH-dashboard.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Reserve/pin the next free migration number against main and open reservations; copy the locked blueprint, real MySQL uniqueness/checks/replay and production guarded checksum/schema acceptance before done. No schema model, runtime, backfill, account/ledger or collection activation.",
+      "note": "Merged PR #1882 as e3818548; exact-head CI 46680529517 and production Deploy API 46681873995 passed. Source/PR/main SQL SHA-256 matches d573048f9cd9f663ceecba910861f96c774dc39bb325073a5172815e7421accc. Migration only; no runtime or collection activation.",
       "epic": "ROADMAP"
     },
     {
@@ -358,11 +463,13 @@
       "owns": [
         "client/src/components/CookieConsent.tsx",
         "client/src/components/CookieConsent.test.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.test.tsx",
         "design/goal-ui/captures/xp-cookie-notice/",
         "docs/plans/XP-first-experience.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Same words, choices and consent behaviour; a slim bottom bar on phones; captures on / and /explore at 390.",
+      "note": "Same wording, choices and consent behavior; a slim pinned phone bar plus a mount on the existing Explore page, where no dialog previously rendered; captures at 390.",
       "epic": "ROADMAP"
     },
     {
@@ -391,7 +498,30 @@
         "docs/plans/XP-first-experience.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Compare live against MOBILE_LANDING_V2 at 390x844 and 320x568, record it in the packet, release the version that meets the bar (D-421 (2), D-430 (4)); fix the empty black block's cause.",
+      "note": "Preparation only: preserve the recorded live/dormant comparison, repair Reveal visibility, cold search/query handoff and narrow input fit; MOBILE_LANDING_V2 stays false. XP-landing-mobile-release retains physical-phone/sign-in comparison and canonical activation acceptance (D-414, D-421, D-430). A merged preparation is not a completed Base release.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "XP-landing-mobile-release",
+      "title": "Verify the prepared phone landing comparison and real-device journey before activation (D-414/D-430)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/XP-first-experience.md",
+      "tier": 2,
+      "lane": "xp-landing-mobile-release",
+      "branch": "agent/queue/xp-landing-mobile-release",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": ["XP-landing-mobile"],
+      "owns": [
+        "shared/landingContent.ts",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "design/goal-ui/captures/xp-landing-mobile/",
+        "docs/plans/XP-first-experience.md",
+        "docs/plans/MOBILE-app-flow.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Retained Base acceptance immediately after its preparation. Record landing-to-search and completed-sign-in comparisons plus a physical-phone check; viewport emulation and demo-login alone do not meet those gates. Then release MOBILE_LANDING_V2 only under D-430's comparison condition, green exact-head CI, canonical 1280/390 proof, D-430 journeys and 24h scoped Sentry watch. No activation is authorized by this registration.",
       "epic": "ROADMAP"
     },
     {
@@ -740,41 +870,393 @@
       "epic": "OPEN"
     },
     {
-      "id": "SEO-company-pages",
-      "title": "Public 'Get referred at <Company>' pages with live jobs, honest referrer line and invite, in the sitemap (v1, D-426)",
+      "id": "SEO-company-contracts",
+      "title": "Lock company SEO identity, public document, indexing and publication contracts (v1, D-426/D-430)",
       "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
+      "packet": "docs/plans/SEO-company-pages.md",
       "tier": 2,
-      "lane": "seo-company-pages",
-      "branch": "agent/queue/seo-company-pages",
-      "status": "architect",
+      "lane": "seo-company-contracts",
+      "branch": "agent/queue/seo-company-contracts",
+      "status": "done",
       "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
+        "shared/companySeo.ts",
+        "shared/companySeo.test.ts",
+        "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first (D-109): write the packet and split rows by owned files. No thin pages, no fabricated data.",
+      "note": "Packet section 4: strict bounded public DTO, directory/domain canonical identity, honest presence and demand, real-job freshness/indexability and storage blueprint. COMPANY_SEO_ENABLED starts false. No runtime collection or release.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEO-company-migration",
+      "title": "Add and verify migration-first public company SEO snapshot storage (v1, D-426/D-430)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-company-pages.md",
+      "tier": 1,
+      "lane": "seo-company-migration",
+      "branch": "agent/queue/seo-company-migration",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SEO-company-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/*_company_seo_snapshots.sql",
+        "scripts/companySeoMigration.test.ts",
+        "e2e/company-seo-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/DEPLOY.md",
+        "docs/plans/SEO-company-pages.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Allocate the next free migration number at implementation time. One additive public-cache table, no historical backfill or business-state rewrite. Real-MySQL empty/existing/replay/partial/drift and production checksum proof before backend models or schema-dependent landing.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEO-company-backend",
+      "title": "Build trusted public company SEO snapshots, lookup and publication inventory (v1, D-426/D-430)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-company-pages.md",
+      "tier": 1,
+      "lane": "seo-company-backend",
+      "branch": "agent/queue/seo-company-backend",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SEO-company-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/companySeoStore.ts",
+        "server/companySeoSnapshot.ts",
+        "server/companySeoRoutes.ts",
+        "server/companySeoRefresh.ts",
+        "server/companySeoStore.test.ts",
+        "server/companySeoSnapshot.test.ts",
+        "server/companySeoRoutes.test.ts",
+        "server/companySeoRefresh.test.ts",
+        "e2e/company-seo-store.e2e.ts",
+        "server/discoveredJobsRoutes.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/_core/index.ts",
+        "server/scheduledJobRegistry.ts",
+        "shared/scheduledJobs.ts",
+        "server/scheduledJobsContract.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/SEO-company-pages.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "One integration owner after verified production migration: models/readiness, source-proven public-only snapshot admission, generation-safe updates, current hidden-company exclusion, optional authoritative presence/demand, bounded refresh and strict lookup/publication routes. No raw jobs/private targets, search/user data, directory admission or provider spend. New reads/writes stay off.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEO-company-edge",
+      "title": "Prerender useful canonical company HTML and publish only eligible sitemap URLs (v1, D-426/D-430)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-company-pages.md",
+      "tier": 2,
+      "lane": "seo-company-edge",
+      "branch": "agent/queue/seo-company-edge",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SEO-company-backend"
+      ],
+      "owns": [
+        "src/companySeoEdge.ts",
+        "server/companySeoEdge.test.ts",
+        "shared/companySeoHtml.ts",
+        "shared/companySeoHtml.test.ts",
+        "src/worker.ts",
+        "wrangler.jsonc",
+        "shared/sitemap.ts",
+        "shared/sitemap.test.ts",
+        "server/sitemapRoutes.ts",
+        "server/sitemapRoutes.test.ts",
+        "functions/sitemap.xml.ts",
+        "server/sitemapCoverage.test.ts",
+        "server/cloudflareOriginBoundary.test.ts",
+        "AGENTS.md",
+        "docs/DEPLOY.md",
+        "docs/plans/SEO-company-pages.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Use the existing container binding for strict public documents and native route-origin fetch/HTMLRewriter for current Pages assets. Prove actual origin routing without recursion, privacy-safe escaped HTML/bootstrap, HTTP/cache/security/HEAD boundaries and both sitemap consumers. No build-time live crawler, workers.dev fallback or new service. Remain dark until parent release.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEO-company-web",
+      "title": "Connect crawlable directory/worldwide company doors to existing request and invite flows (v1, D-426/D-430)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-company-pages.md",
+      "tier": 2,
+      "lane": "seo-company-web",
+      "branch": "agent/queue/seo-company-web",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SEO-company-backend"
+      ],
+      "owns": [
+        "client/src/lib/companySeo.ts",
+        "client/src/lib/companySeo.test.ts",
+        "client/src/pages/ExploreDiscoveredCompany.tsx",
+        "client/src/pages/companySeo.test.tsx",
+        "client/src/App.tsx",
+        "client/src/lib/companyDirectory.ts",
+        "client/src/lib/seo.ts",
+        "client/src/lib/seo.test.ts",
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "client/src/pages/explore/DiscoveredCompanyJobs.tsx",
+        "client/src/pages/explore/discoveredCompanyJobs.test.tsx",
+        "client/src/pages/explore/discoveryHandoff.ts",
+        "client/src/pages/explore/discoveryHandoff.test.ts",
+        "client/src/lib/askPrefill.ts",
+        "client/src/lib/askPrefill.test.ts",
+        "functions/_middleware.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "design/goal-ui/captures/seo-company-pages/**",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/SEO-company-pages.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Preserve the existing goal door and scannable jobs. Match initial public bootstrap and React Query by canonical identity/expiry; keep metadata and robots consistent across navigation. Add the worldwide domain route, exact role/company sign-in carry and one work-email invite using existing helpers, with all failure/offline states and functional 1280/390 proof. Never build another creator, wallet or auth flow.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEO-company-pages",
+      "title": "Public 'Get referred at <Company>' pages with live jobs, honest referrer line and invite, in the sitemap (v1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-company-pages.md",
+      "tier": 2,
+      "lane": "seo-company-pages",
+      "branch": "agent/queue/seo-company-pages",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SEO-company-backend",
+        "SEO-company-edge",
+        "SEO-company-web",
+        "SEARCH-worldwide-open-request",
+        "SEARCH-worldwide-jobs-release"
+      ],
+      "owns": [
+        "shared/companySeo.ts (release switch only)",
+        "e2e/company-seo.e2e.ts",
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts",
+        "design/goal-ui/captures/seo-company-pages/**",
+        "AGENTS.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/DEPLOY.md",
+        "docs/PRD.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/SEO-company-pages.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Retained v1 composed QA/release carrier after five file-owned children. Production migration precedes backend; shared COMPANY_SEO_ENABLED starts false. Prove JS-disabled company HTML, eligible sitemap, private-data/hidden/stale exclusions, exact role/company request flow under two minutes, 1280/390 functional captures, canonical release/seven lights and a scoped 24-hour watch. Enable only this feature after its existing request/job prerequisites work; do not claim the global D-430 bar or activate another row.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SHARE-contracts",
+      "title": "Lock public request-sharing privacy, lifecycle and post contracts",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-waiting-request.md",
+      "tier": 1,
+      "lane": "share-contracts",
+      "branch": "agent/queue/share-contracts",
+      "status": "done",
+      "syncedTo": "D-431",
+      "dependsOn": [],
+      "owns": [
+        "shared/requestSharing.ts",
+        "shared/requestSharing.test.ts",
+        "server/requestSharingContracts.test.ts",
+        "docs/plans/SHARE-waiting-request.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Strict schemas and default-off switch only. No routes, models, emission or activation.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SHARE-migration",
+      "title": "Add and verify additive request-sharing storage",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-waiting-request.md",
+      "tier": 1,
+      "lane": "share-migration",
+      "branch": "agent/queue/share-migration",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SHARE-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/*_request_sharing.sql",
+        "e2e/request-sharing-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/SHARE-waiting-request.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Allocate the next free migration after checking main and open reservations; apply-twice/drift and production checksum proof before schema-dependent code.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SHARE-storage",
+      "title": "Persist canonical-owner quotas and hash-only revocable links",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-waiting-request.md",
+      "tier": 1,
+      "lane": "share-storage",
+      "branch": "agent/queue/share-storage",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SHARE-migration",
+        "XP-request-role-title"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/requestShareStore.ts",
+        "server/requestShareEligibility.ts",
+        "server/requestShareStore.test.ts",
+        "server/requestShareEligibility.test.ts",
+        "e2e/request-sharing-store.e2e.ts",
+        "docs/plans/SHARE-waiting-request.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Real MySQL concurrency, canonical aliases, rolling quota and response-loss replay proof; safe role/private-job contract required. No routing or money changes.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SHARE-api",
+      "title": "Expose minimal public landing and work-code-gated continuation",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-waiting-request.md",
+      "tier": 1,
+      "lane": "share-api",
+      "branch": "agent/queue/share-api",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SHARE-storage"
+      ],
+      "owns": [
+        "server/requestSharing.ts",
+        "server/requestShareRoutes.ts",
+        "server/requestSharing.test.ts",
+        "server/requestShareRoutes.test.ts",
+        "server/_core/index.ts",
+        "shared/telemetryScrub.ts",
+        "shared/telemetryScrub.test.ts",
+        "server/referrerSessionGate.ts",
+        "server/referrerSessionGate.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/SHARE-waiting-request.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Off-gated owner/public/resolve routes with strict privacy, block, origin and code-session checks. Token never grants review rights; no delivery, claim, charge or notification fork.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SHARE-ui",
+      "title": "Connect sent requests to explicit sharing and normal verified review",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-waiting-request.md",
+      "tier": 1,
+      "lane": "share-ui",
+      "branch": "agent/queue/share-ui",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SHARE-api"
+      ],
+      "owns": [
+        "client/src/components/requests/RequestShareSheet.tsx",
+        "client/src/components/requests/RequestShareSheet.test.tsx",
+        "client/src/components/requests/requestSharingApi.ts",
+        "client/src/components/requests/requestSharingApi.test.ts",
+        "client/src/pages/RequestShare.tsx",
+        "client/src/pages/requestShare.test.tsx",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.share.test.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/explore/askDrawer.share.test.tsx",
+        "client/src/App.tsx",
+        "client/src/lib/clarity.ts",
+        "client/src/lib/clarity.test.ts",
+        "functions/_middleware.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "vite.config.ts",
+        "design/goal-ui/captures/request-sharing/",
+        "docs/plans/SHARE-waiting-request.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Mounted sent/My Requests/landing flow; preview, copy/device share and revoke recovery; no external post. Safe token HTML, return paths and cache exclusions. Default off; 1280/390 captures.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SHARE-qa",
+      "title": "Prove request sharing across real privacy and recovery journeys",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-waiting-request.md",
+      "tier": 1,
+      "lane": "share-qa",
+      "branch": "agent/queue/share-qa",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SHARE-ui"
+      ],
+      "owns": [
+        "e2e/request-sharing.e2e.ts",
+        "scripts/live-qa-request-sharing.mjs",
+        ".github/workflows/live-qa.yml",
+        "docs/qa/request-sharing.md",
+        "design/goal-ui/captures/request-sharing/",
+        "docs/plans/SHARE-waiting-request.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Real MySQL/local server and D-393 demo-only composed journeys. Verify native ledger and pre-accept privacy; no live switch, external post or real-money QA.",
       "epic": "ROADMAP"
     },
     {
       "id": "SHARE-waiting-request",
       "title": "One honest share post per request; only verified employees at that company can act on its link (v1, D-427)",
       "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
+      "packet": "docs/plans/SHARE-waiting-request.md",
       "tier": 1,
       "lane": "share-waiting-request",
       "branch": "agent/queue/share-waiting-request",
-      "status": "architect",
+      "status": "todo",
       "syncedTo": "D-430",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
+      "dependsOn": [
+        "SHARE-qa"
       ],
-      "note": "Architect first: the seeker's own post, revocable public token, no name or resume unless chosen, verify-to-act only for that company's employees, own-employer guard and blocked pairs, rate limits, loop L2 analytics.",
+      "owns": [
+        "shared/requestSharing.ts (switch only)",
+        "shared/requestSharing.test.ts",
+        "docs/plans/SHARE-waiting-request.md",
+        "docs/plans/assignments.json",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "AGENTS.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/qa/request-sharing.md",
+        "design/goal-ui/captures/request-sharing/"
+      ],
+      "note": "Release parent retained at its v1 position. Six packet-backed children build default off; only this row activates REQUEST_SHARING_ENABLED after composed QA, exact canonical release, 1280/390 captures and 24h scoped Sentry. D-430 founder pitching waits for the full first-experience bar. No price, login, legal, money, external-post or BYOR-switch change.",
       "epic": "ROADMAP"
     },
     {
@@ -838,22 +1320,170 @@
       "note": "D-374 (4), owner Nov 21: \"Drop the bonus lead\". Re-sync to D-374: keep the sourced figures, admin entry and report path the company-page fact line needs; drop the public /bonuses and /bonuses/:slug pages and their sitemap entries. Oct 23 owns reconciliation (coordinator): this row and D-048-p3-admin both switch client/src/pages/AdminOverview.tsx; the goal redesign lands first (whole-app mandate) and this row reconciles its bonus sections on top of the goal switch at activation (D-167 one-owner-per-file). D-163 packet (CEO): the owner's order is ideas 2 (BYOR), 1 (request-inbox link), 3 (this), after the demand list (D-089 (3), D-099); D-162 waived the demand-list gate for BYOR only, so this waits for all three. Figures are admin-entered from the employer's own domain only, stored in employer currency, stale after 365 days; one black commit to the referrer (supply, D-087); every route 404 while BONUS_PAGES_ENABLED is off. Tier 1 because it adds a migration (next free number at landing). It also waits for D-048-F-flags and D-048-F-routes, which own App.tsx and .env.example first (CEO, Oct 23). D-219/D-221 (Oct 26): cost lines follow the frozen banded model (one referral of the request's level band, spend source shown before sending; the L1-L10 to band mapping is open), never the superseded D-132 per-level credit cost. D-374 re-sync (2026-11-22): data, admin entry and report path only; no /bonuses pages or sitemap entries."
     },
     {
+      "id": "REASONS-coach-contracts",
+      "title": "Lock coach replay, funding and conservative liability contracts (dark, v1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REASONS-coach-release.md",
+      "tier": 1,
+      "lane": "reasons-coach-contracts",
+      "branch": "agent/queue/reasons-coach-contracts",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [],
+      "owns": [
+        "shared/reasonsCoach.ts",
+        "shared/reasonsCoach.test.ts",
+        "shared/reasonsCoachBudget.ts",
+        "shared/reasonsCoachBudget.test.ts",
+        "docs/plans/REASONS-coach-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet sections 4-7: strict backward-compatible request-key/replay outcomes, tagged canonical identity, rotation-safe HMAC, private funding/admission states, exact five-table manifest including reasonsCoachControl and overflow-safe integer maximum liability. Missing key is help-only/zero calls. Lock schema before migration; REASONS_COACH_ENABLED remains false. Own registry status only; no funding or activation.",
+      "epic": "REASONS-coach-release"
+    },
+    {
+      "id": "REASONS-coach-migration",
+      "title": "Add and verify disabled coach budget storage before runtime landing (v1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REASONS-coach-release.md",
+      "tier": 1,
+      "lane": "reasons-coach-migration",
+      "branch": "agent/queue/reasons-coach-migration",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "REASONS-coach-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/*_reasons_coach_budget.sql",
+        "e2e/reasons-coach-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/REASONS-coach-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet sections 4.2 and 6-7: one four-digit additive migration for all five tables including reasonsCoachControl; no number reserved, recheck main/open claims and allocate in KIT section 5 only. Apply twice without resetting control, reject incompatible shapes and verify exact keys/constraints on real MySQL. Production migration acceptance precedes schema-dependent runtime landing. Zero/off only; no provider or spending.",
+      "epic": "REASONS-coach-release"
+    },
+    {
+      "id": "REASONS-coach-durable-store",
+      "title": "Reserve coach counts and maximum lifetime liability atomically before calls (dark, v1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REASONS-coach-release.md",
+      "tier": 1,
+      "lane": "reasons-coach-durable-store",
+      "branch": "agent/queue/reasons-coach-durable-store",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "REASONS-coach-contracts",
+        "REASONS-coach-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/schemaReconcile.test.ts",
+        "server/schemaDeployGuard.test.ts",
+        "server/reasonsCoachBudgetStore.ts",
+        "server/reasonsCoachBudgetStore.test.ts",
+        "server/reasonsCoachSchema.test.ts",
+        "server/reasonsCoachSchemaValidation.ts",
+        "server/reasonsCoachSchemaValidation.test.ts",
+        "e2e/reasons-coach-budget.e2e.ts",
+        "docs/plans/REASONS-coach-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet section 4.2: map/validate all five tables including reasonsCoachControl; control/identity/pool/global-day/canonical-user-day/receipt lock order, durable 5/200 counts and non-resetting liability across midnight/policy changes, rotation-safe replay and store-minted one-shot capability. Fail closed on storage/commit/untrusted time/identity changes; high-water marks are not clock-trust proof. Real-MySQL restart/concurrency and exact schema proof; no refunds, redispatch, ledger changes or historical BASELINE hiding. Migration acceptance precedes runtime landing.",
+      "epic": "REASONS-coach-release"
+    },
+    {
+      "id": "REASONS-coach-provider-route",
+      "title": "Route coaching only through durable admission and one bounded permitted provider (dark, v1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REASONS-coach-release.md",
+      "tier": 1,
+      "lane": "reasons-coach-provider-route",
+      "branch": "agent/queue/reasons-coach-provider-route",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "REASONS-coach-contracts",
+        "REASONS-coach-durable-store"
+      ],
+      "owns": [
+        "server/reasonsCoachRoutes.ts",
+        "server/reasonsCoachRoutes.test.ts",
+        "server/reasonsCoachProvider.ts",
+        "server/reasonsCoachProvider.test.ts",
+        "server/_core/index.ts",
+        ".env.example",
+        "src/worker.ts",
+        "server/configContract.test.ts",
+        "docs/plans/REASONS-coach-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet sections 4.1/4.3 and 7: consume a genuine bound one-shot store capability before I/O; reject forged/replayed/mismatched capabilities. Coach-scoped single endpoint/model, bounded request/response/deadline, no redirects/retries/Forge/fallback or generic-router edits. Off 404 before storage; no proven funding means zero calls. Minimal index wiring and coach-only blank config/secret passthrough validation; no live config/settings changes. Synthetic fixtures first; explicit release proof remains separate.",
+      "epic": "REASONS-coach-release"
+    },
+    {
+      "id": "REASONS-coach-ui-qa",
+      "title": "Prove optional coaching leaves both real composer Send paths unchanged (dark, v1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REASONS-coach-release.md",
+      "tier": 1,
+      "lane": "reasons-coach-ui-qa",
+      "branch": "agent/queue/reasons-coach-ui-qa",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "REASONS-coach-contracts",
+        "REASONS-coach-provider-route"
+      ],
+      "owns": [
+        "client/src/pages/explore/ReasonsCoach.tsx",
+        "client/src/pages/explore/reasonsCoach.test.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/explore/askDrawer.reasonsCoach.test.tsx",
+        "client/src/pages/ask.reasonsCoach.test.tsx",
+        "e2e/reasons-coach.e2e.ts",
+        "design/goal-ui/captures/reasons-coach/",
+        "docs/plans/REASONS-coach-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet sections 4.4 and 7-8: explicit-click stable attempt keys, no automatic retries, late-output discard and help/dismissal. Actual drawer and /ask mounts with slow/empty/429/503/offline responses and unchanged Send payload/eligibility; no useAskComposer or askSend rewrite. Synthetic sandbox e2e plus 1280/390 captures; false shared flag and no production activation.",
+      "epic": "REASONS-coach-release"
+    },
+    {
       "id": "REASONS-coach-release",
       "title": "The request-quality coach on, behind a durable free-only budget stop (v1, D-426)",
       "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
-      "tier": 2,
+      "packet": "docs/plans/REASONS-coach-release.md",
+      "tier": 1,
       "lane": "reasons-coach-release",
       "branch": "agent/queue/reasons-coach-release",
-      "status": "architect",
-      "syncedTo": "D-428",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "REASONS-coach-contracts",
+        "REASONS-coach-migration",
+        "REASONS-coach-durable-store",
+        "REASONS-coach-provider-route",
+        "REASONS-coach-ui-qa"
       ],
-      "note": "Architect first: durable daily budget with a hard stop, free or credit-backed provider first (D-204). D-428: build and test in full; any paid model spend is handed to the owner as the push (item, public price with source and date, one action).",
+      "owns": [
+        "shared/reasonsCoach.ts",
+        "shared/reasonsCoach.test.ts",
+        "docs/plans/REASONS-coach-release.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/D-094-ai-in-ui.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "AGENTS.md",
+        "design/goal-ui/captures/reasons-coach-release/"
+      ],
+      "note": "Packet section 8 retained v1 release only: shared flag and assertions, scoped docs/evidence, no runtime redesign. All five children and migration acceptance first; dated official sole-provider/funding/data terms and account-wide zero-cash hard stop, scoped switch word if absent, sandbox real clicks and canonical API/web exact readiness, seven lights/main CI green, D-430 audience journeys/1280/390/under-two-minute goals/no dead ends or relevant bugs, 24h Sentry. D-428 builds before any paid prerequisite but never authorizes agent spend. Rollback false preserves liabilities/receipts and normal help/Send. Registration is not activation.",
       "epic": "ROADMAP"
     },
     {
@@ -11647,6 +12277,18 @@
       "owns": [
         "drizzle/deploy/*_referrer_continuity.sql",
         "e2e/referrer-continuity-schema.e2e.ts",
+        "e2e/referrer-continuity-import.e2e.ts",
+        "e2e/referrerContinuitySchema.testkit.ts",
+        "scripts/referrerContinuityOwnerImport.ts",
+        "scripts/referrerContinuityOwnerImport.test.ts",
+        "scripts/referrerContinuityOwnerImportDb.ts",
+        "scripts/import-referrer-continuity-owners.ts",
+        "scripts/apply-deploy-migrations.sh",
+        ".github/workflows/deploy-api.yml",
+        "shared/loginIdentity.ts",
+        "shared/loginIdentity.test.ts",
+        "shared/referrerContinuity.ts",
+        "server/db.ts (normalizer import/re-export only)",
         "docs/KIT_V4_BUILD_PLAN.md",
         "docs/plans/D-057-referrer-continuity-migration.md",
         "docs/plans/assignments.json"
@@ -11921,22 +12563,187 @@
       "note": "Owner question only: exact old-company allocated/claimed/accepted work, active grants, live posts and pending/leased dispatch disposition. Return to todo only after the owner answer is in the register, affected packets/normal fixes and composed QA prove it. No default refund, retained document access or activation. Personal release is independent."
     },
     {
+      "id": "OUTCOME-contracts",
+      "title": "Lock private participant outcome schemas, aggregation rules and default-off switch (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-contracts",
+      "branch": "agent/queue/outcome-contracts",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [],
+      "owns": [
+        "shared/referralOutcomes.ts",
+        "shared/referralOutcomes.test.ts",
+        "server/referralOutcomeContracts.test.ts",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Strict independent report/replay/privacy contracts and exact additive DDL blueprint before migration. No lifecycle, money, identity or activation change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-migration",
+      "title": "Add durable participant outcome receipts with apply-twice and production checksum proof (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-migration",
+      "branch": "agent/queue/outcome-migration",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/*_referral_outcomes.sql",
+        "e2e/referral-outcomes-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Allocate next free number against main/open reservations; guarded additive table, uniqueness/FK/check/drift tests and actual production application before schema-dependent landing. No number reserved by planning.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-storage",
+      "title": "Persist independent outcome reports with epoch authorization, durable replay and private counts (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-storage",
+      "branch": "agent/queue/outcome-storage",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/referralOutcomeStore.ts",
+        "server/referralOutcomeStore.test.ts",
+        "server/referralOutcomeEligibility.ts",
+        "server/referralOutcomeEligibility.test.ts",
+        "server/companyOutcomeCounts.ts",
+        "server/companyOutcomeCounts.test.ts",
+        "e2e/referral-outcomes-store.e2e.ts",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Migration/checksum first. Request-lock authorization and actor revisions; latest reports before consent filtering, canonical deduplication, three-seeker/three-referrer public bucket floors. No lifecycle/ledger/grant/email mutation.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-api",
+      "title": "Mount default-off participant outcome and anonymous company-count endpoints (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-api",
+      "branch": "agent/queue/outcome-api",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-storage"
+      ],
+      "owns": [
+        "server/referralOutcomeRoutes.ts",
+        "server/referralOutcomeRoutes.test.ts",
+        "server/_core/index.ts",
+        "server/referrerSessionGate.ts",
+        "server/referrerSessionGate.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fresh proof only for referrer actor; preserve seeker path. Strict origin/schema, neutral denial, no-store and private projection. Existing progress/identity/money behavior unchanged; switch remains false.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-ui",
+      "title": "Connect independent private reports and consented company facts to existing conversations (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-ui",
+      "branch": "agent/queue/outcome-ui",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-api"
+      ],
+      "owns": [
+        "client/src/components/outcomes/",
+        "client/src/pages/ReferralConversation.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/SeekerConversation.goal.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+        "client/src/pages/referralConversation.outcomes.test.tsx",
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/pages/explore/companyOutcomes.test.tsx",
+        "design/goal-ui/captures/referral-outcomes/",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "GoalSheet with unchecked sharing/aggregate consent, correct/remove/retry, server eligibility and actor cache clearing; preserve native lifecycle and request CTAs. Real 1280/390 captures, flag stays false.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-qa",
+      "title": "Prove outcome privacy, concurrency, recovery and unchanged money/access in sandbox (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-qa",
+      "branch": "agent/queue/outcome-qa",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-ui"
+      ],
+      "owns": [
+        "e2e/referral-outcomes.e2e.ts",
+        "scripts/live-qa-referral-outcomes.mjs",
+        ".github/workflows/live-qa.yml",
+        "docs/qa/referral-outcomes.md",
+        "design/goal-ui/captures/referral-outcomes/",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Real MySQL and composed D-393 demo journeys; independent reports, threshold/consent revocation, replay, block and epoch denials; native lifecycle/ledger/grants/notifications unchanged. No production activation.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "OUTCOME-tracking",
       "title": "Private referral outcomes and per-company counts at 3 or more (v1.1, D-426)",
       "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
+      "packet": "docs/plans/OUTCOME-tracking.md",
       "tier": 1,
       "lane": "outcome-tracking",
       "branch": "agent/queue/outcome-tracking",
-      "status": "architect",
-      "syncedTo": "D-426",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-qa"
       ],
-      "note": "Architect first: contracts, migration and schema rows before logic; never a promise of an outcome (D-323).",
+      "owns": [
+        "shared/referralOutcomes.ts (switch only)",
+        "shared/referralOutcomes.test.ts",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "AGENTS.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/qa/referral-outcomes.md",
+        "design/goal-ui/captures/referral-outcomes/"
+      ],
+      "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access.",
       "epic": "ROADMAP"
     },
     {
