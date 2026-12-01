@@ -63,6 +63,13 @@ owns only its marketing-copy source, mounted/prerender consumers and proof;
 legal text, prices, actual charging and switches stay unchanged. Registration
 does not claim a repair or completed release; status lives in its packet.
 
+December 1 Base execution: [REACH-dashboard](plans/REACH-dashboard.md) now has
+four file-owned contract/migration/backend/UI children immediately before its
+retained release row. Counts use explicit recorded company resolutions, never
+cached suggestion traffic or identity-bearing activity rows. Collection starts
+off; no runtime, migration or completed analytics is claimed by registration.
+D-430's first-experience bar still holds founder pitching; status lives in the packet.
+
 | # | Task (audit feature names) | Depends on | Size | Status |
 |---|---|---|---|---|
 | PREMIUM-total-label | Owner-registered narrow Pay selected-total label repair; packet `docs/plans/PREMIUM-total-label.md`, Tier 1, lane premium-display. | — | S | done — Gemini 3.8 Flash · 8f37 — PR #467 (independent review passed). |
@@ -261,6 +268,7 @@ Live: 0075 (user blocks, other session), 0076 company directory, 0077 job functi
 **0128 `group_plan`** was added by `GROUP-migration` [PR #1685](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1685): nine empty, additive tables following the published Group schema contract (#1749), guarded creates and deferred foreign key, no backfill or balance change. Exact-head [CI 46418095781](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46418095781) passed all five real-MySQL Group schema scenarios; production [Deploy API 46419612119](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46419612119) applied the file and passed the migration gate, which records its SHA-256. A separate direct production checksum-ledger readback is not claimed. `GROUP-schema` retains its matching-model/readiness acceptance; no Group sales activation follows. Rollback retains these tables and paid receipts.
 
 **Reserved December 1, 2026:** `0129_referrer_continuity.sql` for `D-057-referrer-continuity.migration` on carrier `agent/queue/d057-continuity-migration`. The current schema-only partial has no existing-row/data mutation; the application-normalized, conflict-checked, writer-fenced import/backfill and its verification remain required. No production apply or production SQL/checksum readback is claimed.
+**0130 `referral_role_title`** is reserved by `XP-request-role-title-migration` on `agent/queue/xp-request-role-title-migration` (December 1, 2026), after checking main `ecaf1f38e`, open PR migration paths and published continuity reservation `0129_referrer_continuity.sql`. Adds nullable presentation-only `jobs.referralRoleTitle` and default-false `jobs.isPrivateReferral`; marks only exact local private-target witnesses, preserving every old field and `updatedAt`. Incompatible existing definitions fail rather than being rewritten. Both columns and true privacy bits survive rollback. [Migration packet](plans/XP-request-role-title-migration.md); production application/checksum and parent runtime remain unverified.
 
 ## 6. Owner actions outstanding
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
