@@ -9,6 +9,8 @@
 
 ## Owner queue order: FIFO (October 31)
 
+**D-426 (owner delegation, Dec 1): versions decide the order.** Base (go-live) rows first, then v1, then every other open row in FIFO order, then the v1.1 and v2 rows; the go-live gate and every version's rows and exit numbers are in `docs/plans/ROADMAP-versions.md`. Nothing in it turns a switch on by itself.
+
 **D-370 (owner, Nov 20): launch work first.** `OPS-deploy-secrets-file`, `PROCESS-no-review-no-model`, `LAUNCH-live-qa` and the `BANDED-*` chain sit at the top of the queue; the old-design retirement rows (`D-048-K-*`) without a green pull request are parked until `BANDED-release` lands. Everything else stays oldest first.
 
 The owner's latest instructions are "No go by priority queue only" and "FIFO always": oldest queued work first, not a coordinator's opportunistic next task. Apply this to both Claude seats and all other SkipWait sessions. Do not jump a new feature or a convenient reasoning/test task ahead of older queued work to consume capacity. Maximize useful session capacity within that order, role eligibility, ownership and existing holds, not by inventing a new order. Read the actual current queue and unfinished acceptance before dispatch. If the picker and the current order disagree, report the exact task/stage conflict with `--report` before the affected dispatch (no work waits on Instinct or any coordinator, D-345); do not silently waive a gate, take another holder's work, or label a held task done. Preserve work already in progress while correcting an out-of-order handoff.
