@@ -6884,7 +6884,7 @@
       "tier": 1,
       "lane": "d048-retire-assistants",
       "branch": "agent/queue/d048-k-assistants",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-416",
       "dependsOn": [
         "D-048-R-assistants"
