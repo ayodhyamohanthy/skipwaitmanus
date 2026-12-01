@@ -47,6 +47,10 @@ Sources of truth: `docs/DECISIONS.md` (the register; it wins over every other do
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
 - Owner actions: plan §6. System map: `AGENTS.md`.
 
+## Private outcome planning (v1.1, D-426)
+
+[OUTCOME-tracking](plans/OUTCOME-tracking.md) registers six children then release: independent private reports after proven referral, correction/removal, opt-in partner sharing and seeker-consented company buckets with three-seeker/three-referrer floors. No lifecycle, money, access or email change. Default-off build, migration and live acceptance remain unimplemented/unverified.
+
 ## Group Plan (Oct 31)
 
 Group Plan: bulk referrals, later single seats, institution-only 10%, verified-payment activation/emails.

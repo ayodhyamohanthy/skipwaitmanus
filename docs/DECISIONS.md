@@ -1694,3 +1694,33 @@ This adds no numbered owner ruling, source claim, SQL, provider call, price,
 legal wording, login/identity rule, setting, spending or production switch.
 Implementation, migration and live acceptance remain unverified; D-430's
 first-experience/outreach gate and protected green required CI remain intact.
+
+## December 1: D-426 outcome execution packet (decided under D-200)
+
+Cline GPT-6 · ef30 audited main `04c2da37f95fb1351c4d3f00f80da9482710844e`
+and claimed architect carrier `44d58c359`. The approved v1.1 OUTCOME-tracking
+roadmap had no executable packet, migration or independent reporting model.
+`docs/plans/OUTCOME-tracking.md` now defines six file-owned contracts, migration,
+storage, API, UI and QA children before the retained release parent; all other
+rows/order/holders remain unchanged. Affects tasks: OUTCOME-contracts,
+OUTCOME-migration, OUTCOME-storage, OUTCOME-api, OUTCOME-ui, OUTCOME-qa,
+OUTCOME-tracking.
+
+Changeable technical defaults inside D-426/D-323: require referred-event proof
+in the relevant acceptance epoch; independent correctable participant reports,
+private by default; explicit partner sharing; only seeker consent can contribute
+to company counts. Latest report/tombstone reduction precedes consent filtering;
+one canonical seeker/company contribution and at least three distinct seekers
+AND three accepted referrers per displayed bucket. No legacy closed→hired
+backfill, inferred cumulative outcomes, denominator, ranking, public person
+metric or employer-verification claim. Append-only operation-bound receipts
+handle correction, revocation and response loss without restoring old consent.
+Existing lifecycle, money, document, messaging, authentication and email rules
+are unchanged. No new pending action or notification is created.
+
+This registers a disabled build, not runtime, SQL reservation/application,
+activation, privacy anonymity proof or achieved reporting rates. Migration proof
+precedes schema landing; default-off, D-430 journeys/captures, exact required CI,
+canonical/seven-light acceptance and the 24-hour watch stay release gates. No
+new owner-policy ID, price, legal wording, founder rule, dependency, setting,
+spending or production change is introduced.
