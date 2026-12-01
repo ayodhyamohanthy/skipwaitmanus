@@ -150,6 +150,82 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "SEARCH-worldwide-request-release",
+      "title": "Turn on the referral request at any worldwide company: DISCOVERED_REQUEST_ENABLED true after the sandbox journey (Base, D-431)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 1,
+      "lane": "search-worldwide-request-release",
+      "branch": "agent/queue/search-worldwide-request-release",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "SEARCH-worldwide-open-request"
+      ],
+      "owns": [
+        "shared/companies.ts",
+        "e2e/discovered-request.e2e.ts",
+        "client/src/pages/explore/discoveredRequest.test.tsx",
+        "server/discoveredRequestRoutes.test.ts",
+        "design/goal-ui/captures/search-worldwide-request/",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/SEARCH-worldwide-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner's release word D-431 (Dec 1). Sandbox acceptance, captures, flip, live check, 24 h Sentry watch. Rollback: false.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-find-every-company",
+      "title": "A company whose name is also a word (Notion, Rippling) is still found as a company (Base, D-431)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-find-every-company",
+      "branch": "agent/queue/search-find-every-company",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/searchRoutes.ts",
+        "server/companyDiscovery.ts",
+        "server/companyDiscovery.test.ts",
+        "server/search.test.ts",
+        "shared/search.ts",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/useCompanySearch.ts",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Live Dec 1: 'Notion' and 'Rippling' returned nothing (read as job titles).",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-jobs-more-sources",
+      "title": "More companies show their careers jobs: Workable, Personio, BambooHR, Rippling, Teamtailor, Recruitee and schema.org JobPosting, each proven the company's (Base, D-431)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-jobs-more-sources",
+      "branch": "agent/queue/search-jobs-more-sources",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/",
+        "server/discoveredJobBoards.ts",
+        "server/discoveredCompanyJobs.ts",
+        "server/discoveredCompanyJobs.test.ts",
+        "server/discoveredJobsPage.ts",
+        "shared/discoveredJobs.ts",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Permitted keyless sources only, robots/terms re-checked at build; D-424 (3) ownership proof; SmartRecruiters stays unread.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "BYOR-release",
       "title": "Turn on the seeker's one-time invite link: BYOR_LINK_ENABLED and VITE_BYOR_LINK true (Base, D-090, D-426)",
       "row": "ROADMAP",
