@@ -1296,14 +1296,14 @@
       "lane": "reasons-coach-release",
       "branch": "agent/queue/reasons-coach-release",
       "status": "architect",
-      "syncedTo": "D-428",
+      "syncedTo": "D-431",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: durable daily budget with a hard stop, free or credit-backed provider first (D-204). D-428: build and test in full; any paid model spend is handed to the owner as the push (item, public price with source and date, one action).",
+      "note": "Architect first: full executable packet and file-owned v1 children under D-430, durable daily budget/hard stop and sole permitted provider (D-204/D-264); coach stays off. D-428 build/test before paid prerequisites; owner gets item, public price/source/date and one action before spend. D-429/D-430: pitching waits for complete first-experience bar; sandbox plus live audience journeys, 1280/390, both under-two-minute goals, no dead ends. D-431 does not change coach scope.",
       "epic": "ROADMAP"
     },
     {
