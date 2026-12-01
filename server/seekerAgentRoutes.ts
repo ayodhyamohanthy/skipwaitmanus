@@ -29,6 +29,7 @@ import {
   createAgentGrantInputSchema,
   agentDraftInputSchema,
   setAgentAutoSendInputSchema,
+  seekerAgentAccessSchema,
 } from "../shared/seekerAgents";
 import { getApprovalExpiresAtMs } from "../shared/assistant";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
@@ -413,6 +414,14 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   // ---- Seeker surface (signed-in session) ----
+
+  app.get("/api/seeker/agents/access", async (req, res) => {
+    const identity = await deps.resolveIdentity(req);
+    if (!identity) return noStore(res).status(401).json({ error: "Sign in to continue" });
+    return noStore(res).json(seekerAgentAccessSchema.parse({
+      available: deps.enabled() && deps.allowedUserIds().has(identity.account.id),
+    }));
+  });
 
   const seekerGuard = async (req: Request, res: Response): Promise<number | undefined> => {
     const identity = await deps.resolveIdentity(req);

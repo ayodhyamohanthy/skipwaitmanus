@@ -479,6 +479,7 @@ describe("released goal assistants", () => {
 
   it("grants only the selected lookup/draft limits and reveals the returned agent key once", async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/agents/access")) return reply({ available: true });
       if (url === "/api/seeker/agents" && init?.method === "POST") return reply({ key: "fixture-agent-key" });
       return reply({ agents: [], paused: false });
     });
@@ -496,7 +497,7 @@ describe("released goal assistants", () => {
 
   it("keeps 404 agent access closed and retries read-only after a temporary failure", async () => {
     let reads = 0;
-    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => ++reads === 1 ? reply({ error: "not ready" }, 404) : reply({ agents: [], paused: false }));
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => ++reads === 1 ? reply({ error: "not ready" }, 404) : reply(url.endsWith("/agents/access") ? { available: true } : { agents: [], paused: false }));
     vi.stubGlobal("fetch", fetchMock);
     render(<GoalSeekerAgents />);
     expect(await screen.findByText("Agent access is not turned on yet.")).toBeTruthy();
@@ -510,6 +511,7 @@ describe("released goal assistants", () => {
     const agent = { id: 7, name: "Fictional draft helper", keyPrefix: "sw_fixture", scopes: ["lookup", "draft"], limits: { creditsPerAsk: 10, creditsPerDay: 20, creditsPerWeek: 50, asksPerDay: 3 }, status: "active", expiresAt: new Date(Date.now() + 86400000).toISOString(), lastUsedAt: null, createdAt: new Date().toISOString() };
     let paused = false;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/agents/access")) return reply({ available: true });
       if (init?.method === "POST" && url.endsWith("/pause-all")) { paused = true; return reply({ paused: true }); }
       if (url.includes("/drafts")) return reply({ drafts: [{ id: 3, companySlug: "fictional", targetRoleUrl: "https://jobs.example/role", note: "Fixture note", jobLevel: 1, creditCost: 1, status: "draft", createdAt: new Date().toISOString() }] });
       if (url.includes("/events")) return reply({ events: [{ id: 8, agentName: agent.name, action: "agent.draft", outcome: "success", detail: null, createdAt: new Date().toISOString() }] });
