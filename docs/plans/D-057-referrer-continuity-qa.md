@@ -42,6 +42,13 @@ Real WorkOS Google-method and password/inbox capability acceptance is a separate
 
 Commit/push `test(identity): prove referrer continuity on real MySQL`; update this Status. Protected auto-merge only; both feature switches remain off. QA completion is not production activation or an owner answer.
 
+## Build-ahead dependency handoff (December 1, 2026)
+
+- Inspected main `78774b8a17568ef5a63bc1fe8616acb1b040a3a6` from claim `d0642270e`. No continuity contract, linking/employment service, composed route or continuity UI exists on that head. Published contracts tip `def72bcbc` contains claim/takeover markers only, not `shared/referrerContinuity.ts` or the exact persistence blueprint required before migration/storage.
+- Published dependency carriers are documentation-only: [storage #1821](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1821) at `57646001e`, [linking #1824](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1824) at `82c6c12ac`, [employment #1825](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1825) at `e7ceca048`, [UI #1826](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1826) at `6d528b61a`, and [Find #1833](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1833) at `5c302dc86`. Their file lists contain no implementation to compose. No dependency branch is imported or edited by this QA handoff.
+- Resume against the published exact contracts/blueprint, verified migration and matching models, real route/provider-injection boundary, and actual Settings/record/Find UI. Then implement both owned e2e files and exercise the entire matrix above; simulated provider attestations must remain explicitly labelled. Do not guess interfaces, add fake successful journeys, narrow collection/assertions, or treat a docs-only dependency PR as a built feature.
+- This is unfinished dependency work under D-315/D-407, not a task-wide block or QA completion. No real-MySQL journey, race, provider/inbox ceremony, browser capture or production acceptance has run. Both creation switches retain their release holds; the unresolved old-work policy retains its refusal requirement. Keep this carrier draft and report `review`, not `blocked` or `green`.
+
 ## Status
 
-D-057-referrer-continuity.qa: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — composed journeys, concurrency, provider capability and captures remain unverified; no tests run by registration.
+D-057-referrer-continuity.qa: in progress — GPT-6.1 Sol · c247 — 2026-12-01 — branch `agent/queue/d057-continuity-qa`; published dependency evidence recorded above; composed journeys, real-MySQL races, provider capability and captures remain unverified.
