@@ -154,4 +154,4 @@ No product/price/login/legal/spending decision is requested. If published privac
 ## Status
 
 REACH-dashboard: packet/registry verified — GPT-6.1 Sol · be58 — 2026-12-01 — claim `4a2e20de7`, prior re-sync [#1852](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1852) preserved; 539-row validator/order/534-unrelated-row preservation and real next-build proof pass, 66 focused tests pass; protected PR pending; runtime, migration, collection and live acceptance unimplemented/unverified.
-REACH-contracts: in progress — GPT-6.1 Sol · 46dd — 2026-12-01 — branch `agent/queue/reach-contracts`; red-first 81/81 focused contracts pass; implementation and integration proof remain unverified.
+REACH-contracts: PR #1863 — GPT-6.1 Sol · 46dd — 2026-12-01 — c4757a3d plus current-main merge d0a54407; 81 focused tests, `pnpm check`, scope-check and diff-check pass; required CI and protected merge/live acceptance unverified.
