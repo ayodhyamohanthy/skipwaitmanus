@@ -1040,8 +1040,8 @@
       "tier": 1,
       "lane": "share-contracts",
       "branch": "agent/queue/share-contracts",
-      "status": "todo",
-      "syncedTo": "D-430",
+      "status": "done",
+      "syncedTo": "D-431",
       "dependsOn": [],
       "owns": [
         "shared/requestSharing.ts",
@@ -1303,7 +1303,7 @@
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-429/D-431: no coach scope or provider/data change; founder outreach stays behind D-430's first-experience bar. D-430 authorizes packet/build/test and automated audience QA but is not release evidence. Keep the switch off until the D-138/D-204 hard stop, D-139 terms and sole-provider proof pass. D-428: build/test before spend; any paid provider action requires the owner's push-time item, public price/source/date and one action.",
+      "note": "Architect first: full executable packet and file-owned v1 children under D-430, durable daily budget/hard stop and sole permitted provider (D-204/D-264); coach stays off. D-428 build/test before paid prerequisites; owner gets item, public price/source/date and one action before spend. D-429/D-430: pitching waits for complete first-experience bar; sandbox plus live audience journeys, 1280/390, both under-two-minute goals, no dead ends. D-431 does not change coach scope.",
       "epic": "ROADMAP"
     },
     {
