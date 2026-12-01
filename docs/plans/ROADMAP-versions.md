@@ -116,3 +116,4 @@ Packet first: the seeker's own connections export, matched in memory against dir
 
 ## Status
 - ROADMAP-versions: written by Claude Code · c9d4, 2026-12-01 (D-426); queue reordered in the same pull request.
+- BYOR-release: in progress — GPT-6.1 Sol · f3f2 — 2026-12-01 — branch `agent/queue/byor-release`; sandbox invite journeys, 1280/390 captures and release acceptance unverified.
