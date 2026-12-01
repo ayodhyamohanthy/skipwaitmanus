@@ -345,8 +345,9 @@ describe("Explore company door (goal, W2)", () => {
     // Company mark is initials, never a logo; functions join the hero, not the old kit meta.
     expect(screen.getByText("W", { exact: true })).toBeTruthy();
     expect(screen.getByText(/Find a role on the company’s own careers site/)).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Open roles from verified employees" })).toBeTruthy();
-    expect(await screen.findByText(/No open roles from employees yet/)).toBeTruthy();
+    await screen.findByRole("link", { name: "Work at Wipro? Share a role" });
+    expect(screen.queryByRole("heading", { name: "Open roles from verified employees" })).toBeNull();
+    expect(screen.queryByText(/No open roles from employees yet/)).toBeNull();
     expect(screen.getByText("What is shared, and when?")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Read safety guide/ }).getAttribute("href")).toBe("/safety");
     expect(screen.getByRole("link", { name: /All companies/ }).getAttribute("href")).toBe("/explore");
