@@ -154,3 +154,12 @@ goal page and prerendered HTML, with 1280/390 proof. Existing legal strings,
 prices, billing, recovery and release switches remain unchanged. The row
 does not reopen completed D-180/pricing work or create a source claim.
 
+## December 1 Base reach measurement
+
+[`REACH-dashboard.md`](REACH-dashboard.md) is the executable D-429/D-430 packet:
+contracts, migration-first storage, one backend integration owner, existing-flow
+search/admin UI, then the retained parent release. The four children sit directly
+before their parent at its Base position; unrelated queue order and claims remain.
+No runtime, SQL, counter collection, production switch or acceptance is delivered
+by planning. Founder pitching still waits for D-430's first-experience bar.
+
