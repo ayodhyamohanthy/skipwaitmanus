@@ -20,7 +20,7 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | SEARCH-careers-site-detect, SEARCH-jobs-index, SEARCH-jobs-results-page | new (D-431, D-432) | [LinkedIn-style job search](SEARCH-every-company.md): careers page found and always linked, title search across every proven board worldwide, a results page with filters and a detail panel |
 | BYOR-release | new, below | Turns on the seeker's one-time invite link (D-090): every seeker can bring the one person they know |
 | REACH-contracts → REACH-migration → REACH-backend → REACH-ui → REACH-dashboard | packet-backed Base build/release (D-429/D-430) | Recorded company-resolution reach and the private founder outreach list; collection remains unimplemented/off until the release row |
-| XP-company-jobs-scannable, XP-cookie-notice, XP-landing-mobile | new (D-430) | The first-experience fixes from the Dec 1 walk and signed-in journeys (`docs/plans/XP-first-experience.md`) |
+| XP-company-jobs-scannable, XP-cookie-notice, XP-landing-mobile → XP-landing-mobile-release | build/release acceptance (D-430) | The first-experience fixes from the Dec 1 walk and signed-in journeys; the mobile preparation stays off and its separate release retains comparison, physical-phone and canonical acceptance (`docs/plans/XP-first-experience.md`) |
 | XP-request-role-title-migration, XP-request-role-title | packets ready; implementation unverified | [Migration-first title display](XP-request-role-title.md), preserving private-job exclusion and unchanged money inputs |
 | COPY-landing-referral-cost | queued | The landing states today's pricing, not the retired "every ask costs the same" |
 | LAUNCH-qa-fixes | queued | The remaining launch QA fixes |
