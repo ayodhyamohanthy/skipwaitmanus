@@ -16,6 +16,7 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | SEARCH-worldwide-open-request | building | A waiting request to any company in the world (D-363, D-423) |
 | SEARCH-company-first-jobs | new, below | A company search shows that company's jobs first; other companies' mentions are labelled |
 | SEARCH-worldwide-jobs-release | implementation verified locally; release acceptance pending | Turns on a worldwide company's careers-board jobs (D-424) |
+| SEARCH-worldwide-request-release, SEARCH-find-every-company, SEARCH-jobs-more-sources | new (D-431) | [Every company found, its careers jobs from every permitted source, and the referral request everywhere](SEARCH-every-company.md) |
 | BYOR-release | new, below | Turns on the seeker's one-time invite link (D-090): every seeker can bring the one person they know |
 | REACH-contracts → REACH-migration → REACH-backend → REACH-ui → REACH-dashboard | packet-backed Base build/release (D-429/D-430) | Recorded company-resolution reach and the private founder outreach list; collection remains unimplemented/off until the release row |
 | XP-company-jobs-scannable, XP-cookie-notice, XP-landing-mobile | new (D-430) | The first-experience fixes from the Dec 1 walk and signed-in journeys (`docs/plans/XP-first-experience.md`) |
