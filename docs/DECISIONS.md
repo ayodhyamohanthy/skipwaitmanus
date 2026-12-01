@@ -1694,3 +1694,32 @@ This adds no numbered owner ruling, source claim, SQL, provider call, price,
 legal wording, login/identity rule, setting, spending or production switch.
 Implementation, migration and live acceptance remain unverified; D-430's
 first-experience/outreach gate and protected green required CI remain intact.
+
+### December 1 v1 reasons-coach execution packet (decided under D-200/D-223)
+
+Official architect `GPT-6.1 Sol · 7ba1`, claim `bee3d1731`, integrated main
+`e3818548e` at `264cdf89d`; fetched `04c2da37f` and checked target/source deltas,
+D-094/D-204/D-264 and D-426–D-431. Prior PR #1881 (`6429e1a14`) was re-sync
+only; PR #1407's dark baseline is not reopened. The [executable packet](plans/REASONS-coach-release.md)
+registers five file-owned contract/migration/durable-store/provider-route/UI-QA
+children immediately before the retained v1 release row. Other rows, order and
+holders remain unchanged; the parent becomes `todo` with all five dependencies.
+
+Changeable technical rulings: five tables including singleton `reasonsCoachControl`,
+durable tagged-principal/global UTC counts, lifetime liability, control-first fencing
+and rotation-safe receipts; a high-water mark alone does not establish clock trust.
+Other requirements: conservative integer reservation before network, no refund or
+redispatch after uncertainty, and a store-issued one-use capability guarding the
+coach-only sole-provider operation, not generic-router changes.
+No funding means zero calls; process counts and diagnostic cost logs cannot
+establish a zero-cash account stop. Production migration acceptance precedes
+schema-dependent runtime landing; no migration number is allocated here.
+Loop L6 preserves seeker-authored progress; no measured outcome gain is claimed.
+
+D-428 permits building before paid prerequisites, not spending. D-421 excluded
+coach activation; D-430's blanket build approval is not existing funding,
+confirmed data terms or scoped switch-on proof. Release still requires those
+proofs, D-430 audience journeys, exact canonical readiness/seven lights, green
+required CI and the 24-hour watch. This is no new numbered owner decision,
+source claim, SQL, provider call, account/secret/setting, price, legal or login
+change. Runtime, migration, funding, activation and live acceptance are unverified.
