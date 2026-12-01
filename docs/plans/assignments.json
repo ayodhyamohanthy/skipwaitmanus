@@ -1288,22 +1288,170 @@
       "note": "D-374 (4), owner Nov 21: \"Drop the bonus lead\". Re-sync to D-374: keep the sourced figures, admin entry and report path the company-page fact line needs; drop the public /bonuses and /bonuses/:slug pages and their sitemap entries. Oct 23 owns reconciliation (coordinator): this row and D-048-p3-admin both switch client/src/pages/AdminOverview.tsx; the goal redesign lands first (whole-app mandate) and this row reconciles its bonus sections on top of the goal switch at activation (D-167 one-owner-per-file). D-163 packet (CEO): the owner's order is ideas 2 (BYOR), 1 (request-inbox link), 3 (this), after the demand list (D-089 (3), D-099); D-162 waived the demand-list gate for BYOR only, so this waits for all three. Figures are admin-entered from the employer's own domain only, stored in employer currency, stale after 365 days; one black commit to the referrer (supply, D-087); every route 404 while BONUS_PAGES_ENABLED is off. Tier 1 because it adds a migration (next free number at landing). It also waits for D-048-F-flags and D-048-F-routes, which own App.tsx and .env.example first (CEO, Oct 23). D-219/D-221 (Oct 26): cost lines follow the frozen banded model (one referral of the request's level band, spend source shown before sending; the L1-L10 to band mapping is open), never the superseded D-132 per-level credit cost. D-374 re-sync (2026-11-22): data, admin entry and report path only; no /bonuses pages or sitemap entries."
     },
     {
-      "id": "REASONS-coach-release",
-      "title": "The request-quality coach on, behind a durable free-only budget stop (v1, D-426)",
+      "id": "REASONS-coach-contracts",
+      "title": "Lock coach replay, funding and conservative liability contracts (dark, v1)",
       "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
-      "tier": 2,
-      "lane": "reasons-coach-release",
-      "branch": "agent/queue/reasons-coach-release",
-      "status": "architect",
+      "packet": "docs/plans/REASONS-coach-release.md",
+      "tier": 1,
+      "lane": "reasons-coach-contracts",
+      "branch": "agent/queue/reasons-coach-contracts",
+      "status": "todo",
       "syncedTo": "D-431",
       "dependsOn": [],
       "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
+        "shared/reasonsCoach.ts",
+        "shared/reasonsCoach.test.ts",
+        "shared/reasonsCoachBudget.ts",
+        "shared/reasonsCoachBudget.test.ts",
+        "docs/plans/REASONS-coach-release.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: full executable packet and file-owned v1 children under D-430, durable daily budget/hard stop and sole permitted provider (D-204/D-264); coach stays off. D-428 build/test before paid prerequisites; owner gets item, public price/source/date and one action before spend. D-429/D-430: pitching waits for complete first-experience bar; sandbox plus live audience journeys, 1280/390, both under-two-minute goals, no dead ends. D-431 does not change coach scope.",
+      "note": "Packet sections 4-7: strict backward-compatible request-key/replay outcomes, tagged canonical identity, rotation-safe HMAC, private funding/admission states, exact five-table manifest including reasonsCoachControl and overflow-safe integer maximum liability. Missing key is help-only/zero calls. Lock schema before migration; REASONS_COACH_ENABLED remains false. Own registry status only; no funding or activation.",
+      "epic": "REASONS-coach-release"
+    },
+    {
+      "id": "REASONS-coach-migration",
+      "title": "Add and verify disabled coach budget storage before runtime landing (v1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REASONS-coach-release.md",
+      "tier": 1,
+      "lane": "reasons-coach-migration",
+      "branch": "agent/queue/reasons-coach-migration",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "REASONS-coach-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/*_reasons_coach_budget.sql",
+        "e2e/reasons-coach-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/REASONS-coach-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet sections 4.2 and 6-7: one four-digit additive migration for all five tables including reasonsCoachControl; no number reserved, recheck main/open claims and allocate in KIT section 5 only. Apply twice without resetting control, reject incompatible shapes and verify exact keys/constraints on real MySQL. Production migration acceptance precedes schema-dependent runtime landing. Zero/off only; no provider or spending.",
+      "epic": "REASONS-coach-release"
+    },
+    {
+      "id": "REASONS-coach-durable-store",
+      "title": "Reserve coach counts and maximum lifetime liability atomically before calls (dark, v1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REASONS-coach-release.md",
+      "tier": 1,
+      "lane": "reasons-coach-durable-store",
+      "branch": "agent/queue/reasons-coach-durable-store",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "REASONS-coach-contracts",
+        "REASONS-coach-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/schemaReconcile.test.ts",
+        "server/schemaDeployGuard.test.ts",
+        "server/reasonsCoachBudgetStore.ts",
+        "server/reasonsCoachBudgetStore.test.ts",
+        "server/reasonsCoachSchema.test.ts",
+        "server/reasonsCoachSchemaValidation.ts",
+        "server/reasonsCoachSchemaValidation.test.ts",
+        "e2e/reasons-coach-budget.e2e.ts",
+        "docs/plans/REASONS-coach-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet section 4.2: map/validate all five tables including reasonsCoachControl; control/identity/pool/global-day/canonical-user-day/receipt lock order, durable 5/200 counts and non-resetting liability across midnight/policy changes, rotation-safe replay and store-minted one-shot capability. Fail closed on storage/commit/untrusted time/identity changes; high-water marks are not clock-trust proof. Real-MySQL restart/concurrency and exact schema proof; no refunds, redispatch, ledger changes or historical BASELINE hiding. Migration acceptance precedes runtime landing.",
+      "epic": "REASONS-coach-release"
+    },
+    {
+      "id": "REASONS-coach-provider-route",
+      "title": "Route coaching only through durable admission and one bounded permitted provider (dark, v1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REASONS-coach-release.md",
+      "tier": 1,
+      "lane": "reasons-coach-provider-route",
+      "branch": "agent/queue/reasons-coach-provider-route",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "REASONS-coach-contracts",
+        "REASONS-coach-durable-store"
+      ],
+      "owns": [
+        "server/reasonsCoachRoutes.ts",
+        "server/reasonsCoachRoutes.test.ts",
+        "server/reasonsCoachProvider.ts",
+        "server/reasonsCoachProvider.test.ts",
+        "server/_core/index.ts",
+        ".env.example",
+        "src/worker.ts",
+        "server/configContract.test.ts",
+        "docs/plans/REASONS-coach-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet sections 4.1/4.3 and 7: consume a genuine bound one-shot store capability before I/O; reject forged/replayed/mismatched capabilities. Coach-scoped single endpoint/model, bounded request/response/deadline, no redirects/retries/Forge/fallback or generic-router edits. Off 404 before storage; no proven funding means zero calls. Minimal index wiring and coach-only blank config/secret passthrough validation; no live config/settings changes. Synthetic fixtures first; explicit release proof remains separate.",
+      "epic": "REASONS-coach-release"
+    },
+    {
+      "id": "REASONS-coach-ui-qa",
+      "title": "Prove optional coaching leaves both real composer Send paths unchanged (dark, v1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REASONS-coach-release.md",
+      "tier": 1,
+      "lane": "reasons-coach-ui-qa",
+      "branch": "agent/queue/reasons-coach-ui-qa",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "REASONS-coach-contracts",
+        "REASONS-coach-provider-route"
+      ],
+      "owns": [
+        "client/src/pages/explore/ReasonsCoach.tsx",
+        "client/src/pages/explore/reasonsCoach.test.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/explore/askDrawer.reasonsCoach.test.tsx",
+        "client/src/pages/ask.reasonsCoach.test.tsx",
+        "e2e/reasons-coach.e2e.ts",
+        "design/goal-ui/captures/reasons-coach/",
+        "docs/plans/REASONS-coach-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet sections 4.4 and 7-8: explicit-click stable attempt keys, no automatic retries, late-output discard and help/dismissal. Actual drawer and /ask mounts with slow/empty/429/503/offline responses and unchanged Send payload/eligibility; no useAskComposer or askSend rewrite. Synthetic sandbox e2e plus 1280/390 captures; false shared flag and no production activation.",
+      "epic": "REASONS-coach-release"
+    },
+    {
+      "id": "REASONS-coach-release",
+      "title": "The request-quality coach on, behind a durable free-only budget stop (v1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REASONS-coach-release.md",
+      "tier": 1,
+      "lane": "reasons-coach-release",
+      "branch": "agent/queue/reasons-coach-release",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "REASONS-coach-contracts",
+        "REASONS-coach-migration",
+        "REASONS-coach-durable-store",
+        "REASONS-coach-provider-route",
+        "REASONS-coach-ui-qa"
+      ],
+      "owns": [
+        "shared/reasonsCoach.ts",
+        "shared/reasonsCoach.test.ts",
+        "docs/plans/REASONS-coach-release.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/D-094-ai-in-ui.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "AGENTS.md",
+        "design/goal-ui/captures/reasons-coach-release/"
+      ],
+      "note": "Packet section 8 retained v1 release only: shared flag and assertions, scoped docs/evidence, no runtime redesign. All five children and migration acceptance first; dated official sole-provider/funding/data terms and account-wide zero-cash hard stop, scoped switch word if absent, sandbox real clicks and canonical API/web exact readiness, seven lights/main CI green, D-430 audience journeys/1280/390/under-two-minute goals/no dead ends or relevant bugs, 24h Sentry. D-428 builds before any paid prerequisite but never authorizes agent spend. Rollback false preserves liabilities/receipts and normal help/Send. Registration is not activation.",
       "epic": "ROADMAP"
     },
     {
