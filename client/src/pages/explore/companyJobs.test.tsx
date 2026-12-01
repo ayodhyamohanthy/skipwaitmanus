@@ -301,6 +301,16 @@ describe("Company presence is independent of careers inventory", () => {
   });
 });
 
+describe("Filter names", () => {
+  it("names each filter by its label alone, not its selected option", async () => {
+    stubCatalog(catalog);
+    renderJobs();
+    await screen.findByRole("heading", { name: job.title });
+    for (const name of ["Location", "Level", "Job function"]) expect(screen.getByRole("combobox", { name })).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Title or team" })).toBeTruthy();
+  });
+});
+
 describe("Honest catalog read states", () => {
   it("keeps the partial-list warning on screen, not folded into the source details (D-174 honest completeness, D-153)", async () => {
     stubCatalog({ ...catalog, completeness: "partial" });

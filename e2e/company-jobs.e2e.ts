@@ -121,6 +121,8 @@ for (const width of [1280, 390]) {
     catalog = { ...CATALOG, jobs: [] };
     await page.reload();
     await expect(section.getByText("No jobs were returned by this careers source.")).toBeVisible();
+    // XP-company-jobs-scannable: on phones the filters sit behind one "Filters" button (D-430 compact filters).
+    if (width === 390) await section.getByRole("button", { name: /^Filters/ }).click();
     await section.getByLabel("Location", { exact: true }).selectOption("Remote");
     await expect(section.getByText("No listed jobs match these filters.")).toBeVisible();
     await section.screenshot({ path: testInfo.outputPath(`company-jobs-filter-empty-${width}.png`) });
