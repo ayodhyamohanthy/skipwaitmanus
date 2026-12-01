@@ -53,6 +53,7 @@ The existing D-180 wording implementation and BANDED release are preserved; this
 - `client/src/pages/GoalLanding.test.tsx`
 - `client/src/pages/GoalLandingV9.test.tsx`
 - `client/src/pages/home.snapshotParity.test.tsx`
+- `scripts/referralCopyPrep.test.ts` (migrate the removed landing helper; retain every non-landing assertion)
 - `scripts/prerender-public-pages.tsx` (landing cost import/selection only)
 - `design/goal-ui/captures/landing-referral-cost/**`
 - this packet and this task's status in `docs/plans/assignments.json`
@@ -80,4 +81,4 @@ No conversion, payment, supply or revenue effect has been measured. Use the exis
 
 ## Status
 
-COPY-landing-referral-cost: registered — GPT-6.1 Sol · ac04 — 2026-12-01 — canonical public wording reproduced at 1280/390; implementation, required CI and exact-release acceptance unverified.
+COPY-landing-referral-cost: implemented — GPT-6.1 Sol · a5a9 — 2026-12-01 — preserves takeover [ac5482041](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/ac5482041); 54 focused tests, typecheck, production build, token/migration/trigger checks pass; [1280/390 built-surface captures](../../design/goal-ui/captures/landing-referral-cost/) show readable cost/trust/rules with mounted/first-paint parity and no sideways scroll; required CI and exact-release acceptance unverified.

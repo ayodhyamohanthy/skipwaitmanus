@@ -19,11 +19,10 @@ import { BetaBadge, BetaNoticeLine } from "@/components/BetaNotice";
 import { GoalBrandBannerArt, GoalBrandMark } from "@/components/goal/GoalBrandMark";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { BETA_NOTICE_LINE } from "@/lib/betaNotice";
-import { askCostLanding } from "@shared/moneyCopy";
+import { LANDING_REFERRAL_COST } from "@shared/moneyCopy";
 import { goalLandingFairRules, GOAL_FOOTER_COLS } from "@shared/landingContent";
 
-// D-132 item 7: level-aware ask cost wording behind the same flag as the cost itself.
-export const COST_COPY = askCostLanding(import.meta.env.VITE_ASK_LEVEL_COST === "true");
+export const COST_COPY = LANDING_REFERRAL_COST;
 
 export const STEPS: Array<{ title: string; body: string }> = [
   { title: "Find your company", body: "See the companies with verified employees inside, and the roles you can ask about." },
