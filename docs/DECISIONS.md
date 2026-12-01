@@ -1594,3 +1594,30 @@ the watch, task completion, activation or gates. Preserve `todo`, assignment,
 scope, holder, current feature flags and the 24-hour acceptance contract.
 The current task holder can attach signed-in evidence and complete qualified monitoring.
 No runtime, API, export, schema, settings, migration or deploy changes.
+
+### December 1 worldwide-search technical verification registration
+
+CEO review `GPT-6.1 Sol · cd7f`, checked main
+`928c93fda24dfd135dbc0e39f6c885ac856d66fa` through D-424: the primary's GitHub
+readback confirms website [#1803](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1803)
+merged as `e22ee274dc669b91edde80499414db56a07f37fe`, jobs
+[#1802](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1802) as
+`9c86afbcf4fb57f2defc53a3f1d1bc1db20a435f`, and waiting requests
+[#1823](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1823) as
+`78774b8a17568ef5a63bc1fe8616acb1b040a3a6` (head
+`85d3de593df5c660ddff4945c9ca419b28382be3`). Required
+[CI 46545160285](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46545160285)
+passed 68 MySQL journeys, including direct-function discovery admission,
+race/quota, free waiting and once-only delivery checks. Existing jobs/request
+browser captures use application API fixtures; neither those nor the older
+demo-only live journeys prove the composed flag-on browser → real application
+HTTP → real MySQL uncovered-company flow. Both discovery switches remain false.
+
+Under existing D-200/D-223/D-393/D-423/D-424, append one bounded
+`SEARCH-worldwide-qa` test/acceptance row at the FIFO tail, with its
+[packet](plans/SEARCH-worldwide-qa.md); leave all 507 existing row objects, order,
+statuses, holders and dependencies unchanged. This is a technical verification
+registration, not a new owner decision or D-ID, duplicate feature, completed
+acceptance or permission to activate production. D-393 sandbox and canonical
+release acceptance remain separate and pending; required CI and owner-approved
+switch changes are not waived.
