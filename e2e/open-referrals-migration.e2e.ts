@@ -39,6 +39,26 @@ for (const subset of partials) {
   });
 }
 
+test("partial-schema drift is refused before creating any missing tables or rewriting existing ones", async () => {
+  await withDatabase(async fixture => {
+    const subset = ["openReferralConsents", "openReferralTargets"] as const;
+    await installBlueprint(fixture.db, subset);
+    await insertConsent(fixture.db);
+    await fixture.db.query("INSERT INTO openReferralTargets VALUES (1,-20,-30)");
+    await fixture.db.query("ALTER TABLE openReferralConsents MODIFY policyVersion VARCHAR(31) NOT NULL");
+    const before = {
+      names: await tableNames(fixture.db),
+      schema: await metadata(fixture.db),
+      data: await dataSnapshot(fixture.db, subset),
+    };
+    expect(before.names).toEqual([...parents, ...subset].sort());
+    await expect(fixture.apply(), "all existing definitions must pass preflight before any CREATE").rejects.toThrow();
+    expect(await tableNames(fixture.db), "the four missing tables must remain absent").toEqual(before.names);
+    expect(await metadata(fixture.db)).toEqual(before.schema);
+    expect(await dataSnapshot(fixture.db, subset)).toEqual(before.data);
+  });
+});
+
 test("populated apply-twice preserves all values, bytes, definitions and durable receipts", async () => {
   await withDatabase(async fixture => {
     await fixture.apply();
@@ -62,6 +82,9 @@ const drift = [
   ["index", "ALTER TABLE openReferralInterests DROP INDEX open_interest_pair, ADD UNIQUE KEY open_interest_pair (referrerPersonId,seekerPersonId,openSlot,companyId)"],
   ["generated expression", "ALTER TABLE openReferralInterests DROP INDEX open_interest_pair, MODIFY openSlot TINYINT GENERATED ALWAYS AS (CASE WHEN state='open' THEN 2 ELSE NULL END) STORED, ADD UNIQUE KEY open_interest_pair (referrerPersonId,seekerPersonId,openSlot)"],
   ["CHECK definition", "ALTER TABLE openReferralWeekCounters DROP CHECK open_week_used_ck, ADD CONSTRAINT open_week_used_ck CHECK (used >= 0 AND used <= 6)"],
+  // Same operands/order, different grouping: the region branch now bypasses consent/profile gates.
+  // All seeded region grants remain valid; only the definition is deliberately incompatible.
+  ["CHECK logical grouping", "ALTER TABLE openReferralConsents DROP CHECK open_consent_fields_ck, ADD CONSTRAINT open_consent_fields_ck CHECK ((consent = 0 AND jobFunction IS NULL AND levelBand IS NULL AND preferenceKind IS NULL AND countryCode IS NULL) OR (consent = 1 AND jobFunction IS NOT NULL AND levelBand IS NOT NULL AND preferenceKind IS NOT NULL AND (preferenceKind = 'remote' AND countryCode IS NULL)) OR (preferenceKind = 'region' AND countryCode IS NOT NULL))"],
   ["CHECK enforcement", "ALTER TABLE openReferralWeekCounters ALTER CHECK open_week_used_ck NOT ENFORCED"],
   ["FK action", "ALTER TABLE openReferralInterests DROP FOREIGN KEY open_interest_request_fk, ADD CONSTRAINT open_interest_request_fk FOREIGN KEY (referralRequestId) REFERENCES referralRequests(id) ON DELETE CASCADE"],
 ] as const;

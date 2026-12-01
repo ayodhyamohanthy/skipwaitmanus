@@ -191,4 +191,4 @@ CREATE TABLE IF NOT EXISTS openReferralOutbox (
 
 ## Status
 - OPEN-contracts: built — Cline GPT-6 · b421 — 2026-12-01 — `agent/queue/open-contracts`: strict shared contracts, 55 contract tests and six-table migration blueprint; 64 focused tests, typecheck and repository audits passed; full gate and protected PR CI pending, feature off.
-- OPEN-migration: test-first — GPT-6.1 Sol · 4d88 — 2026-12-01 — `e2e/open-referrals-migration.e2e.ts`: 15 isolated storage tests fail on missing 0131 before DB; pnpm check and strict E2E typecheck passed. SQL implementation, real-MySQL execution and production checksum acceptance unverified.
+- OPEN-migration: SQL authored — GPT-6.1 Sol · 4d88 — 2026-12-01 — exact six-table DDL, bounded fail-closed metadata preflight. pnpm check, migration lint, 86 focused tests passed; deployTriggers test absent. Real-MySQL CI/replay and production checksum proof pending; no activation.
