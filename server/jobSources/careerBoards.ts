@@ -66,6 +66,21 @@ export async function probeCareerBoard(io: BoardIo, target: CareerTarget, compan
         : provider === "recruitee" ? parseRecruiteeBoard(response.payload)
         : { jobs: parseBambooJobs(response.payload, origin) };
     } else return { status: "failed", reason: "invalid_payload" };
+    if (provider === "teamtailor") {
+      let pageSize = board.jobs.length;
+      const seen = new Set(board.jobs.map(job => job.applyUrl));
+      while (pageSize === 100) {
+        if (board.jobs.length >= 10_000) return { status: "failed", reason: "over_cap" };
+        const next = await permittedCareerRead(io, `${feed}?offset=${board.jobs.length}`, "text");
+        if (!next.ok) return { status: "failed", reason: next.reason };
+        if (!("text" in next)) return { status: "failed", reason: "invalid_payload" };
+        const page = parseTeamtailorBoard(next.text);
+        if (page.name !== board.name || page.jobs.some(job => seen.has(job.applyUrl))) return { status: "failed", reason: "incomplete_career_feed" };
+        for (const job of page.jobs) seen.add(job.applyUrl);
+        board.jobs.push(...page.jobs);
+        pageSize = page.jobs.length;
+      }
+    }
     if (!board.name && !target.officialLink) {
       const page = await permittedCareerRead(io, boardUrl, "text");
       if (!page.ok || !("text" in page)) return { status: "failed", reason: "evidence_unavailable" };
