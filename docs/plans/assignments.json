@@ -226,6 +226,33 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "SEARCH-careers-site-detect",
+      "title": "Find a company's careers page from its official site, detect its ATS from the job links, and read schema.org JobPosting where no ATS is readable, as LinkedIn, Indeed and Google for Jobs do (Base, D-431)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-careers-site-detect",
+      "branch": "agent/queue/search-careers-site-detect",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [],
+      "owns": [
+        "server/careersSite.ts",
+        "server/careersSite.test.ts",
+        "server/careersSiteDetect.ts",
+        "server/careersSiteDetect.test.ts",
+        "server/careersSiteJsonLd.ts",
+        "server/careersSiteJsonLd.test.ts",
+        "server/discoveredJobBoards.ts",
+        "server/discoveredCompanyJobs.ts",
+        "server/scheduledJobRegistry.ts",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "BYOR-release",
       "title": "Turn on the seeker's one-time invite link: BYOR_LINK_ENABLED and VITE_BYOR_LINK true (Base, D-090, D-426)",
       "row": "ROADMAP",
@@ -279,7 +306,7 @@
       "tier": 1,
       "lane": "reach-migration",
       "branch": "agent/queue/reach-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-430",
       "dependsOn": [
         "REACH-contracts"
@@ -291,7 +318,7 @@
         "docs/plans/REACH-dashboard.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Reserve/pin the next free migration number against main and open reservations; copy the locked blueprint, real MySQL uniqueness/checks/replay and production guarded checksum/schema acceptance before done. No schema model, runtime, backfill, account/ledger or collection activation.",
+      "note": "Merged PR #1882 as e3818548; exact-head CI 46680529517 and production Deploy API 46681873995 passed. Source/PR/main SQL SHA-256 matches d573048f9cd9f663ceecba910861f96c774dc39bb325073a5172815e7421accc. Migration only; no runtime or collection activation.",
       "epic": "ROADMAP"
     },
     {
@@ -818,7 +845,7 @@
       "tier": 2,
       "lane": "seo-company-contracts",
       "branch": "agent/queue/seo-company-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
@@ -1013,8 +1040,8 @@
       "tier": 1,
       "lane": "share-contracts",
       "branch": "agent/queue/share-contracts",
-      "status": "todo",
-      "syncedTo": "D-430",
+      "status": "done",
+      "syncedTo": "D-431",
       "dependsOn": [],
       "owns": [
         "shared/requestSharing.ts",
@@ -1269,14 +1296,14 @@
       "lane": "reasons-coach-release",
       "branch": "agent/queue/reasons-coach-release",
       "status": "architect",
-      "syncedTo": "D-428",
+      "syncedTo": "D-431",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: durable daily budget with a hard stop, free or credit-backed provider first (D-204). D-428: build and test in full; any paid model spend is handed to the owner as the push (item, public price with source and date, one action).",
+      "note": "Architect first: full executable packet and file-owned v1 children under D-430, durable daily budget/hard stop and sole permitted provider (D-204/D-264); coach stays off. D-428 build/test before paid prerequisites; owner gets item, public price/source/date and one action before spend. D-429/D-430: pitching waits for complete first-experience bar; sandbox plus live audience journeys, 1280/390, both under-two-minute goals, no dead ends. D-431 does not change coach scope.",
       "epic": "ROADMAP"
     },
     {
