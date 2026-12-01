@@ -125,10 +125,12 @@ describe("discoverCompanies", () => {
     const key = `cache-${Date.now()}`;
     const t0 = 1_000_000;
     await discover(key, { fetchImpl, nowMs: t0 });
+    const firstRoundCalls = fetchImpl.mock.calls.length;
+    expect(firstRoundCalls).toBeGreaterThanOrEqual(2);
     await discover(key, { fetchImpl, nowMs: t0 + 1_000 });
-    expect(fetchImpl.mock.calls).toHaveLength(2);
+    expect(fetchImpl.mock.calls).toHaveLength(firstRoundCalls);
     await discover(key, { fetchImpl, nowMs: t0 + COMPANY_DISCOVERY_CACHE_TTL_MS + 1 });
-    expect(fetchImpl.mock.calls.length).toBeGreaterThan(2);
+    expect(fetchImpl.mock.calls.length).toBeGreaterThan(firstRoundCalls);
   });
 
   it("a provider failure answers the stale cache when present, else [], and never throws", async () => {

@@ -34,6 +34,8 @@ Add or extend the e2e journey and take captures at 1280 and 390. Then flip the s
 ### SEARCH-find-every-company (Tier 2)
 A company name that is also a word or product (Notion, Rippling, Square, Box) still returns the company. When company discovery finds an exact-name match, show the company alongside any job-title results instead of hiding it behind the job-title reading. Add red-first fixtures for Notion and Rippling, keep the existing classification tests, and run a live check after release. No new source or key (D-031).
 
+Implementation scope: `server/companyDiscovery.ts`, `server/companyDiscoverySources.ts`, their focused tests, `server/search.test.ts`, this packet and this row's `assignments.json` scope. Keep the existing exported discovery/search contracts. After the normal Wikidata pass, one bounded company-class search may recover an exact name; only a typed, exact-name company's own English Wikipedia article may supply a missing website, and only one unambiguous matching registrable domain is accepted. Provider schemas, four-second request deadlines, existing budget/concurrency/breaker/cache limits, partial-result degradation and product/place rejection remain. No migration, dependency, config, activation or charging change. Verify the preserved red fixtures, discovery/search/route consumers, typecheck and build before the protected PR; canonical release acceptance stays separate.
+
 ### SEARCH-jobs-more-sources (Tier 2)
 Read more permitted, keyless careers sources with the D-424 (3) ownership proof (the board must prove it is the company's), the same caps, filters and level/function classifiers, and honest states. Robots and terms were checked Dec 1 2026; re-check each at build time and record it here:
 
@@ -75,4 +77,4 @@ No price, money rule, login rule or legal text changes. Nothing is charged befor
 
 ## Status
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
-- SEARCH-find-every-company: in progress — Claude Code · 3929 — 2026-12-01 — branch agent/queue/search-find-every-company
+- SEARCH-find-every-company: in progress — GPT-6 · e0a4 — 2026-12-01 — takeover `d751d8a0f`, preserved red fixtures `b8fab3cab`; 113 focused tests/typecheck/build/static audits pass, real-source HTTP 200 returns Notion/Rippling/Box; full-suite and canonical release remain unverified.

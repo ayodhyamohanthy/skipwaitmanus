@@ -190,6 +190,8 @@
         "server/search.ts",
         "server/searchRoutes.ts",
         "server/companyDiscovery.ts",
+        "server/companyDiscoverySources.ts",
+        "server/companyDiscoverySources.test.ts",
         "server/companyDiscovery.test.ts",
         "server/search.test.ts",
         "shared/search.ts",
