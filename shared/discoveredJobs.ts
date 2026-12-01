@@ -14,7 +14,7 @@ import { workModeSchema } from "./jobCatalog";
  * One in-code switch (the D-193 pattern): both sides read this binding. While false the route answers
  * 404 and the find page renders exactly as before. Only the release flips it.
  */
-export const DISCOVERED_JOBS_ENABLED = false;
+export const DISCOVERED_JOBS_ENABLED = true;
 
 /** Jobs per page, newest first; "Load more jobs" reads the next page until every match is shown. */
 export const DISCOVERED_JOBS_PAGE_SIZE = 50;
