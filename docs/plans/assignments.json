@@ -306,7 +306,7 @@
       "tier": 1,
       "lane": "reach-migration",
       "branch": "agent/queue/reach-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-430",
       "dependsOn": [
         "REACH-contracts"
@@ -318,7 +318,7 @@
         "docs/plans/REACH-dashboard.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Reserve/pin the next free migration number against main and open reservations; copy the locked blueprint, real MySQL uniqueness/checks/replay and production guarded checksum/schema acceptance before done. No schema model, runtime, backfill, account/ledger or collection activation.",
+      "note": "Merged PR #1882 as e3818548; exact-head CI 46680529517 and production Deploy API 46681873995 passed. Source/PR/main SQL SHA-256 matches d573048f9cd9f663ceecba910861f96c774dc39bb325073a5172815e7421accc. Migration only; no runtime or collection activation.",
       "epic": "ROADMAP"
     },
     {
@@ -845,7 +845,7 @@
       "tier": 2,
       "lane": "seo-company-contracts",
       "branch": "agent/queue/seo-company-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
