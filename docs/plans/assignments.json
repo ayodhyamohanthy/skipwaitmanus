@@ -180,7 +180,7 @@
       "tier": 1,
       "lane": "reach-contracts",
       "branch": "agent/queue/reach-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
@@ -358,11 +358,13 @@
       "owns": [
         "client/src/components/CookieConsent.tsx",
         "client/src/components/CookieConsent.test.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.test.tsx",
         "design/goal-ui/captures/xp-cookie-notice/",
         "docs/plans/XP-first-experience.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Same words, choices and consent behaviour; a slim bottom bar on phones; captures on / and /explore at 390.",
+      "note": "Same wording, choices and consent behavior; a slim pinned phone bar plus a mount on the existing Explore page, where no dialog previously rendered; captures at 390.",
       "epic": "ROADMAP"
     },
     {
@@ -760,7 +762,7 @@
       "lane": "share-waiting-request",
       "branch": "agent/queue/share-waiting-request",
       "status": "architect",
-      "syncedTo": "D-427",
+      "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
         "docs/plans/",

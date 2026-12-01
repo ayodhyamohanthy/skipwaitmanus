@@ -113,6 +113,18 @@ const companyPaths = (fetchMock: ReturnType<typeof vi.fn>) => paths(fetchMock).f
 describe("Find a referral directory", () => {
   const rowNames = ["Merkle", "Neutrinos", "skipwait.me", "TCS", "Wipro"];
 
+  it("shows cookie choices on the Explore search route", async () => {
+    stubDirectory();
+    window.localStorage.removeItem("skipwait:cookie-consent");
+    renderWithQuery(<Explore />);
+    expect(await screen.findByText("Get referred.")).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Search companies" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Find your company" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Cookie choices" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
+    expect(document.querySelector("[data-goal-bottom-bar]")).toBeTruthy();
+    window.localStorage.removeItem("skipwait:cookie-consent");
+  });
   it("renders the goal directory in alphabetical order from GET /api/companies", async () => {
     const fetchMock = stubDirectory();
     renderWithQuery(<Explore />);
@@ -333,8 +345,9 @@ describe("Explore company door (goal, W2)", () => {
     // Company mark is initials, never a logo; functions join the hero, not the old kit meta.
     expect(screen.getByText("W", { exact: true })).toBeTruthy();
     expect(screen.getByText(/Find a role on the company’s own careers site/)).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Open roles from verified employees" })).toBeTruthy();
-    expect(await screen.findByText(/No open roles from employees yet/)).toBeTruthy();
+    await screen.findByRole("link", { name: "Work at Wipro? Share a role" });
+    expect(screen.queryByRole("heading", { name: "Open roles from verified employees" })).toBeNull();
+    expect(screen.queryByText(/No open roles from employees yet/)).toBeNull();
     expect(screen.getByText("What is shared, and when?")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Read safety guide/ }).getAttribute("href")).toBe("/safety");
     expect(screen.getByRole("link", { name: /All companies/ }).getAttribute("href")).toBe("/explore");
