@@ -1,0 +1,118 @@
+# ROADMAP-versions: what ships in Base (go-live), v1, v1.1 and v2 (D-426)
+
+Owner, Dec 1 2026: "I'm telling you what to build. You decide the golive and give versions. Think what's required for base version, what's required for version 1, version 1.1 version 2 etc. Push the features accordingly." This file is that plan. The queue order in `docs/plans/assignments.json` follows it: Base rows first, then v1, then every other open row in its existing FIFO order, with the new v1.1 and v2 rows at the end.
+
+## The one number
+
+Google, ChatGPT and LinkedIn are the default because they answer almost every query at once. SkipWait's answer is a verified employee who can refer you. On Dec 1 2026, 2 of the 39 directory companies had a verified referrer (both internal or test companies), every job in common title searches read "No referrers yet", and the sitemap held 59 pages. So each version is judged first by **reach**: the share of searches that end at a company with a reachable verified referrer. Features that do not move reach, trust or speed wait.
+
+## Base: go-live (the public launch)
+
+Goal: every visitor can find any company's jobs and take one honest action there; nothing broken, nothing misleading, money safe.
+
+| Row | Status | What it adds |
+|---|---|---|
+| BUG-1730, BUG-1731, BUG-1756, BUG-1757, BUG-1759 | in progress | The live-QA defects on /jobs, /explore and /referrer (BUG-1760 merged as #1808) |
+| SEARCH-worldwide-open-request | building | A waiting request to any company in the world (D-363, D-423) |
+| SEARCH-company-first-jobs | new, below | A company search shows that company's jobs first; other companies' mentions are labelled |
+| SEARCH-worldwide-jobs-release | new, below | Turns on a worldwide company's careers-board jobs (D-424) |
+| BYOR-release | new, below | Turns on the seeker's one-time invite link (D-090): every seeker can bring the one person they know |
+| REACH-dashboard | new, architect (D-429) | Weekly reach and the most-searched companies with no referrer: the founder's outreach list |
+| COPY-landing-referral-cost | queued | The landing states today's pricing, not the retired "every ask costs the same" |
+| LAUNCH-qa-fixes | queued | The remaining launch QA fixes |
+
+**Go-live gate (decided under D-426):**
+1. Every Base row done and verified live on the canonical site, with captures at 1280 and 390.
+2. All seven release lights green and the `docs/BUGFREE_GATE.md` basics green on that release; no open live-QA `bug` issue older than 24 h.
+3. At least 10 real companies (not SkipWait, not demo or test domains) with at least one verified referrer. This is the one gate code cannot meet: it is founder recruiting at the most-requested companies (the demand list shows where), inside the same system (D-360 (6)). Launching to "No referrers yet" everywhere spends the launch spike on disappointment.
+4. The announcement itself is a post in the owner's name, so it waits for his per-item yes (D-087, D-089).
+
+## v1: the supply engine (the first 30 days after go-live)
+
+Goal: referrers arrive and come back. Done when 50 real companies have a verified referrer, the median time to a referrer's first answer is under 72 h, and the OPEN pilot result is recorded.
+
+| Row | Status | What it adds |
+|---|---|---|
+| OPEN-contracts … OPEN-release | queued (D-425) | Referrers find opted-in candidates for their own company's open roles |
+| SEO-company-pages | new, architect | A public "Get referred at <Company>" page per company with live jobs, an honest referrer line and an invite, in the sitemap |
+| SHARE-waiting-request | new, architect (D-427) | One honest share post per request ("Anyone at <Company> who can refer me for <role>?"); only verified employees there can act on the link |
+| D-099-bonus-pages | queued | Sourced referral-bonus pages (loop L5) |
+| REASONS-coach-release | new, architect | The request-quality coach, on with a durable free-only budget stop |
+| AUTH-email-link-code, AUTH-email-link-release | queued | Email link plus code sign-in for everyone (D-406) |
+| D-048-R-employer-talent, D-048-R-employer-billing | queued | Employer pages' remaining acceptance (24 h Sentry check) |
+| DEVICE-SIGNIN-seeker-release | owner | Seeker passkeys after the owner's phone and laptop check |
+
+## v1.1: trust and return (days 30 to 60)
+
+Goal: people come back and believe the outcomes. Done when outcomes are recorded on at least 30% of accepted referrals and the 30-day return of seekers is measured against v1 (target set from v1 data).
+
+| Row | Status | What it adds |
+|---|---|---|
+| OUTCOME-tracking | new, architect | Private referred / interview / offer outcomes; per-company counts shown only at 3 or more |
+| ALERTS-referrer-joins | new, architect | "Tell me when a referrer joins at X" and matching new jobs, one email a day at most (D-060) |
+| SEARCH-workday-boards | new, architect | Public Workday job boards where a public JSON endpoint exists and terms allow |
+| SHARE-impact-card-release | new, architect | Referrers share their own impact card (built, off) |
+| PUSH-notifications | new, architect (D-427) | Free web push, opt-in and capped: a referrer sees a new request in seconds |
+| DEVICE-SIGNIN-referrer-passkeys | queued | Referrer passkeys (D-408 (2)) |
+| D-048-K-* and D-048-dark-mode | queued | The old design removed, then dark mode |
+
+## v2: the category leader
+
+Goal: SkipWait is where a job search starts. Started after v1.1's numbers.
+
+| Row | Status | What it adds |
+|---|---|---|
+| EXTENSION-refer-me | new, architect (D-427) | A "Refer me" button on any job page (LinkedIn, Greenhouse, Workday) that opens a prefilled request; built now, and publishing waits for the owner's yes on the Chrome Web Store's one-time developer fee (D-031) |
+| WARM-path-finder | new, architect | A seeker uploads their own LinkedIn connections export, sees who they know at the target company and sends that person the invite link; match then delete, explicit consent, nothing sent automatically |
+| SKIPPY-fix, SKIPPY-3, SKIPPY-6, SKIPPY-stepup | queued | "Ask SkipWait": the assistant after its security fixes (D-201) |
+| GROUP-* | owner | Group Plan, after launch (D-422) |
+| Referrer priority plan (D-196), company claim (D-107) | not registered | Need a routing design and real activity first |
+
+Not in any version until the owner says otherwise: synthetic journeys on a second container (spending, D-422 (4)), legacy packs and passes (D-219), referrer purchases (D-055).
+
+## New rows (specs)
+
+### SEARCH-company-first-jobs (Tier 2, Base)
+When the text query names a company (a directory suggestion or a worldwide candidate whose name equals the query, case and space folded), the results show that company's own jobs first under "Jobs at <Company>" and every other job under "Other jobs that mention "<query>"". Client-only: `client/src/pages/explore/UniversalSearchResults.tsx` groups by the `companySlug` the response already carries, so the web and API contracts do not change. Tests: "google" (a worldwide candidate, no own jobs) shows no other company's job as Google's; "stripe" lists Stripe's jobs first; a title query ("data analyst") is unchanged. A defect fix of D-360 (3), no switch. Captures at 1280 and 390.
+
+### SEARCH-worldwide-jobs-release (Tier 2, Base)
+Set `DISCOVERED_JOBS_ENABLED` to true in `shared/discoveredJobs.ts` and its test pin, nothing else. Before landing: the full find-page suite, a local run against real boards (one listed, one none), captures at 1280 and 390. After landing: the live check on skipwait.me (Airbnb or Notion listed, Google none) and a 24 h Sentry watch on `/api/discovered-companies/jobs`. Rollback: set it back to false.
+
+### BYOR-release (Tier 1, Base)
+Set `BYOR_LINK_ENABLED=true` (the `wrangler.jsonc` vars) and `VITE_BYOR_LINK=true` (the Pages build), with the config-contract test, nothing else. Before landing: the `docs/plans/D-090-BYOR.md` §7 scenarios on the D-393 sandbox with the demo seeker and referrer (create, land, claim by a verified same-domain employee, reservation-first delivery, the weekly cap of 5, expiry, revoke, the flag-off rollback), captures at 1280 and 390 of the C5 screens. After landing: `verify-live-release.sh` on the exact commit and a 24 h Sentry watch. Money unchanged: no charge until a referrer can see the request (D-034).
+
+### REACH-dashboard (architect, Tier 2, Base, D-429)
+Packet first: count, per day and per company (directory slug or discovered domain), the searches that resolved to it and whether it had a reachable verified referrer; never the query text, a user id or an IP stored with them (a daily-rotating keyed hash only to count distinct searchers). An admin-only, `private, no-store` panel shows weekly reach (searches ending at a company with a reachable referrer, over all company-resolved searches) and the 25 most-searched companies with no referrer. It is the founder's daily outreach list (D-429). Reuse the operational activity store if it fits; otherwise contracts and migration first.
+
+### SEO-company-pages (architect, Tier 2, v1)
+An agent writes the packet first (D-109): a public, prerendered company page for every directory company and for worldwide companies with a listed board (live jobs, the honest "Referrers here" or "No referrers yet", the waiting-request count only at 3 or more (D-086), one invite), titles and descriptions per company, and a sitemap that lists only pages with real content (no thin pages; `noindex` otherwise). No fabricated data (D-087). Split into rows by owned files.
+
+### REASONS-coach-release (architect, Tier 2, v1)
+Packet first: replace the coach's process-local caps with a durable daily budget that stops at zero spend unless the provider is free-tier or credit-backed behind a hard stop (D-031, D-204), then turn on `REASONS_COACH_ENABLED`. Any paid provider spend goes to the owner rated 1 to 10.
+
+### OUTCOME-tracking (architect, Tier 1, v1.1)
+Packet first: after "Referred", the seeker and the referrer each may record interview, offer, hired or no news; private by default; per-company counts shown only at 3 or more distinct outcomes; never a promise of an outcome (D-323). Contracts, migration and schema rows first.
+
+### ALERTS-referrer-joins (architect, Tier 2, v1.1)
+Packet first: follow a company or a title; one email a day at most when a verified referrer joins there or a matching job appears (D-060), preferences respected, unsubscribe in one tap.
+
+### SEARCH-workday-boards (architect, Tier 2, v1.1)
+Packet first: read a company's public Workday board only where a public JSON endpoint exists and the site's terms and robots allow it, under the D-424 ownership rule (the board must prove it is the company's). Record each covered company with its evidence page.
+
+### SHARE-impact-card-release (architect, Tier 2, v1.1)
+Packet first: the release gates for `SHARE_IMPACT_CARD_ENABLED` / `VITE_SHARE_IMPACT_CARD` (built, off), QA, captures and the 24 h watch.
+
+### EXTENSION-refer-me (architect, Tier 2, v2)
+Approved to build (D-427). Packet first: a minimal extension that reads only the current tab's URL on a click, opens skipwait.me with the job link prefilled, no other permissions, no data collection. Building and testing stop before publishing: paying the Chrome Web Store one-time developer fee is the owner's per-item yes (D-031).
+
+### SHARE-waiting-request (architect, Tier 1, v1, D-427)
+Packet first: after a request is sent (waiting or visible), one tap prepares an honest post for LinkedIn, WhatsApp or X ("Anyone at <Company> who can refer me for <role>? I'm on SkipWait."), the seeker's own post from the seeker's own account, never posted by SkipWait. The link carries a revocable public token, lands on a page that names the company and role only (no name or resume unless the seeker chooses), and offers one action: verify a work email at that company to see the request through the normal private flow (D-019 (e), D-034). Visitors from any other company see only the general sign-up; the own-employer guard and blocked pairs apply; links are rate-limited and revocable; analytics count shares, visits, verifications and resulting referrals (loop L2). No pressure copy (D-104), no employer named as approving (D-323).
+
+### PUSH-notifications (architect, Tier 2, v1.1, D-427)
+Packet first: standard Web Push with VAPID keys (free; keys as Worker secrets declared in `.env.example`), opt-in after a clear benefit line, never on first visit; referrers get "A new referral request at <Company>", seekers get status changes; no seeker name, role details or personal data in the payload; at most a few a day per person with quiet hours; one-tap off; delivery failures and expired subscriptions handled and logged. Email (D-060) stays the record.
+
+### WARM-path-finder (architect, Tier 1, v2)
+Packet first: the seeker's own connections export, matched in memory against directory companies and deleted after the match; explicit consent; the seeker sends each invite link themselves; nothing is stored or sent automatically.
+
+## Status
+- ROADMAP-versions: written by Claude Code · c9d4, 2026-12-01 (D-426); queue reordered in the same pull request.
