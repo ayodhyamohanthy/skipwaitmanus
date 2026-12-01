@@ -84,6 +84,81 @@ No mutation path other than share management takes a quota/share lock. Public re
 
 Expired links are denied on every read without waiting for cleanup. Retain token hashes/operation receipts while the associated request exists; no deletion/backfill or new retention promise in this slice. The migration is additive, guarded/re-runnable, detects incompatible definitions and preserves existing rows on replay. Migration apply/checksum proof precedes any schema-dependent model, readiness or runtime landing. Rollback disables the shared switch and retains tables/receipts; no raw SQL repair.
 
+#### Locked SHARE-contracts blueprint
+
+The migration child uses these exact definitions, with guarded creation and
+incompatible-definition refusal around them. No migration number or production
+application is allocated by the contracts row. Existing parent IDs are signed
+positive `INT`; the new link ID is positive unsigned `INT`. All dates represent
+UTC with millisecond precision. Application boundaries require canonical lowercase
+UUIDs and lowercase SHA-256 hex; SQL keys use binary ASCII comparison.
+
+```sql
+CREATE TABLE requestShareQuotas (
+  canonicalPersonId INT NOT NULL,
+  createdAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (canonicalPersonId),
+  CONSTRAINT requestShareQuotas_person_fk FOREIGN KEY (canonicalPersonId)
+    REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT requestShareQuotas_person_ck CHECK (canonicalPersonId > 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE requestShareLinks (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  requestId INT NOT NULL,
+  canonicalPersonId INT NOT NULL,
+  operationId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  tokenHash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  activeRequestKey VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  state ENUM('active','revoked','expired') NOT NULL,
+  createdAt DATETIME(3) NOT NULL,
+  expiresAt DATETIME(3) NOT NULL,
+  revokedAt DATETIME(3) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY requestShareLinks_tokenHash_uq (tokenHash),
+  UNIQUE KEY requestShareLinks_activeRequest_uq (activeRequestKey),
+  UNIQUE KEY requestShareLinks_operation_uq (canonicalPersonId, operationId),
+  KEY requestShareLinks_person_created_idx (canonicalPersonId, createdAt, id),
+  KEY requestShareLinks_request_idx (requestId, id),
+  KEY requestShareLinks_expiry_idx (state, expiresAt, id),
+  CONSTRAINT requestShareLinks_request_fk FOREIGN KEY (requestId)
+    REFERENCES referralRequests (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT requestShareLinks_person_fk FOREIGN KEY (canonicalPersonId)
+    REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT requestShareLinks_ids_ck
+    CHECK (requestId > 0 AND canonicalPersonId > 0),
+  CONSTRAINT requestShareLinks_expiry_ck
+    CHECK (expiresAt = DATE_ADD(createdAt, INTERVAL 7 DAY)),
+  CONSTRAINT requestShareLinks_lifecycle_ck CHECK (
+    (state = 'active' AND activeRequestKey IS NOT NULL
+      AND activeRequestKey = CONCAT('share:', requestId) AND revokedAt IS NULL)
+    OR (state = 'revoked' AND activeRequestKey IS NULL
+      AND revokedAt IS NOT NULL AND revokedAt >= createdAt)
+    OR (state = 'expired' AND activeRequestKey IS NULL AND revokedAt IS NULL)
+  )
+) ENGINE=InnoDB;
+```
+
+The pure shared schemas lock this row shape and seven-day duration; they do not
+prove uniqueness, foreign keys, locking, quota enforcement or authorization.
+Those require the migration/storage children's real-MySQL and request guards.
+`requestSharePublicationSchema` accepts a pending waiting/visible request only,
+an explicit false private marker and a role witness tagged `catalog`,
+`presentation` or `missing`; missing means `an open role`. A tag is not proof:
+the storage row must derive it from the title/private-job authority, not a body.
+Labels are 1–200 characters, trimmed, without markup, controls, format characters,
+URLs or email addresses. Only canonical HTTPS skipwait.me share URLs and positive
+signed-INT `/queue?request=<id>` targets validate; token output is canonical
+43-character unpadded base64url. No public target contains a request ID.
+
+Error payloads have a closed `error` code: `not_available`, `not_shareable`,
+`link_active`, `invalid_input`, `sign_in_required`, `work_email_code_required`,
+`temporarily_unavailable` or `rate_limited`; `weekly_link_cap` alone also carries
+`nextSlotAt`. HTTP status and Retry-After remain the API row's contract above.
+Activity DTOs carry only `action`, numeric share-row `resourceId` and `outcome`:
+prepared/created, opened/opened, verified/verified, or continued with one of the
+five resolve states. These are repeatable occurrences, never unique conversions.
+
 Loop L2 events: `request_share.prepared`, `request_share.opened`, `request_share.verified`, `request_share.continued`; fixed-name client copy/native-share events require existing analytics consent. `prepared` means link preparation, never publication. Count opens/verified/continued as best-effort event occurrences, explicitly including retries and bots; never call them unique people, once-only conversions or a complete census. Existing operational activity rows carry only a closed action, numeric share-row resource ID and outcome, no actor ID or arbitrary metadata. Share-row ownership stays private in its dedicated store. No fingerprint, raw token/URL, text or identity enters analytics. Associate request outcomes through the share row and existing referral events only in count-only sandbox/admin analysis; this is association, never causality or public per-person metrics. No extra receipt table or dashboard/export build. Telemetry failure does not fail a referral action and produces only sanitized closed-code diagnostics; QA verifies both consent and this loss/repeat limitation.
 
 ## 4. Existing-flow UI contract
@@ -141,3 +216,5 @@ Recommendation **9/10** for L2 reach under D-427, not a measured gain. Strongest
 ## Status
 
 SHARE-waiting-request: packet/queue verified — Cline GPT-6 · 1d9a — 2026-12-01 — claim `1ddba9368`, prior re-sync #1870 preserved; 239 picker/brief tests pass, 547-row validator/order/540-unrelated-row preservation and isolated normal contracts BUILD pass; protected PR pending; runtime, migration, activation and live acceptance unimplemented/unverified.
+
+SHARE-contracts: implemented — GPT-6.1 Sol · e707 — 2026-12-01 — `agent/queue/share-contracts`; strict public/owner/persistence schemas and locked DDL, 103 contract tests plus typecheck/build/guards pass; migration, runtime integration and feature release remain unverified/off.

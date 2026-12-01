@@ -1040,8 +1040,8 @@
       "tier": 1,
       "lane": "share-contracts",
       "branch": "agent/queue/share-contracts",
-      "status": "todo",
-      "syncedTo": "D-430",
+      "status": "done",
+      "syncedTo": "D-431",
       "dependsOn": [],
       "owns": [
         "shared/requestSharing.ts",
