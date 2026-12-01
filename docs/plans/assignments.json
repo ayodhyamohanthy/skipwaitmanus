@@ -11642,6 +11642,18 @@
       "owns": [
         "drizzle/deploy/*_referrer_continuity.sql",
         "e2e/referrer-continuity-schema.e2e.ts",
+        "e2e/referrer-continuity-import.e2e.ts",
+        "e2e/referrerContinuitySchema.testkit.ts",
+        "scripts/referrerContinuityOwnerImport.ts",
+        "scripts/referrerContinuityOwnerImport.test.ts",
+        "scripts/referrerContinuityOwnerImportDb.ts",
+        "scripts/import-referrer-continuity-owners.ts",
+        "scripts/apply-deploy-migrations.sh",
+        ".github/workflows/deploy-api.yml",
+        "shared/loginIdentity.ts",
+        "shared/loginIdentity.test.ts",
+        "shared/referrerContinuity.ts",
+        "server/db.ts (normalizer import/re-export only)",
         "docs/KIT_V4_BUILD_PLAN.md",
         "docs/plans/D-057-referrer-continuity-migration.md",
         "docs/plans/assignments.json"
