@@ -15,9 +15,9 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | BUG-1730, BUG-1731, BUG-1756, BUG-1757, BUG-1759 | in progress | The live-QA defects on /jobs, /explore and /referrer (BUG-1760 merged as #1808) |
 | SEARCH-worldwide-open-request | building | A waiting request to any company in the world (D-363, D-423) |
 | SEARCH-company-first-jobs | new, below | A company search shows that company's jobs first; other companies' mentions are labelled |
-| SEARCH-worldwide-jobs-release | new, below | Turns on a worldwide company's careers-board jobs (D-424) |
+| SEARCH-worldwide-jobs-release | implementation verified locally; release acceptance pending | Turns on a worldwide company's careers-board jobs (D-424) |
 | BYOR-release | new, below | Turns on the seeker's one-time invite link (D-090): every seeker can bring the one person they know |
-| REACH-dashboard | new, architect (D-429) | Weekly reach and the most-searched companies with no referrer: the founder's outreach list |
+| REACH-contracts → REACH-migration → REACH-backend → REACH-ui → REACH-dashboard | packet-backed Base build/release (D-429/D-430) | Recorded company-resolution reach and the private founder outreach list; collection remains unimplemented/off until the release row |
 | XP-company-jobs-scannable, XP-cookie-notice, XP-landing-mobile | new (D-430) | The first-experience fixes from the Dec 1 walk and signed-in journeys (`docs/plans/XP-first-experience.md`) |
 | XP-request-role-title-migration, XP-request-role-title | packets ready; implementation unverified | [Migration-first title display](XP-request-role-title.md), preserving private-job exclusion and unchanged money inputs |
 | COPY-landing-referral-cost | queued | The landing states today's pricing, not the retired "every ask costs the same" |
@@ -81,11 +81,15 @@ When the text query names a company (a directory suggestion or a worldwide candi
 ### SEARCH-worldwide-jobs-release (Tier 2, Base)
 Set `DISCOVERED_JOBS_ENABLED` to true in `shared/discoveredJobs.ts` and its test pin, nothing else. Before landing: the full find-page suite, a local run against real boards (one listed, one none), captures at 1280 and 390. After landing: the live check on skipwait.me (Airbnb or Notion listed, Google none) and a 24 h Sentry watch on `/api/discovered-companies/jobs`. Rollback: set it back to false.
 
+Local release proof, December 1: the default route and picked-company page failed with the switch off, then all 260 tests in the server jobs suite and full `client/src/pages/explore/` set passed with it on. Typecheck, production build, token audit, migration lint and deploy-trigger coverage passed. Real keyless boards returned Airbnb `listed` (191 Greenhouse jobs) and Google `none`. The production-built page, using the local real API and live discovery/boards, loaded 50 then 100 Airbnb jobs, filtered to 21 remote jobs and restored the cached 100 on Clear filters. [Release captures](../../design/goal-ui/captures/search-worldwide-jobs/) cover listed/filtered and Google no-board states at 1280 and 390 without horizontal overflow; no page errors occurred on that built preview. The ordinary development server's React preamble error is not a release failure and was not patched here. Canonical deployment and the post-release 24-hour Sentry window are not established by this local proof.
+
 ### BYOR-release (Tier 1, Base)
 Set `BYOR_LINK_ENABLED=true` (the `wrangler.jsonc` vars) and `VITE_BYOR_LINK=true` (the Pages build), with the config-contract test, nothing else. Before landing: the `docs/plans/D-090-BYOR.md` §7 scenarios on the D-393 sandbox with the demo seeker and referrer (create, land, claim by a verified same-domain employee, reservation-first delivery, the weekly cap of 5, expiry, revoke, the flag-off rollback), captures at 1280 and 390 of the C5 screens. After landing: `verify-live-release.sh` on the exact commit and a 24 h Sentry watch. Money unchanged: no charge until a referrer can see the request (D-034).
 
 ### REACH-dashboard (architect, Tier 2, Base, D-429/D-430)
 Packet first: count, per day and per company (directory slug or discovered domain), the searches that resolved to it and whether it had a reachable verified referrer; never the query text, a user id or an IP stored with them (a daily-rotating keyed hash only to count distinct searchers). An admin-only, `private, no-store` panel shows weekly reach (searches ending at a company with a reachable referrer, over all company-resolved searches) and the 25 most-searched companies with no referrer. It is the founder's daily outreach list (D-429). Reuse the operational activity store if it fits; otherwise contracts and migration first.
+
+The [executable packet](REACH-dashboard.md) now supplies four file-owned children at this Base position and retains `REACH-dashboard` as the release row. Explicit search selections, not suggestion GET traffic, form the denominator; daily opted-in signed-in distinct counts are separate. A minimal migration-backed store is required because the activity log lacks unique admissions and exposes identity-oriented reporting. No query/identity persistence, anonymous fingerprint, public availability change or feature completion is authorized by registration. Implementation, production migration, collection and canonical acceptance remain unverified.
 
 **D-430 re-sync:** the metric, count-only storage and private administrator audience above are unchanged. Building the dashboard and collecting eligible counts continue; using its outreach list to pitch anyone waits until the first-experience bar in go-live gate 5 passes. D-429's outreach checkpoint is 14 days after that bar passes, not a fixed December 15 deadline. The dashboard sends no outreach and does not authorize a post or message in the owner's name.
 
@@ -95,6 +99,14 @@ The packet's acceptance must include readable, functional administrator captures
 
 ### SEO-company-pages (architect, Tier 2, v1)
 An agent writes the packet first (D-109): a public, prerendered company page for every directory company and for worldwide companies with a listed board (live jobs, the honest "Referrers here" or "No referrers yet", the waiting-request count only at 3 or more (D-086), one invite), titles and descriptions per company, and a sitemap that lists only pages with real content (no thin pages; `noindex` otherwise). No fabricated data (D-087). Split into rows by owned files.
+
+**D-430 re-sync:** D-427 approves building the roadmap feature without changing this SEO scope. D-428 adds no new SEO spending requirement, and this re-sync spends nothing. Under D-429/D-430, search, loops and building continue; pitching waits until the D-430 first-experience bar passes.
+
+The subsequent architect must write a full executable packet and file-owned build rows in v1 version order, with composed QA/release ownership (D-430 (5), D-223); this roadmap is not a runtime handoff. That packet must resolve canonical company identity, content eligibility/`noindex`, and prerender freshness/error-handling contracts; this re-sync sets no thresholds. No runtime, switch, source assignment or feature activation occurs here.
+
+Packet acceptance must prove company-search → company-page → existing request flow, with every search ending in an honest, functional action and no dead end; search to a sent request takes under 2 minutes. Require readable, functional captures of every journey screen at 1280 and 390, with no open live-QA `bug` or "10/10 gap" issue against the journey. Carry the overall D-430 bar: seeker, referrer and employer core journeys pass end to end live with demo accounts, including work-email code to a referrer's first decision in under 2 minutes. Administrator QA stays in the sandbox only, never a production demo administrator; preserve the owner's own signed-in production look.
+
+Preserve exact-release verification, all seven lights and green required CI. No fabricated data or promises of unavailable actions, and no price, legal, founder-locked login or super-administrator rule changes.
 
 ### REASONS-coach-release (architect, Tier 2, v1)
 Packet first: replace the coach's process-local caps with a durable daily budget that stops at zero spend unless the provider is free-tier or credit-backed behind a hard stop (D-031, D-204), then turn on `REASONS_COACH_ENABLED`. Any paid provider spend goes to the owner rated 1 to 10.
@@ -127,3 +139,5 @@ Packet first: the seeker's own connections export, matched in memory against dir
 - ROADMAP-versions: written by Claude Code · c9d4, 2026-12-01 (D-426); queue reordered in the same pull request.
 - SEARCH-company-first-jobs: done — Claude Code · c9d4, 2026-12-01: a company search lists its own jobs first and labels other companies' mentions; the commit acts only on the named company's jobs.
 - REACH-dashboard: re-synced — GPT-6.1 Sol · 4008, 2026-12-01: D-430 packet, first-experience acceptance and outreach-start requirements added; architect split, implementation and release remain unverified.
+- SEARCH-worldwide-jobs-release: takeover — GPT-6.1 Sol · 0b94, 2026-12-01: enabled the default jobs route and UI with rollback coverage and [local captures](../../design/goal-ui/captures/search-worldwide-jobs/); exact-head required CI, canonical release and 24-hour Sentry acceptance remain unverified.
+- SEO-company-pages: re-synced — Cline GPT-6 · 8554, 2026-12-01: preserved the [D-427–D-430 re-sync](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/3608eee4fb3ca9fec6a02114488061356dd08284) and integrated current main; full packet, file-owned split, implementation and release remain unverified.
