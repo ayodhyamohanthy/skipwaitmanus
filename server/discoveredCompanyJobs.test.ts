@@ -1,7 +1,8 @@
 import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DISCOVERED_JOBS_ENABLED, DISCOVERED_JOBS_MAX, DISCOVERED_JOBS_PAGE_SIZE, DISCOVERED_JOBS_RATE_LIMIT, discoveredJobsResponseSchema, type DiscoveredJob } from "../shared/discoveredJobs";
+import { DISCOVERED_JOBS_MAX, DISCOVERED_JOBS_PAGE_SIZE, DISCOVERED_JOBS_RATE_LIMIT, discoveredJobsResponseSchema } from "../shared/discoveredJobs";
+import type { DiscoveredJob } from "../shared/discoveredJobs";
 import { ashbyPageEvidence, leverPageEvidence, type BoardIo } from "./discoveredJobBoards";
 import {
   boardBelongsTo,
@@ -244,11 +245,20 @@ describe("GET /api/discovered-companies/jobs", () => {
   };
   const get = (app: express.Express, query: Record<string, string>) => request(app).get("/api/discovered-companies/jobs").query(query);
 
-  it("ships off: 404 and no board read", async () => {
-    expect(DISCOVERED_JOBS_ENABLED).toBe(false);
+  it("serves the company's jobs with the released default", async () => {
     const app = express();
     const lookup = vi.fn(async () => held);
     registerDiscoveredJobsRoutes(app, { lookup });
+    const res = await get(app, zalando);
+    expect(res.status).toBe(200);
+    expect(discoveredJobsResponseSchema.parse(res.body)).toMatchObject({ state: "listed", company: zalando, source: held.source, nextOffset: DISCOVERED_JOBS_PAGE_SIZE });
+    expect(lookup).toHaveBeenCalledWith(zalando);
+  });
+
+  it("rollback: 404 and no board read", async () => {
+    const app = express();
+    const lookup = vi.fn(async () => held);
+    registerDiscoveredJobsRoutes(app, { lookup, enabled: false });
     expect((await get(app, zalando)).status).toBe(404);
     expect(lookup).not.toHaveBeenCalled();
   });
