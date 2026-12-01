@@ -145,3 +145,12 @@ all other rows retain their order and claims. This registers no source claim,
 public bonus page, feature activation or completed migration.
 
 
+## December 1 landing referral-cost wording
+
+[`COPY-landing-referral-cost`](COPY-landing-referral-cost.md) appends FIFO as
+the bounded residual repair for the canonical landing's retired ask/credit
+explanation. One current marketing-copy source must reach both the mounted
+goal page and prerendered HTML, with 1280/390 proof. Existing legal strings,
+prices, billing, recovery and release switches remain unchanged. The row
+does not reopen completed D-180/pricing work or create a source claim.
+
