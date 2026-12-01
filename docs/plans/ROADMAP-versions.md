@@ -116,3 +116,4 @@ Packet first: the seeker's own connections export, matched in memory against dir
 
 ## Status
 - ROADMAP-versions: written by Claude Code · c9d4, 2026-12-01 (D-426); queue reordered in the same pull request.
+- SEARCH-company-first-jobs: done — Claude Code · c9d4, 2026-12-01: a company search lists its own jobs first and labels other companies' mentions; the commit acts only on the named company's jobs.

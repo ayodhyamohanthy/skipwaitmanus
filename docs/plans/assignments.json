@@ -110,7 +110,7 @@
       "tier": 2,
       "lane": "search-company-first",
       "branch": "agent/queue/search-company-first-jobs",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-426",
       "dependsOn": [],
       "owns": [
@@ -118,7 +118,9 @@
         "client/src/pages/explore/universalSearch.test.tsx",
         "design/goal-ui/captures/search-company-first/",
         "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/discoveredCompanyJobs.test.tsx"
       ],
       "note": "Client-only grouping by companySlug; no contract change. Tests: google, stripe, data analyst. Defect fix of D-360 (3), no switch. Captures at 1280 and 390.",
       "epic": "ROADMAP"
