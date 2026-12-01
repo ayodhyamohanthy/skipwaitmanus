@@ -1600,3 +1600,31 @@ the watch, task completion, activation or gates. Preserve `todo`, assignment,
 scope, holder, current feature flags and the 24-hour acceptance contract.
 The current task holder can attach signed-in evidence and complete qualified monitoring.
 No runtime, API, export, schema, settings, migration or deploy changes.
+
+### December 1 Base reach execution packet (decided under D-200/D-223)
+
+Official architect `GPT-6.1 Sol · be58`, claim `4a2e20de7`, audited source on
+`ad15a4a67` and integrated `e65eed5a5`, reading D-429/D-430 in full. There was
+no earlier REACH implementation or repo-only handoff. Cached/debounced search
+GETs are not committed selections; the activity log has no admission/daily
+uniqueness and its reporting is identity-oriented. The [executable packet](plans/REACH-dashboard.md)
+therefore locks explicit company-resolution admission, separate search and
+opted-in daily signed-in distinct counts, authoritative company-level supply
+and unknown evidence, minimized replay/retention storage and one existing admin
+flow-health panel. No anonymous fingerprint, query retention or public availability
+policy is introduced. Technical choices remain changeable within D-429.
+
+Register four file-owned contract/migration/backend/UI children immediately
+before the existing Base parent. Keep the parent's ID/branch as its release
+carrier, now `todo`, with its output dependencies and exact owns; preserve every
+unrelated row, order and holder. All five use D-430 sync. Production migration
+acceptance precedes schema-dependent runtime; every new collection path starts
+off. The parent requires composed proof, canonical readiness/private authorized
+admin captures and scoped 24-hour monitoring, not just this planning merge.
+D-430 holds founder pitching until the first-experience bar passes and moves
+the outreach checkpoint to 14 days after that; building/measurement continue.
+
+This is execution under existing owner decisions, not a new numbered ruling,
+source assignment, SQL, provider call, account, legal/privacy wording, price,
+money/login rule, production switch, spend or completed feature. No product QA
+or live collection is claimed; protected exact-green required CI still applies.
