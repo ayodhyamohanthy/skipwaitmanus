@@ -7,6 +7,14 @@
 >
 > **Owner says `build`, `resume`, `continue` or `next`?** Continue current work, never restart an old plan. First follow [the current-instruction preflight](./docs/BUILD_CONTINUITY.md) (D-225): fetch current main, read latest instructions and decisions plus the previous repo-only outcome, check goal alignment and ownership, then use `node scripts/next-task.mjs --claim "<your model name>"`. Read its assignment against those decisions before implementation; stale or conflicting context holds only the affected task. Claude sessions build too; any capable session takes any task the picker hands it (D-348, owner, Nov 16, superseding D-225's reasoning-only role). Keep the picker's exact session-tagged name for later flags. The picker is not proof that the preflight was read.
 
+## Private outcome execution planning (D-426)
+
+`docs/plans/OUTCOME-tracking.md` registers six file-owned v1.1 children then
+retained release. Reports require proven referral, remain private unless
+explicitly shared, and never alter lifecycle, money, document access or email.
+Only seeker-consented company buckets meeting three-seeker/three-referrer floors
+are public. New behavior starts off; planning is not runtime/migration/live proof.
+
 ## Public request-sharing execution (D-427/D-430)
 
 The v1 packet `docs/plans/SHARE-waiting-request.md` registers six file-owned
@@ -14,6 +22,14 @@ contract/migration/storage/API/UI/QA children before its retained release row.
 Public links expose only company/safe role and confer no review or routing
 rights; native work-code verification, private review and charging apply.
 Creation starts off. This is planning, not runtime, migration or activation proof.
+
+## Reasons-coach execution (D-426/D-428/D-430)
+
+`docs/plans/REASONS-coach-release.md` registers five file-owned contracts,
+migration, durable-store, provider-route and UI-QA children before release.
+The existing coach stays dark; durable free-only admission, sole-provider/data
+terms, verified migration and scoped switch authority remain release gates.
+This packet changes no runtime baseline, provider setting or spending permission.
 
 ## Owner queue order: FIFO (October 31)
 
