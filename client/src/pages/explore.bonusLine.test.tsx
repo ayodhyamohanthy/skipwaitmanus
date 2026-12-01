@@ -18,7 +18,7 @@ vi.mock("@/components/goal", async importOriginal => ({
 vi.mock("@/components/demand/CompanyDemandLine", () => ({ CompanyDemandLine: () => null }));
 vi.mock("@/components/demand/CompanyDemandList", () => ({ CompanyDemandList: () => null }));
 vi.mock("@/lib/companyResponseSignal", () => ({ useCompanyResponseSignal: () => ({ data: undefined }) }));
-vi.mock("@/lib/clarity", () => ({ trackClarityEvent: state.event }));
+vi.mock("@/lib/clarity", () => ({ trackClarityEvent: state.event, isClarityActive: () => false })); // Explore now mounts CookieConsent (XP-cookie-notice), which reads isClarityActive
 vi.mock("./explore/AskDrawer", () => ({ AskDrawer: () => null }));
 vi.mock("./explore/CompanyJobs", () => ({ CompanyJobs: () => null }));
 vi.mock("./explore/useAskComposer", () => ({ useAskComposer: () => ({ signedIn: state.signedIn, selectPost: vi.fn(), clearAfterClose: vi.fn() }) }));
