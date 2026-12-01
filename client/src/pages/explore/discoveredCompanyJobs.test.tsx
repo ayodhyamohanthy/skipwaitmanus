@@ -47,14 +47,14 @@ const empty = (state: "none" | "degraded"): DiscoveredJobsResponse => ({ ...list
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 /** Stubs fetch: the jobs route answers from `jobs(url)`; /explore's own reads answer as the live routes do. */
-function stub(jobs: (url: URL) => Response | Promise<Response>) {
+function stub(jobs: (url: URL) => Response | Promise<Response>, search?: (q: string) => unknown) {
   const DIRECTORY: CompanyDirectoryResponse = { companies: [], openCount: 0 };
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const path = String(input);
     const url = new URL(path, "https://skipwait.me");
     if (url.pathname === "/api/discovered-companies/jobs") return jobs(url);
     if (path === "/api/companies") return json(200, DIRECTORY);
-    if (url.pathname === "/api/search") return json(200, { kind: "company-name", query: url.searchParams.get("q"), companies: [], discovered: [{ ...zalando, source: "wikidata" }], discoveryState: "ok", jobLink: null, jobs: [], catalogState: "ok" });
+    if (url.pathname === "/api/search") return json(200, search ? search(url.searchParams.get("q") ?? "") : { kind: "company-name", query: url.searchParams.get("q"), companies: [], discovered: [{ ...zalando, source: "wikidata" }], discoveryState: "ok", jobLink: null, jobs: [], catalogState: "ok" });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 3 } });
     return json(404, {});
   });
@@ -207,5 +207,22 @@ describe("/explore with a worldwide company picked", () => {
     expect(commit.getAttribute("aria-describedby") && document.getElementById(commit.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Pick a Zalando job below, or paste a job link on the ask page.");
     fireEvent.click(within(card).getByRole("button", { name: "Back to results" }));
     await waitFor(() => expect(screen.queryByTestId("discovered-company-jobs")).toBeNull());
+  });
+});
+
+describe("/explore commit when the search names a company (SEARCH-company-first-jobs, D-426)", () => {
+  it("searching google never offers or opens another company's job that only mentions Google", async () => {
+    stub(() => json(404, {}), q => ({
+      kind: "company-name", query: q, companies: [], discovered: [{ name: "Google", domain: "google.com", source: "wikidata" }], discoveryState: "ok", jobLink: null,
+      jobs: [{ id: 1891, companySlug: "openai", companyName: "OpenAI", title: "Partner Applied AI Engineer, Google Cloud", locations: ["San Francisco"], applyUrl: "https://jobs.ashbyhq.com/openai/1", publishedAt: "2026-11-11T19:28:01.000Z", level: 9, referrerPresence: "none" }],
+      catalogState: "ok",
+    }));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Explore /></QueryClientProvider>);
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "google" } });
+    await screen.findByRole("list", { name: "Other jobs that mention “google”" });
+    expect(screen.queryByRole("button", { name: "Find a job" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Find your company/ }));
+    expect(go).not.toHaveBeenCalledWith(expect.stringContaining("openai"), expect.anything());
+    expect(go.mock.calls.map(call => String(call[0]))).not.toContain("/explore?company=openai");
   });
 });
