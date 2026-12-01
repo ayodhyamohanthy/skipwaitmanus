@@ -1,0 +1,76 @@
+import type { DiscoveredCompanyRef, DiscoveredJobProvider } from "../../shared/discoveredJobs";
+import type { BoardIo, BoardProbe } from "../discoveredJobBoards";
+import { parseBambooJobs, parseRecruiteeBoard, parseWorkableBoard, type CareerBoard } from "./careerJson";
+import { parsePersonioBoard, parseTeamtailorBoard } from "./careerFeeds";
+import { pageName } from "./careerPage";
+import { ripplingBoard } from "./ripplingBoard";
+import { permittedCareerRead } from "./careerRead";
+
+export const MORE_CAREER_PROVIDERS = ["workable", "personio", "bamboohr", "rippling", "teamtailor", "recruitee"] as const;
+export type MoreCareerProvider = typeof MORE_CAREER_PROVIDERS[number];
+export type CareerTarget = { provider: MoreCareerProvider; token: string; boardUrl: string; officialLink?: boolean };
+const tokenPattern = /^[a-z0-9][a-z0-9-]{0,62}$/;
+export function careerTargets(token: string): CareerTarget[] {
+  if (!tokenPattern.test(token)) return [];
+  return [
+    { provider: "workable", token, boardUrl: `https://apply.workable.com/${token}/` },
+    { provider: "personio", token, boardUrl: `https://${token}.jobs.personio.de` },
+    { provider: "bamboohr", token, boardUrl: `https://${token}.bamboohr.com/careers` },
+    { provider: "rippling", token, boardUrl: `https://ats.rippling.com/${token}/jobs` },
+    { provider: "teamtailor", token, boardUrl: `https://${token}.teamtailor.com` },
+    { provider: "recruitee", token, boardUrl: `https://${token}.recruitee.com` },
+  ];
+}
+export function careerTargetOf(url: string): CareerTarget | null {
+  const parsed = new URL(url);
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) return null;
+  const parts = parsed.pathname.split("/").filter(Boolean);
+  let token = parts[0] ?? "";
+  let provider: MoreCareerProvider | undefined;
+  if (parsed.hostname === "apply.workable.com" && token !== "j") provider = "workable";
+  if (parsed.hostname === "ats.rippling.com") provider = "rippling";
+  for (const [kind, suffix] of [["personio", ".jobs.personio.de"], ["bamboohr", ".bamboohr.com"], ["teamtailor", ".teamtailor.com"], ["recruitee", ".recruitee.com"]] as const) {
+    if (parsed.hostname.endsWith(suffix)) { provider = kind; token = parsed.hostname.slice(0, -suffix.length); }
+  }
+  if (!provider || !tokenPattern.test(token)) return null;
+  return careerTargets(token).find(target => target.provider === provider) ?? null;
+}
+export const careerBoardFound = (target: { provider: DiscoveredJobProvider; boardUrl: string }, board: CareerBoard, company?: DiscoveredCompanyRef): BoardProbe => ({
+  status: "found", ...target, jobs: board.jobs,
+  evidence: { name: board.name, website: company ? `https://${company.domain}` : board.website, jobHosts: [] },
+});
+export async function probeCareerBoard(io: BoardIo, target: CareerTarget, company: DiscoveredCompanyRef): Promise<BoardProbe> {
+  const { provider, token, boardUrl } = target;
+  if (!tokenPattern.test(token)) return { status: "failed", reason: "invalid_input" };
+  // https://www.bamboohr.com/legal/terms-of-service (2026-12-01) forbids automated copying.
+  // Keep its tested adapter available for a later permitted feed; never read a tenant meanwhile.
+  if (provider === "bamboohr") return { status: "absent" };
+  try {
+    const origin = new URL(boardUrl).origin;
+    const feed = provider === "workable" ? `https://apply.workable.com/api/v1/widget/accounts/${token}`
+      : provider === "personio" ? `${origin}/xml?language=en`
+      : provider === "rippling" ? `https://ats.rippling.com/api/v1/board/${token}/jobs`
+      : provider === "teamtailor" ? `${origin}/jobs.rss` : `${origin}/api/offers/`;
+    const xml = provider === "personio" || provider === "teamtailor";
+    const response = await permittedCareerRead(io, feed, xml ? "text" : "json");
+    if (!response.ok) return response.reason === "refused_host" || response.reason === "http_error" && response.status === 404
+      ? { status: "absent" } : { status: "failed", reason: response.reason };
+    let board: CareerBoard;
+    if (xml && "text" in response) board = provider === "personio" ? parsePersonioBoard(response.text, origin) : parseTeamtailorBoard(response.text);
+    else if ("payload" in response) {
+      if (provider === "rippling") {
+        const result = await ripplingBoard(io, response.payload, token);
+        if ("status" in result) return result;
+        board = result;
+      } else board = provider === "workable" ? parseWorkableBoard(response.payload)
+        : provider === "recruitee" ? parseRecruiteeBoard(response.payload)
+        : { jobs: parseBambooJobs(response.payload, origin) };
+    } else return { status: "failed", reason: "invalid_payload" };
+    if (!board.name && !target.officialLink) {
+      const page = await permittedCareerRead(io, boardUrl, "text");
+      if (!page.ok || !("text" in page)) return { status: "failed", reason: "evidence_unavailable" };
+      board.name = pageName(page.text);
+    }
+    return careerBoardFound(target, board, target.officialLink ? company : undefined);
+  } catch { return { status: "failed", reason: "invalid_payload" }; }
+}

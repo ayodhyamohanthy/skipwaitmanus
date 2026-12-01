@@ -21,6 +21,8 @@ import {
   type DiscoveredJobsResponse,
 } from "../shared/discoveredJobs";
 import { BOARD_TOKEN, guardedBoardIo, probeBoard, type BoardEvidence, type BoardIo, type BoardProbe, type BoardTarget } from "./discoveredJobBoards";
+import { careerTargets, probeCareerBoard } from "./jobSources/careerBoards";
+import { probeOfficialCareers } from "./jobSources/officialCareers";
 
 export const DISCOVERED_JOBS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 // Bounded memory: at most this many companies, each at most DISCOVERED_JOBS_MAX jobs.
@@ -152,17 +154,50 @@ async function readBoards(company: DiscoveredCompanyRef, at: number, deps: Disco
   const settled: (BoardProbe | undefined)[] = targets.map(() => undefined);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<void>(resolve => { timer = setTimeout(resolve, deps.deadlineMs ?? DISCOVERED_JOBS_DEADLINE_MS); });
-  const all = Promise.all(targets.map((target, index) => probeBoard(io, target).then(probe => { settled[index] = probe; })));
-  await Promise.race([all, deadline]);
+  const rawExtraIo = io.careerIo ?? io;
+  const end = Date.now() + (deps.deadlineMs ?? DISCOVERED_JOBS_DEADLINE_MS);
+  let stopped = false;
+  const canRead = () => !stopped && Date.now() < end;
+  const extraIo: BoardIo = {
+    json: (url, host) => !canRead() ? Promise.resolve({ ok: false, reason: "network_error" }) : rawExtraIo.json(url, host),
+    text: (url, host) => !canRead() ? Promise.resolve({ ok: false, reason: "network_error" }) : rawExtraIo.text(url, host),
+    leverPace: rawExtraIo.leverPace,
+  };
+  const extraTargets = careerTargets(boardTokens(company)[0] ?? "");
+  const extra: BoardProbe[] = [];
+  let officialSettled = false;
+  let foundBoard: (probe: BoardProbe) => void = () => undefined;
+  const firstBoard = new Promise<void>(resolve => {
+    foundBoard = probe => {
+      if (probe.status !== "found" || !probe.jobs.length) return;
+      const token = extraTargets.find(target => target.provider === probe.provider && target.boardUrl === probe.boardUrl)?.token
+        ?? targets.find(target => target.provider === probe.provider)?.token ?? "";
+      if (boardBelongsTo(probe.evidence, token, company)) resolve();
+    };
+  });
+  const all = Promise.all([
+    ...targets.map((target, index) => probeBoard(io, target).then(probe => { settled[index] = probe; foundBoard(probe); })),
+    ...extraTargets.map(target => probeCareerBoard(extraIo, target, company).then(probe => { extra.push(probe); foundBoard(probe); })),
+    probeOfficialCareers(extraIo, company, probe => { extra.push(probe); foundBoard(probe); }).then(() => { officialSettled = true; }),
+  ]);
+  await Promise.race([all, deadline, firstBoard]);
+  stopped = true;
   clearTimeout(timer);
-  // Most telling first: slug order, then Greenhouse, Ashby, Lever, Lever EU.
-  for (let index = 0; index < settled.length; index += 1) {
-    const probe = settled[index];
-    if (probe?.status !== "found" || !boardBelongsTo(probe.evidence, targets[index].token, company)) continue;
-    const { jobs, total } = holdJobs(probe.provider, probe.jobs);
-    return answer(company, at, { state: "listed", source: { provider: probe.provider, boardUrl: probe.boardUrl }, jobs, total });
+  // Preserve legacy provider order, but an empty older tenant never hides a populated verified board.
+  const candidates = [
+    ...settled.flatMap((probe, index) => probe?.status === "found" && boardBelongsTo(probe.evidence, targets[index].token, company) ? [probe] : []),
+    ...extra.flatMap(probe => {
+      if (probe.status !== "found") return [];
+      const token = extraTargets.find(target => target.provider === probe.provider && target.boardUrl === probe.boardUrl)?.token ?? "";
+      return boardBelongsTo(probe.evidence, token, company) ? [probe] : [];
+    }),
+  ];
+  const selected = candidates.find(probe => probe.jobs.length > 0) ?? candidates[0];
+  if (selected) {
+    const { jobs, total } = holdJobs(selected.provider, selected.jobs);
+    return answer(company, at, { state: "listed", source: { provider: selected.provider, boardUrl: selected.boardUrl }, jobs, total });
   }
-  const unsure = settled.some(probe => probe === undefined || probe.status === "failed");
+  const unsure = settled.some(probe => probe === undefined || probe.status === "failed") || extra.some(probe => probe.status === "failed") || extra.length < extraTargets.length || !officialSettled;
   return answer(company, at, { state: unsure ? "degraded" : "none", source: null, jobs: [], total: 0 });
 }
 
