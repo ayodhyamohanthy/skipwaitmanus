@@ -268,13 +268,13 @@
       "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
-        "drizzle/deploy/",
+        "drizzle/deploy/0130_referral_role_title.sql",
         "e2e/referral-title-migration.e2e.ts",
         "docs/KIT_V4_BUILD_PLAN.md",
         "docs/plans/XP-request-role-title-migration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Base migration-only prerequisite: allocate next-free SQL number, add nullable display title and explicit privacy bit, monotonic local-witness privacy backfill without changing old fields/timestamps; apply/replay MySQL and normal production checksum/readiness receipt before done. No runtime or historical title fetch.",
+      "note": "Base migration-only prerequisite: 0130_referral_role_title.sql reserved after published continuity migration 0129; nullable display title and explicit privacy bit, monotonic exact-local-witness backfill preserving old fields/timestamps. Apply/replay MySQL and normal production checksum/readiness receipt before done. No runtime or historical title fetch.",
       "epic": "ROADMAP"
     },
     {
