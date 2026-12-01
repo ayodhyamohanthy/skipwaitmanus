@@ -381,6 +381,25 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "SHARE-waiting-request",
+      "title": "One honest share post per request; only verified employees at that company can act on its link (v1, D-427)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 1,
+      "lane": "share-waiting-request",
+      "branch": "agent/queue/share-waiting-request",
+      "status": "architect",
+      "syncedTo": "D-427",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Architect first: the seeker's own post, revocable public token, no name or resume unless chosen, verify-to-act only for that company's employees, own-employer guard and blocked pairs, rate limits, loop L2 analytics.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "D-099-bonus-pages",
       "title": "Referral-bonus pages, slice A (D-099, loop L5): sourced figures, admin entry, /bonuses and /bonuses/:slug, sitemap; flags off",
       "row": "D-099",
@@ -11629,6 +11648,25 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "PUSH-notifications",
+      "title": "Free web push, opt-in and capped: referrers see new requests in seconds (v1.1, D-427)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "push-notifications",
+      "branch": "agent/queue/push-notifications",
+      "status": "architect",
+      "syncedTo": "D-427",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Architect first: VAPID keys as declared Worker secrets, opt-in after a benefit line, no personal data in payloads, caps and quiet hours, one-tap off; email stays the record (D-060).",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "EXTENSION-refer-me",
       "title": "A 'Refer me' browser button on any job page that opens a prefilled request (v2, D-426)",
       "row": "ROADMAP",
@@ -11636,15 +11674,15 @@
       "tier": 2,
       "lane": "extension-refer-me",
       "branch": "agent/queue/extension-refer-me",
-      "status": "owner",
-      "syncedTo": "D-426",
+      "status": "architect",
+      "syncedTo": "D-427",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Waits for the owner's yes on the Chrome Web Store one-time developer fee (D-031); then the packet: URL on click only, no other permissions, no data collection.",
+      "note": "Approved to build (D-427). Architect first: URL on click only, no other permissions, no data collection. Stop before publishing: the Chrome Web Store one-time developer fee is the owner's per-item yes (D-031).",
       "epic": "ROADMAP"
     },
     {

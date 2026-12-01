@@ -34,6 +34,7 @@ Goal: referrers arrive and come back. Done when 50 real companies have a verifie
 |---|---|---|
 | OPEN-contracts … OPEN-release | queued (D-425) | Referrers find opted-in candidates for their own company's open roles |
 | SEO-company-pages | new, architect | A public "Get referred at <Company>" page per company with live jobs, an honest referrer line and an invite, in the sitemap |
+| SHARE-waiting-request | new, architect (D-427) | One honest share post per request ("Anyone at <Company> who can refer me for <role>?"); only verified employees there can act on the link |
 | D-099-bonus-pages | queued | Sourced referral-bonus pages (loop L5) |
 | REASONS-coach-release | new, architect | The request-quality coach, on with a durable free-only budget stop |
 | AUTH-email-link-code, AUTH-email-link-release | queued | Email link plus code sign-in for everyone (D-406) |
@@ -50,6 +51,7 @@ Goal: people come back and believe the outcomes. Done when outcomes are recorded
 | ALERTS-referrer-joins | new, architect | "Tell me when a referrer joins at X" and matching new jobs, one email a day at most (D-060) |
 | SEARCH-workday-boards | new, architect | Public Workday job boards where a public JSON endpoint exists and terms allow |
 | SHARE-impact-card-release | new, architect | Referrers share their own impact card (built, off) |
+| PUSH-notifications | new, architect (D-427) | Free web push, opt-in and capped: a referrer sees a new request in seconds |
 | DEVICE-SIGNIN-referrer-passkeys | queued | Referrer passkeys (D-408 (2)) |
 | D-048-K-* and D-048-dark-mode | queued | The old design removed, then dark mode |
 
@@ -59,7 +61,7 @@ Goal: SkipWait is where a job search starts. Started after v1.1's numbers.
 
 | Row | Status | What it adds |
 |---|---|---|
-| EXTENSION-refer-me | new, owner | A "Refer me" button on any job page (LinkedIn, Greenhouse, Workday) that opens a prefilled request; the Chrome Web Store's one-time developer fee needs the owner's yes (D-031) |
+| EXTENSION-refer-me | new, architect (D-427) | A "Refer me" button on any job page (LinkedIn, Greenhouse, Workday) that opens a prefilled request; built now, and publishing waits for the owner's yes on the Chrome Web Store's one-time developer fee (D-031) |
 | WARM-path-finder | new, architect | A seeker uploads their own LinkedIn connections export, sees who they know at the target company and sends that person the invite link; match then delete, explicit consent, nothing sent automatically |
 | SKIPPY-fix, SKIPPY-3, SKIPPY-6, SKIPPY-stepup | queued | "Ask SkipWait": the assistant after its security fixes (D-201) |
 | GROUP-* | owner | Group Plan, after launch (D-422) |
@@ -96,8 +98,14 @@ Packet first: read a company's public Workday board only where a public JSON end
 ### SHARE-impact-card-release (architect, Tier 2, v1.1)
 Packet first: the release gates for `SHARE_IMPACT_CARD_ENABLED` / `VITE_SHARE_IMPACT_CARD` (built, off), QA, captures and the 24 h watch.
 
-### EXTENSION-refer-me (owner, Tier 2, v2)
-Waits for the owner's yes on the Chrome Web Store one-time developer fee (D-031). Then a packet: a minimal extension that reads only the current tab's URL on a click, opens skipwait.me with the job link prefilled, no other permissions, no data collection.
+### EXTENSION-refer-me (architect, Tier 2, v2)
+Approved to build (D-427). Packet first: a minimal extension that reads only the current tab's URL on a click, opens skipwait.me with the job link prefilled, no other permissions, no data collection. Building and testing stop before publishing: paying the Chrome Web Store one-time developer fee is the owner's per-item yes (D-031).
+
+### SHARE-waiting-request (architect, Tier 1, v1, D-427)
+Packet first: after a request is sent (waiting or visible), one tap prepares an honest post for LinkedIn, WhatsApp or X ("Anyone at <Company> who can refer me for <role>? I'm on SkipWait."), the seeker's own post from the seeker's own account, never posted by SkipWait. The link carries a revocable public token, lands on a page that names the company and role only (no name or resume unless the seeker chooses), and offers one action: verify a work email at that company to see the request through the normal private flow (D-019 (e), D-034). Visitors from any other company see only the general sign-up; the own-employer guard and blocked pairs apply; links are rate-limited and revocable; analytics count shares, visits, verifications and resulting referrals (loop L2). No pressure copy (D-104), no employer named as approving (D-323).
+
+### PUSH-notifications (architect, Tier 2, v1.1, D-427)
+Packet first: standard Web Push with VAPID keys (free; keys as Worker secrets declared in `.env.example`), opt-in after a clear benefit line, never on first visit; referrers get "A new referral request at <Company>", seekers get status changes; no seeker name, role details or personal data in the payload; at most a few a day per person with quiet hours; one-tap off; delivery failures and expired subscriptions handled and logged. Email (D-060) stays the record.
 
 ### WARM-path-finder (architect, Tier 1, v2)
 Packet first: the seeker's own connections export, matched in memory against directory companies and deleted after the match; explicit consent; the seeker sends each invite link themselves; nothing is stored or sent automatically.
