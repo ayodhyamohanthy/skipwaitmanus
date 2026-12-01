@@ -468,14 +468,14 @@
       "lane": "reasons-coach-release",
       "branch": "agent/queue/reasons-coach-release",
       "status": "architect",
-      "syncedTo": "D-426",
+      "syncedTo": "D-428",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: durable daily budget with a hard stop at zero spend (D-031, D-204), then the release gates. Paid spend goes to the owner rated 1-10.",
+      "note": "Architect first: durable daily budget with a hard stop, free or credit-backed provider first (D-204). D-428: build and test in full; any paid model spend is handed to the owner as the push (item, public price with source and date, one action).",
       "epic": "ROADMAP"
     },
     {
@@ -9473,10 +9473,10 @@
       "tier": 1,
       "lane": "synthetic",
       "branch": "agent/queue/rel-synthetic-journeys",
-      "status": "owner",
-      "syncedTo": "D-350",
+      "status": "todo",
+      "syncedTo": "D-428",
       "dependsOn": [],
-      "note": "D-275: packet adopted; R1-R6 are the build design and R0 (no second container, make `e2e journeys` required) is the coordinator's call. Parked at owner because every route ends in an owner action: R0 needs the owner's ruleset addition (D-212 (6)), R1-R6 need the credits hard-stop confirmation (D-204), the second-container approval and the Oct 31 pause lifted. No session builds it. D-350 (Nov 16): owner approved only R0's free part. The owner adds 'e2e journeys' as a required check in the main ruleset (owner action). R1-R6 stay parked: a second container and credits are spending. D-413 (1): owner added e2e journeys as a required check on Nov 27 (R0 done); R1-R6 stay parked.",
+      "note": "D-275: packet adopted; R1-R6 are the build design and R0 (no second container, make `e2e journeys` required) is the coordinator's call. Parked at owner because every route ends in an owner action: R0 needs the owner's ruleset addition (D-212 (6)), R1-R6 need the credits hard-stop confirmation (D-204), the second-container approval and the Oct 31 pause lifted. No session builds it. D-350 (Nov 16): owner approved only R0's free part. The owner adds 'e2e journeys' as a required check in the main ruleset (owner action). R1-R6 stay parked: a second container and credits are spending. D-413 (1): owner added e2e journeys as a required check on Nov 27 (R0 done); R1-R6 stay parked. D-428 (owner, Dec 1): build and test to the point of the second container; its paid capacity is the owner's push (amends D-422 (4) for building only).",
       "epic": "D-212"
     },
     {
@@ -11675,14 +11675,14 @@
       "lane": "extension-refer-me",
       "branch": "agent/queue/extension-refer-me",
       "status": "architect",
-      "syncedTo": "D-427",
+      "syncedTo": "D-428",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Approved to build (D-427). Architect first: URL on click only, no other permissions, no data collection. Stop before publishing: the Chrome Web Store one-time developer fee is the owner's per-item yes (D-031).",
+      "note": "Approved to build (D-427). Architect first: URL on click only, no other permissions, no data collection. D-428: build and test to a store-ready package; paying the Chrome Web Store one-time developer fee and publishing is the owner's push.",
       "epic": "ROADMAP"
     },
     {
