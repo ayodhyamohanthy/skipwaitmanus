@@ -199,6 +199,18 @@ describe("runUniversalSearch", () => {
     expect(result.discoveryState).toBe("ok");
   });
 
+  it.each([["Notion", "notion.so"], ["Rippling", "rippling.com"], ["Square", "squareup.com"], ["Box", "box.com"]])("keeps %s alongside matching catalog jobs", async (name, domain) => {
+    const candidate: DiscoveredCompany = { name, domain, source: "wikidata" };
+    const result = await runUniversalSearch(name, deps({
+      discover: async () => ({ companies: [candidate], degraded: false }),
+      searchJobs: async () => [job({ id: 88, title: `${name} Administrator` })],
+    }));
+    expect(result.kind).toBe("company-name");
+    expect(result.discovered).toEqual([candidate]);
+    expect(result.jobs.map(hit => hit.title)).toEqual([`${name} Administrator`]);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
   it("falls back to the website's own company when a posting preview cannot name one", async () => {
     const result = await runUniversalSearch("https://stripe.com/careers/123", deps({
       preview: async () => preview({ employerConfidence: "ambiguous", companyDomain: undefined, roleTitle: undefined }),
