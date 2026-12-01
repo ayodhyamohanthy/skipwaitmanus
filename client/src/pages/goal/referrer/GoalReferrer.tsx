@@ -126,8 +126,7 @@ function GoalSignInDialog({ inviteCompany, inviteCode, onClose }: { inviteCompan
         {inviteCompany ? <div className="mt-4"><ReferralCoverageInviteBanner companyDomain={inviteCompany} inviteCode={inviteCode} /></div> : null}
         <div className="mt-5">
           <MailCheck className="h-5 w-5 text-g-ink" aria-hidden="true" />
-          <h2 id="goal-referrer-sign-in-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Verify work email.</h2>
-          <p className="mb-3 mt-2 text-g-small leading-[1.6] text-g-ink-2">This confirms access to a company email address - not employment or employer endorsement.</p>
+          <h2 id="goal-referrer-sign-in-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Sign in with your work email.</h2>
         </div>
         <GoalOtpSignIn />
       </section>
