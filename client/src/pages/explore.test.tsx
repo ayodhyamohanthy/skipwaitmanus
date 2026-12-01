@@ -113,6 +113,18 @@ const companyPaths = (fetchMock: ReturnType<typeof vi.fn>) => paths(fetchMock).f
 describe("Find a referral directory", () => {
   const rowNames = ["Merkle", "Neutrinos", "skipwait.me", "TCS", "Wipro"];
 
+  it("shows cookie choices on the Explore search route", async () => {
+    stubDirectory();
+    window.localStorage.removeItem("skipwait:cookie-consent");
+    renderWithQuery(<Explore />);
+    expect(await screen.findByText("Get referred.")).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Search companies" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Find your company" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Cookie choices" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
+    expect(document.querySelector("[data-goal-bottom-bar]")).toBeTruthy();
+    window.localStorage.removeItem("skipwait:cookie-consent");
+  });
   it("renders the goal directory in alphabetical order from GET /api/companies", async () => {
     const fetchMock = stubDirectory();
     renderWithQuery(<Explore />);
