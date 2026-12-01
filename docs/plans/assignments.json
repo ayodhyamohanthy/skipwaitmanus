@@ -190,6 +190,90 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "XP-company-jobs-scannable",
+      "title": "A company's jobs read like a careers page: no paragraph per job, compact filters and keyword box, one action wording, no empty section on top (D-430)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/XP-first-experience.md",
+      "tier": 2,
+      "lane": "xp-company-jobs",
+      "branch": "agent/queue/xp-company-jobs-scannable",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "client/src/pages/ExploreCompany.tsx",
+        "design/goal-ui/captures/xp-company-jobs/",
+        "docs/plans/XP-first-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet section XP-company-jobs-scannable. 50 jobs in at most 8 phone screens; first screen shows the commit and the list's start; captures before and after.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "XP-cookie-notice",
+      "title": "The cookie notice never covers the page's search or commit on phones (D-430)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/XP-first-experience.md",
+      "tier": 2,
+      "lane": "xp-cookie-notice",
+      "branch": "agent/queue/xp-cookie-notice",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/CookieConsent.tsx",
+        "client/src/components/CookieConsent.test.tsx",
+        "design/goal-ui/captures/xp-cookie-notice/",
+        "docs/plans/XP-first-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Same words, choices and consent behaviour; a slim bottom bar on phones; captures on / and /explore at 390.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "XP-landing-mobile",
+      "title": "The phone landing: one promise, the search and one commit on the first screen, at most 3 screens, after the recorded D-414 rule 6 comparison (D-430)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/XP-first-experience.md",
+      "tier": 2,
+      "lane": "xp-landing-mobile",
+      "branch": "agent/queue/xp-landing-mobile",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [],
+      "owns": [
+        "shared/landingContent.ts",
+        "client/src/pages/GoalLanding.tsx",
+        "client/src/pages/GoalLanding.test.tsx",
+        "design/goal-ui/captures/xp-landing-mobile/",
+        "docs/plans/XP-first-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Compare live against MOBILE_LANDING_V2 at 390x844 and 320x568, record it in the packet, release the version that meets the bar (D-421 (2), D-430 (4)); fix the empty black block's cause.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "XP-request-role-title",
+      "title": "A referral request shows its real role title to referrers and seekers, never 'Role from shared job link' when the title is known (D-430)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/XP-first-experience.md",
+      "tier": 1,
+      "lane": "xp-request-role-title",
+      "branch": "agent/queue/xp-request-role-title",
+      "status": "architect",
+      "syncedTo": "D-430",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/XP-first-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Architect first: persist the title without breaking the private-job marker; migration-first; tests that private job rows never appear publicly.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "COPY-landing-referral-cost",
       "title": "The public landing explains the current request-level referral allowance, not the retired flat ask/credit model",
       "row": "D-180",

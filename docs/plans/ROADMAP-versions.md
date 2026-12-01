@@ -18,6 +18,7 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | SEARCH-worldwide-jobs-release | new, below | Turns on a worldwide company's careers-board jobs (D-424) |
 | BYOR-release | new, below | Turns on the seeker's one-time invite link (D-090): every seeker can bring the one person they know |
 | REACH-dashboard | new, architect (D-429) | Weekly reach and the most-searched companies with no referrer: the founder's outreach list |
+| XP-company-jobs-scannable, XP-cookie-notice, XP-landing-mobile, XP-request-role-title | new (D-430) | The first-experience fixes from the Dec 1 walk and signed-in journeys (`docs/plans/XP-first-experience.md`) |
 | COPY-landing-referral-cost | queued | The landing states today's pricing, not the retired "every ask costs the same" |
 | LAUNCH-qa-fixes | queued | The remaining launch QA fixes |
 
@@ -26,6 +27,7 @@ Goal: every visitor can find any company's jobs and take one honest action there
 2. All seven release lights green and the `docs/BUGFREE_GATE.md` basics green on that release; no open live-QA `bug` issue older than 24 h.
 3. At least 10 real companies (not SkipWait, not demo or test domains) with at least one verified referrer. This is the one gate code cannot meet: it is founder recruiting at the most-requested companies (the demand list shows where), inside the same system (D-360 (6)). Launching to "No referrers yet" everywhere spends the launch spike on disappointment.
 4. The announcement itself is a post in the owner's name, so it waits for his per-item yes (D-087, D-089).
+5. **The first-experience bar (D-430):** each audience's core journey passes end to end on the live site with demo accounts, every screen on it at 1280 and 390 with no open live-QA bug or "10/10 gap" issue, search to sent request under 2 minutes, work-email code to a referrer's first decision under 2 minutes, and no dead ends. The owner pitches only after this passes.
 
 ## v1: the supply engine (the first 30 days after go-live)
 
