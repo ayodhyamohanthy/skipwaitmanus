@@ -193,6 +193,18 @@ describe("goal /admin/privacy-requests (D-048-p3-admin-people)", () => {
     expect(await screen.findByText("Nothing is waiting for review.")).toBeTruthy();
   });
 
+  it("offers a reload, not a disabled 'Choose a request', when the queue is empty", async () => {
+    const fetchMock = stub({ list: reply({ requests: [] }) });
+    const { container } = renderPage(<GoalAdminPrivacyRequests />);
+    await screen.findByText("Nothing is waiting for review.");
+    expect(within(nextStep()).getByText("Nothing is waiting for a decision right now. Reload to check again.")).toBeTruthy();
+    expect(within(nextStep()).queryByRole("button", { name: "Choose a request" })).toBeNull();
+    const before = fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/admin/privacy-requests")).length;
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Reload the queue" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/admin/privacy-requests")).length).toBeGreaterThan(before));
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
   it("shows a failed load with a retry that runs the request again", async () => {
     const fetchMock = stub({ list: reply({ error: "boom" }, 500) });
     renderPage(<GoalAdminPrivacyRequests />);
