@@ -58,3 +58,4 @@ No price, money rule, login rule or legal text changes. Nothing is charged befor
 
 ## Status
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
+- SEARCH-worldwide-request-release: in progress — Claude Code · 935b — 2026-12-01 — branch agent/queue/search-worldwide-request-release
