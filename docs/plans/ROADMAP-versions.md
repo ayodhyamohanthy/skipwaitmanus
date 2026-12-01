@@ -17,7 +17,7 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | SEARCH-company-first-jobs | new, below | A company search shows that company's jobs first; other companies' mentions are labelled |
 | SEARCH-worldwide-jobs-release | implementation verified locally; release acceptance pending | Turns on a worldwide company's careers-board jobs (D-424) |
 | BYOR-release | new, below | Turns on the seeker's one-time invite link (D-090): every seeker can bring the one person they know |
-| REACH-dashboard | new, architect (D-429) | Weekly reach and the most-searched companies with no referrer: the founder's outreach list |
+| REACH-contracts → REACH-migration → REACH-backend → REACH-ui → REACH-dashboard | packet-backed Base build/release (D-429/D-430) | Recorded company-resolution reach and the private founder outreach list; collection remains unimplemented/off until the release row |
 | XP-company-jobs-scannable, XP-cookie-notice, XP-landing-mobile | new (D-430) | The first-experience fixes from the Dec 1 walk and signed-in journeys (`docs/plans/XP-first-experience.md`) |
 | XP-request-role-title-migration, XP-request-role-title | packets ready; implementation unverified | [Migration-first title display](XP-request-role-title.md), preserving private-job exclusion and unchanged money inputs |
 | COPY-landing-referral-cost | queued | The landing states today's pricing, not the retired "every ask costs the same" |
@@ -88,6 +88,8 @@ Set `BYOR_LINK_ENABLED=true` (the `wrangler.jsonc` vars) and `VITE_BYOR_LINK=tru
 
 ### REACH-dashboard (architect, Tier 2, Base, D-429/D-430)
 Packet first: count, per day and per company (directory slug or discovered domain), the searches that resolved to it and whether it had a reachable verified referrer; never the query text, a user id or an IP stored with them (a daily-rotating keyed hash only to count distinct searchers). An admin-only, `private, no-store` panel shows weekly reach (searches ending at a company with a reachable referrer, over all company-resolved searches) and the 25 most-searched companies with no referrer. It is the founder's daily outreach list (D-429). Reuse the operational activity store if it fits; otherwise contracts and migration first.
+
+The [executable packet](REACH-dashboard.md) now supplies four file-owned children at this Base position and retains `REACH-dashboard` as the release row. Explicit search selections, not suggestion GET traffic, form the denominator; daily opted-in signed-in distinct counts are separate. A minimal migration-backed store is required because the activity log lacks unique admissions and exposes identity-oriented reporting. No query/identity persistence, anonymous fingerprint, public availability change or feature completion is authorized by registration. Implementation, production migration, collection and canonical acceptance remain unverified.
 
 **D-430 re-sync:** the metric, count-only storage and private administrator audience above are unchanged. Building the dashboard and collecting eligible counts continue; using its outreach list to pitch anyone waits until the first-experience bar in go-live gate 5 passes. D-429's outreach checkpoint is 14 days after that bar passes, not a fixed December 15 deadline. The dashboard sends no outreach and does not authorize a post or message in the owner's name.
 
