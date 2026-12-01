@@ -754,22 +754,198 @@
       "epic": "ROADMAP"
     },
     {
-      "id": "SHARE-waiting-request",
-      "title": "One honest share post per request; only verified employees at that company can act on its link (v1, D-427)",
+      "id": "SHARE-contracts",
+      "title": "Lock public request-sharing privacy, lifecycle and post contracts",
       "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
+      "packet": "docs/plans/SHARE-waiting-request.md",
       "tier": 1,
-      "lane": "share-waiting-request",
-      "branch": "agent/queue/share-waiting-request",
-      "status": "architect",
+      "lane": "share-contracts",
+      "branch": "agent/queue/share-contracts",
+      "status": "todo",
       "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
+        "shared/requestSharing.ts",
+        "shared/requestSharing.test.ts",
+        "server/requestSharingContracts.test.ts",
+        "docs/plans/SHARE-waiting-request.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: the seeker's own post, revocable public token, no name or resume unless chosen, verify-to-act only for that company's employees, own-employer guard and blocked pairs, rate limits, loop L2 analytics.",
+      "note": "Strict schemas and default-off switch only. No routes, models, emission or activation.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SHARE-migration",
+      "title": "Add and verify additive request-sharing storage",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-waiting-request.md",
+      "tier": 1,
+      "lane": "share-migration",
+      "branch": "agent/queue/share-migration",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SHARE-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/*_request_sharing.sql",
+        "e2e/request-sharing-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/SHARE-waiting-request.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Allocate the next free migration after checking main and open reservations; apply-twice/drift and production checksum proof before schema-dependent code.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SHARE-storage",
+      "title": "Persist canonical-owner quotas and hash-only revocable links",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-waiting-request.md",
+      "tier": 1,
+      "lane": "share-storage",
+      "branch": "agent/queue/share-storage",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SHARE-migration",
+        "XP-request-role-title"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/requestShareStore.ts",
+        "server/requestShareEligibility.ts",
+        "server/requestShareStore.test.ts",
+        "server/requestShareEligibility.test.ts",
+        "e2e/request-sharing-store.e2e.ts",
+        "docs/plans/SHARE-waiting-request.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Real MySQL concurrency, canonical aliases, rolling quota and response-loss replay proof; safe role/private-job contract required. No routing or money changes.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SHARE-api",
+      "title": "Expose minimal public landing and work-code-gated continuation",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-waiting-request.md",
+      "tier": 1,
+      "lane": "share-api",
+      "branch": "agent/queue/share-api",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SHARE-storage"
+      ],
+      "owns": [
+        "server/requestSharing.ts",
+        "server/requestShareRoutes.ts",
+        "server/requestSharing.test.ts",
+        "server/requestShareRoutes.test.ts",
+        "server/_core/index.ts",
+        "shared/telemetryScrub.ts",
+        "shared/telemetryScrub.test.ts",
+        "server/referrerSessionGate.ts",
+        "server/referrerSessionGate.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/SHARE-waiting-request.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Off-gated owner/public/resolve routes with strict privacy, block, origin and code-session checks. Token never grants review rights; no delivery, claim, charge or notification fork.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SHARE-ui",
+      "title": "Connect sent requests to explicit sharing and normal verified review",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-waiting-request.md",
+      "tier": 1,
+      "lane": "share-ui",
+      "branch": "agent/queue/share-ui",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SHARE-api"
+      ],
+      "owns": [
+        "client/src/components/requests/RequestShareSheet.tsx",
+        "client/src/components/requests/RequestShareSheet.test.tsx",
+        "client/src/components/requests/requestSharingApi.ts",
+        "client/src/components/requests/requestSharingApi.test.ts",
+        "client/src/pages/RequestShare.tsx",
+        "client/src/pages/requestShare.test.tsx",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.share.test.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/explore/askDrawer.share.test.tsx",
+        "client/src/App.tsx",
+        "client/src/lib/clarity.ts",
+        "client/src/lib/clarity.test.ts",
+        "functions/_middleware.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "vite.config.ts",
+        "design/goal-ui/captures/request-sharing/",
+        "docs/plans/SHARE-waiting-request.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Mounted sent/My Requests/landing flow; preview, copy/device share and revoke recovery; no external post. Safe token HTML, return paths and cache exclusions. Default off; 1280/390 captures.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SHARE-qa",
+      "title": "Prove request sharing across real privacy and recovery journeys",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-waiting-request.md",
+      "tier": 1,
+      "lane": "share-qa",
+      "branch": "agent/queue/share-qa",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SHARE-ui"
+      ],
+      "owns": [
+        "e2e/request-sharing.e2e.ts",
+        "scripts/live-qa-request-sharing.mjs",
+        ".github/workflows/live-qa.yml",
+        "docs/qa/request-sharing.md",
+        "design/goal-ui/captures/request-sharing/",
+        "docs/plans/SHARE-waiting-request.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Real MySQL/local server and D-393 demo-only composed journeys. Verify native ledger and pre-accept privacy; no live switch, external post or real-money QA.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SHARE-waiting-request",
+      "title": "One honest share post per request; only verified employees at that company can act on its link (v1, D-427)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-waiting-request.md",
+      "tier": 1,
+      "lane": "share-waiting-request",
+      "branch": "agent/queue/share-waiting-request",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "SHARE-qa"
+      ],
+      "owns": [
+        "shared/requestSharing.ts (switch only)",
+        "shared/requestSharing.test.ts",
+        "docs/plans/SHARE-waiting-request.md",
+        "docs/plans/assignments.json",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "AGENTS.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/qa/request-sharing.md",
+        "design/goal-ui/captures/request-sharing/"
+      ],
+      "note": "Release parent retained at its v1 position. Six packet-backed children build default off; only this row activates REQUEST_SHARING_ENABLED after composed QA, exact canonical release, 1280/390 captures and 24h scoped Sentry. D-430 founder pitching waits for the full first-experience bar. No price, login, legal, money, external-post or BYOR-switch change.",
       "epic": "ROADMAP"
     },
     {
