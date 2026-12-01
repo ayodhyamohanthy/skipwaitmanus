@@ -11229,6 +11229,193 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner question only: exact old-company allocated/claimed/accepted work, active grants, live posts and pending/leased dispatch disposition. Return to todo only after the owner answer is in the register, affected packets/normal fixes and composed QA prove it. No default refund, retained document access or activation. Personal release is independent."
+    },
+    {
+      "id": "OPEN-contracts",
+      "title": "Open to referrals: Zod contracts, switch (off), card fields, caps and the exact DDL blueprint (D-425)",
+      "row": "OPEN",
+      "packet": "docs/plans/OPEN-to-referrals.md",
+      "tier": 1,
+      "lane": "open-contracts",
+      "branch": "agent/queue/open-contracts",
+      "status": "todo",
+      "syncedTo": "D-425",
+      "dependsOn": [],
+      "owns": [
+        "shared/openToReferrals.ts",
+        "shared/openToReferrals.test.ts",
+        "docs/plans/OPEN-to-referrals.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet rules 1-12. Contracts before logic: consent (versioned, revocable), targets (5 companies x 10 roles), anonymous card fields only, k = 3, interest (role-tied, 5 per ISO week, one open per pair, 14-day quiet close), tab states, event names, OPEN_TO_REFERRALS_ENABLED = false plus an empty pilot allowlist. Contract tests first: valid examples, every invalid edge, unknown fields.",
+      "epic": "OPEN"
+    },
+    {
+      "id": "OPEN-migration",
+      "title": "Open to referrals: additive consents, targets and interests tables, verified before runtime schema (D-425)",
+      "row": "OPEN",
+      "packet": "docs/plans/OPEN-to-referrals.md",
+      "tier": 1,
+      "lane": "open-migration",
+      "branch": "agent/queue/open-migration",
+      "status": "todo",
+      "syncedTo": "D-425",
+      "dependsOn": [
+        "OPEN-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/",
+        "docs/plans/OPEN-to-referrals.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Allocate the next free drizzle/deploy number after a main/open-PR check and pin the exact path in this row. Copy the contracts row's DDL blueprint exactly: unique open interest per referrer-seeker pair, cap enforceable in one transaction, no backfill, nothing destructive. Real-MySQL apply-twice proof; done requires the production migration gate.",
+      "epic": "OPEN"
+    },
+    {
+      "id": "OPEN-schema",
+      "title": "Open to referrals: typed schema and readiness matching the accepted migration, no flow enabled (D-425)",
+      "row": "OPEN",
+      "packet": "docs/plans/OPEN-to-referrals.md",
+      "tier": 1,
+      "lane": "open-schema",
+      "branch": "agent/queue/open-schema",
+      "status": "todo",
+      "syncedTo": "D-425",
+      "dependsOn": [
+        "OPEN-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/openToReferralsSchema.test.ts",
+        "docs/plans/OPEN-to-referrals.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Only after production migration acceptance. Match constraints, indexes and nullability; no route or UI.",
+      "epic": "OPEN"
+    },
+    {
+      "id": "OPEN-seeker-optin",
+      "title": "Open to referrals: the seeker opts in after a sent request or in settings, picks companies and roles, previews the exact card (switch off, D-425)",
+      "row": "OPEN",
+      "packet": "docs/plans/OPEN-to-referrals.md",
+      "tier": 1,
+      "lane": "open-seeker",
+      "branch": "agent/queue/open-seeker-optin",
+      "status": "todo",
+      "syncedTo": "D-425",
+      "dependsOn": [
+        "OPEN-schema"
+      ],
+      "owns": [
+        "server/openToReferralsStore.ts",
+        "server/openToReferralsSeekerRoutes.ts",
+        "server/openToReferralsSeeker.test.ts",
+        "client/src/components/requests/OpenToReferralsPrompt.tsx",
+        "client/src/components/requests/openToReferralsPrompt.test.tsx",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "docs/plans/OPEN-to-referrals.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Never pre-ticked; own-employer exclusion at opt-in; revocation effective at once; useAskComposer mount only (shared with BothRolesSheet, keep both). Captures at 1280 and 390.",
+      "epic": "OPEN"
+    },
+    {
+      "id": "OPEN-referrer-cards",
+      "title": "Open to referrals: verified referrers see anonymous cards for their own company and tap Interested for one open role (switch off, D-425)",
+      "row": "OPEN",
+      "packet": "docs/plans/OPEN-to-referrals.md",
+      "tier": 1,
+      "lane": "open-referrer",
+      "branch": "agent/queue/open-referrer-cards",
+      "status": "todo",
+      "syncedTo": "D-425",
+      "dependsOn": [
+        "OPEN-schema"
+      ],
+      "owns": [
+        "server/openToReferralsCards.ts",
+        "server/openToReferralsReferrerRoutes.ts",
+        "server/openToReferralsReferrer.test.ts",
+        "client/src/components/referrer-home/OpenCandidates.tsx",
+        "client/src/components/referrer-home/openCandidates.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "docs/plans/OPEN-to-referrals.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390.",
+      "epic": "OPEN"
+    },
+    {
+      "id": "OPEN-interest-inbox",
+      "title": "Open to referrals: Interested in you tab; accept creates a normal request to that referrer for that role, cost shown first (switch off, D-425)",
+      "row": "OPEN",
+      "packet": "docs/plans/OPEN-to-referrals.md",
+      "tier": 1,
+      "lane": "open-inbox",
+      "branch": "agent/queue/open-interest-inbox",
+      "status": "todo",
+      "syncedTo": "D-425",
+      "dependsOn": [
+        "OPEN-seeker-optin",
+        "OPEN-referrer-cards"
+      ],
+      "owns": [
+        "server/openToReferralsInterest.ts",
+        "server/openToReferralsInterest.test.ts",
+        "client/src/components/requests/InterestedInYou.tsx",
+        "client/src/components/requests/interestedInYou.test.tsx",
+        "client/src/pages/MyRequests.tsx",
+        "docs/plans/OPEN-to-referrals.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147).",
+      "epic": "OPEN"
+    },
+    {
+      "id": "OPEN-metrics",
+      "title": "Open to referrals: funnel events and an admin readout of the pilot's pass and kill numbers (D-425)",
+      "row": "OPEN",
+      "packet": "docs/plans/OPEN-to-referrals.md",
+      "tier": 2,
+      "lane": "open-metrics",
+      "branch": "agent/queue/open-metrics",
+      "status": "todo",
+      "syncedTo": "D-425",
+      "dependsOn": [
+        "OPEN-schema"
+      ],
+      "owns": [
+        "server/openToReferralsMetrics.ts",
+        "server/openToReferralsMetrics.test.ts",
+        "docs/plans/OPEN-to-referrals.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events.",
+      "epic": "OPEN"
+    },
+    {
+      "id": "OPEN-release",
+      "title": "Open to referrals: two-week pilot at named companies, QA and captures, then the owner's word to widen (D-425)",
+      "row": "OPEN",
+      "packet": "docs/plans/OPEN-to-referrals.md",
+      "tier": 1,
+      "lane": "open-release",
+      "branch": "agent/queue/open-release",
+      "status": "todo",
+      "syncedTo": "D-425",
+      "dependsOn": [
+        "OPEN-interest-inbox",
+        "OPEN-metrics"
+      ],
+      "owns": [
+        "shared/openToReferrals.ts",
+        "design/goal-ui/captures/open-to-referrals/",
+        "docs/plans/OPEN-to-referrals.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Switch and allowlist only. QA on the D-393 sandbox with demo accounts, captures at 1280 and 390, then the pilot. Kill at once on any privacy complaint. Widening needs the pass numbers and the owner's word.",
+      "epic": "OPEN"
     }
   ]
 }
