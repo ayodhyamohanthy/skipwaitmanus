@@ -1145,6 +1145,25 @@
       "note": "Hourly supervision (D-415 (1)), Nov 30: about 1,650 closed PRs exceed the 12-page landed scan, so caches never complete and old landed rows resurface (jobs-list, #1447)."
     },
     {
+      "id": "QA-account-menu-wait",
+      "title": "Signed-in Live QA waits for the account menu to render before failing a page, so a slow header no longer files a bug that closes itself minutes later (D-430 (3))",
+      "row": "D-212",
+      "packet": "docs/plans/QA-account-menu-wait.md",
+      "tier": 3,
+      "lane": "qa-account-menu-wait",
+      "branch": "agent/queue/qa-account-menu-wait",
+      "status": "done",
+      "syncedTo": "D-430",
+      "dependsOn": [],
+      "epic": "D-212",
+      "owns": [
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts",
+        "docs/plans/QA-account-menu-wait.md"
+      ],
+      "note": "Hourly supervision, Dec 1: four self-closing account-menu issues on four pages in ~22 h (#1771, #1794, #1830, #1866) from an immediate isVisible check."
+    },
+    {
       "id": "P0-goal-shell-sign-out",
       "title": "P0: the goal shell's account avatar opens the account menu, so signed-in people can sign out on /explore, /requests, /ask, /inbox and the conversation views (D-019, D-412 (6))",
       "row": "D-212",
