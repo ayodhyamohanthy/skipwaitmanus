@@ -1,0 +1,270 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  COMPANY_SEO_ENABLED, COMPANY_SEO_MAX_AGE_MS, COMPANY_SEO_MAX_BYTES,
+  companySeoDocumentSchema, companySeoLookupSchema, companySeoPublicationSchema,
+  createCompanySeoDocumentSchema, createCompanySeoPublicationSchema,
+  companySeoMetadata, companySeoDemandLine, companySeoRedirectPath,
+  isCompanySeoIndexable, normalizeCompanySeoDomain, resolveCompanySeoIdentity,
+  type CompanySeoDirectoryRecord, type CompanySeoDocument,
+} from "./companySeo";
+import { jobCatalogProviderSchema } from "./jobCatalog";
+
+const NOW = Date.parse("2026-12-01T12:00:00.000Z");
+const iso = (ms: number) => new Date(ms).toISOString();
+const schema = createCompanySeoDocumentSchema(() => NOW);
+const identity = { kind: "directory", slug: "cedar-labs", domain: "cedar-labs.com" } as const;
+const job = {
+  id: "public-role-1", sourceKey: "careers", title: "Platform engineer", locations: ["Remote"],
+  level: 4, jobFunction: "Engineering", publishedAt: iso(NOW - 86_400_000),
+  applyUrl: "https://boards.cedar-ats.com/cedar-labs/jobs/role-1",
+};
+function ready() {
+  return {
+    version: 1, state: "ready", identity, canonicalPath: "/explore/cedar-labs",
+    name: "Cedar Labs", officialWebsite: "https://cedar-labs.com/careers",
+    jobs: [{ ...job }], sources: [{ key: "careers", provider: "greenhouse", boardUrl: "https://boards.cedar-ats.com/cedar-labs", checkedAt: iso(NOW - 60_000) }],
+    checkedAt: iso(NOW - 60_000), total: 1, truncated: false,
+    generatedAt: iso(NOW), validUntil: iso(NOW + 60_000), digest: "a".repeat(64),
+    indexable: true, presence: "unknown",
+  };
+}
+const directory: CompanySeoDirectoryRecord[] = [
+  { slug: "cedar-labs", primaryDomain: "cedar-labs.com", aliasDomains: ["cedar-research.com"], status: "listed" },
+  { slug: "hidden-labs", primaryDomain: "hidden-labs.com", aliasDomains: ["hidden-alias.com"], status: "hidden" },
+];
+const lookup = (domain: string) => companySeoLookupSchema.parse({ version: 1, kind: "worldwide", domain });
+afterEach(() => vi.useRealTimers());
+
+describe("company SEO identity boundary", () => {
+  it("starts dark and normalizes source identity rather than work-email eligibility", () => {
+    expect(COMPANY_SEO_ENABLED).toBe(false);
+    expect(normalizeCompanySeoDomain("  CEDAR-LABS.COM  ")).toBe("cedar-labs.com");
+    expect(normalizeCompanySeoDomain("Bücher.com")).toBe("xn--bcher-kva.com");
+    expect(normalizeCompanySeoDomain("microsoft.com")).toBe("microsoft.com");
+    expect(lookup("CEDAR-LABS.COM").domain).toBe("cedar-labs.com");
+  });
+  it.each([
+    "https://cedar-labs.com", "cedar-labs.com:443", "cedar-labs.com/", "cedar-labs.com?x=1",
+    "cedar-labs.com#x", "user@cedar-labs.com", "cedar-labs.com%2fother", "cedar-labs.com\\other",
+    "127.0.0.1", "0x7f000001", "2130706433", "[::1]", "localhost", "corp.local", "corp.internal",
+    "gmail.com", "careers.gmail.com", "outlook.co.uk", "jobs.yahoo.com", "cedar-labs.com.",
+    `${"a".repeat(64)}.com`, `${"a.".repeat(128)}com`, "cedar labs.com", "cedar-labs.com\n",
+  ])("rejects unsafe host-only input %s", domain => {
+    expect(normalizeCompanySeoDomain(domain)).toBeNull();
+    expect(companySeoLookupSchema.safeParse({ version: 1, kind: "worldwide", domain }).success).toBe(false);
+  });
+  it("strictly bounds lookup keys, version and slugs", () => {
+    for (const value of [
+      { version: 2, kind: "directory", slug: "cedar-labs" },
+      { version: 1, kind: "directory", slug: "../private" },
+      { version: 1, kind: "worldwide", domain: "cedar-labs.com", name: "Spoof" },
+      { version: 1, kind: "worldwide", domain: "cedar-labs.com", returnUrl: "https://attacker.com" },
+    ]) expect(companySeoLookupSchema.safeParse(value).success).toBe(false);
+  });
+  it("resolves exact primary/alias domains to stored slugs, not a new brand slug", () => {
+    expect(resolveCompanySeoIdentity(lookup("cedar-research.com"), directory)).toEqual({
+      status: "resolved", identity, canonicalPath: "/explore/cedar-labs", redirect: true,
+    });
+    expect(resolveCompanySeoIdentity(companySeoLookupSchema.parse({ version: 1, kind: "directory", slug: "cedar-labs" }), directory))
+      .toMatchObject({ status: "resolved", redirect: false });
+    expect(resolveCompanySeoIdentity(lookup("jobs.cedar-labs.com"), directory)).toEqual({
+      status: "candidate", domain: "jobs.cedar-labs.com", canonicalPath: "/companies/jobs.cedar-labs.com",
+    });
+  });
+  it("never treats an unmatched worldwide candidate as source proof", () => {
+    expect(resolveCompanySeoIdentity(lookup("Bücher.com"), directory)).toEqual({
+      status: "candidate", domain: "xn--bcher-kva.com", canonicalPath: "/companies/xn--bcher-kva.com",
+    });
+    expect(resolveCompanySeoIdentity(companySeoLookupSchema.parse({ version: 1, kind: "directory", slug: "missing" }), directory))
+      .toEqual({ status: "not_found" });
+  });
+  it("vetoes hidden primary/alias identities and fails closed on ambiguity", () => {
+    for (const domain of ["hidden-labs.com", "hidden-alias.com"])
+      expect(resolveCompanySeoIdentity(lookup(domain), directory)).toEqual({ status: "not_found" });
+    const conflicting = [...directory, { ...directory[0], slug: "another-company", primaryDomain: "another-company.com", aliasDomains: ["cedar-research.com"] }];
+    expect(resolveCompanySeoIdentity(lookup("cedar-research.com"), conflicting)).toEqual({ status: "ambiguous" });
+    expect(resolveCompanySeoIdentity(lookup("hidden-alias.com"), [...directory, { ...directory[0], aliasDomains: ["hidden-alias.com"] }]))
+      .toEqual({ status: "not_found" });
+  });
+  it("also checks primary-domain ownership after a unique slug or alias match", () => {
+    const collision: CompanySeoDirectoryRecord = { slug: "other-cedar", primaryDomain: "cedar-labs.com", aliasDomains: [], status: "listed" };
+    expect(resolveCompanySeoIdentity(lookup("cedar-research.com"), [...directory, collision])).toEqual({ status: "ambiguous" });
+    const slug = companySeoLookupSchema.parse({ version: 1, kind: "directory", slug: "cedar-labs" });
+    expect(resolveCompanySeoIdentity(slug, [...directory, { ...collision, status: "hidden" }])).toEqual({ status: "not_found" });
+  });
+  it("preserves only validated action flags outside the canonical", () => {
+    expect(companySeoRedirectPath(identity, { open: "1", post: "1" })).toBe("/explore/cedar-labs?open=1&post=1");
+    expect(() => companySeoRedirectPath(identity, JSON.parse('{"returnUrl":"https://attacker.com"}'))).toThrow();
+    expect(() => companySeoRedirectPath(identity, JSON.parse('{"post":"https://attacker.com"}'))).toThrow();
+  });
+  it("preserves an existing positive opportunity id, not merely a post flag", () => {
+    expect(companySeoRedirectPath(identity, { open: "1", post: "88" })).toBe("/explore/cedar-labs?open=1&post=88");
+    expect(companySeoRedirectPath(identity, { post: "9007199254740991" })).toBe("/explore/cedar-labs?post=9007199254740991");
+    for (const post of ["0", "-1", "+1", "01", "1.0", "1e2", " 88", "88 ", "88\n", "9007199254740992", "99999999999999999", "https://attacker.com"])
+      expect(() => companySeoRedirectPath(identity, JSON.parse(JSON.stringify({ post })))).toThrow();
+    expect(() => companySeoRedirectPath(identity, JSON.parse('{"open":"88"}'))).toThrow();
+    expect(() => companySeoRedirectPath(identity, JSON.parse('{"post":"88","returnURL":"https://attacker.com"}'))).toThrow();
+  });
+  it("inherits the owning discovery validator's current ASCII-TLD limitation", () => {
+    expect(normalizeCompanySeoDomain("Bücher.com")).toBe("xn--bcher-kva.com");
+    expect(normalizeCompanySeoDomain("кедр.рф")).toBeNull();
+    expect(normalizeCompanySeoDomain("xn--d1abk0b.xn--p1ai")).toBeNull();
+  });
+});
+
+describe("strict version-one public company documents", () => {
+  it("roundtrips a single sourced live job, independent of presence or popularity", () => {
+    for (const presence of ["unknown", "none", "present"]) {
+      const document = schema.parse({ ...ready(), presence });
+      expect(schema.parse(JSON.parse(JSON.stringify(document)))).toEqual(document);
+      expect(isCompanySeoIndexable(document, NOW)).toBe(true);
+    }
+    for (const provider of jobCatalogProviderSchema.options)
+      expect(schema.safeParse({ ...ready(), sources: [{ ...ready().sources[0], provider }] }).success).toBe(true);
+  });
+  it.each(["userId", "email", "referrerId", "referrerCount", "capacity", "openToReferrals", "plan", "wallet", "request", "resume", "privateTarget", "closedAt", "descriptionHtml", "rawBody"])("rejects private sentinel %s at every object boundary", key => {
+    const doc = ready();
+    const sentinel = { [key]: "PRIVATE_SENTINEL" };
+    for (const value of [
+      { ...doc, ...sentinel }, { ...doc, identity: { ...identity, ...sentinel } },
+      { ...doc, jobs: [{ ...job, ...sentinel }] }, { ...doc, sources: [{ ...doc.sources[0], ...sentinel }] },
+      { ...doc, demand: { state: "few", ...sentinel } },
+    ]) expect(schema.safeParse(value).success).toBe(false);
+  });
+  it.each([
+    "not-a-url", "/relative/job", "javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "https://user:pass@cedar-labs.com/job",
+    "https://@cedar-labs.com/job",
+    "http://127.0.0.1/job", "http://[::1]/job", "https://2130706433/job", "https://corp.local/job",
+    "https://careers.gmail.com/job", "https://cedar-labs.com:8443/job", `https://cedar-labs.com/${"a".repeat(2048)}`,
+  ])("rejects unsafe public links %s", url => {
+    const doc = ready();
+    expect(schema.safeParse({ ...doc, officialWebsite: url }).success).toBe(false);
+    expect(schema.safeParse({ ...doc, jobs: [{ ...job, applyUrl: url }] }).success).toBe(false);
+    expect(schema.safeParse({ ...doc, sources: [{ ...doc.sources[0], boardUrl: url }] }).success).toBe(false);
+  });
+  it("checks employer/board URL containment but does not pretend it proves ownership", () => {
+    expect(schema.safeParse({ ...ready(), jobs: [{ ...job, applyUrl: "https://careers.cedar-labs.com/role" }] }).success).toBe(true);
+    for (const url of ["https://cedar-labs.com.attacker.com/job", "https://boards.cedar-ats.com/another-company/jobs/1", "https://boards.cedar-ats.com/cedar-labs-evil/1"])
+      expect(schema.safeParse({ ...ready(), jobs: [{ ...job, applyUrl: url }] }).success).toBe(false);
+    expect(schema.safeParse({ ...ready(), officialWebsite: "https://unrelated-company.com" }).success).toBe(false);
+  });
+  it("rejects unsupported, malformed, duplicate and inconsistent facts", () => {
+    const doc = ready();
+    for (const value of [
+      { ...doc, version: 2 }, { ...doc, name: "x".repeat(161) }, { ...doc, name: " " },
+      { ...doc, digest: "not-a-digest" }, { ...doc, canonicalPath: "/explore/wrong" },
+      { ...doc, canonicalPath: "https://attacker.com/explore/cedar-labs" },
+      { ...doc, canonicalPath: "/explore/cedar-labs?open=1" },
+      { ...doc, jobs: Array.from({ length: 51 }, (_, i) => ({ ...job, id: `public-${i}` })), total: 51 },
+      { ...doc, jobs: [job, job], total: 2 }, { ...doc, jobs: [{ ...job, sourceKey: "missing" }] },
+      { ...doc, sources: [...doc.sources, ...doc.sources] }, { ...doc, sources: [] },
+      { ...doc, total: 0 }, { ...doc, total: null }, { ...doc, total: 2 }, { ...doc, truncated: true },
+      { ...doc, jobs: [{ ...job, level: "Senior" }] }, { ...doc, jobs: [{ ...job, level: 11 }] },
+      { ...doc, jobs: [{ ...job, jobFunction: "Arbitrary team" }] }, { ...doc, indexable: false },
+      { ...doc, jobs: [{ ...job, publishedAt: iso(NOW + 1) }] },
+    ]) expect(schema.safeParse(value).success).toBe(false);
+    expect(schema.safeParse({ ...doc, total: 100, truncated: true }).success).toBe(true);
+    expect(schema.safeParse({ ...doc, jobs: [{ ...job, level: 10, jobFunction: null, publishedAt: null }] }).success).toBe(true);
+  });
+  it("rejects oversized UTF-8, not merely character-counted payloads", () => {
+    const jobs = Array.from({ length: 50 }, (_, i) => ({ ...job, id: `public-${i}`, locations: Array.from({ length: 20 }, () => "界".repeat(200)) }));
+    const doc = { ...ready(), jobs, total: 50 };
+    expect(new TextEncoder().encode(JSON.stringify(doc)).length).toBeGreaterThan(COMPANY_SEO_MAX_BYTES);
+    expect(schema.safeParse(doc).success).toBe(false);
+  });
+  it("accepts exactly 256 KiB and rejects the next UTF-8 byte", () => {
+    const jobs = Array.from({ length: 50 }, (_, i) => ({ ...job, id: `public-${i}`, locations: Array.from({ length: 20 }, () => "x".repeat(200)) }));
+    const doc = { ...ready(), jobs, total: 50 };
+    let remaining = COMPANY_SEO_MAX_BYTES - new TextEncoder().encode(JSON.stringify(doc)).length;
+    expect(remaining).toBeGreaterThan(0);
+    for (const item of jobs) {
+      item.locations = item.locations.map(location => {
+        const replace = Math.min(remaining, location.length);
+        remaining -= replace;
+        return "é".repeat(replace) + "x".repeat(location.length - replace);
+      });
+    }
+    expect(remaining).toBe(0);
+    expect(new TextEncoder().encode(JSON.stringify(doc)).length).toBe(COMPANY_SEO_MAX_BYTES);
+    expect(schema.safeParse(doc).success).toBe(true);
+    expect(createCompanySeoPublicationSchema(() => NOW).safeParse({ version: 1, document: doc, lastmod: null }).success).toBe(false);
+    jobs[0].title += "x";
+    expect(new TextEncoder().encode(JSON.stringify(doc)).length).toBe(COMPANY_SEO_MAX_BYTES + 1);
+    expect(schema.safeParse(doc).success).toBe(false);
+  });
+  it("permits privacy-sanitized directory demand only; missing is not zero", () => {
+    for (const demand of [{ state: "none" }, { state: "few" }, { state: "count", people: 3 }])
+      expect(schema.safeParse({ ...ready(), demand }).success).toBe(true);
+    for (const demand of [{ state: "count", people: 2 }, { state: "few", people: 2 }, { state: "count", people: 3, userIds: [1] }])
+      expect(schema.safeParse({ ...ready(), demand }).success).toBe(false);
+    const world = { ...ready(), identity: { kind: "worldwide", domain: "cedar-labs.com" }, canonicalPath: "/companies/cedar-labs.com" };
+    expect(schema.safeParse(world).success).toBe(true);
+    expect(schema.safeParse({ ...world, demand: { state: "few" } }).success).toBe(false);
+    expect(companySeoDemandLine(schema.parse(ready()))).toBeNull();
+    expect(companySeoDemandLine(schema.parse({ ...ready(), demand: { state: "few" } }))).toBe("A few people are asking for a referral at Cedar Labs.");
+  });
+});
+
+describe("state, clock and publication invariants", () => {
+  it("distinguishes healthy empty, temporary unavailable and fact-free not_found", () => {
+    const empty = { ...ready(), state: "empty", jobs: [], sources: [], total: 0, indexable: false };
+    const unavailable = { ...empty, state: "unavailable", total: null, checkedAt: null };
+    const missing = { version: 1, state: "not_found", generatedAt: iso(NOW), validUntil: iso(NOW + 60_000), digest: "b".repeat(64), indexable: false };
+    for (const value of [empty, unavailable, missing]) {
+      const doc = schema.parse(value);
+      expect(isCompanySeoIndexable(doc, NOW)).toBe(false);
+      expect(companySeoMetadata(doc, NOW).robots).toBe("noindex,follow");
+    }
+    for (const value of [
+      { ...empty, indexable: true }, { ...empty, jobs: [job] }, { ...empty, total: null },
+      { ...unavailable, jobs: [job] }, { ...unavailable, sources: ready().sources }, { ...unavailable, total: 0 },
+      { ...unavailable, checkedAt: ready().checkedAt },
+      ...["identity", "jobs", "sources", "name", "presence", "demand", "checkedAt", "total"].map(key => ({ ...missing, [key]: ready() })),
+    ]) expect(schema.safeParse(value).success).toBe(false);
+    expect(companySeoMetadata(schema.parse(missing), NOW).canonicalUrl).toBeNull();
+  });
+  it("rejects future, expired, unordered and older-than-six-hour documents", () => {
+    const doc = ready();
+    for (const value of [
+      { ...doc, generatedAt: iso(NOW + 1) }, { ...doc, validUntil: iso(NOW) },
+      { ...doc, validUntil: iso(NOW - 1) }, { ...doc, validUntil: iso(NOW + COMPANY_SEO_MAX_AGE_MS) },
+      { ...doc, checkedAt: iso(NOW + 1) }, { ...doc, checkedAt: iso(NOW - COMPANY_SEO_MAX_AGE_MS - 1) },
+      { ...doc, sources: [{ ...doc.sources[0], checkedAt: iso(NOW + 1) }] },
+      { ...doc, sources: [{ ...doc.sources[0], checkedAt: iso(NOW - COMPANY_SEO_MAX_AGE_MS - 1) }] },
+    ]) expect(schema.safeParse(value).success).toBe(false);
+    const parsed = schema.parse(doc);
+    expect(isCompanySeoIndexable(parsed, NOW + 60_000)).toBe(false);
+    expect(isCompanySeoIndexable(parsed, NOW - 1)).toBe(false);
+    expect(isCompanySeoIndexable({ ...parsed, state: "empty", indexable: true }, NOW)).toBe(false);
+    const boundary = schema.parse({ ...doc, checkedAt: iso(NOW - COMPANY_SEO_MAX_AGE_MS + 1), sources: [{ ...doc.sources[0], checkedAt: iso(NOW - COMPANY_SEO_MAX_AGE_MS + 1) }], validUntil: iso(NOW + 1) });
+    expect(isCompanySeoIndexable(boundary, NOW)).toBe(true);
+    expect(isCompanySeoIndexable(boundary, NOW + 1)).toBe(false);
+  });
+  it("reads the current clock on every parse, never at module load", () => {
+    vi.useFakeTimers(); vi.setSystemTime(NOW);
+    expect(companySeoDocumentSchema.safeParse(ready()).success).toBe(true);
+    vi.setSystemTime(NOW + 60_000);
+    expect(companySeoDocumentSchema.safeParse(ready()).success).toBe(false);
+  });
+  it("uses fixed-origin referral metadata with no count, price or guarantee", () => {
+    const doc: CompanySeoDocument = schema.parse(ready());
+    expect(companySeoMetadata(doc, NOW)).toMatchObject({ title: "Get referred at Cedar Labs", h1: "Get referred at Cedar Labs", canonicalUrl: "https://skipwait.me/explore/cedar-labs", robots: "index,follow" });
+    expect(companySeoMetadata(doc, NOW).description).toMatch(/jobs.*private referral/i);
+    expect(companySeoMetadata(doc, NOW).description).not.toMatch(/credit|guarantee|available referrer|\$|paid referral/i);
+    expect(companySeoMetadata(doc, NOW + 60_000).robots).toBe("noindex,follow");
+  });
+  it("publishes only a current eligible document and honest content lastmod", () => {
+    const publication = { version: 1, document: ready(), lastmod: iso(NOW - 30_000) };
+    const publicationSchema = createCompanySeoPublicationSchema(() => NOW);
+    expect(publicationSchema.parse(JSON.parse(JSON.stringify(publication)))).toEqual(publication);
+    for (const value of [
+      { ...publication, version: 2 }, { ...publication, lastmod: iso(NOW + 1) },
+      { ...publication, userId: "PRIVATE_SENTINEL" },
+      { ...publication, document: { ...ready(), state: "empty", jobs: [], total: 0, indexable: false } },
+    ]) expect(publicationSchema.safeParse(value).success).toBe(false);
+    vi.useFakeTimers(); vi.setSystemTime(NOW);
+    expect(companySeoPublicationSchema.safeParse(publication).success).toBe(true);
+    vi.setSystemTime(NOW + 60_000);
+    expect(companySeoPublicationSchema.safeParse(publication).success).toBe(false);
+  });
+});

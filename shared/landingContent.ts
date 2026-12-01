@@ -139,7 +139,7 @@ export const GOAL_LANDING_KICKER = "Verified referral matching";
 export const GOAL_LANDING_FOOTER_BLURB = "A warmer way in. Verified employees, private requests, their decision. skipwait.me is in beta.";
 export const GOAL_LANDING_COMPARE_COLUMN = "One request on skipwait.me";
 
-/** The three hero steps the goal landing renders; the cost body follows the D-132 flag. */
+/** The three hero steps the goal landing renders, with its shared current cost body. */
 export function goalLandingSteps(costCopy: { stepBody: string }): Array<{ title: string; body: string }> {
   return [
     { title: "Pick where you want in", body: "See the companies with verified employees inside, and the roles you can request a referral for." },
@@ -148,7 +148,7 @@ export function goalLandingSteps(costCopy: { stepBody: string }): Array<{ title:
   ];
 }
 
-/** The trust cards; the spend wording follows the D-132 flag. */
+/** The trust cards, including the shared first-visibility charge wording. */
 export function goalLandingTrust(costCopy: { waitBody: string }): Array<{ title: string; body: string; blue: boolean }> {
   return [
     { title: "A real insider reads you", body: "Every referrer proves their company email before they can see a single request.", blue: true },
@@ -157,7 +157,7 @@ export function goalLandingTrust(costCopy: { waitBody: string }): Array<{ title:
   ];
 }
 
-/** The "What never changes" list; the cost rule follows the D-132 flag. */
+/** The "What never changes" list, including the current request-level allowance rule. */
 export function goalLandingFairRules(costCopy: { fairRule: string }): string[] {
   return [
     REFERRING_FREE_LINE,
@@ -175,3 +175,40 @@ export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, stri
   { title: "People", links: [["/referrer", "Join as a referrer"], ["/help", "Help"], ["/contact", "Contact"]] },
   { title: "Legal", links: [["/terms", "Terms"], ["/privacy", "Privacy"], ["/refunds", "Refunds"], ["/cancellations", "Cancellation"]] },
 ];
+
+/**
+ * MOBILE-landing-choice (D-414): the one-screen phone landing and the /how-it-works page.
+ * The compared phone entry now has a matching responsive snapshot. The switch stays off
+ * until the remaining D-414 real-phone/sign-in-completion acceptance is supplied.
+ * Desktop keeps GoalLandingV9 either way.
+ */
+export const MOBILE_LANDING_V2 = false;
+
+/** The owner-approved phone landing words (D-414, packet docs/plans/MOBILE-app-flow.md). */
+export const MOBILE_LANDING = {
+  h1: "Referrals, straight from people inside.",
+  lead: "Verified employees, private requests, no application pile.",
+  question: "What brings you here?",
+  seekerTitle: "I want a referral",
+  seekerPlaceholder: "Company, job title or job link",
+  seekerSubmit: "Search",
+  referrerTitle: "I can refer someone",
+  referrerBody: "Help good people in through your company's own process. Always free.",
+  smallPrint: "A referral is an introduction, never a promise of a job.",
+  howLink: "How it works",
+} as const;
+
+/** "3 free requests a month": the number follows the Free plan, never hard-coded. */
+export function mobileLandingFreeNote(freePerMonth: number): string {
+  return `${freePerMonth} free requests a month`;
+}
+
+/** /how-it-works: the landing's proof content on one indexable page (D-414 rule 5). */
+export const HOW_IT_WORKS = {
+  title: "How SkipWait works",
+  description: "How a private referral request works, with sourced hiring-time figures, verified employees and the fair rules both sides keep.",
+  h1: "How a referral request works.",
+  lead: "Verified employees at the company see your request privately and decide. Here is what that changes, with the figures and their source.",
+  nextStepReason: "Search a company, job title or job link to see who can refer you.",
+  nextStepCta: "Find your company",
+} as const;

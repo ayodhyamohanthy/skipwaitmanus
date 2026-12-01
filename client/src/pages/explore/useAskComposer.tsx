@@ -31,7 +31,7 @@ import { canShowNudge, markNudgeShown } from "@/lib/upgradeNudges";
 import { uploadResume, validateResumeFile, type ResumeDoc } from "@/lib/resumeUpload";
 import { useSeekerSetup } from "@/lib/useSeekerSetup";
 import { countWords } from "@shared/askQuality";
-import type { PublicCompany } from "@shared/companies";
+import { companySlugSchema, DISCOVERED_REQUEST_ENABLED, type DiscoveredCompanyRequest, type PublicCompany } from "@shared/companies";
 import type { CatalogJob } from "@shared/jobCatalog";
 import { ADD_CREDITS_HREF, askCostLine, CREDIT_ENDED_CAVEAT, creditUsedPhrase, topUpHref, type AskCostLine } from "@shared/moneyCopy";
 import { usePlansCatalog } from "@/components/plans/plansCatalogApi";
@@ -252,6 +252,9 @@ export function sentAskDetail(input: { company: string; where: string; fastTrack
 export type AskComposer = {
   signedIn: boolean;
   url: string;
+  /** Present only for a gated worldwide-company request on /ask; not a directory identity. */
+  discoveredCompany: DiscoveredCompanyRequest | null;
+  linkOptional: boolean;
   /** `pasted`: the change came from a paste, so a link missing "https://" is completed at once. */
   onUrlChange(value: string, pasted?: boolean): void;
   /** Leaving the field completes a link typed without "https://" (owner, Nov 19 2026). */
@@ -313,12 +316,23 @@ export type AskComposer = {
   clearAfterClose(): void;
 };
 
-export function useAskComposer(company: PublicCompany | null, options?: { companyDoor?: boolean }): AskComposer {
+export function useAskComposer(directoryCompany: PublicCompany | null, options?: { companyDoor?: boolean }): AskComposer {
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
+  const isAskPage = typeof window !== "undefined" && window.location.pathname === "/ask";
+  const [prefill] = useState(() => readAskPrefill(session()));
+  const [discoveryPick, setDiscoveryPick] = useState(() => isAskPage ? readDiscoveryHandoff() : null);
+  const [discoverySelection, setDiscoverySelection] = useState<DiscoveredCompanyRequest | null>(() => {
+    if (!DISCOVERED_REQUEST_ENABLED || !isAskPage) return null;
+    return discoveryPick ? { name: discoveryPick.name, domain: discoveryPick.domain } : prefill?.discoveredCompany ?? null;
+  });
+  const discoveredCompany = DISCOVERED_REQUEST_ENABLED && isAskPage ? discoverySelection : null;
+  const company = discoveredCompany ? null : directoryCompany;
+  const linkOptional = discoveredCompany !== null;
+  const previouslySignedIn = useRef(Boolean(isSignedIn));
   const balance = useCreditBalance(Boolean(isSignedIn));
   const setup = useSeekerSetup(Boolean(isLoaded && isSignedIn), fetchToken);
   const remoteDraft = useAskDraft(Boolean(isLoaded && isSignedIn), fetchToken);
@@ -389,9 +403,9 @@ export function useAskComposer(company: PublicCompany | null, options?: { compan
   // A handoff back from sign-in (/ask keeps the link and reasons), and an ask
   // opened from a posted role ("/ask?post=<id>&job=<link>", D-022): the post
   // id travels with the send so the poster sees it first; a fresh form drops it.
-  const [prefill] = useState(() => readAskPrefill(session()));
+  // An unrelated directory draft never fills a newly picked worldwide company.
   const [startHandoff] = useState(() => readStartHandoff());
-  const [postSelection, setPostSelection] = useState<OpportunityAskSearch | null>(() => parseOpportunityAskSearch(typeof window === "undefined" ? "" : window.location.search));
+  const [postSelection, setPostSelection] = useState<OpportunityAskSearch | null>(() => discoveredCompany ? null : parseOpportunityAskSearch(typeof window === "undefined" ? "" : window.location.search));
   const [jobSelection, setJobSelection] = useState<CatalogJob | null>(null);
 
   // The posted role's link fills an untouched composer, wherever the composer lives.
@@ -439,42 +453,56 @@ export function useAskComposer(company: PublicCompany | null, options?: { compan
   // still accept only a prefill belonging to their own resolved company.
   useEffect(() => {
     if (!prefill || (window.location.pathname !== "/ask" && (!company || prefill.companySlug !== company.slug))) return;
+    if (prefill.discoveredCompany && !discoveredCompany) return;
+    if (discoveredCompany && (prefill.discoveredCompany?.domain !== discoveredCompany.domain || prefill.discoveredCompany.name !== discoveredCompany.name)) return;
     setUrl(current => current || prefill.targetRoleUrl);
     setReasons(current => (current.some(reason => reason.trim()) ? current : splitWhyMe(prefill.note)));
     if (prefill.opportunityId) {
       setPostSelection(current => (current ? { ...current, opportunityId: prefill.opportunityId! } : { opportunityId: prefill.opportunityId!, jobUrl: prefill.targetRoleUrl || null }));
     }
-  }, [prefill, company]);
+  }, [prefill, company, discoveredCompany]);
 
   // Lowest fill precedence: the /start hand-off fills only the still-empty
   // link, on /ask or where the link fits the resolved company. The account
   // draft, the posted role and the sign-in/session prefill all outrank it.
   useEffect(() => {
-    if (!startHandoff) return;
+    if (!startHandoff || discoveredCompany) return;
     if (window.location.pathname !== "/ask" && !(company && jobLinkFitsCompany(startHandoff.targetUrl, company.domains))) return;
     setUrl(current => current || startHandoff.targetUrl);
-  }, [startHandoff, company]);
+  }, [startHandoff, company, discoveredCompany]);
 
   const resumeView: AskResume = resumeFile ? { name: resumeFile.name } : uploaded ? { name: uploaded.fileName } : setup?.resume ? { name: setup.resume.fileName } : null;
   const resumeDoc = uploaded ?? (resumeFile ? null : setup?.resume ?? null);
-  // D-174-worldwide-discovery.company-context: a fresh discovered-company pick surfaces as
-  // displayed context through this existing hint field only - never a company binding, never
-  // a prefill; the seeker still pastes a real job link. Consumed on use, cleared on sign-out.
-  const [discoveryPick] = useState(() => readDiscoveryHandoff());
-  useEffect(() => { if (discoveryPick) clearDiscoveryHandoff(); }, [discoveryPick]);
+  useEffect(() => { if (isAskPage && discoveryPick) clearDiscoveryHandoff(); }, [isAskPage, discoveryPick]);
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (previouslySignedIn.current && !isSignedIn && discoveredCompany) {
+      setDiscoverySelection(null);
+      setDiscoveryPick(null);
+      setSendError(null);
+      setSent(null);
+      setSentRequestId(null);
+      setUrl("");
+      setReasons(["", "", ""]);
+      clearDiscoveryHandoff();
+      clearAskPrefill(session());
+    }
+    previouslySignedIn.current = Boolean(isSignedIn);
+  }, [isLoaded, isSignedIn, discoveredCompany]);
   // What is sent and saved: the link with "https://" added when the seeker left it off.
   const jobUrl = completeTargetRoleUrl(url).trim();
-  const hint = !company && discoveryPick && !url.trim() ? { tone: "muted" as const, text: `You picked ${discoveryPick.name} (${discoveryPick.domain}) - paste its job link below` } : linkHint(url, company, linkTouched || attempted);
+  const linkCompany = discoveredCompany ? { name: discoveredCompany.name, domains: [discoveredCompany.domain] } : company;
+  const hint = !discoveredCompany && !company && discoveryPick && !url.trim() ? { tone: "muted" as const, text: `You picked ${discoveryPick.name} (${discoveryPick.domain}) - paste its job link below` } : linkHint(url, linkCompany, linkTouched || attempted);
   // D-094 item 2 (D-264 (2), packet §4.2–4.4): the switch ships false, so this
   // makes no request and changes no check until the release row flips it. On a
   // company door a safe preview naming another company blocks Send before the
   // press; no preview, or one that is not safe, keeps today's server decision.
   const previewState = useJobLinkPreview(url, { enabled: jobLinkPrefillEnabled() });
   const jobLinkPreview = previewState.preview;
-  const jobLinkBlocked = jobLinkPrefillEnabled() && options?.companyDoor === true && company !== null && jobLinkPreview !== null
-    ? jobLinkMismatch(jobLinkPreview, company)
+  const jobLinkBlocked = jobLinkPrefillEnabled() && (options?.companyDoor === true || discoveredCompany !== null) && linkCompany !== null && jobLinkPreview !== null
+    ? jobLinkMismatch(jobLinkPreview, linkCompany)
     : null;
-  const linkOk = isValidTargetRoleUrl(url.trim()) && (!company || jobLinkFitsCompany(url, company.domains)) && !jobLinkBlocked;
+  const linkOk = (linkOptional && !url.trim()) || (isValidTargetRoleUrl(url.trim()) && (!linkCompany || jobLinkFitsCompany(url, linkCompany.domains)) && !jobLinkBlocked);
   const words = countWords(composeWhyMe(reasons));
   const tooLong = overLimitReasons(reasons).length > 0;
   // The retired level-price flag stays off. Its compatibility path still
@@ -483,26 +511,28 @@ export function useAskComposer(company: PublicCompany | null, options?: { compan
   // D-174 §6.6: a picked catalog job is always quoted, so the banded quote and
   // the send price the same job row; the retired level-price flag only gates
   // the link-only path it used to own.
-  const quoteState = useAskQuote(url, (askLevelCostOn && linkOk) || Boolean(jobSelection), {
+  const quoteState = useAskQuote(url, !discoveredCompany && ((askLevelCostOn && linkOk) || Boolean(jobSelection)), {
     catalogJobId: jobSelection?.id,
     opportunityId: postSelection?.opportunityId,
   });
-  const quote = quoteState.status === "ready" ? quoteState.quote : null;
+  const quote = !discoveredCompany && quoteState.status === "ready" ? quoteState.quote : null;
   // D-176: the same charge condition applies before every send. The server
   // decides delivery and any shortfall at commit, preserving the draft on refusal.
-  const cost: AskCostLine = quoteState.status === "pending"
+  const cost: AskCostLine = discoveredCompany
+    ? askCostLine({ open: false, balance: null })
+    : quoteState.status === "pending"
     ? { line: "Pricing this ask…", detail: "Send unlocks when the price is in.", blockedReason: "Pricing this ask…" }
     : quoteState.status === "error"
       ? { line: "We could not price this ask", detail: "Edit the job link to try again.", blockedReason: "We could not price this ask" }
       : askCostLine({ open: null, balance: quote ? quote.totalAvailable : isSignedIn && balance?.state === "ready" ? balance.count : null, cost: quote?.cost ?? (askLevelCostOn ? undefined : 1) });
   // Retain the dormant recovery callback and its destination for saved returns.
   // With the flag off the composer still makes no billing-catalog request.
-  const catalogQuery = usePlansCatalog(Boolean(isSignedIn) && askLevelCostOn);
+  const catalogQuery = usePlansCatalog(Boolean(isSignedIn) && askLevelCostOn && !discoveredCompany);
   const catalog = catalogQuery.data ?? null;
   const packsOnSale = catalog !== null ? catalog.packs.some(pack => pack.available) : true;
   const resolvedTopUpHref = topUpHref(packsOnSale);
   const topUp = null;
-  const context = company ? [company.name, roleTitleFromUrl(url)].filter(Boolean).join(" · ") : roleTitleFromUrl(url);
+  const context = discoveredCompany ? discoveredCompany.domain : company ? [company.name, roleTitleFromUrl(url)].filter(Boolean).join(" · ") : roleTitleFromUrl(url);
 
   const missing = !linkOk
     ? (jobLinkBlocked ?? (hint?.tone === "error" ? hint.text : "Add the official job link first."))
@@ -569,6 +599,7 @@ export function useAskComposer(company: PublicCompany | null, options?: { compan
   const send = async () => {
     setAttempted(true);
     setSendError(null);
+    if (sent) return;
     if (missing || blocked || sendStage !== "idle") {
       if (missing) { setSendError(missing); announceSendProblem(missing); }
       else if (blocked) announceSendProblem(blocked);
@@ -576,13 +607,20 @@ export function useAskComposer(company: PublicCompany | null, options?: { compan
     }
     if (!isSignedIn) {
       // Save the seeker's work even when the directory cannot resolve the company.
-      saveAskPrefill({
+      const saved = saveAskPrefill({
         companySlug: company?.slug ?? null,
+        discoveredCompany: discoveredCompany ?? undefined,
         targetRoleUrl: jobUrl,
         note: composeWhyMe(reasons),
         opportunityId: postSelection?.opportunityId,
       });
-      goToSeekerSignIn(askSignInReturnTo(window.location.pathname, window.location.search, postSelection, { companyDoor: options?.companyDoor === true }));
+      if (discoveredCompany && !saved) {
+        const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
+        setSendError(message);
+        announceSendProblem(message);
+        return;
+      }
+      goToSeekerSignIn(discoveredCompany ? "/ask" : askSignInReturnTo(window.location.pathname, window.location.search, postSelection, { companyDoor: options?.companyDoor === true }));
       return;
     }
     try {
@@ -593,6 +631,7 @@ export function useAskComposer(company: PublicCompany | null, options?: { compan
         reasons,
         resumeId: doc.id,
         companySlug: company?.slug ?? null,
+        discoveredCompany,
         fastTrack: fastTrackAskFields(window.location.search),
         confirmedCompanyDomain: confirmedDomain(jobUrl),
         opportunityId: postSelection?.opportunityId,
@@ -650,7 +689,10 @@ export function useAskComposer(company: PublicCompany | null, options?: { compan
           queryClient.invalidateQueries({ queryKey: ["ask-quote"] }),
         ]);
         const changed = typeof payload.error === "string" ? payload.error : "The cost changed before sending. Nothing was sent and nothing was charged - check the live price and send again if it works for you.";
-        setSendError(changed);
+        const directorySlug = discoveredCompany ? companySlugSchema.safeParse(payload.companySlug) : null;
+        setSendError(directorySlug?.success
+          ? <>{changed} <Link href={`/explore/${directorySlug.data}`} className="inline-flex min-h-11 items-center underline decoration-g-control-edge underline-offset-[3px]">Review company and cost</Link></>
+          : changed);
         announceSendProblem(changed);
         return;
       }
@@ -675,10 +717,12 @@ export function useAskComposer(company: PublicCompany | null, options?: { compan
       clearAskPrefill(session());
       clearAskTopUpSelection(session());
       clearStartHandoff();
+      clearDiscoveryHandoff();
+      setDiscoveryPick(null);
       setPostSelection(null);
       setJobSelection(null);
-      void discardAskDraftRemote(fetchToken);
-      const name = company?.name ?? created.companyDomain ?? "the company";
+      if (!discoveredCompany) void discardAskDraftRemote(fetchToken);
+      const name = discoveredCompany?.name ?? company?.name ?? created.companyDomain ?? "the company";
       const where = created.companyDomain ? `${created.companyDomain} ` : "";
       setSent({
         company: name,
@@ -745,6 +789,8 @@ export function useAskComposer(company: PublicCompany | null, options?: { compan
   return {
     signedIn: Boolean(isSignedIn),
     url,
+    discoveredCompany,
+    linkOptional,
     onUrlChange: (value, pasted) => { setUrl(pasted ? completeTargetRoleUrl(value) : value); setDraftState("idle"); },
     onUrlBlur: () => { setUrl(current => completeTargetRoleUrl(current)); setLinkTouched(true); },
     hint,
@@ -773,10 +819,10 @@ export function useAskComposer(company: PublicCompany | null, options?: { compan
     blockedSend: () => { setAttempted(true); if (blocked) announceSendProblem(blocked); },
     sendProblemField,
     linkBlocked: Boolean(jobLinkBlocked),
-    sendGuidance: !online ? blocked ?? null : cost.blockedReason && isSignedIn ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? (url.trim() && linkOk ? missing : null),
+    sendGuidance: !online ? blocked ?? null : cost.blockedReason && isSignedIn ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? ((linkOptional || url.trim()) && linkOk ? missing : null),
     creditRecovery: online && Boolean(isSignedIn && cost.blockedReason),
     send: () => { void send(); },
-    onSaveDraft: isSignedIn ? () => { void saveDraft(); } : null,
+    onSaveDraft: isSignedIn && !discoveredCompany ? () => { void saveDraft(); } : null,
     draftState,
     sendError,
     sent,

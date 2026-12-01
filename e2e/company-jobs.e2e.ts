@@ -82,7 +82,7 @@ for (const width of [1280, 390]) {
     await expect(section.getByText("Verified referrers have joined", { exact: true })).toBeVisible();
     // D-174 §6.6: the jobs list now hands the picked row to the composer, so the
     // button is live and opens the drawer with that job locked (no dead button).
-    const pick = section.getByRole("button", { name: "Request a referral" }).first();
+    const pick = section.getByRole("button", { name: "Ask for a referral" }).first();
     await expect(pick).toBeVisible();
     await pick.click();
     const drawer = page.getByTestId("goal-drawer");
@@ -121,6 +121,8 @@ for (const width of [1280, 390]) {
     catalog = { ...CATALOG, jobs: [] };
     await page.reload();
     await expect(section.getByText("No jobs were returned by this careers source.")).toBeVisible();
+    // XP-company-jobs-scannable: on phones the filters sit behind one "Filters" button (D-430 compact filters).
+    if (width === 390) await section.getByRole("button", { name: /^Filters/ }).click();
     await section.getByLabel("Location", { exact: true }).selectOption("Remote");
     await expect(section.getByText("No listed jobs match these filters.")).toBeVisible();
     await section.screenshot({ path: testInfo.outputPath(`company-jobs-filter-empty-${width}.png`) });
@@ -144,5 +146,47 @@ for (const width of [1280, 390]) {
     expect(await section.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(false);
     expect(unexpected).toEqual([]);
     expect(pageErrors).toEqual([]);
+  });
+}
+for (const width of [320, 360, 390, 1280]) {
+  test(`signed-out /jobs discovery header fits at ${width}`, async ({ page }, testInfo) => {
+    const unexpected: string[] = [];
+    const pageErrors: string[] = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    await page.setViewportSize({ width, height: width === 1280 ? 800 : width === 390 ? 664 : 568 });
+    await page.route("**/api/**", async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const json = (body: object | null, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+      if (request.method() !== "GET") {
+        unexpected.push(`${request.method()} ${url.pathname}`);
+        return json({ error: "Signed-out header check must stay read-only" }, 405);
+      }
+      if (url.pathname === "/api/trpc/auth.me") return json([{ result: { data: { json: null } } }]);
+      if (url.pathname === "/api/jobs") return json({ jobs: [] });
+      return json({});
+    });
+
+    await page.goto(`${PREVIEW_ORIGIN}/jobs`);
+    await expect(page.getByRole("link", { name: "Roles", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Openings", exact: true })).toBeVisible();
+    const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+    await expect(signIn).toBeVisible();
+    const layout = await page.evaluate(() => {
+      const button = [...document.querySelectorAll("button")].find(element => element.textContent?.trim() === "Sign in");
+      return {
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        signInRight: button?.getBoundingClientRect().right ?? null,
+      };
+    });
+    expect(layout.documentWidth).toBeLessThanOrEqual(width);
+    expect(layout.bodyWidth).toBeLessThanOrEqual(width);
+    if (layout.signInRight === null) throw new Error("The visible Sign in button has no layout box");
+    expect(layout.signInRight).toBeLessThanOrEqual(width);
+    expect(unexpected).toEqual([]);
+    expect(pageErrors).toEqual([]);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: testInfo.outputPath(`jobs-header-${width}.png`), fullPage: false });
   });
 }

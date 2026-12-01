@@ -1,0 +1,58 @@
+# D-057 employment and history: change proof, never change the person
+
+> Read `docs/BRIEF.md`, [the parent](D-057-referrer-continuity.md), contracts, migration and storage packets.
+
+| Field | Value |
+|---|---|
+| Task / tier | `D-057-referrer-continuity.employment` / 1 |
+| Lane / branch | `d057-continuity-employment` / `agent/queue/d057-continuity-employment` |
+| Depends on | `D-057-referrer-continuity.storage` |
+| Checked | main `00eb6acb5f94d4dba933c7c726c10b7334ac7296`, D-424 |
+
+## Goal and governing rules
+
+D-057: "the referrer profile moves to the new company, the old company's access ends, and the record carries over"; in a gap the person keeps the record "with referrer features off until a current work email is verified". D-245 invalidates earlier session proofs when employment changes. D-398 keeps chosen names owned; D-400 preserves founder identity; D-414/D-415 protect the current employer across aliases/domains. D-038/D-076/D-147 money and document lifecycle rules are not reinterpreted here. D-370 requires protected green CI.
+
+## Current behavior, verified by symbol
+
+- `drizzle/schema.ts:75-84`: a profile holds one current work domain/verified time; no gap/history or credential-retirement receipt.
+- `server/db.ts:1713-1761`, `completeWorkEmailOtpEnrollment({ receipt,email,userId,inviteCode? })`: account/email/purpose-bound receipt consumption and profile upsert in one transaction, followed by recoverable waiting delivery. The existing receipt is not selected-session bound.
+- `server/db.ts:1764-1780`, `saveVerifiedWorkEmail(userId,email)`: profile upsert plus first-visibility delivery. It is not a complete employer-change transition.
+- `server/_core/otpLogin.ts:81-95`: standalone code login resolves the work credential and can enroll a profile that has no current work access. Ended credentials need an independent durable denial to prevent restoring a former employer.
+- `server/db.ts:1344-1370,1427-1444`: current impact readers require work access; the broader summary also calls `ensureTokenWallet`. Do not reuse that mutating/wallet-bearing reader for gap history.
+- `server/db.ts:1471-1504`: chosen fast-track names are retained on employer change; public resolution already requires a current matching verified profile. Preserve, do not recycle or reconstruct this identity.
+- `server/ownEmployerGuard.ts:45-69`: every verified profile of the canonical person participates in current-employer privacy.
+
+## Exact scope
+
+New `server/referrerEmployment.ts`, `server/referrerEmployment.test.ts`, `server/referrerEmploymentStore.ts`, `server/referrerEmploymentStore.test.ts`, `server/referrerHistory.ts`, `server/referrerHistory.test.ts`, and this packet. Consume the storage/model contract. Existing auth, DB enrollment/access, delivery/notification, post/link and route call sites belong to the integration row. No new schema, money/ledger change, dependency, provider setting, legal wording or activation.
+
+## Service contract and transaction
+
+1. `startEmploymentChange(source,{operationId,email,expectedEmploymentVersion})` validates the fresh active source and selected session, work-domain policy, exact current version, durable limits and personal-login recovery before a move/gap. Prove a replacement with the existing in-portal OTP sender/verify service; bind its receipt digest, exact HMAC work-email fingerprint, source session and purpose to the continuity intent. A standalone login or D-245 referrer-actions proof cannot authorize this operation.
+2. `commitEmploymentChange(source,intentId)` and `enterEmploymentGap(source,{operationId,expectedEmploymentVersion})` use the common lock order and app clock. Lock the canonical person/current user and current-employment version before old-work inspection or mutation. Ambiguous multiple canonical users/employments require review, not automatic consolidation. Recheck revocation/suspension, exact receipt/version and method before consumption.
+3. Until the owner answers the parent question, refuse `active_referrals_require_policy` if old-company allocation/claim/accepted work, an active document grant, a live old-company opportunity post or a pending/leased old-work dispatch needs disposition. Include closed accepted requests whose grant remains active. Refuse before consuming proof or changing profile, alias, deadlines, allocation, grant, delivery or ledger. No silent release, refund, transfer, close, retained-access default or partial success. This is a pending-owner boundary, not the final feature policy.
+4. For a decided safe case, claim the newly proved work email and attach its `work_email_otp` provider alias to the same canonical user/person in the profile/event/intent transaction; a foreign owner refuses before mutation. Write one employment event/result, move that user's profile to the newly proved domain/time, or clear current verification for a gap. Never create/reparent a user/person, combine history, rewrite acceptance events, touch a wallet or grant free delivery. Existing history remains on the same user. No usable personal login -> gap refuses `personal_login_required` before mutation.
+5. Retire former work credentials durably without deleting/recycling ownership. An old work-email code/login or work-bound passkey cannot re-enter the private record, restore old employment or count as proof for the new employer. Keep these denials when creation switches are rolled back. Address reassignment is a neutral conflict/private review, never entry to the former employee's record.
+6. Invalidate old session-bound employment proofs using the new verification/version and existing revocation boundaries; do not upgrade an existing personal session into a code session. Current/new work actions still require D-245/D-408 proof. Preserve usable personal login and founder access while ending obsolete work-credential authority.
+7. Keep a chosen screen name reserved to its original person. A gap pauses public link access without releasing the name; a move uses the existing D-398 link behavior. Public lookup and queued first-look/posted-role actions recheck the current company; old URLs reach nobody, never a colleague. The integration row owns those existing callers.
+8. Delivery/notification eligibility and actions must use the same current-employment version. The integration row acquires this guard before request locks for current-company referrer mutations and before committing allocation/delivery authorization; a move cannot race a new old-company claim or document grant after its eligibility check. Preserve existing seeker-wallet/request lock discipline and perform no network call while a transaction is open. Deferred email/Slack work rechecks current eligibility before a new dispatch; already-dispatched external messages cannot be recalled and are not reported as recalled.
+9. Post-commit current-company waiting delivery uses the existing keyed delivery/reconcile path. A delivery error is logged/alerted and retried by the existing scheduler, not a reason to roll back an already acknowledged employment change or bill anything twice. New pending-action notices use the existing transactional notification/email path, preferences and D-060 cap, with direct safe links and no private identity in public evidence.
+
+## Private history projection
+
+`readPrivateReferrerHistory(userId)` authenticates/validates the exact canonical user and reads immutable outcome/transition evidence for that user only, independent of current employment. Return private aggregate introductions/outcomes/history counts, not active request IDs, seeker identity, documents, DMs, employer tooling, wallets, rankings or share-card metrics. An ambiguous multi-user canonical person refuses review rather than summing their state. A failed read is an error, never zero. The new projection works in a personal session/gap but confers no referrer action permission.
+
+## Red-first tests and races
+
+Cover initial enrollment versus replacement, valid same-user move, usable-personal-login gap and gap refusal without it; wrong source/session/purpose/fingerprint, stale version, used/expired receipt, old login/passkey/proof resurrection, another canonical person's state/history denial, ambiguous-user refusal, stable chosen-name reservation, all-domain own-employer behavior and no wallet access by the history reader. Every unresolved old-work/grant case leaves all source/referral/ledger rows byte-for-byte unchanged. Failure during profile/event/intent writes rolls back; lost response returns the same owned operation. Concurrent move versus move and claim/allocation/accept versus move must serialize using the version/lock boundary; real scheduling proof belongs to QA.
+
+## Steps, acceptance and stop
+
+Implement the disabled service/store/private projection together with meaningful regression fixtures. Run the dedicated employment/history suites and affected existing work-email/impact/link/own-employer controls plus `pnpm check` once; runtime build and exact required CI still apply. Commit/push `feat(referrer): preserve private history across bounded employment changes`; update this one-line Status. Protected auto-merge; both creation switches stay off.
+
+Done is a tested service boundary and explicit unresolved-policy refusal, not activated employer change or a settled old-work disposition. If a needed access path has no current/version predicate, hand its exact call site to integration; do not duplicate policy in another module. If an owner answer changes request/grant/money treatment, amend contracts/owning tests through the normal queue before that action releases. Never infer the answer from a profile upsert.
+
+## Status
+
+D-057-referrer-continuity.employment: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — employment/gap/history services unbuilt; old-work policy and composed access/concurrency acceptance remain unverified.

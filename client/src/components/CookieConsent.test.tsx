@@ -13,9 +13,21 @@ vi.mock("@microsoft/clarity", () => ({ default: { consentV2 } }));
 vi.mock("@/lib/clarity", () => ({ isClarityActive: () => clarity.active }));
 
 beforeEach(() => { window.localStorage.clear(); consentV2.mockReset(); clarity.active = false; });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.removeItem("skipwait:cookie-consent");
+});
 
 describe("CookieConsent", () => {
+  it("pins the open phone notice edge-to-edge at the bottom and above shell navigation", () => {
+    render(<CookieConsent />);
+    const banner = screen.getByRole("dialog", { name: "Cookie choices" });
+    expect(banner.className).toContain("max-gdesk:inset-x-0");
+    expect(banner.className).toContain("max-gdesk:bottom-0");
+    expect(banner.className).toContain("max-gdesk:[body:has([data-goal-bottom-bar])_&]:bottom-14");
+    expect(banner.className).toContain("gdesk:bottom-[max(1.5rem,env(safe-area-inset-bottom))]");
+    expect(banner.className).toContain("max-gdesk:shadow-none");
+  });
   it("shows on first visit and stores an essential-only choice", () => {
     render(<CookieConsent />);
     expect(screen.getByRole("dialog", { name: "Cookie choices" })).toBeTruthy();

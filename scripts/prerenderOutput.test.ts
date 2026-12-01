@@ -7,6 +7,7 @@ import { main } from "./prerender-public-pages";
 import { PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { GUIDES } from "../client/src/content/guides";
 import { GOAL_LANDING_H1 } from "../shared/landingContent";
+import { JSDOM } from "jsdom";
 
 /**
  * The prerender step had no test that ran it. A refactor of the file-writing
@@ -69,11 +70,15 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     }
   });
 
-  it("gives the home page the goal landing's headline, exactly one H1, and no FAQ markup the page does not print", () => {
+  it("gives each responsive home view one headline and no unprinted FAQ markup", () => {
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
     expect(home).toContain(GOAL_LANDING_H1);
     expect(home).not.toContain('"@type":"FAQPage"');
-    expect(home.match(/<h1/g)?.length).toBe(1);
+    const dom = new JSDOM(home);
+    const views = dom.window.document.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
+    expect(views.length).toBeGreaterThan(0);
+    for (const view of views) expect(view.querySelectorAll("h1").length).toBe(1);
+    dom.window.close();
   });
 
   it("gives every page a description, a canonical and a breadcrumb", () => {

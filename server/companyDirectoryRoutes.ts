@@ -6,11 +6,12 @@
 //                                  employee-posted roles (D-022), newest first
 //   GET  /api/admin/companies?q=   admin: every company with status and domains
 //   GET  /api/admin/companies/unmatched-domains  admin, flagged: verified work domains no company owns
+//   GET  /api/admin/companies/discovered admin, flagged: newest 100 admitted discoveries
 //   POST /api/admin/companies      admin: create (strict Zod body)
 //   PATCH /api/admin/companies/:id admin: edit, hide/list, add/remove alias domains
 // Contracts live in shared/companies.ts; services are injectable for tests.
 import express, { type Express, type Request, type Response } from "express";
-import { adminCompanyCreateSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, type CompanyDirectoryResponse, type PublicCompany } from "../shared/companies";
+import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, type CompanyDirectoryResponse, type PublicCompany } from "../shared/companies";
 import { searchCompanies } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
@@ -18,6 +19,7 @@ import { companyOpportunitiesResponseSchema } from "../shared/companyOpportuniti
 import { getCompanyDirectoryEntry, listAdminCompanies, listCompanyDirectory } from "./companyDirectory";
 import { CompanyConflictError, CompanyInputError, CompanyNotFoundError, createCompany, listUnmatchedWorkDomains, updateCompany, type UnmatchedWorkDomain } from "./companyDirectoryAdmin";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
+import { listDiscoveredCompanies } from "./discoveredCompanyAdd";
 import { companyResponseSignalEnabled, loadCompanyResponseSignal } from "./companyResponseSignal";
 import { registerCompanyDemandRoutes } from "./companyDemandRoutes";
 import { listCompanyOpportunityPosts } from "./db";
@@ -44,6 +46,8 @@ export type CompanyDirectoryRouteDeps = {
   /** D-097: off until QA verifies. Defaults to UNMATCHED_DOMAINS_ENABLED=true. */
   unmatchedDomainsEnabled?: () => boolean;
   listUnmatchedWorkDomains?: () => Promise<UnmatchedWorkDomain[]>;
+  discoveredRequestEnabled?: () => boolean;
+  listDiscoveredCompanies?: () => Promise<AdminCompany[]>;
 };
 
 const PUBLIC_CACHE = "public, max-age=60";
@@ -158,6 +162,16 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
       const query = typeof req.query.q === "string" ? req.query.q.slice(0, 100) : undefined;
       res.json({ companies: await adminList(query) });
     } catch (error) { failure(res, error, "We could not load companies"); }
+  });
+
+  app.get("/api/admin/companies/discovered", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (!(deps.discoveredRequestEnabled ?? (() => DISCOVERED_REQUEST_ENABLED))()) return res.status(404).json({ error: "Not found" });
+    try {
+      const identity = await requireAdmin(req, res); if (!identity) return;
+      const companies = await (deps.listDiscoveredCompanies ?? listDiscoveredCompanies)();
+      res.json(adminCompanyListResponseSchema.parse({ companies }));
+    } catch (error) { failure(res, error, "We could not load discovered companies"); }
   });
 
   app.get("/api/admin/companies/unmatched-domains", async (req, res) => {
