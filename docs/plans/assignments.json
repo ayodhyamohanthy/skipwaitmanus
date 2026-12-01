@@ -760,7 +760,7 @@
       "lane": "share-waiting-request",
       "branch": "agent/queue/share-waiting-request",
       "status": "architect",
-      "syncedTo": "D-427",
+      "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
