@@ -276,6 +276,31 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "XP-referral-words-surfaces",
+      "title": "Users see 'referral request', not 'ask', on the request list, referrer queue and home, and conversations (D-180, D-430)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/XP-first-experience.md",
+      "tier": 2,
+      "lane": "xp-referral-words",
+      "branch": "agent/queue/xp-referral-words-surfaces",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "design/goal-ui/content.json",
+        "client/src/pages/myRequests.goal.test.tsx",
+        "design/goal-ui/captures/xp-referral-words/",
+        "docs/plans/XP-first-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Visible wording only; IDs, routes, stages, analytics names and money copy unchanged (money copy stays with D-180-referral-words). Render tests reject the whole word ask/asks in visible text; captures at 1280 and 390.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "COPY-landing-referral-cost",
       "title": "The public landing explains the current request-level referral allowance, not the retired flat ask/credit model",
       "row": "D-180",
