@@ -11,6 +11,7 @@ import { checkPostingAllowance, opportunityLimits } from "./opportunityLimits";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { workEmailStorageKeys } from "./workEmailKey";
 import { publicDisplayName } from "../shared/publicDisplayName";
+import { normalizeVerifiedEmail } from "../shared/loginIdentity";
 import { REQUEST_INBOX_LINK_ENABLED, isChosenScreenName, isSafeFastTrackAlias, publicScreenName, type PublicReferralLinkPayload } from "../shared/requestInboxLink";
 import { passReasonSeekerLabel } from "../shared/passReasons";
 import { CREDIT_ENDED_CAVEAT } from "../shared/moneyCopy";
@@ -153,7 +154,7 @@ export function resolveSyncedUserRole(input: { openId: string; email?: string | 
   return input.requestedRole ?? input.existingRole ?? (ownerMatches ? "admin" : "user");
 }
 
-export function normalizeVerifiedEmail(email: string) { return email.trim().normalize("NFKC").toLowerCase(); }
+export { normalizeVerifiedEmail };
 
 /** Resolve a login subject to a canonical account. Provider+subject aliases win.
  * A verified email may claim an existing unique account. Unverified email never
