@@ -170,3 +170,4 @@ Primary technical references read December 1, 2026 (rationale, not product accep
 ## Status
 
 - SEO-company-pages architecture: GPT-6.1 Sol · 0e35, 2026-12-01 — claim `e9eb10e0c`; packet/five-row split, 244 focused tests, registry invariants, decision-ID check and typecheck passed; implementation, migration, activation and live acceptance unverified.
+- SEO-company-contracts: in progress — GPT-6.1 Sol · 32af — 2026-12-01 — branch `agent/queue/seo-company-contracts`; source/contracts and live acceptance unverified.
