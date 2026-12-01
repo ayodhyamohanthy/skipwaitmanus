@@ -5,7 +5,8 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CompanyDirectoryResponse } from "@shared/companies";
+import { DISCOVERED_REQUEST_ENABLED, type CompanyDirectoryResponse } from "@shared/companies";
+import { DISCOVERY_HANDOFF_KEY } from "./discoveryHandoff";
 import type { DiscoveredJob, DiscoveredJobsResponse } from "@shared/discoveredJobs";
 import type * as DiscoveredJobsModule from "@shared/discoveredJobs";
 
@@ -213,10 +214,13 @@ describe("/explore with a worldwide company picked", () => {
     expect(within(section).getByRole("heading", { name: "Jobs at Zalando" })).toBeTruthy();
     await within(section).findByText("Software Engineer 1");
     expect(jobCalls(fetchMock)[0].searchParams.get("domain")).toBe("zalando.de");
-    // The black commit never jumps to another company's keyword match while the pick stands.
-    const commit = screen.getByRole("button", { name: /^Find/ });
-    expect(commit.getAttribute("aria-disabled")).toBe("true");
-    expect(commit.getAttribute("aria-describedby") && document.getElementById(commit.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Pick a Zalando job below, or paste a job link on the ask page.");
+    // The released request action keeps the exact company and never falls through to another company's job.
+    expect(DISCOVERED_REQUEST_ENABLED).toBe(true);
+    const commit = within(card).getByRole("link", { name: "Request a referral" });
+    expect(commit.getAttribute("href")).toBe("/ask");
+    expect(screen.queryByRole("button", { name: /^Find/ })).toBeNull();
+    fireEvent.click(commit);
+    expect(JSON.parse(localStorage.getItem(DISCOVERY_HANDOFF_KEY) ?? "null")).toEqual({ ...zalando, at: expect.any(Number) });
     fireEvent.click(within(card).getByRole("button", { name: "Back to results" }));
     await waitFor(() => expect(screen.queryByTestId("discovered-company-jobs")).toBeNull());
   });
