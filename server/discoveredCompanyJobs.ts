@@ -9,6 +9,7 @@
 //
 // Honest failure: a board that failed or ran out of time makes the answer "degraded" (never cached,
 // never "none"); "none" means every board answered and none is the company's.
+import { getDomain } from "tldts";
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import { assignJobLevel } from "../shared/jobLevel";
 import { classifyJobFunction } from "../shared/jobFunctionClassifier";
@@ -37,7 +38,7 @@ const NAME_FILLER = new Set([
   "the", "inc", "incorporated", "llc", "llp", "ltd", "limited", "plc", "corp", "corporation", "co", "company",
   "gmbh", "ag", "se", "sa", "sas", "nv", "bv", "ab", "asa", "oy", "oyj", "spa", "srl", "pte", "pty", "kk", "group", "holding", "holdings",
 ]);
-const SECOND_LEVEL_SUFFIX = /^(?:co|com|net|org|gov|edu|ac|ltd|plc)\.[a-z]{2}$/;
+
 
 /** The words of a company name that identify it, lowercase ASCII, legal forms dropped. */
 export function nameWords(name: string): string[] {
@@ -52,9 +53,7 @@ export const sameCompanyName = (a: string | undefined, b: string): boolean => {
 
 /** The registrable domain of a host (example.co.uk, example.com), lowercase, no www. */
 export function registrableDomain(host: string): string {
-  const labels = host.toLowerCase().replace(/\.$/, "").replace(/^www\./, "").split(".");
-  const keep = labels.length >= 3 && SECOND_LEVEL_SUFFIX.test(labels.slice(-2).join(".")) ? 3 : 2;
-  return labels.slice(-keep).join(".");
+  return getDomain(host.toLowerCase().replace(/\.$/, ""), { allowPrivateDomains: true }) ?? "";
 }
 const hostOf = (url: string | undefined): string | undefined => {
   if (!url) return undefined;
@@ -82,6 +81,7 @@ export function boardTargets(company: DiscoveredCompanyRef): BoardTarget[] {
 /** The ownership rule above. */
 export function boardBelongsTo(evidence: BoardEvidence, token: string, company: DiscoveredCompanyRef): boolean {
   const official = registrableDomain(company.domain);
+  if (!official) return false;
   const website = hostOf(evidence.website);
   if (website && registrableDomain(website) === official) return true;
   if (evidence.jobHosts.some(host => registrableDomain(host) === official)) return true;

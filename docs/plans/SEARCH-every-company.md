@@ -79,5 +79,12 @@ No price, money rule, login rule or legal text changes. Nothing is charged befor
 
 ## Status
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
+- SEARCH-jobs-more-sources: takeover — Cline GPT-6 · 19a5 — December 2, 2026; preserved source `8b8781a53`, claim `a7870afca`; eight completeness/robots/ownership regressions reproduced red, then 65 focused tests passed. Full gate, provider-policy readback and canonical release remain unverified.
+
+### December 2 takeover verification
+
+Read receipt: main `9170b102b660f45239cddb8af035e23a62581eba`; `instructions.md`, BRIEF/PRD/AGENTS, BUILD_CONTINUITY, COLLABORATION, BUGFREE_GATE, queue, this packet and D-426–D-431 checked. Prior carrier had source commit `8b8781a53` and no PR. The previous session's dirty worktree is preserved and untouched; official takeover uses a separate session worktree and pushes only to the assigned task carrier. Growth loop L1: more accurate company jobs support an honest next referral action.
+
+The takeover fixes early caching of partial structured lists, selected robots crawl-delay groups and public/private-suffix ownership using the existing `tldts` dependency. Exports and response shape remain compatible. No schema, dependency, configuration, price, sign-in or legal-copy change. Local fixtures are verification data only; provider admission and canonical exact-release acceptance remain separate.
 - `SEARCH-jobs-more-sources` implements the bounded feed/structured-data readers and official-link ownership checks; `SEARCH-careers-site-detect` separately owns finding careers links from homepages/sitemaps, broader ATS detection and scheduled refresh. No duplicate discovery path is added here.
 - SEARCH-find-every-company: in progress — GPT-6 · e0a4 — 2026-12-01 — takeover `d751d8a0f`, preserved red fixtures `b8fab3cab`; 113 focused tests/typecheck/build/static audits pass, real-source HTTP 200 returns Notion/Rippling/Box; full-suite and canonical release remain unverified.
