@@ -63,6 +63,13 @@ owns only its marketing-copy source, mounted/prerender consumers and proof;
 legal text, prices, actual charging and switches stay unchanged. Registration
 does not claim a repair or completed release; status lives in its packet.
 
+December 1 Base execution: [REACH-dashboard](plans/REACH-dashboard.md) now has
+four file-owned contract/migration/backend/UI children immediately before its
+retained release row. Counts use explicit recorded company resolutions, never
+cached suggestion traffic or identity-bearing activity rows. Collection starts
+off; no runtime, migration or completed analytics is claimed by registration.
+D-430's first-experience bar still holds founder pitching; status lives in the packet.
+
 | # | Task (audit feature names) | Depends on | Size | Status |
 |---|---|---|---|---|
 | PREMIUM-total-label | Owner-registered narrow Pay selected-total label repair; packet `docs/plans/PREMIUM-total-label.md`, Tier 1, lane premium-display. | — | S | done — Gemini 3.8 Flash · 8f37 — PR #467 (independent review passed). |
