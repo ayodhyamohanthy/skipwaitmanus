@@ -1,6 +1,6 @@
 # SkipWait brief — read this first (every AI model)
 
-Sources of truth: `docs/DECISIONS.md` (the register; it wins over every other doc where grounded in the owner's latest word, and frozen decisions hold until the owner reopens them, D-225), `AGENTS.md` (rules and the live system map) and `docs/KIT_V4_BUILD_PLAN.md` §3b (the queue). If this brief disagrees, they win; fix it in the same push (D-073). Read them in full first.
+Sources of truth: `docs/DECISIONS.md` (register; overrides other docs per the owner's latest word; frozen decisions hold until the owner reopens them, D-225), `AGENTS.md` (rules and the live system map) and `docs/KIT_V4_BUILD_PLAN.md` §3b (the queue). If this brief disagrees, they win; fix it in the same push (D-073). Read them in full first.
 
 ## What SkipWait is
 - skipwait.me: a job seeker sends one ask (an official careers-site or ATS job link, a resume, a short note); only that employer's work-email-verified employees can see, accept and refer.
@@ -46,7 +46,7 @@ Sources of truth: `docs/DECISIONS.md` (the register; it wins over every other do
 - **Green before `main` (D-082/D-370).** Integrate current main; land through protected PR auto-merge (merge commit) with exact required CI and main CI green. Only main's fix lands while it is red. No independent review, landing slot, direct main push or bypass. Docs-only changes use focused checks and required CI; moving main alone needs no full local re-gate. Never weaken a test or use `--no-verify`.
 - **Release proof.** Deploys are path-filtered and wait for target main CI before migrations/uploads. Red, missing, skipped or superseded evidence refuses release. Retry/recovery: [`docs/DEPLOY.md`](DEPLOY.md). Verify web/API against expected deployed SHA, readiness and active revision; inspect changed UI at 1280/390. Clean task branches after live check (`node scripts/branch-cleanup.mjs --apply --only <id>`). Mark done only with exact release evidence.
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
-- Owner actions: plan §6. System map: `AGENTS.md`.
+- Actions: §6. Map: `AGENTS.md`. [Outcomes off](plans/OUTCOME-tracking.md).
 
 ## Group Plan (Oct 31)
 

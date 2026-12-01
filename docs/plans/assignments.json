@@ -12533,22 +12533,187 @@
       "note": "Owner question only: exact old-company allocated/claimed/accepted work, active grants, live posts and pending/leased dispatch disposition. Return to todo only after the owner answer is in the register, affected packets/normal fixes and composed QA prove it. No default refund, retained document access or activation. Personal release is independent."
     },
     {
+      "id": "OUTCOME-contracts",
+      "title": "Lock private participant outcome schemas, aggregation rules and default-off switch (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-contracts",
+      "branch": "agent/queue/outcome-contracts",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [],
+      "owns": [
+        "shared/referralOutcomes.ts",
+        "shared/referralOutcomes.test.ts",
+        "server/referralOutcomeContracts.test.ts",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Strict independent report/replay/privacy contracts and exact additive DDL blueprint before migration. No lifecycle, money, identity or activation change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-migration",
+      "title": "Add durable participant outcome receipts with apply-twice and production checksum proof (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-migration",
+      "branch": "agent/queue/outcome-migration",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/*_referral_outcomes.sql",
+        "e2e/referral-outcomes-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Allocate next free number against main/open reservations; guarded additive table, uniqueness/FK/check/drift tests and actual production application before schema-dependent landing. No number reserved by planning.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-storage",
+      "title": "Persist independent outcome reports with epoch authorization, durable replay and private counts (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-storage",
+      "branch": "agent/queue/outcome-storage",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/referralOutcomeStore.ts",
+        "server/referralOutcomeStore.test.ts",
+        "server/referralOutcomeEligibility.ts",
+        "server/referralOutcomeEligibility.test.ts",
+        "server/companyOutcomeCounts.ts",
+        "server/companyOutcomeCounts.test.ts",
+        "e2e/referral-outcomes-store.e2e.ts",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Migration/checksum first. Request-lock authorization and actor revisions; latest reports before consent filtering, canonical deduplication, three-seeker/three-referrer public bucket floors. No lifecycle/ledger/grant/email mutation.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-api",
+      "title": "Mount default-off participant outcome and anonymous company-count endpoints (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-api",
+      "branch": "agent/queue/outcome-api",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-storage"
+      ],
+      "owns": [
+        "server/referralOutcomeRoutes.ts",
+        "server/referralOutcomeRoutes.test.ts",
+        "server/_core/index.ts",
+        "server/referrerSessionGate.ts",
+        "server/referrerSessionGate.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fresh proof only for referrer actor; preserve seeker path. Strict origin/schema, neutral denial, no-store and private projection. Existing progress/identity/money behavior unchanged; switch remains false.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-ui",
+      "title": "Connect independent private reports and consented company facts to existing conversations (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-ui",
+      "branch": "agent/queue/outcome-ui",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-api"
+      ],
+      "owns": [
+        "client/src/components/outcomes/",
+        "client/src/pages/ReferralConversation.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/SeekerConversation.goal.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+        "client/src/pages/referralConversation.outcomes.test.tsx",
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/pages/explore/companyOutcomes.test.tsx",
+        "design/goal-ui/captures/referral-outcomes/",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "GoalSheet with unchecked sharing/aggregate consent, correct/remove/retry, server eligibility and actor cache clearing; preserve native lifecycle and request CTAs. Real 1280/390 captures, flag stays false.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-qa",
+      "title": "Prove outcome privacy, concurrency, recovery and unchanged money/access in sandbox (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-qa",
+      "branch": "agent/queue/outcome-qa",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-ui"
+      ],
+      "owns": [
+        "e2e/referral-outcomes.e2e.ts",
+        "scripts/live-qa-referral-outcomes.mjs",
+        ".github/workflows/live-qa.yml",
+        "docs/qa/referral-outcomes.md",
+        "design/goal-ui/captures/referral-outcomes/",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Real MySQL and composed D-393 demo journeys; independent reports, threshold/consent revocation, replay, block and epoch denials; native lifecycle/ledger/grants/notifications unchanged. No production activation.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "OUTCOME-tracking",
       "title": "Private referral outcomes and per-company counts at 3 or more (v1.1, D-426)",
       "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
+      "packet": "docs/plans/OUTCOME-tracking.md",
       "tier": 1,
       "lane": "outcome-tracking",
       "branch": "agent/queue/outcome-tracking",
-      "status": "architect",
-      "syncedTo": "D-426",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-qa"
       ],
-      "note": "Architect first: contracts, migration and schema rows before logic; never a promise of an outcome (D-323).",
+      "owns": [
+        "shared/referralOutcomes.ts (switch only)",
+        "shared/referralOutcomes.test.ts",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "AGENTS.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/qa/referral-outcomes.md",
+        "design/goal-ui/captures/referral-outcomes/"
+      ],
+      "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access.",
       "epic": "ROADMAP"
     },
     {

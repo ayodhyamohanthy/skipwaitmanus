@@ -57,6 +57,10 @@ Requests do not expire (`ASK_NO_EXPIRY_ENABLED=true`), and old waiting requests 
 - Loops L1 to L4. Measure: asks per company, companies with a verified referrer, asks answered within 5 days, reports-as-annoying.
 - Worldwide-company requests (D-423) are built behind `DISCOVERED_REQUEST_ENABLED=false`: a discovered pick reaches `/ask` with an optional job link, sign-in preserves it, and Send revalidates the exact official domain before admitting the company. Requests reuse the existing no-cost waiting/delivery/reconfirmation path; coverage appearing before send is refused for explicit price review. The admin overview lists actual additions, not claimed employer participation. The default-off build does not satisfy the separate sandbox QA or authorize activation.
 
+## Private outcome reports (v1.1, D-426)
+
+The [OUTCOME packet](plans/OUTCOME-tracking.md) registers six contract/migration/storage/API/UI/QA children before its retained release (loop L3). Participants independently report only after proven referral, private by default, with correction/removal and explicit partner sharing. Only seeker-consented reports can enter company buckets, requiring three distinct seekers and three accepted referrers. Reports never change referral lifecycle, billing, access or notifications. New behavior starts off; runtime, migration and canonical acceptance remain unimplemented/unverified.
+
 ## Skippy (in-product assistant, code name Skippie; D-136 to D-143, D-201)
 Skippy is a chat front door to what the product already does. It asks, shows an approve or deny card, then acts through the same server functions as the normal pages. User-facing name Skippy (founder's final word, Oct 22). Code and routes keep the name Skippie for now.
 - **Audiences:** seekers (ask for a referral by chat), admins (read first, then approved actions), and seekers' own AI agents (only with permission).
