@@ -76,12 +76,34 @@ describe("Goal /referrer workspace", () => {
     stubWorkspace();
     renderWithQuery(<Referrer />);
     expect(await screen.findByRole("dialog")).toBeTruthy();
-    expect(screen.getByText("Verify work email.")).toBeTruthy();
-    expect(screen.getByLabelText("Company email")).toBeTruthy();
+    expect(screen.getByText("Sign in with your work email.")).toBeTruthy();
+    expect(screen.getByLabelText("Work email")).toBeTruthy();
     expect(screen.getAllByTestId("goal-field").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Help when the fit feels right.")).toBeTruthy();
+  });
+
+  it("keeps the referrer entry concise, preserves details in a disclosure, and explains an empty submit", async () => {
+    authState.isSignedIn = false;
+    const fetchMock = stubWorkspace();
+    renderWithQuery(<Referrer />);
+    const dialog = await screen.findByRole("dialog", { name: "Sign in with your work email." });
+
+    expect(screen.getByText("We'll send a code to confirm you work there. We use it only for that.")).toBeTruthy();
+    expect(screen.getByText("Always free. Referrers are never paid.")).toBeTruthy();
+    const disclosure = dialog.querySelector("details");
+    expect(disclosure?.open).toBe(false);
+    expect(disclosure?.querySelector("summary")?.textContent).toBe("How it works");
+    expect(disclosure?.textContent).toContain("not employment or employer endorsement");
+    expect(disclosure?.textContent).toContain("name and resume stay hidden until you accept");
+
+    const send = screen.getByRole("button", { name: "Send my code" });
+    expect(send.hasAttribute("data-g-primary")).toBe(true);
+    expect(send.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(send);
+    expect((await screen.findByRole("alert")).textContent).toBe("Enter your work email first.");
+    expect(fetchMock.mock.calls.some(call => String(call[0]).includes("/api/auth/otp/send"))).toBe(false);
   });
 
   it("keeps Tab inside the OTP dialog so background actions stay unreachable", async () => {
@@ -105,7 +127,7 @@ describe("Goal /referrer workspace", () => {
     stubWorkspace();
     const { unmount } = renderWithQuery(<Referrer />);
     expect(await screen.findByRole("dialog")).toBeTruthy();
-    expect(screen.getByLabelText("Company email")).toBeTruthy();
+    expect(screen.getByLabelText("Work email")).toBeTruthy();
     unmount();
     authState.isSignedIn = true;
     stubWorkspace();
@@ -137,8 +159,8 @@ describe("Goal /referrer workspace", () => {
     expect(await screen.findByRole("dialog")).toBeTruthy();
     const fetchMock = vi.fn(async (_url: string) => ({ ok: false, status: 400, json: async () => ({ error: "Personal email providers cannot access private referral requests. Use your company address." }) }));
     vi.stubGlobal("fetch", fetchMock);
-    fireEvent.change(screen.getByLabelText("Company email"), { target: { value: "person@gmail.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send sign-in code" }));
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "person@gmail.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send my code" }));
     await screen.findByRole("alert");
     expect(screen.getByText(/personal email providers cannot access private referral requests/i)).toBeTruthy();
     expect(fetchMock.mock.calls.every(call => String(call[0]).includes("/api/auth/otp/send"))).toBe(true);

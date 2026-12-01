@@ -115,13 +115,11 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
   return (
     <>
       <div aria-hidden="true" style={{ height: bannerHeight }} data-testid="cookie-consent-spacer" />
-      {/* Goal system (D-048-F-shell-parts): a floating dialog, so it follows the
-          popover rules - goal radius and popover shadow, no kit elevation - and
-          it carries .g-scope itself because it renders outside the app shell on
-          the signed-out landing. The words and the two choices are unchanged. */}
-      <div ref={bannerRef} role="dialog" aria-label="Cookie choices" className="g-scope fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] mx-auto max-w-xl rounded-g-popover border border-g-control-edge bg-g-surface p-5 shadow-g-popover gdesk:bottom-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <CookieWords className="text-g-body text-g-ink" />
-        <div className="mt-4 flex flex-wrap justify-end gap-2">
+      {/* Desktop keeps the floating card; phones use an edge-to-edge bar.
+          GoalShell's existing marker reserves its visible phone tab bar. */}
+      <div ref={bannerRef} role="dialog" aria-label="Cookie choices" className="g-scope fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] mx-auto max-w-xl rounded-g-popover border border-g-control-edge bg-g-surface p-5 shadow-g-popover max-gdesk:inset-x-0 max-gdesk:bottom-0 max-gdesk:max-w-none max-gdesk:rounded-none max-gdesk:border-x-0 max-gdesk:border-b-0 max-gdesk:border-g-hairline max-gdesk:px-4 max-gdesk:pt-2 max-gdesk:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-gdesk:shadow-none max-gdesk:[body:has([data-goal-bottom-bar])_&]:bottom-14 gdesk:bottom-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <CookieWords className="text-g-body text-g-ink max-gdesk:text-g-meta" />
+        <div className="mt-4 flex flex-wrap justify-end gap-2 max-gdesk:mt-2">
           <button type="button" onClick={() => save("essential")} className={CHOICE_CLASS}>Essential only</button>
           <button type="button" onClick={() => save("all")} className={CHOICE_CLASS}>Accept all</button>
         </div>

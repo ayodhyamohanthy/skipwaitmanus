@@ -25,23 +25,31 @@ export const companySlugSchema = z.string().regex(COMPANY_SLUG_PATTERN, "Use 1-4
 export const companyDomainSchema = z.string().trim().toLowerCase()
   .regex(DOMAIN_PATTERN, "Enter a company domain like acme.com")
   .refine(isCorporateEmailDomain, "Personal email domains can't be company domains");
+/** Source-backed company identity is distinct from the stricter work-email eligibility policy. */
+const CONSUMER_MAIL_FAMILY = /^(?:gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|aol|protonmail|gmx|zohomail|yandex|rediffmail|rediff|tutanota|fastmail|qq|163|126|naver|daum|seznam|mailinator|guerrillamail|yopmail)(?:\.[a-z]{2,3}){1,2}$/;
+const discoveredDomainSchema = z.string().trim().toLowerCase()
+  .regex(DOMAIN_PATTERN, "Enter a company domain like acme.com")
+  .refine(host => !host.split(".").some((_, start, parts) => CONSUMER_MAIL_FAMILY.test(parts.slice(start).join("."))), "A mailbox provider can't be a discovered company");
+
 
 const label = (max: number) => z.string().trim().min(1).max(max);
 
-export const companyFunctionsSchema = z.array(label(40)).min(1).max(8)
+const directoryFunctionsSchema = z.array(label(40)).max(8)
   .refine(list => new Set(list.map(item => item.toLowerCase())).size === list.length, "List each function once");
+export const companyFunctionsSchema = directoryFunctionsSchema.min(1);
 
 /** One directory entry as every public reader sees it. */
 export const publicCompanySchema = z.object({
   slug: companySlugSchema,
   name: label(160),
   initials: label(4),
-  industry: label(80),
-  location: label(80),
-  functions: companyFunctionsSchema,
-  blurb: label(240),
-  /** Verified-email domains, primary first. Used by /verify to match the work email. */
-  domains: z.array(companyDomainSchema).min(1),
+  // Discovery proves identity, not these optional facts. Empty values mean not supplied, never invented metadata.
+  industry: z.string().trim().max(80),
+  location: z.string().trim().max(80),
+  functions: directoryFunctionsSchema,
+  blurb: z.string().trim().max(240),
+  /** Official company domains, primary first. Work-email verification applies its own stricter policy. */
+  domains: z.array(discoveredDomainSchema).min(1),
   /**
    * Retired from public responses (D-174 public-payload, D-176): the server no
    * longer sends it. Optional for one release so older readers and fixtures
@@ -75,7 +83,7 @@ export const adminCompanySchema = publicCompanySchema.omit({ referrerPresence: t
   id: z.number().int().positive(),
   status: z.enum(companyStatuses),
   sortOrder: z.number().int(),
-  primaryDomain: companyDomainSchema,
+  primaryDomain: discoveredDomainSchema,
   updatedAt: z.string(),
 });
 export type AdminCompany = z.infer<typeof adminCompanySchema>;
@@ -151,28 +159,27 @@ export function isUnknownCompany(source: CompanyIdentitySource): boolean {
 /** D-174 search: one `q`, no other keys; results carry no availability field (D-176). */
 export const companySearchQuerySchema = z.strictObject({ q: z.string().trim().max(80) });
 
+/** Opaque reach proof: base64url payload and lowercase HMAC-SHA256; verification is server-only.
+ * Kept with discovery contracts so both search responses share it without an import cycle. */
+export const reachWitnessSchema = z.string().max(768).regex(/^[A-Za-z0-9_-]+\.[a-f0-9]{64}$/);
+
 /** A worldwide discovery candidate (D-174-worldwide-discovery): resolved from a free source, keyed by its
  *  official domain. Never a directory row: no slug, no availability, no referrer claims. */
-/**
- * A discovered company's official domain. The directory's corporate-email rule is
- * NOT applied: it exists for work-email verification, and it blocks dual-use hosts
- * like zoho.com, which is Zoho Corporation's official domain. Discovery only ever
- * displays the candidate; pure mailbox-provider families are still refused.
- * Mirrors shared/const.ts CONSUMER_PROVIDER_FAMILY (kept apart: the exact list there
- * carries the verification-only dual-use entries like zoho.com).
- */
-const CONSUMER_MAIL_FAMILY = /^(?:gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|aol|protonmail|gmx|zohomail|yandex|rediffmail|rediff|tutanota|fastmail|qq|163|126|naver|daum|seznam|mailinator|guerrillamail|yopmail)(?:\.[a-z]{2,3}){1,2}$/;
-const discoveredDomainSchema = z.string().trim().toLowerCase()
-  .regex(DOMAIN_PATTERN, "Enter a company domain like acme.com")
-  .refine(host => !host.split(".").some((_, start, parts) => CONSUMER_MAIL_FAMILY.test(parts.slice(start).join("."))), "A mailbox provider can't be a discovered company");
 
 export const discoveredCompanySchema = z.strictObject({
   name: label(160),
   domain: discoveredDomainSchema,
   logoUrl: z.string().url().max(500).optional(),
   source: z.enum(["wikidata"]),
+  reachWitness: reachWitnessSchema.optional(),
 });
 export type DiscoveredCompany = z.infer<typeof discoveredCompanySchema>;
+
+/** SEARCH-worldwide-open-request (D-423): shipped dark; activation needs the owner's separate release word. */
+export const DISCOVERED_REQUEST_ENABLED = false;
+/** A pick is a lookup request, never proof that the client owns or identified the domain. */
+export const discoveredCompanyRequestSchema = discoveredCompanySchema.pick({ name: true, domain: true }).strict();
+export type DiscoveredCompanyRequest = z.infer<typeof discoveredCompanyRequestSchema>;
 
 export const companySearchResponseSchema = z.object({
   companies: z.array(publicCompanySchema.omit({ openToReferrals: true, referrerPresence: true }).strict()).max(10),
