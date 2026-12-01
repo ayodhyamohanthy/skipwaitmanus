@@ -51,7 +51,7 @@ Steps that need his own devices or accounts (real-device checks, admin captures,
 
 **Reporting:** he gets a short board report instead of routine questions.
 
-**10/10 precheck and proof (D-437, binding).** Before building or handing over anything, write what would make it 10/10 for the user: every audience, device and entry path, the empty, error and offline states, and what would make a person trust it and tell a friend. Build to that list, then prove it yourself with tests, a journey signed in as that audience on desktop and phone, and live checks with screenshots. Only steps that truly need the founder reach him, last and with the proof attached.
+**10/10 precheck and proof (D-437, binding).** Before building or handing over anything, write what would make it 10/10 for the user, first time and every time: any user (every audience, screen-reader and keyboard users, every supported language), any device and entry path, any location (any country, slow or offline network), the empty, error and offline states, and what would make a person trust it and tell a friend. Build to that list, then prove it yourself with tests, a journey signed in as that audience on desktop and phone, and live checks with screenshots. Only steps that truly need the founder reach him, last and with the proof attached.
 
 **Unchanged:** CI, money, privacy and identity rules.
 
