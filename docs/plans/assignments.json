@@ -1152,7 +1152,7 @@
       "tier": 3,
       "lane": "qa-account-menu-wait",
       "branch": "agent/queue/qa-account-menu-wait",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-430",
       "dependsOn": [],
       "epic": "D-212",

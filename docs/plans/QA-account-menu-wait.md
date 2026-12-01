@@ -30,3 +30,4 @@ No route, role, viewport, issue-filing, workflow or product change.
 ## Status
 
 - Dec 1 2026: registered by Claude Code · 77ec under the hourly supervision authorized in D-415 (1) and D-430 (3).
+- Dec 1 2026: built by Claude Code · 77ec. Red first (late-button and call-order tests failed on the immediate check), then the five live QA suites passed, 305/305. Row registered by PR #1869; this pull request lands the fix. Release acceptance: no self-closing "Account menu is not visible" issue after it ships.
