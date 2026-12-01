@@ -124,6 +124,6 @@ Packet first: the seeker's own connections export, matched in memory against dir
 
 ## Status
 - ROADMAP-versions: written by Claude Code · c9d4, 2026-12-01 (D-426); queue reordered in the same pull request.
-- BYOR-release: in progress — GPT-6.1 Sol · f3f2 — 2026-12-01 — branch `agent/queue/byor-release`; sandbox invite journeys, 1280/390 captures and release acceptance unverified.
+- BYOR-release: blocked — GPT-6.1 Sol · f3f2 — 2026-12-01 — branch `agent/queue/byor-release`; existing D-393 sandbox always creates demo-seeker requests as covered and BYOR requires `waitingForCoverage`, so flags/captures/release acceptance are unverified; no flags changed.
 - SEARCH-company-first-jobs: done — Claude Code · c9d4, 2026-12-01: a company search lists its own jobs first and labels other companies' mentions; the commit acts only on the named company's jobs.
 - REACH-dashboard: re-synced — GPT-6.1 Sol · 4008, 2026-12-01: D-430 packet, first-experience acceptance and outreach-start requirements added; architect split, implementation and release remain unverified.
