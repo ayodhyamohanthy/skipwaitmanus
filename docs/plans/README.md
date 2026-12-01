@@ -145,6 +145,17 @@ all other rows retain their order and claims. This registers no source claim,
 public bonus page, feature activation or completed migration.
 
 
+## v1 public request-sharing execution (December 1)
+
+[`SHARE-waiting-request`](SHARE-waiting-request.md) supplies six file-owned
+contract/migration/storage/API/UI/QA children, immediately before its retained
+release parent at the existing v1 position. Public company/role links do not
+reserve a referrer or grant private access; canonical-owner lifecycle and
+normal verification/queue/privacy/charging remain authoritative. Every build
+starts off. Registration is not implementation, migration or live acceptance;
+D-430's first-experience and founder-outreach boundary remain in force.
+
+
 ## December 1 landing referral-cost wording
 
 [`COPY-landing-referral-cost`](COPY-landing-referral-cost.md) appends FIFO as
