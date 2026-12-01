@@ -159,6 +159,10 @@ export function isUnknownCompany(source: CompanyIdentitySource): boolean {
 /** D-174 search: one `q`, no other keys; results carry no availability field (D-176). */
 export const companySearchQuerySchema = z.strictObject({ q: z.string().trim().max(80) });
 
+/** Opaque reach proof: base64url payload and lowercase HMAC-SHA256; verification is server-only.
+ * Kept with discovery contracts so both search responses share it without an import cycle. */
+export const reachWitnessSchema = z.string().max(768).regex(/^[A-Za-z0-9_-]+\.[a-f0-9]{64}$/);
+
 /** A worldwide discovery candidate (D-174-worldwide-discovery): resolved from a free source, keyed by its
  *  official domain. Never a directory row: no slug, no availability, no referrer claims. */
 
@@ -167,6 +171,7 @@ export const discoveredCompanySchema = z.strictObject({
   domain: discoveredDomainSchema,
   logoUrl: z.string().url().max(500).optional(),
   source: z.enum(["wikidata"]),
+  reachWitness: reachWitnessSchema.optional(),
 });
 export type DiscoveredCompany = z.infer<typeof discoveredCompanySchema>;
 
