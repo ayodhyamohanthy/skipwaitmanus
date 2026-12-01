@@ -75,6 +75,14 @@ unchanged real-MySQL journey must pass required CI before landing. This repair
 changes no rendered UI, so the prior component captures remain its UI evidence,
 not a new canonical acceptance claim.
 
+Required [CI 46545160285](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46545160285)
+passes on repair `6bcf9d6f08`: typecheck, production build, all three unit shards
+and the aggregate, plus 68 real-server/MySQL journeys. The unchanged
+`e2e/discovered-request.e2e.ts` now passes its same-domain race, concurrent quota,
+free waiting/replay and once-only first-visibility debit assertions. Migration
+application/replay also passed. Protected current-main integration and canonical
+release verification remain separate; admission stays off.
+
 ## Not changed
 Prices, money rules, the login rule, employer resolution for job links of directory companies, and legal text.
 
@@ -82,4 +90,4 @@ Prices, money rules, the login rule, employer resolution for job links of direct
 - SEARCH-worldwide-gaps: registered by Claude Code · cb1d, 2026-11-30 (D-423); nothing built yet.
 - SEARCH-website-brand-match: in progress — GPT-6.1 Sol · 68ab — 2026-11-30 — branch `agent/queue/search-website-brand-match`, official claim `19cb516eb`; brand fallback, 37 tests, typecheck, build and live-source local HTTP smoke passed; protected CI and canonical release unverified.
 - SEARCH-worldwide-company-jobs: done — be444fd41 — Claude Code · c9d4, 2026-11-30: built dark behind DISCOVERED_JOBS_ENABLED (every job, LinkedIn-style filters, D-424); unverified until the owner's release word flips the switch and a live check runs.
-- SEARCH-worldwide-open-request: CI repair — GPT-6.1 Sol · 9f4f — 2026-12-01 — [PR #1823](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1823) fixes quota timestamp precision and registers the admin component; 116 focused tests, typecheck/build/audits pass; required CI, real-MySQL and release acceptance unverified; switch off.
+- SEARCH-worldwide-open-request: CI green — GPT-6.1 Sol · 9f4f — 2026-12-01 — [PR #1823](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1823), repair `6bcf9d6f08`, [required CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46545160285), 68 MySQL journeys and 116 local focused tests pass; current-main landing/release acceptance pending; switch off.
