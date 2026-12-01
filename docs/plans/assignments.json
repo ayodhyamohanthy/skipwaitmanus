@@ -11231,6 +11231,35 @@
       "note": "Owner question only: exact old-company allocated/claimed/accepted work, active grants, live posts and pending/leased dispatch disposition. Return to todo only after the owner answer is in the register, affected packets/normal fixes and composed QA prove it. No default refund, retained document access or activation. Personal release is independent."
     },
     {
+      "id": "COPY-landing-referral-cost",
+      "title": "The public landing explains the current request-level referral allowance, not the retired flat ask/credit model",
+      "row": "D-180",
+      "packet": "docs/plans/COPY-landing-referral-cost.md",
+      "tier": 1,
+      "lane": "copy-landing-referral-cost",
+      "branch": "agent/queue/copy-landing-referral-cost",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [
+        "BANDED-release"
+      ],
+      "epic": "D-180",
+      "owns": [
+        "shared/moneyCopy.ts",
+        "shared/moneyCopy.test.ts",
+        "shared/landingContent.ts",
+        "client/src/pages/GoalLanding.tsx",
+        "client/src/pages/GoalLanding.test.tsx",
+        "client/src/pages/GoalLandingV9.test.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "design/goal-ui/captures/landing-referral-cost/**",
+        "docs/plans/COPY-landing-referral-cost.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-200 execution under D-153/D-173/D-180/D-219/D-367: December 1 canonical home on 77aea2ef renders Every ask costs the same at 1280/390. Repair only the landing marketing cost helper and mounted/prerender consumers; preserve legal constants, actual charging, prices, legacy recovery and every switch. Appended FIFO; registration is not a source claim or acceptance."
+    },
+    {
       "id": "OPEN-contracts",
       "title": "Open to referrals: Zod contracts, switch (off), card fields, caps and the exact DDL blueprint (D-425)",
       "row": "OPEN",
