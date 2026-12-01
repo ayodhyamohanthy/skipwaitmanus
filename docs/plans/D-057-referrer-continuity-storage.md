@@ -49,4 +49,4 @@ Done means compatible models/readers with negative ownership proof; not linked l
 
 ## Status
 
-D-057-referrer-continuity.storage: in progress — GPT-6.1 Sol · 07c8 — 2026-12-01 — migration production checksum/schema acceptance is not published; exact models/readers, ownership proof and runtime acceptance remain unverified.
+D-057-referrer-continuity.storage: takeover — GPT-6.1 Sol · fd08 — 2026-12-01 — merged current main at 6ba96e09; migration apply job passed, exact production checksum/schema readback and storage implementation remain unverified.
