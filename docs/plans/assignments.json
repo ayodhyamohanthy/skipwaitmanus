@@ -841,14 +841,14 @@
       "lane": "reasons-coach-release",
       "branch": "agent/queue/reasons-coach-release",
       "status": "architect",
-      "syncedTo": "D-428",
+      "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: durable daily budget with a hard stop, free or credit-backed provider first (D-204). D-428: build and test in full; any paid model spend is handed to the owner as the push (item, public price with source and date, one action).",
+      "note": "Architect first: durable daily budget with a hard stop, free or credit-backed provider first (D-204). D-428: build and test in full; any paid model spend is handed to the owner as the push (item, public price with source and date, one action). D-429/D-430: full executable packet and file-owned v1 build/QA/release rows; preserve data-terms and sole-provider gates; first-experience journey/capture acceptance required, and founder pitching waits for that bar. This re-sync changes no runtime or switch.",
       "epic": "ROADMAP"
     },
     {
