@@ -18,7 +18,7 @@
 | Rippling | **none: read as a job title** | none (own ATS) |
 | Zalando, Postman, Razorpay, Swiggy | discovered | **none** (boards the reader does not support) |
 
-On every discovered company the request button is built but off (`DISCOVERED_REQUEST_ENABLED = false`, merged in #1823 with 68 MySQL journeys).
+At the opening live check, the request button was built but off (`DISCOVERED_REQUEST_ENABLED = false`, merged in #1823 with 68 MySQL journeys). D-431 supplies its release word; the release branch enables it only through sandbox CI and the protected release path below.
 
 ## Rows
 
@@ -31,8 +31,14 @@ The owner's release word is D-431. Do the D-393 sandbox acceptance named in `SEA
 
 Add or extend the e2e journey and take captures at 1280 and 390. Then flip the switch in `shared/companies.ts`, change nothing else, and run the live check plus a 24 h Sentry watch. Rollback: false. Copy stays honest: no referrer yet, the request waits free, and no promise of a referral (D-153, D-323).
 
+Release candidate verification (December 1, `GPT-6.1 Sol · 4a88`): the preserved sandbox regression and released-route MySQL journey cover verified-domain admission, zero waiting debits, administrator-only additions and no demo-to-real delivery. Five focused local suites pass 91 tests; typecheck, production build, design-token audit, migration lint, deploy-trigger coverage and scope check pass. No local MySQL/Docker executable is available, so the real-MySQL journey must pass required CI before landing. Canonical 1280/390 captures and the post-release 24-hour Sentry watch remain unverified; a pre-release route query is not that watch.
+
+Make-green evidence (December 2, `Cline GPT-6 · 5111`): [prior CI 46699866239](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46699866239) passed 98 real-MySQL/browser journeys, including both discovered-request scenarios, but five assertions in four unit-test files still assumed the request switch was off. The integrated tree reproduced those five failures, then passed 96 tests in seven focused files after preserving explicit rollback coverage, checking the released exact-company handoff and administrator-only default route, and adding the newly active admin read to its fixture. Typecheck, token audit, migration lint and deploy-trigger checks pass. Full integrated gate, new-head required CI and canonical acceptance remain separate; no release completion is inferred from the earlier run.
+
 ### SEARCH-find-every-company (Tier 2)
 A company name that is also a word or product (Notion, Rippling, Square, Box) still returns the company. When company discovery finds an exact-name match, show the company alongside any job-title results instead of hiding it behind the job-title reading. Add red-first fixtures for Notion and Rippling, keep the existing classification tests, and run a live check after release. No new source or key (D-031).
+
+Implementation scope: `server/companyDiscovery.ts`, `server/companyDiscoverySources.ts`, their focused tests, `server/search.test.ts`, this packet and this row's `assignments.json` scope. Keep the existing exported discovery/search contracts. After the normal Wikidata pass, one bounded company-class search may recover an exact name; only a typed, exact-name company's own English Wikipedia article may supply a missing website, and only one unambiguous matching registrable domain is accepted. Provider schemas, four-second request deadlines, existing budget/concurrency/breaker/cache limits, partial-result degradation and product/place rejection remain. No migration, dependency, config, activation or charging change. Verify the preserved red fixtures, discovery/search/route consumers, typecheck and build before the protected PR; canonical release acceptance stays separate.
 
 ### SEARCH-jobs-more-sources (Tier 2)
 Read more permitted, keyless careers sources with the D-424 (3) ownership proof (the board must prove it is the company's), the same caps, filters and level/function classifiers, and honest states. Robots and terms were checked Dec 1 2026; re-check each at build time and record it here:
@@ -75,3 +81,5 @@ No price, money rule, login rule or legal text changes. Nothing is charged befor
 
 ## Status
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
+- SEARCH-worldwide-request-release: make green — Cline GPT-6 · 5111 — December 2, 2026 — takeover `6e6737b3a` on [#1895](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1895); prior CI passed MySQL journeys/build/typecheck but five switch-off assumptions failed; integrated validation, canonical captures and 24 h watch remain unverified.
+- SEARCH-find-every-company: in progress — GPT-6 · e0a4 — 2026-12-01 — takeover `d751d8a0f`, preserved red fixtures `b8fab3cab`; 113 focused tests/typecheck/build/static audits pass, real-source HTTP 200 returns Notion/Rippling/Box; full-suite and canonical release remain unverified.
