@@ -59,6 +59,16 @@ The exact guarded SQL passes old/partial/applied-schema scenarios and replay pre
 
 Stop only for a genuine unresolved contract/owner/external prerequisite under D-407. An unfinished parent, local setup or acceptance still to produce is not a global block. Report the actual outcome through the picker and continue under D-235.
 
+## Implementation evidence
+
+`0130_referral_role_title.sql` follows the existing information-schema/PREPARE runner pattern. It checks both preexisting column definitions before adding either; incompatible definitions take an ADD path that refuses with `ER_DUP_FIELDNAME`, without MODIFY or data writes. Binary sentinel equality avoids treating public lookalikes as exact private witnesses. The backfill explicitly assigns `updatedAt` to itself and never sets a title snapshot.
+
+The isolated journey copies the actual prepared CI tables with `CREATE TABLE ... LIKE`, removes only the two new fields in its own scratch schema, and exercises old, each partial and applied schemas plus seven incompatible definitions. Exact before-images include every preexisting job/request field and timestamps; ledger, notification and review-delivery tables remain empty. URL, opportunity, linkless and keyed catalog targets become private; a null-key legacy referral and public case/whitespace lookalikes do not. Existing snapshots and true bits survive replay.
+
+Red first: the old-schema scenario failed because the required migration file did not exist. With the SQL, all 11 real-MySQL 8.0.46 scenarios passed in 7.9 seconds. Migration lint passed. The normal `e2e-server.mjs prepare` pushed base `ecaf1f38eda8`, applied 60 deploy files including 0130, then applied zero on replay. Its drift result passed with the existing Group-only extras and the two expected additive job columns; application models deliberately remain unchanged. This is local database evidence, not a production migration receipt or parent feature acceptance.
+
+SQL SHA-256: `2d1761d4e157afd3ffdd215cbe2b55281b3a54951e4b2ed4a1a2691755db80a8`. Protected exact-head/main CI and the normal production runner/checksum/readiness receipt remain required before completion.
+
 ## Status
 
-- GPT-6.1 Sol · a581 — 2026-12-01 — migration-only child specified with no number reserved (parent architect claim `58ef5c3a0`); SQL, MySQL scenarios and production application unverified.
+- XP-request-role-title-migration: in progress — GPT-6.1 Sol · e730 — 2026-12-01 — branch `agent/queue/xp-request-role-title-migration`, [claim `3471cbe5c`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/3471cbe5c3caf456c8d0308a0c7d71b3fc7976d7); guarded 0130 SQL, 11 MySQL scenarios, lint, typecheck and runner apply/replay/drift pass; required CI and production apply/checksum/readiness unverified.
