@@ -137,9 +137,9 @@ describe("Referrer work-email OTP verification", () => {
     renderWithQuery(<Referrer />);
     // /referrer is the employee login door: the OTP step greets visitors
     // directly instead of waiting behind the workspace overview.
-    expect(await screen.findByRole("dialog", { name: "Verify work email." })).toBeTruthy();
-    expect(screen.getByLabelText("Company email")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Send sign-in code" })).toHaveLength(1);
+    expect(await screen.findByRole("dialog", { name: "Sign in with your work email." })).toBeTruthy();
+    expect(screen.getByLabelText("Work email")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Send my code" })).toHaveLength(1);
     expect(document.querySelector("[data-skipwait-logo-mark='true']")).toBeNull();
     expect(screen.queryByText("skipwait.me")).toBeNull();
     expect(screen.queryByText(/no password, social sign-in, or personal email access/i)).toBeNull();
@@ -153,18 +153,18 @@ describe("Referrer work-email OTP verification", () => {
     authState.isSignedIn = false;
     window.history.pushState({}, "", "/referrer?setup=work-email");
     renderWithQuery(<Referrer />);
-    expect(await screen.findByRole("dialog", { name: "Verify work email." })).toBeTruthy();
-    expect(screen.getByLabelText("Company email")).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Sign in with your work email." })).toBeTruthy();
+    expect(screen.getByLabelText("Work email")).toBeTruthy();
     window.history.pushState({}, "", "/");
   });
 
   it("rejects a personal email before initiating private Referrer authentication", async () => {
     authState.isSignedIn = false;
     renderWithQuery(<Referrer />);
-    await screen.findByRole("dialog", { name: "Verify work email." });
+    await screen.findByRole("dialog", { name: "Sign in with your work email." });
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ error: "Personal email providers cannot access private referral requests. Use your company address." }) })));
-    fireEvent.change(screen.getByLabelText("Company email"), { target: { value: "person@gmail.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send sign-in code" }));
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "person@gmail.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send my code" }));
     await screen.findByRole("alert");
     expect(screen.getByText(/personal email providers cannot access private referral requests/i)).toBeTruthy();
     vi.unstubAllGlobals();

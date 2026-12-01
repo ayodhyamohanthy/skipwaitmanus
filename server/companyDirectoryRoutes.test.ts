@@ -245,3 +245,50 @@ describe("admin company routes", () => {
     expect((await request(app).patch("/api/admin/companies/2").set("x-test-user", "admin").send({ slug: "renamed" })).status).toBe(400);
   });
 });
+
+describe("GET /api/admin/companies/discovered", () => {
+  it("is absent by default and never reads the admission list while off", async () => {
+    const listDiscoveredCompanies = vi.fn(async () => [adminWipro]);
+    const { app } = appWith({ listDiscoveredCompanies });
+    const response = await request(app).get("/api/admin/companies/discovered").set("x-test-user", "admin");
+    expect(response.status).toBe(404);
+    expect(response.headers["cache-control"]).toContain("no-store");
+    expect(listDiscoveredCompanies).not.toHaveBeenCalled();
+  });
+
+  it("requires authentication and the existing administrator role before reading", async () => {
+    const listDiscoveredCompanies = vi.fn(async () => [adminWipro]);
+    const { app } = appWith({ discoveredRequestEnabled: () => true, listDiscoveredCompanies });
+    for (const [identity, status] of [["", 401], ["member", 403]] as const) {
+      const response = await request(app).get("/api/admin/companies/discovered").set("x-test-user", identity);
+      expect(response.status).toBe(status);
+      expect(response.headers["cache-control"]).toContain("no-store");
+    }
+    expect(listDiscoveredCompanies).not.toHaveBeenCalled();
+  });
+
+  it("returns the real source list including empty descriptors and hidden status, uncached", async () => {
+    const hidden = { ...adminWipro, status: "hidden" as const, industry: "", location: "", blurb: "", functions: [] };
+    const { app } = appWith({ discoveredRequestEnabled: () => true, listDiscoveredCompanies: async () => [hidden] });
+    const response = await request(app).get("/api/admin/companies/discovered").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body).toEqual({ companies: [hidden] });
+  });
+
+  it("refuses an invalid read payload instead of publishing an invented partial company", async () => {
+    const { app } = appWith({ discoveredRequestEnabled: () => true, listDiscoveredCompanies: async () => [{ ...adminWipro, primaryDomain: "not a domain" }] });
+    const response = await request(app).get("/api/admin/companies/discovered").set("x-test-user", "admin");
+    expect(response.status).toBe(500);
+    expect(response.headers["cache-control"]).toContain("no-store");
+    expect(response.body).toEqual({ error: "We could not load discovered companies" });
+  });
+
+  it("reports directory unavailability without caching a false empty list", async () => {
+    const { app } = appWith({ discoveredRequestEnabled: () => true, listDiscoveredCompanies: async () => { throw new CompanyDirectoryUnavailableError(); } });
+    const response = await request(app).get("/api/admin/companies/discovered").set("x-test-user", "admin");
+    expect(response.status).toBe(503);
+    expect(response.headers["cache-control"]).toContain("no-store");
+    expect(response.body.error).toMatch(/unavailable/);
+  });
+});

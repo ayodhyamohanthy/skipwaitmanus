@@ -133,13 +133,18 @@ describe("UniversalSearchResults", () => {
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://boards.greenhouse.io/acme/jobs/123");
   });
 
-  it("offers the invite path when the posting's company has no door yet", () => {
+  it("explains an unmatched posting without inferring referrer availability", () => {
+    const onOpenJobLink = vi.fn();
     render(<UniversalSearchResults
       state={ready({ kind: "job-link", jobLink: { url: "https://boards.greenhouse.io/zeta/jobs/1", companySlug: null, companyName: null, roleTitle: "Engineer", employerConfidence: "ambiguous", status: "fresh" } })}
-      onOpenJobLink={vi.fn()}
+      onOpenJobLink={onOpenJobLink}
     />);
     expect(screen.queryByRole("button", { name: "Ask for a referral" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Ask us to open the door" }).getAttribute("href")).toBe("/invite");
+    expect(screen.getByText(/We could not match this posting to a company in the directory\./)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
+    expect(screen.getByRole("link", { name: /Apply on the careers site/ }).getAttribute("href")).toBe("https://boards.greenhouse.io/zeta/jobs/1");
+    expect(screen.queryByText(/referral door|open the door|no referrers/i)).toBeNull();
+    expect(onOpenJobLink).not.toHaveBeenCalled();
   });
 
   it("renders nothing when the answer has no result of its own", () => {

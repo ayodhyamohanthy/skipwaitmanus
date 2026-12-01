@@ -59,6 +59,19 @@ describe("ashby source fetch (D-174-job-sources-more)", () => {
 });
 
 describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
+  it("keeps placeholder-only locations unknown while preserving explicit workplace types", () => {
+    for (const location of ["N/A", " na ", "tBd", "none", "-"]) {
+      const base = { id: "unknown-location", title: "Engineer", jobUrl: "https://example.com/jobs/1", location, secondaryLocations: [{ location: "TBD" }] };
+      const jobs = parseAshbyJobs({ jobs: [base, { ...base, workplaceType: "Hybrid" }, { ...base, isRemote: true }] });
+      expect(jobs[0].locations).toEqual([]);
+      expect(jobs[0].workMode).toBe("unknown");
+      expect(jobs[1].locations).toEqual([]);
+      expect(jobs[1].workMode).toBe("hybrid");
+      expect(jobs[2].locations).toEqual(["Remote"]);
+      expect(jobs[2].workMode).toBe("remote");
+    }
+  });
+
   it("normalizes an Ashby board response shape and extracts clean snippet and locations", () => {
     const payload = {
       jobs: [
