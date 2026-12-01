@@ -138,3 +138,4 @@ Packet first: the seeker's own connections export, matched in memory against dir
 - SEARCH-company-first-jobs: done — Claude Code · c9d4, 2026-12-01: a company search lists its own jobs first and labels other companies' mentions; the commit acts only on the named company's jobs.
 - REACH-dashboard: re-synced — GPT-6.1 Sol · 4008, 2026-12-01: D-430 packet, first-experience acceptance and outreach-start requirements added; architect split, implementation and release remain unverified.
 - SEO-company-pages: re-synced — GPT-6.1 Sol · 0f4b, 2026-12-01: D-427–D-430 requirements carried forward; full packet, file-owned split, implementation and release remain unverified.
+- SEARCH-worldwide-jobs-release: takeover — GPT-6.1 Sol · 0b94, 2026-12-01: enabled the default jobs route and UI with rollback coverage and [local captures](../../design/goal-ui/captures/search-worldwide-jobs/); exact-head required CI, canonical release and 24-hour Sentry acceptance remain unverified.
