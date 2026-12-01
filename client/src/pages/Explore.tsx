@@ -42,6 +42,7 @@ import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/comp
 import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
 import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
 import { DiscoveredCompanyJobs } from "./explore/DiscoveredCompanyJobs";
+import CookieConsent from "@/components/CookieConsent";
 
 // The goal line is the seeker's goal in their words; the directory IS the
 // next step, so the search lives inside the block. The page does not export
@@ -340,6 +341,7 @@ export default function Explore() {
           </ol>
         </section>
       </div>
+      <CookieConsent />
     </GoalAppShell>
   );
 }

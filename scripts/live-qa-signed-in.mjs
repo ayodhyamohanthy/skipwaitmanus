@@ -59,6 +59,10 @@ export async function checkAccountMenu(page, captureMenu) {
   let button;
   try {
     button = page.getByRole("button", { name: "Account menu", exact: true });
+    // QA-account-menu-wait: the signed-in header can render just after network idle, and an immediate check filed bugs
+    // that closed themselves minutes later (#1771, #1794, #1830, #1866). Wait up to the same limit; a button that never
+    // appears still fails below.
+    await button.waitFor({ state: "visible", timeout: ACCOUNT_MENU_TIMEOUT_MS }).catch(() => {});
     if (!(await button.isVisible())) return "button Account menu is not visible";
     await button.click({ timeout: ACCOUNT_MENU_TIMEOUT_MS });
   } catch {
