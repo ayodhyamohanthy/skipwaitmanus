@@ -42,3 +42,4 @@ Replace the user-facing word "ask" with "referral request" (or "request" where t
 
 ## Status
 - XP-first-experience: registered by Claude Code · c9d4, 2026-12-01 (D-430); signed-in Live QA findings are added below when the runs finish.
+- XP-company-jobs-scannable: in progress — GPT-6.1 Sol · 7d71 — 2026-12-01 — branch `agent/queue/xp-company-jobs-scannable`; 84 focused tests, typecheck/token/migration/trigger checks pass; [local captures and measurements](../../design/goal-ui/captures/xp-company-jobs/receipt.json): first job 608px, 50 jobs end at 5898px on 390×844; full suite/build and canonical release acceptance pending.
