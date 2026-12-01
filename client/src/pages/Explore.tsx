@@ -26,7 +26,7 @@ import {
   GoalSearchInput,
   GoalSkeletonRows,
 } from "@/components/goal";
-import { FREE_ASKS_CHIP } from "@shared/moneyCopy";
+import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { CompanyDemandList } from "@/components/demand/CompanyDemandList";
 import { trackClarityEvent } from "@/lib/clarity";
@@ -38,7 +38,7 @@ import { useAskComposer } from "./explore/useAskComposer";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { UniversalSearchResults } from "./explore/UniversalSearchResults";
-import type { DiscoveredCompany } from "@shared/companies";
+import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
 import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
 import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
 import { DiscoveredCompanyJobs } from "./explore/DiscoveredCompanyJobs";
@@ -272,11 +272,12 @@ export default function Explore() {
         <GoalNextStep reason="Search for your company, then request a referral.">
           <div>
             {typeahead ? (
-              <CompanyTypeahead value={query} onChange={setQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs ? setPickedDiscovered : undefined} />
+              <CompanyTypeahead value={query} onChange={setQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs || DISCOVERED_REQUEST_ENABLED ? setPickedDiscovered : undefined} />
             ) : (
               <GoalSearchInput label="Search companies" placeholder="Company, function or industry…" value={query} onChange={setQuery} />
             )}
           </div>
+          {!(DISCOVERED_REQUEST_ENABLED && pickedDiscovered) ? (
           <div className="mt-3 max-gdesk:grid">
             <GoalButton
               variant="primary"
@@ -302,6 +303,7 @@ export default function Explore() {
               {typeahead && companySearch.status === "ready" && companySearch.jobs.length > 0 && companySearch.suggestions.length === 0 && !companySearch.jobLink ? "Find a job" : "Find your company"}
             </GoalButton>
           </div>
+          ) : null}
         </GoalNextStep>
         </div>
         {discoveredJobs && pickedDiscovered ? <DiscoveredCompanyJobs company={pickedDiscovered} /> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
@@ -454,11 +456,23 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
       ) : null}
       {confirm ? (
         <div data-testid="company-discovery-confirm" className="mt-3 grid gap-1">
-          <p className="text-g-body text-g-ink">{confirm.name} · {confirm.domain}</p>
-          <p className="text-g-meta text-g-ink-3">No referral door at {confirm.name} yet, so this pick can't start an ask by itself. On the ask page you paste a {confirm.name} job link yourself, or we can open the door.</p>
-          <Link href="/ask" onClick={() => saveDiscoveryHandoff({ name: confirm.name, domain: confirm.domain })} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Paste a job link on the ask page</Link>
-          <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Ask us to open the door</Link></p>
-          <button type="button" onClick={() => setConfirm(null)} className="justify-self-start text-g-meta text-g-ink-3 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Back to results</button>
+          <p className="wrap-anywhere text-g-body text-g-ink">{confirm.name} · {confirm.domain}</p>
+          {DISCOVERED_REQUEST_ENABLED ? (
+            <>
+              <p className="text-pretty text-g-meta text-g-ink-3">Request a referral without a job link. It waits for a verified employee who can see it; availability and a referral are not guaranteed.</p>
+              <p className="text-pretty text-g-meta text-g-ink-2">{askCostLine({ open: false, balance: null }).line}.</p>
+              <GoalButton asChild variant="primary" touch="large" className="mt-2 w-fit max-gdesk:w-full">
+                <Link href="/ask" onClick={() => saveDiscoveryHandoff({ name: confirm.name, domain: confirm.domain })}>Request a referral</Link>
+              </GoalButton>
+            </>
+          ) : (
+            <>
+              <p className="text-pretty text-g-meta text-g-ink-3">{confirm.name} is not in the company directory yet. Paste its job link on the request page, or request this company.</p>
+              <Link href="/ask" onClick={() => saveDiscoveryHandoff({ name: confirm.name, domain: confirm.domain })} className="inline-flex min-h-11 items-center text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Paste a job link on the ask page</Link>
+              <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="inline-flex min-h-11 items-center underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request this company</Link></p>
+            </>
+          )}
+          <button type="button" onClick={() => setConfirm(null)} className="min-h-11 justify-self-start text-g-meta text-g-ink-3 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Back to results</button>
         </div>
       ) : null}
       {search.discoveryState === "degraded" && status === "ready" ? (
