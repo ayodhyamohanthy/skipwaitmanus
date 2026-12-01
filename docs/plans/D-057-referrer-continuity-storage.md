@@ -7,7 +7,7 @@
 | Task / tier | `D-057-referrer-continuity.storage` / 1 |
 | Lane / branch | `d057-continuity-storage` / `agent/queue/d057-continuity-storage` |
 | Depends on | `D-057-referrer-continuity.migration` |
-| Checked | main `00eb6acb5f94d4dba933c7c726c10b7334ac7296`, D-424 |
+| Checked | main `0eebd9776944dcfe239ef5d37a8994576dc661da`, D-430 |
 
 ## Goal and constraints
 
@@ -49,4 +49,4 @@ Done means compatible models/readers with negative ownership proof; not linked l
 
 ## Status
 
-D-057-referrer-continuity.storage: takeover — GPT-6.1 Sol · fd08 — 2026-12-01 — merged current main at 6ba96e09; migration apply job passed, exact production checksum/schema readback and storage implementation remain unverified.
+D-057-referrer-continuity.storage: takeover — GPT-6.1 Sol · fd08 — 2026-12-01 — migration 0129 production receipt and schema readback verified in run 46658336878; storage models/readers remain in progress.
