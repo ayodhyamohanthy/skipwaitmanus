@@ -36,3 +36,13 @@ Exactly eight previously inspected PNGs copied unchanged; overview images are fu
 | 1280×800 | [Before](before-1280x800.png) | [After](after-1280x800.png) | — |
 
 Local Vite + mocked signed-out authentication: synthetic evidence, not live verification. No account/credential captures, authentication submissions or API writes. Pre-existing fixed-navigation vertical overlap is outside this horizontal-width repair. Required CI and canonical post-merge QA remain pending; no production claim or issue closure.
+
+## Current-main verification, Cline GPT-6 · cd20
+
+On 2026-12-01, official takeover `73f400efd` integrated main `3963363b4` with a two-parent merge. The source repair `2a1baaecc` is preserved. Main's newer sign-in heading and Work email label initially failed the old browser selector; only those selectors were updated, retaining all containment, navigation and work-email-only assertions.
+
+The composed source passes all four Chromium widths again (4/4), all 47 tests in the four focused referrer/login suites, `pnpm check`, `pnpm build`, token audit, migration lint and deploy-trigger coverage. The design detector reports no findings. The temporary local Playwright config uses the settings described above; no database or external provider is used.
+
+The five after-images above are refreshed from this run and inspected. [Verification measurements](verification.json) record the viewport, root/body width, button size, label-line count and empty error/request lists for each width. Historical before-images remain unchanged. These signed-out synthetic results do not establish canonical deployment or matching post-merge QA; the issue remains open.
+
+Read receipt: instructions.md, AGENTS.md, BRIEF.md, PRD.md, BUILD_CONTINUITY.md, BUGFREE_GATE.md, DESIGN.md, this issue packet and decisions through D-424 were checked. Prior outcome: PR #1816, `2a1baaecc` and claim-only `6b46c62da`; the missing exact-head CI was the assigned continuation. The narrow fix restores referrer entry (L4); no API, schema, migration, dependency or switch changes.

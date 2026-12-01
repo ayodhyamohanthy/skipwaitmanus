@@ -35,6 +35,7 @@ import { AskDrawer } from "./explore/AskDrawer";
 import { useAskComposer } from "./explore/useAskComposer";
 import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
 import { CompanyJobs } from "./explore/CompanyJobs";
+import { CompanyBonusLine } from "./explore/CompanyBonusLine";
 
 const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.14em] text-g-ink-3";
 
@@ -202,6 +203,7 @@ function CompanyPage({ company }: { company: PublicCompany }) {
               <h1 className="text-balance text-g-display text-g-ink">{`Get referred at ${company.name}.`}</h1>
             </div>
           </div>
+          <CompanyBonusLine company={company} signedIn={composer.signedIn} />
         </header>
 
         <div className="mt-6">

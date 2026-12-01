@@ -318,6 +318,67 @@ describe("released goal assistants", () => {
     expect(JSON.parse(String(decision?.[1]?.body))).toEqual({ decision: "approved", kind: "ask_send" });
   });
 
+  it("shows an initially empty approval list with navigation and no decision action", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/assistants/approvals" && (init?.method ?? "GET") === "GET") return reply({ approvals: [] });
+      if (url === "/api/credits/summary?role=job_seeker") return reply({ summary: { totalAvailable: 12 } });
+      return reply({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GoalApprove />);
+    expect(await screen.findByRole("heading", { name: "Nothing waiting for you" })).toBeTruthy();
+    expect(screen.getByText("When an assistant prepares a referral or a paid tool, it shows up here first.")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Assistant tools" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Connections" }).getAttribute("href")).toBe("/assistants");
+    expect(screen.getByRole("link", { name: "Agent keys" }).getAttribute("href")).toBe("/agents");
+    expect(screen.getByRole("link", { name: "Approvals" }).getAttribute("href")).toBe("/approve");
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(fetchMock.mock.calls.filter(([url, init]) => url === "/api/assistants/approvals" && (init?.method ?? "GET") === "GET")).toHaveLength(1);
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  });
+
+  it("keeps the same pending referral retryable after a failed decision and completed re-read", async () => {
+    const pending = { ...approval, expiresAt: new Date(Date.now() + 86400000).toISOString() };
+    const { promise: reread, resolve: finishReread } = Promise.withResolvers<void>();
+    const rereadJson = vi.fn(async () => { await reread; return { approvals: [pending] }; });
+    let listReads = 0;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/assistants/approvals/5/decision" && init?.method === "POST") return reply({ error: "Approval service unavailable" }, 503);
+      if (url === "/api/assistants/approvals" && (init?.method ?? "GET") === "GET") {
+        listReads += 1;
+        return listReads === 2 ? { ...reply({}), json: rereadJson } : reply({ approvals: [pending] });
+      }
+      if (url === "/api/credits/summary?role=job_seeker") return reply({ summary: { totalAvailable: 12 } });
+      return reply({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GoalApprove />);
+    const card = await screen.findByRole("article", { name: "Review your referral to fictional.invalid" });
+    fireEvent.click(screen.getByRole("button", { name: "Send referral" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Approval service unavailable");
+    await waitFor(() => expect(rereadJson).toHaveBeenCalledOnce());
+    expect(screen.getByRole("button", { name: "Send referral" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByText("Decision recorded")).toBeNull();
+    await act(async () => { finishReread(); await reread; });
+    await waitFor(() => {
+      const retry = screen.getByRole("button", { name: "Send referral" });
+      expect(retry.getAttribute("aria-disabled")).toBeNull();
+      expect(retry.getAttribute("aria-busy")).toBeNull();
+    });
+    expect(screen.getByRole("article", { name: "Review your referral to fictional.invalid" })).toBe(card);
+    expect(screen.getByText(pending.role ?? "")).toBeTruthy();
+    expect(screen.getByText(pending.note ?? "")).toBeTruthy();
+    expect(screen.getByText("Waiting for your decision")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Approval service unavailable");
+    expect(screen.queryByText("Decision recorded")).toBeNull();
+    expect(listReads).toBe(2);
+    const decisions = fetchMock.mock.calls.filter(([url, init]) => url === "/api/assistants/approvals/5/decision" && init?.method === "POST");
+    expect(decisions).toHaveLength(1);
+    expect(JSON.parse(String(decisions[0]?.[1]?.body))).toEqual({ decision: "approved", kind: "ask_send", expectedCost: { level: 5, cost: 5 } });
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+  });
+
   it("retries a failed approval list and keeps the referral unchanged", async () => {
     let fail = true;
     const fetchMock = vi.fn(async (url: string) => {

@@ -70,7 +70,8 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     const main = page.locator("main[data-skipwait-screen]");
     await expect(main.getByRole("heading", { name: "Open doors. On your terms." })).toBeVisible();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("heading", { name: "Verify work email." })).toBeVisible();
+    const signInHeading = dialog.getByRole("heading", { name: "Sign in with your work email.", exact: true });
+    await expect(signInHeading).toBeVisible();
     await dialog.getByRole("button", { name: "Close setup" }).click();
     await expect(dialog).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
@@ -147,11 +148,11 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     await expect(page).toHaveURL(`${ORIGIN}/queue`);
     await page.goto(`${ORIGIN}/referrer`);
     await page.reload();
-    await expect(dialog.getByRole("heading", { name: "Verify work email." })).toBeVisible();
+    await expect(signInHeading).toBeVisible();
     await dialog.getByRole("button", { name: "Close setup" }).click();
     await main.getByRole("button", { name: "Set up as a referrer", exact: true }).click();
-    await expect(dialog.getByRole("heading", { name: "Verify work email." })).toBeVisible();
-    await expect(dialog.getByLabel("Company email", { exact: true })).toHaveAttribute("type", "email");
+    await expect(signInHeading).toBeVisible();
+    await expect(dialog.getByLabel("Work email", { exact: true })).toHaveAttribute("type", "email");
     await expect(dialog.locator('input[type="password"]')).toHaveCount(0);
     await expect(dialog.getByRole("button", { name: /Google|Microsoft|GitHub|LinkedIn|Slack|password/i })).toHaveCount(0);
     await expect(dialog.getByRole("link", { name: /Google|Microsoft|GitHub|LinkedIn|Slack|password/i })).toHaveCount(0);

@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-11-28",
+  "updated": "2026-12-01",
   "rules": "Order is priority. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -237,6 +237,25 @@
         "docs/plans/PICKER-scope-unblock-holder.md"
       ],
       "note": "Hourly supervision (D-415 (1)), Nov 30: PR #1761 (PICKER-bug-issues ruling) failed scope-check because only Claim, Takeover and Fix claim markers counted as the holder."
+    },
+    {
+      "id": "PICKER-landed-scan-depth",
+      "title": "The picker reads every closed pull request once per clone (60-page cap, was 12), so rows that landed long ago are never handed out again as new work",
+      "row": "D-212",
+      "packet": "docs/plans/PICKER-landed-scan-depth.md",
+      "tier": 2,
+      "lane": "picker-landed-scan-depth",
+      "branch": "agent/queue/picker-landed-scan-depth",
+      "status": "done",
+      "syncedTo": "D-424",
+      "dependsOn": [],
+      "epic": "D-212",
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskLandedMarkerContinuity.test.ts",
+        "docs/plans/PICKER-landed-scan-depth.md"
+      ],
+      "note": "Hourly supervision (D-415 (1)), Nov 30: about 1,650 closed PRs exceed the 12-page landed scan, so caches never complete and old landed rows resurface (jobs-list, #1447)."
     },
     {
       "id": "P0-goal-shell-sign-out",
@@ -1913,6 +1932,7 @@
         "client/src/pages/goal/onboarding/GoalOnboarding.tsx",
         "client/src/pages/MyRequests.tsx",
         "client/src/components/goal/useGoalShellMeta.ts",
+        "client/src/components/goal/useGoalShellMeta.test.ts",
         "client/src/components/goal/nav.test.ts",
         "client/src/pages/myRequests.goal.test.tsx",
         "client/src/components/appShell.test.tsx",
@@ -8321,7 +8341,7 @@
       "tier": 1,
       "lane": "seo-bonus-migration",
       "branch": "agent/queue/d099-bonus-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-421",
       "dependsOn": [],
       "epic": "D-099",
@@ -8394,14 +8414,14 @@
     },
     {
       "id": "D-099-bonus-line",
-      "title": "Referral-bonus pages, slice B: one 'Referral bonus: figure, source' line on /explore and /explore/:slug (D-099)",
+      "title": "Referral-bonus slice B: one neutral sourced employer fact on /explore/:slug only (D-374)",
       "row": "D-099",
       "packet": "docs/plans/D-099-bonus-pages.md",
       "tier": 2,
       "lane": "seo",
       "branch": "agent/queue/d099-bonus-line",
-      "status": "todo",
-      "syncedTo": "D-378",
+      "status": "done",
+      "syncedTo": "D-424",
       "dependsOn": [
         "D-099-bonus-pages",
         "D-048-p3-live-review-find",
@@ -8412,7 +8432,14 @@
         "client/src/pages/ExploreCompany.tsx",
         "client/src/components/goal/GoalListRow.tsx",
         "client/src/pages/explore/",
-        "client/src/pages/explore.bonusLine.test.tsx"
+        "client/src/pages/explore.bonusLine.test.tsx",
+        "client/src/components/bonus/ReportBonusFigure.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "design/goal-ui/captures/bonus-line/**",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md"
       ],
       "note": "D-374 (4), owner Nov 21: \"Drop the bonus lead\". Re-sync to D-374: one neutral, sourced fact line on the company page (/explore/:slug) only, with no line in the /explore list and no link to a bonus page; never a headline or a reason to refer. D-163 packet §5.5: the line goes into the pages D-048-p3-live-review-find redesigns, so it waits for that row as well as slice A. A failed bonus fetch shows no line and never blocks the directory. It also waits for D-048-F-primitives, which owns GoalListRow.tsx first. D-374 re-sync (2026-11-22): one neutral, sourced fact line on /explore/:slug only; no /explore list line, no bonus-page link."
     },
@@ -9187,13 +9214,13 @@
       "tier": 2,
       "lane": "d174-journey-jobs",
       "branch": "agent/queue/d174-journey-jobs",
-      "status": "todo",
       "syncedTo": "D-370",
       "dependsOn": [
         "D-174-job-catalog",
         "D-174-seeker-journey-build.door-neutral"
       ],
-      "note": "Current packet section 6.5, re-synced through D-370: browse permitted catalog jobs with or without referrers; use authoritative presence for each job's label and share invite, never infer absence from openToReferrals. Keep goal placement, filters, honest completeness and the open-request handoff. Banded pricing is separate. COMPANY_JOBS_ENABLED stays false until the parent release proves the real presence input from the separately re-synced payload row and the wired request path. No API or scope change in this docs re-sync.",
+      "status": "done",
+      "note": "Implemented in PR #1447 (merge 6bc75fa5c) and enabled by the parent D-394 release (ba2af5d7b). The client browses permitted catalog jobs with or without referrers; uses authoritative presence for each label and share invite; and preserves goal placement, filters, honest completeness and the request handoff. Parent live journey acceptance remains unverified; no API, pricing or money change in this row.",
       "epic": "D-174-seeker-journey-build",
       "owns": [
         "client/src/pages/explore/companyJobsApi.ts",
@@ -10845,12 +10872,12 @@
       "id": "D-057-referrer-continuity",
       "title": "Plan approved referrer continuity: personal-login linking, employer change, private gap record and deferred Find nudge (D-057)",
       "row": "D-057-referrer-continuity",
-      "packet": null,
+      "packet": "docs/plans/D-057-referrer-continuity.md",
       "tier": 1,
       "lane": "referrer-continuity",
       "branch": "agent/queue/d057-referrer-continuity",
-      "status": "architect",
-      "syncedTo": "D-421",
+      "status": "done",
+      "syncedTo": "D-424",
       "dependsOn": [
         "D-057-session-gate"
       ],
@@ -10864,7 +10891,321 @@
         "docs/plans/MOBILE-app-flow.md",
         "docs/DECISIONS.md"
       ],
-      "note": "Docs-only architect assignment restoring approved D-057, not feature delivery. Audit current alias/auth, in-portal work-email enrollment/change, impact/history and own-employer paths plus active work and holders. Write an executable parent packet and file-owned child packets; register normal implementation, QA and separate release children at the FIFO tail under D-223, preserving in-flight work. Plan proven in-portal personal email/password or Google linking to the same canonical person with identityLinkAudits; a new work-email code moves employer and ends old-company access while history survives; a gap keeps only the private record with no referrer powers. Never merge distinct people with credits, requests or referrals. Lock shared contracts before logic and use migration-first children if storage changes are needed. Require red-first proof of linking/ownership, cross-user isolation, races, idempotency, response-loss recovery, employer-change/logout/suspension/session revocation and founder protection. Keep D-245 in-session step-up distinct from standalone sign-in; preserve D-398 screen-name/link stability, D-400 founder access, D-406/D-408 sign-in rules and D-414/D-415 own-employer protection across aliases and company domains. Include the omitted work-email-only referrer Find personal-login nudge (MOBILE packet, merged PR #1744) in a child after real continuity exists, not as a completed MOBILE-both-prompt feature. If current decisions do not settle money/document handling of existing old-employer claimed or accepted requests, leave an explicit owner question; invent no policy. Completion delivers planning docs and registered children only: no runtime owns, source claim, implementation or activation. Future build additions start off and release separately; D-421 mobile switches and acceptance remain unchanged."
+      "note": "Packet-only planning complete: parent and eleven file-owned contract, migration, storage, linking, employment, integration, UI, Find, QA and separate release children. Registration is not runtime delivery, a source claim, SQL/provider execution or activation. Ten children build disabled; employer/gap release alone waits on the owner's exact old-company work/document/notice disposition. Preserve all existing rows/holders, D-245/D-398/D-400/D-406/D-408/D-414/D-415 and D-421 mobile holds; Group stays parked under D-422."
+    },
+    {
+      "id": "D-057-referrer-continuity.contracts",
+      "title": "Lock referrer continuity proof/API contracts and persistence blueprint",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-contracts.md",
+      "tier": 1,
+      "lane": "d057-continuity-contracts",
+      "branch": "agent/queue/d057-continuity-contracts",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [
+        "D-057-referrer-continuity",
+        "D-057-session-gate"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "shared/referrerContinuity.ts",
+        "shared/referrerContinuity.test.ts",
+        "docs/plans/D-057-referrer-continuity.md",
+        "docs/plans/D-057-referrer-continuity-contracts.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Parent section 4, contracts packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+    },
+    {
+      "id": "D-057-referrer-continuity.migration",
+      "title": "Add verified-email ownership, continuity receipts and employment-event storage",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-migration.md",
+      "tier": 1,
+      "lane": "d057-continuity-migration",
+      "branch": "agent/queue/d057-continuity-migration",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [
+        "D-057-referrer-continuity.contracts"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "drizzle/deploy/*_referrer_continuity.sql",
+        "e2e/referrer-continuity-schema.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/D-057-referrer-continuity-migration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Parent section 4, migration packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+    },
+    {
+      "id": "D-057-referrer-continuity.storage",
+      "title": "Model scoped continuity ownership, intent and private-history readers",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-storage.md",
+      "tier": 1,
+      "lane": "d057-continuity-storage",
+      "branch": "agent/queue/d057-continuity-storage",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [
+        "D-057-referrer-continuity.migration"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/identityEmailOwnership.ts",
+        "server/identityEmailOwnership.test.ts",
+        "server/referrerContinuityStore.ts",
+        "server/referrerContinuityStore.test.ts",
+        "AGENTS.md",
+        "docs/plans/D-057-referrer-continuity-storage.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Parent section 4, storage packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+    },
+    {
+      "id": "D-057-referrer-continuity.linking",
+      "title": "Prove personal password/Google credentials and attach without switching accounts",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-linking.md",
+      "tier": 1,
+      "lane": "d057-continuity-linking",
+      "branch": "agent/queue/d057-continuity-linking",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [
+        "D-057-referrer-continuity.storage"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/_core/workosLinkProof.ts",
+        "server/_core/workosLinkProof.test.ts",
+        "server/referrerPersonalLogin.ts",
+        "server/referrerPersonalLogin.test.ts",
+        "server/identityLinkStore.ts",
+        "server/identityLinkStore.test.ts",
+        "docs/plans/D-057-referrer-continuity-linking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Parent section 4, linking packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+    },
+    {
+      "id": "D-057-referrer-continuity.employment",
+      "title": "Preserve the same private record through versioned employer and gap services",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-employment.md",
+      "tier": 1,
+      "lane": "d057-continuity-employment",
+      "branch": "agent/queue/d057-continuity-employment",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [
+        "D-057-referrer-continuity.storage"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/referrerEmployment.ts",
+        "server/referrerEmployment.test.ts",
+        "server/referrerEmploymentStore.ts",
+        "server/referrerEmploymentStore.test.ts",
+        "server/referrerHistory.ts",
+        "server/referrerHistory.test.ts",
+        "docs/plans/D-057-referrer-continuity-employment.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Parent section 4, employment packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+    },
+    {
+      "id": "D-057-referrer-continuity.integration",
+      "title": "Integrate continuity into the existing resolver, auth, employment and access boundaries",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-integration",
+      "branch": "agent/queue/d057-continuity-integration",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [
+        "D-057-referrer-continuity.linking",
+        "D-057-referrer-continuity.employment"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/db.ts",
+        "server/_core/index.ts",
+        "server/_core/workosAuth.ts",
+        "server/_core/otpLogin.ts",
+        "server/referrerSessionGate.ts",
+        "server/referrerStepUp.ts",
+        "server/_core/passkeyLogin.ts",
+        "server/privateReferralRoutes.ts",
+        "server/coverageDelivery.ts",
+        "server/referralReviewDispatch.ts",
+        "server/referrerDocumentAccess.ts",
+        "server/accountSessions.ts",
+        "server/routers.ts",
+        "server/referrerContinuityRoutes.ts",
+        "server/referrerContinuityRoutes.test.ts",
+        "server/db.referrerContinuity.test.ts",
+        "server/referrerContinuityRevocation.test.ts",
+        "AGENTS.md",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Parent section 4, integration packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+    },
+    {
+      "id": "D-057-referrer-continuity.ui",
+      "title": "Add disabled continuity settings, private history and purpose-bound password UI",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-ui.md",
+      "tier": 1,
+      "lane": "d057-continuity-ui",
+      "branch": "agent/queue/d057-continuity-ui",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [
+        "D-057-referrer-continuity.integration"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "client/src/components/continuity/ReferrerContinuityPanel.tsx",
+        "client/src/components/continuity/ReferrerContinuityPanel.test.tsx",
+        "client/src/components/continuity/PersonalLoginSheet.tsx",
+        "client/src/components/continuity/PersonalLoginSheet.test.tsx",
+        "client/src/components/continuity/EmploymentSheet.tsx",
+        "client/src/components/continuity/EmploymentSheet.test.tsx",
+        "client/src/components/continuity/PrivateReferrerHistory.tsx",
+        "client/src/components/continuity/PrivateReferrerHistory.test.tsx",
+        "client/src/components/continuity/LinkPersonalPassword.tsx",
+        "client/src/components/continuity/LinkPersonalPassword.test.tsx",
+        "client/src/hooks/useReferrerContinuity.ts",
+        "client/src/hooks/useReferrerContinuity.test.ts",
+        "client/src/lib/referrerContinuityApi.ts",
+        "client/src/lib/referrerContinuityApi.test.ts",
+        "client/src/pages/goal/settings/AccountSection.tsx",
+        "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
+        "client/src/pages/goal/referrer/referrerImpactContinuity.test.tsx",
+        "client/src/pages/goal/sign-in/GoalResetPassword.tsx",
+        "design/goal-ui/captures/d057-continuity/account/**",
+        "docs/plans/D-057-referrer-continuity-ui.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Parent section 4, ui packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+    },
+    {
+      "id": "D-057-referrer-continuity.find",
+      "title": "Offer the real personal-login flow before work-email-only referrers use Find",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-find.md",
+      "tier": 1,
+      "lane": "d057-continuity-find",
+      "branch": "agent/queue/d057-continuity-find",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [
+        "D-057-referrer-continuity.ui"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "client/src/components/continuity/ReferrerFindNudge.tsx",
+        "client/src/components/continuity/ReferrerFindNudge.test.tsx",
+        "client/src/components/goal/GoalAppShell.tsx",
+        "client/src/components/goal/goalAppShell.continuity.test.tsx",
+        "client/src/pages/goal/discovery/DiscoveryFrame.tsx",
+        "client/src/pages/goal/discovery/discoveryContinuity.test.tsx",
+        "design/goal-ui/captures/d057-continuity/find/**",
+        "docs/plans/MOBILE-app-flow.md",
+        "docs/plans/D-057-referrer-continuity-find.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Parent section 4, find packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+    },
+    {
+      "id": "D-057-referrer-continuity.qa",
+      "title": "Prove composed continuity with real MySQL races, privacy and browser journeys",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-qa.md",
+      "tier": 1,
+      "lane": "d057-continuity-qa",
+      "branch": "agent/queue/d057-continuity-qa",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [
+        "D-057-referrer-continuity.find"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "e2e/referrer-continuity.e2e.ts",
+        "e2e/fixtures/referrerContinuity.ts",
+        "design/goal-ui/captures/d057-continuity/qa/**",
+        "docs/plans/D-057-referrer-continuity-qa.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Parent section 4, qa packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+    },
+    {
+      "id": "D-057-referrer-continuity.release",
+      "title": "Release personal linking, private history and Find only after exact proof",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-release.md",
+      "tier": 1,
+      "lane": "d057-continuity-release",
+      "branch": "agent/queue/d057-continuity-release",
+      "status": "todo",
+      "syncedTo": "D-424",
+      "dependsOn": [
+        "D-057-referrer-continuity.qa"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "shared/referrerContinuity.ts (switch only)",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "AGENTS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/plans/MOBILE-app-flow.md",
+        "design/goal-ui/captures/d057-continuity/release/**",
+        "docs/plans/D-057-referrer-continuity-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Parent section 4, release packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+    },
+    {
+      "id": "D-057-referrer-continuity.employment-release",
+      "title": "Release employer/gap changes only after the owner settles old-company work",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-employment-release.md",
+      "tier": 1,
+      "lane": "d057-continuity-employment-release",
+      "branch": "agent/queue/d057-continuity-employment-release",
+      "status": "owner",
+      "syncedTo": "D-424",
+      "dependsOn": [
+        "D-057-referrer-continuity.release"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "shared/referrerContinuity.ts (switch only)",
+        "docs/plans/D-057-referrer-continuity.md",
+        "docs/plans/D-057-referrer-continuity-employment.md",
+        "docs/plans/D-057-referrer-continuity-qa.md",
+        "docs/plans/D-057-referrer-continuity-release.md",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "AGENTS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/BUGFREE_GATE.md",
+        "design/goal-ui/captures/d057-continuity/employment-release/**",
+        "docs/plans/D-057-referrer-continuity-employment-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner question only: exact old-company allocated/claimed/accepted work, active grants, live posts and pending/leased dispatch disposition. Return to todo only after the owner answer is in the register, affected packets/normal fixes and composed QA prove it. No default refund, retained document access or activation. Personal release is independent."
     }
   ]
 }
