@@ -1065,12 +1065,12 @@
       "lane": "seo-company-migration",
       "branch": "agent/queue/seo-company-migration",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-435",
       "dependsOn": [
         "SEO-company-contracts"
       ],
       "owns": [
-        "drizzle/deploy/*_company_seo_snapshots.sql",
+        "drizzle/deploy/0133_company_seo_snapshots.sql",
         "scripts/companySeoMigration.test.ts",
         "e2e/company-seo-migration.e2e.ts",
         "docs/KIT_V4_BUILD_PLAN.md",
@@ -1078,7 +1078,7 @@
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Allocate the next free migration number at implementation time. One additive public-cache table, no historical backfill or business-state rewrite. Real-MySQL empty/existing/replay/partial/drift and production checksum proof before backend models or schema-dependent landing.",
+      "note": "0133_company_seo_snapshots.sql reserved against current main/open origin paths. Packet section 4.3 locks the additive cache, durable refresh counter and nullable successful-publication tuple; no backfill/business rewrite or activation. Real-MySQL empty/existing/replay/partial/drift and production checksum proof precede backend models or schema-dependent landing.",
       "epic": "ROADMAP"
     },
     {
