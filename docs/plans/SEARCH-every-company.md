@@ -74,4 +74,5 @@ Pushed feeds and paid partnerships are not available to SkipWait (D-031). The fr
 No price, money rule, login rule or legal text changes. Nothing is charged before a referrer can see a request (D-034). Free and keyless sources only (D-031, D-204).
 
 ## Status
+- SEARCH-careers-site-detect: in progress — GPT-6.1 Sol · 9fb4 — 2026-12-01 — branch agent/queue/search-careers-site-detect
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
