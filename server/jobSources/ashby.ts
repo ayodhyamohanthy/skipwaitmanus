@@ -60,8 +60,6 @@ export function parseAshbyJobs(payload: unknown): NormalizedCatalogJob[] {
       workMode = "onsite";
     } else if (parsedPrimary.workMode !== "unknown") {
       workMode = parsedPrimary.workMode;
-    } else if (rawLocation) {
-      workMode = "onsite";
     }
 
     const locations = [...parsedPrimary.locations];

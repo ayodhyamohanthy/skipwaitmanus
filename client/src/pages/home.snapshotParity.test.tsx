@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import GoalLandingV9 from "./GoalLandingV9";
 import { landingSnapshot } from "../../../scripts/prerender-public-pages";
-import { askCostLanding, REFERRING_FREE_LINE } from "@shared/moneyCopy";
+import { LANDING_REFERRAL_COST, REFERRING_FREE_LINE } from "@shared/moneyCopy";
 import {
   GOAL_LANDING_BAND_H2,
   GOAL_LANDING_BAND_LEAD,
@@ -41,14 +41,23 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     }
   });
 
+  it("shows the current cost and allowance restrictions before JavaScript mounts", () => {
+    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+    const step = doc.querySelector("#how li:nth-child(2)")?.textContent ?? "";
+    const rules = doc.querySelector("#rules")?.textContent ?? "";
+    expect(step).toMatch(/cost before you send/i);
+    expect(step).toMatch(/included.*monthly free.*purchased/i);
+    expect(rules).toMatch(/only when a verified employee can see.*nothing while it waits/i);
+    expect(rules).toMatch(/outside.*band.*only.*free allowance/i);
+    expect(`${step} ${rules}`).not.toMatch(/\basks?\b|\bcredits?\b|costs the same|same amount|from 1 to 10/i);
+  });
+
   it("the snapshot's steps, trust cards and fair rules are the builders the page renders", () => {
     const { container } = render(<GoalLandingV9 />);
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
     const page = flat(container.textContent);
     const snap = flat(doc.querySelector("main")?.textContent ?? null);
-    // askCostLanding(false) is the released build's flag state
-    // (VITE_ASK_LEVEL_COST unset); the snapshot pins the same value.
-    const costCopy = askCostLanding(false);
+    const costCopy = LANDING_REFERRAL_COST;
     for (const step of goalLandingSteps(costCopy)) {
       expect(snap, `snapshot missing step: ${step.title}`).toContain(flat(step.title));
       expect(snap, `snapshot missing step body: ${step.title}`).toContain(flat(step.body));
@@ -105,10 +114,11 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(landingSnapshot([])).toContain("__swLandingScrollY");
   });
 
-  it("the snapshot prints no FAQ, no pre-goal landing copy, and exactly one H1", () => {
-    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+  it("prints no FAQ or pre-goal copy, with one H1 per responsive view", () => {
+    const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
     expect(doc.querySelector("dl")).toBeNull();
-    expect(doc.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelector('[data-testid="landing-desktop-snapshot"]')?.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.querySelectorAll("h1").length).toBe(1);
     expect(flat(doc.querySelector("main")?.textContent ?? null)).not.toContain("INTRODUCINGSKIPWAIT.ME");
   });
 

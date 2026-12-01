@@ -1,5 +1,18 @@
 # Growth strategy — becoming the go-to global site for job referrals (D-043)
 
+## v3 (Dec 1 2026, D-429): current
+
+**Where we are.** 2 of 39 directory companies have a verified referrer; no company has 3 or more people waiting; v2's day-14 stop rule passed with no reset. The plan below was right in v2; it did not run. Every engine is judged by one weekly number, **reach**: the share of searches that end at a company with a reachable verified referrer. The [REACH-dashboard execution packet](plans/REACH-dashboard.md) is now registered for Base; it does not yet collect or show that metric. Its denominator is recorded explicit company resolutions, with unavailable supply shown separately and daily opted-in signed-in distinct counts never presented as weekly unique people.
+
+1. **Seed by hand (9/10).** 5 companies where the founder has a way in, picked from the reach dashboard's most-searched companies without a referrer (until it ships: `docs/SUPPLY_SPRINT.md` section 2). 10 personal one-to-one messages each weekday, one follow-up after 3 days, first to employees who publicly offer referrals. The hook is time saved, not a favour: "You probably get a lot of referral DMs. SkipWait turns them into one link: people send a structured request with the job link and why they fit, privately, and you decide in your company's own process. Nobody is paid." (`docs/POSITIONING.md`). Agents draft; the founder sends (D-087, D-089).
+   - Starts when the D-430 first-experience bar passes (the owner pitches only a 10/10 experience). Day 14 after that start: at least 100 messages sent, else the founder decides whether the time exists. 100 or more but fewer than 3 verified referrers at one company: change the companies or the message, not the effort.
+2. **Loops (9/10).** Every request to a company with no referrer offers the invite link (BYOR-release) and the share post (SHARE-waiting-request); referrers' own request links (live); waiting requests reach a new referrer at once (live); company pages and worldwide jobs bring search traffic (D-424, D-426).
+3. **Seekers in volume only after the go-live gate (D-426: 10 real companies with a referrer).** Until then seekers come from referrers' links, search and honest one-to-one replies in communities where people ask for referrals, under each community's rules, never automated. A broad launch now sends people to "No referrers yet" (2/10).
+
+Not now: paid ads, a broad Product Hunt or Reddit launch, payouts or perks for referrers (D-055), scraping or automated posting.
+
+## v2 (Oct 16 2026): history below
+
 Saved as instructions by the owner on 2026-10-16. Read with `docs/DECISIONS.md`: D-010 north star, D-015 supply sprint (dates moved by D-064), D-026 vision, D-031 money rule, D-034–D-042 money rules and the product compass in `AGENTS.md`.
 
 **Status: v2, adopted by the owner on 2026-10-16.** It replaces the v1 single-pass ranking. Dates updated Oct 18: the sprint clock restarted Mon Oct 19 and every dated checkpoint below moved with it (D-059, D-064).
