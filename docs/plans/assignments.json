@@ -180,7 +180,7 @@
       "tier": 1,
       "lane": "reach-contracts",
       "branch": "agent/queue/reach-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
