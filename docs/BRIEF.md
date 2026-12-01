@@ -45,11 +45,7 @@ Sources of truth: `docs/DECISIONS.md` (the register; it wins over every other do
 - **Green before `main` (D-082/D-370).** Integrate current main; land through protected PR auto-merge (merge commit) with exact required CI and main CI green. Only main's fix lands while it is red. No independent review, landing slot, direct main push or bypass. Docs-only changes use focused checks and required CI; moving main alone needs no full local re-gate. Never weaken a test or use `--no-verify`.
 - **Release proof.** Deploys are path-filtered and wait for target main CI before migrations/uploads. Red, missing, skipped or superseded evidence refuses release. Retry/recovery: [`docs/DEPLOY.md`](DEPLOY.md). Verify web/API against expected deployed SHA, readiness and active revision; inspect changed UI at 1280/390. Clean task branches after live check (`node scripts/branch-cleanup.mjs --apply --only <id>`). Mark done only with exact release evidence.
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
-- Owner actions: plan §6. System map: `AGENTS.md`.
-
-## Private outcome planning (v1.1, D-426)
-
-[OUTCOME-tracking](plans/OUTCOME-tracking.md) registers six children then release: independent private reports after proven referral, correction/removal, opt-in partner sharing and seeker-consented company buckets with three-seeker/three-referrer floors. No lifecycle, money, access or email change. Default-off build, migration and live acceptance remain unimplemented/unverified.
+- Actions: §6. Map: `AGENTS.md`. [Outcomes off](plans/OUTCOME-tracking.md).
 
 ## Group Plan (Oct 31)
 
