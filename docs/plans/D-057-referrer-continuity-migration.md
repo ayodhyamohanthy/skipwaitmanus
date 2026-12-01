@@ -36,9 +36,10 @@ Land this migration-only PR through protected auto-merge. Inspect the owning Dep
 
 Review checklist: the exact locked blueprint, no allocated-number collision, consistent normalization, all conflict branches fail closed, no data reparenting, guarded replay, explicit forward recovery and production checksum evidence. Stop only for an actual incompatible stored ownership or external execution failure; unresolved old-employer request policy does not prevent empty additive tables.
 
+## Execution scope (partial)
+
+The current partial build is bounded to `drizzle/deploy/0129_referrer_continuity.sql`, `e2e/referrer-continuity-schema.e2e.ts`, and `e2e/referrerContinuitySchema.testkit.ts`, plus this packet and its §5 reservation. It is schema-only and mutates no existing rows or data. This is not backfill acceptance or production SQL readback: the required application-normalized, conflict-checked, writer-fenced import mechanism remains part of this task, and no landing is authorized until that mechanism is implemented and verified. The existing backfill, conflict, replay, rollback/recovery and production-acceptance requirements remain in force; none are delegated to another row.
+
 ## Status
 
-D-057-referrer-continuity.migration: in progress — Cline · 7686 — 2026-12-01 — branch agent/queue/d057-continuity-migration; prerequisite contract blueprint not yet published on `agent/queue/d057-continuity-contracts`; no SQL, number reservation, or database change until that exact blueprint exists.
-
-
-D-057-referrer-continuity.migration: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — no number reserved, SQL written or database changed; blueprint, MySQL and production checksum acceptance remain unverified.
+D-057-referrer-continuity.migration: schema-only partial built — GPT-6.1 Sol · 887f — 2026-12-01 — prior takeover `1b9be39c1`; `0129_referrer_continuity.sql` reserved; 9 real MySQL 8.0.46 checks (43.6 s) plus 11 contract checks, typecheck and migration lint green; application-normalized backfill, conflict/fence verification and production acceptance remain unverified.
