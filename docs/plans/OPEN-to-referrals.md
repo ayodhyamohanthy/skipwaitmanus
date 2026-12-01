@@ -38,6 +38,151 @@ Pilot at a few directory companies for two weeks, decided up front. Pass: opt-in
 
 Contracts first (AGENTS.md "Lock contracts before logic"): the contracts row writes the Zod schemas, the exact DDL blueprint the migration copies (consents, targets, interests; unique open interest per referrer-seeker pair; weekly cap enforced in the write transaction, race-safe), the card field list and the event names. The migration is additive with no backfill and is accepted in production before schema-dependent code lands. Every route: verified identity first, ownership predicates on every read and write, cross-user access tests, rate limits, `private, no-store`. Every UI: loading, empty, error and offline states, captures at 1280 and 390.
 
+## OPEN-contracts handoff (D-425; implementation remains off)
+
+The executable contracts are `shared/openToReferrals.ts`; types are inferred from strict Zod schemas. No route, database model, consent or live exposure is created by this row. The shared switch is false and the pilot list is empty. Later rows must refuse before reading data when either gate denies the company. This is loop L4, with L3 for the resulting ordinary referral request.
+
+Continuation receipt, December 1: the official picker resumed `Cline GPT-6 · b421` on `OPEN-contracts`, preserving claim `c5fd176cc`, status commit `edb8f18ec` and integrated branch `6555a319c`. The saved shared-code/test/blueprint draft was read before editing; 40 original draft tests passed, then expanded boundary checks passed 64 tests with the existing quote suite. Current main `5004e6b3a` and `instructions.md`, BRIEF, AGENTS, BUILD_CONTINUITY, PRD, BUGFREE_GATE, collaboration, delegation, the queue/roadmap and D-425–D-430 were checked. D-426 keeps this already-started v1 work resumable; D-430 adds no change to this contract. Owned paths are the two shared files, this packet and its assignment only. Runtime gates, schema, privacy-filter transactions and UI belong to the following rows. No prior PR or original failing-test log was recovered; the saved draft's passing run is baseline evidence, not a claimed red-first run.
+
+### Boundaries and presentation
+
+- `openReferralConsentInputSchema`: explicit current-version grant from `after_request` or `settings`, one controlled profile and 1–5 unique directory-company targets, each with 1–10 distinct catalog role ids. Revocation is the separate `consent: false` branch, with no profile or targets. The actor and canonical person always come from the authenticated session. Replacing targets is a new grant, never inferred consent.
+- `openReferralCardSchema`: an opaque viewer/company/consent-bound UUID plus job function and the existing early/mid/senior/executive referral band. Only a matched cohort of at least three distinct eligible canonical people exposes the country-or-remote preference and target catalog role. Below three, the coarse variant omits BOTH preference and role and is returned only when at least three eligible canonical people share its remaining function/band fields; otherwise the card is withheld. The role title comes from that open `catalogJobs` row; it is not seeker text. Country preference is an uppercase two-letter region code; the UI offers a controlled list. No name, account/person id, image, school, employer, resume, free text or URL is accepted. The count itself is not returned. The seeker previews each company's actual variant before granting; later cohort changes may only disclose the granted field set.
+- `openReferralCardsSchema`: at most 50 unique references and an opaque next cursor. The server filters consent, current work verification, own employer across all linked accounts, blocks and role/company status BEFORE grouping and pagination. It recomputes these on every read and interest write; a reference is never authorization by itself.
+- `openReferralInterestInputSchema`: opaque card reference, open catalog role id and UUID idempotency key. The role must be one the seeker chose at that directory company and belong to the referrer's currently verified company; coarse cards still choose from the company's job picker without revealing the seeker's original role. Never accept a seeker id, employer override or message.
+- `openReferralDecisionInputSchema`: accept requires the unchanged `acceptedAskCostSchema` from the existing quote; decline cannot carry it. Existing request creation revalidates source/cycle, coverage, own-employer, blocks and privacy under its normal locks. A changed quote is a refusal requiring confirmation again; it never closes the interest or commits a partial request. Acceptance of interest creates a pending request; only the referrer's later acceptance unlocks identity, documents and messaging.
+- `openReferralInterestSchema`: seeker-owned company/role inbox with open/accepted/closed state and an exact 14-day window. Only accepted interest has a request id. Every close reason is internal; referrer projections say only Closed. An accepted request follows the existing request state machine; the interest's acceptance is not a completed referral.
+- Events are the closed `OPEN_REFERRAL_EVENTS` set. Consent, card-read, interest-create/accept/close and request-created events are durable once-per-transition operational events. Public analytics receive only consent-permitted aggregate event names, never references, identity, role text or metadata bags. Views do not count as interest. Metrics use distinct canonical people; duplicate events and retry replays add nothing.
+
+### Exact additive DDL blueprint for OPEN-migration
+
+The migration row allocates its next-free file number against current main and open PRs. Copy these six table definitions, wrapped with the repository's information-schema guards, without executing them in this contracts row. Existing referenced keys are signed `INT`; match those types. All new event times use JS-generated UTC `DATETIME(3)`, never DB/app clock comparisons. No backfill, seed, historical mutation, foreign-key deletion cascade into existing tables, or feature activation.
+
+```sql
+CREATE TABLE IF NOT EXISTS openReferralConsents (
+  id INT NOT NULL AUTO_INCREMENT,
+  canonicalPersonId INT NOT NULL,
+  actorUserId INT NOT NULL,
+  idempotencyKey CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  bodyHash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  policyVersion VARCHAR(32) NOT NULL,
+  consent BOOLEAN NOT NULL,
+  source ENUM('after_request','settings') NOT NULL,
+  jobFunction VARCHAR(60) NULL,
+  levelBand ENUM('early','mid','senior','executive') NULL,
+  preferenceKind ENUM('remote','region') NULL,
+  countryCode CHAR(2) NULL,
+  createdAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  KEY open_consent_person_id (canonicalPersonId,id),
+  UNIQUE KEY open_consent_replay (canonicalPersonId,idempotencyKey),
+  CONSTRAINT open_consent_person_fk FOREIGN KEY (canonicalPersonId) REFERENCES canonicalPeople(id) ON DELETE RESTRICT,
+  CONSTRAINT open_consent_actor_fk FOREIGN KEY (actorUserId) REFERENCES users(id) ON DELETE RESTRICT,
+  CONSTRAINT open_consent_fields_ck CHECK (
+    (consent = 0 AND jobFunction IS NULL AND levelBand IS NULL AND preferenceKind IS NULL AND countryCode IS NULL)
+    OR (consent = 1 AND jobFunction IS NOT NULL AND levelBand IS NOT NULL AND preferenceKind IS NOT NULL AND
+      ((preferenceKind = 'remote' AND countryCode IS NULL) OR (preferenceKind = 'region' AND countryCode IS NOT NULL)))
+  )
+);
+CREATE TABLE IF NOT EXISTS openReferralTargets (
+  consentId INT NOT NULL,
+  companyId INT NOT NULL,
+  catalogJobId INT NOT NULL,
+  PRIMARY KEY (consentId,companyId,catalogJobId),
+  KEY open_target_company (companyId,consentId),
+  CONSTRAINT open_target_consent_fk FOREIGN KEY (consentId) REFERENCES openReferralConsents(id) ON DELETE RESTRICT,
+  CONSTRAINT open_target_company_fk FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE RESTRICT,
+  CONSTRAINT open_target_job_fk FOREIGN KEY (catalogJobId) REFERENCES catalogJobs(id) ON DELETE RESTRICT
+);
+```
+
+```sql
+CREATE TABLE IF NOT EXISTS openReferralWeekCounters (
+  referrerPersonId INT NOT NULL,
+  weekStart DATE NOT NULL,
+  used INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (referrerPersonId,weekStart),
+  CONSTRAINT open_week_person_fk FOREIGN KEY (referrerPersonId) REFERENCES canonicalPeople(id) ON DELETE RESTRICT,
+  CONSTRAINT open_week_used_ck CHECK (used >= 0 AND used <= 5)
+);
+CREATE TABLE IF NOT EXISTS openReferralCardGrants (
+  tokenHash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  referrerPersonId INT NOT NULL,
+  seekerPersonId INT NOT NULL,
+  consentId INT NOT NULL,
+  companyId INT NOT NULL,
+  expiresAt DATETIME(3) NOT NULL,
+  createdAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (tokenHash),
+  KEY open_card_expiry (expiresAt),
+  CONSTRAINT open_card_referrer_fk FOREIGN KEY (referrerPersonId) REFERENCES canonicalPeople(id) ON DELETE RESTRICT,
+  CONSTRAINT open_card_seeker_fk FOREIGN KEY (seekerPersonId) REFERENCES canonicalPeople(id) ON DELETE RESTRICT,
+  CONSTRAINT open_card_consent_fk FOREIGN KEY (consentId) REFERENCES openReferralConsents(id) ON DELETE RESTRICT,
+  CONSTRAINT open_card_company_fk FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE RESTRICT
+);
+CREATE TABLE IF NOT EXISTS openReferralInterests (
+  id INT NOT NULL AUTO_INCREMENT,
+  publicRef CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  referrerPersonId INT NOT NULL,
+  seekerPersonId INT NOT NULL,
+  consentId INT NOT NULL,
+  companyId INT NOT NULL,
+  catalogJobId INT NOT NULL,
+  cardTokenHash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  idempotencyKey CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  state ENUM('open','accepted','closed') NOT NULL DEFAULT 'open',
+  openSlot TINYINT GENERATED ALWAYS AS (CASE WHEN state = 'open' THEN 1 ELSE NULL END) STORED,
+  referralRequestId INT NULL,
+  closedReason ENUM('declined','expired','revoked','role_closed','access_lost') NULL,
+  createdAt DATETIME(3) NOT NULL,
+  expiresAt DATETIME(3) NOT NULL,
+  decidedAt DATETIME(3) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY open_interest_public_ref (publicRef),
+  UNIQUE KEY open_interest_replay (referrerPersonId,idempotencyKey),
+  UNIQUE KEY open_interest_pair (referrerPersonId,seekerPersonId,openSlot),
+  UNIQUE KEY open_interest_request (referralRequestId),
+  KEY open_interest_seeker (seekerPersonId,state,id),
+  KEY open_interest_expiry (state,expiresAt,id),
+  CONSTRAINT open_interest_referrer_fk FOREIGN KEY (referrerPersonId) REFERENCES canonicalPeople(id) ON DELETE RESTRICT,
+  CONSTRAINT open_interest_seeker_fk FOREIGN KEY (seekerPersonId) REFERENCES canonicalPeople(id) ON DELETE RESTRICT,
+  CONSTRAINT open_interest_consent_fk FOREIGN KEY (consentId) REFERENCES openReferralConsents(id) ON DELETE RESTRICT,
+  CONSTRAINT open_interest_company_fk FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE RESTRICT,
+  CONSTRAINT open_interest_job_fk FOREIGN KEY (catalogJobId) REFERENCES catalogJobs(id) ON DELETE RESTRICT,
+  CONSTRAINT open_interest_request_fk FOREIGN KEY (referralRequestId) REFERENCES referralRequests(id) ON DELETE RESTRICT,
+  CONSTRAINT open_interest_self_ck CHECK (referrerPersonId <> seekerPersonId),
+  CONSTRAINT open_interest_window_ck CHECK (expiresAt = DATE_ADD(createdAt, INTERVAL 14 DAY)),
+  CONSTRAINT open_interest_state_ck CHECK (
+    (state = 'open' AND referralRequestId IS NULL AND decidedAt IS NULL AND closedReason IS NULL)
+    OR (state = 'accepted' AND referralRequestId IS NOT NULL AND decidedAt IS NOT NULL AND closedReason IS NULL)
+    OR (state = 'closed' AND referralRequestId IS NULL AND decidedAt IS NOT NULL AND closedReason IS NOT NULL)
+  )
+);
+CREATE TABLE IF NOT EXISTS openReferralOutbox (
+  id INT NOT NULL AUTO_INCREMENT,
+  eventKey VARCHAR(190) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  eventName ENUM('consent_granted','consent_revoked','cards_viewed','interest_created','interest_accepted','interest_closed','request_created') NOT NULL,
+  consentId INT NOT NULL,
+  interestId INT NULL,
+  createdAt DATETIME(3) NOT NULL,
+  deliveredAt DATETIME(3) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY open_outbox_event (eventKey),
+  KEY open_outbox_pending (deliveredAt,id),
+  CONSTRAINT open_outbox_consent_fk FOREIGN KEY (consentId) REFERENCES openReferralConsents(id) ON DELETE RESTRICT,
+  CONSTRAINT open_outbox_interest_fk FOREIGN KEY (interestId) REFERENCES openReferralInterests(id) ON DELETE RESTRICT
+);
+```
+
+### Transactions, recovery and migration acceptance
+
+1. Lock canonical-person rows in ascending id order for consent, fresh grants, interest writes and acceptance. Latest consent is the greatest id for that person; it must grant the current policy. Consent writes require a UUID idempotency key: store the SHA-256 of canonical validated input in `bodyHash`, return the original result on exact replay and refuse a mismatched body with 409 before writes. A replay never reactivates an old grant superseded by revocation. Revocation appends a row, invalidates old card grants and closes open interests atomically. Changing targets appends a grant with its target rows, supersedes old references and closes old open interests. Lock the same person for grant/revoke/create to prevent stale-consent races. Validate each catalog role's directory company, open status, permitted pilot, listing and the 5-by-10 cap under those locks; the individual foreign keys alone do not prove that relationship.
+2. Card grants store only SHA-256 of cryptographically random UUIDs, expiring after 15 minutes by JS time. Bind each to viewer person, seeker person, exact consent and company. Old consent, changed work verification, expired grant, own-employer match or block refuses neutrally. Pagination uses a signed base64url payload and signature bound to the viewer, company, policy and snapshot ordering, with the same short expiry; it never authorizes a card or exposes a person id. Parse it strictly before use. Neither cursor nor card responses are cacheable.
+3. Interest creation checks `(referrerPersonId,idempotencyKey)` first: an identical card hash and catalog role replays the prior result; a different binding is 409. Retaining the original card hash allows exact replay after grant expiry. Revalidate every gate before a NEW write. Insert-or-load the UTC Monday counter and lock it; count successful creations across all aliases, including interests later closed. Refuse at five. The nullable generated `openSlot` and pair unique key prevent simultaneous open interests across companies. Counter increment, interest and outbox commit together; a unique-key loser rolls everything back. Refusals and replays never consume quota.
+4. Accept locks the interest and uses a stable ordinary creator key derived from its internal id. Request, charge, linkage and accepted interest commit in the SAME transaction. If the creator lacks that transaction seam, the acceptance integration must provide it before shipping; two separate calls cannot implement it. Response-loss retry returns its one request without another debit/event. A stale quote or failed create leaves the interest open. Decline, elapsed 14 days, revoked consent, closed job and lost access close an open interest once, release the pair slot, move no money and send no referrer decline notice. Check JS expiry on writes even when the sweep is late. This timer closes interest only; ordinary requests never expire under D-411.
+5. Outbox event keys identify the transition, never the attempt. Map the enum to the shared `open_referrals.` prefix and replay via the existing durable audit/email receipt and lease machinery. Interest email respects preferences, links directly to the inbox and takes the existing canonical-person UTC-day claim (one daily across aliases). A failed delivery stays due, alerts through scrubbed Sentry and retries without another interest/quota charge. Card views use one bounded read-event key, never an event per rendered candidate. No payload bag, email, personal text or document is stored in this outbox.
+6. OPEN-migration runs real-MySQL fresh/partial/applied and replay/drift scenarios, signed FK compatibility, concurrent open-pair refusal, multiple historic closed/accepted rows, cross-alias sixth-interest refusal/rollback, exact replay with unchanged usage, unique request, invalid state/window refusal and recovery without data loss. Introspect indexes, generated columns and CHECK equivalence on replay; CREATE IF NOT EXISTS alone is insufficient. Production checksum proof precedes OPEN-schema. Rollback keeps additive tables and receipts. No production schema, server transaction, UI or privacy-filter acceptance is claimed by these shared validators.
+
 ## Open questions for the owner (builds proceed on the defaults)
 
 1. Should a request that starts from a referrer's interest be free to the seeker? Default: it costs what any request costs, shown before Accept.
@@ -45,4 +190,4 @@ Contracts first (AGENTS.md "Lock contracts before logic"): the contracts row wri
 3. Pilot companies for the release row. Default: the owner names them at release.
 
 ## Status
-- OPEN-to-referrals: registered by Claude Code · c9d4, 2026-12-01 (D-425); nothing built yet.
+- OPEN-contracts: built — Cline GPT-6 · b421 — 2026-12-01 — `agent/queue/open-contracts`: strict shared contracts, 55 contract tests and six-table migration blueprint; 64 focused tests, typecheck and repository audits passed; full gate and protected PR CI pending, feature off.

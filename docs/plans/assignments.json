@@ -554,7 +554,7 @@
       "lane": "open-contracts",
       "branch": "agent/queue/open-contracts",
       "status": "todo",
-      "syncedTo": "D-425",
+      "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
         "shared/openToReferrals.ts",
