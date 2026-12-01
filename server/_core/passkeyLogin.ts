@@ -30,13 +30,18 @@ import { resolveTrustedClientIp } from "./trustedClientIp";
 import { isServerSentryActive } from "../sentry";
 import { recordAuthEvent, type AuthReason } from "../authEvents";
 
-// D-097-style switch: off until QA passes on a non-production deploy.
-const PASSKEY_SIGNIN_ENABLED = false;
+// D-408 (1) seeker release: on with the owner present for the real phone and
+// laptop check (D-415 (4)(d), (5)). Rollback: set false (rollback.yml); seekers
+// keep every other sign-in method and referrer openIds stay refused either way.
+const PASSKEY_SIGNIN_ENABLED = true;
 
 function passkeySignInOn() {
-  // Test-mode rule (same as goalSurfaces): tests may enable via env; the
-  // production gate is only the in-code constant above, flipped after QA.
-  return PASSKEY_SIGNIN_ENABLED || (process.env.NODE_ENV === "test" && process.env.PASSKEY_SIGNIN_ENABLED === "true");
+  // Test-mode rule: tests may set the env either way to cover the live value
+  // and the rollback; production reads only the in-code constant above.
+  if (process.env.NODE_ENV === "test" && process.env.PASSKEY_SIGNIN_ENABLED !== undefined) {
+    return process.env.PASSKEY_SIGNIN_ENABLED === "true";
+  }
+  return PASSKEY_SIGNIN_ENABLED;
 }
 
 const RP_NAME = "skipwait.me";

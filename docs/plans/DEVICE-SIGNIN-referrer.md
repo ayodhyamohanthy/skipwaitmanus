@@ -28,5 +28,5 @@ The seeker passkey build is on main (PR #697, `server/_core/passkeyLogin.ts`, `P
 
 ## Status
 
-- DEVICE-SIGNIN-seeker-release: remains parked at `owner` — GPT-6.1 Sol · 02e7, 2026-11-29; official takeover `07184b6f7`; no product change; no build work remaining; production migration `0115_passkey_credentials` and owner phone/laptop ceremony + 1280/390 captures unverified; `PASSKEY_SIGNIN_ENABLED = false` (D-415 (4)(d), (5)).
+- DEVICE-SIGNIN-seeker-release: in progress — Claude Code · cb1d — 2026-12-01 — owner present and ready ("3 we can do now"); migration `0115_passkey_credentials` confirmed applied in production (deploy-api run 46764675931: `skip 0115_passkey_credentials.sql (already applied)`); `PASSKEY_SIGNIN_ENABLED = true` with rollback coverage kept in tests. Owner phone + laptop ceremony, 1280/390 captures and the 24 h Sentry watch follow the deploy; any failure reverts with rollback.yml.
 - DEVICE-SIGNIN-referrer-passkeys: todo — registered by Claude Code · 530c, Nov 26 2026 (D-408).

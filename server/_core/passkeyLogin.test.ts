@@ -75,9 +75,10 @@ function app(identity: unknown = SEEKER) {
   return a;
 }
 
-describe("passkey routes with the flag off", () => {
+describe("passkey routes with the flag off (rollback)", () => {
+  afterEach(() => { delete process.env.PASSKEY_SIGNIN_ENABLED; });
   beforeEach(() => {
-    delete process.env.PASSKEY_SIGNIN_ENABLED;
+    process.env.PASSKEY_SIGNIN_ENABLED = "false";
     Object.values(mocks).forEach(m => m.mockReset());
     resetPasskeyRateLimits();
   });
@@ -100,6 +101,19 @@ describe("passkey routes with the flag off", () => {
     expect(res.status).toBe(404);
     expect(mocks.savePasskeyChallenge).not.toHaveBeenCalled();
     expect(mocks.insertPasskeyCredential).not.toHaveBeenCalled();
+  });
+});
+
+describe("passkey routes with no override (the released value)", () => {
+  beforeEach(() => {
+    delete process.env.PASSKEY_SIGNIN_ENABLED;
+    Object.values(mocks).forEach(m => m.mockReset());
+    resetPasskeyRateLimits();
+  });
+  it("reports passkeys available, so the seeker sign-in offers them", async () => {
+    const res = await request(app()).get("/api/auth/passkey/availability");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ enabled: true });
   });
 });
 
