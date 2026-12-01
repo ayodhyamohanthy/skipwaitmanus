@@ -18,7 +18,7 @@
 | Rippling | **none: read as a job title** | none (own ATS) |
 | Zalando, Postman, Razorpay, Swiggy | discovered | **none** (boards the reader does not support) |
 
-On every discovered company the request button is built but off (`DISCOVERED_REQUEST_ENABLED = false`, merged in #1823 with 68 MySQL journeys).
+At the opening live check, the request button was built but off (`DISCOVERED_REQUEST_ENABLED = false`, merged in #1823 with 68 MySQL journeys). D-431 supplies its release word; the release branch enables it only through sandbox CI and the protected release path below.
 
 ## Rows
 
@@ -30,6 +30,10 @@ The owner's release word is D-431. Do the D-393 sandbox acceptance named in `SEA
 - the admin sees the addition.
 
 Add or extend the e2e journey and take captures at 1280 and 390. Then flip the switch in `shared/companies.ts`, change nothing else, and run the live check plus a 24 h Sentry watch. Rollback: false. Copy stays honest: no referrer yet, the request waits free, and no promise of a referral (D-153, D-323).
+
+Release candidate verification (December 1, `GPT-6.1 Sol · 4a88`): the preserved sandbox regression and released-route MySQL journey cover verified-domain admission, zero waiting debits, administrator-only additions and no demo-to-real delivery. Five focused local suites pass 91 tests; typecheck, production build, design-token audit, migration lint, deploy-trigger coverage and scope check pass. No local MySQL/Docker executable is available, so the real-MySQL journey must pass required CI before landing. Canonical 1280/390 captures and the post-release 24-hour Sentry watch remain unverified; a pre-release route query is not that watch.
+
+Make-green evidence (December 2, `Cline GPT-6 · 5111`): [prior CI 46699866239](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46699866239) passed 98 real-MySQL/browser journeys, including both discovered-request scenarios, but five assertions in four unit-test files still assumed the request switch was off. The integrated tree reproduced those five failures, then passed 96 tests in seven focused files after preserving explicit rollback coverage, checking the released exact-company handoff and administrator-only default route, and adding the newly active admin read to its fixture. Typecheck, token audit, migration lint and deploy-trigger checks pass. Full integrated gate, new-head required CI and canonical acceptance remain separate; no release completion is inferred from the earlier run.
 
 ### SEARCH-find-every-company (Tier 2)
 A company name that is also a word or product (Notion, Rippling, Square, Box) still returns the company. When company discovery finds an exact-name match, show the company alongside any job-title results instead of hiding it behind the job-title reading. Add red-first fixtures for Notion and Rippling, keep the existing classification tests, and run a live check after release. No new source or key (D-031).
@@ -70,11 +74,26 @@ Pushed feeds and paid partnerships are not available to SkipWait (D-031). The fr
 1. **Find the careers page** from the company's official domain: the homepage's Careers or Jobs link, the common paths (`/careers`, `/jobs`, `careers.` and `jobs.` subdomains), and the site's own sitemap.
 2. **Detect the ATS** from that page's job links, embeds and scripts: Greenhouse, Lever, Ashby, Workable, Recruitee, Personio, BambooHR, Teamtailor, Rippling, Workday, iCIMS, JazzHR, Breezy and SmartRecruiters. Return the provider and board slug, and read the board through its existing or new reader. A board found this way is proven the company's because the link comes from the company's own official domain (D-424 (3)). SmartRecruiters is detected but still not read (D-424 (4)).
 3. **Read structured job data, as Google for Jobs does:** where no readable ATS is found, take the job pages linked from the careers page or listed in the site's sitemap, and read each page's `JobPosting` JSON-LD. Only on the company's own domain, only where robots.txt allows, within the same caps.
-4. **Cache what was found** per company (provider, slug or careers page, and when it was checked), so a page view never crawls. Refresh with the existing scheduled-job pattern.
+4. **Always show the careers link (D-432 (1)):** once the official careers page is found, the company page shows "Open <company>'s careers page", with or without readable jobs (`client/src/pages/explore/CareersPageLink.tsx`).
+5. **Cache what was found** per company (provider, slug or careers page, and when it was checked), so a page view never crawls. Refresh with the existing scheduled-job pattern.
+
+### SEARCH-jobs-index (Tier 2, D-432 (3), switch `JOBS_INDEX_ENABLED`, off)
+Title search today reads only `catalogJobs` for the listed companies ("software engineer" returned 20 jobs from 2 companies on Nov 30). Grow that catalog worldwide:
+1. A company whose Greenhouse, Ashby or Lever board passes the D-424 (3) proof (`server/discoveredJobBoards.ts`), or whose board `SEARCH-careers-site-detect` finds from its own official careers page, joins the directory from that verified official domain (the D-423 admission transaction) and gets a `companyJobSources` row with `status: verified`, the proof URL as `evidenceUrl` and a machine marker in the evidence. Never a namesake board, never SmartRecruiters.
+2. The existing sync (`server/jobSources/sync.ts`) fills `catalogJobs` with the same level/function classifiers, so `/api/search` title results and `/jobs` reach those jobs with no new read path.
+3. A scheduled sweep (`server/scheduledJobRegistry.ts`, existing lease pattern) adds at most 200 companies a day: first companies seekers searched for (worldwide discovery picks), then company discovery results. Robots and crawl delays honoured, named user agent, cached; a page view never crawls.
+4. If the machine marker needs a column, that is a separate Tier 1 migration row registered first (next free SQL number at build time); prefer the existing columns.
+
+Tests red first: proof pass adds company + source once (replay adds nothing); proof fail adds nothing; daily cap; switch off adds nothing. Acceptance: required CI; then with the switch on in a sandbox, "software engineer" returns jobs from more than 2 companies.
+
+### SEARCH-jobs-results-page (Tier 2, D-432 (4), switch `JOBS_RESULTS_V2`, off)
+`/jobs` (`client/src/pages/JobExplorer.tsx`) becomes a LinkedIn-style results page for a title search: the result list on the left (company, title, location, posted date, "Referrers here" or "No referrers yet"), the picked job's detail panel on the right (a full-screen sheet on phones), filters for date posted, location, on-site/hybrid/remote, level and job function with counts (the D-424 (2) set, from the server), and per job "Apply on the careers site", "Ask for a referral" and Save (signed-in; existing saved-jobs path if one exists, otherwise Save is left out, never faked). Goal design (`DESIGN.md`), loading, empty, error and offline states, one black commit per screen. Captures at 1280 and 390; keyboard and screen-reader checks. No pressure copy (D-104).
 
 ## Unchanged
 No price, money rule, login rule or legal text changes. Nothing is charged before a referrer can see a request (D-034). Free and keyless sources only (D-031, D-204).
 
 ## Status
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
+- SEARCH-worldwide-request-release: make green — Cline GPT-6 · 5111 — December 2, 2026 — takeover `6e6737b3a` on [#1895](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1895); prior CI passed MySQL journeys/build/typecheck but five switch-off assumptions failed; integrated validation, canonical captures and 24 h watch remain unverified.
 - SEARCH-find-every-company: in progress — GPT-6 · e0a4 — 2026-12-01 — takeover `d751d8a0f`, preserved red fixtures `b8fab3cab`; 113 focused tests/typecheck/build/static audits pass, real-source HTTP 200 returns Notion/Rippling/Box; full-suite and canonical release remain unverified.
+- Dec 1 2026: D-432 adds SEARCH-jobs-index and SEARCH-jobs-results-page and the always-there careers link to SEARCH-careers-site-detect (Claude Code · cb1d).

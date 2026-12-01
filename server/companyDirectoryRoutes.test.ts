@@ -247,13 +247,26 @@ describe("admin company routes", () => {
 });
 
 describe("GET /api/admin/companies/discovered", () => {
-  it("is absent by default and never reads the admission list while off", async () => {
+  it("switch-off rollback hides the route and never reads the admission list", async () => {
     const listDiscoveredCompanies = vi.fn(async () => [adminWipro]);
-    const { app } = appWith({ listDiscoveredCompanies });
+    const { app } = appWith({ discoveredRequestEnabled: () => false, listDiscoveredCompanies });
     const response = await request(app).get("/api/admin/companies/discovered").set("x-test-user", "admin");
     expect(response.status).toBe(404);
     expect(response.headers["cache-control"]).toContain("no-store");
     expect(listDiscoveredCompanies).not.toHaveBeenCalled();
+  });
+
+  it("released default exposes the additions only to administrators, uncached", async () => {
+    const listDiscoveredCompanies = vi.fn(async () => [adminWipro]);
+    const { app } = appWith({ listDiscoveredCompanies });
+    expect((await request(app).get("/api/admin/companies/discovered")).status).toBe(401);
+    expect((await request(app).get("/api/admin/companies/discovered").set("x-test-user", "member")).status).toBe(403);
+    expect(listDiscoveredCompanies).not.toHaveBeenCalled();
+    const response = await request(app).get("/api/admin/companies/discovered").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body).toEqual({ companies: [adminWipro] });
+    expect(listDiscoveredCompanies).toHaveBeenCalledTimes(1);
   });
 
   it("requires authentication and the existing administrator role before reading", async () => {

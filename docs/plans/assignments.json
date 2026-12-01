@@ -236,7 +236,7 @@
       "lane": "search-careers-site-detect",
       "branch": "agent/queue/search-careers-site-detect",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-432",
       "dependsOn": [],
       "owns": [
         "server/careersSite.ts",
@@ -249,9 +249,174 @@
         "server/discoveredCompanyJobs.ts",
         "server/scheduledJobRegistry.ts",
         "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json",
+        "client/src/pages/explore/CareersPageLink.tsx",
+        "client/src/pages/explore/careersPageLink.test.tsx"
+      ],
+      "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting. D-432 (1): the company page always shows \"Open <company>'s careers page\" once found.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-jobs-index",
+      "title": "Title search spans jobs from every proven careers board worldwide: proven companies join the directory with a machine-verified job source, bounded daily sweep (Base, D-432)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-jobs-index",
+      "branch": "agent/queue/search-jobs-index",
+      "status": "todo",
+      "syncedTo": "D-432",
+      "dependsOn": [],
+      "owns": [
+        "server/jobsIndex.ts",
+        "server/jobsIndex.test.ts",
+        "server/jobsIndexSweep.ts",
+        "server/jobsIndexSweep.test.ts",
+        "shared/jobsIndex.ts",
+        "shared/jobsIndex.test.ts",
+        "server/jobSources/sync.ts",
+        "server/jobSources/sync.test.ts",
+        "server/scheduledJobRegistry.ts",
+        "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting.",
+      "note": "Owner, Dec 1: 'linkedin like search ... should get all job links'. D-424 (3) proof or careers-site detection -> D-423 directory admission + verified companyJobSources -> existing catalog sync. <=200 companies/day, robots-respecting, JOBS_INDEX_ENABLED off. A needed column becomes a separate Tier 1 migration row first.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-jobs-results-page",
+      "title": "LinkedIn-style /jobs results page: list, detail panel, filters with counts, Apply / Ask / Save per job (Base, D-432)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-jobs-results-page",
+      "branch": "agent/queue/search-jobs-results-page",
+      "status": "todo",
+      "syncedTo": "D-432",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/JobExplorer.tsx",
+        "client/src/pages/jobs/**",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "design/goal-ui/captures/jobs-results/**",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 1, D-432 (4). D-424 (2) filter set from the server, detail panel (sheet on phones), honest referrer presence, Save only via an existing saved-jobs path. JOBS_RESULTS_V2 off; captures 1280/390.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MOBILE-v2-release",
+      "title": "Release the built one-screen phone landing and sign-in: MOBILE_LANDING_V2 and MOBILE_SIGNIN_V2 true after agent journeys at 390/320 (Base, D-435 (4))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 1,
+      "lane": "mobile-v2-release",
+      "branch": "agent/queue/mobile-v2-release",
+      "status": "todo",
+      "syncedTo": "D-435",
+      "dependsOn": [],
+      "owns": [
+        "shared/landingContent.ts (switch only)",
+        "client/src/pages/goal/sign-in/GoalSignInPage.tsx (switch only)",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "client/src/pages/goal/sign-in/mobileSignIn.test.tsx",
+        "design/goal-ui/captures/mobile-v2-release/**",
+        "docs/BUGFREE_GATE.md",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-435 (4): no pre-launch traffic to compare; agent-signed-in journeys (seeker, referrer, signed out) at 390x664 and 320x568 with captures, then flip both constants only. Post-launch comparison; roll back if search-start or sign-in completion drops.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MOBILE-app-shell",
+      "title": "On phones every app screen uses the goal app shell: tab bar, back arrow, kept tab state, 150-250 ms transitions, pull to refresh; /jobs joins (Base, D-435 (1))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 2,
+      "lane": "mobile-app-shell",
+      "branch": "agent/queue/mobile-app-shell",
+      "status": "todo",
+      "syncedTo": "D-435",
+      "dependsOn": [],
+      "owns": [
+        "shared/mobileApp.ts",
+        "shared/mobileApp.test.ts",
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/components/goal/nav.ts",
+        "client/src/components/goal/nav.test.ts",
+        "client/src/components/goal/useGoalShellMeta.ts",
+        "client/src/components/goal/mobileAppShell.test.tsx",
+        "client/src/hooks/usePullToRefresh.ts",
+        "client/src/hooks/usePullToRefresh.test.ts",
+        "client/src/pages/JobExplorer.tsx",
+        "client/src/index.css",
+        "design/goal-ui/captures/mobile-app-shell/**",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "MOBILE_APP_SHELL off. Desktop unchanged; reduced motion respected; animation rules (<300 ms).",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MOBILE-install",
+      "title": "Install SkipWait on the phone: one-time prompt after the first success (Android beforeinstallprompt, iOS steps), app badge with unread count (Base, D-435 (2))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 2,
+      "lane": "mobile-install",
+      "branch": "agent/queue/mobile-install",
+      "status": "todo",
+      "syncedTo": "D-435",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/install/InstallPrompt.tsx",
+        "client/src/components/install/installPrompt.test.tsx",
+        "client/src/lib/appBadge.ts",
+        "client/src/lib/appBadge.test.ts",
+        "client/src/components/PwaStatus.tsx",
+        "client/src/main.tsx",
+        "client/public/manifest.webmanifest",
+        "design/goal-ui/captures/mobile-install/**",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "MOBILE_INSTALL_PROMPT off. Once, dismissible, never after a dismissal (localStorage in try/catch); never on first visit.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MOBILE-device-native",
+      "title": "Use the phone's own features: native share, one-tap job-link paste, resume from Files/Drive, one-time-code autofill, near-me filter on tap, haptic tick, Android share target (Base, D-435 (3))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 2,
+      "lane": "mobile-device-native",
+      "branch": "agent/queue/mobile-device-native",
+      "status": "todo",
+      "syncedTo": "D-435",
+      "dependsOn": [],
+      "owns": [
+        "client/src/lib/deviceNative.ts",
+        "client/src/lib/deviceNative.test.ts",
+        "client/src/components/goal/GoalShareButton.tsx",
+        "client/src/components/goal/goalShareButton.test.tsx",
+        "client/src/pages/ShareTarget.tsx",
+        "client/src/pages/shareTarget.test.tsx",
+        "client/src/App.tsx",
+        "client/public/manifest.webmanifest",
+        "client/src/components/goal/GoalSeekerSignIn.tsx",
+        "client/src/pages/goal/sign-in/GoalSeekerEmailCode.tsx",
+        "design/goal-ui/captures/mobile-device-native/**",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "MOBILE_DEVICE_NATIVE off. Every feature has a fallback; location only on tap and never stored; no Contacts API. loginRule/signIn pins must stay green (seeker code autofill is D-406's code).",
       "epic": "ROADMAP"
     },
     {
@@ -486,12 +651,44 @@
       "owns": [
         "shared/landingContent.ts",
         "client/src/pages/GoalLanding.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/components/goal/GoalSearchInput.tsx",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "docs/plans/MOBILE-app-flow.md",
         "client/src/pages/GoalLanding.test.tsx",
         "design/goal-ui/captures/xp-landing-mobile/",
         "docs/plans/XP-first-experience.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Compare live against MOBILE_LANDING_V2 at 390x844 and 320x568, record it in the packet, release the version that meets the bar (D-421 (2), D-430 (4)); fix the empty black block's cause.",
+      "note": "Preparation only: preserve the recorded live/dormant comparison, repair Reveal visibility, cold search/query handoff and narrow input fit; MOBILE_LANDING_V2 stays false. XP-landing-mobile-release retains physical-phone/sign-in comparison and canonical activation acceptance (D-414, D-421, D-430). A merged preparation is not a completed Base release.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "XP-landing-mobile-release",
+      "title": "Verify the prepared phone landing comparison and real-device journey before activation (D-414/D-430)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/XP-first-experience.md",
+      "tier": 2,
+      "lane": "xp-landing-mobile-release",
+      "branch": "agent/queue/xp-landing-mobile-release",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "XP-landing-mobile"
+      ],
+      "owns": [
+        "shared/landingContent.ts",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "design/goal-ui/captures/xp-landing-mobile/",
+        "docs/plans/XP-first-experience.md",
+        "docs/plans/MOBILE-app-flow.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Retained Base acceptance immediately after its preparation. Record landing-to-search and completed-sign-in comparisons plus a physical-phone check; viewport emulation and demo-login alone do not meet those gates. Then release MOBILE_LANDING_V2 only under D-430's comparison condition, green exact-head CI, canonical 1280/390 proof, D-430 journeys and 24h scoped Sentry watch. No activation is authorized by this registration.",
       "epic": "ROADMAP"
     },
     {
@@ -1572,6 +1769,25 @@
       ],
       "note": "Owner D-408. Build is on main (PR #697). Real-device proof required before the flip. D-415 (4)(d), (5), owner Nov 28: parked at owner until the owner's real-device session; then flip in production with the owner present (migration 0115 confirmed first), rollback.yml on any failure.",
       "epic": "D-172"
+    },
+    {
+      "id": "PUSH-notifications",
+      "title": "Free web push, opt-in and capped: referrers see new requests in seconds (v1.1, D-427)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "push-notifications",
+      "branch": "agent/queue/push-notifications",
+      "status": "architect",
+      "syncedTo": "D-435",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Architect first: VAPID keys as declared Worker secrets, opt-in after a benefit line, no personal data in payloads, caps and quiet hours, one-tap off; email stays the record (D-060). D-435 (5): moved from v1.1 to v1.",
+      "epic": "ROADMAP"
     },
     {
       "id": "PICKER-dep-about-to-land",
@@ -12215,7 +12431,7 @@
       "lane": "d057-continuity-contracts",
       "branch": "agent/queue/d057-continuity-contracts",
       "status": "todo",
-      "syncedTo": "D-424",
+      "syncedTo": "D-433",
       "dependsOn": [
         "D-057-referrer-continuity",
         "D-057-session-gate"
@@ -12327,7 +12543,7 @@
       "lane": "d057-continuity-employment",
       "branch": "agent/queue/d057-continuity-employment",
       "status": "todo",
-      "syncedTo": "D-424",
+      "syncedTo": "D-433",
       "dependsOn": [
         "D-057-referrer-continuity.storage"
       ],
@@ -12353,7 +12569,7 @@
       "lane": "d057-continuity-integration",
       "branch": "agent/queue/d057-continuity-integration",
       "status": "todo",
-      "syncedTo": "D-424",
+      "syncedTo": "D-433",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
         "D-057-referrer-continuity.employment"
@@ -12459,7 +12675,7 @@
       "lane": "d057-continuity-qa",
       "branch": "agent/queue/d057-continuity-qa",
       "status": "todo",
-      "syncedTo": "D-424",
+      "syncedTo": "D-433",
       "dependsOn": [
         "D-057-referrer-continuity.find"
       ],
@@ -12509,8 +12725,8 @@
       "tier": 1,
       "lane": "d057-continuity-employment-release",
       "branch": "agent/queue/d057-continuity-employment-release",
-      "status": "owner",
-      "syncedTo": "D-424",
+      "status": "todo",
+      "syncedTo": "D-433",
       "dependsOn": [
         "D-057-referrer-continuity.release"
       ],
@@ -12530,25 +12746,190 @@
         "docs/plans/D-057-referrer-continuity-employment-release.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner question only: exact old-company allocated/claimed/accepted work, active grants, live posts and pending/leased dispatch disposition. Return to todo only after the owner answer is in the register, affected packets/normal fixes and composed QA prove it. No default refund, retained document access or activation. Personal release is independent."
+      "note": "Owner answered D-433 (Dec 1): unfinished old-company work returns to colleagues via existing D-038 transitions at no new charge, old-company grants/threads/posts/unsent dispatch end, Referred history stays, one notice each. Release proves exactly that after its dependencies; switch off until then."
+    },
+    {
+      "id": "OUTCOME-contracts",
+      "title": "Lock private participant outcome schemas, aggregation rules and default-off switch (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-contracts",
+      "branch": "agent/queue/outcome-contracts",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [],
+      "owns": [
+        "shared/referralOutcomes.ts",
+        "shared/referralOutcomes.test.ts",
+        "server/referralOutcomeContracts.test.ts",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Strict independent report/replay/privacy contracts and exact additive DDL blueprint before migration. No lifecycle, money, identity or activation change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-migration",
+      "title": "Add durable participant outcome receipts with apply-twice and production checksum proof (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-migration",
+      "branch": "agent/queue/outcome-migration",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/*_referral_outcomes.sql",
+        "e2e/referral-outcomes-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Allocate next free number against main/open reservations; guarded additive table, uniqueness/FK/check/drift tests and actual production application before schema-dependent landing. No number reserved by planning.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-storage",
+      "title": "Persist independent outcome reports with epoch authorization, durable replay and private counts (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-storage",
+      "branch": "agent/queue/outcome-storage",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/referralOutcomeStore.ts",
+        "server/referralOutcomeStore.test.ts",
+        "server/referralOutcomeEligibility.ts",
+        "server/referralOutcomeEligibility.test.ts",
+        "server/companyOutcomeCounts.ts",
+        "server/companyOutcomeCounts.test.ts",
+        "e2e/referral-outcomes-store.e2e.ts",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Migration/checksum first. Request-lock authorization and actor revisions; latest reports before consent filtering, canonical deduplication, three-seeker/three-referrer public bucket floors. No lifecycle/ledger/grant/email mutation.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-api",
+      "title": "Mount default-off participant outcome and anonymous company-count endpoints (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-api",
+      "branch": "agent/queue/outcome-api",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-storage"
+      ],
+      "owns": [
+        "server/referralOutcomeRoutes.ts",
+        "server/referralOutcomeRoutes.test.ts",
+        "server/_core/index.ts",
+        "server/referrerSessionGate.ts",
+        "server/referrerSessionGate.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fresh proof only for referrer actor; preserve seeker path. Strict origin/schema, neutral denial, no-store and private projection. Existing progress/identity/money behavior unchanged; switch remains false.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-ui",
+      "title": "Connect independent private reports and consented company facts to existing conversations (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-ui",
+      "branch": "agent/queue/outcome-ui",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-api"
+      ],
+      "owns": [
+        "client/src/components/outcomes/",
+        "client/src/pages/ReferralConversation.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/SeekerConversation.goal.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+        "client/src/pages/referralConversation.outcomes.test.tsx",
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/pages/explore/companyOutcomes.test.tsx",
+        "design/goal-ui/captures/referral-outcomes/",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "GoalSheet with unchecked sharing/aggregate consent, correct/remove/retry, server eligibility and actor cache clearing; preserve native lifecycle and request CTAs. Real 1280/390 captures, flag stays false.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-qa",
+      "title": "Prove outcome privacy, concurrency, recovery and unchanged money/access in sandbox (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-qa",
+      "branch": "agent/queue/outcome-qa",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-ui"
+      ],
+      "owns": [
+        "e2e/referral-outcomes.e2e.ts",
+        "scripts/live-qa-referral-outcomes.mjs",
+        ".github/workflows/live-qa.yml",
+        "docs/qa/referral-outcomes.md",
+        "design/goal-ui/captures/referral-outcomes/",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Real MySQL and composed D-393 demo journeys; independent reports, threshold/consent revocation, replay, block and epoch denials; native lifecycle/ledger/grants/notifications unchanged. No production activation.",
+      "epic": "ROADMAP"
     },
     {
       "id": "OUTCOME-tracking",
       "title": "Private referral outcomes and per-company counts at 3 or more (v1.1, D-426)",
       "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
+      "packet": "docs/plans/OUTCOME-tracking.md",
       "tier": 1,
       "lane": "outcome-tracking",
       "branch": "agent/queue/outcome-tracking",
-      "status": "architect",
-      "syncedTo": "D-426",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-qa"
       ],
-      "note": "Architect first: contracts, migration and schema rows before logic; never a promise of an outcome (D-323).",
+      "owns": [
+        "shared/referralOutcomes.ts (switch only)",
+        "shared/referralOutcomes.test.ts",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "AGENTS.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/qa/referral-outcomes.md",
+        "design/goal-ui/captures/referral-outcomes/"
+      ],
+      "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access.",
       "epic": "ROADMAP"
     },
     {
@@ -12606,25 +12987,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "Architect first: the release gates for SHARE_IMPACT_CARD_ENABLED and VITE_SHARE_IMPACT_CARD.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "PUSH-notifications",
-      "title": "Free web push, opt-in and capped: referrers see new requests in seconds (v1.1, D-427)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
-      "tier": 2,
-      "lane": "push-notifications",
-      "branch": "agent/queue/push-notifications",
-      "status": "architect",
-      "syncedTo": "D-427",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Architect first: VAPID keys as declared Worker secrets, opt-in after a benefit line, no personal data in payloads, caps and quiet hours, one-tap off; email stays the record (D-060).",
       "epic": "ROADMAP"
     },
     {
