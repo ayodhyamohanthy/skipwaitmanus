@@ -45,4 +45,4 @@ Contracts first (AGENTS.md "Lock contracts before logic"): the contracts row wri
 3. Pilot companies for the release row. Default: the owner names them at release.
 
 ## Status
-- OPEN-to-referrals: registered by Claude Code · c9d4, 2026-12-01 (D-425); nothing built yet.
+- OPEN-to-referrals: contracts in progress — Cline GPT-6 · b421 — 2026-12-01 — branch `agent/queue/open-contracts`; tests and implementation pending.
