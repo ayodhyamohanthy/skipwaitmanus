@@ -52,7 +52,7 @@ Goal: people come back and believe the outcomes. Done when outcomes are recorded
 
 | Row | Status | What it adds |
 |---|---|---|
-| OUTCOME-tracking | new, architect | Private referred / interview / offer outcomes; per-company counts shown only at 3 or more |
+| OUTCOME-tracking | packet-backed build/release | [Six file-owned children](OUTCOME-tracking.md), then retained release; private independent reports and seeker-consented company buckets at three seekers/three referrers; unimplemented and off |
 | ALERTS-referrer-joins | new, architect | "Tell me when a referrer joins at X" and matching new jobs, one email a day at most (D-060) |
 | SEARCH-workday-boards | new, architect | Public Workday job boards where a public JSON endpoint exists and terms allow |
 | SHARE-impact-card-release | new, architect | Referrers share their own impact card (built, off) |
@@ -124,8 +124,9 @@ Read receipt, December 1: current main `e72341b346f509e8b771d2051edfcea545aedf7a
 
 Prior re-sync status: Cline GPT-6 · 28a6, December 1, 2026 — carrier `agent/architect/reasons-coach-release`; registry validation passed all 556 rows with target-only metadata/order checks, 18 coach tests passed and `git diff --check` passed. That evidence was re-sync only. Current packet/split: GPT-6.1 Sol · 7ba1, December 1, 2026; [executable handoff](REASONS-coach-release.md); runtime, migration, funding and release acceptance remain unverified.
 
-### OUTCOME-tracking (architect, Tier 1, v1.1)
-Packet first: after "Referred", the seeker and the referrer each may record interview, offer, hired or no news; private by default; per-company counts shown only at 3 or more distinct outcomes; never a promise of an outcome (D-323). Contracts, migration and schema rows first.
+### OUTCOME-tracking (packet-backed, Tier 1, v1.1)
+
+The [executable packet](OUTCOME-tracking.md) registers contracts, migration, storage, API, UI and QA children immediately before the retained release. After proven referral in the relevant acceptance epoch, each participant records a separate correctable report; partner sharing is opt-in and only the seeker may consent to company counts. Latest reports/tombstones precede consent filtering, aliases and multiple requests deduplicate, and every public bucket requires three distinct seekers and three accepted referrers. No inference from legacy closed status, no status/ledger/access mutation or new email. `REFERRAL_OUTCOMES_ENABLED` starts false; D-430 journeys/captures, migration proof, exact required CI and canonical/24-hour acceptance remain separate release requirements. This is planning, not a shipped outcome feature.
 
 ### ALERTS-referrer-joins (architect, Tier 2, v1.1)
 Packet first: follow a company or a title; one email a day at most when a verified referrer joins there or a matching job appears (D-060), preferences respected, unsubscribe in one tap.
