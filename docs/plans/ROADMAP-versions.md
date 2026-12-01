@@ -18,7 +18,8 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | SEARCH-worldwide-jobs-release | new, below | Turns on a worldwide company's careers-board jobs (D-424) |
 | BYOR-release | new, below | Turns on the seeker's one-time invite link (D-090): every seeker can bring the one person they know |
 | REACH-dashboard | new, architect (D-429) | Weekly reach and the most-searched companies with no referrer: the founder's outreach list |
-| XP-company-jobs-scannable, XP-cookie-notice, XP-landing-mobile, XP-request-role-title | new (D-430) | The first-experience fixes from the Dec 1 walk and signed-in journeys (`docs/plans/XP-first-experience.md`) |
+| XP-company-jobs-scannable, XP-cookie-notice, XP-landing-mobile | new (D-430) | The first-experience fixes from the Dec 1 walk and signed-in journeys (`docs/plans/XP-first-experience.md`) |
+| XP-request-role-title-migration, XP-request-role-title | packets ready; implementation unverified | [Migration-first title display](XP-request-role-title.md), preserving private-job exclusion and unchanged money inputs |
 | COPY-landing-referral-cost | queued | The landing states today's pricing, not the retired "every ask costs the same" |
 | LAUNCH-qa-fixes | queued | The remaining launch QA fixes |
 
