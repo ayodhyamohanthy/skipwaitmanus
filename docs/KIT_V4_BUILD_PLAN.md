@@ -56,6 +56,13 @@ exact-release menu check at 1280 and 390 before its issue closes.
 redundant claim-state work without weakening authoritative freshness. These
 registrations are not repairs or release proof; status lives in their packets.
 
+December 1 CEO review: [COPY-landing-referral-cost](plans/COPY-landing-referral-cost.md)
+appends FIFO under existing D-153/D-173/D-180/D-219/D-367. Canonical home
+still renders the retired “Every ask costs the same” explanation. The packet
+owns only its marketing-copy source, mounted/prerender consumers and proof;
+legal text, prices, actual charging and switches stay unchanged. Registration
+does not claim a repair or completed release; status lives in its packet.
+
 | # | Task (audit feature names) | Depends on | Size | Status |
 |---|---|---|---|---|
 | PREMIUM-total-label | Owner-registered narrow Pay selected-total label repair; packet `docs/plans/PREMIUM-total-label.md`, Tier 1, lane premium-display. | — | S | done — Gemini 3.8 Flash · 8f37 — PR #467 (independent review passed). |
