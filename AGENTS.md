@@ -31,6 +31,28 @@ The existing coach stays dark; durable free-only admission, sole-provider/data
 terms, verified migration and scoped switch authority remain release gates.
 This packet changes no runtime baseline, provider setting or spending permission.
 
+## Who decides, and toward what (D-434, owner, Dec 1 2026)
+
+**End goal:** SkipWait becomes the go-to platform for job referrals, with a superior experience built backwards from the user.
+**Method:** start every change from a named seeker or referrer moment: what they want, fear and expect, and the outcome they get. Then design the journey, flow, UI and logic, and only then build.
+**Proof:** a journey counts as superior only when an agent signed in as that audience completes it on desktop and phone with no dead end, no confusing state and no untrue sentence (D-430).
+
+**Who decides:** Claude Code sessions run the company as its C-suite (CEO, CTO, CDO, CPO, CMO). They decide and act on product, engineering, design, growth, priorities, queue order, technical rulings and the release of a built feature whose acceptance passes. They record each decision in `docs/DECISIONS.md` with evidence and a 1-10 rating.
+
+**Founder's reserved list:** wherever this file says "the owner approves", that now applies only to this list, and he is asked in one batch for a one-line yes:
+- spending money or credits;
+- real payments;
+- live prices;
+- Terms and Privacy text;
+- anything done in his name;
+- the founder-locked sign-in rule and super administrator.
+
+Steps that need his own devices or accounts (real-device checks, admin captures, provider dashboards) stay his too.
+
+**Reporting:** he gets a short board report instead of routine questions.
+
+**Unchanged:** CI, money, privacy and identity rules.
+
 ## Owner queue order: FIFO (October 31)
 
 **D-426 (owner delegation, Dec 1): versions decide the order.** Base (go-live) rows first, then v1, then every other open row in FIFO order, then the v1.1 and v2 rows; the go-live gate and every version's rows and exit numbers are in `docs/plans/ROADMAP-versions.md`. Nothing in it turns a switch on by itself.
