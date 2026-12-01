@@ -79,7 +79,9 @@ export async function addDiscoveredCompany(userId: number, pick: DiscoveredCompa
         if (!(await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1).for("update"))[0]) throw unavailable();
         const reused = await existingOwner(tx, verified.domain, true);
         if (reused) return reused;
-        const now = new Date();
+        // These columns are TIMESTAMP(0): prevent MySQL rounding an audit into the future
+        // and hiding the just-committed addition from the next quota read.
+        const now = new Date(Math.floor(Date.now() / 1000) * 1000);
         const recent = await tx.select({ createdAt: operationalActivityLogs.createdAt }).from(operationalActivityLogs)
           .where(and(eq(operationalActivityLogs.actorUserId, userId), eq(operationalActivityLogs.action, ADDED), eq(operationalActivityLogs.outcome, "success"), eq(operationalActivityLogs.resourceType, "company"), gt(operationalActivityLogs.createdAt, new Date(now.getTime() - HOUR_MS)), lte(operationalActivityLogs.createdAt, now)))
           .orderBy(asc(operationalActivityLogs.createdAt)).limit(HOURLY_LIMIT);

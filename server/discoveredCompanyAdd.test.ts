@@ -1,4 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
 import { companies, companyDomains, operationalActivityLogs, profiles, users } from "../drizzle/schema";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { addDiscoveredCompany, listDiscoveredCompanies } from "./discoveredCompanyAdd";
@@ -96,6 +97,24 @@ describe("discovered company admission", () => {
     vi.setSystemTime(NOW + 1_800_000);
     expect(await addDiscoveredCompany(1, { name: pick.name, domain: "sixth.example" })).toMatchObject({ domains: ["sixth.example"] });
     expect(fixture.rows(companies)).toHaveLength(2);
+  });
+
+  it("keeps the fifth addition in quota after MySQL rounds TIMESTAMP values to seconds", async () => {
+    vi.setSystemTime(NOW + 750);
+    const fixture = store([], [], Array.from({ length: 4 }, (_, i) => audit(20 + i, 1, NOW - 1_800_000)));
+    await addDiscoveredCompany(1, pick);
+    // The fixture preserves milliseconds; MySQL TIMESTAMP(0) rounds them on persistence.
+    for (const row of fixture.rows(operationalActivityLogs)) {
+      if (!(row.createdAt instanceof Date) || typeof row.id !== "number") throw new Error("Missing audit fixture timestamp");
+      await fixture.db.update(operationalActivityLogs)
+        .set({ createdAt: new Date(Math.round(row.createdAt.getTime() / 1000) * 1000) })
+        .where(eq(operationalActivityLogs.id, row.id));
+    }
+    proof([{ ...official, domain: "sixth.example" }]);
+    await expect(addDiscoveredCompany(1, { ...pick, domain: "sixth.example" })).rejects.toMatchObject({ status: 429, code: "discovered_company_rate_limited" });
+    expect(fixture.rows(companies)).toHaveLength(1);
+    expect(fixture.rows(companyDomains)).toHaveLength(1);
+    expect(fixture.rows(operationalActivityLogs)).toHaveLength(5);
   });
 
   it("refuses a verified own-employer domain before any admission write", async () => {

@@ -50,6 +50,31 @@ Integration targets extend the original row to the actual request boundary, job-
 - Design-token audit, migration lint and deploy-trigger coverage passed; all 507 registry rows validated, and Playwright discovered the new real-MySQL race/quota/delivery journey. No local MySQL/Docker executable was available, so that journey's execution remains unverified pending required CI. No sandbox activation or real payment was attempted.
 - `pnpm check` and `pnpm build` passed on the integrated implementation with the switch off. The first typecheck rejected iterating a `Set` under the repository's existing compilation target; the document check now deduplicates while iterating the original array, without changing compiler settings. Build warnings about optional local env values, existing vendor annotations/JSON import attributes and chunk sizes remain warnings, not a failed build. Required CI and real-MySQL execution are not yet claimed.
 
+### CI repair (December 1, GPT-6.1 Sol · 9f4f)
+
+CI [46521028317](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46521028317)
+reproduced two simultaneous additions succeeding with room for only one. The
+admission audit uses MySQL `TIMESTAMP(0)`; fractional app timestamps can round
+into the next second and fall outside the next transaction's `createdAt <= now`
+quota read. Admission now floors its app timestamp to the declared precision
+before any write or quota comparison. A deterministic regression models MySQL
+rounding between the fifth addition and the sixth attempt; the existing real-MySQL
+concurrent-quota and waiting/delivery journey remains unchanged.
+
+The already goal-styled, default-off admin additions component is registered in
+both existing import-boundary contracts and the coverage map. No boundary rule,
+negative control, UI behavior, schema, feature switch or release gate is weakened.
+The current-main system map retains both the admission and bonus rows.
+
+On the composed main `ba77c9397`, six focused suites pass 116 tests, including
+the new timestamp-rounding regression, existing admission and request/delivery
+controls, both goal import boundaries and the admin list's behavioral states.
+`pnpm check`, production build, design-token audit, migration lint and deploy
+trigger coverage pass. No local Docker/MySQL executable is available; the
+unchanged real-MySQL journey must pass required CI before landing. This repair
+changes no rendered UI, so the prior component captures remain its UI evidence,
+not a new canonical acceptance claim.
+
 ## Not changed
 Prices, money rules, the login rule, employer resolution for job links of directory companies, and legal text.
 
@@ -57,4 +82,4 @@ Prices, money rules, the login rule, employer resolution for job links of direct
 - SEARCH-worldwide-gaps: registered by Claude Code · cb1d, 2026-11-30 (D-423); nothing built yet.
 - SEARCH-website-brand-match: in progress — GPT-6.1 Sol · 68ab — 2026-11-30 — branch `agent/queue/search-website-brand-match`, official claim `19cb516eb`; brand fallback, 37 tests, typecheck, build and live-source local HTTP smoke passed; protected CI and canonical release unverified.
 - SEARCH-worldwide-company-jobs: done — be444fd41 — Claude Code · c9d4, 2026-11-30: built dark behind DISCOVERED_JOBS_ENABLED (every job, LinkedIn-style filters, D-424); unverified until the owner's release word flips the switch and a live check runs.
-- SEARCH-worldwide-open-request: implemented — GPT-6.1 Sol · 55b4 — 2026-12-01 — [carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/search-worldwide-open-request) adds verified-domain admission, optional-link requests and the admin list with the switch off; 400 focused tests, typecheck/build and 1280/390 fixture UI passed; required CI, real-MySQL and release acceptance unverified.
+- SEARCH-worldwide-open-request: CI repair — GPT-6.1 Sol · 9f4f — 2026-12-01 — [PR #1823](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1823) fixes quota timestamp precision and registers the admin component; 116 focused tests, typecheck/build/audits pass; required CI, real-MySQL and release acceptance unverified; switch off.
