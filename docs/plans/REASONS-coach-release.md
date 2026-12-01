@@ -3,6 +3,9 @@
 > Execution under D-200/D-223; no new owner decision, funding or activation.
 ## 0. Status and baseline
 Status: GPT-6.1 Sol · 7ba1 — December 1, 2026 — packet and five-child v1 split on `agent/architect/reasons-coach-release`, [claim bee3d1731](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/bee3d1731a59ae4dc262992c212b3def217fa6e2); runtime, migration, funding, activation and live acceptance remain unverified.
+
+### Child status
+- `REASONS-coach-contracts`: in progress — GPT-6 Astra · 62df — 2026-12-02 — branch `agent/queue/reasons-coach-contracts`
 - Source baseline: main `e3818548e61c99c898bf8dce2d5c90fb3caf8434`, integrated at
   `264cdf89d105f1b0ada56ad2375f6bff0f6e6b38`; fetched main
   `04c2da37f95fb1351c4d3f00f80da9482710844e`, with no cited runtime delta.
