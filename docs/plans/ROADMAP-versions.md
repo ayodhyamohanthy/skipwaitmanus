@@ -95,6 +95,14 @@ The packet's acceptance must include readable, functional administrator captures
 ### SEO-company-pages (architect, Tier 2, v1)
 An agent writes the packet first (D-109): a public, prerendered company page for every directory company and for worldwide companies with a listed board (live jobs, the honest "Referrers here" or "No referrers yet", the waiting-request count only at 3 or more (D-086), one invite), titles and descriptions per company, and a sitemap that lists only pages with real content (no thin pages; `noindex` otherwise). No fabricated data (D-087). Split into rows by owned files.
 
+**D-430 re-sync:** D-427 approves building the roadmap feature without changing this SEO scope. D-428 adds no new SEO spending requirement, and this re-sync spends nothing. Under D-429/D-430, search, loops and building continue; pitching waits until the D-430 first-experience bar passes.
+
+The subsequent architect must write a full executable packet and file-owned build rows in v1 version order, with composed QA/release ownership (D-430 (5), D-223); this roadmap is not a runtime handoff. That packet must resolve canonical company identity, content eligibility/`noindex`, and prerender freshness/error-handling contracts; this re-sync sets no thresholds. No runtime, switch, source assignment or feature activation occurs here.
+
+Packet acceptance must prove company-search → company-page → existing request flow, with every search ending in an honest, functional action and no dead end; search to a sent request takes under 2 minutes. Require readable, functional captures of every journey screen at 1280 and 390, with no open live-QA `bug` or "10/10 gap" issue against the journey. Carry the overall D-430 bar: seeker, referrer and employer core journeys pass end to end live with demo accounts, including work-email code to a referrer's first decision in under 2 minutes. Administrator QA stays in the sandbox only, never a production demo administrator; preserve the owner's own signed-in production look.
+
+Preserve exact-release verification, all seven lights and green required CI. No fabricated data or promises of unavailable actions, and no price, legal, founder-locked login or super-administrator rule changes.
+
 ### REASONS-coach-release (architect, Tier 2, v1)
 Packet first: replace the coach's process-local caps with a durable daily budget that stops at zero spend unless the provider is free-tier or credit-backed behind a hard stop (D-031, D-204), then turn on `REASONS_COACH_ENABLED`. Any paid provider spend goes to the owner rated 1 to 10.
 
@@ -126,3 +134,4 @@ Packet first: the seeker's own connections export, matched in memory against dir
 - ROADMAP-versions: written by Claude Code · c9d4, 2026-12-01 (D-426); queue reordered in the same pull request.
 - SEARCH-company-first-jobs: done — Claude Code · c9d4, 2026-12-01: a company search lists its own jobs first and labels other companies' mentions; the commit acts only on the named company's jobs.
 - REACH-dashboard: re-synced — GPT-6.1 Sol · 4008, 2026-12-01: D-430 packet, first-experience acceptance and outreach-start requirements added; architect split, implementation and release remain unverified.
+- SEO-company-pages: re-synced — GPT-6.1 Sol · 0f4b, 2026-12-01: D-427–D-430 requirements carried forward; full packet, file-owned split, implementation and release remain unverified.
