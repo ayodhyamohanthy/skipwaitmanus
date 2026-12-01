@@ -42,3 +42,4 @@ Replace the user-facing word "ask" with "referral request" (or "request" where t
 
 ## Status
 - XP-first-experience: registered by Claude Code · c9d4, 2026-12-01 (D-430); signed-in Live QA findings are added below when the runs finish.
+- XP-landing-mobile: in progress — GPT-6.1 Sol · 7616 — 2026-12-01 — branch `agent/queue/xp-landing-mobile`, claim `142a59faf`; live/mobile comparison, release and canonical acceptance remain unverified.
