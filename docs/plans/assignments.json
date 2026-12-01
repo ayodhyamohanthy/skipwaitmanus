@@ -420,6 +420,35 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "PRIVACY-erasure-workflow",
+      "title": "A deletion request can actually be completed: audited, idempotent erasure that keeps only identity-free financial records (Base, D-436)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-workflow.md",
+      "tier": 1,
+      "lane": "privacy-erasure-workflow",
+      "branch": "agent/queue/privacy-erasure-workflow",
+      "status": "todo",
+      "syncedTo": "D-436",
+      "dependsOn": [],
+      "owns": [
+        "server/privacyErasure.ts",
+        "server/privacyErasure.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "shared/privacyErasure.ts",
+        "shared/privacyErasure.test.ts",
+        "server/privateReferralRoutes.ts",
+        "client/src/pages/goal/admin-people/GoalAdminPrivacyRequests.tsx",
+        "client/src/pages/goal/admin-people/adminPrivacyRequests.goal.test.tsx",
+        "e2e/privacy-erasure.e2e.ts",
+        "design/goal-ui/captures/privacy-erasure/**",
+        "docs/plans/PRIVACY-erasure-workflow.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-436. ERASURE_COMPLETION_ENABLED off. Fixtures only, never real data in QA. No Terms/Privacy text change: stop and report a sentence that cannot be met. A schema change, if any, is a separate migration row registered first.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "BYOR-release",
       "title": "Turn on the seeker's one-time invite link: BYOR_LINK_ENABLED and VITE_BYOR_LINK true (Base, D-090, D-426)",
       "row": "ROADMAP",
