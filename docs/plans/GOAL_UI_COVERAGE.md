@@ -171,6 +171,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/Explore.tsx` and `pages/ExploreCompany.tsx` (components mounted by row `D-086.mount`, page redesign still `D-048-p3-live-review-find`): `demand/CompanyDemandLine.tsx`, `demand/CompanyDemandList.tsx`
 - `pages/ExploreCompany.tsx` (child build `D-174-seeker-journey-build.jobs-list`, switch off; page doctrine acceptance remains `D-048-p3-live-review-find`): `pages/explore/CompanyJobs.tsx`, using Goal fields, secondary actions and neutral sourced rows. No availability inference or feature activation.
 - `pages/ExploreCompany.tsx` (child build `D-099-bonus-line`, switch off; page doctrine acceptance remains `D-048-p3-live-review-find`): `pages/explore/CompanyBonusLine.tsx` and `bonus/ReportBonusFigure.tsx`, one sourced employer fact and its existing report form. Nothing appears in the directory; no action or wording ties a bonus to referring (D-374).
+- `pages/goal/admin/GoalAdminOverview.tsx` (child build `SEARCH-worldwide-open-request`, `DISCOVERED_REQUEST_ENABLED` off; page redesign ownership unchanged): `admin/DiscoveredCompaniesView.tsx`, the read-only newest additions list using goal primitives and tokens, audited in both goal boundary contracts. No activation or administrator release acceptance.
 - `pages/Home.tsx`: `VisualJourney.tsx`
 - `pages/Invite.tsx`: `referrer-home/CompanyRequestPanel.tsx`, `referrer-home/InviteLinkPanel.tsx`
 - `pages/Landed.tsx`: `requests/RequestStates.tsx`
