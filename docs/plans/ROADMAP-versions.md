@@ -18,6 +18,7 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | SEARCH-worldwide-jobs-release | new, below | Turns on a worldwide company's careers-board jobs (D-424) |
 | BYOR-release | new, below | Turns on the seeker's one-time invite link (D-090): every seeker can bring the one person they know |
 | REACH-dashboard | new, architect (D-429) | Weekly reach and the most-searched companies with no referrer: the founder's outreach list |
+| XP-company-jobs-scannable, XP-cookie-notice, XP-landing-mobile, XP-request-role-title | new (D-430) | The first-experience fixes from the Dec 1 walk and signed-in journeys (`docs/plans/XP-first-experience.md`) |
 | COPY-landing-referral-cost | queued | The landing states today's pricing, not the retired "every ask costs the same" |
 | LAUNCH-qa-fixes | queued | The remaining launch QA fixes |
 
@@ -26,6 +27,7 @@ Goal: every visitor can find any company's jobs and take one honest action there
 2. All seven release lights green and the `docs/BUGFREE_GATE.md` basics green on that release; no open live-QA `bug` issue older than 24 h.
 3. At least 10 real companies (not SkipWait, not demo or test domains) with at least one verified referrer. This is the one gate code cannot meet: it is founder recruiting at the most-requested companies (the demand list shows where), inside the same system (D-360 (6)). Launching to "No referrers yet" everywhere spends the launch spike on disappointment.
 4. The announcement itself is a post in the owner's name, so it waits for his per-item yes (D-087, D-089).
+5. **The first-experience bar (D-430):** each audience's core journey passes end to end on the live site with demo accounts, every screen on it at 1280 and 390 with no open live-QA bug or "10/10 gap" issue, search to sent request under 2 minutes, work-email code to a referrer's first decision under 2 minutes, and no dead ends. The owner pitches only after this passes.
 
 ## v1: the supply engine (the first 30 days after go-live)
 
@@ -81,8 +83,14 @@ Set `DISCOVERED_JOBS_ENABLED` to true in `shared/discoveredJobs.ts` and its test
 ### BYOR-release (Tier 1, Base)
 Set `BYOR_LINK_ENABLED=true` (the `wrangler.jsonc` vars) and `VITE_BYOR_LINK=true` (the Pages build), with the config-contract test, nothing else. Before landing: the `docs/plans/D-090-BYOR.md` §7 scenarios on the D-393 sandbox with the demo seeker and referrer (create, land, claim by a verified same-domain employee, reservation-first delivery, the weekly cap of 5, expiry, revoke, the flag-off rollback), captures at 1280 and 390 of the C5 screens. After landing: `verify-live-release.sh` on the exact commit and a 24 h Sentry watch. Money unchanged: no charge until a referrer can see the request (D-034).
 
-### REACH-dashboard (architect, Tier 2, Base, D-429)
+### REACH-dashboard (architect, Tier 2, Base, D-429/D-430)
 Packet first: count, per day and per company (directory slug or discovered domain), the searches that resolved to it and whether it had a reachable verified referrer; never the query text, a user id or an IP stored with them (a daily-rotating keyed hash only to count distinct searchers). An admin-only, `private, no-store` panel shows weekly reach (searches ending at a company with a reachable referrer, over all company-resolved searches) and the 25 most-searched companies with no referrer. It is the founder's daily outreach list (D-429). Reuse the operational activity store if it fits; otherwise contracts and migration first.
+
+**D-430 re-sync:** the metric, count-only storage and private administrator audience above are unchanged. Building the dashboard and collecting eligible counts continue; using its outreach list to pitch anyone waits until the first-experience bar in go-live gate 5 passes. D-429's outreach checkpoint is 14 days after that bar passes, not a fixed December 15 deadline. The dashboard sends no outreach and does not authorize a post or message in the owner's name.
+
+The architect must produce a full executable packet and file-owned child build rows in Base version order (D-430 (5), D-223), not treat this roadmap paragraph as a runtime handoff. Lock the counting/deduplication and privacy contract, establish whether the existing activity store fits, put any required additive migration before schema-dependent code, and name the search instrumentation, administrator panel and composed QA/release owners. Resolve cache hits, ambiguous or degraded resolution and referrer reachability in that contract rather than inventing counts during implementation. Every new creation switch starts off, and no source work is assigned by this re-sync.
+
+The packet's acceptance must include readable, functional administrator captures at 1280 and 390 in the QA sandbox with `REVIEWER_ALLOW_ADMIN=true` only there; never enable a demo administrator in production. Preserve the owner's own signed-in production look, exact-release/seven-light verification and required CI. The overall D-430 bar still requires live demo seeker/referrer/employer journeys, no open journey bugs or 10/10 gaps, both under-two-minute goals and no dead ends; this dashboard's charts or captures alone cannot establish it. No runtime, activation, new credential, setting, price, legal or founder-locked rule changes are authorized by re-sync.
 
 ### SEO-company-pages (architect, Tier 2, v1)
 An agent writes the packet first (D-109): a public, prerendered company page for every directory company and for worldwide companies with a listed board (live jobs, the honest "Referrers here" or "No referrers yet", the waiting-request count only at 3 or more (D-086), one invite), titles and descriptions per company, and a sitemap that lists only pages with real content (no thin pages; `noindex` otherwise). No fabricated data (D-087). Split into rows by owned files.
@@ -117,3 +125,5 @@ Packet first: the seeker's own connections export, matched in memory against dir
 ## Status
 - ROADMAP-versions: written by Claude Code · c9d4, 2026-12-01 (D-426); queue reordered in the same pull request.
 - BYOR-release: in progress — GPT-6.1 Sol · f3f2 — 2026-12-01 — branch `agent/queue/byor-release`; sandbox invite journeys, 1280/390 captures and release acceptance unverified.
+- SEARCH-company-first-jobs: done — Claude Code · c9d4, 2026-12-01: a company search lists its own jobs first and labels other companies' mentions; the commit acts only on the named company's jobs.
+- REACH-dashboard: re-synced — GPT-6.1 Sol · 4008, 2026-12-01: D-430 packet, first-experience acceptance and outreach-start requirements added; architect split, implementation and release remain unverified.
