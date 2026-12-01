@@ -98,4 +98,28 @@ describe("ask prefill hand-off", () => {
     clearAskPrefill(storage);
     expect(readAskPrefill(storage, 1)).toBeNull();
   });
+
+  it.each(["", "https://careers.acme.example/jobs/1"])("round-trips a discovered company, reasons and optional URL (%s)", targetRoleUrl => {
+    const store = memoryStorage();
+    const draft = { companySlug: null, discoveredCompany: { name: "Acme Corp", domain: "acme.example" }, targetRoleUrl, note: "Built reliable services" };
+    expect(saveAskPrefill(draft, store, 1_000)).toBe(true);
+    expect(readAskPrefill(store, 1_001)).toEqual({ ...draft, savedAt: 1_000 });
+  });
+
+  it.each([
+    { name: "Acme Corp", domain: "https://acme.example" },
+    { name: "Acme Corp", domain: "acme.example", slug: "forged" },
+    { name: "Acme Corp", domain: "gmail.com" },
+  ])("rejects an invalid or identity-bearing discovered pick", discoveredCompany => {
+    const store = memoryStorage();
+    store.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: null, targetRoleUrl: "", note: "A reason", savedAt: 1_000, discoveredCompany }));
+    expect(readAskPrefill(store, 1_001)).toBeNull();
+    expect(store.getItem(ASK_PREFILL_KEY)).toBeNull();
+  });
+
+  it.each([{ companySlug: "another-company" }, { companySlug: null, opportunityId: 12 }])("rejects mixed saved company identities", identity => {
+    const store = memoryStorage();
+    store.setItem(ASK_PREFILL_KEY, JSON.stringify({ ...identity, discoveredCompany: { name: "Acme Corp", domain: "acme.example" }, targetRoleUrl: "", note: "A reason", savedAt: 1_000 }));
+    expect(readAskPrefill(store, 1_001)).toBeNull();
+  });
 });

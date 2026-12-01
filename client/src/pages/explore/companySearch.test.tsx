@@ -12,10 +12,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { SEARCH_QUERY_MAX } from "@shared/search";
+import { askCostLine } from "@shared/moneyCopy";
+import type * as CompaniesModule from "@shared/companies";
+import type * as DiscoveredJobsModule from "@shared/discoveredJobs";
 
 const { go, flag, events, eventArgs } = vi.hoisted(() => ({
   go: vi.fn(),
-  flag: { on: false },
+  flag: { on: false, request: false },
   events: [] as string[],
   /** Every argument every event was sent with, serialised: the no-query-text check reads this. */
   eventArgs: [] as string[],
@@ -42,6 +45,13 @@ vi.mock("./useCompanySearch", async importOriginal => {
   const actual = await importOriginal<typeof import("./useCompanySearch")>();
   return { ...actual, get COMPANY_TYPEAHEAD_ENABLED() { return flag.on; } };
 });
+vi.mock("@shared/companies", async importOriginal => ({
+  ...await importOriginal<typeof CompaniesModule>(),
+  get DISCOVERED_REQUEST_ENABLED() { return flag.request; },
+}));
+vi.mock("@shared/discoveredJobs", async importOriginal => ({
+  ...await importOriginal<typeof DiscoveredJobsModule>(), DISCOVERED_JOBS_ENABLED: false,
+}));
 
 import Explore from "../Explore";
 import * as companySearchModule from "./useCompanySearch";
@@ -78,7 +88,7 @@ function universalAnswer(q: string, body: unknown): unknown {
   };
 }
 function stub(search: (q: string) => SearchAnswer | Promise<SearchAnswer>, directory: () => SearchAnswer | Promise<SearchAnswer> = () => ({ status: 200, body: DIRECTORY })) {
-  const fetchMock = vi.fn(async (input: string) => {
+  const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
     if (path === "/api/companies") { const answer = await directory(); return json(answer.status, answer.body); }
     if (path.startsWith("/api/companies/search?")) {
@@ -114,6 +124,7 @@ const expectNoQueryInEvents = (query: string) => {
 
 beforeEach(() => {
   flag.on = false;
+  flag.request = false;
   events.length = 0;
   eventArgs.length = 0;
   go.mockReset();
@@ -262,10 +273,10 @@ describe("switch on: typeahead on /explore", () => {
     fireEvent.mouseDown(option);
     const card = await screen.findByTestId("company-discovery-confirm");
     expect(card.textContent).toContain("Google · google.com");
-    expect(card.textContent).toContain("No referral door at Google yet");
-    expect(card.textContent).toContain("this pick can't start an ask by itself");
+    expect(card.textContent).toContain("Google is not in the company directory yet");
+    expect(card.textContent).not.toMatch(/referral door|open the door/);
     expect(within(card).getByRole("link", { name: "Paste a job link on the ask page" }).getAttribute("href")).toBe("/ask");
-    expect(within(card).getByRole("link", { name: "Ask us to open the door" }).getAttribute("href")).toBe("/invite");
+    expect(within(card).getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
     expect(go).not.toHaveBeenCalledWith("/explore/google");
     expect(screen.queryByRole("listbox")).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Back to results" }));
@@ -289,6 +300,29 @@ describe("switch on: typeahead on /explore", () => {
     const saved = JSON.parse(localStorage.getItem("skipwait:discovery-handoff") ?? "null");
     expect(saved).toMatchObject({ name: "Acme Corp", domain: "acme.example" });
     expect(typeof saved.at).toBe("number");
+    localStorage.clear();
+  });
+
+  it.each([false, true])("request switch %s works independently of jobs and never admits a company on pick", async enabled => {
+    flag.request = enabled;
+    localStorage.clear();
+    const pick = { name: "Acme Corp", domain: "acme.example" };
+    const fetchMock = stub(() => ({ status: 200, body: { companies: [], discovered: [{ ...pick, source: "wikidata" }] } }));
+    renderExplore();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "acme" } });
+    fireEvent.mouseDown(await screen.findByTestId("company-discovery-option"));
+    const card = await screen.findByTestId("company-discovery-confirm");
+    expect(card.textContent).toContain("Acme Corp · acme.example");
+    expect(card.textContent).not.toMatch(/referral door|open the door/);
+    const action = within(card).getByRole("link", { name: enabled ? "Request a referral" : "Paste a job link on the ask page" });
+    expect(action.getAttribute("href")).toBe("/ask");
+    if (enabled) expect(card.textContent).toContain(askCostLine({ open: false, balance: null }).line);
+    else expect(within(card).queryByRole("link", { name: "Request a referral" })).toBeNull();
+    fireEvent.click(action);
+    expect(JSON.parse(localStorage.getItem("skipwait:discovery-handoff") ?? "null")).toEqual({ ...pick, at: expect.any(Number) });
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method && init.method !== "GET")).toHaveLength(0);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("discovered-companies/jobs"))).toBe(false);
+    expect(go).not.toHaveBeenCalled();
     localStorage.clear();
   });
 
