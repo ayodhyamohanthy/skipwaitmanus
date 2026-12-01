@@ -173,22 +173,153 @@
       "epic": "ROADMAP"
     },
     {
-      "id": "REACH-dashboard",
-      "title": "Weekly reach and the most-searched companies with no referrer, for the founder's outreach list (Base, D-429)",
+      "id": "REACH-contracts",
+      "title": "Lock privacy-safe resolved-search counts, company proof and weekly reach contracts (Base, D-429/D-430)",
       "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
-      "tier": 2,
-      "lane": "reach-dashboard",
-      "branch": "agent/queue/reach-dashboard",
-      "status": "architect",
+      "packet": "docs/plans/REACH-dashboard.md",
+      "tier": 1,
+      "lane": "reach-contracts",
+      "branch": "agent/queue/reach-contracts",
+      "status": "todo",
       "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
+        "shared/reach.ts",
+        "shared/reach.test.ts",
+        "shared/search.ts",
+        "shared/companies.ts",
+        "server/reachContracts.test.ts",
+        "docs/plans/REACH-dashboard.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: counts only, no query text or identity stored, admin-only private no-store panel; reuse the operational activity store if it fits.",
+      "note": "REACH packet sections 3-4/6: strict action/report/witness schemas, exact additive storage blueprint and REACH_TELEMETRY_ENABLED=false; no query or identity persistence, no runtime collector. Daily opted-in signed-in distinctness is separate from search counts.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "REACH-migration",
+      "title": "Apply additive reach receipt, daily-count and minimized distinct-witness storage before runtime (Base)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REACH-dashboard.md",
+      "tier": 1,
+      "lane": "reach-migration",
+      "branch": "agent/queue/reach-migration",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "REACH-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/*_reach_telemetry.sql",
+        "e2e/reach-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/REACH-dashboard.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Reserve/pin the next free migration number against main and open reservations; copy the locked blueprint, real MySQL uniqueness/checks/replay and production guarded checksum/schema acceptance before done. No schema model, runtime, backfill, account/ledger or collection activation.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "REACH-backend",
+      "title": "Admit replay-safe company resolutions and serve the private weekly supply report (Base)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REACH-dashboard.md",
+      "tier": 1,
+      "lane": "reach-backend",
+      "branch": "agent/queue/reach-backend",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "REACH-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/reachStore.ts",
+        "server/reachEvidence.ts",
+        "server/reachTelemetry.ts",
+        "server/reachRoutes.ts",
+        "server/reachRetention.ts",
+        "server/reach*.test.ts",
+        "e2e/reach-store.e2e.ts",
+        "server/searchRoutes.ts",
+        "server/companyDirectoryRoutes.ts",
+        "server/_core/index.ts",
+        "server/scheduledJobRegistry.ts",
+        "shared/scheduledJobs.ts",
+        "server/search.test.ts",
+        "server/companyDirectoryRoutes.test.ts",
+        "server/scheduledJobsContract.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/REACH-dashboard.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "One integration owner: models/readiness after verified migration, atomic receipt/counters/witness, authoritative real supply vs unknown, optional discovered proof, no-store admin API and bounded retention. Collection stays off. No counts on suggestion GETs, identity/query logs, provider calls or directory/referral writes.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "REACH-ui",
+      "title": "Connect explicit search selections and the existing admin flow-health reach panel (Base)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REACH-dashboard.md",
+      "tier": 2,
+      "lane": "reach-ui",
+      "branch": "agent/queue/reach-ui",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "REACH-backend"
+      ],
+      "owns": [
+        "client/src/pages/explore/reachTelemetry.ts",
+        "client/src/pages/explore/reachTelemetry.test.ts",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/goal/discovery/JobsCatalogAnswer.tsx",
+        "client/src/pages/goal/discovery/GoalJobs.tsx",
+        "client/src/pages/explore/companySearch.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/goal/discovery/discovery.goal.test.tsx",
+        "client/src/pages/goal/admin-ops/GoalReachPanel.tsx",
+        "client/src/pages/goal/admin-ops/GoalReachPanel.test.tsx",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "design/goal-ui/captures/reach/**",
+        "docs/plans/REACH-dashboard.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Explicit nonempty-search company picks on Explore and Jobs only; one action ID across callbacks/retry, existing consent respected, no persistent anonymous ID. Independent strict admin query, honest empty/unknown/error/offline states and 1280/390 captures. Hidden while collection is off; preserve all search/navigation behavior.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "REACH-dashboard",
+      "title": "Weekly reach and the most-searched companies with no referrer, for the founder's outreach list (Base, D-429)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REACH-dashboard.md",
+      "tier": 2,
+      "lane": "reach-dashboard",
+      "branch": "agent/queue/reach-dashboard",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "REACH-backend",
+        "REACH-ui"
+      ],
+      "owns": [
+        "shared/reach.ts (switch only)",
+        "shared/reach.test.ts",
+        "e2e/reach.e2e.ts",
+        "design/goal-ui/captures/reach/**",
+        "docs/qa/reach-dashboard.md",
+        "docs/plans/REACH-dashboard.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/GROWTH_STRATEGY.md",
+        "docs/PRD.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion.",
       "epic": "ROADMAP"
     },
     {
@@ -275,13 +406,13 @@
       "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
-        "drizzle/deploy/",
+        "drizzle/deploy/0130_referral_role_title.sql",
         "e2e/referral-title-migration.e2e.ts",
         "docs/KIT_V4_BUILD_PLAN.md",
         "docs/plans/XP-request-role-title-migration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Base migration-only prerequisite: allocate next-free SQL number, add nullable display title and explicit privacy bit, monotonic local-witness privacy backfill without changing old fields/timestamps; apply/replay MySQL and normal production checksum/readiness receipt before done. No runtime or historical title fetch.",
+      "note": "Base migration-only prerequisite: 0130_referral_role_title.sql reserved after published continuity migration 0129; nullable display title and explicit privacy bit, monotonic exact-local-witness backfill preserving old fields/timestamps. Apply/replay MySQL and normal production checksum/readiness receipt before done. No runtime or historical title fetch.",
       "epic": "ROADMAP"
     },
     {

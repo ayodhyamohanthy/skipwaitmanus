@@ -5,7 +5,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import GoalLanding, { Reveal } from "./GoalLanding";
-import { ASK_COST_SENTENCE, REFERRING_FREE_LINE } from "@shared/moneyCopy";
+import { REFERRING_FREE_LINE } from "@shared/moneyCopy";
 
 afterEach(cleanup);
 
@@ -46,14 +46,14 @@ describe("GoalLanding (D-120)", () => {
     expect(steps.textContent).toContain("Find your company");
     expect(steps.textContent).toContain("Send one thoughtful ask");
     expect(steps.textContent).toContain("They decide");
-    expect(steps.textContent).toContain(ASK_COST_SENTENCE);
-    expect(steps.textContent).toContain("Every ask costs the same.");
+    expect(steps.textContent).toMatch(/cost before you send.*role.s level.*included.*monthly free.*purchased/i);
+    expect(steps.textContent).not.toMatch(/costs the same|\bcredits?\b|from 1 to 10/i);
   });
 
   it("states the fair rules from shared money copy - no invented claims", () => {
     render(<GoalLanding />);
     expect(screen.getByText(REFERRING_FREE_LINE)).toBeTruthy();
-    expect(screen.getByText(/Every referral request uses the same amount: 1 from your balance/)).toBeTruthy();
+    expect(screen.getByText(/outside.*band.*only.*free allowance/i).textContent).toMatch(/only when a verified employee can see.*nothing while it waits/i);
     expect(screen.getByText(/not an interview or a job/)).toBeTruthy();
     expect(screen.getByText(/hidden until a referrer accepts/)).toBeTruthy();
   });

@@ -139,7 +139,7 @@ export const GOAL_LANDING_KICKER = "Verified referral matching";
 export const GOAL_LANDING_FOOTER_BLURB = "A warmer way in. Verified employees, private requests, their decision. skipwait.me is in beta.";
 export const GOAL_LANDING_COMPARE_COLUMN = "One request on skipwait.me";
 
-/** The three hero steps the goal landing renders; the cost body follows the D-132 flag. */
+/** The three hero steps the goal landing renders, with its shared current cost body. */
 export function goalLandingSteps(costCopy: { stepBody: string }): Array<{ title: string; body: string }> {
   return [
     { title: "Pick where you want in", body: "See the companies with verified employees inside, and the roles you can request a referral for." },
@@ -148,7 +148,7 @@ export function goalLandingSteps(costCopy: { stepBody: string }): Array<{ title:
   ];
 }
 
-/** The trust cards; the spend wording follows the D-132 flag. */
+/** The trust cards, including the shared first-visibility charge wording. */
 export function goalLandingTrust(costCopy: { waitBody: string }): Array<{ title: string; body: string; blue: boolean }> {
   return [
     { title: "A real insider reads you", body: "Every referrer proves their company email before they can see a single request.", blue: true },
@@ -157,7 +157,7 @@ export function goalLandingTrust(costCopy: { waitBody: string }): Array<{ title:
   ];
 }
 
-/** The "What never changes" list; the cost rule follows the D-132 flag. */
+/** The "What never changes" list, including the current request-level allowance rule. */
 export function goalLandingFairRules(costCopy: { fairRule: string }): string[] {
   return [
     REFERRING_FREE_LINE,
