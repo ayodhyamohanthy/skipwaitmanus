@@ -28,7 +28,7 @@ Pilot at a few directory companies for two weeks, decided up front. Pass: opt-in
 | Row | Tier | Depends on | Owns |
 |---|---|---|---|
 | OPEN-contracts | 1 | | `shared/openToReferrals.ts`, `shared/openToReferrals.test.ts` |
-| OPEN-migration | 1 | OPEN-contracts | `drizzle/deploy/<next free number>_open_to_referrals.sql` (pin the exact path in the row), its real-MySQL apply-twice test |
+| OPEN-migration | 1 | OPEN-contracts | `drizzle/deploy/0131_open_to_referrals.sql`, `e2e/open-referrals-migration.e2e.ts`, `e2e/open-referrals-migration.fixture.ts`, `e2e/open-referrals-migration.metadata.ts` |
 | OPEN-schema | 1 | OPEN-migration | `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/openToReferralsSchema.test.ts` |
 | OPEN-seeker-optin | 1 | OPEN-schema | `server/openToReferralsStore.ts`, `server/openToReferralsSeekerRoutes.ts`, `client/src/components/requests/OpenToReferralsPrompt.tsx`, `client/src/pages/explore/useAskComposer.tsx` (mount only), their tests |
 | OPEN-referrer-cards | 1 | OPEN-schema | `server/openToReferralsCards.ts`, `server/openToReferralsReferrerRoutes.ts`, `client/src/components/referrer-home/OpenCandidates.tsx`, `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx` (mount only), their tests |
@@ -191,4 +191,4 @@ CREATE TABLE IF NOT EXISTS openReferralOutbox (
 
 ## Status
 - OPEN-contracts: built — Cline GPT-6 · b421 — 2026-12-01 — `agent/queue/open-contracts`: strict shared contracts, 55 contract tests and six-table migration blueprint; 64 focused tests, typecheck and repository audits passed; full gate and protected PR CI pending, feature off.
-- OPEN-migration: in progress — GPT-6.1 Sol · 8b81 — 2026-12-01 — branch agent/queue/open-migration
+- OPEN-migration: test-first — GPT-6.1 Sol · 4d88 — 2026-12-01 — `e2e/open-referrals-migration.e2e.ts`: 15 isolated storage tests fail on missing 0131 before DB; pnpm check and strict E2E typecheck passed. SQL implementation, real-MySQL execution and production checksum acceptance unverified.

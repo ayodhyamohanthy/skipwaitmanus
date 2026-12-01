@@ -576,12 +576,15 @@
       "lane": "open-migration",
       "branch": "agent/queue/open-migration",
       "status": "todo",
-      "syncedTo": "D-425",
+      "syncedTo": "D-430",
       "dependsOn": [
         "OPEN-contracts"
       ],
       "owns": [
         "drizzle/deploy/0131_open_to_referrals.sql",
+        "e2e/open-referrals-migration.e2e.ts",
+        "e2e/open-referrals-migration.fixture.ts",
+        "e2e/open-referrals-migration.metadata.ts",
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
