@@ -17,7 +17,7 @@ Model exactly the verified migration and expose one ownership/proof storage boun
 
 - `drizzle/schema.ts`, limited to the contract's new models/additive metadata.
 - `server/schemaReconcile.ts`, matching declarations only; no unrelated schema repair.
-- New `server/identityEmailOwnership.ts`, `server/identityEmailOwnership.test.ts`, `server/referrerContinuityStore.ts`, `server/referrerContinuityStore.test.ts`.
+- New `server/identityEmailOwnership.ts`, `server/identityEmailOwnership.test.ts`, `server/referrerContinuityStore.ts`, `server/referrerContinuityRows.ts`, `server/referrerContinuityStore.test.ts`. Keep strict SQL row reconstruction separate from transaction operations so both modules remain reviewable and below the repository's 300-line limit.
 - This packet and the living-map update in `AGENTS.md` for these new modules.
 
 No edits to existing login completion, business transitions, routes, wallet/ledger, profile, provider or UI. The integration row owns `server/db.ts` call sites. Do not add a second pool, identity resolver, in-memory proof store or generic caching layer.
