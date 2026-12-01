@@ -28,7 +28,7 @@ function JobLinkCard({ link, onOpen }: { link: SearchJobLink; onOpen(slug: strin
         <a href={link.url} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center text-g-meta ${TEXT_LINK}`}>Apply on the careers site<span className="sr-only"> (opens in a new tab)</span></a>
         {slug ? <GoalButton variant="outline" onClick={() => onOpen(slug, link.url)}>Ask for a referral</GoalButton> : null}
       </div>
-      {slug ? null : <p className="mt-2 text-g-meta text-g-ink-3">No referral door at this company yet. <Link href="/invite" className={TEXT_LINK}>Ask us to open the door</Link>.</p>}
+      {slug ? null : <p className="mt-2 text-g-meta text-g-ink-3">We could not match this posting to a company in the directory. <Link href="/invite" className={TEXT_LINK}>Request this company</Link>.</p>}
     </div>
   );
 }
