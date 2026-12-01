@@ -1600,3 +1600,27 @@ the watch, task completion, activation or gates. Preserve `todo`, assignment,
 scope, holder, current feature flags and the 24-hour acceptance contract.
 The current task holder can attach signed-in evidence and complete qualified monitoring.
 No runtime, API, export, schema, settings, migration or deploy changes.
+
+### December 1 request-title execution packet (decided under D-200/D-223)
+
+Official architect GPT-6.1 Sol · a581, claim `58ef5c3a0`, inspected main
+`90ac25c43d30401a17f08d9e3539780d22cbc2be` and decisions through D-430.
+The [request-title packet](plans/XP-request-role-title.md) separates a bounded,
+server-owned display snapshot from unchanged classification/quote/spend inputs
+and explicit private-target visibility. Existing private sentinels remain guarded;
+legacy unknown titles are not fetched, guessed or rewritten. The matching
+[migration child](plans/XP-request-role-title-migration.md) supplies additive
+storage and a monotonic local-witness privacy backfill with original timestamps
+preserved, through the ordinary migration/checksum/readiness path before runtime.
+
+The existing Base parent becomes `todo` with the executable packet and one
+migration dependency; the new Tier 1 child sits immediately before it. Every
+other existing row retains its relative order, branch, holder and fields. Both
+stay synced to D-430; no migration number is reserved. Remaining implementation
+includes all authorized title projections, escaped review-email bodies, public
+exclusion/money regressions and signed-in 1280/390 acceptance.
+
+This is a changeable technical execution choice under existing decisions, not
+a new numbered owner decision, source claim, migration, release, price, legal,
+money, login, setting, secret or switch change. Feature acceptance is unverified;
+green required CI and the protected merge route remain mandatory.

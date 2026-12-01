@@ -31,8 +31,10 @@ Every step passed: seeker and referrer sign-in, a free-only wallet, the sandbox 
 - The referrer's queue and both sides of the conversation name the request "Role from shared job link", not the role, so a referrer cannot judge it at a glance.
 - The referrer queue and the conversation still say "ask" ("Read next ask", "My asks"); the open D-180 pull request owns that wording, so no row here.
 
-### XP-request-role-title (architect, Tier 1)
+### XP-request-role-title (Tier 1; migration-first packet ready)
 A referral request carries the real role title wherever it is shown: the referrer's queue and preview, the conversation, My referrals and the review email. Sources in order: the picked catalog job's title (`catalogJobId`), else the job-link preview's `roleTitle` (`server/jobLinkPreview.ts`), trimmed and length-bounded; the placeholder only when neither exists. Constraint: `"Role from shared job link"` is also the marker that identifies a request's private `jobs` row (`server/db.ts` and `server/privateReferralRoutes.ts` match on that title or on the private description), so the packet must persist the title without breaking that identification (for example a separate column, or matching on the description alone first), with a migration-first plan, a backfill decision for existing rows and tests that private job rows still never appear publicly.
+
+The executable [title packet](XP-request-role-title.md) keeps display metadata separate from billing inputs and private-job visibility. Its [migration-only child](XP-request-role-title-migration.md) must be applied and verified before schema-dependent runtime lands. Existing unknown titles are not fetched or guessed in a backfill. Both rows remain unfinished until their own verification; this architecture does not repair or release the feature.
 
 ## Signed-in pages, Dec 1 2026 (Live QA run 46585250879, navigate mode)
 All 54 signed-in routes (seeker 16, referrer 7, employer 3, at 1280 and 390) answered 200 with no page, console, request or client errors and no sideways scroll. The phone captures show one first-experience gap across both sides: the word "ask" ("Get your asks answered", "New ask", "View ask", "Open asks", "My asks", "Read next ask", "No asks right now"), while D-173/D-180 make the user-facing unit a referral request. `D-180-referral-words` owns the money copy, the nav and My referrals' titles but waits on a long dependency chain and has not started.
@@ -42,3 +44,4 @@ Replace the user-facing word "ask" with "referral request" (or "request" where t
 
 ## Status
 - XP-first-experience: registered by Claude Code · c9d4, 2026-12-01 (D-430); signed-in Live QA findings are added below when the runs finish.
+- GPT-6.1 Sol · a581 — 2026-12-01 — XP-request-role-title packet and Base migration prerequisite specified (architect claim `58ef5c3a0`); runtime, production migration and live acceptance unverified.
