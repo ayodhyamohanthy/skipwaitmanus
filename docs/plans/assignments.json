@@ -566,7 +566,9 @@
       "branch": "agent/queue/xp-landing-mobile-release",
       "status": "todo",
       "syncedTo": "D-431",
-      "dependsOn": ["XP-landing-mobile"],
+      "dependsOn": [
+        "XP-landing-mobile"
+      ],
       "owns": [
         "shared/landingContent.ts",
         "client/src/pages/landingMobileChoice.test.tsx",
@@ -12300,7 +12302,7 @@
       "lane": "d057-continuity-contracts",
       "branch": "agent/queue/d057-continuity-contracts",
       "status": "todo",
-      "syncedTo": "D-424",
+      "syncedTo": "D-433",
       "dependsOn": [
         "D-057-referrer-continuity",
         "D-057-session-gate"
@@ -12412,7 +12414,7 @@
       "lane": "d057-continuity-employment",
       "branch": "agent/queue/d057-continuity-employment",
       "status": "todo",
-      "syncedTo": "D-424",
+      "syncedTo": "D-433",
       "dependsOn": [
         "D-057-referrer-continuity.storage"
       ],
@@ -12438,7 +12440,7 @@
       "lane": "d057-continuity-integration",
       "branch": "agent/queue/d057-continuity-integration",
       "status": "todo",
-      "syncedTo": "D-424",
+      "syncedTo": "D-433",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
         "D-057-referrer-continuity.employment"
@@ -12544,7 +12546,7 @@
       "lane": "d057-continuity-qa",
       "branch": "agent/queue/d057-continuity-qa",
       "status": "todo",
-      "syncedTo": "D-424",
+      "syncedTo": "D-433",
       "dependsOn": [
         "D-057-referrer-continuity.find"
       ],
@@ -12594,8 +12596,8 @@
       "tier": 1,
       "lane": "d057-continuity-employment-release",
       "branch": "agent/queue/d057-continuity-employment-release",
-      "status": "owner",
-      "syncedTo": "D-424",
+      "status": "todo",
+      "syncedTo": "D-433",
       "dependsOn": [
         "D-057-referrer-continuity.release"
       ],
@@ -12615,7 +12617,7 @@
         "docs/plans/D-057-referrer-continuity-employment-release.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner question only: exact old-company allocated/claimed/accepted work, active grants, live posts and pending/leased dispatch disposition. Return to todo only after the owner answer is in the register, affected packets/normal fixes and composed QA prove it. No default refund, retained document access or activation. Personal release is independent."
+      "note": "Owner answered D-433 (Dec 1): unfinished old-company work returns to colleagues via existing D-038 transitions at no new charge, old-company grants/threads/posts/unsent dispatch end, Referred history stays, one notice each. Release proves exactly that after its dependencies; switch off until then."
     },
     {
       "id": "OUTCOME-contracts",
