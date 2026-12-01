@@ -15,6 +15,13 @@ Public links expose only company/safe role and confer no review or routing
 rights; native work-code verification, private review and charging apply.
 Creation starts off. This is planning, not runtime, migration or activation proof.
 
+## Reasons-coach execution (D-426/D-428/D-430)
+
+`docs/plans/REASONS-coach-release.md` registers five file-owned build children
+before the retained release. The coach stays dark; durable free-only admission,
+sole-provider/data terms, verified migration and scoped activation proof remain.
+This packet is no runtime, funding, secret/setting or spending authorization.
+
 ## Owner queue order: FIFO (October 31)
 
 **D-426 (owner delegation, Dec 1): versions decide the order.** Base (go-live) rows first, then v1, then every other open row in FIFO order, then the v1.1 and v2 rows; the go-live gate and every version's rows and exit numbers are in `docs/plans/ROADMAP-versions.md`. Nothing in it turns a switch on by itself.

@@ -1694,3 +1694,30 @@ This adds no numbered owner ruling, source claim, SQL, provider call, price,
 legal wording, login/identity rule, setting, spending or production switch.
 Implementation, migration and live acceptance remain unverified; D-430's
 first-experience/outreach gate and protected green required CI remain intact.
+
+### December 1 v1 reasons-coach execution packet (decided under D-200/D-223)
+
+Official architect `GPT-6.1 Sol · 7ba1` authored the [executable packet](plans/REASONS-coach-release.md)
+from isolated recovery base `95c532a32` integrating main `04c2da37f`, after the
+original source audit on `e3818548e`/integration `264cdf89d`. PR #1407's dark
+baseline and PR #1881's re-sync-only outcome stay intact. D-094/D-204/D-264 and
+D-421/D-426–D-431 govern; this records technical execution, not a new owner decision.
+
+Five file-owned contracts/migration/durable-store/provider-route/UI-QA children
+immediately precede the retained v1 parent, now `todo` with five dependencies.
+Every unrelated row/order/holder is preserved. Proposed five-table storage uses
+a dedicated control singleton, tagged canonical-principal counts, fixed replay
+HMAC namespace and conservative integer liability committed before network.
+Only a confirmed inserting commit grants a runtime-checked one-use provider
+capability; uncertainty never authorizes I/O, refunds or lease redispatch.
+Rotations cannot reset lifetime/daily authority. Production migration proof
+precedes schema-dependent runtime; no migration number is allocated here.
+
+Loop L6 preserves seeker-authored progress and independent Send; no measured
+gain is claimed. Coach-only provider work leaves the generic router unchanged.
+Missing funding means zero calls. Official dated funding/data-term/account-stop
+proof and scoped switch authority remain release prerequisites; D-428 permits
+building, never agent spending. D-430 audience journeys, exact canonical readiness,
+seven lights, green required CI and the 24-hour watch still apply. No source,
+SQL/provider call, setting/secret, price, legal/login rule or flag change occurs;
+implementation, migration, funding, activation and live acceptance are unverified.
