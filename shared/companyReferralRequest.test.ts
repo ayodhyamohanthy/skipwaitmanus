@@ -35,6 +35,14 @@ describe("companyReferralRequestBodySchema (POST /api/company-referrals body)", 
     }
   });
 
+  it("accepts only a name/domain lookup for a discovered company, never client directory metadata", () => {
+    const body = { attachmentIds: [1], discoveredCompany: { name: "Acme", domain: "acme.example" } };
+    expect(companyReferralRequestBodySchema.parse(body)).toEqual(body);
+    expect(companyReferralRequestBodySchema.safeParse({ ...body, discoveredCompany: { ...body.discoveredCompany, slug: "forged" } }).success).toBe(false);
+    expect(companyReferralRequestBodySchema.safeParse({ ...body, discoveredCompany: { name: "Acme", domain: "gmail.com" } }).success).toBe(false);
+    expect(companyReferralRequestBodySchema.safeParse({ ...body, openCompanyRequest: true }).success).toBe(false);
+  });
+
   it("refuses unknown fields", () => {
     const result = companyReferralRequestBodySchema.safeParse({
       ...base,
