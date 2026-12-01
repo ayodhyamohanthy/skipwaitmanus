@@ -70,6 +70,14 @@ cached suggestion traffic or identity-bearing activity rows. Collection starts
 off; no runtime, migration or completed analytics is claimed by registration.
 D-430's first-experience bar still holds founder pitching; status lives in the packet.
 
+December 1 v1 execution: [SEO-company-pages](plans/SEO-company-pages.md) has
+five file-owned contract/migration/backend/edge/web children immediately before
+its retained release row. Meaningful company HTML, metadata and both sitemaps
+share source-backed content/visibility/freshness eligibility; the existing private
+request/invite flows remain authoritative. All new collection/delivery starts off.
+This packet registers no source implementation, migration number or activation;
+composed exact-release/1280/390 acceptance remains in the parent.
+
 | # | Task (audit feature names) | Depends on | Size | Status |
 |---|---|---|---|---|
 | PREMIUM-total-label | Owner-registered narrow Pay selected-total label repair; packet `docs/plans/PREMIUM-total-label.md`, Tier 1, lane premium-display. | — | S | done — Gemini 3.8 Flash · 8f37 — PR #467 (independent review passed). |

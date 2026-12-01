@@ -1652,3 +1652,29 @@ This is execution under existing owner decisions, not a new numbered ruling,
 source assignment, SQL, provider call, account, legal/privacy wording, price,
 money/login rule, production switch, spend or completed feature. No product QA
 or live collection is claimed; protected exact-green required CI still applies.
+
+### December 1 v1 company SEO execution packet (decided under D-200/D-223)
+
+Official architect `GPT-6.1 Sol · 0e35`, claim `e9eb10e0c`, audited current
+main `55f7eaab0` and integrated it in `7ed2e5ccd`, checking D-426–D-430.
+Prior [PR #1867](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1867)
+was roadmap re-sync only. The [executable packet](plans/SEO-company-pages.md)
+retains directory canonicals, gives source-proven worldwide domains a stable
+company door, and couples meaningful public initial HTML/client metadata to
+one freshness/content/visibility predicate shared with both sitemap surfaces.
+Presence is existence, not availability; demand reuses its existing public
+projection. No private referral-target or identity-bearing source is used.
+
+Five file-owned contract/migration/backend/edge/web children precede the
+existing v1 parent, retained as composed QA/release. A durable public snapshot
+inventory is required because discovered boards currently live only in a
+bounded process cache; production migration proof precedes schema-dependent
+backend landing. Collection/delivery starts off. Native canonical Worker
+prerendering must prove the actual Pages-origin/asset path before acceptance.
+These technical choices are changeable within existing decisions; every
+unrelated queue row, order and holder remains unchanged.
+
+This adds no numbered owner ruling, source claim, SQL, provider call, price,
+legal wording, login/identity rule, setting, spending or production switch.
+Implementation, migration and live acceptance remain unverified; D-430's
+first-experience/outreach gate and protected green required CI remain intact.
