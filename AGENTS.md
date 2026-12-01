@@ -7,6 +7,14 @@
 >
 > **Owner says `build`, `resume`, `continue` or `next`?** Continue current work, never restart an old plan. First follow [the current-instruction preflight](./docs/BUILD_CONTINUITY.md) (D-225): fetch current main, read latest instructions and decisions plus the previous repo-only outcome, check goal alignment and ownership, then use `node scripts/next-task.mjs --claim "<your model name>"`. Read its assignment against those decisions before implementation; stale or conflicting context holds only the affected task. Claude sessions build too; any capable session takes any task the picker hands it (D-348, owner, Nov 16, superseding D-225's reasoning-only role). Keep the picker's exact session-tagged name for later flags. The picker is not proof that the preflight was read.
 
+## Public request-sharing execution (D-427/D-430)
+
+The v1 packet `docs/plans/SHARE-waiting-request.md` registers six file-owned
+contract/migration/storage/API/UI/QA children before its retained release row.
+Public links expose only company/safe role and confer no review or routing
+rights; native work-code verification, private review and charging apply.
+Creation starts off. This is planning, not runtime, migration or activation proof.
+
 ## Owner queue order: FIFO (October 31)
 
 **D-426 (owner delegation, Dec 1): versions decide the order.** Base (go-live) rows first, then v1, then every other open row in FIFO order, then the v1.1 and v2 rows; the go-live gate and every version's rows and exit numbers are in `docs/plans/ROADMAP-versions.md`. Nothing in it turns a switch on by itself.
