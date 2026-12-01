@@ -36,4 +36,4 @@ Every listed prerequisite has an inspected run/capture/provider result; no other
 
 ## Status
 
-D-057-referrer-continuity.release: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — personal continuity remains off/unbuilt; real provider, canonical release, captures and 24-hour watch remain unverified.
+D-057-referrer-continuity.release: in progress — GPT-6.1 Sol · 2950 — 2026-12-01 — branch agent/queue/d057-continuity-release; activation awaits dependency and exact provider/QA proof.
