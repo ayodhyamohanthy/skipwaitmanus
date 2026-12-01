@@ -16,17 +16,25 @@ const ENTITIES_GOOGLE = {
 };
 const json = (body: unknown, ok = true) => ({ ok, json: async () => body });
 
-/** Routes calls by URL: entity search, entity fetch, Wikipedia opensearch. */
-function fakeFetch(handlers: { search?: (term: string) => unknown; entities?: unknown; opensearch?: unknown }): DiscoveryFetch & ReturnType<typeof vi.fn> {
+/** Routes calls by URL: entity search, entity fetch, Wikipedia opensearch, the company-only search and an article's links. */
+function fakeFetch(handlers: { search?: (term: string) => unknown; entities?: unknown; opensearch?: unknown; companies?: (srsearch: string) => unknown; extlinks?: (title: string) => unknown }): DiscoveryFetch & ReturnType<typeof vi.fn> {
   return vi.fn(async (url: string) => {
     const parsed = new URL(url);
     const action = parsed.searchParams.get("action");
     if (action === "wbsearchentities") return json(handlers.search ? handlers.search(parsed.searchParams.get("search") ?? "") : { search: [] });
     if (action === "wbgetentities") return json(handlers.entities ?? { entities: {} });
     if (action === "opensearch") return json(handlers.opensearch ?? ["", []]);
+    if (action === "query" && parsed.searchParams.get("list") === "search") return json(handlers.companies ? handlers.companies(parsed.searchParams.get("srsearch") ?? "") : { query: { search: [] } });
+    if (action === "query" && parsed.searchParams.get("prop") === "extlinks") return json(handlers.extlinks ? handlers.extlinks(parsed.searchParams.get("titles") ?? "") : { query: { pages: [] } });
     throw new Error(`unexpected url ${url}`);
   }) as DiscoveryFetch & ReturnType<typeof vi.fn>;
 }
+
+/** The source calls one discovery made, by kind, in order. */
+const callKinds = (fetchImpl: ReturnType<typeof vi.fn>) => fetchImpl.mock.calls.map(call => {
+  const parsed = new URL(String(call[0]));
+  return parsed.searchParams.get("list") ?? parsed.searchParams.get("prop") ?? parsed.searchParams.get("action");
+});
 
 /** Unwraps the outcome for tests that only care about the candidates. */
 const discover = async (query: string, deps: Parameters<typeof discoverCompanies>[1]) => (await discoverCompanies(query, deps)).companies;
@@ -507,5 +515,148 @@ describe("chain anti-bypass (review: a shared short prefix must not free unlimit
     // And a quiet return after the gap is a new chain too.
     const afterGap = await discoverCompanies(`${name}z`, { fetchImpl: counting, nowMs: t0 + 10_000 + 31_000, clientKey: client });
     expect(afterGap.degraded).toBe(false);
+  });
+});
+
+// SEARCH-find-every-company (D-431): live on Dec 1 2026, "Notion" and "Rippling" found no company. The fixtures below
+// are the real Wikidata and Wikipedia answers for those names, trimmed to the fields discovery reads.
+const typed = (...ids: string[]) => ids.map(id => ({ mainsnak: { datavalue: { value: { id } } } }));
+const website = (...urls: string[]) => urls.map(value => ({ mainsnak: { datavalue: { value } } }));
+const item = (label: string, description: string, claims: Record<string, unknown> = {}, enwiki?: string) => ({
+  labels: { en: { value: label } },
+  descriptions: { en: { value: description } },
+  claims,
+  ...(enwiki ? { sitelinks: { enwiki: { site: "enwiki", title: enwiki, badges: [] } } } : {}),
+});
+const ids = (...list: string[]) => list.map(id => ({ id }));
+const titles = (...list: string[]) => ({ query: { search: list.map(title => ({ ns: 0, title })) } });
+const NOTION_ENTITIES = {
+  entities: {
+    // The product holds the top place and its website, but it is software, not a company.
+    Q60747998: item("Notion", "productivity software", { P31: typed("Q7247856", "Q218616"), P856: website("https://www.notion.com", "https://www.notion.so"), P178: typed("Q89269703") }, "Notion (productivity software)"),
+    Q28975260: item("notion", "Tiling tabbed window manager", { P31: typed("Q341"), P856: website("https://notionwm.net/") }),
+    Q595523: item("notion", "reflection in the mind of real objects and phenomena in their essential features and relations, distinct from concept"),
+    Q119771: item("Notion", "ancient city of Ionia, in modern-day Turkey", { P31: typed("Q486972", "Q839954") }),
+    Q7063047: item("Notion", "music notation software program created by NOTION Music and owned by Presonus", { P31: typed("Q64601"), P856: website("http://www.presonus.com/products/notion-5") }),
+    // The company itself has no Wikipedia article, so the general search never ranks it in the top eight.
+    Q89269703: item("Notion", "collaboration software company", { P31: typed("Q4830453"), P856: website("https://www.notion.so/") }),
+    Q102261531: item("Notion Capital", "venture capital firm", { P31: typed("Q4830453"), P856: website("https://www.notion.vc/") }),
+  },
+};
+const NOTION_SEARCH = { search: ids("Q60747998", "Q28975260", "Q595523", "Q119771", "Q7063047") };
+const RIPPLING_ENTITIES = {
+  entities: {
+    Q18966134: item("rippling muscle disease", "muscle tissue disease characterized by muscles unusually sensitive to movement or pressure", { P31: typed("Q929833", "Q112193867") }),
+    // A typed company with an English article, and no official website on Wikidata.
+    Q134882419: item("Rippling", "software company", { P31: typed("Q783794") }, "Rippling (company)"),
+    Q7335736: item("Rippling", "Heuristics in automated theorem proving"),
+    Q37523205: item("Ripplinger", "family name", { P31: typed("Q101352") }),
+  },
+};
+const RIPPLING_SEARCH = { search: ids("Q18966134", "Q134882419", "Q7335736", "Q37523205") };
+const RIPPLING_LINKS = { batchcomplete: true, query: { pages: [{ pageid: 78807333, ns: 0, title: "Rippling (company)", extlinks: [
+  { url: "https://techcrunch.com/2024/02/12/rippling-2/" },
+  { url: "https://www.cnbc.com/2017/03/14/parker-conrad-said-raise-7-million-for-new-start-up-rippling.html" },
+  { url: "https://www.rippling.com/" },
+  { url: "https://www.reuters.com/technology/hr-tech-startup-rippling-valued-135-bln-after-latest-fundraise-2024-04-22/" },
+] }] } };
+const BOX_ENTITIES = {
+  entities: {
+    Q895512: item("Box", "village in Wiltshire, England, UK", { P31: typed("Q532"), P856: website("http://www.boxparish.org.uk/") }),
+    Q987767: item("container", "device creating a partially or fully enclosed space", { P31: typed("Q96251598") }),
+    Q223142: item("Box Office Mojo", "website that tracks box office revenue", { P31: typed("Q1414426", "Q4830453"), P856: website("https://boxofficemojo.com/") }),
+    Q1538507: item("Jack in the Box", "American fast-food restaurant chain", { P31: typed("Q18509232", "Q891723"), P856: website("https://www.jackinthebox.com") }),
+    Q4951483: item("Box", "American public company", { P31: typed("Q35127", "Q6881511", "Q4830453", "Q891723"), P856: website("http://www.box.com") }),
+    Q4948015: item("BOX Options Exchange", "Options exchange located in Boston", { P31: typed("Q4830453"), P856: website("https://www.boxoptions.com") }),
+  },
+};
+const BOX_SEARCH = { search: ids("Q895512", "Q987767", "Q223142") };
+const BOX_COMPANIES = titles("Q223142", "Q1538507", "Q4951483", "Q4948015");
+
+describe("SEARCH-find-every-company (D-431): a company whose name is also a word, product or place is still a company", () => {
+  it("finds Notion the company when the top answers are the Notion app, a window manager, a city and a song", async () => {
+    const fetchImpl = fakeFetch({ search: () => NOTION_SEARCH, entities: NOTION_ENTITIES, companies: () => titles("Q89269703", "Q102261531") });
+    const outcome = await discoverCompanies("Notion", { fetchImpl });
+    expect(outcome).toEqual({ companies: [{ name: "Notion", domain: "notion.so", source: "wikidata" }], degraded: false });
+    // A namesake that only shares a word (Notion Capital) is not added by the company-only pass.
+    expect(callKinds(fetchImpl)).toEqual(["wbsearchentities", "wbgetentities", "search", "wbgetentities"]);
+  });
+
+  it("finds Rippling the company from its own article's link to rippling.com when Wikidata holds no website", async () => {
+    const asked: string[] = [];
+    const fetchImpl = fakeFetch({ search: () => RIPPLING_SEARCH, entities: RIPPLING_ENTITIES, extlinks: title => { asked.push(title); return RIPPLING_LINKS; } });
+    const outcome = await discoverCompanies("Rippling", { fetchImpl });
+    expect(outcome).toEqual({ companies: [{ name: "Rippling", domain: "rippling.com", source: "wikidata" }], degraded: false });
+    expect(asked).toEqual(["Rippling (company)"]);
+    // Found in the first answer, so the company-only pass is never asked.
+    expect(callKinds(fetchImpl)).toEqual(["wbsearchentities", "wbgetentities", "extlinks"]);
+  });
+
+  it("puts Box the company first, ahead of Box Office Mojo, and adds no other company that only contains the word", async () => {
+    const fetchImpl = fakeFetch({ search: () => BOX_SEARCH, entities: BOX_ENTITIES, companies: () => BOX_COMPANIES });
+    const results = await discover("box", { fetchImpl });
+    expect(results.map(candidate => [candidate.name, candidate.domain])).toEqual([["Box", "box.com"], ["Box Office Mojo", "boxofficemojo.com"]]);
+  });
+
+  it("asks nothing more when the first answer already holds the exact company (Google, Figma)", async () => {
+    const fetchImpl = fakeFetch({ search: () => SEARCH_GOOGLE, entities: ENTITIES_GOOGLE });
+    // "Google." is the same name ("google" is already cached by an earlier test) under its own cache key.
+    expect((await discover("Google.", { fetchImpl })).map(candidate => candidate.domain)).toEqual(["google.com"]);
+    expect(callKinds(fetchImpl)).toEqual(["wbsearchentities", "wbgetentities"]);
+  });
+
+  it("sends the company-only search plain words and the company classes, never the typed search syntax", async () => {
+    const asked: string[] = [];
+    const fetchImpl = fakeFetch({ companies: srsearch => { asked.push(srsearch); return titles(); } });
+    await discoverCompanies(`Notion -labs "x" insource:/a/ OR ${Date.now()}`, { fetchImpl });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch(/^notion labs x insource a or \d+ haswbstatement:P31=Q783794\|P31=Q4830453\|/);
+  });
+
+  it("a failed company-only pass keeps the first answer, says it is incomplete and caches nothing", async () => {
+    const t0 = 31_000_000;
+    const query = `box-down-${Date.now()}`;
+    const down = fakeFetch({ search: () => BOX_SEARCH, entities: BOX_ENTITIES });
+    down.mockImplementation(async (url: string) => {
+      const parsed = new URL(url);
+      if (parsed.searchParams.get("list") === "search") return { ok: false, status: 503, json: async () => ({}) };
+      return json(parsed.searchParams.get("action") === "wbsearchentities" ? BOX_SEARCH : BOX_ENTITIES);
+    });
+    const failed = await discoverCompanies(query, { fetchImpl: down, nowMs: t0 });
+    expect(failed).toEqual({ companies: [{ name: "Box Office Mojo", domain: "boxofficemojo.com", source: "wikidata" }], degraded: true, reason: "upstream" });
+    // Nothing was cached: the next ask reaches the source again (and its success resets the failure count).
+    const recovered = fakeFetch({ search: () => BOX_SEARCH, entities: BOX_ENTITIES, companies: () => BOX_COMPANIES });
+    const again = await discoverCompanies(query, { fetchImpl: recovered, nowMs: t0 + 1_000 });
+    expect(again.degraded).toBe(false);
+    expect(recovered).toHaveBeenCalled();
+  });
+
+  it("a failed article read keeps what was found, says it is incomplete and caches nothing", async () => {
+    const t0 = 33_000_000;
+    const query = "Rippling!"; // the same name under its own cache key
+    const down = fakeFetch({ search: () => RIPPLING_SEARCH, entities: RIPPLING_ENTITIES });
+    down.mockImplementation(async (url: string) => {
+      const parsed = new URL(url);
+      if (parsed.searchParams.get("prop") === "extlinks") return { ok: false, status: 502, json: async () => ({}) };
+      if (parsed.searchParams.get("list") === "search") return json(titles());
+      return json(parsed.searchParams.get("action") === "wbsearchentities" ? RIPPLING_SEARCH : RIPPLING_ENTITIES);
+    });
+    expect(await discoverCompanies(query, { fetchImpl: down, nowMs: t0 })).toEqual({ companies: [], degraded: true, reason: "upstream" });
+    const recovered = fakeFetch({ search: () => RIPPLING_SEARCH, entities: RIPPLING_ENTITIES, extlinks: () => RIPPLING_LINKS });
+    expect((await discover(query, { fetchImpl: recovered, nowMs: t0 + 1_000 })).map(candidate => candidate.domain)).toEqual(["rippling.com"]);
+  });
+
+  it("never takes a website from an article unless its own name is the company's, and never from a namesake's page", async () => {
+    const namesakeOnly = { query: { pages: [{ title: "Rippling (company)", extlinks: [{ url: "https://techcrunch.com/rippling" }, { url: "https://rippling.github.io/" }, { url: "https://ripplingapp.example.com/" }] }] } };
+    const one = fakeFetch({ search: () => RIPPLING_SEARCH, entities: RIPPLING_ENTITIES, extlinks: () => namesakeOnly });
+    expect(await discover("Rippling?", { fetchImpl: one })).toEqual([]);
+    // Two different domains under the company's name: ambiguous, so neither is invented as its identity.
+    const twoDoors = { query: { pages: [{ title: "Rippling (company)", extlinks: [{ url: "https://www.rippling.com/" }, { url: "https://rippling.io/" }] }] } };
+    const two = fakeFetch({ search: () => RIPPLING_SEARCH, entities: RIPPLING_ENTITIES, extlinks: () => twoDoors });
+    expect(await discoverCompanies("Rippling,", { fetchImpl: two })).toEqual({ companies: [], degraded: false });
+    // A company whose name is not the query never costs an article read.
+    const prefix = fakeFetch({ search: () => RIPPLING_SEARCH, entities: RIPPLING_ENTITIES, extlinks: () => RIPPLING_LINKS });
+    await discoverCompanies("rippl", { fetchImpl: prefix });
+    expect(callKinds(prefix)).not.toContain("extlinks");
   });
 });
