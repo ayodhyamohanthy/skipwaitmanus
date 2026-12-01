@@ -845,7 +845,7 @@
       "tier": 2,
       "lane": "seo-company-contracts",
       "branch": "agent/queue/seo-company-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
