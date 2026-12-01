@@ -191,3 +191,4 @@ CREATE TABLE IF NOT EXISTS openReferralOutbox (
 
 ## Status
 - OPEN-contracts: built — Cline GPT-6 · b421 — 2026-12-01 — `agent/queue/open-contracts`: strict shared contracts, 55 contract tests and six-table migration blueprint; 64 focused tests, typecheck and repository audits passed; full gate and protected PR CI pending, feature off.
+- OPEN-migration: in progress — GPT-6.1 Sol · 8b81 — 2026-12-01 — branch agent/queue/open-migration
