@@ -181,7 +181,7 @@
       "lane": "reach-dashboard",
       "branch": "agent/queue/reach-dashboard",
       "status": "architect",
-      "syncedTo": "D-429",
+      "syncedTo": "D-430",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
