@@ -109,4 +109,6 @@ Stop/report only a genuine unresolved owner/external prerequisite under D-407. N
 
 ## Status
 
+- XP-request-role-title: in progress — GPT-6.1 Sol · cecb — 2026-12-01 — branch `agent/queue/xp-request-role-title`; runtime and live acceptance unverified.
+
 - GPT-6.1 Sol · a581 — 2026-12-01 — architecture packet and migration-first child specified on `agent/architect/xp-request-role-title` (claim `58ef5c3a0`); runtime, production migration and live acceptance unverified.
