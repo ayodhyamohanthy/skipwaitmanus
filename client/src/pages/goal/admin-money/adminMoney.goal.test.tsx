@@ -307,6 +307,25 @@ describe("goal /admin/catalog-sync", () => {
     expect(container.querySelectorAll("button button, a button, button a").length).toBe(0);
   });
 
+  it("marks only counts that need attention, so a healthy match never shows a warning dot", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ ...DRY_RUN, counts: { desired: 14, correct: 14, mismatched: 0, blocked: 0, toCreate: 0, itemPricesToCreate: 0, extras: 138, excluded: 34 } })));
+    render(<GoalAdminCatalogSync />);
+    await screen.findByRole("heading", { name: "skipwait-test" });
+    for (const label of ["Desired in the catalog", "Matching the sold catalog", "On the site but not for sale", "Excluded from the sync"]) {
+      const status = screen.getByText(label).closest("li")?.querySelector('[data-testid="goal-status"]');
+      expect(status?.className).toContain("text-g-ink");
+      expect(status?.className).not.toContain("text-g-amber");
+    }
+  });
+
+  it("still marks a count that needs attention when it is above zero", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply(DRY_RUN_TO_APPLY)));
+    render(<GoalAdminCatalogSync />);
+    await screen.findByRole("heading", { name: "skipwait-test" });
+    const status = screen.getByText("Item prices to create").closest("li")?.querySelector('[data-testid="goal-status"]');
+    expect(status?.className).toContain("text-g-amber");
+  });
+
   it("offers no apply when the live site already matches the catalog (nothing to create)", async () => {
     render(<GoalAdminCatalogSync />);
     await screen.findByRole("heading", { name: "skipwait-test" });

@@ -18,6 +18,9 @@ import { GoalCatalogPlanDetails } from "./GoalCatalogPlanDetails";
 export const GOAL_PAGE = { goalLine: MONEY_GOAL_LINE } as const;
 
 const DRY_RUN_PATH = "/api/admin/billing/catalog-sync";
+// Only these counts ask for attention when above zero; the rest are information
+// (desired, matching, not for sale, excluded), so a healthy 14/14 never reads as a warning.
+const NEEDS_ATTENTION: ReadonlySet<string> = new Set(["mismatched", "blocked", "toCreate", "itemPricesToCreate"]);
 const APPLY_PATH = "/api/admin/billing/catalog-sync/apply";
 const LOAD_FALLBACK = "We could not read the Chargebee catalog.";
 /** The normal sign-in, returning here (same as /admin/money-check); the server decides who is an administrator. */
@@ -147,7 +150,7 @@ export default function GoalAdminCatalogSync() {
             {counts.map(([key, value]) => (
               <li key={key} className="flex items-center justify-between gap-3 text-g-body">
                 <span className="text-g-ink-2">{catalogCountLabel(key)}</span>
-                <GoalStatus status={Number(value) > 0 ? "waiting" : "accepted"} label={String(value)} />
+                <GoalStatus status={NEEDS_ATTENTION.has(key) && Number(value) > 0 ? "waiting" : "accepted"} label={String(value)} />
               </li>
             ))}
           </ul>
