@@ -84,7 +84,7 @@ function daysLeft(item: QueueItem, nowMs: number): { label: string; soon: boolea
 }
 
 function roleTitle(item: QueueItem): string {
-  return item.jobTitle?.trim() || "Private ask";
+  return item.jobTitle?.trim() || "Private referral request";
 }
 
 /** D-038-A: the server's 48-hour decision deadline for the viewer's own claim or allocation.
@@ -175,10 +175,10 @@ export default function MyCompanyInbox() {
         // Task 13: a preview without the list reads as "no pinned work" instead
         // of crashing the pane — the web bundle can lead the API by one deploy.
         const request = payload.request;
-        if (!request) throw new Error("We could not load this private ask.");
+        if (!request) throw new Error("We could not load this private request.");
         if (!cancelled) setPreview({ ...request, workItems: askWorkItemsListSchema.parse(request.workItems) });
       })
-      .catch(() => { if (!cancelled) { setPreview(null); setPreviewError("We could not load this private ask. Try again before deciding."); } })
+      .catch(() => { if (!cancelled) { setPreview(null); setPreviewError("We could not load this private request. Try again before deciding."); } })
       .finally(() => { if (!cancelled) setPreviewLoading(false); });
     return () => { cancelled = true; };
   }, [selectedId, previewAttempt]);
@@ -236,7 +236,7 @@ export default function MyCompanyInbox() {
     <GoalAppShell active="queue" pageTitle="Referral queue">
       <header className="border-b border-g-hairline px-4 py-5 gdesk:px-5">
         <h1 className="text-g-display text-g-ink">Help the right person get referred.</h1>
-        <p className="mt-2 text-g-meta text-g-ink-2">Read one private ask. Accept only when you can help through your company’s official process.</p>
+        <p className="mt-2 text-g-meta text-g-ink-2">Read one private referral request. Accept only when you can help through your company’s official process.</p>
       </header>
       {notice ? <p role="status" className="mx-4 my-3 text-g-meta text-g-ink-2">{notice}</p> : null}
       {error && requests.length && !loadFailed && !selected ? <p role="alert" className="mx-4 my-3 text-g-meta text-g-ink-2">{error}</p> : null}
@@ -270,7 +270,7 @@ export default function MyCompanyInbox() {
         <Link href="/referrer/impact" className="flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2"><HandHelping aria-hidden="true" className="size-4" />Impact</Link>
         <Link href="/referrer?view=setup" className="flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2"><Settings aria-hidden="true" className="size-4" />Settings</Link>
       </div>
-      <p className="mt-1 text-g-meta text-g-ink-3">Asks for {company ?? "your company"} roles. Names and resumes stay hidden until you accept.</p>
+      <p className="mt-1 text-g-meta text-g-ink-3">Requests for {company ?? "your company"} roles. Names and resumes stay hidden until you accept.</p>
     </header>
   );
 
@@ -284,12 +284,12 @@ export default function MyCompanyInbox() {
   else if (loadFailed || (error && !requests.length)) body = <GoalErrorState title="We could not load your queue" body={error} retry={{ label: "Try again", onClick: () => { setError(""); void loadInbox(); } }} />;
   else if (!requests.length) body = routingState === "paused" ? (
     <GoalEmptyState
-      title="New asks are paused"
-      body="You paused new private asks. Resume anytime from Setup & capacity."
+      title="New requests are paused"
+      body="You paused new private requests. Resume anytime from Setup & capacity."
       action={{ label: "Open settings", onClick: () => go("/referrer?view=setup") }}
     />
   ) : routingState === "active" ? (
-    <GoalEmptyState title="No asks right now." body={EMAIL_DELIVERY_LIVE && notifyNewAsk ? "Enjoy the quiet. We'll email you when a private ask for your company arrives." : "Enjoy the quiet. New asks show up here."} />
+    <GoalEmptyState title="No requests right now." body={EMAIL_DELIVERY_LIVE && notifyNewAsk ? "Enjoy the quiet. We'll email you when a private request for your company arrives." : "Enjoy the quiet. New requests show up here."} />
   ) : (
     <GoalEmptyState
       title="Ready to help?"
@@ -301,12 +301,12 @@ export default function MyCompanyInbox() {
     <div className="gdesk:grid gdesk:content-start gdesk:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
       {!selected ? <section aria-labelledby="queue-next-step" className="m-4 border border-g-hairline p-4 gdesk:col-span-2">
         <h2 id="queue-next-step" className="text-g-heading text-g-ink">Your next step</h2>
-        <p className="mt-2 text-g-meta text-g-ink-2">Read an ask before deciding. Names and resumes stay private until you accept.</p>
+        <p className="mt-2 text-g-meta text-g-ink-2">Read a request before deciding. Names and resumes stay private until you accept.</p>
         <GoalButton variant="primary" className="mt-4" onClick={() => {
           const next = requests.find(item => item.status === "pending" && !item.isClaimedByYou) ?? requests[0];
           if (next.status !== "pending" || next.isClaimedByYou) go(`/conversation/${next.id}?from=inbox`);
           else setSelectedId(next.id);
-        }}>Read next ask</GoalButton>
+        }}>Read next request</GoalButton>
       </section> : null}
       <section aria-labelledby="queue-h" className={cn("min-w-0 gdesk:border-r gdesk:border-g-hairline", selected ? "max-gdesk:hidden" : "")}>
         <span id="queue-h" className="sr-only">Referral queue</span>
@@ -332,7 +332,7 @@ export default function MyCompanyInbox() {
         </ul>
         <p className="px-3 py-3 text-g-meta text-g-ink-3 gdesk:px-4">Referrers are never charged.</p>
       </section>
-      <section className={cn("min-w-0", selected ? "" : "max-gdesk:hidden")} aria-label="Ask detail">
+      <section className={cn("min-w-0", selected ? "" : "max-gdesk:hidden")} aria-label="Request detail">
         {error && selected ? <p role="alert" className="mx-4 my-3 text-g-meta text-g-ink-2">{error}</p> : null}
         {selected ? (
           <QueueDetail
@@ -360,7 +360,7 @@ export default function MyCompanyInbox() {
             onBack={() => setSelectedId(null)}
           />
         ) : (
-          <GoalEmptyState title="Pick an ask to read it." className="max-gdesk:hidden" />
+          <GoalEmptyState title="Pick a request to read it." className="max-gdesk:hidden" />
         )}
       </section>
     </div>
@@ -418,16 +418,16 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
             {/* Comp phone rule: position and K/J move to the sub bar (phonePosition
                 above); the two actions split the bar evenly. */}
             <span className="contents max-gdesk:hidden">
-              <GoalIconButton icon={ChevronUp} iconSize={18} aria-label="Previous ask" disabledReason={index <= 0 ? "First ask" : undefined} onClick={() => onMove(-1)} />
-              <GoalIconButton icon={ChevronDown} iconSize={18} aria-label="Next ask" disabledReason={index >= count - 1 ? "Last ask" : undefined} onClick={() => onMove(1)} />
+              <GoalIconButton icon={ChevronUp} iconSize={18} aria-label="Previous request" disabledReason={index <= 0 ? "First request" : undefined} onClick={() => onMove(-1)} />
+              <GoalIconButton icon={ChevronDown} iconSize={18} aria-label="Next request" disabledReason={index >= count - 1 ? "Last request" : undefined} onClick={() => onMove(1)} />
               <span className="text-g-meta text-g-ink-3"><GoalNum>{index + 1} / {count}</GoalNum></span>
             </span>
             <span className="ml-auto max-gdesk:hidden" />
-            <GoalButton variant="ghost" keys={["P"]} disabledReason={working ? "Working…" : previewLoading || !preview ? "Read the ask first" : undefined} aria-keyshortcuts="p" onClick={() => onPassOpen(true)} className="max-gdesk:flex-1">Pass privately</GoalButton>
+            <GoalButton variant="ghost" keys={["P"]} disabledReason={working ? "Working…" : previewLoading || !preview ? "Read the request first" : undefined} aria-keyshortcuts="p" onClick={() => onPassOpen(true)} className="max-gdesk:flex-1">Pass privately</GoalButton>
             <GoalButton
               variant="primary"
               keys={["A"]}
-              disabledReason={previewLoading || !preview ? "Read the ask first" : undefined}
+              disabledReason={previewLoading || !preview ? "Read the request first" : undefined}
               busy={working}
               busyLabel="Working…"
               onClick={onAccept}
@@ -438,12 +438,12 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               Accept &amp; connect
             </GoalButton>
           </div>
-          <p className="mt-2 text-g-meta text-g-ink-3">Keyboard: J next ask, K previous ask, P pass privately, A accept and connect. Shortcuts pause while a dialog is open or a decision is saving.</p>
+          <p className="mt-2 text-g-meta text-g-ink-3">Keyboard: J next request, K previous request, P pass privately, A accept and connect. Shortcuts pause while a dialog is open or a decision is saving.</p>
         </section>
       ) : undefined}
     >
       {previewLoading ? <GoalSkeletonRows density="queue" count={3} className="p-3" /> : previewError ? (
-        <GoalErrorState title="We could not load this ask" body={previewError} retry={{ label: "Try preview again", onClick: onRetryPreview }} />
+        <GoalErrorState title="We could not load this request" body={previewError} retry={{ label: "Try preview again", onClick: onRetryPreview }} />
       ) : (
         <div className="px-3 py-3 gdesk:px-4">
           {preview?.targetRoleUrl || item.targetRoleUrl ? (
@@ -463,7 +463,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
           {pinnedWork.length > 0 ? (
             <section aria-labelledby="pinned-h" className="mt-5">
               <h3 id="pinned-h" className="text-g-meta uppercase tracking-[0.12em] text-g-ink-3">{ASK_WORK_SECTION_TITLE}</h3>
-              <p className="mt-1 text-pretty text-g-meta text-g-ink-3">Work the seeker chose to show with this ask, from their own portfolio. It is what they sent — a later edit never rewrites it.</p>
+              <p className="mt-1 text-pretty text-g-meta text-g-ink-3">Work the seeker chose to show with this request, from their own portfolio. It is what they sent — a later edit never rewrites it.</p>
               <ul className="mt-2 space-y-2">
                 {pinnedWork.map((piece, pieceIndex) => {
                   const href = safeAskWorkUrl(piece.url);
@@ -481,15 +481,15 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
             </section>
           ) : null}
           <section aria-labelledby="quality-h" className="mt-5">
-            <h3 id="quality-h" className="text-g-meta uppercase tracking-[0.12em] text-g-ink-3">Ask quality</h3>
+            <h3 id="quality-h" className="text-g-meta uppercase tracking-[0.12em] text-g-ink-3">Request quality</h3>
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-g-meta text-g-ink-2">
               <li>{(preview?.targetRoleUrl ?? item.targetRoleUrl) ? "✓" : "·"} Official job link</li>
               <li>{reasons.some(Boolean) ? "✓" : "·"} Specific proof of fit</li>
               <li>{(preview?.attachments.length ?? 0) > 0 ? "✓" : "·"} Resume attached</li>
               <li>{pinnedWork.length > 0 ? "✓" : "·"} Work attached</li>
-              {strengthLabel ? <li>✓ Ask strength: {strengthLabel}</li> : null}
+              {strengthLabel ? <li>✓ Request strength: {strengthLabel}</li> : null}
             </ul>
-            <p className="mt-1 text-g-meta text-g-ink-3">Checks on the ask, never a score of the person.</p>
+            <p className="mt-1 text-g-meta text-g-ink-3">Checks on the request, never a score of the person.</p>
           </section>
         </div>
       )}
