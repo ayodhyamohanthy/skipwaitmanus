@@ -36,6 +36,12 @@ MOVED_SURFACES.add("components/install/InstallPrompt.tsx");
 // SEARCH-worldwide-company-jobs (D-423/D-424): a worldwide company's careers-board jobs with filters, new and
 // goal-native, rendered only by the already-moved Explore page while DISCOVERED_JOBS_ENABLED is on.
 MOVED_SURFACES.add("pages/explore/DiscoveredCompanyJobs.tsx");
+// SEARCH-jobs-results-page (D-432 (4)): the /jobs results page and its parts, new and goal-native (behind JOBS_RESULTS_V2).
+MOVED_SURFACES.add("pages/jobs/JobsResultsPage.tsx");
+MOVED_SURFACES.add("pages/jobs/JobsResultsDetail.tsx");
+MOVED_SURFACES.add("pages/jobs/JobsResultsFacts.tsx");
+MOVED_SURFACES.add("pages/jobs/JobsResultsFilters.tsx");
+MOVED_SURFACES.add("pages/jobs/JobsResultsList.tsx");
 // D-423: new goal-native additions list, mounted only by the goal admin overview while admission is on.
 MOVED_SURFACES.add("components/admin/DiscoveredCompaniesView.tsx");
 
