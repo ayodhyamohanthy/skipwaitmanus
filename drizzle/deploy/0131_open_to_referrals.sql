@@ -150,19 +150,19 @@ SET @open_schema = JSON_ARRAY(
 SELECT COUNT(*) INTO @open_parent_mismatch
 FROM JSON_TABLE('["canonicalPeople","users","companies","catalogJobs","referralRequests"]', '$[*]'
   COLUMNS (table_name VARCHAR(64) PATH '$')) AS e
-LEFT JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND BINARY t.TABLE_NAME = BINARY e.table_name
-LEFT JOIN information_schema.COLUMNS AS c ON c.TABLE_SCHEMA = DATABASE() AND BINARY c.TABLE_NAME = BINARY e.table_name AND BINARY c.COLUMN_NAME = BINARY 'id'
+LEFT JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY t.TABLE_NAME = BINARY e.table_name, BINARY LOWER(t.TABLE_NAME) = BINARY LOWER(e.table_name))
+LEFT JOIN information_schema.COLUMNS AS c ON c.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY c.TABLE_NAME = BINARY e.table_name, BINARY LOWER(c.TABLE_NAME) = BINARY LOWER(e.table_name)) AND BINARY c.COLUMN_NAME = BINARY 'id'
 WHERE t.TABLE_NAME IS NULL OR t.TABLE_TYPE <> 'BASE TABLE' OR t.ENGINE <> 'InnoDB'
   OR c.COLUMN_NAME IS NULL OR BINARY c.COLUMN_TYPE <> BINARY 'int' OR c.IS_NULLABLE <> 'NO' OR COALESCE(c.GENERATION_EXPRESSION, '') <> ''
   OR NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS AS s
-    WHERE s.TABLE_SCHEMA = DATABASE() AND BINARY s.TABLE_NAME = BINARY e.table_name AND s.INDEX_NAME = 'PRIMARY'
+    WHERE s.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY s.TABLE_NAME = BINARY e.table_name, BINARY LOWER(s.TABLE_NAME) = BINARY LOWER(e.table_name)) AND s.INDEX_NAME = 'PRIMARY'
       AND s.SEQ_IN_INDEX = 1 AND BINARY s.COLUMN_NAME = BINARY 'id' AND s.NON_UNIQUE = 0
       AND s.INDEX_TYPE = 'BTREE' AND s.SUB_PART IS NULL AND s.IS_VISIBLE = 'YES' AND s.EXPRESSION IS NULL
       AND NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS AS x WHERE x.TABLE_SCHEMA = s.TABLE_SCHEMA AND x.TABLE_NAME = s.TABLE_NAME AND x.INDEX_NAME = s.INDEX_NAME AND x.SEQ_IN_INDEX > 1));
 
 SELECT COUNT(*) INTO @open_table_mismatch
 FROM JSON_TABLE(@open_schema, '$[*]' COLUMNS (table_name VARCHAR(64) PATH '$.name')) AS e
-JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND BINARY t.TABLE_NAME = BINARY e.table_name
+JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY t.TABLE_NAME = BINARY e.table_name, BINARY LOWER(t.TABLE_NAME) = BINARY LOWER(e.table_name))
 WHERE t.TABLE_TYPE <> 'BASE TABLE' OR t.ENGINE <> 'InnoDB' OR NOT (BINARY t.TABLE_COLLATION <=> BINARY @open_collation);
 
 -- Bidirectional comparisons reject missing AND unexpected members. Restrict
@@ -174,13 +174,13 @@ WITH expected AS (
       nullable VARCHAR(3) PATH '$[2]', default_value VARCHAR(190) PATH '$[3]', extra VARCHAR(64) PATH '$[4]',
       collation_name VARCHAR(64) PATH '$[5]', generation_expression VARCHAR(512) PATH '$[6]'
     ))) AS e
-  JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND BINARY t.TABLE_NAME = BINARY e.table_name
+  JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY t.TABLE_NAME = BINARY e.table_name, BINARY LOWER(t.TABLE_NAME) = BINARY LOWER(e.table_name))
 ), actual AS (
   SELECT c.* FROM information_schema.COLUMNS AS c
   JOIN JSON_TABLE(@open_schema, '$[*]' COLUMNS (table_name VARCHAR(64) PATH '$.name')) AS e
-    ON c.TABLE_SCHEMA = DATABASE() AND BINARY c.TABLE_NAME = BINARY e.table_name
+    ON c.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY c.TABLE_NAME = BINARY e.table_name, BINARY LOWER(c.TABLE_NAME) = BINARY LOWER(e.table_name))
 )
-SELECT (SELECT COUNT(*) FROM expected AS e LEFT JOIN actual AS c ON BINARY c.TABLE_NAME = BINARY e.table_name AND BINARY c.COLUMN_NAME = BINARY e.column_name
+SELECT (SELECT COUNT(*) FROM expected AS e LEFT JOIN actual AS c ON IF(@@lower_case_table_names = 0, BINARY c.TABLE_NAME = BINARY e.table_name, BINARY LOWER(c.TABLE_NAME) = BINARY LOWER(e.table_name)) AND BINARY c.COLUMN_NAME = BINARY e.column_name
   WHERE c.COLUMN_NAME IS NULL OR c.ORDINAL_POSITION <> e.ordinal_position OR BINARY c.COLUMN_TYPE <> BINARY e.column_type
     OR c.IS_NULLABLE <> e.nullable OR NOT (BINARY c.COLUMN_DEFAULT <=> BINARY e.default_value) OR BINARY c.EXTRA <> BINARY e.extra
     OR NOT (BINARY c.COLLATION_NAME <=> BINARY e.collation_name)
@@ -188,7 +188,7 @@ SELECT (SELECT COUNT(*) FROM expected AS e LEFT JOIN actual AS c ON BINARY c.TAB
     OR NOT (c.DATETIME_PRECISION <=> IF(e.column_type = 'datetime(3)', 3, NULL))
     OR (e.generation_expression = '' AND COALESCE(c.GENERATION_EXPRESSION, '') <> '')
     OR (e.generation_expression <> '' AND COALESCE(c.GENERATION_EXPRESSION, '') = ''))
-  + (SELECT COUNT(*) FROM actual AS c LEFT JOIN expected AS e ON BINARY c.TABLE_NAME = BINARY e.table_name AND BINARY c.COLUMN_NAME = BINARY e.column_name WHERE e.column_name IS NULL)
+  + (SELECT COUNT(*) FROM actual AS c LEFT JOIN expected AS e ON IF(@@lower_case_table_names = 0, BINARY c.TABLE_NAME = BINARY e.table_name, BINARY LOWER(c.TABLE_NAME) = BINARY LOWER(e.table_name)) AND BINARY c.COLUMN_NAME = BINARY e.column_name WHERE e.column_name IS NULL)
 INTO @open_column_mismatch;
 
 WITH expected AS (
@@ -197,16 +197,16 @@ WITH expected AS (
       index_name VARCHAR(64) PATH '$[0]', non_unique INT PATH '$[1]',
       NESTED PATH '$[2][*]' COLUMNS (seq_in_index FOR ORDINALITY, column_name VARCHAR(64) PATH '$')
     ))) AS e
-  JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND BINARY t.TABLE_NAME = BINARY e.table_name
+  JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY t.TABLE_NAME = BINARY e.table_name, BINARY LOWER(t.TABLE_NAME) = BINARY LOWER(e.table_name))
 ), actual AS (
   SELECT s.* FROM information_schema.STATISTICS AS s
   JOIN JSON_TABLE(@open_schema, '$[*]' COLUMNS (table_name VARCHAR(64) PATH '$.name')) AS e
-    ON s.TABLE_SCHEMA = DATABASE() AND BINARY s.TABLE_NAME = BINARY e.table_name
+    ON s.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY s.TABLE_NAME = BINARY e.table_name, BINARY LOWER(s.TABLE_NAME) = BINARY LOWER(e.table_name))
 )
-SELECT (SELECT COUNT(*) FROM expected AS e LEFT JOIN actual AS s ON BINARY s.TABLE_NAME = BINARY e.table_name AND BINARY s.INDEX_NAME = BINARY e.index_name AND s.SEQ_IN_INDEX = e.seq_in_index
+SELECT (SELECT COUNT(*) FROM expected AS e LEFT JOIN actual AS s ON IF(@@lower_case_table_names = 0, BINARY s.TABLE_NAME = BINARY e.table_name, BINARY LOWER(s.TABLE_NAME) = BINARY LOWER(e.table_name)) AND BINARY s.INDEX_NAME = BINARY e.index_name AND s.SEQ_IN_INDEX = e.seq_in_index
   WHERE s.INDEX_NAME IS NULL OR NOT (BINARY s.COLUMN_NAME <=> BINARY e.column_name) OR s.NON_UNIQUE <> e.non_unique
     OR s.INDEX_TYPE <> 'BTREE' OR NOT (s.COLLATION <=> 'A') OR s.SUB_PART IS NOT NULL OR s.IS_VISIBLE <> 'YES' OR s.EXPRESSION IS NOT NULL)
-  + (SELECT COUNT(*) FROM actual AS s LEFT JOIN expected AS e ON BINARY s.TABLE_NAME = BINARY e.table_name AND BINARY s.INDEX_NAME = BINARY e.index_name AND s.SEQ_IN_INDEX = e.seq_in_index WHERE e.index_name IS NULL)
+  + (SELECT COUNT(*) FROM actual AS s LEFT JOIN expected AS e ON IF(@@lower_case_table_names = 0, BINARY s.TABLE_NAME = BINARY e.table_name, BINARY LOWER(s.TABLE_NAME) = BINARY LOWER(e.table_name)) AND BINARY s.INDEX_NAME = BINARY e.index_name AND s.SEQ_IN_INDEX = e.seq_in_index WHERE e.index_name IS NULL)
 INTO @open_index_mismatch;
 
 WITH expected AS (
@@ -214,36 +214,36 @@ WITH expected AS (
     table_name VARCHAR(64) PATH '$.name', NESTED PATH '$.fks[*]' COLUMNS (
       constraint_name VARCHAR(64) PATH '$[0]', column_name VARCHAR(64) PATH '$[1]', referenced_table VARCHAR(64) PATH '$[2]'
     ))) AS e
-  JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND BINARY t.TABLE_NAME = BINARY e.table_name
+  JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY t.TABLE_NAME = BINARY e.table_name, BINARY LOWER(t.TABLE_NAME) = BINARY LOWER(e.table_name))
 ), actual AS (
   SELECT k.*, r.UPDATE_RULE, r.DELETE_RULE, r.MATCH_OPTION, r.UNIQUE_CONSTRAINT_SCHEMA
   FROM information_schema.KEY_COLUMN_USAGE AS k
   JOIN information_schema.REFERENTIAL_CONSTRAINTS AS r ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.TABLE_NAME = k.TABLE_NAME AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME
   JOIN JSON_TABLE(@open_schema, '$[*]' COLUMNS (table_name VARCHAR(64) PATH '$.name')) AS e
-    ON k.TABLE_SCHEMA = DATABASE() AND BINARY k.TABLE_NAME = BINARY e.table_name
+    ON k.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY k.TABLE_NAME = BINARY e.table_name, BINARY LOWER(k.TABLE_NAME) = BINARY LOWER(e.table_name))
 )
-SELECT (SELECT COUNT(*) FROM expected AS e LEFT JOIN actual AS k ON BINARY k.TABLE_NAME = BINARY e.table_name AND BINARY k.CONSTRAINT_NAME = BINARY e.constraint_name AND k.ORDINAL_POSITION = 1
-  WHERE k.CONSTRAINT_NAME IS NULL OR BINARY k.COLUMN_NAME <> BINARY e.column_name OR BINARY k.REFERENCED_TABLE_NAME <> BINARY e.referenced_table
+SELECT (SELECT COUNT(*) FROM expected AS e LEFT JOIN actual AS k ON IF(@@lower_case_table_names = 0, BINARY k.TABLE_NAME = BINARY e.table_name, BINARY LOWER(k.TABLE_NAME) = BINARY LOWER(e.table_name)) AND BINARY k.CONSTRAINT_NAME = BINARY e.constraint_name AND k.ORDINAL_POSITION = 1
+  WHERE k.CONSTRAINT_NAME IS NULL OR BINARY k.COLUMN_NAME <> BINARY e.column_name OR IF(@@lower_case_table_names = 0, BINARY k.REFERENCED_TABLE_NAME <> BINARY e.referenced_table, BINARY LOWER(k.REFERENCED_TABLE_NAME) <> BINARY LOWER(e.referenced_table))
     OR BINARY k.REFERENCED_COLUMN_NAME <> BINARY 'id' OR BINARY k.REFERENCED_TABLE_SCHEMA <> BINARY DATABASE()
     OR BINARY k.UNIQUE_CONSTRAINT_SCHEMA <> BINARY DATABASE() OR k.POSITION_IN_UNIQUE_CONSTRAINT <> 1
     OR k.UPDATE_RULE NOT IN ('RESTRICT', 'NO ACTION') OR k.DELETE_RULE <> 'RESTRICT' OR k.MATCH_OPTION <> 'NONE')
-  + (SELECT COUNT(*) FROM actual AS k LEFT JOIN expected AS e ON BINARY k.TABLE_NAME = BINARY e.table_name AND BINARY k.CONSTRAINT_NAME = BINARY e.constraint_name AND k.ORDINAL_POSITION = 1 WHERE e.constraint_name IS NULL)
+  + (SELECT COUNT(*) FROM actual AS k LEFT JOIN expected AS e ON IF(@@lower_case_table_names = 0, BINARY k.TABLE_NAME = BINARY e.table_name, BINARY LOWER(k.TABLE_NAME) = BINARY LOWER(e.table_name)) AND BINARY k.CONSTRAINT_NAME = BINARY e.constraint_name AND k.ORDINAL_POSITION = 1 WHERE e.constraint_name IS NULL)
 INTO @open_fk_mismatch;
 
 WITH expected AS (
   SELECT e.* FROM JSON_TABLE(@open_schema, '$[*]' COLUMNS (
     table_name VARCHAR(64) PATH '$.name', NESTED PATH '$.checks[*]' COLUMNS (constraint_name VARCHAR(64) PATH '$[0]')
   )) AS e
-  JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND BINARY t.TABLE_NAME = BINARY e.table_name
+  JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY t.TABLE_NAME = BINARY e.table_name, BINARY LOWER(t.TABLE_NAME) = BINARY LOWER(e.table_name))
   WHERE e.constraint_name IS NOT NULL
 ), actual AS (
   SELECT c.* FROM information_schema.TABLE_CONSTRAINTS AS c
   JOIN JSON_TABLE(@open_schema, '$[*]' COLUMNS (table_name VARCHAR(64) PATH '$.name')) AS e
-    ON c.TABLE_SCHEMA = DATABASE() AND BINARY c.TABLE_NAME = BINARY e.table_name
+    ON c.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY c.TABLE_NAME = BINARY e.table_name, BINARY LOWER(c.TABLE_NAME) = BINARY LOWER(e.table_name))
   WHERE c.CONSTRAINT_TYPE = 'CHECK'
 )
-SELECT (SELECT COUNT(*) FROM expected AS e LEFT JOIN actual AS c ON BINARY c.TABLE_NAME = BINARY e.table_name AND BINARY c.CONSTRAINT_NAME = BINARY e.constraint_name WHERE c.CONSTRAINT_NAME IS NULL OR c.ENFORCED <> 'YES')
-  + (SELECT COUNT(*) FROM actual AS c LEFT JOIN expected AS e ON BINARY c.TABLE_NAME = BINARY e.table_name AND BINARY c.CONSTRAINT_NAME = BINARY e.constraint_name WHERE e.constraint_name IS NULL)
+SELECT (SELECT COUNT(*) FROM expected AS e LEFT JOIN actual AS c ON IF(@@lower_case_table_names = 0, BINARY c.TABLE_NAME = BINARY e.table_name, BINARY LOWER(c.TABLE_NAME) = BINARY LOWER(e.table_name)) AND BINARY c.CONSTRAINT_NAME = BINARY e.constraint_name WHERE c.CONSTRAINT_NAME IS NULL OR c.ENFORCED <> 'YES')
+  + (SELECT COUNT(*) FROM actual AS c LEFT JOIN expected AS e ON IF(@@lower_case_table_names = 0, BINARY c.TABLE_NAME = BINARY e.table_name, BINARY LOWER(c.TABLE_NAME) = BINARY LOWER(e.table_name)) AND BINARY c.CONSTRAINT_NAME = BINARY e.constraint_name WHERE e.constraint_name IS NULL)
 INTO @open_check_mismatch;
 
 -- Normalize expressions lexically, NOT by deleting all parentheses/whitespace.
@@ -265,13 +265,13 @@ WITH RECURSIVE expected_expressions AS (
   SELECT e.table_name, CONCAT('column:', e.column_name) AS expression_name, e.expression_text
   FROM JSON_TABLE(@open_schema, '$[*]' COLUMNS (
     table_name VARCHAR(64) PATH '$.name', NESTED PATH '$.columns[*]' COLUMNS (column_name VARCHAR(64) PATH '$[0]', expression_text VARCHAR(4096) PATH '$[6]')
-  )) AS e JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND BINARY t.TABLE_NAME = BINARY e.table_name
+  )) AS e JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY t.TABLE_NAME = BINARY e.table_name, BINARY LOWER(t.TABLE_NAME) = BINARY LOWER(e.table_name))
   WHERE e.expression_text <> ''
   UNION ALL
   SELECT e.table_name, CONCAT('check:', e.constraint_name), e.expression_text
   FROM JSON_TABLE(@open_schema, '$[*]' COLUMNS (
     table_name VARCHAR(64) PATH '$.name', NESTED PATH '$.checks[*]' COLUMNS (constraint_name VARCHAR(64) PATH '$[0]', expression_text VARCHAR(4096) PATH '$[1]')
-  )) AS e JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND BINARY t.TABLE_NAME = BINARY e.table_name
+  )) AS e JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY t.TABLE_NAME = BINARY e.table_name, BINARY LOWER(t.TABLE_NAME) = BINARY LOWER(e.table_name))
   WHERE e.constraint_name IS NOT NULL
 ), sources AS (
   SELECT table_name, expression_name, 'expected' AS side, 0 AS variant, expression_text FROM expected_expressions
@@ -281,11 +281,11 @@ WITH RECURSIVE expected_expressions AS (
   UNION ALL
   SELECT e.table_name, e.expression_name, 'actual', 0, REPLACE(c.GENERATION_EXPRESSION, CONCAT(CHAR(92), CHAR(39)), CHAR(39))
   FROM expected_expressions AS e JOIN information_schema.COLUMNS AS c
-    ON c.TABLE_SCHEMA = DATABASE() AND BINARY c.TABLE_NAME = BINARY e.table_name AND BINARY CONCAT('column:', c.COLUMN_NAME) = BINARY e.expression_name
+    ON c.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY c.TABLE_NAME = BINARY e.table_name, BINARY LOWER(c.TABLE_NAME) = BINARY LOWER(e.table_name)) AND BINARY CONCAT('column:', c.COLUMN_NAME) = BINARY e.expression_name
   UNION ALL
   SELECT e.table_name, e.expression_name, 'actual', 0, REPLACE(c.CHECK_CLAUSE, CONCAT(CHAR(92), CHAR(39)), CHAR(39))
   FROM expected_expressions AS e JOIN information_schema.TABLE_CONSTRAINTS AS t
-    ON t.TABLE_SCHEMA = DATABASE() AND BINARY t.TABLE_NAME = BINARY e.table_name AND BINARY CONCAT('check:', t.CONSTRAINT_NAME) = BINARY e.expression_name
+    ON t.TABLE_SCHEMA = DATABASE() AND IF(@@lower_case_table_names = 0, BINARY t.TABLE_NAME = BINARY e.table_name, BINARY LOWER(t.TABLE_NAME) = BINARY LOWER(e.table_name)) AND BINARY CONCAT('check:', t.CONSTRAINT_NAME) = BINARY e.expression_name
   JOIN information_schema.CHECK_CONSTRAINTS AS c ON c.CONSTRAINT_SCHEMA = t.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME = t.CONSTRAINT_NAME
 ), lex AS (
   SELECT table_name, expression_name, side, variant,
@@ -332,7 +332,7 @@ WITH RECURSIVE expected_expressions AS (
   FROM shunt WHERE (phase = 2 AND action_name IN ('done', 'invalid')) OR step_count = 768
 )
 SELECT COUNT(*) INTO @open_expression_mismatch FROM normalized AS a WHERE a.side = 'actual'
-  AND NOT EXISTS (SELECT 1 FROM normalized AS e WHERE e.side = 'expected' AND BINARY e.table_name = BINARY a.table_name
+  AND NOT EXISTS (SELECT 1 FROM normalized AS e WHERE e.side = 'expected' AND IF(@@lower_case_table_names = 0, BINARY e.table_name = BINARY a.table_name, BINARY LOWER(e.table_name) = BINARY LOWER(a.table_name))
     AND BINARY e.expression_name = BINARY a.expression_name AND BINARY e.result_text = BINARY a.result_text);
 
 -- Intentional PREPARE syntax failure has a distinct, searchable error marker.
