@@ -961,16 +961,19 @@
       "lane": "open-migration",
       "branch": "agent/queue/open-migration",
       "status": "todo",
-      "syncedTo": "D-425",
+      "syncedTo": "D-435",
       "dependsOn": [
         "OPEN-contracts"
       ],
       "owns": [
-        "drizzle/deploy/",
+        "drizzle/deploy/0131_open_to_referrals.sql",
+        "e2e/open-referrals-migration.e2e.ts",
+        "e2e/open-referrals-migration.fixture.ts",
+        "e2e/open-referrals-migration.metadata.ts",
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Allocate the next free drizzle/deploy number after a main/open-PR check and pin the exact path in this row. Copy the contracts row's DDL blueprint exactly: unique open interest per referrer-seeker pair, cap enforceable in one transaction, no backfill, nothing destructive. Real-MySQL apply-twice proof; done requires the production migration gate.",
+      "note": "Migration file: drizzle/deploy/0131_open_to_referrals.sql. Copy the contracts row's DDL blueprint exactly: unique open interest per referrer-seeker pair, cap enforceable in one transaction, no backfill, nothing destructive. Real-MySQL apply-twice proof; done requires the production migration gate.",
       "epic": "OPEN"
     },
     {
