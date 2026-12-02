@@ -59,5 +59,5 @@ These are known gaps from this session's captures. They are not ranked.
 - **Win:** the request drawer shows a long refund-terms paragraph before the send button (trust and win both suffer). It needs one plain cost line, with the details one tap away.
 - **Win:** on a phone, the cookie banner covers the first search results on a first visit.
 - **Intent:** /explore opens on an empty search with no location. Location is remembered only after the seeker types it (D-441).
-- **Return and trust:** the sent screen (`sentAskDetail` in `client/src/pages/explore/useAskComposer.tsx`) never says how or when the seeker will hear, and it still says "credit", which pages must not (D-180).
+- **Return and trust (fixed by MAGIC-sent-followup):** every sent state now ends with "You'll see every update in My referrals and in your notifications." A waiting request adds "We'll notify you the moment one can see it", which is the in-app notice the server writes. The text no longer says "credit" or "your ask" (D-180). Email on every update is not claimed, because it is not verified.
 - **Won:** D-439 removed the "No referrers yet" dead end. D-440 cut sign-in to two choices up front. D-441 shows nearby jobs first.
