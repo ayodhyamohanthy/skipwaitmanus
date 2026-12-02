@@ -57,6 +57,10 @@ Requests do not expire (`ASK_NO_EXPIRY_ENABLED=true`), and old waiting requests 
 - Loops L1 to L4. Measure: asks per company, companies with a verified referrer, asks answered within 5 days, reports-as-annoying.
 - Worldwide-company requests (D-423/D-431) use `DISCOVERED_REQUEST_ENABLED=true` in the release source: a discovered pick reaches `/ask` with an optional job link, sign-in preserves it, and Send revalidates the exact official domain before admitting the company. Requests reuse the existing no-cost waiting/delivery/reconfirmation path; coverage appearing before send is refused for explicit price review. The admin overview lists actual additions, not claimed employer participation. The demo seeker's open-company request waits without notifying anyone or spending. Protected sandbox CI, canonical release proof and the 24-hour Sentry watch are tracked separately in `plans/SEARCH-every-company.md`; false remains the rollback.
 
+## Private referrer continuity (D-057/D-433)
+
+The [employment service](plans/D-057-referrer-continuity-employment.md) preserves the same account through an intent-bound work-email proof or a personal-login-backed gap. Its transaction includes versioned employment, credential retirement, private aggregate history and a mandatory D-433 hand-back adapter; it never moves a wallet. Both creation switches stay off. Existing auth/access/delivery integration, UI, real-MySQL scheduling and canonical release acceptance remain separate, unverified child work (loops L4/L6).
+
 ## Private outcome reports (v1.1, D-426)
 
 The [OUTCOME packet](plans/OUTCOME-tracking.md) registers six contract/migration/storage/API/UI/QA children before its retained release (loop L3). Participants independently report only after proven referral, private by default, with correction/removal and explicit partner sharing. Only seeker-consented reports can enter company buckets, requiring three distinct seekers and three accepted referrers. Reports never change referral lifecycle, billing, access or notifications. New behavior starts off; runtime, migration and canonical acceptance remain unimplemented/unverified.
