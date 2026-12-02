@@ -90,6 +90,45 @@ Backend store operations are `readByDomain(domain)`, bounded keyset `listCurrent
 
 The migration child locks exact SQL types, unique/FK/index definitions and checksum before the backend models it. Allocate the next free migration number on current main/open branches then, not in this planning PR. Information-schema guards must reject incompatible existing definitions. Prove empty/existing/replay/partial/drift cases on real MySQL; verified production migration precedes schema-dependent backend landing. Rollback retains the additive table and data, with creation/serving off.
 
+#### Migration contract: 0133 company SEO snapshots
+
+`0133_company_seo_snapshots.sql` is reserved on `agent/queue/seo-company-migration`
+after checking main `b57ea4ab2` and every published origin migration path (highest
+0132; OPEN owns 0131). It creates only `companySeoSnapshots`, with no seed/backfill.
+
+| Column | Exact storage |
+|---|---|
+| `domain` | `VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`, primary key; the backend admits normalized official domains only |
+| `companyId` | nullable signed `INT`, indexed; FK to `companies.id`, `ON DELETE SET NULL ON UPDATE RESTRICT` |
+| `schemaVersion` | `TINYINT UNSIGNED NOT NULL DEFAULT 1` |
+| `refreshGeneration` | `BIGINT UNSIGNED NOT NULL DEFAULT 0`, durable domain-local reservation counter |
+| `generation` | nullable `BIGINT UNSIGNED`, generation of the last successful publication |
+| `payload` | nullable `JSON`, strictly parsed healthy public snapshot only |
+| `digest` | nullable `CHAR(64) CHARACTER SET ascii COLLATE ascii_bin`, backend-computed content digest |
+| `checkedAt`, `expiresAt`, `generatedAt`, `contentLastmod` | nullable `DATETIME(3)`, explicit UTC app-clock values |
+| `updatedAt` | `DATETIME(3) NOT NULL`, explicit UTC app-clock value, no automatic update |
+
+The nullable publication tuple permits a first refresh reservation without fake
+empty jobs. The backend increments `refreshGeneration` under the domain row lock
+before I/O, returns that committed token, and conditionally publishes a complete
+successful tuple against it. Reservations never erase an earlier successful
+payload; rows without a current valid tuple never enter the publication feed.
+This closes the durable-ordering requirement without a process counter or second
+table. Backend code still owns strict tuple/payload validation and atomic writes.
+
+Indexes are `PRIMARY(domain)`, `company_seo_snapshots_expiry_idx(expiresAt,domain)`
+and `company_seo_snapshots_company_idx(companyId)`. Existing incompatible columns,
+primary/index definitions, engine or FK refuse without rewriting them. Missing
+secondary indexes/FK from an interrupted apply are added through individual
+information-schema guards. Rollback retains the table, counters and payloads;
+the feature remains off. Real-MySQL journeys exercise SQL and the existing checksum
+runner directly; a source-text/duplicated-DDL Vitest pin is not acceptance.
+SQL SHA-256: `040ff8da077a7264f1262e0456269646deb321ea8f3069c3d8960110f109de9f`.
+The 16 isolated real-MySQL cases cover empty/compatible/replay/partial state,
+column/key/FK/engine drift and the existing checksum runner's failure, receipt,
+no-op replay and changed-checksum refusal. No new Vitest source-text pin is added.
+
+
 Only trusted existing public-source reads may upsert snapshots: directory catalogue reads, or a discovered company re-proven server-side against official-domain discovery and the owned-board rule. A raw public jobs request cannot supply a trusted company name, board URL or payload to store. Reuse guarded provider I/O and limits; no new arbitrary crawler. Upserts are domain-keyed and idempotent; an older in-flight read cannot replace a newer generation or revive a hidden/removed job. Corrupt/incompatible/expired payloads are not served as current content.
 
 `server/companySeoRefresh.ts` refreshes bounded batches through the existing scheduled-job system (at most 25 identities per tick, concurrency at most the existing four-board ceiling, existing 12-second lookup deadline). Persist progress using the job system; no endless full-world crawl. Directory identities and successfully observed, source-proven worldwide identities form the inventory; do not claim all possible world domains have been enumerated. On-demand eligible company reads can refresh one identity. Feature-off performs no new SEO snapshot lookup, upsert or refresh; ordinary existing jobs and readiness still work. Log/alert source or storage failures without queries, user data or provider bodies. `lastmod` changes only when published content changes, not on every fetch or failed refresh.
@@ -187,5 +226,6 @@ Primary technical references read December 1, 2026 (rationale, not product accep
 
 ## Status
 
+- SEO-company-migration: landing — GPT-6.1 Sol · da20 — 2026-12-02 — [#1909](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1909): integrated main `dbcb8a91a`, preserved 0133 and its 16 MySQL cases; prior [CI 46780627592](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46780627592) passed; integrated-head CI and production checksum/readiness remain unverified.
 - SEO-company-pages architecture: GPT-6.1 Sol · 0e35, 2026-12-01 — claim `e9eb10e0c`; packet/five-row split, 244 focused tests, registry invariants, decision-ID check and typecheck passed; implementation, migration, activation and live acceptance unverified.
 - SEO-company-contracts: done — GPT-6.1 Sol · 32af — 2026-12-01 — source `af4130853`, PR #1880, CI `46677209287` (11,131 tests passed/18 skipped); local full gate 600s timeout/incomplete, separate build/focused/audits passed; SEO off, parent runtime/live acceptance unverified.
