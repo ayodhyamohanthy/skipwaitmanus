@@ -1258,3 +1258,21 @@ D-420's employer-parity ruling (9/10) and D-421's bounded growth release (8/10) 
 - **D-431, active, 9/10:** preserve the existing company-search route and source behavior; this preparation adds no discovery, referral or charging contract.
 - **Action:** preserve/integrate prior repairs, validate the composition and publish preparation with the landing switch off; register `XP-landing-mobile-release` without changing unrelated order/holders or waiving any remaining acceptance.
 - **Cursor:** unchanged; bounded assigned-row review, not the full oldest-20/top-five audit.
+
+### 2026-12-02, Claude Code · 3b5b (bounded 10/10 gap review, D-438)
+
+- **Read receipt:** main `0410338f`; instructions, BRIEF, ROADMAP-versions, D-426–D-437 and the open queue (214 rows) read against the D-437 10/10 precheck.
+- **D-437, active, 10/10:** the precheck names screen-reader and keyboard users, every supported language and slow or offline networks; no row measured any of them. Action: D-438.
+- **D-438, adopted, 9/10:** four rows (`QA-a11y-gate`, `QA-slow-network`, `SEEKER-wait-expectation`, `I18N-hindi`). Strongest counterargument: none adds referrer supply, the go-live gate code cannot meet (D-426 gate 3); they make the product right, not useful. Hindi waits on a founder-batch human review (D-093 Q2).
+- **Cursor:** unchanged; bounded review, not the full oldest-20/top-five D-206 audit.
+
+
+### 2026-12-02, Cline GPT-6 · 33d0 (bounded SEEKER-wait-expectation packet)
+
+- **Read receipt:** main `b60f64b55e19a1d616b8da6957a017fa45733a5f`; instructions/BRIEF/PRD/AGENTS, continuity/collaboration/gate, roadmap/queue, D-426–D-438 and relevant D-104/D-176, signal/baseline/event/identity/seeker sources read. Prior clone task MOBILE-install merged as #1938; its captures remain untouched. Official architect claim `f0e553d75` succeeded first attempt; no lock retry was needed. No prior answer-time implementation/PR existed.
+- **D-438, active, 9/10:** answer-time context addresses a waiting seeker's uncertainty; strongest counterargument is selection bias from answered requests and no estimate of waiting for coverage. Action: explicit first-visibility wording, canonical deciding-person floors, historical median without a deadline, neutral sparse fallback and a separate matured admin fraction including unanswered requests.
+- **D-104/D-176, active, 9/10:** company-only aggregates preserve employee privacy when both floors hold. Keep the old monthly signal untouched; no new directory availability/count state, no ranking, per-person timing or activity signal.
+- **D-426/D-430, active, 9/10:** retain v1 order, separate default-off release, real audience desktop/phone journeys, both two-minute goals, canonical/seven-light proof and the scoped watch. A planning PR establishes none of that runtime acceptance.
+- **D-434/D-437, active, 10/10 as requirements:** named user moment and accessibility/language/device/network/error precheck precede build; verified live behavior remains future child/release work. No reserved owner decision is requested.
+- **Action:** three file-owned children plus retained release; read-only existing durable events/clocks, exact cohort/output/ownership contracts and regression controls. No new SQL reservation, environment key, dependency, live switch or money/notification change.
+- **Cursor:** unchanged; bounded assigned-row review, not the complete outstanding oldest-20/top-five D-206 audit.

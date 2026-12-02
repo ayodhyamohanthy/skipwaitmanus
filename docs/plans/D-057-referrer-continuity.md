@@ -54,7 +54,7 @@ Primary provider evidence: [WorkOS identity linking](https://workos.com/docs/aut
 4. **Current employment is not login ownership.** A new work-email receipt attaches the new work alias to the same canonical user while changing current employment atomically. Ended credentials never restore a previous company/gap. Private history remains read-only; company actions, D-245 proofs, work passkeys, links, allocation and delivery use current employment/version. Retirement/ownership and recovery survive switch rollback.
 5. **Two independent creation switches, both initially false.** `REFERRER_CONTINUITY_ENABLED` for personal linking/private record/Find; `REFERRER_EMPLOYMENT_CHANGE_ENABLED` for move/gap creation. The personal release does not turn on employer mutation. No env key, dependency or provider/dashboard setting is planned. Use the existing OAuth callback URI with purpose dispatch, not a new allowlist setting.
 6. **One integration owner.** New linking and employment services can build independently after storage; only integration changes existing DB/auth/session/enrollment/delivery boundaries. It mounts real APIs after both services exist, never stubs/no-ops. The UI/Find/QA/release chain consumes that composed result.
-7. **No hidden policy default.** Unsettled old-work cases refuse before mutation and hold only employer/gap release; personal linking/history/Find proceed. Exact owner questions and recommendations are in the employer-release packet. This registration neither answers them nor claims a partial feature complete.
+7. **No hidden policy default.** D-433 settles old-company work: atomic hand-back and grant/dispatch retirement, no new debit/refund, and private finished history. Unclassifiable states refuse before mutation. The employment service requires the integration owner's existing-transition adapter; a service test is not composed hand-back or release proof.
 
 ### 3.1. Shared v1 contract and persistence conventions
 
@@ -165,9 +165,9 @@ Each has its own packet, lane and `agent/queue/d057-continuity-<suffix>` branch;
 
 No edge is added solely for a shared filename. Registration creates no source branch/claim and inherits no PASS from another row. `DEVICE-SIGNIN-referrer-passkeys` remains its own implementation; the audit saw PR #1754 with takeover `bd38925bc`, GPT-6.1 Sol · a7dd, and owner-present seeker release #1755. Integrate the actual current output, never duplicate or unpark it. Existing password, founder, own-employer, review-delivery, shell and automated-bug repairs retain their scope/holders. Group rows remain parked under D-422.
 
-## 5. Owner question: old-employer work, not whether continuity is approved
+## 5. Old-employer disposition (D-433)
 
-The exact allocation/claim/accepted-work, document/conversation, credit/redelivery/notice and old-post/pending-notification disposition is not settled by D-057. Preserve every existing row/ledger/grant while unanswered; do not infer a refund or continued former-company privilege from "keep my record". The [employment-release packet](D-057-referrer-continuity-employment-release.md) owns the single question, rated recommendation and release condition. Only that row starts at `owner`; the other ten build through normal claims with switches off.
+D-433 answers the former owner question: release allocations/claims and reopen accepted-not-Referred requests to colleagues without a new charge/refund; retain finished private history while revoking old access, close posts and cancel pending/leased dispatch before send, with capped transactional notices. The [employment-release packet](D-057-referrer-continuity-employment-release.md) retains composed/live acceptance. Both creation switches stay off until their own release; no new owner policy is inferred from a profile upsert.
 
 ## 6. Verification, observability and definition of done
 

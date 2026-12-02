@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { JOB_FUNCTIONS } from "./jobFunctions";
+import { JOB_LEVEL_LABELS } from "./jobLevel";
+import {
+  EMPTY_JOBS_RESULTS_FACETS,
+  JOBS_RESULTS_MAX_OFFSET,
+  JOBS_RESULTS_PAGE_SIZE,
+  JOBS_RESULTS_V2,
+  jobsResultsFacetsSchema,
+  jobsResultsJobSchema,
+  jobsResultsQuerySchema,
+  jobsResultsResponseSchema,
+} from "./jobsResults";
+
+const job = {
+  id: 7,
+  companySlug: "example",
+  companyName: "Example",
+  title: "Software engineer",
+  locations: ["Bengaluru", "London"],
+  workMode: "hybrid",
+  department: "Platform",
+  jobFunction: "Engineering",
+  level: 5,
+  applyUrl: "https://careers.example.com/jobs/7",
+  snippet: "A stored summary, not the full job description.",
+  publishedAt: "2026-12-01T12:00:00.000Z",
+  referrerPresence: "none",
+};
+const facets = {
+  locations: { Bengaluru: 4 },
+  workModes: { remote: 2 },
+  levels: { "5": 3 },
+  functions: { Engineering: 5 },
+  posted: { day: 1, week: 3, month: 7 },
+};
+const page = { jobs: [job], total: 1, facets, nextOffset: null };
+
+describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
+  it("starts off, pages by 50 and bounds offsets independently of catalog size", () => {
+    expect(JOBS_RESULTS_V2).toBe(false);
+    expect(JOBS_RESULTS_PAGE_SIZE).toBe(50);
+    expect(JOBS_RESULTS_MAX_OFFSET).toBe(1_000_000);
+  });
+
+  it("normalizes browse, Unicode text and HTTP filter values", () => {
+    expect(jobsResultsQuerySchema.parse({})).toEqual({ q: "", offset: 0 });
+    expect(jobsResultsQuerySchema.parse({ q: "  工程師  ", location: "  London  ", level: "5", offset: "50" }))
+      .toEqual({ q: "工程師", location: "London", level: 5, offset: 50 });
+    expect(jobsResultsQuerySchema.parse({ q: "   ", location: "  " }).q).toBe("");
+    expect(jobsResultsQuerySchema.parse({ q: "x".repeat(200), offset: JOBS_RESULTS_MAX_OFFSET }).offset)
+      .toBe(JOBS_RESULTS_MAX_OFFSET);
+  });
+
+  it("reuses catalog levels and the existing function taxonomy", () => {
+    for (const level of Object.keys(JOB_LEVEL_LABELS)) {
+      expect(jobsResultsQuerySchema.parse({ level }).level).toBe(Number(level));
+      expect(jobsResultsQuerySchema.parse({ level: Number(level) }).level).toBe(Number(level));
+    }
+    for (const fn of JOB_FUNCTIONS) expect(jobsResultsQuerySchema.parse({ function: fn }).function).toBe(fn);
+    for (const workMode of ["onsite", "hybrid", "remote", "unknown"]) {
+      expect(jobsResultsQuerySchema.parse({ workMode }).workMode).toBe(workMode);
+    }
+    for (const posted of ["day", "week", "month"]) expect(jobsResultsQuerySchema.parse({ posted }).posted).toBe(posted);
+  });
+
+  it.each([
+    { q: "x".repeat(201) }, { q: ["engineer"] }, { q: null },
+    { location: "x".repeat(201) }, { location: ["London"] },
+    { level: "Senior" }, { level: "0" }, { level: 11 }, { level: "1.5" },
+    { function: "Invented" }, { function: ["Engineering"] },
+    { posted: "year" }, { workMode: "flying" }, { extra: true },
+    { offset: -1 }, { offset: 1.5 }, { offset: true }, { offset: null },
+    { offset: "" }, { offset: " 50 " }, { offset: "5e1" }, { offset: "0x32" },
+    { offset: ["50"] }, { offset: Number.NaN }, { offset: Infinity },
+    { offset: Number.MAX_SAFE_INTEGER + 1 }, { offset: JOBS_RESULTS_MAX_OFFSET + 1 },
+    { offset: String(JOBS_RESULTS_MAX_OFFSET + 1) },
+  ])("refuses malformed or unsupported query: %j", input => {
+    expect(jobsResultsQuerySchema.safeParse(input).success).toBe(false);
+  });
+
+  it("serves catalog data, deduplicates locations and preserves honest nullable fields", () => {
+    const parsed = jobsResultsJobSchema.parse({ ...job, locations: ["London", "London", "Bengaluru"],
+      publishedAt: null, department: null, jobFunction: null, referrerPresence: "present", snippet: "" });
+    expect(parsed.locations).toEqual(["London", "Bengaluru"]);
+    expect(parsed.publishedAt).toBeNull();
+    expect(parsed.referrerPresence).toBe("present");
+    expect(jobsResultsJobSchema.parse({ ...job, id: Number.MAX_SAFE_INTEGER, snippet: "x".repeat(400) }).id)
+      .toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it.each(["http://careers.example.com/job", "https://careers.example.com/job"])("accepts web Apply link %s", applyUrl => {
+    expect(jobsResultsJobSchema.parse({ ...job, applyUrl }).applyUrl).toBe(applyUrl);
+  });
+
+  it.each([
+    "javascript:alert(1)", "data:text/html,test", "ftp://careers.example.com/job",
+    "//careers.example.com/job", "https://user:password@careers.example.com/job", "/job/7",
+  ])("refuses unsafe Apply link %s", applyUrl => {
+    expect(jobsResultsJobSchema.safeParse({ ...job, applyUrl }).success).toBe(false);
+  });
+
+  it.each([
+    { id: 0 }, { id: -1 }, { id: 1.5 }, { id: "7" }, { id: Number.MAX_SAFE_INTEGER + 1 },
+    { companySlug: "" }, { companyName: "" }, { title: "" }, { level: 0 },
+    { locations: [""] }, { locations: Array.from({ length: 21 }, (_, i) => `City ${i}`) },
+    { workMode: "flying" }, { jobFunction: "Invented" }, { snippet: "x".repeat(401) },
+    { publishedAt: "yesterday" }, { referrerPresence: "available" },
+    { description: "Never pretend the stored snippet is a full description" }, { referrerCount: 3 },
+  ])("refuses malformed or private job fields: %j", invalid => {
+    expect(jobsResultsJobSchema.safeParse({ ...job, ...invalid }).success).toBe(false);
+  });
+
+  it("requires all five facet dimensions, with sparse known options and safe counts", () => {
+    expect(jobsResultsFacetsSchema.parse(facets)).toEqual(facets);
+    expect(jobsResultsFacetsSchema.parse(EMPTY_JOBS_RESULTS_FACETS)).toEqual({
+      locations: {}, workModes: {}, levels: {}, functions: {}, posted: {},
+    });
+    for (const dimension of ["locations", "workModes", "levels", "functions", "posted"]) {
+      const missing = Object.fromEntries(Object.entries(facets).filter(([key]) => key !== dimension));
+      expect(jobsResultsFacetsSchema.safeParse(missing).success).toBe(false);
+    }
+    for (const invalid of [
+      { workModes: { flying: 1 } }, { levels: { "11": 1 } }, { functions: { Invented: 1 } },
+      { posted: { year: 1 } }, { locations: { London: -1 } }, { locations: { London: 1.5 } },
+      { locations: { London: Number.MAX_SAFE_INTEGER + 1 } }, { extra: {} },
+    ]) expect(jobsResultsFacetsSchema.safeParse({ ...facets, ...invalid }).success).toBe(false);
+  });
+
+  it("round-trips a strict response and permits disjunctive counts above filtered total", () => {
+    const parsed = jobsResultsResponseSchema.parse(JSON.parse(JSON.stringify(page)));
+    expect(parsed).toEqual(page);
+    expect(parsed.facets.posted.month).toBeGreaterThan(parsed.total);
+    expect(jobsResultsResponseSchema.parse({ jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null }).jobs)
+      .toEqual([]);
+  });
+
+  it("allows a full next page, final page and an exhausted offset", () => {
+    const jobs = Array.from({ length: 50 }, (_, i) => ({ ...job, id: i + 1 }));
+    expect(jobsResultsResponseSchema.parse({ ...page, jobs, total: 51, nextOffset: 50 }).nextOffset).toBe(50);
+    expect(jobsResultsResponseSchema.parse({ ...page, jobs: [], total: 1 }).jobs).toEqual([]);
+  });
+
+  it.each([
+    { total: -1 }, { total: 0 }, { total: "1" }, { total: Number.MAX_SAFE_INTEGER + 1 },
+    { extra: true }, { nextOffset: "50" }, { nextOffset: 0 }, { nextOffset: 0.5 },
+    { nextOffset: JOBS_RESULTS_MAX_OFFSET + 1 }, { jobs: [], nextOffset: 50, total: 100 },
+    { nextOffset: 1, total: 2 }, { jobs: Array.from({ length: 51 }, () => job), total: 51 },
+  ])("refuses malformed response or impossible pagination: %j", invalid => {
+    expect(jobsResultsResponseSchema.safeParse({ ...page, ...invalid }).success).toBe(false);
+  });
+});

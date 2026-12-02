@@ -26,10 +26,12 @@ import {
 } from "@/components/goal";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
+import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readAskPrefill } from "@/lib/askPrefill";
 import { useAskDraft } from "@/lib/askDraftApi";
 import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
+import { hapticTick } from "@/lib/deviceNative";
 import { applySeo } from "@/lib/seo";
 import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL } from "@shared/moneyCopy";
 import { completeTargetRoleUrl, jobLinkFitsCompany, isValidTargetRoleUrl } from "@shared/referralUrl";
@@ -158,7 +160,7 @@ export default function Ask() {
                     <Link href={composer.topUp?.href ?? ADD_CREDITS_HREF} onClick={composer.onTopUp}>{ADD_CREDITS_LABEL}</Link>
                   </GoalButton>
                 ) : (
-                  <GoalButton variant="primary" touch="large" className="max-gdesk:w-full" busy={composer.sending} busyLabel={composer.sendBusyLabel} disabledReason={composer.sendBlocked} onClick={composer.send}>
+                  <GoalButton variant="primary" touch="large" className="max-gdesk:w-full" busy={composer.sending} busyLabel={composer.sendBusyLabel} disabledReason={composer.sendBlocked} onClick={() => { hapticTick(); composer.send(); }}>
                     {composer.sendLabel}
                   </GoalButton>
                 )}
@@ -200,6 +202,8 @@ function AskFields({ composer, company, companies }: { composer: AskComposer; co
           onBlur={composer.onUrlBlur}
         />
       </GoalField>
+      {/* MOBILE-device-native (switch off): paste a job link in one tap while the field is empty. */}
+      {!composer.url.trim() ? <GoalPasteButton label="Paste job link" className="-mt-4" onPaste={text => composer.onUrlChange(text, true)} /> : null}
       {/* D-094 item 2 (switch off): what the posting says, under its link. */}
       <JobLinkFromPosting url={composer.url} company={linkCompany} companies={companies} />
       {composer.postSelection ? (
