@@ -74,6 +74,10 @@ Steps that need his own devices or accounts (real-device checks, admin captures,
 
 **Unchanged:** CI, money, privacy and identity rules.
 
+## The 30-second gauge (D-442, owner, Dec 2 2026)
+
+"If it takes 5 min to feel magical we probably already lost them. In 30 seconds they should get the dopamine wow." Every agent scores user-facing work against [`docs/MAGIC_GAUGE.md`](./docs/MAGIC_GAUGE.md): (1) know the intent before they type, (2) a real win within 30 seconds, (3) trust from the first interaction, (4) a reason to come back tomorrow. Each pull request that changes a user surface writes `Gauge: intent n · win n · trust n · return n = n/8` with evidence; 8/8 is the bar, below 6 does not ship unless it fixes a P0. The wow is never manufactured: truth, money, privacy and sign-in rules win.
+
 ## Owner queue order: FIFO (October 31)
 
 **D-426 (owner delegation, Dec 1): versions decide the order.** Base (go-live) rows first, then v1, then every other open row in FIFO order, then the v1.1 and v2 rows; the go-live gate and every version's rows and exit numbers are in `docs/plans/ROADMAP-versions.md`. Nothing in it turns a switch on by itself.
