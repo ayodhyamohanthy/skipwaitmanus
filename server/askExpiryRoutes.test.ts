@@ -1,6 +1,12 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 
 const seeker = { account: { id: 7, openId: "workos-seeker" } };
@@ -11,6 +17,7 @@ function setup(deps: Partial<PrivateReferralRouteDeps>) {
   registerPrivateReferralRoutes(app, {
     resolveIdentity: async req => (req.header("x-test-user") ? seeker : undefined),
     recordActivity: async () => {},
+    getBlockedReferralRequestIds: async () => new Set<number>(),
     ...deps,
   } as unknown as PrivateReferralRouteDeps);
   return app;

@@ -2,9 +2,12 @@
 // /invite, /suggest-company, /for-companies, admin Companies).
 //
 // The server owns the directory (tables `companies` + `companyDomains`).
-// Availability is derived on read and exposed only as a boolean: responses
-// never carry referrer counts, ids or names. Every client and server
-// boundary parses with these schemas; nothing else defines a company shape.
+// Referrer availability is backend routing (D-176): it is derived on read and
+// leaves the server only on the admin view, never on a public response. The
+// single-company public response may carry one presence fact (D-360 (5)/D-363):
+// whether any verified referrer has joined at the company. Responses never
+// carry referrer counts, ids or names. Every client and server boundary parses
+// with these schemas; nothing else defines a company shape.
 import { z } from "zod";
 import { isCorporateEmailDomain } from "./const";
 
@@ -22,43 +25,65 @@ export const companySlugSchema = z.string().regex(COMPANY_SLUG_PATTERN, "Use 1-4
 export const companyDomainSchema = z.string().trim().toLowerCase()
   .regex(DOMAIN_PATTERN, "Enter a company domain like acme.com")
   .refine(isCorporateEmailDomain, "Personal email domains can't be company domains");
+/** Source-backed company identity is distinct from the stricter work-email eligibility policy. */
+const CONSUMER_MAIL_FAMILY = /^(?:gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|aol|protonmail|gmx|zohomail|yandex|rediffmail|rediff|tutanota|fastmail|qq|163|126|naver|daum|seznam|mailinator|guerrillamail|yopmail)(?:\.[a-z]{2,3}){1,2}$/;
+const discoveredDomainSchema = z.string().trim().toLowerCase()
+  .regex(DOMAIN_PATTERN, "Enter a company domain like acme.com")
+  .refine(host => !host.split(".").some((_, start, parts) => CONSUMER_MAIL_FAMILY.test(parts.slice(start).join("."))), "A mailbox provider can't be a discovered company");
+
 
 const label = (max: number) => z.string().trim().min(1).max(max);
 
-export const companyFunctionsSchema = z.array(label(40)).min(1).max(8)
+const directoryFunctionsSchema = z.array(label(40)).max(8)
   .refine(list => new Set(list.map(item => item.toLowerCase())).size === list.length, "List each function once");
+export const companyFunctionsSchema = directoryFunctionsSchema.min(1);
 
 /** One directory entry as every public reader sees it. */
 export const publicCompanySchema = z.object({
   slug: companySlugSchema,
   name: label(160),
   initials: label(4),
-  industry: label(80),
-  location: label(80),
-  functions: companyFunctionsSchema,
-  blurb: label(240),
-  /** Verified-email domains, primary first. Used by /verify to match the work email. */
-  domains: z.array(companyDomainSchema).min(1),
-  /** At least one verified, unpaused, unsuspended referrer with free capacity. */
-  openToReferrals: z.boolean(),
+  // Discovery proves identity, not these optional facts. Empty values mean not supplied, never invented metadata.
+  industry: z.string().trim().max(80),
+  location: z.string().trim().max(80),
+  functions: directoryFunctionsSchema,
+  blurb: z.string().trim().max(240),
+  /** Official company domains, primary first. Work-email verification applies its own stricter policy. */
+  domains: z.array(discoveredDomainSchema).min(1),
+  /**
+   * Retired from public responses (D-174 public-payload, D-176): the server no
+   * longer sends it. Optional for one release so older readers and fixtures
+   * still parse (expand-then-contract); the admin view declares it itself.
+   */
+  openToReferrals: z.boolean().optional(),
+  /**
+   * Whether any verified referrer has joined at this company (D-360 (5)/D-363);
+   * never availability: a paused or full referrer still counts. Sent only by
+   * GET /api/companies/:slug, never on the list or search. Absent means unknown.
+   */
+  referrerPresence: z.enum(["present", "none"]).optional(),
 });
 export type PublicCompany = z.infer<typeof publicCompanySchema>;
+export type ReferrerPresence = NonNullable<PublicCompany["referrerPresence"]>;
 
 export const companyDirectoryResponseSchema = z.object({
   companies: z.array(publicCompanySchema),
-  openCount: z.number().int().nonnegative(),
-}).refine(value => value.openCount === value.companies.filter(company => company.openToReferrals).length, "openCount must equal the open companies listed");
+  /** Retired with openToReferrals (D-174 public-payload): no longer sent, optional for one release. */
+  openCount: z.number().int().nonnegative().optional(),
+});
 export type CompanyDirectoryResponse = z.infer<typeof companyDirectoryResponseSchema>;
 
 export const companyDetailResponseSchema = z.object({ company: publicCompanySchema });
 export type CompanyDetailResponse = z.infer<typeof companyDetailResponseSchema>;
 
-/** Admin view adds the record identity and the listing status. */
-export const adminCompanySchema = publicCompanySchema.extend({
+/** Admin view adds the record identity, the listing status and the company's routing availability. */
+export const adminCompanySchema = publicCompanySchema.omit({ referrerPresence: true }).extend({
+  /** At least one verified, unpaused, unsuspended referrer with free capacity (D-062). Admin and internal readers only. */
+  openToReferrals: z.boolean(),
   id: z.number().int().positive(),
   status: z.enum(companyStatuses),
   sortOrder: z.number().int(),
-  primaryDomain: companyDomainSchema,
+  primaryDomain: discoveredDomainSchema,
   updatedAt: z.string(),
 });
 export type AdminCompany = z.infer<typeof adminCompanySchema>;
@@ -133,4 +158,34 @@ export function isUnknownCompany(source: CompanyIdentitySource): boolean {
 
 /** D-174 search: one `q`, no other keys; results carry no availability field (D-176). */
 export const companySearchQuerySchema = z.strictObject({ q: z.string().trim().max(80) });
-export const companySearchResponseSchema = z.object({ companies: z.array(publicCompanySchema.omit({ openToReferrals: true }).strict()).max(10) });
+
+/** Opaque reach proof: base64url payload and lowercase HMAC-SHA256; verification is server-only.
+ * Kept with discovery contracts so both search responses share it without an import cycle. */
+export const reachWitnessSchema = z.string().max(768).regex(/^[A-Za-z0-9_-]+\.[a-f0-9]{64}$/);
+
+/** A worldwide discovery candidate (D-174-worldwide-discovery): resolved from a free source, keyed by its
+ *  official domain. Never a directory row: no slug, no availability, no referrer claims. */
+
+export const discoveredCompanySchema = z.strictObject({
+  name: label(160),
+  domain: discoveredDomainSchema,
+  logoUrl: z.string().url().max(500).optional(),
+  source: z.enum(["wikidata"]),
+  reachWitness: reachWitnessSchema.optional(),
+});
+export type DiscoveredCompany = z.infer<typeof discoveredCompanySchema>;
+
+/** SEARCH-worldwide-request-release: owner release word D-431; verified-domain admission and free waiting stay enforced. */
+export const DISCOVERED_REQUEST_ENABLED = true;
+/** A pick is a lookup request, never proof that the client owns or identified the domain. */
+export const discoveredCompanyRequestSchema = discoveredCompanySchema.pick({ name: true, domain: true }).strict();
+export type DiscoveredCompanyRequest = z.infer<typeof discoveredCompanyRequestSchema>;
+
+export const companySearchResponseSchema = z.object({
+  companies: z.array(publicCompanySchema.omit({ openToReferrals: true, referrerPresence: true }).strict()).max(10),
+  /** Worldwide candidates the directory does not hold (deduped by domain). Absent when discovery is off. */
+  discovered: z.array(discoveredCompanySchema).max(10).optional(),
+  /** Present whenever discovery ran: "degraded" means the discovery portion is incomplete (rate limit, budget, saturation or an upstream failure) and the answer must not be publicly cached; directory results are unaffected either way. */
+  discoveryState: z.enum(["ok", "degraded"]).optional(),
+  discoveryDegradedReason: z.enum(["rate_limited", "busy", "unavailable"]).optional(),
+});

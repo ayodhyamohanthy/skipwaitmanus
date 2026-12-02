@@ -59,6 +59,19 @@ describe("ashby source fetch (D-174-job-sources-more)", () => {
 });
 
 describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
+  it("keeps placeholder-only locations unknown while preserving explicit workplace types", () => {
+    for (const location of ["N/A", " na ", "tBd", "none", "-"]) {
+      const base = { id: "unknown-location", title: "Engineer", jobUrl: "https://example.com/jobs/1", location, secondaryLocations: [{ location: "TBD" }] };
+      const jobs = parseAshbyJobs({ jobs: [base, { ...base, workplaceType: "Hybrid" }, { ...base, isRemote: true }] });
+      expect(jobs[0].locations).toEqual([]);
+      expect(jobs[0].workMode).toBe("unknown");
+      expect(jobs[1].locations).toEqual([]);
+      expect(jobs[1].workMode).toBe("hybrid");
+      expect(jobs[2].locations).toEqual(["Remote"]);
+      expect(jobs[2].workMode).toBe("remote");
+    }
+  });
+
   it("normalizes an Ashby board response shape and extracts clean snippet and locations", () => {
     const payload = {
       jobs: [
@@ -125,5 +138,36 @@ describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
     expect(jobs[0].locations).toEqual(["London, UK"]);
     expect(jobs[0].snippet).toBe("Lead teams at scale.");
     expect(jobs[0].applyUrl).toBe("https://jobs.ashbyhq.com/openai/ashby-2");
+  });
+
+  it("handles null fields returned by real Ashby boards (OpenAI, Snowflake)", () => {
+    const payload = {
+      jobs: [
+        {
+          id: "openai-job-1",
+          title: "Research Scientist",
+          department: null,
+          team: null,
+          location: "San Francisco, CA",
+          secondaryLocations: null,
+          isRemote: null,
+          workplaceType: "Onsite",
+          isListed: null,
+          jobUrl: "https://jobs.ashbyhq.com/openai/openai-job-1",
+          applyUrl: null,
+          publishedAt: null,
+          descriptionPlain: null,
+          descriptionHtml: "<p>Work on frontiers.</p>",
+        },
+      ],
+    };
+    const jobs = parseAshbyJobs(payload);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].title).toBe("Research Scientist");
+    expect(jobs[0].workMode).toBe("onsite");
+    expect(jobs[0].locations).toEqual(["San Francisco, CA"]);
+    expect(jobs[0].applyUrl).toBe("https://jobs.ashbyhq.com/openai/openai-job-1");
+    expect(jobs[0].snippet).toBe("Work on frontiers.");
+    expect(jobs[0].publishedAt).toBeNull();
   });
 });

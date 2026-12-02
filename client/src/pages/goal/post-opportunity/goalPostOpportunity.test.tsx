@@ -1,18 +1,17 @@
 // @vitest-environment jsdom
-// D-048-p3-post: flag-off parity (kit wizard untouched) and flag-on goal
-// rebuild for /post-opportunity. Mocks follow client/src/pages/postOpportunity.test.tsx.
+// D-048-p3-post: the goal rebuild of /post-opportunity. Since D-048-K-post-opportunity (D-332)
+// it is the only design, so no surface switch is mocked. Mocks follow client/src/pages/postOpportunity.test.tsx.
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import PostOpportunity from "../../PostOpportunity";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 
-const { authState, go, surfaces } = vi.hoisted(() => ({ authState: { isLoaded: true, isSignedIn: true }, go: vi.fn(), surfaces: { on: new Set<string>() } }));
+const { authState, go } = vi.hoisted(() => ({ authState: { isLoaded: true, isSignedIn: true }, go: vi.fn() }));
 const getToken = vi.fn().mockResolvedValue("test-token");
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: authState.isLoaded, isSignedIn: authState.isSignedIn, userId: "12", getToken }), useUser: () => ({ user: null }) }));
 vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
-vi.mock("@/lib/goalSurfaces", () => ({ goalSurfaceOn: (id: string) => surfaces.on.has(id) }));
 vi.mock("wouter", () => ({
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
   useLocation: () => ["/post-opportunity", go],
@@ -25,16 +24,14 @@ const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json }
 const fail = (status: number, json: unknown) => ({ ok: false, status, json: async () => json });
 const renderPost = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })}><PostOpportunity /></QueryClientProvider>);
 
-beforeEach(() => { surfaces.on = new Set(["post-opportunity"]); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); getToken.mockClear(); go.mockClear(); authState.isLoaded = true; authState.isSignedIn = true; });
 
-describe("Goal /post-opportunity flag gate", () => {
-  it("renders the kit wizard untouched when the flag is off", async () => {
-    surfaces.on = new Set();
+describe("Goal /post-opportunity is the only design", () => {
+  it("renders the goal wizard with no surface switch and never the retired kit wizard", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok(verified)));
     renderPost();
-    expect(await screen.findByText("What are you sharing?")).toBeTruthy();
-    expect(screen.queryByText("Share one useful signal.")).toBeNull();
+    expect(await screen.findByText("Share one useful signal.")).toBeTruthy();
+    expect(screen.queryByText("What are you sharing?")).toBeNull();
   });
 });
 
@@ -105,6 +102,7 @@ describe("Goal /post-opportunity wizard", () => {
     fireEvent.change(await screen.findByLabelText("Role or job title"), { target: { value: "Analyst" } });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     fireEvent.click(await screen.findByRole("checkbox", { name: /Show my first name/ }));
+    fireEvent.change(screen.getByLabelText("Public job link"), { target: { value: "https://careers.acme.com/jobs/1" } });
     fireEvent.click(screen.getByRole("button", { name: /Publish privately/ }));
     await waitFor(() => expect(fetchMock.mock.calls.some(call => call[0] === "/api/opportunities")).toBeTruthy());
     const post = fetchMock.mock.calls.find(call => call[0] === "/api/opportunities");
@@ -122,6 +120,7 @@ describe("Goal /post-opportunity wizard", () => {
     fireEvent.change(await screen.findByLabelText("Role or job title"), { target: { value: "Designer" } });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     fireEvent.change(await screen.findByLabelText("Compensation"), { target: { value: "30-40 LPA" } });
+    fireEvent.change(screen.getByLabelText("Public job link"), { target: { value: "https://careers.acme.com/jobs/1" } });
     fireEvent.click(screen.getByRole("button", { name: /Publish privately/ }));
     await waitFor(() => expect(fetchMock.mock.calls.some(call => call[0] === "/api/opportunities")).toBeTruthy());
     const post = fetchMock.mock.calls.find(call => call[0] === "/api/opportunities");
@@ -138,10 +137,28 @@ describe("Goal /post-opportunity wizard", () => {
     renderPost();
     fireEvent.change(await screen.findByLabelText("Role or job title"), { target: { value: "Designer" } });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Publish privately/ }));
+    // A hiring-now post needs its job link (D-048-p3-post-link-parity); the compensation field stays blank.
+    fireEvent.change(await screen.findByLabelText("Public job link"), { target: { value: "https://careers.acme.com/jobs/1" } });
+    fireEvent.click(screen.getByRole("button", { name: /Publish privately/ }));
     await waitFor(() => expect(fetchMock.mock.calls.some(call => call[0] === "/api/opportunities")).toBeTruthy());
     const post = fetchMock.mock.calls.find(call => call[0] === "/api/opportunities");
     expect(String(post?.[1]?.body)).not.toContain('"compensation"');
+  });
+
+  // D-048-p3-post-link-parity: a blank hiring-now link is stopped in the browser, before any request.
+  it("does not publish a hiring-now opportunity with a blank job link", async () => {
+    const fetchMock = vi.fn(async (url: string) => (url === ACCESS_PATH ? ok(verified) : ok({ opportunity: { companyDomain: "acme.com", roleTitle: "Designer" } })));
+    vi.stubGlobal("fetch", fetchMock);
+    renderPost();
+    fireEvent.change(await screen.findByLabelText("Role or job title"), { target: { value: "Designer" } });
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    await screen.findByText("Add useful details.");
+    const link = screen.getByLabelText("Public job link") as HTMLInputElement;
+    expect(link.validity.valueMissing).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Publish privately/ }));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(fetchMock.mock.calls.some(call => call[0] === "/api/opportunities")).toBe(false);
+    expect(screen.queryByText("Your opportunity is live.")).toBeNull();
   });
 
   it("labels the job link as required for hiring-now and optional for walk-in", async () => {
@@ -156,12 +173,17 @@ describe("Goal /post-opportunity wizard", () => {
     await screen.findByText("Add useful details.");
     expect(screen.getByText("Public job link", { exact: true })).toBeTruthy();
     expect(screen.queryByText("Public job link (optional)")).toBeNull();
+    // D-048-p3-post-link-parity (ported from #1297): the browser itself stops a blank hiring-now link.
+    const hiringLink = screen.getByLabelText("Public job link");
+    expect(hiringLink).toBeInstanceOf(HTMLInputElement);
+    expect(hiringLink).toHaveProperty("required", true);
     fireEvent.click(screen.getByRole("button", { name: /Back/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Walk-in/ }));
     fireEvent.change(screen.getByLabelText("Role or job title"), { target: { value: "Designer" } });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     await screen.findByText("Add useful details.");
     expect(screen.getByText("Public job link (optional)", { exact: true })).toBeTruthy();
+    expect(screen.getByLabelText("Public job link")).toHaveProperty("required", false);
     expect(screen.getByText("Location", { exact: true })).toBeTruthy();
     expect(screen.queryByText("Location (optional)")).toBeNull();
     fireEvent.change(screen.getByLabelText("Starts at"), { target: { value: "2026-11-02T09:00" } });

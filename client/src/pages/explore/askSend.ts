@@ -6,6 +6,8 @@
 import { composeWhyMe } from "@shared/whyMe";
 import { dedupeAskWorkItemIds } from "@shared/askWorkItems";
 import type { FastTrackAskFields } from "@/lib/fastTrackHandoff";
+import type { AcceptedAskCost } from "@shared/acceptedAskCost";
+import type { DiscoveredCompanyRequest } from "@shared/companies";
 
 export const ASK_IDEMPOTENCY_KEY = "skipwait-ask-idempotency-key";
 
@@ -22,10 +24,16 @@ export function buildAskBody(input: {
   reasons: readonly string[];
   resumeId: number;
   companySlug: string | null;
+  /** A discovery pick is verified on Send; never invent a directory slug. */
+  discoveredCompany?: DiscoveredCompanyRequest | null;
   fastTrack: FastTrackAskFields;
   confirmedCompanyDomain: string | undefined;
   /** D-022: an ask opened from a posted role keeps the post so the poster sees it first. */
   opportunityId?: number;
+  /** D-174: an ask picked from careers-site jobs carries the catalog job id. */
+  catalogJobId?: number;
+  /** D-193 §5.8: the banded quote expected cost carries through to verify parity. */
+  expectedCost?: AcceptedAskCost;
   /**
    * Task 13: the showcase pieces this ask carries. Folded here, once, so the
    * body the server receives is already the body the referrer will read — and
@@ -34,12 +42,20 @@ export function buildAskBody(input: {
   workItemIds?: readonly number[];
   /** Set when the composer showed the free-waiting (uncovered) line: the server must refuse rather than charge if coverage opened up since (D-132 item 3). */
   expectedCoverage?: "waiting_for_company_coverage";
-}): Record<string, string | number | number[]> {
-  const body: Record<string, string | number | number[]> = {
-    targetRoleUrl: input.targetRoleUrl.trim(),
+}): Record<string, unknown> {
+  const body: Record<string, unknown> = {
     attachmentIds: [input.resumeId],
     candidateMessage: composeWhyMe(input.reasons),
   };
+  if (input.discoveredCompany) {
+    body.discoveredCompany = input.discoveredCompany;
+    body.expectedCoverage = "waiting_for_company_coverage";
+    if (input.targetRoleUrl.trim()) body.targetRoleUrl = input.targetRoleUrl.trim();
+    if (input.workItemIds?.length) body.workItemIds = dedupeAskWorkItemIds(input.workItemIds);
+    return body;
+  }
+  // D-174 §6.6: a picked catalog job is the job identity; an empty link is not sent as an override.
+  if (!input.catalogJobId && input.targetRoleUrl.trim()) body.targetRoleUrl = input.targetRoleUrl.trim();
   if (input.workItemIds?.length) body.workItemIds = dedupeAskWorkItemIds(input.workItemIds);
   if (input.expectedCoverage) body.expectedCoverage = input.expectedCoverage;
   if (input.companySlug) body.companySlug = input.companySlug;
@@ -50,5 +66,7 @@ export function buildAskBody(input: {
   }
   if (input.confirmedCompanyDomain) body.confirmedCompanyDomain = input.confirmedCompanyDomain;
   if (input.opportunityId) body.opportunityId = input.opportunityId;
+  if (input.catalogJobId) body.catalogJobId = input.catalogJobId;
+  if (input.expectedCost) body.expectedCost = input.expectedCost;
   return body;
 }

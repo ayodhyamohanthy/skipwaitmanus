@@ -16,9 +16,13 @@
  * promised. Internal identifiers, amounts, charges, card rules, timing,
  * expiration and recovery behavior stay exactly as they are.
  */
-import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { vi, describe, expect, it } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import {
   CREDIT_RULE,
   FREE_ASKS_CHIP,
@@ -28,20 +32,12 @@ import {
   REFERRER_MONEY_SENTENCE,
   REFERRERS_NEVER_PAID,
   REFERRING_FREE_LINE,
-  askCostLanding,
+  LANDING_REFERRAL_COST,
   askCostLine,
   creditReservedPhrase,
   creditUsedPhrase,
 } from "../shared/moneyCopy";
 import { FREE_PLAN } from "../shared/planCatalog";
-import Emails from "../client/src/pages/Emails";
-
-vi.mock("wouter", () => ({
-  Link: ({ href, children, ...rest }: { href: string; children?: React.ReactNode }) =>
-    React.createElement("a", { href, ...rest }, children),
-}));
-
-afterEach(cleanup);
 
 /**
  * The only allowed "ask" in these strings is the verb. Strip those verb
@@ -69,13 +65,13 @@ const REFERRAL_SAFE_COPY: ReadonlyArray<readonly [string, string]> = [
   ["askCostLine: one left", askCostLine({ open: true, balance: 1 }).line],
   ["askCostLine: empty wallet", askCostLine({ open: true, balance: 0 }).line],
   ["creditUsedPhrase: flat", creditUsedPhrase(false)],
-  ["askCostLanding: waitBody", askCostLanding(false).waitBody],
-  ["askCostLanding: fairRule", askCostLanding(false).fairRule],
+  ["LANDING_REFERRAL_COST: waitBody", LANDING_REFERRAL_COST.waitBody],
+  ["LANDING_REFERRAL_COST: fairRule", LANDING_REFERRAL_COST.fairRule],
 ];
 
 describe("D-180 public money copy", () => {
   it("distinguishes the submitted request from its balance debit and refund", () => {
-    const lines = [askCostLine({ open: true, balance: 8, cost: 5 }).line, askCostLine({ open: true, balance: 3, cost: 5 }).line, CREDIT_RULE, askCostLanding(false).fairRule];
+    const lines = [askCostLine({ open: true, balance: 8, cost: 5 }).line, askCostLine({ open: true, balance: 3, cost: 5 }).line, CREDIT_RULE, LANDING_REFERRAL_COST.fairRule];
     for (const line of lines) expect(line).not.toMatch(/(?:costs? \d+ referral requests?|uses? \d+ of your \d+ referral requests?|\d+ referral requests? (?:is|are) used|referral request comes back)/i);
     expect(lines[0]).toBe("Uses 5 from your balance of 8");
     expect(lines[1]).toBe("This referral request uses 5 from your balance. You have 3. Add 2 more.");
@@ -136,43 +132,3 @@ describe("D-180 public money copy", () => {
   });
 });
 
-describe("D-180 kit email gallery", () => {
-  const STAGES = [/claims|claimed/i, /accepted/i, /passed/i, /coverage/i, /slot opened/i];
-
-  function articleText(): string {
-    const text = screen.getByRole("article").textContent ?? "";
-    // The shared money footer is independently covered by the money-copy
-    // suite above, including its allowance and balance-use tail. Remove it
-    // only to isolate the gallery stage text in this separate control.
-    return text.replace(MONEY_SENTENCE, "");
-  }
-
-  it("names the referral stages with referral nouns", () => {
-    render(React.createElement(Emails));
-    const violations = STAGES.flatMap(stage => {
-      const name = screen.getByRole("button", { name: stage }).textContent ?? "";
-      const hit = forbiddenNoun(name);
-      return hit ? [`${name} -> ${hit[0]}`] : [];
-    });
-    expect(violations).toEqual([]);
-  });
-
-  it("describes each stage with referral nouns, never credits or the noun ask", () => {
-    render(React.createElement(Emails));
-    const violations = STAGES.flatMap(stage => {
-      fireEvent.click(screen.getByRole("button", { name: stage }));
-      const text = articleText();
-      const hit = forbiddenNoun(text);
-      return hit ? [`${stage}: ${text} -> ${hit[0]}`] : [];
-    });
-    expect(violations).toEqual([]);
-  });
-
-  it("shows an accepted request as accepted, never as a completed referral", () => {
-    render(React.createElement(Emails));
-    fireEvent.click(screen.getByRole("button", { name: /accepted/i }));
-    const text = articleText();
-    expect(text).toMatch(/accepted/i);
-    expect(text).not.toMatch(/completed referral|referral completed|was referred|is referred|guaranteed referral/i);
-  });
-});

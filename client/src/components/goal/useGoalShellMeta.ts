@@ -12,18 +12,26 @@ export function shellActiveNav(path: string): GoalNavId {
 
 const PAGE_TITLES: Array<[RegExp, string]> = [
   [/^\/explore/, "Find a referral"],
-  [/^\/requests/, "My asks"],
+  [/^\/requests/, "My referrals"],
   [/^\/ask/, "Ask for a referral"],
   [/^\/queue/, "Referral queue"],
   [/^\/inbox/, "Inbox"],
   [/^\/conversation/, "Conversation"],
   [/^\/alerts/, "Alerts"],
-  [/^\/plans/, "Plans and credits"],
+  [/^\/plans/, "Plans"],
   [/^\/billing/, "Billing"],
   [/^\/profile/, "Profile"],
   [/^\/settings/, "Settings"],
   [/^\/help/, "Help and safety"],
   [/^\/referrer-home/, "Refer"],
+  // LAUNCH-qa-fixes (D-371): routes that fell back to "skipwait.me" in live QA.
+  [/^\/referrer\/impact/, "Your impact"],
+  [/^\/invite/, "Invite"],
+  [/^\/messages/, "Messages"],
+  [/^\/support/, "Support"],
+  [/^\/premium/, "Premium"],
+  [/^\/agents/, "Assistants"],
+  [/^\/work/, "Your work"],
 ];
 
 export function shellPageTitle(path: string): string {

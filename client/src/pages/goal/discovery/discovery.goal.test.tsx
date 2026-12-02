@@ -9,7 +9,9 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
-import { readReferralDraft } from "@/lib/pwaContinuity";
+import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
+import JobExplorer from "../../JobExplorer";
+import OpportunityWall from "../../OpportunityWall";
 import GoalWall, { GOAL_PAGE as WALL_GOAL } from "./GoalWall";
 import GoalJobs, { GOAL_PAGE as JOBS_GOAL } from "./GoalJobs";
 
@@ -42,9 +44,14 @@ const jobs = [
   { id: 12, title: "Backend Engineer", company: "Example Labs", location: "Remote", seniority: "Mid", workMode: "Remote", targetRoleUrl: null },
 ];
 
-function stubJobs({ list = jobs, jobsStatus = 200, saved = [] as number[], toggleStatus = 200 } = {}) {
+// FIX-jobs-catalog-search (issue 1706): the universal search's answer (shared/search.ts), synthetic rows only.
+const catalogHit = (over: Json = {}) => ({ id: 901, companySlug: "synthetic", companyName: "Synthetic Co", title: "Platform Engineer", locations: ["Remote"], applyUrl: "https://careers.synthetic.example/jobs/901", publishedAt: "2026-11-19T00:00:00.000Z", level: 5, referrerPresence: "none", ...over });
+const searchAnswer = (query: string, hits: Json[] = []) => ({ kind: "job-title", query, companies: [], discovered: [], discoveryState: "ok", jobLink: null, jobs: hits, catalogState: "ok" });
+
+function stubJobs({ list = jobs, jobsStatus = 200, saved = [] as number[], toggleStatus = 200, catalog = [] as Json[], searchStatus = 200 } = {}) {
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    if (url.startsWith("/api/search?")) return searchStatus === 200 ? ok(searchAnswer(new URL(url, "https://x.example").searchParams.get("q") ?? "", catalog)) : fail({ error: "We could not search right now" }, searchStatus);
     if (url.startsWith("/api/saved-roles/")) return toggleStatus === 200 ? ok({ saved: init?.method === "PUT" }) : fail({ error: "We could not update your saved roles" });
     if (url === "/api/saved-roles") return ok({ saved: saved.map(jobId => ({ jobId })) });
     return jobsStatus === 200 ? ok({ jobs: list }) : fail({ error: "We could not load the job list" }, jobsStatus);
@@ -57,14 +64,16 @@ beforeEach(() => { localStorage.clear(); auth.isSignedIn = false; window.history
 afterEach(() => { cleanup(); go.mockClear(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
 
 describe("goal /wall", () => {
-  it("meets the goal-page contract with the anonymity line and one black commit", async () => {
+  it("meets the goal-page contract through the default route with no flag override", async () => {
     stubWall();
-    const { container } = render(<GoalWall />);
+    const { container } = render(<OpportunityWall />);
     await screen.findByRole("heading", { level: 3, name: "Product Designer" });
     assertGoalPage(container, WALL_GOAL);
     expect(WALL_GOAL.goalLine).toBe("See openings shared by verified employees.");
     expect(screen.getByText(/never shows an employee name, a candidate name or a resume/)).toBeTruthy();
     expect(screen.getByText("Identity hidden")).toBeTruthy();
+    expect(screen.getByText("Verified employee at")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Share an opening you can refer for" }).getAttribute("href")).toBe("/post-opportunity");
     expect(container.textContent).not.toMatch(/@/);
   });
 
@@ -83,14 +92,14 @@ describe("goal /wall", () => {
   });
 
   it("keeps a paid placement labelled (D-040) and an organic one marked as employee-shared", async () => {
-    stubWall({ opportunities: [opening({ id: 1, roleTitle: "Data Analyst", isSponsored: true }), opening({ id: 2, roleTitle: "QA Engineer" })] });
+    stubWall({ opportunities: [opening({ id: 1, roleTitle: "QA Engineer" }), opening({ id: 2, roleTitle: "Data Analyst", isSponsored: true })] });
     render(<GoalWall />);
     const list = await screen.findByRole("list", { name: "Openings" });
     const rows = within(list).getAllByRole("listitem");
-    expect(rows[0].textContent).toContain("Featured listing · paid placement");
-    expect(rows[1].textContent).toContain("Employee-shared opening");
-    expect(rows[1].textContent).not.toContain("Featured listing");
-    // The selected sponsored opening's detail says so too.
+    expect(rows[0].textContent).toContain("Employee-shared opening");
+    expect(rows[0].textContent).not.toContain("Featured listing");
+    expect(rows[1].textContent).toContain("Featured listing · paid placement");
+    fireEvent.click(screen.getByRole("button", { name: /^Data Analyst/ }));
     const step = screen.getByRole("region", { name: "Your next step" });
     expect(step.textContent).toContain("Featured listing · paid placement");
   });
@@ -103,6 +112,10 @@ describe("goal /wall", () => {
     expect(screen.getByRole("heading", { level: 3, name: "QA Engineer" })).toBeTruthy();
     expect(screen.getByText("Posted by Ravi")).toBeTruthy();
     await waitFor(() => expect(screen.getAllByRole("link", { name: "Synthetic Co" })[0].getAttribute("href")).toBe("/explore/synthetic"));
+    expect(screen.queryByText("Identity hidden")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Product Designer/ }));
+    expect(screen.getByText("Identity hidden")).toBeTruthy();
+    expect(screen.queryByText(/Posted by/)).toBeNull();
   });
 
   it("opens the deep-linked opening from ?opening=<id>", async () => {
@@ -154,6 +167,19 @@ describe("goal /wall", () => {
     await waitFor(() => expect(fetch.mock.calls.filter(([url]) => String(url) === "/api/opportunities").length).toBe(before + 1));
   });
 
+  it("recovers from an unreadable gateway response without displaying the parser error", async () => {
+    const fetch = stubWall();
+    fetch.mockImplementationOnce(async () => ({ ...fail({}, 503), json: async () => { throw new SyntaxError("Unexpected token '<'"); } }));
+    render(<GoalWall />);
+    const error = await screen.findByRole("alert");
+    expect(error.textContent).toContain("Internal openings are temporarily unavailable. Please try again.");
+    expect(error.textContent).not.toContain("Unexpected token");
+    fireEvent.click(within(error).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 3, name: "Product Designer" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(fetch.mock.calls.filter(([url]) => url === "/api/opportunities")).toHaveLength(2);
+  });
+
   it("at 390px deep-link, selects opening 11 of 12 and places its commit action in view above the list", async () => {
     window.history.replaceState(null, "", "/wall?opening=11");
     const opportunities = Array.from({ length: 12 }, (_, i) =>
@@ -175,9 +201,9 @@ describe("goal /wall", () => {
 });
 
 describe("goal /jobs", () => {
-  it("meets the goal-page contract with save and paste as quiet actions", async () => {
+  it("meets the goal-page contract through the default route with save and paste as quiet actions", async () => {
     stubJobs();
-    const { container } = render(<GoalJobs />);
+    const { container } = render(<JobExplorer />);
     await screen.findByRole("heading", { level: 3, name: "Senior Product Designer" });
     assertGoalPage(container, JOBS_GOAL);
     expect(JOBS_GOAL.goalLine).toBe("Browse roles worth a referral.");
@@ -185,22 +211,27 @@ describe("goal /jobs", () => {
     expect(screen.getAllByRole("button", { name: /^Save/ }).length).toBeGreaterThan(0);
   });
 
-  it("carries the selected job into the referral draft", async () => {
+  it("carries the selected job into the referral draft for a signed-out visitor and clears stale role context", async () => {
     stubJobs();
+    saveReferralDraft({ name: "Fixture seeker", targetUrl: "https://other.example/jobs/old" });
     localStorage.setItem("bridge-target-compensation", "Old");
+    localStorage.setItem("bridge-company-confirmation", "old company");
     localStorage.setItem("skipwait-job-source", "sample");
     render(<GoalJobs />);
     await screen.findByRole("heading", { level: 3, name: "Senior Product Designer" });
     fireEvent.click(screen.getByRole("button", { name: "Request a referral" }));
     expect(readReferralDraft()?.targetUrl).toBe("https://careers.synthetic.example/jobs/11");
+    expect(readReferralDraft()?.name).toBe("Fixture seeker");
     expect(localStorage.getItem("bridge-target-url")).toBe("https://careers.synthetic.example/jobs/11");
     expect(localStorage.getItem("bridge-target-compensation")).toBeNull();
+    expect(localStorage.getItem("bridge-company-confirmation")).toBeNull();
     expect(localStorage.getItem("skipwait-job-source")).toBeNull();
     expect(go).toHaveBeenCalledWith("/start");
   });
 
   it("a role without a job link cannot commit and says why", async () => {
     stubJobs();
+    saveReferralDraft({ name: "Fixture seeker", targetUrl: "https://other.example/jobs/old" });
     render(<GoalJobs />);
     await screen.findByRole("heading", { level: 3, name: "Senior Product Designer" });
     fireEvent.click(screen.getByRole("button", { name: /^Backend Engineer/ }));
@@ -209,19 +240,33 @@ describe("goal /jobs", () => {
     expect(screen.getByText(/This role has no job link/)).toBeTruthy();
     fireEvent.click(commit);
     expect(go).not.toHaveBeenCalled();
+    expect(readReferralDraft()?.targetUrl).toBe("https://other.example/jobs/old");
   });
 
-  it("signed in, saves a role and filters to saved roles", async () => {
+  it("sets saved roles with explicit save and remove requests through /jobs", async () => {
     auth.isSignedIn = true;
     const fetch = stubJobs({ saved: [12] });
-    render(<GoalJobs />);
+    render(<JobExplorer />);
     await screen.findByRole("heading", { level: 3, name: "Senior Product Designer" });
+    expect((await screen.findByRole("button", { name: "Saved Backend Engineer" })).getAttribute("aria-pressed")).toBe("true");
+    const roles = screen.getByRole("list", { name: "Roles" });
+    expect(within(roles).getByRole("button", { name: /^Senior Product Designer/ }).textContent).toContain("Synthetic Co · Bengaluru · Senior · Hybrid");
+    const backend = within(roles).getByRole("button", { name: /^Backend Engineer/ });
+    expect(backend.textContent).toContain("Example Labs · Remote · Mid");
+    expect(backend.textContent).not.toContain("Remote · Mid · Remote");
     await screen.findByRole("button", { name: /^Saved roles/, pressed: false });
     fireEvent.click(screen.getByRole("button", { name: "Save Senior Product Designer" }));
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/saved-roles/11", expect.objectContaining({ method: "PUT" })));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/saved-roles/11", { method: "PUT", credentials: "include" }));
     fireEvent.click(screen.getByRole("button", { name: /^Saved roles/, pressed: false }));
     const list = screen.getByRole("list", { name: "Roles" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    fireEvent.click(within(list).getByRole("button", { name: "Saved Senior Product Designer", pressed: true }));
+    await waitFor(() => expect(fetch.mock.calls.filter(([, init]) => init?.method)).toEqual([
+      ["/api/saved-roles/11", { method: "PUT", credentials: "include" }],
+      ["/api/saved-roles/11", { method: "DELETE", credentials: "include" }],
+    ]));
+    expect(within(list).queryByRole("button", { name: /^Senior Product Designer/ })).toBeNull();
+    expect(within(list).getByRole("button", { name: "Saved Backend Engineer", pressed: true })).toBeTruthy();
   });
 
   it("signed out, Save opens the sign-in step instead of saving", async () => {
@@ -234,9 +279,14 @@ describe("goal /jobs", () => {
   });
 
   it("shows the honest empty state and still offers the paste path as the commit", async () => {
-    stubJobs({ list: [] });
+    const fetch = stubJobs();
+    fetch.mockImplementationOnce(async () => ok({ jobs })).mockImplementationOnce(async () => ok({ jobs: [] }));
     const { container } = render(<GoalJobs />);
+    await screen.findByRole("heading", { level: 3, name: "Senior Product Designer" });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search roles" }), { target: { value: "astronaut" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     await screen.findByText("No jobs match. Try a broader search.");
+    expect(fetch).toHaveBeenCalledWith("/api/jobs?query=astronaut");
     assertGoalPage(container, JOBS_GOAL);
     fireEvent.click(screen.getByRole("button", { name: "Paste a job link" }));
     expect(go).toHaveBeenCalledWith("/start");
@@ -260,6 +310,71 @@ describe("goal /jobs", () => {
     expect(fetch).toHaveBeenCalledWith("/api/jobs?query=designer");
     expect(window.location.search).toBe("?q=designer");
     expect((screen.getByRole("searchbox", { name: "Search roles" }) as HTMLInputElement).value).toBe("designer");
+  });
+
+  // FIX-jobs-catalog-search (issue 1706): /api/jobs holds only employer-posted roles; with none for a
+  // search, the page answers it from company careers sites through /api/search (D-360, D-394).
+  it("with no posted roles, answers the search from company careers sites and hands the role to /start", async () => {
+    window.history.replaceState(null, "", "/jobs?q=engineer");
+    const fetch = stubJobs({ list: [], catalog: [catalogHit(), catalogHit({ id: 902, title: "Data Engineer", companyName: "Example Labs", companySlug: "example-labs", locations: ["Bengaluru"], applyUrl: "https://jobs.example.org/data-engineer", referrerPresence: "present" })] });
+    const { container } = render(<GoalJobs />);
+    expect(await screen.findByRole("heading", { level: 3, name: "Platform Engineer" })).toBeTruthy();
+    expect(fetch).toHaveBeenCalledWith("/api/jobs?query=engineer");
+    expect(fetch.mock.calls.some(([url]) => String(url) === "/api/search?q=engineer")).toBe(true);
+    expect(screen.queryByText("No jobs match. Try a broader search.")).toBeNull();
+    expect(screen.getByText("No referrers yet")).toBeTruthy();
+    expect(screen.getByText("Referrers here")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Apply on the careers site for Platform Engineer" }).getAttribute("href")).toBe("https://careers.synthetic.example/jobs/901");
+    assertGoalPage(container, JOBS_GOAL);
+    // Careers-site rows are never published as JobPosting markup (D-193).
+    expect(document.head.innerHTML).not.toContain("Platform Engineer");
+    expect(document.head.innerHTML).not.toContain("Data Engineer");
+    fireEvent.click(screen.getAllByRole("button", { name: "Ask for a referral" })[1]);
+    expect(readReferralDraft()?.targetUrl).toBe("https://jobs.example.org/data-engineer");
+    expect(localStorage.getItem("bridge-target-url")).toBe("https://jobs.example.org/data-engineer");
+    expect(go).toHaveBeenCalledWith("/start");
+  });
+
+  it("with no search yet, asks for a role or company instead of saying no jobs match", async () => {
+    const fetch = stubJobs({ list: [] });
+    const { container } = render(<GoalJobs />);
+    expect(await screen.findByText("Search a role or company to see open roles.")).toBeTruthy();
+    expect(screen.queryByText("No jobs match. Try a broader search.")).toBeNull();
+    expect(fetch.mock.calls.some(([url]) => String(url).startsWith("/api/search"))).toBe(false);
+    assertGoalPage(container, JOBS_GOAL);
+  });
+
+  it("keeps only careers-site roles in the entered location and names the location only when one was entered", async () => {
+    window.history.replaceState(null, "", "/jobs?q=engineer&location=bengaluru");
+    stubJobs({ list: [], catalog: [catalogHit(), catalogHit({ id: 902, title: "Data Engineer", locations: ["Bengaluru"] })] });
+    render(<GoalJobs />);
+    expect(await screen.findByRole("heading", { level: 3, name: "Data Engineer" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 3, name: "Platform Engineer" })).toBeNull();
+    cleanup();
+    window.history.replaceState(null, "", "/jobs?q=engineer&location=paris");
+    stubJobs({ list: [], catalog: [catalogHit()] });
+    render(<GoalJobs />);
+    expect(await screen.findByText("No jobs match. Try a broader search.")).toBeTruthy();
+    expect(screen.getByText("Clear the location or search for a role title instead.")).toBeTruthy();
+    cleanup();
+    window.history.replaceState(null, "", "/jobs?q=astronaut");
+    stubJobs({ list: [] });
+    render(<GoalJobs />);
+    expect(await screen.findByText("No jobs match. Try a broader search.")).toBeTruthy();
+    expect(screen.queryByText(/Clear the location/)).toBeNull();
+    expect(screen.getByText("Search for a role title or a company name instead.")).toBeTruthy();
+  });
+
+  it("says plainly when the careers-site search fails, with a retry, never as no match", async () => {
+    window.history.replaceState(null, "", "/jobs?q=engineer");
+    const fetch = stubJobs({ list: [], searchStatus: 500 });
+    render(<GoalJobs />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not search company careers sites");
+    expect(screen.queryByText("No jobs match. Try a broader search.")).toBeNull();
+    const before = fetch.mock.calls.filter(([url]) => String(url).startsWith("/api/search")).length;
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(fetch.mock.calls.filter(([url]) => String(url).startsWith("/api/search")).length).toBeGreaterThan(before));
   });
 
   it("at 390px deep-link, selects job 12 of 12 and places its commit action in view above the list", async () => {

@@ -1,7 +1,6 @@
-// The D-018 baseline panel in goal UI (D-048-p3-admin-ops). Same payload, same
-// panels, same wording as components/admin/BaselineMetricsPanel.tsx - that
-// module stays untouched and the goal page re-renders it with tokens, because
-// a goal page may only import goal code (client/src/test/goalPagesBoundary).
+// The D-018 baseline panel in goal UI (D-048-p3-admin-ops). The legacy view was
+// removed by D-048-K-admin-ops; this page keeps its payload, panels and wording
+// in the goal tokens (client/src/test/goalPagesBoundary).
 // Aggregate only: every value is a count, a rate or a duration the server
 // derived from timestamps, so nothing personal can leak into this view.
 import { BarChart3, CreditCard, UsersRound } from "lucide-react";
@@ -59,7 +58,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
             </>
           )}
         </OpsPanel>
-        <div className="grid gap-5">
+        <div className="grid min-w-0 gap-5">
           <OpsPanel icon={CreditCard} title="Paying subscribers" subtitle={showTrial ? "Wallets on a paid plan, and Free wallets inside the one-time reverse trial." : "Wallets on a paid plan."}>
             <div className="mt-4 grid gap-3 gdesk:grid-cols-2">
               <OpsMetric label="Paid plans" value={number(baseline.subscribers.paid)} detail="Any plan other than Free." />

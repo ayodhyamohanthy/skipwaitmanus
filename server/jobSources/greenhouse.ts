@@ -4,6 +4,7 @@
 // is validated with Zod before any field is read.
 
 import { z } from "zod";
+import { plainTextSnippet } from "./plainText";
 import { fetchGuardedJson, type GuardedFetchFailure } from "./fetch";
 import type { fetch as undiciFetch } from "undici";
 
@@ -92,12 +93,23 @@ const LOCATION_ALIASES: Record<string, string> = {
   sf: "San Francisco",
 };
 
+const LOCATION_PLACEHOLDERS: Record<string, true> = {
+  "-": true,
+  na: true,
+  "n/a": true,
+  none: true,
+  tbd: true,
+};
+
 export function parseGreenhouseLocation(raw: string | null | undefined): {
   locations: string[];
   workMode: "onsite" | "hybrid" | "remote" | "unknown";
 } {
   if (!raw || !raw.trim()) return { locations: [], workMode: "unknown" };
   let text = raw.trim();
+  if (LOCATION_PLACEHOLDERS[text.toLowerCase()] === true) {
+    return { locations: [], workMode: "unknown" };
+  }
   let workMode: "onsite" | "hybrid" | "remote" = "onsite";
   if (/\bhybrid\b/i.test(text)) {
     workMode = "hybrid";
@@ -133,18 +145,6 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
   return { locations: parts, workMode };
 }
 
-function stripHtml(html: string): string {
-  return html
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
   const parsed = greenhouseBoardResponseSchema.parse(payload);
@@ -153,7 +153,9 @@ export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
     const parsed = parseGreenhouseLocation(rawLocation);
     // Boards that label the location with only a work-mode word ("Hybrid")
     // carry the real cities in the offices list (Cloudflare: 346/454 jobs).
-    const locations = parsed.locations.length === 0 && job.offices?.length ? job.offices.map((o) => o.name) : parsed.locations;
+    const locations = parsed.locations.length === 0 && job.offices?.length
+      ? job.offices.flatMap((office) => parseGreenhouseLocation(office.name).locations)
+      : parsed.locations;
     const workMode = parsed.workMode;
     const updatedAt = job.updated_at ? new Date(job.updated_at) : null;
     return {
@@ -164,7 +166,7 @@ export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
       workMode,
       department: job.departments?.[0]?.name ?? null,
       applyUrl: job.absolute_url,
-      snippet: stripHtml(job.content ?? "").slice(0, 400),
+      snippet: plainTextSnippet(job.content),
       publishedAt: updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt.toISOString() : null,
     };
   });

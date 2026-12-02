@@ -1,7 +1,6 @@
 // Goal /messages (D-048-p3-messages; packet docs/plans/D-048-account.md).
-// Same calls and send path as the kit page: GET /api/dms/threads, GET and
-// POST /api/dms/threads/:id with the idempotent pending-send record
-// (lib/idempotentSend, read-only). The pre-acceptance lock is the server's:
+// GET /api/dms/threads and GET or POST /api/dms/threads/:id; sends keep an
+// idempotent pending-send record (lib/idempotentSend). The pre-acceptance lock is the server's:
 // a parsed sendBlock (on open, or a 403 on send) replaces the composer with
 // the rule in the server's own words; nothing on the client guesses it. A
 // failed load renders its error with a retry, never an empty inbox.
@@ -10,7 +9,7 @@ import { Link } from "wouter";
 import { ArrowLeft, CircleAlert, LockKeyhole, Send, UserPlus } from "lucide-react";
 import { DM_REFERRER_ACCEPTANCE_ERROR, parseDmFollowRequired, parseDmSendBlock, type DmFollowRequired, type DmSendBlock } from "@shared/directMessages";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalNextStep, GoalNum, useOnlineStatus } from "@/components/goal";
+import { GoalAppShell, GoalButton, GoalNextStep, GoalNum, useOnlineStatus } from "@/components/goal";
 import { readApiJson } from "@/lib/apiResponse";
 import { DM_SEND_WORKFLOW, beginPendingSend, clearPendingSend, normalizeMessageBody, readPendingSend } from "@/lib/idempotentSend";
 
@@ -61,7 +60,7 @@ function OfflineNotice() {
   );
 }
 
-/** The server's acceptance rule in place of a composer (kit ReferrerRuleCard behaviour). */
+/** The server's acceptance rule in place of a composer. */
 function AcceptanceRule({ block, unsent }: { block: DmSendBlock; unsent: string }) {
   const isReferrer = block.senderRole === "referrer";
   return (
@@ -220,11 +219,15 @@ export default function GoalMessages() {
     finally { inFlightRef.current = false; setSending(false); }
   };
 
-  const shell = (children: React.ReactNode) => (
-    <main data-skipwait-screen="messages" data-goal-page="messages" className="g-scope mx-auto flex w-full max-w-2xl flex-col bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-5 gdesk:py-7">
-      {children}
-    </main>
-  );
+  const shell = (children: React.ReactNode) => {
+    const Content = isSignedIn ? "div" : "main";
+    const content = (
+      <Content data-skipwait-screen="messages" data-goal-page="messages" className="g-scope mx-auto flex w-full max-w-2xl flex-col bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-5 gdesk:py-7">
+        {children}
+      </Content>
+    );
+    return isSignedIn ? <GoalAppShell active="inbox" pageTitle="Messages">{content}</GoalAppShell> : content;
+  };
 
   if (!isSignedIn) {
     return shell(<>

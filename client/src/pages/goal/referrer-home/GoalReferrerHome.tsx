@@ -6,8 +6,9 @@ import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GoalVerifiedMark, useOnlineStatus } from "@/components/goal";
-import { ReferrerSampleRows } from "@/components/referrer-home/ReferrerSampleRows";
 import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPreferences, type InboxRow, type ReferrerHomeData, type ReferrerHomeView } from "@/components/referrer-home/referrerData";
+import { GoalReferralLinkPanel } from "@/components/referrer-home/GoalReferralLinkPanel";
+import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { displayJobFunction } from "@shared/jobFunctions";
@@ -70,16 +71,8 @@ function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
       </div>
       {view.atCapacity ? (
         <GoalEmptyState title="You have reached your referral capacity." body="Review open referral requests before taking on more." />
-      ) : view.waiting.length === 0 && view.showSamples ? (
-        <ReferrerSampleRows
-          kick="SAMPLE · NOT REAL REFERRAL REQUESTS"
-          rows={[
-            { name: "A. Sample · Product Analyst", time: "RECENT", reason: "They named you and shared why you may be a fit.", next: "Waiting for your review." },
-            { name: "B. Example · Data Engineer", time: "EARLIER", reason: "Sent to your company’s referral queue.", next: "Review the details before deciding." },
-          ]}
-          caption="Examples only; these rows do not count toward your capacity or private record."
-        />
       ) : view.waiting.length === 0 ? (
+        // D-371 (no sample data in the product, per AGENTS): a referrer who has never reviewed sees the honest empty state.
         <GoalEmptyState
           title={view.isNew ? "Your first referral request will appear here." : "No referral requests right now."}
           body={view.isNew ? `Referral requests${company ? ` for ${company.name}` : ""} now reach you privately. Share your profile when you are ready.` : "Your queue is clear for now."}
@@ -256,6 +249,8 @@ export default function GoalReferrerHome() {
                   <p className="mt-2 text-g-meta text-g-ink-2">More verified colleagues can help more people find a referral.</p>
                   <Link href="/invite?mode=invite" className="mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Invite someone inside</Link>
                 </section>
+                {/* D-089.ui (§4.8, D-414 (2)): the referral-link panel, only while REQUEST_INBOX_LINK_ENABLED is on. */}
+                {REQUEST_INBOX_LINK_ENABLED ? <GoalReferralLinkPanel /> : null}
                 <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Your private referral record">
                   <h2 className="text-g-label font-semibold text-g-ink">Your private record</h2>
                   <dl className="mt-3 grid grid-cols-2 gap-3">

@@ -7,9 +7,22 @@ import TrustPrivacy from "./TrustPrivacy";
 afterEach(cleanup);
 
 describe("TrustPrivacy", () => {
+  it("names every processor that handles personal data (LAUNCH-legal-copy)", () => {
+    const { container } = render(<TrustPrivacy />);
+    const text = container.textContent ?? "";
+    for (const name of ["WorkOS", "ZeptoMail", "Sentry", "Cloudflare", "Wikipedia", "Wikidata", "Chargebee", "Razorpay", "PayPal", "Microsoft Clarity"]) {
+      expect(text, `processor ${name} must be named`).toContain(name);
+    }
+    expect(text).toContain("we do not add your name, email or account details");
+    expect(text).toContain("Wikimedia Foundation");
+    expect(text).toContain("page interactions and session replay");
+    expect(text).toContain("analytics cookie choice");
+  });
+
   it("explains private referral safeguards and links users to their account controls", () => {
     render(<TrustPrivacy />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Privacy.");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Know your rights.");
+    expect(screen.getByText("Privacy", { selector: "p" })).toBeTruthy();
     expect(screen.getByText(/A private handoff, not a public marketplace\./)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "The short version" })).toBeTruthy();
     expect(screen.getByText(/Resumes and identities stay private/i)).toBeTruthy();
@@ -21,16 +34,19 @@ describe("TrustPrivacy", () => {
     const { container } = render(<TrustPrivacy />);
     for (const text of [
       /visible only to verified employees at the company behind the role link/,
-      /available only to you and the Referrer assigned to your request/,
+      /available only to you and the verified employee who accepts your request/,
       /message only after the Referrer accepts that specific request/,
       /Referral decisions never cost Referrers anything/,
       /referral content you submit \(job links, notes, resumes\)/,
-      /never sees, touches, or stores card numbers/,
-      /No advertising cookies and no cross-site tracking/,
+      /does not store full card numbers/,
+      /advertising storage is denied/,
+      /Essential-only mode denies analytics storage/,
       /kept while your account is active/,
       /Requests are reviewed rather than silently deleting records/,
       /not a substitute for jurisdiction-specific legal notices/,
     ]) expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.getByText("Your language choice and, when you sign up, your browser's main language (for example Telugu), used only to decide which languages to offer and to count sign-ups by language.")).toBeTruthy();
+    expect(screen.getByText("Your language and display choices are saved on this device.")).toBeTruthy();
     const anchors = Array.from(screen.getByRole("navigation", { name: "On this page" }).querySelectorAll("a"));
     expect(anchors).toHaveLength(9);
     for (const anchor of anchors) expect(container.querySelector(anchor.getAttribute("href") ?? "#missing")).toBeTruthy();

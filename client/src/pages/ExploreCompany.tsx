@@ -3,14 +3,12 @@
 // one goal line in the seeker's words, one "Your next step" block whose
 // single black commit ("Ask for a referral") opens the W1 ask drawer in
 // place, with the cost stated before the ask from the shared money copy and
-// the full money sentence beside it. Then the honest facts - responsiveness
-// from the shared companySignalCopy (never an invented figure), open roles as
-// rows with mono dates, the three ask-quality points, the privacy preview and
-// the "Claim this company" link while VITE_COMPANY_CLAIM is on. A not-open
-// company keeps the waiting-ask
-// rule (COVERAGE_WAIT_DAYS) and says the wait honestly in the commit's own
-// line (D-176: availability is the post-save truth, never an open/not-open
-// pill). Every number from /api/companies/:slug,
+// the full money sentence beside it. Availability only routes the sent
+// request (D-176), so the door shows every company the same pre-send state.
+// Then the honest facts - responsiveness from the shared companySignalCopy
+// (never an invented figure), open roles as rows with mono dates, the three
+// ask-quality points, the privacy preview and the "Claim this company" link
+// while VITE_COMPANY_CLAIM is on. Every number from /api/companies/:slug,
 // /api/companies/:slug/opportunities and the live send.
 import { ArrowLeft, ArrowRight, CalendarDays, LockKeyhole } from "lucide-react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
@@ -29,12 +27,15 @@ import { useCompanyResponseSignal } from "@/lib/companyResponseSignal";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import { applySeo } from "@/lib/seo";
 import type { CompanyResponseSignal } from "@shared/companyResponseSignal";
-import { ASK_COST_SENTENCE, COVERAGE_WAIT_REASON, MONEY_SENTENCE } from "@shared/moneyCopy";
+import { ASK_COST_SENTENCE, MONEY_SENTENCE } from "@shared/moneyCopy";
 // ASK_COST_SENTENCE stays for the SEO description below; the block states the
 // cost once, through MONEY_SENTENCE.
 import { COMPANY_SIGNAL_COPY } from "@shared/companySignalCopy";
 import { AskDrawer } from "./explore/AskDrawer";
 import { useAskComposer } from "./explore/useAskComposer";
+import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
+import { CompanyJobs } from "./explore/CompanyJobs";
+import { CompanyBonusLine } from "./explore/CompanyBonusLine";
 
 const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.14em] text-g-ink-3";
 
@@ -129,6 +130,7 @@ function CompanyPage({ company }: { company: PublicCompany }) {
 
   const openHeroAsk = () => {
     composer.selectPost(null);
+    composer.selectJob(null);
     if (typeof window !== "undefined" && window.location.search) {
       const url = new URL(window.location.href);
       if (url.searchParams.has("post")) {
@@ -139,7 +141,6 @@ function CompanyPage({ company }: { company: PublicCompany }) {
     setDrawerOpen(true);
   };
 
-  const open = company.openToReferrals;
   return (
     <GoalAppShell
       active="find"
@@ -151,6 +152,8 @@ function CompanyPage({ company }: { company: PublicCompany }) {
           company={company}
           isPostSelected={Boolean(composer.postSelection)}
           onChangeRole={() => composer.selectPost(null)}
+          jobSelection={composer.jobSelection}
+          onChangeJob={() => composer.selectJob(null)}
           context={composer.sent ? null : composer.context}
           signedIn={composer.signedIn}
           url={composer.url}
@@ -173,19 +176,24 @@ function CompanyPage({ company }: { company: PublicCompany }) {
           sending={composer.sending}
           sendBlocked={composer.sendBlocked}
           sendGuidance={composer.sendGuidance}
+          sendAttempted={composer.sendAttempted}
+          onBlockedSend={composer.blockedSend}
+          sendProblemField={composer.sendProblemField}
+          linkBlocked={composer.linkBlocked}
           creditRecovery={composer.creditRecovery}
           onSend={composer.send}
           onSaveDraft={composer.onSaveDraft}
           draftState={composer.draftState}
           error={composer.sendError}
           sent={composer.sent}
+          bothRolesPrompt={composer.bothRolesPrompt}
           onAnother={() => handleOpenChange(false)}
         />
       }
     >
-      <div data-skipwait-screen="explore-company" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
+      <div data-skipwait-screen="explore-company" className="max-w-[960px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-4 max-gdesk:pb-6">
         <BackLink />
-        <header className="mt-6">
+        <header className="mt-4">
           <div className="flex items-center gap-3">
             <span aria-hidden="true" className="inline-flex size-12 shrink-0 items-center justify-center rounded-g-tile bg-g-surface-selected text-[16px] font-semibold tracking-[0.02em] text-g-ink-2">
               {company.initials}
@@ -195,21 +203,19 @@ function CompanyPage({ company }: { company: PublicCompany }) {
               <h1 className="text-balance text-g-display text-g-ink">{`Get referred at ${company.name}.`}</h1>
             </div>
           </div>
+          <CompanyBonusLine company={company} signedIn={composer.signedIn} />
         </header>
 
         <div className="mt-6">
-          <GoalNextStep reason={open ? "One request to a verified employee of this company." : COVERAGE_WAIT_REASON}>
+          <GoalNextStep reason="One request to a verified employee of this company.">
             <GoalButton variant="primary" touch="large" className="gdesk:min-w-[280px]" onClick={openHeroAsk}>Ask for a referral</GoalButton>
             <p className="mt-3 text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
           </GoalNextStep>
         </div>
-        {!open ? <p className="mt-3 text-g-meta text-g-ink-3"><Link href="/alerts" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Alert me</Link> when this company opens up.</p> : null}
         {import.meta.env.VITE_COMPANY_CLAIM === "true" ? <p className="mt-3 text-g-meta text-g-ink-3"><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Claim this company</Link> if you work here.</p> : null}
 
         {/* D-086.mount: below the hero and outside the next-step block; renders nothing while the switch is off. */}
-        <div className="mt-8">
-          <CompanyDemandLine slug={company.slug} companyName={company.name} />
-        </div>
+        <CompanyDemandLine slug={company.slug} companyName={company.name} />
 
         <Responsiveness slug={company.slug} />
         <CompanyOpenings
@@ -225,6 +231,8 @@ function CompanyPage({ company }: { company: PublicCompany }) {
             setDrawerOpen(true);
           }}
         />
+        {COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} onPasteJobLink={openHeroAsk} onPickJob={composer.selectJob ? job => { composer.selectJob(job); setDrawerOpen(true); } : undefined} /> : null}
+        <p className="mt-4 text-g-meta text-g-ink-3"><Link href="/post-opportunity" className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Share a role`}</Link></p>
 
         <section className="mt-10" aria-label="Before you ask">
           <h2 className={EYEBROW}>Before you ask</h2>
@@ -304,9 +312,8 @@ function ShownSignal({ data }: { data: CompanyResponseSignal }) {
   );
 }
 
-// D-022: roles posted by verified employees of this company, between the hero
-// and "Before you ask". Rows, not cards; an empty read invites employees to
-// post, and a failed one never blocks the page (keep).
+// Employee-posted roles retain first-look routing. Empty reads add no section
+// above the careers jobs; the employee share link lives below the jobs.
 function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyName: string; onAsk: (post: PublicOpportunityPost) => void }) {
   const openings = useCompanyOpportunities(slug);
   const [filter, setFilter] = useState("");
@@ -315,6 +322,7 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
   // live in the title/location text today - no invented seniority field).
   const needle = filter.trim().toLowerCase();
   const shown = needle ? posts.filter(post => post.roleTitle.toLowerCase().includes(needle) || (post.location ?? "").toLowerCase().includes(needle)) : posts;
+  if (!openings.isPending && !openings.isError && posts.length === 0) return null;
   let body: ReactNode;
   if (openings.isPending) {
     body = <GoalSkeletonRows density="company" count={2} className="mt-3 px-0" />;
@@ -331,13 +339,6 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
       <p className="mt-3 text-g-meta text-g-ink-3">
         No roles match that filter.{" "}
         <button type="button" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" onClick={() => setFilter("")}>Clear filter</button>
-      </p>
-    );
-  } else if (posts.length === 0) {
-    body = (
-      <p className="mt-3 text-g-meta text-g-ink-3">
-        No open roles from employees yet.{" "}
-        <Link href="/post-opportunity" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${companyName}? Share a role`}</Link>
       </p>
     );
   } else {

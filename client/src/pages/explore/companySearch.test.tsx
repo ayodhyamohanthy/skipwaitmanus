@@ -11,10 +11,14 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
+import { SEARCH_QUERY_MAX } from "@shared/search";
+import { askCostLine } from "@shared/moneyCopy";
+import type * as CompaniesModule from "@shared/companies";
+import type * as DiscoveredJobsModule from "@shared/discoveredJobs";
 
 const { go, flag, events, eventArgs } = vi.hoisted(() => ({
   go: vi.fn(),
-  flag: { on: false },
+  flag: { on: false, request: false },
   events: [] as string[],
   /** Every argument every event was sent with, serialised: the no-query-text check reads this. */
   eventArgs: [] as string[],
@@ -41,6 +45,13 @@ vi.mock("./useCompanySearch", async importOriginal => {
   const actual = await importOriginal<typeof import("./useCompanySearch")>();
   return { ...actual, get COMPANY_TYPEAHEAD_ENABLED() { return flag.on; } };
 });
+vi.mock("@shared/companies", async importOriginal => ({
+  ...await importOriginal<typeof CompaniesModule>(),
+  get DISCOVERED_REQUEST_ENABLED() { return flag.request; },
+}));
+vi.mock("@shared/discoveredJobs", async importOriginal => ({
+  ...await importOriginal<typeof DiscoveredJobsModule>(), DISCOVERED_JOBS_ENABLED: false,
+}));
 
 import Explore from "../Explore";
 import * as companySearchModule from "./useCompanySearch";
@@ -57,14 +68,38 @@ const DIRECTORY: CompanyDirectoryResponse = { companies: LAUNCH_COMPANY_SEED.map
 const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, url: "", json: async () => body });
 
 type SearchAnswer = { status: number; body: unknown };
+/** D-394: /explore now reads GET /api/search; the legacy company body is wrapped into the universal answer so every existing pin keeps its meaning. */
+function universalAnswer(q: string, body: unknown): unknown {
+  const legacy = body as { companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string };
+  const companies = (legacy.companies ?? []).map(row => {
+    const { openToReferrals: _drop, ...rest } = row;
+    return { ...rest, referrerPresence: "none" };
+  });
+  const discovered = legacy.discovered ?? [];
+  return {
+    kind: companies.length > 0 || discovered.length > 0 ? "company-name" : "job-title",
+    query: q,
+    companies,
+    discovered,
+    ...(legacy.discoveryState ? { discoveryState: legacy.discoveryState } : {}),
+    jobLink: null,
+    jobs: [],
+    catalogState: "unavailable",
+  };
+}
 function stub(search: (q: string) => SearchAnswer | Promise<SearchAnswer>, directory: () => SearchAnswer | Promise<SearchAnswer> = () => ({ status: 200, body: DIRECTORY })) {
-  const fetchMock = vi.fn(async (input: string) => {
+  const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
     if (path === "/api/companies") { const answer = await directory(); return json(answer.status, answer.body); }
     if (path.startsWith("/api/companies/search?")) {
       const q = new URL(path, "http://x").searchParams.get("q") ?? "";
       const answer = await search(q);
       return json(answer.status, answer.body);
+    }
+    if (path.startsWith("/api/search?")) {
+      const q = new URL(path, "http://x").searchParams.get("q") ?? "";
+      const answer = await search(q);
+      return json(answer.status, answer.status === 200 ? universalAnswer(q, answer.body) : answer.body);
     }
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
     if (path === "/api/profile/setup") return json(200, { goal: "", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "", resume: null });
@@ -74,7 +109,8 @@ function stub(search: (q: string) => SearchAnswer | Promise<SearchAnswer>, direc
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
-const searchCalls = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.map(call => String(call[0])).filter(path => path.startsWith("/api/companies/search"));
+/** Both the legacy route (its own unit tests) and the universal one (Explore) read as the same call list. */
+const searchCalls = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.map(call => String(call[0])).filter(path => path.startsWith("/api/companies/search") || path.startsWith("/api/search")).map(path => path.replace(/^\/api\/search\?/, "/api/companies/search?"));
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const renderExplore = () => render(<QueryClientProvider client={client()}><Explore /></QueryClientProvider>);
 /** D-176: before sending, no company reads as open or not open, in any typeahead state. */
@@ -88,6 +124,7 @@ const expectNoQueryInEvents = (query: string) => {
 
 beforeEach(() => {
   flag.on = false;
+  flag.request = false;
   events.length = 0;
   eventArgs.length = 0;
   go.mockReset();
@@ -95,8 +132,8 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe("the switch (ruling 8, release row turns it on)", () => {
-  it("ships off", async () => {
+describe("the switch (dark in this test environment; production and preview builds resolve it through vite.typeahead-flag.ts)", () => {
+  it("is false here: no VITE_COMPANY_TYPEAHEAD is set and vitest does not apply the vite.config define; main-branch builds ship it on after the 2026-11-18 release flip", async () => {
     const actual = await vi.importActual<typeof import("./useCompanySearch")>("./useCompanySearch");
     expect(actual.COMPANY_TYPEAHEAD_ENABLED).toBe(false);
     expect(companySearchModule.COMPANY_SEARCH_DEBOUNCE_MS).toBe(150);
@@ -121,9 +158,19 @@ describe("the switch (ruling 8, release row turns it on)", () => {
 describe("fetchCompanySearch", () => {
   it("asks the route with one q and parses the strict response", async () => {
     const fetchMock = stub(() => ({ status: 200, body: { companies: [searchRow("wipro")] } }));
-    const companies = await fetchCompanySearch("  wip ");
+    const { companies, discovered } = await fetchCompanySearch("  wip ");
     expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=wip"]);
     expect(companies.map(item => item.slug)).toEqual(["wipro"]);
+    expect(discovered).toEqual([]);
+  });
+
+  it("parses worldwide discovery candidates and rejects a malformed one", async () => {
+    const candidate = { name: "Google", domain: "google.com", logoUrl: "https://commons.wikimedia.org/wiki/Special:FilePath/Google_2015_logo.svg?width=64", source: "wikidata" };
+    stub(() => ({ status: 200, body: { companies: [], discovered: [candidate] } }));
+    const answer = await fetchCompanySearch("google");
+    expect(answer.discovered).toEqual([candidate]);
+    stub(() => ({ status: 200, body: { companies: [], discovered: [{ ...candidate, domain: "not a domain" }] } }));
+    await expect(fetchCompanySearch("google")).rejects.toThrow();
   });
 
   it("refuses a response that carries availability (D-176) or more than 10 companies", async () => {
@@ -211,6 +258,137 @@ describe("switch on: typeahead on /explore", () => {
     fireEvent.mouseDown(await screen.findByRole("option", { name: "Merkle" }));
     expect(go).toHaveBeenCalledWith("/explore/merkle");
     expect(option).toBeTruthy();
+  });
+
+  it("a discovered candidate shows name and domain, and picking it confirms instead of opening a door", async () => {
+    const google = { name: "Google", domain: "google.com", logoUrl: "https://commons.wikimedia.org/wiki/Special:FilePath/Google_2015_logo.svg?width=64", source: "wikidata" };
+    stub(() => ({ status: 200, body: { companies: [], discovered: [google] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "google" } });
+    const option = await screen.findByTestId("company-discovery-option");
+    expect(option.textContent).toContain("Google");
+    expect(option.textContent).toContain("google.com");
+    fireEvent.mouseDown(option);
+    const card = await screen.findByTestId("company-discovery-confirm");
+    expect(card.textContent).toContain("Google · google.com");
+    expect(card.textContent).toContain("Google is not in the company directory yet");
+    expect(card.textContent).not.toMatch(/referral door|open the door/);
+    expect(within(card).getByRole("link", { name: "Paste a job link on the ask page" }).getAttribute("href")).toBe("/ask");
+    expect(within(card).getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
+    expect(go).not.toHaveBeenCalledWith("/explore/google");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Back to results" }));
+    await screen.findByTestId("company-discovery-option");
+    expect(screen.queryByTestId("company-discovery-confirm")).toBeNull();
+    expect(events).toEqual(["journey_company_suggested"]);
+    expectNoAvailabilityText();
+    expectNoQueryInEvents("google");
+  });
+
+  it("the confirm card's ask-page link carries the pick as display-only context (D-174-worldwide-discovery.company-context)", async () => {
+    localStorage.clear();
+    const acme = { name: "Acme Corp", domain: "acme.example", source: "wikidata" };
+    stub(() => ({ status: 200, body: { companies: [], discovered: [acme] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "acme" } });
+    fireEvent.mouseDown(await screen.findByTestId("company-discovery-option"));
+    const card = await screen.findByTestId("company-discovery-confirm");
+    fireEvent.click(within(card).getByRole("link", { name: "Paste a job link on the ask page" }));
+    const saved = JSON.parse(localStorage.getItem("skipwait:discovery-handoff") ?? "null");
+    expect(saved).toMatchObject({ name: "Acme Corp", domain: "acme.example" });
+    expect(typeof saved.at).toBe("number");
+    localStorage.clear();
+  });
+
+  it.each([false, true])("request switch %s works independently of jobs and never admits a company on pick", async enabled => {
+    flag.request = enabled;
+    localStorage.clear();
+    const pick = { name: "Acme Corp", domain: "acme.example" };
+    const fetchMock = stub(() => ({ status: 200, body: { companies: [], discovered: [{ ...pick, source: "wikidata" }] } }));
+    renderExplore();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "acme" } });
+    fireEvent.mouseDown(await screen.findByTestId("company-discovery-option"));
+    const card = await screen.findByTestId("company-discovery-confirm");
+    expect(card.textContent).toContain("Acme Corp · acme.example");
+    expect(card.textContent).not.toMatch(/referral door|open the door/);
+    const action = within(card).getByRole("link", { name: enabled ? "Request a referral" : "Paste a job link on the ask page" });
+    expect(action.getAttribute("href")).toBe("/ask");
+    if (enabled) expect(card.textContent).toContain(askCostLine({ open: false, balance: null }).line);
+    else expect(within(card).queryByRole("link", { name: "Request a referral" })).toBeNull();
+    fireEvent.click(action);
+    expect(JSON.parse(localStorage.getItem("skipwait:discovery-handoff") ?? "null")).toEqual({ ...pick, at: expect.any(Number) });
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method && init.method !== "GET")).toHaveLength(0);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("discovered-companies/jobs"))).toBe(false);
+    expect(go).not.toHaveBeenCalled();
+    localStorage.clear();
+  });
+
+  it("a degraded discovery answer says search is briefly limited and never reads as no-match", async () => {
+    stub(() => ({ status: 200, body: { companies: [], discovered: [], discoveryState: "degraded", discoveryDegradedReason: "busy" } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "zqxunknownco" } });
+    const line = await screen.findByTestId("company-discovery-degraded");
+    expect(line.textContent).toContain("briefly limited");
+    // Honest fallback copy: no absolute promise - only that the ask page accepts a pasted link.
+    expect(line.textContent).toContain("the ask page accepts a pasted job link");
+    expect(line.textContent).not.toContain("always works");
+    expect(screen.queryByTestId("company-search-no-match")).toBeNull();
+  });
+
+  it("a discovered logo shows the initial while loading, swaps on paint, and a blocked or broken logo degrades to the initial, never a blank box or broken image", async () => {
+    const google = { name: "Google", domain: "google.com", logoUrl: "https://commons.wikimedia.org/wiki/Special:FilePath/Google_2015_logo.svg?width=64", source: "wikidata" };
+    stub(() => ({ status: 200, body: { companies: [], discovered: [google] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "google" } });
+    const option = await screen.findByTestId("company-discovery-option");
+    // Loading (or hung): the initial is already there and the img is present but unpainted.
+    expect(screen.getByTestId("company-discovery-initial")).toBeTruthy();
+    const img = option.querySelector("img");
+    expect(img).toBeTruthy();
+    expect(img!.className).toContain("opacity-0");
+    // Painted: the img shows and the placeholder steps back.
+    fireEvent.load(img!);
+    expect(img!.className).not.toContain("opacity-0");
+    expect(screen.queryByTestId("company-discovery-initial")).toBeNull();
+    // Blocked or broken: the initial returns and the broken img is removed.
+    fireEvent.error(img!);
+    expect(await screen.findByTestId("company-discovery-initial")).toBeTruthy();
+    expect(option.querySelector("img")).toBeNull();
+    expect(option.textContent).toContain("Google");
+  });
+
+  it("an alias-resolved server answer renders: typing tata shows TCS (the alias lives server-side)", async () => {
+    const fetchMock = stub(q => ({ status: 200, body: q === "tata" ? { companies: [searchRow("tcs")], discovered: [] } : { companies: [], discovered: [] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tata" } });
+    const option = await screen.findByRole("option", { name: "TCS" });
+    expect(option).toBeTruthy();
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata"]);
+  });
+
+  it("directory suggestions come first, discovered candidates after; arrows cross both kinds", async () => {
+    const zeta = { name: "Wipro Foundation", domain: "wiprofoundation.org", source: "wikidata" };
+    stub(() => ({ status: 200, body: { companies: [searchRow("wipro")], discovered: [zeta] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "wipro" } });
+    const listbox = await screen.findByRole("listbox", { name: "Company suggestions" });
+    const options = within(listbox).getAllByRole("option");
+    // The discovered option leads with the logo-degradation initial (aria-hidden), then name + domain.
+    expect(options.map(option => option.textContent)).toEqual(["Wipro", "WWipro Foundationwiprofoundation.org"]);
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await screen.findByTestId("company-discovery-confirm");
+    expect(go).not.toHaveBeenCalled();
   });
 
   it("no suggestion: the paste-a-link path comes first, Request a company stays the quiet link, and the event has no query text", async () => {
@@ -492,6 +670,8 @@ describe("switch on: directory guards on 'unlisted'", () => {
 describe("invalid input (route 400) is not a connection failure", () => {
   const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client()}>{children}</QueryClientProvider>;
   const LONG = "a".repeat(81);
+  /** D-394: /explore reads the universal route, whose cap is SEARCH_QUERY_MAX (a job link is longer than a company name). */
+  const UNIVERSAL_LONG = "a".repeat(SEARCH_QUERY_MAX + 1);
   const wait = () => act(async () => { await new Promise(resolve => setTimeout(resolve, COMPANY_SEARCH_DEBOUNCE_MS + 150)); });
 
   it("fetchCompanySearch marks the route's 400 as invalid input and a 5xx or a dropped connection as retryable", async () => {
@@ -565,12 +745,12 @@ describe("invalid input (route 400) is not a connection failure", () => {
     expectNoQueryInEvents("tcs");
   });
 
-  it("switch on, /explore: an 81-character query sends nothing, offers no retry or paste-a-link, fires no event, and makes no missing-company claim", async () => {
+  it("switch on, /explore: an over-long query sends nothing, offers no retry or paste-a-link, fires no event, and makes no missing-company claim", async () => {
     flag.on = true;
     const fetchMock = stub(() => ({ status: 200, body: { companies: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: LONG } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: UNIVERSAL_LONG } });
     await wait();
     await wait();
     expect(searchCalls(fetchMock)).toEqual([]);
@@ -580,7 +760,7 @@ describe("invalid input (route 400) is not a connection failure", () => {
     expect(screen.queryByText("No matching companies yet")).toBeNull();
     expect(screen.queryByRole("link", { name: "Request a company" })).toBeNull();
     expect(events).toEqual([]);
-    expectNoQueryInEvents(LONG);
+    expectNoQueryInEvents(UNIVERSAL_LONG);
   });
 
   it("switch off: the same 81-character query keeps today's client filter and never calls the search route", async () => {
@@ -603,7 +783,7 @@ describe("invalid input (route 400) is not a connection failure", () => {
 // the directory makes no missing-company / Request-a-company claim, and there is no
 // retry, no paste-a-link and no no-match event.
 describe("switch on: invalid input says why, and nothing claims the company is missing", () => {
-  const TOO_LONG = "Use 80 characters or fewer to search companies.";
+  const TOO_LONG = "Use 200 characters or fewer to search.";
   const REFUSED = "We couldn’t use that search. Try a different company name.";
   const wait = () => act(async () => { await new Promise(resolve => setTimeout(resolve, COMPANY_SEARCH_DEBOUNCE_MS + 150)); });
   const expectNoMissingClaim = () => {
@@ -633,12 +813,12 @@ describe("switch on: invalid input says why, and nothing claims the company is m
     expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zzqq"]);
   });
 
-  it("over 80 characters: the length line shows, the query is not sent or truncated, and the directory makes no missing-company claim", async () => {
+  it("over the length cap: the length line shows, the query is not sent or truncated, and the directory makes no missing-company claim", async () => {
     flag.on = true;
     const fetchMock = stub(() => ({ status: 200, body: { companies: [] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
-    const LONG = "b".repeat(81);
+    const LONG = "b".repeat(SEARCH_QUERY_MAX + 1);
     const box = screen.getByRole("combobox", { name: "Search companies" }) as HTMLInputElement;
     fireEvent.change(box, { target: { value: LONG } });
     await wait();

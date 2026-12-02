@@ -5,19 +5,13 @@ import type { LucideIcon } from "lucide-react";
 import { applySeo } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import { breadcrumbsFor, publicRoute } from "@shared/publicRoutes";
-import { GOAL_SURFACES, goalSurfaceOn } from "@/lib/goalSurfaces";
-import { GoalPolicyPage } from "@/pages/goal/policy/GoalPolicyPage";
+import { GoalPolicyPage, goalPolicyLine } from "@/pages/goal/policy/GoalPolicyPage";
 
 /**
- * Kit v4 legal/reading layout (app/src/components/legal-page.tsx) shared by
- * /terms, /privacy, /guidelines, /refunds, /cancellations, /shipping, /about,
- * /contact, /pricing and /support.
- *
- * Wordmark header with the legal nav, eyebrow + title, "Last updated", an
- * optional "The short version" card, then numbered sections with an
- * "On this page" rail on desktop. Reading pages scroll normally. The kit's
- * design-only draft banner is never rendered; a page that is genuinely
- * awaiting review passes `status="draft"` and shows an inline status instead.
+ * Shared reading-page props and SEO. Declared policy routes always use the
+ * released goal frame. The existing fallback remains for non-policy callers,
+ * including /support; they are owned by separate surfaces.
+ * A page awaiting review passes status="draft" and shows its inline status.
  */
 /** Founder approved publishing Terms and Refunds on Sep 23, 2026 (removes the Draft badge). */
 export const POLICIES_PUBLISHED = true;
@@ -100,7 +94,7 @@ export function PolicySection({ number, title, children }: { number: string; tit
   </section>;
 }
 
-export function PolicyPageShell({ screen, eyebrow, title, intro, description, updated, status = POLICIES_PUBLISHED ? "published" : "draft", summary, sections, children, footnote }: {
+export function PolicyPageShell({ screen, eyebrow, title, intro, description, updated, status = POLICIES_PUBLISHED ? "published" : "draft", summary, sections, children, footnote, embedded = false }: {
   screen: string;
   /** Accepted for existing callers; the kit legal layout has no icon tile. */
   icon?: LucideIcon;
@@ -118,6 +112,8 @@ export function PolicyPageShell({ screen, eyebrow, title, intro, description, up
   sections?: ReadonlyArray<{ id: string; label: string }>;
   children: ReactNode;
   footnote?: string;
+  /** Support inside the authenticated app frame; public and policy callers keep their own chrome. */
+  embedded?: boolean;
 }) {
   const canonicalPath = POLICY_SCREEN_PATHS[screen];
   const route = canonicalPath ? publicRoute(canonicalPath) : undefined;
@@ -130,9 +126,9 @@ export function PolicyPageShell({ screen, eyebrow, title, intro, description, up
     // between policy screens inside the single-page app.
     if (canonicalPath) applySeo({ title: seoTitle, description: seoDescription, path: canonicalPath });
   }, [canonicalPath, seoDescription, seoTitle]);
-  // D-048-p3-policy: the goal frame, keyed by route - only the routes the
-  // `policy` surface owns (never /pricing or /support, which have their own rows).
-  if (canonicalPath && (GOAL_SURFACES.policy as readonly string[]).includes(canonicalPath) && goalSurfaceOn("policy")) {
+  // D-332: policy routes always use their published frame. The goal-line map
+  // owns these reading routes; non-policy callers keep their existing frame.
+  if (canonicalPath && goalPolicyLine(canonicalPath) !== undefined) {
     return <GoalPolicyPage path={canonicalPath} screen={screen} title={title} updated={updated} draft={status === "draft"} intro={intro} summary={summary} sections={sections} footnote={footnote} supportEmail={SUPPORT_EMAIL}>{children}</GoalPolicyPage>;
   }
   // The kit sets the closing full stop as the blue brand dot.
@@ -145,8 +141,9 @@ export function PolicyPageShell({ screen, eyebrow, title, intro, description, up
     {footnote ? <p className="text-sm text-muted-foreground">{footnote}</p> : null}
     {sections ? <p className="text-sm text-muted-foreground">Questions? Write to <a href={`mailto:${SUPPORT_EMAIL}`} className="font-bold text-foreground">{SUPPORT_EMAIL}</a>.</p> : null}
   </>;
-  return <div data-skipwait-screen={screen} className="min-h-screen bg-background">
-    <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-4">
+  const Content = embedded ? "div" : "main";
+  return <div data-skipwait-screen={screen} className={embedded ? "bg-background" : "min-h-screen bg-background"}>
+    {!embedded ? <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-4">
       <Link href="/" className="wordmark" aria-label="skipwait.me home"><img src="/brand/lockup-horizontal-v2.svg" alt="skipwait.me" className="wordmark-logo" /></Link>
       <nav aria-label="Legal" className="flex gap-4 text-sm">
         {LEGAL_NAV.map(item => {
@@ -154,8 +151,8 @@ export function PolicyPageShell({ screen, eyebrow, title, intro, description, up
           return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={cn(active && "font-semibold", !item.phone && "hidden sm:inline")}>{item.label}</Link>;
         })}
       </nav>
-    </header>
-    <main className="mx-auto max-w-5xl px-5 pb-20">
+    </header> : null}
+    <Content className={cn("mx-auto max-w-5xl px-5 pb-20", embedded && "pt-6")}>
       {/* The breadcrumb trail sits where the kit's design-only draft banner sat. */}
       <div className="mb-6 flex min-h-7 items-center">{canonicalPath ? <Breadcrumbs path={canonicalPath} className="" /> : null}</div>
       <span className="eyebrow">{eyebrow}</span>
@@ -179,6 +176,6 @@ export function PolicyPageShell({ screen, eyebrow, title, intro, description, up
       <nav aria-label="Policies" className="mt-16 flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-6 text-xs text-muted-foreground">
         {policyLinks.map(link => <Link key={link.href} href={link.href} className="hover:text-foreground">{link.label}</Link>)}
       </nav>
-    </main>
+    </Content>
   </div>;
 }
