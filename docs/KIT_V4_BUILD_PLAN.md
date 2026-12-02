@@ -280,6 +280,14 @@ Live: 0075 (user blocks, other session), 0076 company directory, 0077 job functi
 
 **0132 `reach_telemetry`** was applied and verified in production by `REACH-migration` through protected [PR #1882](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1882), merged as `e3818548e61c99c898bf8dce2d5c90fb3caf8434`. It is additive four-table storage per the [REACH packet](plans/REACH-dashboard.md), with no backfill. Source, PR-head and main SQL SHA-256 match `d573048f9cd9f663ceecba910861f96c774dc39bb325073a5172815e7421accc`. Exact-head [CI run 46680529517](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46680529517) passed, including three real-MySQL migration journeys; production [Deploy API run 46681873995](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46681873995) applied 0132 and passed the guarded migration gate (`1 applied`), with canonical API readiness on the merged SHA. A separate privileged production checksum-ledger readback is not claimed. No runtime or collection feature was activated.
 
+**Reserved December 2, 2026:** `0134_request_sharing.sql` for `SHARE-migration`
+on `agent/queue/share-migration`, after main `b8db2ac20`, all 101 open PRs and
+recorded reservations were checked (0133 belongs to SEO PR #1909). SHA-256
+`76cfc691f88d97a46d6bee461b74219fd83d8edb438b8ff522d1c3bd868c2dab`.
+Two empty additive tables, no backfill or runtime switch; complete-definition
+preflight refuses drift before either CREATE. Rollback retains tables/receipts.
+Production apply/checksum proof remains unverified and precedes runtime landing.
+
 ## 6. Owner actions outstanding
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
 - **Paid-product state:** banded seeker sales are enabled by #1664 under D-370; no further activation word is requested for that existing release. Legacy packs remain paused and archived (`CREDIT_PACKS_ON_SALE=false`), and passes stay unsold (`PASS_SALES_ENABLED=false`). `docs/PRICING.md` distinguishes the current `onSale:true` readback from remaining checkout/payment acceptance. Recovery, crediting and refunds of payments already started stay available (D-042). Real payment/refund QA remains owner-only (D-065); agents never pay, change provider settings or enable another product. Legal wording remains owner-controlled.
