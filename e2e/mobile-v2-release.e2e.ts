@@ -43,13 +43,15 @@ test.beforeAll(async ({ request }) => {
   preview = await createServer({
     configFile: join(root, "vite.config.ts"), mode: "production", envDir,
     define: { "import.meta.env.VITE_WORKOS_CLIENT_ID": JSON.stringify("") },
-    plugins: [{ name: "mobile-v2-real-api-candidate", enforce: "pre", transform(code, id) {
+    plugins: [{ name: "mobile-v2-real-api-candidate", enforce: "pre", load(id) {
       const target = transforms.find(item => join(root, item.file) === id.split("?")[0]);
       if (!target) return;
-      expect(hash(code), `Unchanged transform source: ${target.file}`).toBe(target.sourceSHA256);
-      target.matches = code.split(target.from).length - 1;
+      // Playwright can transform Vite's loaded TSX before transform hooks. Verify raw disk bytes here instead.
+      const source = readFileSync(join(root, target.file), "utf8");
+      expect(hash(source), `Unchanged disk source: ${target.file}`).toBe(target.sourceSHA256);
+      target.matches = source.split(target.from).length - 1;
       expect(target.matches).toBe(1);
-      return { code: code.replace(target.from, target.to), map: null };
+      return { code: source.replace(target.from, target.to), map: null };
     } }],
     server: { host: "127.0.0.1", port: 4312, strictPort: true, open: false,
       proxy: { "/api": { target: `http://127.0.0.1:${process.env.E2E_PORT || 3100}`, changeOrigin: false } } },

@@ -100,6 +100,16 @@ unique source targets and SHA-256 drift checks as `serve.mjs`. Unlike that
 signed-out script, this spec accepts either original mobile flag value and
 checks the original declarations and source hashes remain unchanged afterward.
 
+The E2E candidate uses an `enforce: pre` **load** hook for those exact two module
+IDs, not a hash comparison against a transform hook's input. In-process
+Playwright can transform Vite-loaded TSX before that transform hook, so its
+bytes need not equal the raw source. The load hook re-reads the disk source,
+requires its SHA-256 to match the original snapshot, requires exactly one
+replacement target, and returns only the intended in-memory substitution to
+Vite's normal downstream transforms. The per-target match assertions and final
+unchanged-disk checks remain mandatory; no source guarantee or journey assertion
+is relaxed. This changes only the E2E generator, not `serve.mjs` or app source.
+
 ```sh
 # Discovery only: does not start Vite, the API, or MySQL.
 pnpm exec playwright test -c e2e/playwright.config.ts --list
@@ -149,3 +159,36 @@ against that temporary config. Keep the temporary file out of the worktree.
 Even a green run is not desktop comparison, real provider/email, physical-phone,
 keyboard/screen-reader, every-language, offline/slow-network or canonical-live
 release proof, and grants no activation permission.
+
+## Completed switch-off desktop comparison — signed-out simulation only
+
+The existing candidate capture at
+`52d4e66daae3dccb7acc341d309051f3911c65c1` and the actual switch-off run at
+`7e90e0cb277f28b81dd55e7227ff745e628bd7f5` each passed **39 states**: 13 at
+390×664, 13 at 320×568 and 13 at 1280×800. The incumbent preview used the
+existing `serve.mjs` with a minimal environment and `MOBILE_V2_CANDIDATE=0`;
+neither in-memory replacement was applied. `fullPage: false`, exact PNG/window
+dimensions, input-node continuity, input-state, functional retry and overflow
+assertions stayed enabled. Both runs recorded zero failures, horizontal
+overflow, page errors and unexpected API calls.
+
+`desktop-comparison.json` records all 13 desktop state pairs, each file's actual
+SHA-256 and exact `Buffer.equals` result: **13/13 PNGs are byte-for-byte
+identical**, with no tolerance, normalization or unexplained mismatch. Candidate,
+incumbent and current transform-target source hashes agree. Git comparison also
+found no changes in `client/`, the shared landing/email-link files, Vite config,
+package manifest or lockfile between the recorded commits. Both exported mobile
+constants remain false. The older candidate metadata is retained, not relabeled
+as a fresh capture of the newer commit.
+
+The actual incumbent receipt and 39 viewport images are in `switch-off/`.
+Desktop home and referrer-code images and the 320×568 incumbent home were
+visually inspected. Original failing receipts and diagnostic directories remain
+unchanged. `preview-lifecycle.json` records the verified task-preview PIDs and
+shutdown; no generic server was stopped. No additional test suite, build, E2E,
+CI, UI, authentication method or production setting was changed for this run.
+
+This proves only signed-out/transport-simulated desktop visual parity for these
+13 states. It is not genuine authentication, physical-phone, real provider or
+canonical-live proof, and it does not resolve the separately documented real
+browser resize-recovery gap or authorize activation.
