@@ -175,8 +175,8 @@ export const discoveredCompanySchema = z.strictObject({
 });
 export type DiscoveredCompany = z.infer<typeof discoveredCompanySchema>;
 
-/** SEARCH-worldwide-open-request (D-423): shipped dark; activation needs the owner's separate release word. */
-export const DISCOVERED_REQUEST_ENABLED = false;
+/** SEARCH-worldwide-request-release: owner release word D-431; verified-domain admission and free waiting stay enforced. */
+export const DISCOVERED_REQUEST_ENABLED = true;
 /** A pick is a lookup request, never proof that the client owns or identified the domain. */
 export const discoveredCompanyRequestSchema = discoveredCompanySchema.pick({ name: true, domain: true }).strict();
 export type DiscoveredCompanyRequest = z.infer<typeof discoveredCompanyRequestSchema>;

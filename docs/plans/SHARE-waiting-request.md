@@ -159,6 +159,26 @@ Activity DTOs carry only `action`, numeric share-row `resourceId` and `outcome`:
 prepared/created, opened/opened, verified/verified, or continued with one of the
 five resolve states. These are repeatable occurrences, never unique conversions.
 
+#### SHARE-migration receipt (December 2, 2026)
+
+`drizzle/deploy/0134_request_sharing.sql` is reserved for this child after checking
+main `b8db2ac20`, all 101 open PRs and plan reservations. PR #1909 owns 0133 for
+SEO; the prior unpublished 0133 sharing draft and dirty worktree are untouched.
+SQL SHA-256: `76cfc691f88d97a46d6bee461b74219fd83d8edb438b8ff522d1c3bd868c2dab`.
+Both complete target definitions are preflighted before either CREATE; drift
+fails read-only with MySQL 3141 rather than altering existing definitions.
+Rollback retains both tables/receipts and leaves sharing off. Production
+application and guarded checksum receipt remain unverified; runtime children
+must not land schema-dependent changes before that proof.
+
+Precheck (D-437): all audiences/devices/languages and slow/offline paths keep
+their existing behavior because this child adds storage only. Trust requires
+hash-only receipts, restrictive parent FKs, independent active/hash/operation
+uniqueness, exact seven-day/millisecond lifecycle checks, populated replay
+preservation and refusal of partial/changed definitions without target writes.
+Real MySQL tests provide this child's proof, not a signed-in feature journey,
+canonical UI acceptance or a measured L2 gain.
+
 Loop L2 events: `request_share.prepared`, `request_share.opened`, `request_share.verified`, `request_share.continued`; fixed-name client copy/native-share events require existing analytics consent. `prepared` means link preparation, never publication. Count opens/verified/continued as best-effort event occurrences, explicitly including retries and bots; never call them unique people, once-only conversions or a complete census. Existing operational activity rows carry only a closed action, numeric share-row resource ID and outcome, no actor ID or arbitrary metadata. Share-row ownership stays private in its dedicated store. No fingerprint, raw token/URL, text or identity enters analytics. Associate request outcomes through the share row and existing referral events only in count-only sandbox/admin analysis; this is association, never causality or public per-person metrics. No extra receipt table or dashboard/export build. Telemetry failure does not fail a referral action and produces only sanitized closed-code diagnostics; QA verifies both consent and this loss/repeat limitation.
 
 ## 4. Existing-flow UI contract
@@ -216,5 +236,6 @@ Recommendation **9/10** for L2 reach under D-427, not a measured gain. Strongest
 ## Status
 
 SHARE-waiting-request: packet/queue verified — Cline GPT-6 · 1d9a — 2026-12-01 — claim `1ddba9368`, prior re-sync #1870 preserved; 239 picker/brief tests pass, 547-row validator/order/540-unrelated-row preservation and isolated normal contracts BUILD pass; protected PR pending; runtime, migration, activation and live acceptance unimplemented/unverified.
+SHARE-migration: in progress — GPT-6.1 Sol · 13ce — 2026-12-02 — draft PR #1928, head `b9b48ac96`; migration 0134 SHA `76cfc691`; MySQL 8.0.46 E2E 13/13, `pnpm check`, design-token, migration-lint, deploy-trigger and scope checks pass. Full local Vitest timed out at 1,800s with failures in unmodified suites; build/CI and production application/checksum remain pending/unverified.
 
 SHARE-contracts: implemented — GPT-6.1 Sol · e707 — 2026-12-01 — `agent/queue/share-contracts`; strict public/owner/persistence schemas and locked DDL, 103 contract tests plus typecheck/build/guards pass; migration, runtime integration and feature release remain unverified/off.

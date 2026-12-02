@@ -18,7 +18,7 @@
 | Rippling | **none: read as a job title** | none (own ATS) |
 | Zalando, Postman, Razorpay, Swiggy | discovered | **none** (boards the reader does not support) |
 
-On every discovered company the request button is built but off (`DISCOVERED_REQUEST_ENABLED = false`, merged in #1823 with 68 MySQL journeys).
+At the opening live check, the request button was built but off (`DISCOVERED_REQUEST_ENABLED = false`, merged in #1823 with 68 MySQL journeys). D-431 supplies its release word; the release branch enables it only through sandbox CI and the protected release path below.
 
 ## Rows
 
@@ -31,8 +31,14 @@ The owner's release word is D-431. Do the D-393 sandbox acceptance named in `SEA
 
 Add or extend the e2e journey and take captures at 1280 and 390. Then flip the switch in `shared/companies.ts`, change nothing else, and run the live check plus a 24 h Sentry watch. Rollback: false. Copy stays honest: no referrer yet, the request waits free, and no promise of a referral (D-153, D-323).
 
+Release candidate verification (December 1, `GPT-6.1 Sol · 4a88`): the preserved sandbox regression and released-route MySQL journey cover verified-domain admission, zero waiting debits, administrator-only additions and no demo-to-real delivery. Five focused local suites pass 91 tests; typecheck, production build, design-token audit, migration lint, deploy-trigger coverage and scope check pass. No local MySQL/Docker executable is available, so the real-MySQL journey must pass required CI before landing. Canonical 1280/390 captures and the post-release 24-hour Sentry watch remain unverified; a pre-release route query is not that watch.
+
+Make-green evidence (December 2, `Cline GPT-6 · 5111`): [prior CI 46699866239](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46699866239) passed 98 real-MySQL/browser journeys, including both discovered-request scenarios, but five assertions in four unit-test files still assumed the request switch was off. The integrated tree reproduced those five failures, then passed 96 tests in seven focused files after preserving explicit rollback coverage, checking the released exact-company handoff and administrator-only default route, and adding the newly active admin read to its fixture. Typecheck, token audit, migration lint and deploy-trigger checks pass. Full integrated gate, new-head required CI and canonical acceptance remain separate; no release completion is inferred from the earlier run.
+
 ### SEARCH-find-every-company (Tier 2)
 A company name that is also a word or product (Notion, Rippling, Square, Box) still returns the company. When company discovery finds an exact-name match, show the company alongside any job-title results instead of hiding it behind the job-title reading. Add red-first fixtures for Notion and Rippling, keep the existing classification tests, and run a live check after release. No new source or key (D-031).
+
+Implementation scope: `server/companyDiscovery.ts`, `server/companyDiscoverySources.ts`, their focused tests, `server/search.test.ts`, this packet and this row's `assignments.json` scope. Keep the existing exported discovery/search contracts. After the normal Wikidata pass, one bounded company-class search may recover an exact name; only a typed, exact-name company's own English Wikipedia article may supply a missing website, and only one unambiguous matching registrable domain is accepted. Provider schemas, four-second request deadlines, existing budget/concurrency/breaker/cache limits, partial-result degradation and product/place rejection remain. No migration, dependency, config, activation or charging change. Verify the preserved red fixtures, discovery/search/route consumers, typecheck and build before the protected PR; canonical release acceptance stays separate.
 
 ### SEARCH-jobs-more-sources (Tier 2)
 Read more permitted, keyless careers sources with the D-424 (3) ownership proof (the board must prove it is the company's), the same caps, filters and level/function classifiers, and honest states. Robots and terms were checked Dec 1 2026; re-check each at build time and record it here:
@@ -68,10 +74,92 @@ Pushed feeds and paid partnerships are not available to SkipWait (D-031). The fr
 1. **Find the careers page** from the company's official domain: the homepage's Careers or Jobs link, the common paths (`/careers`, `/jobs`, `careers.` and `jobs.` subdomains), and the site's own sitemap.
 2. **Detect the ATS** from that page's job links, embeds and scripts: Greenhouse, Lever, Ashby, Workable, Recruitee, Personio, BambooHR, Teamtailor, Rippling, Workday, iCIMS, JazzHR, Breezy and SmartRecruiters. Return the provider and board slug, and read the board through its existing or new reader. A board found this way is proven the company's because the link comes from the company's own official domain (D-424 (3)). SmartRecruiters is detected but still not read (D-424 (4)).
 3. **Read structured job data, as Google for Jobs does:** where no readable ATS is found, take the job pages linked from the careers page or listed in the site's sitemap, and read each page's `JobPosting` JSON-LD. Only on the company's own domain, only where robots.txt allows, within the same caps.
-4. **Cache what was found** per company (provider, slug or careers page, and when it was checked), so a page view never crawls. Refresh with the existing scheduled-job pattern.
+4. **Always show the careers link (D-432 (1)):** once the official careers page is found, the company page shows "Open <company>'s careers page", with or without readable jobs (`client/src/pages/explore/CareersPageLink.tsx`).
+5. **Cache what was found** per company (provider, slug or careers page, and when it was checked), so a page view never crawls. Refresh with the existing scheduled-job pattern.
+
+### SEARCH-jobs-index (Tier 2, D-432 (3), switch `JOBS_INDEX_ENABLED`, off)
+Title search today reads only `catalogJobs` for the listed companies ("software engineer" returned 20 jobs from 2 companies on Nov 30). Grow that catalog worldwide:
+1. A company whose Greenhouse, Ashby or Lever board passes the D-424 (3) proof (`server/discoveredJobBoards.ts`), or whose board `SEARCH-careers-site-detect` finds from its own official careers page, joins the directory from that verified official domain (the D-423 admission transaction) and gets a `companyJobSources` row with `status: verified`, the proof URL as `evidenceUrl` and a machine marker in the evidence. Never a namesake board, never SmartRecruiters.
+2. The existing sync (`server/jobSources/sync.ts`) fills `catalogJobs` with the same level/function classifiers, so `/api/search` title results and `/jobs` reach those jobs with no new read path.
+3. A scheduled sweep (`server/scheduledJobRegistry.ts`, existing lease pattern) adds at most 200 companies a day: first companies seekers searched for (worldwide discovery picks), then company discovery results. Robots and crawl delays honoured, named user agent, cached; a page view never crawls.
+4. If the machine marker needs a column, that is a separate Tier 1 migration row registered first (next free SQL number at build time); prefer the existing columns.
+
+Tests red first: proof pass adds company + source once (replay adds nothing); proof fail adds nothing; daily cap; switch off adds nothing. Acceptance: required CI; then with the switch on in a sandbox, "software engineer" returns jobs from more than 2 companies.
+
+### SEARCH-jobs-results-page (Tier 2, D-432 (4), switch `JOBS_RESULTS_V2`, off)
+`/jobs` (`client/src/pages/JobExplorer.tsx`) becomes a LinkedIn-style results page for a title search: the result list on the left (company, title, location, posted date, "Referrers here" or "No referrers yet"), the picked job's detail panel on the right (a full-screen sheet on phones), filters for date posted, location, on-site/hybrid/remote, level and job function with counts (the D-424 (2) set, from the server), and per job "Apply on the careers site", "Ask for a referral" and Save (signed-in; existing saved-jobs path if one exists, otherwise Save is left out, never faked). Goal design (`DESIGN.md`), loading, empty, error and offline states, one black commit per screen. Captures at 1280 and 390; keyboard and screen-reader checks. No pressure copy (D-104).
+
+#### User-back 10/10 precheck (D-434/D-437)
+A seeker arriving from any title-search or direct `/jobs` entry wants relevant real
+jobs and a clear next step, fears misleading counts or bought outcomes, and expects
+filters and Back to preserve context. Referrers browsing get the same honest public
+facts, never private employee data. First time and every time: every supported
+language, country, keyboard and screen-reader user can browse, filter, select, Apply
+or enter the existing referral flow on desktop and phone without a dead end. Long
+and non-Latin text, null dates/locations, zero matches, loading, slow/error/offline
+and retry states must stay understandable, preserve intent and never invent jobs,
+counts, availability or a full description. Trust worth sharing means accurate
+full-catalog counts, safe careers links and a request cost shown by the existing
+flow, not a promised referral. Prove the composed signed-in seeker/referrer journeys,
+keyboard/screen-reader behavior and 1280/390 captures before release; this contract
+step does not claim those journeys or live proof. Growth loops L1/L2; measure search
+to job selection and referral-flow entry without storing query text.
+
+#### Reference lock and decision ledger
+| Reference / inspected source | Adopted boundary |
+|---|---|
+| `DESIGN.md`, `client/src/components/goal/GoalListRow.tsx`, `GoalDetailPane.tsx` | Own-product list/detail foundation, Goal tokens and one black commit; no new external brand colors or reskin. |
+| Owner D-432 (4), LinkedIn comparison | Filter/count and list-detail interaction semantics only, not LinkedIn identity, colors or a new component dependency. |
+| `shared/search.ts`, `server/search.ts` | Existing `q` name and 200-character trimmed-query cap; browse permits empty `q`. Universal search's 20 hits / 200 candidates must never determine results totals or facets. |
+| `shared/jobCatalog.ts`, `shared/jobLevel.ts`, `shared/jobFunctions.ts`, `shared/discoveredJobs.ts` | Catalog fields, numeric levels 1–10, existing function/work-mode taxonomy, 50-row pages and day/week/month choices; disjunctive counts below are explicit. |
+| `drizzle/schema.ts` `catalogJobs.snippet` | Only the persisted 400-character snippet exists; label it as a summary and link to the careers site for the full description. No invented full text. |
+| `drizzle/schema.ts` `savedRoles.jobId` | FK points to `jobs.id`, not `catalogJobs.id`; omit Save, never pass catalog IDs to this path or fake persistence. |
+| D-433–D-437 | Checked through D-437: no catalog-behavior change. D-435 delegates `/jobs` mobile chrome/navigation to `MOBILE-app-shell`; this row owns job content and its phone detail sheet, not a competing shell. |
+
+#### Exact scoped implementation plan and contract
+Current contract-only step edits `@shared/jobsResults.ts`,
+`@shared/jobsResults.test.ts`, `@docs/plans/SEARCH-every-company.md` and only this
+row in `@docs/plans/assignments.json`. Add red-first strict schemas/inferred types,
+then the off source constant `JOBS_RESULTS_V2 = false`; do not change an existing
+contract, runtime, UI, dependency, environment key or schema. No migration is needed:
+all projected fields already exist. Run the focused contract suite and `pnpm check`.
+
+The future read-only `GET /api/jobs/results` consumes `jobsResultsQuerySchema`:
+`q` trimmed to at most 200 characters (absent/empty means browse), optional
+`location`, `workMode`, numeric catalog `level`, taxonomy `function` and
+`posted=day|week|month`; `offset` defaults to 0, accepts decimal HTTP strings or
+numbers and normalizes to a safe nonnegative integer capped at 1,000,000. Never
+coerce arrays, booleans, nulls or exponent notation. Pages contain at most 50 jobs.
+Rows derive from the catalog, with company slug/name, positive safe-integer ID,
+deduplicated locations, nullable date/department/function, persisted snippet and
+HTTP(S)-only credential-free Apply link. Presence is only `present|none`, never
+availability, names or a referrer count. The strict response is
+`{ jobs, total, facets, nextOffset }`; all five facet dimensions are required:
+`locations`, `workModes`, `levels`, `functions`, `posted` (sparse option counts).
+
+Each disjunctive facet counts jobs matching `q` plus every active filter **except
+its own**, over the **full eligible open catalog before pagination**. Deduplicate
+each job's locations before counting. Date windows are rolling 1/7/30-day UTC
+windows, overlapping; null dates match none of them. Facet counts may exceed the
+fully filtered total. Sort `publishedAt DESC NULL LAST, id DESC`; compute total
+and facets from the same catalog snapshot, never the universal-search shortlist.
+`nextOffset` is offset plus page length while more matches and an allowed offset
+remain, otherwise null; an exhausted requested offset may return an empty page.
+
+Next implementation stays in the task's owned `@server/jobExplorerStore.ts` and
+test (full-catalog SQL/facets/order), `@server/jobExplorerRoutes.ts` and test
+(strict query/response and switch-off 404), and `@server/_core/index.ts` **import
+and route registration only**. Existing owned job UI paths consume the contract
+after backend proof. `@AGENTS.md`, `@docs/PRD.md`, `@docs/BRIEF.md` are reserved
+only for the corresponding system-map/product updates when runtime is added;
+none is edited by this contract step. Keep the flag off until composed acceptance.
 
 ## Unchanged
 No price, money rule, login rule or legal text changes. Nothing is charged before a referrer can see a request (D-034). Free and keyless sources only (D-031, D-204).
 
 ## Status
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
+- SEARCH-worldwide-request-release: make green — Cline GPT-6 · 5111 — December 2, 2026 — takeover `6e6737b3a` on [#1895](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1895); prior CI passed MySQL journeys/build/typecheck but five switch-off assumptions failed; integrated validation, canonical captures and 24 h watch remain unverified.
+- SEARCH-find-every-company: in progress — GPT-6 · e0a4 — 2026-12-01 — takeover `d751d8a0f`, preserved red fixtures `b8fab3cab`; 113 focused tests/typecheck/build/static audits pass, real-source HTTP 200 returns Notion/Rippling/Box; full-suite and canonical release remain unverified.
+- Dec 1 2026: D-432 adds SEARCH-jobs-index and SEARCH-jobs-results-page and the always-there careers link to SEARCH-careers-site-detect (Claude Code · cb1d).
+- SEARCH-jobs-results-page: in progress — GPT-6.1 Sol · a8de — 2026-12-02 — branch `agent/queue/search-jobs-results-page`; backend red → green (128 focused: 73 contract, 23 store, 32 route including 5 preserved legacy); UI red-first missing modules and 6/7 layout regressions → green (46 UI/client + 24 legacy discovery + 128 backend = 198 focused); pnpm check/build and git diff --check exit 0. Phone filter disclosure, separate phone request dock, sticky desktop decision and SEO metadata without catalog JobPosting JSON-LD implemented; source switch `JOBS_RESULTS_V2=false` unchanged. Before captures recorded five P1 layout failures; after-fix pixel recapture is unverified (harness hardcodes before/, evidence preserved). Real MySQL/snapshot races, signed-in journeys, real-device safe areas and canonical acceptance remain unverified. Takeover — Claude Code · e451 — 2026-12-02: merged main (the page now sits in the phone app shell via `DiscoveryFrame` when `MOBILE_APP_SHELL` is on), aligned the detail facts with the 44 px company link, added the AGENTS.md map row, and took the after-fix [captures](../../design/goal-ui/captures/jobs-results/) with the switch on locally against synthetic data: list and detail at 1280; list, detail sheet and filters at 390/320; empty and error states at all three; no page errors. Still unverified: real catalog data, signed-in journeys and canonical acceptance.
