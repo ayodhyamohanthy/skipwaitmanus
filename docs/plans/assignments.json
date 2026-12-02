@@ -940,6 +940,8 @@
         "client/src/pages/conversation/SeekerConversation.goal.test.tsx",
         "client/src/pages/referralConversation.test.tsx",
         "design/goal-ui/captures/xp-referral-words/",
+        "e2e/report-from-conversation.e2e.ts",
+        "e2e/withdraw.e2e.ts",
         "docs/plans/XP-first-experience.md",
         "docs/plans/assignments.json"
       ],
