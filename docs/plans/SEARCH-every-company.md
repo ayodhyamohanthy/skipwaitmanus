@@ -41,14 +41,14 @@ A company name that is also a word or product (Notion, Rippling, Square, Box) st
 Implementation scope: `server/companyDiscovery.ts`, `server/companyDiscoverySources.ts`, their focused tests, `server/search.test.ts`, this packet and this row's `assignments.json` scope. Keep the existing exported discovery/search contracts. After the normal Wikidata pass, one bounded company-class search may recover an exact name; only a typed, exact-name company's own English Wikipedia article may supply a missing website, and only one unambiguous matching registrable domain is accepted. Provider schemas, four-second request deadlines, existing budget/concurrency/breaker/cache limits, partial-result degradation and product/place rejection remain. No migration, dependency, config, activation or charging change. Verify the preserved red fixtures, discovery/search/route consumers, typecheck and build before the protected PR; canonical release acceptance stays separate.
 
 ### SEARCH-jobs-more-sources (Tier 2)
-Read more permitted, keyless careers sources with the D-424 (3) ownership proof (the board must prove it is the company's), the same caps, filters and level/function classifiers, and honest states. Robots and terms were checked Dec 1 2026; re-check each at build time and record it here:
+Read more permitted, keyless careers sources with the D-424 (3) ownership proof (the board must prove it is the company's), the same caps, filters and level/function classifiers, and honest states. Robots and terms were checked Dec 2, 2026; re-check each at build time and record it here:
 
 | Source | Status |
 |---|---|
 | Workable (`apply.workable.com`) | robots allows all |
 | Personio tenant feed (`<slug>.jobs.personio.de`) | `Allow: /` |
 | BambooHR (`<slug>.bamboohr.com`) | Adapter disabled; Terms §4.2 restricts robots/spiders from monitoring or copying Service content except customer-data export under the docs. [Official terms](https://www.bamboohr.com/legal/terms-of-service) were checked Dec 2, 2026; last updated Sep 18, 2026. |
-| Rippling ATS (`ats.rippling.com`) | disallows only `/internal/` |
+| Rippling ATS (`ats.rippling.com`) | robots allows the public path, but the provider's [Customer Terms §2.6](https://static-assets.ripplingcdn.com/legal/en-US/customer_terms_of_service.html) (last updated Nov 4, 2026) restrict automated systems and scraping; adapter policy review pending |
 | Teamtailor career sites | disallows only app paths |
 | Recruitee tenant (`<slug>.recruitee.com`) | no robots; `api.recruitee.com` disallows all and is not used |
 | schema.org `JobPosting` on the company's own official careers page | only where that site's robots allow, e.g. `jobs.zalando.com` allows |
@@ -94,7 +94,7 @@ No price, money rule, login rule or legal text changes. Nothing is charged befor
 
 ## Status
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
-- SEARCH-jobs-more-sources: takeover — GPT-6.1 Sol · 71b2 — 2026-12-02 — preserved `8b8781a53`/`da37f157c`/`ad875d98a`, claim `d2dc080a1`, current-main integration `fdc91a0d8`; crawler-selection regression reproduced (1 red, 8 passed), focused/typecheck/build/policy verification running; canonical release and 24-hour watch unverified.
+- SEARCH-jobs-more-sources: in progress — GPT-6.1 Sol · 71b2 — 2026-12-02 — `f381c3fcb`; 42 focused tests, typecheck, build, token audit, migration lint and deploy-trigger checks pass; Rippling terms review, canonical release and 24-hour watch unverified.
 
 ### December 2 takeover verification
 
