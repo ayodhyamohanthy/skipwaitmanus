@@ -7,7 +7,7 @@
 | Task / tier | `D-057-referrer-continuity.storage` / 1 |
 | Lane / branch | `d057-continuity-storage` / `agent/queue/d057-continuity-storage` |
 | Depends on | `D-057-referrer-continuity.migration` |
-| Checked | main `0eebd9776944dcfe239ef5d37a8994576dc661da`, D-430 |
+| Checked | main `b8db2ac20`, D-437 |
 
 ## Goal and constraints
 
@@ -17,14 +17,28 @@ Model exactly the verified migration and expose one ownership/proof storage boun
 
 - `drizzle/schema.ts`, limited to the contract's new models/additive metadata.
 - `server/schemaReconcile.ts`, matching declarations only; no unrelated schema repair.
+- New `server/referrerContinuitySchema.test.ts`: actual Drizzle metadata and SQL serialization parity with immutable migration 0129.
+- `server/schemaDeployGuard.test.ts`: narrow guard repair for actual named/composite Drizzle FKs and ordered SQL FK tuples; preserve every protection/baseline rather than duplicate migrated constraints or alter DDL.
 - New `server/identityEmailOwnership.ts`, `server/identityEmailOwnership.test.ts`, `server/referrerContinuityStore.ts`, `server/referrerContinuityRows.ts`, `server/referrerContinuityStore.test.ts`. Keep strict SQL row reconstruction separate from transaction operations so both modules remain reviewable and below the repository's 300-line limit.
 - This packet and the living-map update in `AGENTS.md` for these new modules.
 
 No edits to existing login completion, business transitions, routes, wallet/ledger, profile, provider or UI. The integration row owns `server/db.ts` call sites. Do not add a second pool, identity resolver, in-memory proof store or generic caching layer.
 
+## Schema-step precheck and boundary
+
+Referrer moment (D-434/D-437): changing jobs or entering a gap must not lose a private record, transfer it to a recycled mailbox, or leave old-company access active. For any audience, language, desktop/phone entry path and location/network state, 10/10 requires exact ownership, lossless IDs/times, retry-safe receipts and explicit failure rather than invented empty history. This schema-only step proves none of the UI, keyboard/screen-reader, offline or live journeys; those remain with integration/UI/QA/release. No login, provider, money or creation switch changes here.
+
+Read receipt: applicable instructions and continuity packets checked against main `b8db2ac20` and decisions through D-437; the schema-only precheck above is retained.
+
+Migration 0129 is already landed in #1874 (`32ac2212…`); production run `46658336878` recorded checksum `31815732db62a00419f342e21be6b4eadef43f4b4aeba956ece39fe913ff19ec` and three-table/three-column readback. The former migration hold is superseded, not a reason to alter SQL or execute DDL. The schema step models its exact named constraints; readiness declarations remain SELECT-only.
+
 ## Required storage API
 
 Derive types from the migrated Drizzle models/shared Zod schemas. Expose transaction-taking helpers, not unscoped global lookups:
+
+Schema progress: the three models plus additive alias retirement metadata are present with signed owner IDs, unsigned counters, lossless `bigint` revocation, app-UTC `DATETIME(3)` and shared proof/result JSON types. Those types are not authorization: strict complete-row reconstruction/parsing, ownership/session predicates and ordered transactional helpers are the next step. The deploy guard now inspects exported Drizzle FK metadata and table-scoped scalar/composite SQL tuples with equal-length, positional pairing. It preserves all existing baselines/protections; no duplicate constraints, schema edits or DDL changes are part of this guard repair. Focused verification results follow below.
+
+Checkpoint scope: transaction, complete-row and private-history helpers/tests are **not present** here. Modules with unknown concurrent changes in the old isolated worktree are preserved but not accepted into this checkpoint; this is no global block. Recovery uses `agent/session/7a80-continuity-schema`, not the original working directory.
 
 - `claimVerifiedIdentityEmailTx(tx, { personId, userId, normalizedEmail })`: one unique ownership lock; return own/existing-conflict without changing another owner.
 - `readContinuityIntentTx`, `recordContinuityProofTx`, `commitContinuityIntentTx`: source person/user and selected-session digest in every predicate; expiry/revocation/expected-version checks and conditional state transitions. A committed response can be read again only by its source owner.
@@ -49,4 +63,4 @@ Done means compatible models/readers with negative ownership proof; not linked l
 
 ## Status
 
-D-057-referrer-continuity.storage: takeover — GPT-6.1 Sol · fd08 — 2026-12-01 — migration 0129 production receipt and schema readback verified in run 46658336878; storage models/readers remain in progress.
+D-057-referrer-continuity.storage: schema-only checkpoint — GPT-6.1 Sol · 7a80 — 2026-12-02 — 33 focused tests (deploy guard 20, reconcile 7, schema 6), full typecheck/build, token/migration/trigger audits and `git diff --check` passed; transactional row/ownership/intent/history helpers remain incomplete; full suite and exact-head CI/live proof remain unverified.
