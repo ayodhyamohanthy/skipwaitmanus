@@ -16,9 +16,13 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | SEARCH-worldwide-open-request | building | A waiting request to any company in the world (D-363, D-423) |
 | SEARCH-company-first-jobs | new, below | A company search shows that company's jobs first; other companies' mentions are labelled |
 | SEARCH-worldwide-jobs-release | implementation verified locally; release acceptance pending | Turns on a worldwide company's careers-board jobs (D-424) |
+| SEARCH-worldwide-request-release, SEARCH-find-every-company, SEARCH-jobs-more-sources | new (D-431) | [Every company found, its careers jobs from every permitted source, and the referral request everywhere](SEARCH-every-company.md) |
+| SEARCH-careers-site-detect, SEARCH-jobs-index, SEARCH-jobs-results-page | new (D-431, D-432) | [LinkedIn-style job search](SEARCH-every-company.md): careers page found and always linked, title search across every proven board worldwide, a results page with filters and a detail panel |
+| MOBILE-v2-release, MOBILE-app-shell, MOBILE-install, MOBILE-device-native | new (D-435) | [On a phone, SkipWait works like an app](MOBILE-app-experience.md): one app shell, the one-screen landing and sign-in released, install prompt, the phone's own features |
+| PRIVACY-erasure-workflow | new (D-436) | [A deletion request can actually be completed](PRIVACY-erasure-workflow.md), keeping only the financial records the Privacy page already names, without identity |
 | BYOR-release | new, below | Turns on the seeker's one-time invite link (D-090): every seeker can bring the one person they know |
 | REACH-contracts → REACH-migration → REACH-backend → REACH-ui → REACH-dashboard | packet-backed Base build/release (D-429/D-430) | Recorded company-resolution reach and the private founder outreach list; collection remains unimplemented/off until the release row |
-| XP-company-jobs-scannable, XP-cookie-notice, XP-landing-mobile | new (D-430) | The first-experience fixes from the Dec 1 walk and signed-in journeys (`docs/plans/XP-first-experience.md`) |
+| XP-company-jobs-scannable, XP-cookie-notice, XP-landing-mobile → XP-landing-mobile-release | build/release acceptance (D-430) | The first-experience fixes from the Dec 1 walk and signed-in journeys; the mobile preparation stays off and its separate release retains comparison, physical-phone and canonical acceptance (`docs/plans/XP-first-experience.md`) |
 | XP-request-role-title-migration, XP-request-role-title | packets ready; implementation unverified | [Migration-first title display](XP-request-role-title.md), preserving private-job exclusion and unchanged money inputs |
 | COPY-landing-referral-cost | queued | The landing states today's pricing, not the retired "every ask costs the same" |
 | LAUNCH-qa-fixes | queued | The remaining launch QA fixes |
@@ -37,13 +41,14 @@ Goal: referrers arrive and come back. Done when 50 real companies have a verifie
 | Row | Status | What it adds |
 |---|---|---|
 | OPEN-contracts … OPEN-release | queued (D-425) | Referrers find opted-in candidates for their own company's open roles |
-| SEO-company-pages | new, architect | A public "Get referred at <Company>" page per company with live jobs, an honest referrer line and an invite, in the sitemap |
-| SHARE-waiting-request | new, architect (D-427) | One honest share post per request ("Anyone at <Company> who can refer me for <role>?"); only verified employees there can act on the link |
+| SEO-company-contracts → SEO-company-migration → SEO-company-backend → SEO-company-edge / SEO-company-web → SEO-company-pages | packet-backed v1 build/release | [Executable company-door packet](SEO-company-pages.md): source-proven public jobs, canonical initial HTML/client metadata and eligible-only sitemap; all new collection/delivery starts off |
+| SHARE-contracts → SHARE-migration → SHARE-storage → SHARE-api → SHARE-ui → SHARE-qa → SHARE-waiting-request | packet-backed v1 build/release (D-427/D-430) | [Six file-owned children](SHARE-waiting-request.md), then the retained release parent; seeker-owned public company/role sharing into normal verified review. Runtime, migration and release remain unimplemented/unverified. |
 | D-099-bonus-pages | queued | Sourced referral-bonus pages (loop L5) |
-| REASONS-coach-release | new, architect | The request-quality coach, on with a durable free-only budget stop |
+| REASONS-coach-contracts → REASONS-coach-migration → REASONS-coach-durable-store → REASONS-coach-provider-route → REASONS-coach-ui-qa → REASONS-coach-release | packet-backed v1 build/release | [Five children and retained release](REASONS-coach-release.md): durable free-only admission and a sole-provider coach; baseline stays dark, implementation/migration/release unverified |
 | AUTH-email-link-code, AUTH-email-link-release | queued | Email link plus code sign-in for everyone (D-406) |
 | D-048-R-employer-talent, D-048-R-employer-billing | queued | Employer pages' remaining acceptance (24 h Sentry check) |
 | DEVICE-SIGNIN-seeker-release | owner | Seeker passkeys after the owner's phone and laptop check |
+| PUSH-notifications | new, architect (D-427); v1 by D-435 (5) | Free web push, opt-in and capped: a referrer sees a new request in seconds |
 
 ## v1.1: trust and return (days 30 to 60)
 
@@ -51,11 +56,10 @@ Goal: people come back and believe the outcomes. Done when outcomes are recorded
 
 | Row | Status | What it adds |
 |---|---|---|
-| OUTCOME-tracking | new, architect | Private referred / interview / offer outcomes; per-company counts shown only at 3 or more |
+| OUTCOME-tracking | packet-backed build/release | [Six file-owned children](OUTCOME-tracking.md), then retained release; private independent reports and seeker-consented company buckets at three seekers/three referrers; unimplemented and off |
 | ALERTS-referrer-joins | new, architect | "Tell me when a referrer joins at X" and matching new jobs, one email a day at most (D-060) |
 | SEARCH-workday-boards | new, architect | Public Workday job boards where a public JSON endpoint exists and terms allow |
 | SHARE-impact-card-release | new, architect | Referrers share their own impact card (built, off) |
-| PUSH-notifications | new, architect (D-427) | Free web push, opt-in and capped: a referrer sees a new request in seconds |
 | DEVICE-SIGNIN-referrer-passkeys | queued | Referrer passkeys (D-408 (2)) |
 | D-048-K-* and D-048-dark-mode | queued | The old design removed, then dark mode |
 
@@ -102,17 +106,30 @@ An agent writes the packet first (D-109): a public, prerendered company page for
 
 **D-430 re-sync:** D-427 approves building the roadmap feature without changing this SEO scope. D-428 adds no new SEO spending requirement, and this re-sync spends nothing. Under D-429/D-430, search, loops and building continue; pitching waits until the D-430 first-experience bar passes.
 
-The subsequent architect must write a full executable packet and file-owned build rows in v1 version order, with composed QA/release ownership (D-430 (5), D-223); this roadmap is not a runtime handoff. That packet must resolve canonical company identity, content eligibility/`noindex`, and prerender freshness/error-handling contracts; this re-sync sets no thresholds. No runtime, switch, source assignment or feature activation occurs here.
+The [executable packet](SEO-company-pages.md) supplies five file-owned children immediately before the retained v1 release carrier. Directory URLs remain `/explore/<stored-slug>`; proven worldwide domains get their own canonical company door. Strict public snapshots, migration-first durable publication inventory, request-time prerendering with current Pages assets, shared sitemap eligibility and the existing private request/invite flows have explicit owners and red-first proof. No source, SQL, provider call or switch is changed by this planning handoff; implementation and release remain unverified.
 
 Packet acceptance must prove company-search → company-page → existing request flow, with every search ending in an honest, functional action and no dead end; search to a sent request takes under 2 minutes. Require readable, functional captures of every journey screen at 1280 and 390, with no open live-QA `bug` or "10/10 gap" issue against the journey. Carry the overall D-430 bar: seeker, referrer and employer core journeys pass end to end live with demo accounts, including work-email code to a referrer's first decision in under 2 minutes. Administrator QA stays in the sandbox only, never a production demo administrator; preserve the owner's own signed-in production look.
 
 Preserve exact-release verification, all seven lights and green required CI. No fabricated data or promises of unavailable actions, and no price, legal, founder-locked login or super-administrator rule changes.
 
-### REASONS-coach-release (architect, Tier 2, v1)
-Packet first: replace the coach's process-local caps with a durable daily budget that stops at zero spend unless the provider is free-tier or credit-backed behind a hard stop (D-031, D-204), then turn on `REASONS_COACH_ENABLED`. Any paid provider spend goes to the owner rated 1 to 10.
+### REASONS-coach-release (packet-backed release, Tier 1, v1)
+Packet first: replace the coach's process-local caps with a durable daily budget that stops at zero spend unless the provider is free-tier or credit-backed behind a hard stop (D-031, D-204). Build and test the complete change before a paid prerequisite; any spending step goes to the owner with the exact item, public price, source/date and one action (D-428). Keep `REASONS_COACH_ENABLED=false` until the owning release row proves its provider, budget and journey acceptance.
 
-### OUTCOME-tracking (architect, Tier 1, v1.1)
-Packet first: after "Referred", the seeker and the referrer each may record interview, offer, hired or no news; private by default; per-company counts shown only at 3 or more distinct outcomes; never a promise of an outcome (D-323). Contracts, migration and schema rows first.
+**D-429–D-431 re-sync:** this remains v1 request-quality work, feeding L6 saved progress through clearer seeker-written reasons; no measured conversion or referral uplift is claimed. Under D-429 as amended by D-430, building, search and loops continue while founder pitching waits for the complete first-experience bar. The outreach checkpoint is 14 days after that bar passes, not a fixed December 15 deadline. The coach sends no outreach. D-431 changes company discovery, jobs and the separate worldwide-request release; it changes neither coaching scope nor its switch, provider, money or privacy rules.
+
+The [executable packet](REASONS-coach-release.md) supplies five file-owned contracts/migration/durable-store/provider-route/UI-QA children immediately before the retained release row at this v1 position. It locks funding lifetime/daily liability, owner-bound replay and a coach-only single-provider operation; production migration proof precedes schema-dependent landing. Unrelated queue order and holders remain unchanged. This is planning, not runtime, funding, data-terms or activation proof; the completed dark baseline is not reopened.
+
+The packet must close both source-verified release gaps: `server/reasonsCoachRoutes.ts` keeps its five-per-user/200-global daily allowances in process memory, so restarts and replicas reset them; `server/_core/modelRouter.ts` can fall through from the configured provider to legacy Forge. Require durable atomic admission before any provider call, bounded accounting across concurrency/restart/retry and failures, fail-closed storage/budget handling, a proven sole permitted provider and confirmed data terms. A request-count cap alone is not a monetary hard stop. Preserve reasons-only input with the existing optional role/company context, no resume/name/email/job URL or identity in provider payloads, question-only output, no automatic edits and no customer allowance or cash movement. Exhaustion, missing configuration and provider/network failures must leave the seeker's text intact with the existing usable help/send path. Do not select or activate a paid provider during re-sync.
+
+Acceptance includes red-first contract, durability, concurrency, retry, failure, privacy and switch-off checks; sandbox click-through of the actual signed-in composer, useful questions, dismissal, exhaustion and offline/error recovery; and readable, functional captures of every affected screen at 1280 and 390. Carry D-430's complete live demo seeker/referrer/employer journeys, no open journey live-QA bug or “10/10 gap”, search to a sent request and work-email code to a first referrer decision each under 2 minutes, and no dead ends. Administrator QA uses `REVIEWER_ALLOW_ADMIN=true` only in the QA sandbox, never a production demo administrator; preserve the owner's own signed-in production look. Green exact-head required CI, all seven release lights, canonical exact-release verification and the post-release watch remain separate from local proof. No price, legal, founder-locked login or super-administrator rule changes.
+
+Read receipt, December 1: current main `e72341b346f509e8b771d2051edfcea545aedf7a`; instructions, BRIEF/PRD/AGENTS, continuity, collaboration, gate, queue, D-429–D-431, D-094 §4.11–16 and the named runtime sources read. Prior architect carrier `63d0c24f1` contained claim markers only, with no pull request or executable coach-release packet; official takeover `30f6fab48` is Cline GPT-6 · 28a6. A separate detached worktree preserves the previous local checkout. Owned re-sync paths are this roadmap, `assignments.json` and `DECISION-REVIEW.md`; no runtime/provider/activation evidence is claimed.
+
+Prior re-sync status: Cline GPT-6 · 28a6, December 1, 2026 — carrier `agent/architect/reasons-coach-release`; registry validation passed all 556 rows with target-only metadata/order checks, 18 coach tests passed and `git diff --check` passed. That evidence was re-sync only. Current packet/split: GPT-6.1 Sol · 7ba1, December 1, 2026; [executable handoff](REASONS-coach-release.md); runtime, migration, funding and release acceptance remain unverified.
+
+### OUTCOME-tracking (packet-backed, Tier 1, v1.1)
+
+The [executable packet](OUTCOME-tracking.md) registers contracts, migration, storage, API, UI and QA children immediately before the retained release. After proven referral in the relevant acceptance epoch, each participant records a separate correctable report; partner sharing is opt-in and only the seeker may consent to company counts. Latest reports/tombstones precede consent filtering, aliases and multiple requests deduplicate, and every public bucket requires three distinct seekers and three accepted referrers. No inference from legacy closed status, no status/ledger/access mutation or new email. `REFERRAL_OUTCOMES_ENABLED` starts false; D-430 journeys/captures, migration proof, exact required CI and canonical/24-hour acceptance remain separate release requirements. This is planning, not a shipped outcome feature.
 
 ### ALERTS-referrer-joins (architect, Tier 2, v1.1)
 Packet first: follow a company or a title; one email a day at most when a verified referrer joins there or a matching job appears (D-060), preferences respected, unsubscribe in one tap.
@@ -131,13 +148,13 @@ Packet first: after a request is sent (waiting or visible), one tap prepares an 
 
 **D-428–D-430 re-sync:** D-428 adds no paid prerequisite to this share flow: use existing/free tools and build and test before any step that spends; a paid item still goes to the owner with its public price and exact action. Under D-429/D-430, building the L2 loop continues while founder pitching waits for the first-experience bar; its outreach checkpoint is 14 days after that bar passes. The seeker's own sharing remains D-427's action, never an automated post or a message in the owner's name.
 
-The subsequent architect must write a full executable packet and file-owned contract/storage/server/UI/QA/release rows in v1 version order (D-430 (5), D-223), not treat this roadmap paragraph as a runtime handoff. Resolve token ownership, public projection, lifecycle/revocation, concurrent action and replay contracts against the existing request/invite paths; name any required additive migration before schema-dependent runtime. This re-sync chooses no new storage policy or limit. Every new creation switch starts off; no implementation, source assignment or activation occurs here.
+The [executable packet](SHARE-waiting-request.md) supplies six file-owned contract/migration/storage/API/UI/QA children at this v1 position and retains the parent as release. It separates public sharing from BYOR reservations, locks canonical-owner quotas and hash-only revocation/replay, and limits public facts to company/safe role. Existing native verification, queue, privacy and charging decide review rights. Every new creation switch starts off; packet registration creates no runtime, migration reservation, source claim or activation.
 
 Packet acceptance must prove sent request → prepared seeker-owned post/link → public landing → same-company work-email verification → normal private review, with names/documents still gated by the referrer's acceptance. Exercise cross-company, own-employer and blocked-pair denials, revocation and retries without changing the normal charge or messaging rules. Use demo accounts in the QA sandbox without publishing an external post; capture every journey screen at 1280 and 390 and require functional next steps, not just rendered text.
 
 Carry the overall D-430 bar: live demo seeker/referrer/employer core journeys, no open journey live-QA bug or "10/10 gap", search to a sent request under 2 minutes and work-email code to a first referrer decision under 2 minutes, with no dead ends. Administrator QA uses `REVIEWER_ALLOW_ADMIN=true` only in the QA sandbox, never a production demo administrator; preserve the owner's own signed-in production look. Exact-release verification, all seven release lights and green required CI remain mandatory. No price, money rule, legal wording, founder-locked login or super-administrator rule changes.
 
-### PUSH-notifications (architect, Tier 2, v1.1, D-427)
+### PUSH-notifications (architect, Tier 2, v1 by D-435 (5); was v1.1, D-427)
 Packet first: standard Web Push with VAPID keys (free; keys as Worker secrets declared in `.env.example`), opt-in after a clear benefit line, never on first visit; referrers get "A new referral request at <Company>", seekers get status changes; no seeker name, role details or personal data in the payload; at most a few a day per person with quiet hours; one-tap off; delivery failures and expired subscriptions handled and logged. Email (D-060) stays the record.
 
 ### WARM-path-finder (architect, Tier 1, v2)
@@ -148,5 +165,6 @@ Packet first: the seeker's own connections export, matched in memory against dir
 - SEARCH-company-first-jobs: done — Claude Code · c9d4, 2026-12-01: a company search lists its own jobs first and labels other companies' mentions; the commit acts only on the named company's jobs.
 - REACH-dashboard: re-synced — GPT-6.1 Sol · 4008, 2026-12-01: D-430 packet, first-experience acceptance and outreach-start requirements added; architect split, implementation and release remain unverified.
 - SEARCH-worldwide-jobs-release: takeover — GPT-6.1 Sol · 0b94, 2026-12-01: enabled the default jobs route and UI with rollback coverage and [local captures](../../design/goal-ui/captures/search-worldwide-jobs/); exact-head required CI, canonical release and 24-hour Sentry acceptance remain unverified.
-- SEO-company-pages: re-synced — Cline GPT-6 · 8554, 2026-12-01: preserved the [D-427–D-430 re-sync](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/3608eee4fb3ca9fec6a02114488061356dd08284) and integrated current main; full packet, file-owned split, implementation and release remain unverified.
-- SHARE-waiting-request: re-synced — GPT-6.1 Sol · 16ee, 2026-12-01: added D-428–D-430 construction, first-experience and outreach requirements from [claim a0a682d09](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/a0a682d09bfa50644619f8a9514bcd9a9b32525b); full packet, file-owned split, implementation and release remain unverified.
+- SEO-company-pages: packet prepared — GPT-6.1 Sol · 0e35, 2026-12-01 — [claim e9eb10e0c](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/e9eb10e0cfad36231ec139533a15bd8df2915b52); executable packet/five children replace the roadmap-only handoff; implementation, migration and release remain unverified.
+- SHARE-waiting-request: packet authored — Cline GPT-6 · 1d9a, 2026-12-01: preserved re-sync #1870 and registered [six build children plus retained release](SHARE-waiting-request.md); runtime, migration, activation and canonical acceptance remain unimplemented/unverified.
+- REASONS-coach-release: packet prepared — GPT-6.1 Sol · 7ba1 — 2026-12-01; prior re-sync #1881 preserved, [five file-owned children and retained release](REASONS-coach-release.md) registered. Budget hard-stop, sole-provider proof, D-139 terms, scoped switch authority and D-428 spending boundary remain; runtime and switch unchanged, implementation/release unverified.

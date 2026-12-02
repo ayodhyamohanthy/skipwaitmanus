@@ -1,0 +1,223 @@
+// SEO-company-contracts: syntax/privacy contracts, NOT proof of source ownership.
+// Only the backend may admit employer-owned public sources and live public jobs.
+import { z } from "zod";
+import { companySlugSchema, discoveredCompanySchema } from "./companies";
+import { publicDemandSchema, demandLine } from "./companyDemand";
+import { jobCatalogProviderSchema, jobLevelSchema } from "./jobCatalog";
+import { jobFunctionSchema } from "./jobFunctions";
+
+export const COMPANY_SEO_ENABLED = false;
+export const COMPANY_SEO_MAX_BYTES = 256 * 1024;
+export const COMPANY_SEO_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+const ORIGIN = "https://skipwait.me";
+const CONTROL = /[\u0000-\u001f\u007f]/;
+const LOCAL_SUFFIX = /(?:^|\.)(?:localhost|local|internal|invalid|test|example|onion|lan|home|arpa)$/;
+
+/** Host only; IDNA normalization never collapses subdomains or matches a brand. */
+export function normalizeCompanySeoDomain(raw: string): string | null {
+  if (raw.length > 255 || CONTROL.test(raw)) return null;
+  const value = raw.trim();
+  if (!value || /[\s/:\\@?#%]/.test(value) || value.endsWith(".")) return null;
+  try {
+    const host = new URL(`https://${value}`).hostname;
+    if (LOCAL_SUFFIX.test(host)) return null;
+    const parsed = discoveredCompanySchema.shape.domain.safeParse(host);
+    return parsed.success ? parsed.data : null;
+  } catch { return null; }
+}
+const domainSchema = z.string().max(255).refine(value => normalizeCompanySeoDomain(value) === value, "Expected a normalized public company host");
+const lookupDomainSchema = z.string().transform((raw, ctx) => {
+  const domain = normalizeCompanySeoDomain(raw);
+  if (domain !== null) return domain;
+  ctx.addIssue({ code: "custom", message: "Expected a public company host, not a URL" });
+  return z.NEVER;
+});
+const text = (max: number) => z.string().min(1).max(max).refine(value => value === value.trim() && !CONTROL.test(value), "Expected bounded plain text");
+const timestamp = z.string().datetime();
+const sourceKey = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/);
+function publicWebUrl(value: string): URL | null {
+  try {
+    const url = new URL(value);
+    const authority = value.match(/^https?:\/\/([^/?#]+)/i)?.[1];
+    return value.length <= 2048 && !!authority && !/[\\\s]/.test(value) && !CONTROL.test(value) && !/[%@]/.test(authority)
+      && (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password && !url.port
+      && !/%(?:2f|5c)/i.test(url.pathname) && normalizeCompanySeoDomain(url.hostname) !== null ? url : null;
+  } catch { return null; }
+}
+const webUrlSchema = z.string().min(1).max(2048).refine(value => publicWebUrl(value) !== null, "Expected a public HTTP(S) URL without credentials or unsafe hosts");
+
+export const companySeoIdentitySchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("directory"), slug: companySlugSchema, domain: domainSchema }),
+  z.strictObject({ kind: z.literal("worldwide"), domain: domainSchema }),
+]);
+export type CompanySeoIdentity = z.infer<typeof companySeoIdentitySchema>;
+export const companySeoLookupSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ version: z.literal(1), kind: z.literal("directory"), slug: companySlugSchema }),
+  z.strictObject({ version: z.literal(1), kind: z.literal("worldwide"), domain: lookupDomainSchema }),
+]);
+export type CompanySeoLookup = z.infer<typeof companySeoLookupSchema>;
+export const companySeoDirectoryRecordSchema = z.strictObject({
+  slug: companySlugSchema, primaryDomain: domainSchema, aliasDomains: z.array(domainSchema).max(50), status: z.enum(["listed", "hidden"]),
+});
+export type CompanySeoDirectoryRecord = z.infer<typeof companySeoDirectoryRecordSchema>;
+const pathOf = (identity: CompanySeoIdentity) => identity.kind === "directory" ? `/explore/${identity.slug}` : `/companies/${identity.domain}`;
+export type CompanySeoResolution =
+  | { status: "resolved"; identity: CompanySeoIdentity; canonicalPath: string; redirect: boolean }
+  | { status: "candidate"; domain: string; canonicalPath: string }
+  | { status: "not_found" } | { status: "ambiguous" };
+
+/** Records must be the complete authoritative directory, INCLUDING hidden rows.
+ * A candidate requires fresh server-side identity/owned-board proof before use. */
+export function resolveCompanySeoIdentity(lookup: CompanySeoLookup, records: readonly CompanySeoDirectoryRecord[]): CompanySeoResolution {
+  const request = companySeoLookupSchema.safeParse(lookup);
+  const directory = z.array(companySeoDirectoryRecordSchema).safeParse(records);
+  if (!request.success || !directory.success) return { status: "not_found" };
+  const pick = request.data;
+  const matches = directory.data.filter(row => pick.kind === "directory" ? row.slug === pick.slug
+    : row.primaryDomain === pick.domain || row.aliasDomains.includes(pick.domain));
+  if (matches.some(row => row.status === "hidden")) return { status: "not_found" };
+  if (matches.length > 1) return { status: "ambiguous" };
+  const row = matches[0];
+  if (row) {
+    const primaryOwners = directory.data.filter(owner => owner.primaryDomain === row.primaryDomain || owner.aliasDomains.includes(row.primaryDomain));
+    if (primaryOwners.some(owner => owner.status === "hidden")) return { status: "not_found" };
+    if (primaryOwners.length !== 1) return { status: "ambiguous" };
+    const identity: CompanySeoIdentity = { kind: "directory", slug: row.slug, domain: row.primaryDomain };
+    return { status: "resolved", identity, canonicalPath: pathOf(identity), redirect: pick.kind === "worldwide" };
+  }
+  return pick.kind === "directory" ? { status: "not_found" }
+    : { status: "candidate", domain: pick.domain, canonicalPath: `/companies/${pick.domain}` };
+}
+
+const opportunityIdSchema = z.string().max(16).regex(/^[1-9][0-9]{0,15}$/)
+  .refine(value => Number.isSafeInteger(Number(value)) && String(Number(value)) === value, "Expected a canonical positive safe-integer opportunity id");
+export const companySeoActionContextSchema = z.strictObject({ open: z.literal("1").optional(), post: opportunityIdSchema.optional() });
+export type CompanySeoActionContext = z.infer<typeof companySeoActionContextSchema>;
+/** Drawer flag/opportunity id only; never a return URL, job URL or canonical. */
+export function companySeoRedirectPath(identity: CompanySeoIdentity, context: CompanySeoActionContext = {}): string {
+  const path = pathOf(companySeoIdentitySchema.parse(identity));
+  const flags = companySeoActionContextSchema.parse(context);
+  const query = new URLSearchParams();
+  if (flags.open) query.set("open", flags.open);
+  if (flags.post) query.set("post", flags.post);
+  return path + (query.size ? `?${query}` : "");
+}
+
+export const companySeoJobSchema = z.strictObject({
+  id: sourceKey, sourceKey, title: text(300), locations: z.array(text(200)).max(20),
+  level: jobLevelSchema, jobFunction: jobFunctionSchema.nullable(), publishedAt: timestamp.nullable(), applyUrl: webUrlSchema,
+});
+export type CompanySeoJob = z.infer<typeof companySeoJobSchema>;
+export const companySeoSourceSchema = z.strictObject({
+  key: sourceKey, provider: jobCatalogProviderSchema, boardUrl: webUrlSchema, checkedAt: timestamp,
+});
+export type CompanySeoSource = z.infer<typeof companySeoSourceSchema>;
+const envelope = {
+  version: z.literal(1), generatedAt: timestamp, validUntil: timestamp,
+  digest: z.string().regex(/^[a-f0-9]{64}$/), indexable: z.boolean(),
+};
+const identifiedSchema = z.strictObject({
+  ...envelope, state: z.enum(["ready", "empty", "unavailable"]), identity: companySeoIdentitySchema,
+  canonicalPath: z.string().max(300), name: text(160), officialWebsite: webUrlSchema,
+  jobs: z.array(companySeoJobSchema).max(50), sources: z.array(companySeoSourceSchema).max(20),
+  checkedAt: timestamp.nullable(), total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(), truncated: z.boolean(),
+  presence: z.enum(["present", "none", "unknown"]), demand: publicDemandSchema.optional(),
+});
+const documentShape = z.union([
+  identifiedSchema,
+  z.strictObject({ ...envelope, state: z.literal("not_found"), indexable: z.literal(false) }),
+]);
+const withinDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
+function withinBoard(apply: URL, board: URL): boolean {
+  const base = board.pathname.replace(/\/$/, "");
+  return apply.origin === board.origin && (apply.pathname === base || apply.pathname.startsWith(`${base}/`));
+}
+const payloadFits = (value: object) => new TextEncoder().encode(JSON.stringify(value)).length <= COMPANY_SEO_MAX_BYTES;
+
+/** Clock evaluated per parse. Expired data must become unavailable, not current jobs.
+ * Source membership, directory visibility and job liveness still require backend reads. */
+export function createCompanySeoDocumentSchema(clock: () => number = () => Date.now()) {
+  return documentShape.superRefine((document, ctx) => {
+    const issue = (message: string) => ctx.addIssue({ code: "custom", message });
+    const now = clock(), generated = Date.parse(document.generatedAt), expires = Date.parse(document.validUntil);
+    if (!Number.isFinite(now) || generated > now || expires <= now || expires <= generated || expires > generated + COMPANY_SEO_MAX_AGE_MS)
+      issue("Document generation/expiry must be current, ordered and bounded to six hours");
+    if (!payloadFits(document)) issue("Public document exceeds 256 KiB UTF-8");
+    if (document.indexable !== (document.state === "ready")) issue("Indexability is derived from current ready content");
+    if (document.state === "not_found") return;
+    if (document.canonicalPath !== pathOf(document.identity)) issue("Canonical must match the exact stored identity path");
+    const website = publicWebUrl(document.officialWebsite);
+    if (!website || !withinDomain(website.hostname, document.identity.domain)) issue("Official website must belong to the identity domain");
+    if (document.demand !== undefined && document.identity.kind !== "directory") issue("Only listed directory detail may carry public demand");
+    const sources = new Map(document.sources.map(source => [source.key, source]));
+    if (sources.size !== document.sources.length || new Set(document.jobs.map(job => job.id)).size !== document.jobs.length)
+      issue("Public job ids and source keys must be unique");
+    if (document.state === "unavailable") {
+      if (document.jobs.length || document.sources.length || document.checkedAt !== null || document.total !== null || document.truncated)
+        issue("Unavailable has no current jobs, successful source facts or known total");
+      return;
+    }
+    if (document.checkedAt === null) issue("Healthy content requires a successful source check");
+    else {
+      const checked = Date.parse(document.checkedAt);
+      if (checked > generated || now - checked > COMPANY_SEO_MAX_AGE_MS || expires > checked + COMPANY_SEO_MAX_AGE_MS)
+        issue("Required source check must precede generation and bound document validity");
+      for (const source of document.sources) {
+        const time = Date.parse(source.checkedAt);
+        if (time < checked || time > generated || now - time > COMPANY_SEO_MAX_AGE_MS || expires > time + COMPANY_SEO_MAX_AGE_MS)
+          issue("Each successful source check must be current and inside the check/generation interval");
+      }
+    }
+    if (document.state === "ready") {
+      if (!document.jobs.length || !document.sources.length || document.total === null || document.total < document.jobs.length
+        || document.truncated !== (document.total > document.jobs.length)) issue("Ready requires sourced jobs and consistent known total/truncation");
+    } else if (document.jobs.length || document.total !== 0 || document.truncated) issue("Healthy empty means exactly zero current jobs");
+    for (const job of document.jobs) {
+      const source = sources.get(job.sourceKey);
+      if (!source) { issue("Every job must reference a checked public source"); continue; }
+      const apply = publicWebUrl(job.applyUrl), board = publicWebUrl(source.boardUrl);
+      if (!apply || !board || (!withinDomain(apply.hostname, document.identity.domain) && !withinBoard(apply, board)))
+        issue("Apply URL must stay on the employer domain or its checked board path");
+      if (job.publishedAt !== null && Date.parse(job.publishedAt) > Date.parse(source.checkedAt)) issue("A listed job cannot be posted after its source check");
+    }
+  });
+}
+export const companySeoDocumentSchema = createCompanySeoDocumentSchema();
+export type CompanySeoDocument = z.infer<typeof companySeoDocumentSchema>;
+
+/** Revalidates all evidence/time invariants, never trusts the serialized verdict. */
+export function isCompanySeoIndexable(document: CompanySeoDocument, nowMs: number): boolean {
+  const parsed = createCompanySeoDocumentSchema(() => nowMs).safeParse(document);
+  return parsed.success && parsed.data.state === "ready";
+}
+/** One publication includes its evidence document so every consumer can recheck
+ * eligibility at its own clock; no naked caller-asserted sitemap boolean. */
+export function createCompanySeoPublicationSchema(clock: () => number = () => Date.now()) {
+  return z.strictObject({ version: z.literal(1), document: createCompanySeoDocumentSchema(clock), lastmod: timestamp.nullable() })
+    .superRefine((publication, ctx) => {
+      if (publication.document.state !== "ready") ctx.addIssue({ code: "custom", message: "Only current ready documents may be published" });
+      if (publication.lastmod !== null && Date.parse(publication.lastmod) > Date.parse(publication.document.generatedAt))
+        ctx.addIssue({ code: "custom", message: "Content lastmod cannot be after generation" });
+      if (!payloadFits(publication)) ctx.addIssue({ code: "custom", message: "Publication exceeds 256 KiB UTF-8" });
+    });
+}
+export const companySeoPublicationSchema = createCompanySeoPublicationSchema();
+export type CompanySeoPublication = z.infer<typeof companySeoPublicationSchema>;
+
+export function companySeoMetadata(document: CompanySeoDocument, nowMs: number = Date.now()) {
+  if (document.state === "not_found") return {
+    title: "Company not found", h1: "Company not found", description: "Search for a company to browse jobs and request a private referral.",
+    canonicalUrl: null, robots: "noindex,follow" as const,
+  };
+  const identity = companySeoIdentitySchema.parse(document.identity);
+  return {
+    title: `Get referred at ${document.name}`, h1: `Get referred at ${document.name}`,
+    description: `Browse jobs at ${document.name} and request a private referral. Verified employees decide whether to refer.`,
+    canonicalUrl: `${ORIGIN}${pathOf(identity)}`, robots: isCompanySeoIndexable(document, nowMs) ? "index,follow" as const : "noindex,follow" as const,
+  };
+}
+/** Separate visible copy, never smuggled into metadata or a persisted snapshot. */
+export function companySeoDemandLine(document: CompanySeoDocument): string | null {
+  return document.state !== "not_found" && document.identity.kind === "directory" && document.demand !== undefined
+    ? demandLine(publicDemandSchema.parse(document.demand), document.name) : null;
+}
