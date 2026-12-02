@@ -46,7 +46,7 @@ function stubFetch(previewRequest: Record<string, unknown>) {
 
 const openAsk = async () => {
   render(<Queue />);
-  fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
 };
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
