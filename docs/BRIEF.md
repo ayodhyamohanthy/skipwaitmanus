@@ -1,10 +1,10 @@
 # SkipWait brief — read this first (every AI model)
 
-Sources of truth: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225), `AGENTS.md` (rules/map), `docs/KIT_V4_BUILD_PLAN.md` §3b (queue). Read them in full. If this brief disagrees, they win; fix it in the same push (D-073).
+Sources: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225), `AGENTS.md` (rules/map), `docs/KIT_V4_BUILD_PLAN.md` §3b (queue). Read them in full. If this brief disagrees, they win; fix it in the same push (D-073).
 
 ## What SkipWait is
 - skipwait.me: a job seeker sends one ask (an official careers-site or ATS job link, a resume, a short note); only that employer's work-email-verified employees can see, accept and refer.
-- Goal (D-010, D-026): the go-to global site for job referrals, getting people referred faster. Compass: referrals are the product; credits are the revenue engine; quality is the moat; never risk anyone's money. 30-second gauge: `docs/MAGIC_GAUGE.md` (D-442).
+- Goal (D-010, D-026): the go-to global site for job referrals, getting people referred faster. Compass: referrals are the product; credits are the revenue engine; quality is the moat; never risk anyone's money. Gauges: `docs/MAGIC_GAUGE.md`, `docs/AGENT_READY.md` (D-442/3).
 
 ## Rules you must not break
 - **Frozen to Nov 17 (D-059; P0s, new data or the owner's newer word only, e.g. D-132):** D-004, D-005, D-006, D-010, D-012(3), D-019, D-023, D-026, D-030 with D-049/D-057, D-031, D-039, D-041, D-042, D-044, D-055.
@@ -48,7 +48,7 @@ Sources of truth: `docs/DECISIONS.md` (latest owner rulings; frozen until reopen
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
 - Actions: §6. Map: `AGENTS.md`. [Outcomes off](plans/OUTCOME-tracking.md).
 
-## Group Plan (Oct 31)
+## Group Plan
 
 Bulk referrals, later single seats, institution-only 10%, verified-payment activation/emails.
 [Slices](plans/GROUP-plan-split.md) preserve candidate approval; D-413 records commercial terms. Build disabled;

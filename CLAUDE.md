@@ -12,6 +12,8 @@
 
 **The 30-second gauge (D-442, owner, Dec 2 2026).** Score every user-facing change against [`docs/MAGIC_GAUGE.md`](./docs/MAGIC_GAUGE.md): intent before they type, a real win within 30 seconds, trust from the first interaction, a reason to come back tomorrow. Write `Gauge: … = n/8` in the pull request; 8/8 is the bar, never a manufactured wow.
 
+**Agent-ready and AI-native (D-443, owner, Dec 2 2026).** Whatever a person can do on skipwait.me, paying included, an agent acting for them must be able to do; every public page must be readable without our JavaScript; and AI does the person's work wherever it can. Score user-facing and public-endpoint changes against [`docs/AGENT_READY.md`](./docs/AGENT_READY.md) (`Agent: … = n/4`); an agent never gets more than its user.
+
 **Super administrator (D-400, owner, Nov 25 2026, FOUNDER-LOCKED).** `ayodhya@skipwait.me` (founder) is the permanent super administrator with superior access over every administrator; `admin@skipwait.me` is the delegable administrator. No administrator, route, script or job may remove, suspend or demote the super administrator. The founder address lives only in `server/_core/adminIdentity.ts` and is never configurable. Details: AGENTS.md "Super administrator rule".
 
 All instructions for this repository live in [`AGENTS.md`](./AGENTS.md) — read it first, starting with section 0, together with the decision register [`docs/DECISIONS.md`](./docs/DECISIONS.md) (a newer entry wins where it amends an older one; it wins over every other doc).

@@ -78,6 +78,10 @@ Steps that need his own devices or accounts (real-device checks, admin captures,
 
 "If it takes 5 min to feel magical we probably already lost them. In 30 seconds they should get the dopamine wow." Every agent scores user-facing work against [`docs/MAGIC_GAUGE.md`](./docs/MAGIC_GAUGE.md): (1) know the intent before they type, (2) a real win within 30 seconds, (3) trust from the first interaction, (4) a reason to come back tomorrow. Each pull request that changes a user surface writes `Gauge: intent n · win n · trust n · return n = n/8` with evidence; 8/8 is the bar, below 6 does not ship unless it fixes a P0. The wow is never manufactured: truth, money, privacy and sign-in rules win.
 
+## Agent-ready and AI-native (D-443, owner, Dec 2 2026)
+
+"Whatever a human can do agents should be able to do it", "agents should be able to pay and use our platform", "wherever we can be ai-native let us be." Every public page must be readable by agents and LLMs without our JavaScript (real HTML facts, matching JSON-LD, `client/public/llms.txt`, documented public read endpoints), and every action a signed-in person can take needs an agent path under that person's own grant (D-141, D-178), with accessible names on every control and idempotent, typed writes; an agent pays through the same checkout and spend paths inside a user-set, stoppable grant, and AI does the person's work wherever it can as a labelled suggestion they approve. Checklist, scoring (`Agent: read n · act n = n/4`) and the Dec 2 gaps: [`docs/AGENT_READY.md`](./docs/AGENT_READY.md). An agent never gets more than its user: login, money, privacy and fairness rules win.
+
 ## Owner queue order: FIFO (October 31)
 
 **D-426 (owner delegation, Dec 1): versions decide the order.** Base (go-live) rows first, then v1, then every other open row in FIFO order, then the v1.1 and v2 rows; the go-live gate and every version's rows and exit numbers are in `docs/plans/ROADMAP-versions.md`. Nothing in it turns a switch on by itself.
