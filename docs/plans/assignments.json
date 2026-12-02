@@ -12678,6 +12678,13 @@
         "server/referrerEmploymentStore.test.ts",
         "server/referrerHistory.ts",
         "server/referrerHistory.test.ts",
+        "shared/referrerContinuity.ts",
+        "shared/referrerContinuity.test.ts",
+        "server/referrerContinuityState.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/D-057-referrer-continuity.md",
+        "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/D-057-referrer-continuity-employment.md",
         "docs/plans/assignments.json"
       ],
