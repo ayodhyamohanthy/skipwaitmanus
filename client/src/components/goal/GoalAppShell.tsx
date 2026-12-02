@@ -10,6 +10,7 @@ import { AccountMenu } from "@/components/AccountMenu";
 import { GoalLanguageConsent } from "./GoalLanguageConsent";
 import { GoalLanguagePicker } from "./GoalLanguagePicker";
 import { GoalShell } from "./GoalShell";
+import { PasskeyAddOffer } from "./GoalPasskeySignIn";
 import type { GoalNavId } from "./nav";
 
 function initialsOf(user: ReturnType<typeof useUser>["user"]): string {
@@ -50,6 +51,8 @@ export function GoalAppShell({ active, pageTitle, drawer, children }: { active: 
       drawer={drawer}
     >
       <GoalLanguageConsent />
+      {/* D-437 (3): once per device, a signed-in seeker with no passkey is offered one, whatever way they signed in. */}
+      <PasskeyAddOffer seeker={Boolean(isLoaded && isSignedIn && access.status === "unverified")} />
       {children}
     </GoalShell>
   );

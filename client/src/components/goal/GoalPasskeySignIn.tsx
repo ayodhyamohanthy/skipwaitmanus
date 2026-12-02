@@ -23,9 +23,10 @@ import { z } from "zod";
 const availabilityClient = new QueryClient();
 const availabilitySchema = z.object({ enabled: z.boolean() }).strict();
 
-export function usePasskeyAvailability() {
+export function usePasskeyAvailability(active = true) {
   const query = useQuery({
     queryKey: ["passkey-availability"],
+    enabled: active,
     queryFn: async () => {
       const response = await fetch("/api/auth/passkey/availability", { credentials: "same-origin", cache: "no-store" });
       if (!response.ok) throw new Error("Passkey availability could not be checked");
@@ -66,6 +67,92 @@ async function postJSON(url: string, body: unknown): Promise<{ ok: boolean; stat
     /* non-JSON */
   }
   return { ok: res.ok, status: res.status, data };
+}
+
+export type AddPasskeyResult = { ok: true } | { ok: false; error: string };
+
+/** D-437 (3): saves a passkey on this device for the signed-in seeker, whatever way they signed in. */
+export async function addPasskeyOnThisDevice(): Promise<AddPasskeyResult> {
+  try {
+    const optionsRes = await postJSON("/api/auth/passkey/register/options", {});
+    if (optionsRes.status === 401) return { ok: false, error: "Sign in first, then add a passkey." };
+    if (optionsRes.status === 403) return { ok: false, error: "Referrers sign in with their work-email code, so passkeys here are for job seekers." };
+    if (!optionsRes.ok || !optionsRes.data) return { ok: false, error: optionsRes.data?.error ?? "Passkey setup is not available right now." };
+    let attestation;
+    try {
+      attestation = await startRegistration({ optionsJSON: optionsRes.data as unknown as Parameters<typeof startRegistration>[0]["optionsJSON"] });
+    } catch (error) {
+      if ((error instanceof Error || error instanceof DOMException) && error.name === "InvalidStateError") return { ok: false, error: "This device already has a passkey for your account." };
+      return { ok: false, error: dismissed(error) ? "Passkey setup was dismissed. You can try again any time." : "Your device could not create a passkey. Try again or keep using your current sign-in." };
+    }
+    const verifyRes = await postJSON("/api/auth/passkey/register/verify", attestation);
+    if (!verifyRes.ok || !verifyRes.data?.registered) return { ok: false, error: verifyRes.data?.error ?? "That passkey could not be saved. Try again." };
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "We could not connect. Check your connection and try again." };
+  }
+}
+
+/** True when this browser can make a passkey with the device's own lock (face, fingerprint or screen lock). */
+export function usePlatformPasskeySupport(enabled: boolean): boolean | null {
+  const [supported, setSupported] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!enabled) { setSupported(null); return; }
+    const check = typeof window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable === "function" ? window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable.bind(window.PublicKeyCredential) : null;
+    if (!browserSupportsWebAuthn() || !check) { setSupported(false); return; }
+    let live = true;
+    check().then(value => { if (live) setSupported(value); }).catch(() => { if (live) setSupported(false); });
+    return () => { live = false; };
+  }, [enabled]);
+  return supported;
+}
+
+const OFFER_SEEN_KEY = "skipwait_passkey_offer_seen";
+function readFlag(key: string): boolean { try { return Boolean(localStorage.getItem(key)); } catch { return true; } }
+function writeFlag(key: string) { try { localStorage.setItem(key, "true"); } catch { /* storage restricted */ } }
+
+/**
+ * D-437 (3): the one-time offer for a signed-in seeker who has no passkey yet, whatever way they signed in
+ * (Google, Microsoft, email link or password). Shown once per device; "Not now" or saving ends it.
+ */
+export function PasskeyAddOffer({ seeker }: { seeker: boolean }) {
+  const [seen] = useState(() => readFlag(OFFER_SEEN_KEY));
+  // Cheapest checks first: no network call unless this device can use a passkey and has not answered the offer.
+  const supported = usePlatformPasskeySupport(seeker && !seen);
+  const availability = usePasskeyAvailability(supported === true);
+  const [state, setState] = useState<"idle" | "hidden" | "saved">("idle");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const credentials = useQuery({
+    queryKey: ["passkey-offer-credentials"],
+    enabled: supported === true && availability.enabled,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const response = await fetch("/api/auth/passkey/list", { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) return null;
+      const body = (await response.json()) as { credentials?: unknown[] };
+      return Array.isArray(body.credentials) ? body.credentials.length : null;
+    },
+  }, availabilityClient);
+  if (!seeker || seen || supported !== true || !availability.enabled || credentials.data !== 0 || state === "hidden") return null;
+  if (state === "saved") return <p role="status" className="mb-4 rounded-[10px] border border-g-hairline p-4 text-g-meta text-g-ink">Passkey saved. Next time, sign in with your face, fingerprint or screen lock.</p>;
+  return (
+    <section aria-label="Sign in faster" className="mb-4 rounded-[10px] border border-g-hairline p-4">
+      <p className="text-g-small font-semibold text-g-ink">Sign in faster next time</p>
+      <p className="mt-1 text-[13px] leading-[1.5] text-g-ink-3">Save this device and sign in with your face, fingerprint or screen lock. Your other sign-in options keep working.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <GoalButton type="button" variant="outline" busy={busy} busyLabel="Waiting for your device…" onClick={async () => {
+          setBusy(true); setError("");
+          const result = await addPasskeyOnThisDevice();
+          setBusy(false);
+          if (result.ok) { writeFlag(OFFER_SEEN_KEY); setState("saved"); } else setError(result.error);
+        }}>Save passkey</GoalButton>
+        <GoalButton type="button" variant="ghost" onClick={() => { writeFlag(OFFER_SEEN_KEY); setState("hidden"); }}>Not now</GoalButton>
+      </div>
+      {error && <p role="alert" className="mt-2 text-[13px] leading-[1.5] text-g-ink-3">{error}</p>}
+    </section>
+  );
 }
 
 async function authenticateWithPasskey(returnTo: string): Promise<{ signedIn: boolean; error?: string }> {
@@ -184,23 +271,16 @@ export function PasskeyEnrollmentOffer({ email, returnTo, enabled = false }: { e
           onClick={async () => {
             setBusy(true); setError("");
             try {
-              const optionsRes = await postJSON("/api/auth/passkey/register/options", {});
-              if (!optionsRes.ok || !optionsRes.data) {
-                setError(optionsRes.data?.error ?? "Passkey setup is not available right now.");
-                return;
-              }
-              const attestation = await startRegistration({ optionsJSON: optionsRes.data as unknown as Parameters<typeof startRegistration>[0]["optionsJSON"] });
-              const verifyRes = await postJSON("/api/auth/passkey/register/verify", attestation);
-              if (!verifyRes.ok || !verifyRes.data?.registered) {
-                setError(verifyRes.data?.error ?? "That passkey could not be saved. You can try again later.");
+              const result = await addPasskeyOnThisDevice();
+              if (!result.ok) {
+                setError(result.error);
               } else {
                 try {
                   localStorage.setItem("skipwait_passkey_enrolled_" + email.toLowerCase(), "true");
+                  localStorage.setItem(OFFER_SEEN_KEY, "true");
                 } catch { /* storage restricted */ }
                 window.location.assign(returnTo);
               }
-            } catch (error) {
-              setError(dismissed(error) ? "Passkey setup was dismissed. You can try again or continue without saving." : "We could not save the passkey. Check your connection and try again.");
             } finally { setBusy(false); }
           }}
         >Save passkey</GoalButton>

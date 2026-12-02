@@ -63,7 +63,7 @@ vi.mock("../sentry", () => ({
 }));
 vi.mock("./sdk", () => ({ SESSION_ACCESS_TTL_MS: 30 * 24 * 60 * 60_000, sdk: { createSessionToken: mocks.createSessionToken } }));
 vi.mock("./cookies", () => ({ getSessionCookieOptions: () => ({ httpOnly: true, sameSite: "lax", secure: false, path: "/" }) }));
-import { checkPasskeyRateLimit, passkeyRateLimitEntriesForTests, registerPasskeyLoginRoutes, resetPasskeyRateLimits } from "./passkeyLogin";
+import { checkPasskeyRateLimit, passkeyDeviceName, passkeyRateLimitEntriesForTests, registerPasskeyLoginRoutes, resetPasskeyRateLimits } from "./passkeyLogin";
 
 const SEEKER = { account: { openId: "user_seeker1", email: "seeker@example.com", name: "Seeker", loginMethod: "google" } };
 const REFERRER = { account: { openId: "workemail_emp@acme.com", email: "emp@acme.com", name: "Emp", loginMethod: "otp_work_email" } };
@@ -327,13 +327,19 @@ describe("passkey routes with the flag on (test env)", () => {
   });
 
   it("enforces rate limits on credential endpoints (F3)", async () => {
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 60; i++) {
       const res = await request(app(null)).post("/api/auth/passkey/login/options").send({});
       expect(res.status).toBe(200);
     }
     const limitedRes = await request(app(null)).post("/api/auth/passkey/login/options").send({});
     expect(limitedRes.status).toBe(429);
     expect(limitedRes.body).toMatchObject({ error: expect.stringContaining("Too many requests") });
+  });
+
+  it("gives each passkey action its own allowance, so one busy action never blocks another on a shared network (D-437)", async () => {
+    for (let i = 0; i < 60; i++) await request(app(null)).post("/api/auth/passkey/login/options").send({});
+    expect((await request(app(null)).post("/api/auth/passkey/login/options").send({})).status).toBe(429);
+    expect((await request(app()).get("/api/auth/passkey/list")).status).toBe(200);
   });
 
   it("captures unexpected store errors in Sentry and returns 500 with scrubbed message (F5)", async () => {
@@ -526,6 +532,16 @@ describe("real passkey store query contracts", () => {
   });
 });
 
+describe("passkey device names people recognise (D-437)", () => {
+  it("names common phones and computers from the user agent", () => {
+    expect(passkeyDeviceName("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1")).toBe("iPhone · Safari");
+    expect(passkeyDeviceName("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36")).toBe("Android phone · Chrome");
+    expect(passkeyDeviceName("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36")).toBe("Mac · Chrome");
+    expect(passkeyDeviceName("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0")).toBe("Windows PC · Edge");
+    expect(passkeyDeviceName(undefined)).toBeNull();
+  });
+});
+
 describe("passkey rate-limit memory stays bounded", () => {
   beforeEach(() => resetPasskeyRateLimits());
   it("drops ended windows once the map is large, and keeps live ones", () => {
@@ -536,7 +552,7 @@ describe("passkey rate-limit memory stays bounded", () => {
     expect(passkeyRateLimitEntriesForTests()).toBe(1);
   });
   it("still limits an address whose window is live", () => {
-    for (let i = 0; i < 10; i++) expect(checkPasskeyRateLimit("203.0.113.9", 5_000)).toBe(true);
+    for (let i = 0; i < 60; i++) expect(checkPasskeyRateLimit("203.0.113.9", 5_000)).toBe(true);
     expect(checkPasskeyRateLimit("203.0.113.9", 5_001)).toBe(false);
   });
 });
