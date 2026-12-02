@@ -63,5 +63,35 @@ Each release flips its switch only after an agent signed in as that audience com
 - No native store apps: the Apple and Google developer fees are spending, reserved for the founder (D-031, D-434 (3)).
 - No price, money, login-method or legal-text change. The cookie wording is unchanged.
 
+## MOBILE-install implementation precheck (D-437)
+
+A seeker who has sent a request, or a referrer who has accepted one, can return
+from the home screen without another marketing detour. Installation is optional;
+no first-visit interruption, invented success, notification permission or outcome
+promise. Offer it once per browser after a confirmed success, only on phones and
+only with a usable Android prompt or Safari instructions. An existing dialog
+finishes first. Keyboard focus, Escape, screen-reader labels, 44px controls,
+reduced motion, safe areas and 320/390 fit are required. The English-only UI adds
+no claim of translations; words wrap at narrow widths and zoom. Slow/offline or
+unsupported devices retain the current flow. Blocked storage fails closed so a
+choice that cannot be remembered never causes repeat prompts. An installed app
+uses the existing `/` home routing and manifest. Badge counts come from existing
+validated inbox reads, never notification totals or fabricated zeroes on failure;
+sign-out clears them. No push permission or extra server state is introduced.
+
+Scope adds small confirmed-success notifications in
+`client/src/pages/explore/useAskComposer.tsx`, `client/src/lib/threadApi.ts`,
+`client/src/pages/MyCompanyInbox.tsx` and
+`client/src/pages/goal/email-review/GoalEmailReviewAction.tsx`. These are needed
+because existing success paths do not share a mutation cache or event. Their
+requests, responses and transitions stay unchanged. The install component owns
+the event and default-off constant; `main.tsx` mounts it once and conditionally
+mounts the badge reader. Existing GoalSheet/GoalButton primitives are reused;
+the 21st.dev candidate search was inspected, with no remote code or dependency
+adopted. Verify focused red/green tests, nearby flow regressions, typecheck,
+build, token audit and phone/desktop captures before publishing. No migration,
+environment key or manifest change; activation and canonical proof are separate.
+
 ## Status
+- MOBILE-install: in progress — Cline GPT-6 · e0bf — 2026-12-02 — claim `16b903463` on `agent/queue/mobile-install`; default-off implementation and verification in progress; live-release light 4 holds landing.
 - Dec 1 2026: registered by Claude Code · cb1d (D-435).

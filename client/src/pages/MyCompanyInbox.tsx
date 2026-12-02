@@ -35,6 +35,7 @@ import { workKindLabel } from "@/components/profile/workItems";
 import { splitWhyMe } from "@shared/whyMe";
 import { formatDay } from "@/lib/displayPrefs";
 import { readApiJson } from "@/lib/apiResponse";
+import { notifyInstallSuccess } from "@/lib/appBadge";
 import { cn } from "@/lib/utils";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
@@ -192,7 +193,7 @@ export default function MyCompanyInbox() {
       setPassOpen(false); setSelectedId(null); setPreview(null);
       setNotice(decision === "approved" ? "Request accepted. You can now message the job seeker privately." : "Passed privately. The job seeker gets a short private note - never your name.");
       // Acceptance hands off at once; a slow inbox refresh must not strand the referrer.
-      if (decision === "approved") { void loadInbox(); go(`/conversation/${requestId}?from=inbox`); }
+      if (decision === "approved") { notifyInstallSuccess(); void loadInbox(); go(`/conversation/${requestId}?from=inbox`); }
       else await loadInbox();
     } catch (reason) { const message = reason instanceof Error ? reason.message : "This private request can no longer be reviewed"; setError(message.includes("no longer available") ? "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to your credits." : message); }
     finally { setWorking(false); }
