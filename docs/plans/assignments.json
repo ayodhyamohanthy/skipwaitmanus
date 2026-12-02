@@ -372,7 +372,7 @@
       "tier": 2,
       "lane": "mobile-install",
       "branch": "agent/queue/mobile-install",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-435",
       "dependsOn": [],
       "owns": [
