@@ -198,7 +198,11 @@ export function PasskeyAutofill({ returnTo, enabled = false }: { returnTo: strin
         if (!cancelled && verifyRes.ok && verifyRes.data?.signedIn) window.location.assign(returnTo);
         else if (!cancelled) setError(verifyRes.data?.error ?? "Passkey sign-in failed. Try another sign-in option.");
       } catch (error) {
-        if (!cancelled && !dismissed(error)) setError("Passkey sign-in could not connect to your device or the server. Try again or use another sign-in option.");
+        // Conditional autofill can exist without a usable passkey provider. It
+        // must not announce a failed sign-in before the visitor chooses one.
+        const reason = error instanceof Error && error.cause instanceof DOMException ? error.cause : error;
+        const unavailable = (reason instanceof Error || reason instanceof DOMException) && (reason.name === "NotSupportedError" || reason.name === "SecurityError");
+        if (!cancelled && !dismissed(error) && !unavailable) setError("Passkey sign-in could not connect to your device or the server. Try again or use another sign-in option.");
       }
     })();
     return () => { cancelled = true; };
