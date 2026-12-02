@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
+import { buildJobsResultsSearch, fetchJobsResultsPage, prepareJobsResultsReferral, readJobsResultsUrl } from "./jobsResultsClient";
+import { jsonResponse, resultPage } from "./jobsResults.fixtures";
+
+afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe("jobs-results client boundary", () => {
+  it("carries legacy query/location, then serializes only canonical validated filter names", () => {
+    const state = readJobsResultsUrl("?query=工程師&location=London&workMode=hybrid&level=5&function=Engineering&posted=week&job=2");
+    expect(state.error).toBeNull();
+    expect(state.filters).toEqual({ q: "工程師", location: "London", workMode: "hybrid", level: 5, function: "Engineering", posted: "week" });
+    const params = new URLSearchParams(buildJobsResultsSearch(state.filters, state.selectedId));
+    expect(params.get("q")).toBe("工程師");
+    expect(params.has("query")).toBe(false);
+    expect(params.get("job")).toBe("2");
+  });
+
+  it.each(["?level=11", "?level=1e0", "?posted=yesterday", "?workMode=office", "?job=-1", "?job=9007199254740992", "?q=a&q=b", "?location=a&location=b"])("does not silently broaden malformed URL %s", search => {
+    expect(readJobsResultsUrl(search).error).toBeTruthy();
+  });
+
+  it("uses q over legacy query and does not send selection, legacy or tracking parameters to the API", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(resultPage()));
+    vi.stubGlobal("fetch", fetchMock);
+    const controller = new AbortController();
+    const state = readJobsResultsUrl("?q=Engineer&query=ignored&job=1&utm_source=test");
+    await fetchJobsResultsPage({ ...state.filters, offset: 0 }, controller.signal);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toBe("/api/jobs/results?q=Engineer&offset=0");
+    expect(init).toEqual({ signal: controller.signal });
+  });
+
+  it.each([
+    { ...resultPage(), total: "2" },
+    { ...resultPage(), invented: true },
+    { ...resultPage(), facets: { locations: {} } },
+    { ...resultPage(), jobs: [{ ...resultPage().jobs[0], applyUrl: "javascript:alert(1)" }] },
+  ])("refuses malformed server data instead of inventing zero matches", async payload => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(payload)));
+    await expect(fetchJobsResultsPage({ q: "", offset: 0 }, new AbortController().signal)).rejects.toThrow(/load the job results/i);
+  });
+
+  it("rejects a non-advancing or skipped next offset", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ jobs: Array.from({ length: 50 }, (_, i) => ({ ...resultPage().jobs[0], id: i + 1 })), total: 500, nextOffset: 100 }))));
+    await expect(fetchJobsResultsPage({ q: "", offset: 0 }, new AbortController().signal)).rejects.toThrow();
+  });
+
+  it("hands off the exact careers link and name, clearing only changed-target context", () => {
+    saveReferralDraft({ name: "Fixture seeker", targetUrl: "https://old.example/jobs/1" });
+    localStorage.setItem("bridge-target-compensation", "old");
+    localStorage.setItem("bridge-company-confirmation", "old");
+    localStorage.setItem("skipwait-job-source", "sample");
+    prepareJobsResultsReferral("https://careers.synthetic.example/jobs/2");
+    expect(readReferralDraft()).toMatchObject({ name: "Fixture seeker", targetUrl: "https://careers.synthetic.example/jobs/2" });
+    expect(localStorage.getItem("bridge-target-url")).toBe("https://careers.synthetic.example/jobs/2");
+    expect(localStorage.getItem("bridge-target-compensation")).toBeNull();
+    expect(localStorage.getItem("bridge-company-confirmation")).toBeNull();
+    expect(localStorage.getItem("skipwait-job-source")).toBeNull();
+  });
+
+  it("preserves same-target compensation and confirmation", () => {
+    const targetUrl = "https://careers.synthetic.example/jobs/1";
+    saveReferralDraft({ name: "Fixture seeker", targetUrl });
+    localStorage.setItem("bridge-target-compensation", "keep");
+    localStorage.setItem("bridge-company-confirmation", "keep");
+    prepareJobsResultsReferral(targetUrl);
+    expect(localStorage.getItem("bridge-target-compensation")).toBe("keep");
+    expect(localStorage.getItem("bridge-company-confirmation")).toBe("keep");
+  });
+
+  it("makes even a swallowed draft-storage failure visible to the caller", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation((key: string) => { if (key === "skipwait-pwa-referral-draft") throw new Error("blocked"); });
+    expect(() => prepareJobsResultsReferral("https://careers.synthetic.example/jobs/1")).toThrow(/device/);
+  });
+
+  it.each(["javascript:alert(1)", "mailto:jobs@synthetic.example", "https://user:password@synthetic.example/job"])("does not hand off unsafe link %s", url => {
+    expect(() => prepareJobsResultsReferral(url)).toThrow(/job link/);
+    expect(readReferralDraft()).toBeNull();
+  });
+});

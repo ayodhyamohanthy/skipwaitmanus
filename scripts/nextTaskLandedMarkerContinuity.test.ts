@@ -283,6 +283,21 @@ describe("adapter: bounded pagination, cache and explicit unknown", () => {
     expect(out.evidence.get("agent/queue/x")?.state ?? "none").toBe("none");
   });
 
+  it("PICKER-landed-scan-depth: by default a fresh clone reads past 12 pages to the end, so an old landing is found and the cache completes", async () => {
+    // About 1,650 closed pull requests on Nov 30 2026: 17 full pages, then a short one. The old 12-page default left
+    // every clone's cache incomplete for good and rows that landed long ago unknown, so they were handed out again.
+    const pages = Array.from({ length: 17 }, (_, i) => filler((i + 1) * 1000, 100, 30 - i));
+    pages[15] = [pr(7, "agent/queue/x", "2026-10-14T00:00:00Z"), ...filler(16_000, 99, 14)];
+    pages.push(filler(18_000, 40, 1));
+    const asked: number[] = [];
+    const out = await collectLandedEvidence({ repo: "o/r", candidates: ["agent/queue/x", "agent/queue/never"], firstPage: pages[0], fetchPage: async (p: number) => { asked.push(p); return pages[p - 1]; }, verify: verifyAll, cache: null, now: NOW });
+    expect(out.evidence.get("agent/queue/x")).toMatchObject({ state: "merged", number: 7 });
+    expect(out.evidence.get("agent/queue/never")?.state ?? "none").toBe("none");
+    expect(out.complete).toBe(true);
+    expect(out.cache.completeAt).toBe(new Date(NOW).toISOString());
+    expect(asked.at(-1)).toBe(18);
+  });
+
   it("ambiguous names: only the exact head ref of this repository counts", async () => {
     const first = [pr(5, "agent/other/x", "2026-10-30T00:00:00Z"), { ...pr(6, "agent/queue/x", "2026-10-30T00:00:00Z"), head: { ref: "agent/queue/x", sha: "6".padStart(40, "0"), repo: { full_name: "fork/r" } } }];
     const out = await collectLandedEvidence({ repo: "o/r", candidates: ["agent/queue/x"], firstPage: first, fetchPage: async () => [], verify: verifyAll, cache: null, now: NOW, maxPages: 5 });

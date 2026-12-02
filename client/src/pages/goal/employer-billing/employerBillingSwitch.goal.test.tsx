@@ -10,6 +10,8 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import EmployerBilling from "../../EmployerBilling";
+// Load the lazy route's module before its render assertion.
+import "./GoalEmployerBilling";
 
 const { flag } = vi.hoisted(() => ({ flag: { on: false, asked: [] as string[] } }));
 vi.mock("@/lib/goalSurfaces", () => ({ goalSurfaceOn: (id: string) => { flag.asked.push(id); return flag.on; } }));

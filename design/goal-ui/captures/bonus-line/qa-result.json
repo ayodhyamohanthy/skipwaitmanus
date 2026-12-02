@@ -1,0 +1,24 @@
+{
+  "task": "D-099-bonus-line",
+  "environment": "Local actual frontend and referralBonusRoutes; fictional identities and isolated in-memory storage. Not production or real-MySQL feature acceptance.",
+  "adminPublishThroughPage": true,
+  "companyFactShown": true,
+  "directoryFactAbsent": true,
+  "viewports": [
+    { "width": 1280, "overflow": 0, "primaryActions": 1, "reportTargetHeight": 44 },
+    { "width": 390, "overflow": 0, "primaryActions": 1, "reportTargetHeight": 44 }
+  ],
+  "memberReportsSubmittedThroughPage": 2,
+  "reportReason": "source_gone",
+  "administratorDecisionsThroughPage": ["fixed", "fixed"],
+  "administratorWithdrawalThroughPage": true,
+  "publicPayloadAfterWithdrawal": { "bonuses": [] },
+  "loadedCompanyPageFactAfterWithdrawal": 0,
+  "withdrawReplayStatus": 200,
+  "captures": ["company-1280.png", "company-390.png", "report-1280.png", "report-390.png"],
+  "limits": [
+    "Both production flags remain off; exact-head required CI and deployed acceptance are separate.",
+    "Administrator rows keep the stored amount after withdrawal without an explicit Withdrawn label; the public fact is removed. A distinct admin-status clarification remains outside slice B.",
+    "Browser wait and screenshot-path tool failures were reported. Page actions were checked against real local route state rather than inferred from successful tool calls."
+  ]
+}

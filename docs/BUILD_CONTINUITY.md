@@ -4,6 +4,8 @@ Owner direction, October 28, 2026: every agent reads the latest instructions and
 
 ## Latest owner order: FIFO
 
+**D-426 (owner delegation, Dec 1 2026): versions decide the order.** Base (go-live) rows first, then v1, then every other open row in the FIFO order below, then the v1.1 and v2 rows (`docs/plans/ROADMAP-versions.md`). FIFO still orders everything the versions do not name.
+
 October 31 at 11:53-11:54 IST: "No go by priority queue only", then "FIFO always". Oldest queued work comes first, including unfinished acceptance, not whichever new feature or reasoning task a coordinator prefers. Fill session capacity only within that order and the existing roles, holds, ownership and review/CI gates. Inspect the current queue before dispatch; do not mistake an old done row for unfinished work or a merged implementation for completed acceptance. If the picker proposes a conflicting order, bring the exact task/stage evidence to Instinct before the affected dispatch, without taking over an owned lane or changing the queue silently. Preserve already-started work when correcting an out-of-order handoff.
 
 Sources: `phonemsg-01M68A1QZGARZGJNSVWG9NEBZY`, `phonemsg-01M68A28FYPYGJSQ7X9FBV64JS`. This instruction does not itself implement FIFO in the picker, release a held action or prove session receipt. The earlier institute feature direction remains authorized but is not an automatic priority override.
