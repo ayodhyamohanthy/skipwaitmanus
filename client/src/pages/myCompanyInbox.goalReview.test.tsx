@@ -195,6 +195,13 @@ afterEach(() => {
 });
 
 describe("Quillmint company inbox goal review", () => {
+  it("uses referral-request wording throughout the visible queue and preview (D-180)", async () => {
+    stubFetch();
+    await openFirstAsk();
+    expect(document.querySelector("main")?.textContent).not.toMatch(/\basks?\b/i);
+    expect(screen.getByRole("region", { name: "Request detail" })).toBeTruthy();
+  });
+
   it("shows the goal heading and contextual Your next step block once requests load", async () => {
     stubFetch();
     render(<Queue />);
@@ -284,7 +291,7 @@ describe("Quillmint company inbox goal review", () => {
     await openFirstAsk();
     fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
 
-    const detail = screen.getByRole("region", { name: "Ask detail" });
+    const detail = screen.getByRole("region", { name: "Request detail" });
     await waitFor(() =>
       expect(within(detail).getByRole("alert").textContent).toContain(
         "Quillmint review service is unavailable"

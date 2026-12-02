@@ -2,6 +2,9 @@
 
 One page. DECISIONS.md owns rulings; this owns what the product is, who it serves, and what ships next. Update in the same PR as the slice that changes it (D-088).
 
+## Where it is going (D-446)
+Job referrals are the wedge, as books were for Amazon. The long-range vision is the world's platform for introductions from verified insiders, built on four assets: verified work identity, private consent-based request rails, a private outcome record and agent access. Nothing beyond job referrals starts before the D-426 go-live gate (10 real companies with a verified referrer), and no product copy promises it.
+
 ## Who it serves
 Job seekers and job referrers (owner, Oct 21 02:50 IST, D-089). Every product, design and growth choice is judged by their happiness: task success, trust, effort saved. Anything that would annoy either side is reported, not shipped.
 
@@ -25,6 +28,7 @@ Every slice is tagged with the loop it feeds. Referrer supply is the bottleneck.
 ## Roadmap (status board)
 | Slice | Loop | Owner lane | Status |
 | --- | --- | --- | --- |
+| Erasure completion recovery (D-436) | L6 | contracts → migration → runtime → retained release | [Repair packet](plans/PRIVACY-erasure-recovery.md) follows reproduced premature/duplicate completion notices. All repair implementation and migration remain unverified; completion stays off and existing provider/live-test gates remain. |
 | GO-LIVE-1b (PR #359) | - | QA + build | landed (#359); passes stay off (`PASS_SALES_ENABLED = false`, D-146) |
 | W0 goal shell (PR #361) | L6 | build | live (#361) |
 | W1 comps: /explore + ask drawer (w1-comps) | L1 | build | live (#362), reviewed in #472; the redesign to the doctrine is D-048-p3-live-review-find (D-150) |
@@ -37,6 +41,7 @@ Every slice is tagged with the loop it feeds. Referrer supply is the bottleneck.
 | Optional reasons coach (D-094/D-426/D-430) | L6 | packet-backed v1 build/release | [Five contracts/migration/durable-store/provider-route/UI-QA children](plans/REASONS-coach-release.md), then retained release. Existing coach stays dark; questions only, no automatic edits or Send dependency. Durable free-only admission, sole-provider/data-terms proof, migration and activation remain unimplemented/unverified. |
 | Search reach dashboard (D-429/D-430) | L1 | packet-backed Base build/release | [Four contract/migration/backend/UI children](plans/REACH-dashboard.md), then the retained parent release. Private admin counts distinguish recorded resolutions, reachable supply and unknowns; no query/identity persistence or anonymous fingerprint. Runtime, collection and live acceptance remain unimplemented/unverified; founder pitching waits for D-430. |
 | Company SEO doors (D-426/D-430) | L1/L2 | packet-backed v1 build/release | [Five contract/migration/backend/edge/web children](plans/SEO-company-pages.md), then the retained release. Real public jobs, honest presence/demand and existing request/invite actions share canonical initial HTML/client metadata and eligible-only sitemaps. New collection/delivery starts off; runtime, migration and live acceptance remain unimplemented/unverified. |
+| Optional browser updates (D-427/D-435) | L4/L6 | packet-backed v1 build/release | [Six contract/migration/backend/integration/web/QA children](plans/PUSH-notifications.md), then retained release. Explicit device consent, quiet hours and canonical-person caps; payload-free transport and safe authenticated preview preserve privacy. Email stays the record. Runtime, migration, legal/key/device readiness and activation remain unimplemented/unverified. |
 
 ## Demand-list release contract (D-086, D-227, D-366, D-374)
 - For listed companies, show a live count from three distinct people; for one or two say “A few people are asking for a referral at {Company}.” At zero, the demand section renders nothing. That does not imply anything about company coverage or the availability of jobs.
