@@ -493,6 +493,8 @@
       "owns": [
         "shared/privacyErasure.ts",
         "shared/privacyErasure.test.ts",
+        "e2e/privacy-erasure.e2e.ts",
+        "e2e/privacyErasureSandbox.ts",
         "design/goal-ui/captures/privacy-erasure/**",
         "docs/plans/PRIVACY-erasure-workflow.md",
         "docs/plans/assignments.json"
