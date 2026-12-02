@@ -1258,3 +1258,10 @@ D-420's employer-parity ruling (9/10) and D-421's bounded growth release (8/10) 
 - **D-431, active, 9/10:** preserve the existing company-search route and source behavior; this preparation adds no discovery, referral or charging contract.
 - **Action:** preserve/integrate prior repairs, validate the composition and publish preparation with the landing switch off; register `XP-landing-mobile-release` without changing unrelated order/holders or waiving any remaining acceptance.
 - **Cursor:** unchanged; bounded assigned-row review, not the full oldest-20/top-five audit.
+
+### 2026-12-02, Claude Code · 3b5b (bounded 10/10 gap review, D-438)
+
+- **Read receipt:** main `0410338f`; instructions, BRIEF, ROADMAP-versions, D-426–D-437 and the open queue (214 rows) read against the D-437 10/10 precheck.
+- **D-437, active, 10/10:** the precheck names screen-reader and keyboard users, every supported language and slow or offline networks; no row measured any of them. Action: D-438.
+- **D-438, adopted, 9/10:** four rows (`QA-a11y-gate`, `QA-slow-network`, `SEEKER-wait-expectation`, `I18N-hindi`). Strongest counterargument: none adds referrer supply, the go-live gate code cannot meet (D-426 gate 3); they make the product right, not useful. Hindi waits on a founder-batch human review (D-093 Q2).
+- **Cursor:** unchanged; bounded review, not the full oldest-20/top-five D-206 audit.
