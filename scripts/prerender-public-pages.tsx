@@ -209,6 +209,9 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   (globalThis as { React?: typeof React }).React = React;
   const template = readFileSync(path.join(dist, "index.html"), "utf8");
   if (!/<div id="root">\s*<\/div>/.test(template)) throw new Error("prerender: #root placeholder not found in index.html");
+  // AGENT-READ-company-pages (D-443): keep the untouched shell, because index.html is rewritten into the landing
+  // page below. functions/explore/[slug].ts fills it with a company's live facts for agents and crawlers.
+  writeFileSync(path.join(dist, "app-shell.html"), template);
 
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.
