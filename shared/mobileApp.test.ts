@@ -14,20 +14,20 @@ describe("switch", () => {
 });
 
 describe("backTargetFor: detail screens get a back arrow to their tab", () => {
+  it.each(["/explore/stripe", "/ask", "/conversation/501", "/conversation/501?from=inbox"])("%s already draws its own back link: no second arrow", path => {
+    expect(backTargetFor(path)).toBeNull();
+  });
+
   it.each([
-    ["/explore/stripe", "/explore"],
-    ["/explore/stripe?job=12", "/explore"],
-    ["/ask", "/explore"],
     ["/jobs", "/explore"],
-    ["/conversation/501", "/requests"],
-    ["/conversation/501?from=inbox", "/inbox"],
+    ["/jobs?q=designer", "/explore"],
     ["/referrer/impact", "/queue"],
     ["/alerts", "/explore"],
   ])("%s goes back to %s", (path, parent) => {
     expect(backTargetFor(path)).toBe(parent);
   });
 
-  it.each(["/explore", "/requests", "/inbox", "/queue", "/", "/settings", "/explore/", "/explore/a/b"])("%s is a tab or not a detail screen: no arrow", path => {
+  it.each(["/explore", "/requests", "/inbox", "/queue", "/", "/settings"])("%s is a tab or not a detail screen: no arrow", path => {
     expect(backTargetFor(path)).toBeNull();
   });
 });

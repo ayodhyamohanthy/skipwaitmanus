@@ -341,7 +341,7 @@
       "tier": 2,
       "lane": "mobile-app-shell",
       "branch": "agent/queue/mobile-app-shell",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-435",
       "dependsOn": [],
       "owns": [

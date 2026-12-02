@@ -62,4 +62,12 @@ describe("usePullToRefresh", () => {
     await act(async () => { touch("touchend", 0); await Promise.resolve(); await Promise.resolve(); });
     expect(result.current.state).toBe("idle");
   });
+
+  it("a screen with nothing to re-read ignores the pull", () => {
+    const onRefresh = vi.fn();
+    const { result } = renderHook(() => usePullToRefresh({ enabled: true, onRefresh, canRefresh: () => false }));
+    act(() => { touch("touchstart", 0); touch("touchmove", 400); touch("touchend", 0); });
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(result.current.state).toBe("idle");
+  });
 });

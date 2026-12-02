@@ -12,7 +12,7 @@ const firstY = (event: TouchLike): number | null => {
   return point ? point.clientY : null;
 };
 
-export function usePullToRefresh({ enabled, onRefresh }: { enabled: boolean; onRefresh(): Promise<unknown> | unknown }): { state: PullState; distance: number } {
+export function usePullToRefresh({ enabled, onRefresh, canRefresh }: { enabled: boolean; onRefresh(): Promise<unknown> | unknown; /** False when the screen has nothing a pull could re-read. */ canRefresh?: () => boolean }): { state: PullState; distance: number } {
   const [state, setState] = useState<PullState>("idle");
   const [distance, setDistance] = useState(0);
   const start = useRef<number | null>(null);
@@ -20,12 +20,14 @@ export function usePullToRefresh({ enabled, onRefresh }: { enabled: boolean; onR
   const busy = useRef(false);
   const refresh = useRef(onRefresh);
   refresh.current = onRefresh;
+  const allowed = useRef(canRefresh);
+  allowed.current = canRefresh;
 
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
     const reset = () => { start.current = null; current.current = 0; setDistance(0); };
     const onStart = (event: Event) => {
-      if (busy.current || window.scrollY > 0) { start.current = null; return; }
+      if (busy.current || window.scrollY > 0 || allowed.current?.() === false) { start.current = null; return; }
       start.current = firstY(event as TouchLike);
     };
     const onMove = (event: Event) => {

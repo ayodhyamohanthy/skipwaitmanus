@@ -24,14 +24,14 @@ export function pullDistance(startY: number, currentY: number): number {
 const pathOnly = (path: string) => path.split(/[?#]/)[0] ?? "";
 
 /**
- * The tab a detail screen returns to, or null on a tab (or any screen that is
- * not a detail screen). `/conversation/:id?from=inbox` goes back to the inbox.
+ * The tab a detail screen returns to, or null. Null on a tab, on any screen that
+ * is not a detail screen, and on detail screens that already draw their own back
+ * link (the company page's "All companies", the composer and conversations), so
+ * a phone never shows two back controls on one screen.
  */
 export function backTargetFor(path: string): string | null {
   const pathname = pathOnly(path);
-  if (/^\/explore\/[^/]+$/.test(pathname)) return "/explore";
-  if (pathname === "/ask" || pathname === "/jobs" || pathname === "/alerts") return "/explore";
-  if (/^\/conversation\/[^/]+$/.test(pathname)) return new URLSearchParams(path.split("?")[1]?.split("#")[0] ?? "").get("from") === "inbox" ? "/inbox" : "/requests";
+  if (pathname === "/jobs" || pathname === "/alerts") return "/explore";
   if (pathname === "/referrer/impact") return "/queue";
   return null;
 }

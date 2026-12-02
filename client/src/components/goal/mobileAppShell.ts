@@ -57,7 +57,14 @@ export function useMobileAppShell() {
   }, [enabled, location]);
 
   const phone = !matches("(min-width: 641px)");
-  const pull = usePullToRefresh({ enabled: enabled && phone, onRefresh: () => queryClient?.refetchQueries({ type: "active" }) });
+  // Only screens whose data comes through React Query can be re-read by a pull; on
+  // the others (the Queue loads its own way) the pull does nothing rather than
+  // claim a refresh that never happens.
+  const pull = usePullToRefresh({
+    enabled: enabled && phone,
+    canRefresh: () => (queryClient?.getQueryCache().findAll({ type: "active" }).length ?? 0) > 0,
+    onRefresh: () => queryClient?.refetchQueries({ type: "active" }),
+  });
 
   const go = (href: string) => {
     scrollByPath.set(location, window.scrollY);

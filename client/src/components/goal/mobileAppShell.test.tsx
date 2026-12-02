@@ -32,7 +32,7 @@ afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); setMobi
 
 describe("switch off", () => {
   it("no back arrow, no app-shell marker, and tab links are ordinary links", () => {
-    renderAt("/explore/stripe", <GoalShell {...PROPS}><p>page</p></GoalShell>);
+    renderAt("/jobs", <GoalShell {...PROPS}><p>page</p></GoalShell>);
     expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
     expect(document.querySelector("[data-mobile-app-shell]")).toBeNull();
     const tab = bottomBar().querySelector('a[href="/requests"]') as HTMLAnchorElement;
@@ -78,28 +78,45 @@ describe("switch on", () => {
 
   it("a detail screen gets a back arrow to its tab; a tab does not", () => {
     setMobileAppShellForTests(true);
-    renderAt("/explore/stripe", <GoalShell {...PROPS}><p>page</p></GoalShell>);
+    renderAt("/jobs", <GoalShell {...PROPS}><p>page</p></GoalShell>);
     expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/explore");
     cleanup();
     renderAt("/explore", <GoalShell {...PROPS}><p>page</p></GoalShell>);
     expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
   });
 
-  it("a conversation opened from the inbox goes back to the inbox", () => {
+  it("a screen that draws its own back link gets no second arrow", () => {
     setMobileAppShellForTests(true);
-    renderAt("/conversation/501?from=inbox", <GoalShell {...PROPS} active="inbox"><p>page</p></GoalShell>);
-    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/inbox");
+    renderAt("/explore/stripe", <GoalShell {...PROPS}><p>page</p></GoalShell>);
+    expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
+  });
+
+  it("the impact page goes back to the queue", () => {
+    setMobileAppShellForTests(true);
+    renderAt("/referrer/impact", <GoalShell {...PROPS} active="queue" verifiedReferrer><p>page</p></GoalShell>);
+    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/queue");
   });
 
   it("a pull at the top re-reads the screen's queries and says so", async () => {
     setMobileAppShellForTests(true);
     const client = new QueryClient();
+    vi.spyOn(client.getQueryCache(), "findAll").mockReturnValue([{} as never]);
     const refetch = vi.spyOn(client, "refetchQueries").mockResolvedValue(undefined);
     renderAt("/requests", <GoalShell {...PROPS} active="asks"><p>page</p></GoalShell>, client);
     act(() => { touch("touchstart", 0); touch("touchmove", 300); });
     expect(screen.getByRole("status").textContent).toBe("Release to refresh");
     await act(async () => { touch("touchend", 0); await Promise.resolve(); });
     expect(refetch).toHaveBeenCalledWith({ type: "active" });
+  });
+
+  it("a screen with no re-readable data ignores the pull", () => {
+    setMobileAppShellForTests(true);
+    const client = new QueryClient();
+    const refetch = vi.spyOn(client, "refetchQueries");
+    renderAt("/queue", <GoalShell {...PROPS} active="queue" verifiedReferrer><p>page</p></GoalShell>, client);
+    act(() => { touch("touchstart", 0); touch("touchmove", 300); touch("touchend", 0); });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(refetch).not.toHaveBeenCalled();
   });
 
   it("keeps the bottom bar clear of the home indicator in the phone media query", () => {
