@@ -198,6 +198,7 @@ describe("D-414 mobile sign-in", () => {
     render(<GoalSignInPage mobileSignInEnabled={enabled} />);
     expect(screen.getByRole("heading", { level: 1, name: "Sign in to find or give a referral." })).toBeTruthy();
     expect(screen.getByRole("group", { name: "I am here to" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     expect(screen.getByRole("button", { name: "Continue with Microsoft" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "More ways to sign in" })).toBeNull();
   });

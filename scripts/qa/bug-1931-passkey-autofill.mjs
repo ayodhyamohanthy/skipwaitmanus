@@ -44,10 +44,9 @@ try {
     await email.fill("seeker@example.test");
     assert(await page.getByRole("button", { name: "Email me a sign-in link" }).isEnabled());
     await page.screenshot({ path: path.join(output, `after-${width}.png`), fullPage: true });
-    if (width === 390) {
-      const more = page.getByRole("button", { name: "More ways to sign in" });
-      if (await more.count()) await more.click();
-    }
+    // D-440: every layout keeps the saved-passkey button behind "More ways to sign in".
+    const more = page.getByRole("button", { name: "More ways to sign in" });
+    if (await more.count()) await more.first().click();
     const button = page.getByRole("button", { name: "Use a saved passkey" });
     await button.focus();
     await page.keyboard.press("Enter");
