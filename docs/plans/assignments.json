@@ -449,6 +449,60 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "SESSION-revocation-migration",
+      "title": "Migration for per-session revocation, so sign-out can end one device only (Base, D-437 (1))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SESSION-per-device.md",
+      "tier": 1,
+      "lane": "session-revocation-migration",
+      "branch": "agent/queue/session-revocation-migration",
+      "status": "todo",
+      "syncedTo": "D-437",
+      "dependsOn": [],
+      "owns": [
+        "drizzle/deploy/*_session_revocations.sql",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "e2e/session-revocation-schema.e2e.ts",
+        "docs/plans/SESSION-per-device.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Next free SQL number at build time (check main and open PRs). Additive table keyed by session chain id (ssid) with revokedAt; idempotent; applies twice; production migration verified before SESSION-per-device-signout lands.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SESSION-per-device-signout",
+      "title": "Sign out ends only this device; sessions last 365 days sliding; 'sign out of all devices' stays explicit (Base, D-437 (1)(2))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SESSION-per-device.md",
+      "tier": 1,
+      "lane": "session-per-device-signout",
+      "branch": "agent/queue/session-per-device-signout",
+      "status": "todo",
+      "syncedTo": "D-437",
+      "dependsOn": [
+        "SESSION-revocation-migration"
+      ],
+      "owns": [
+        "server/_core/sdk.ts",
+        "server/_core/sessionRevocations.ts",
+        "server/_core/sessionRevocations.test.ts",
+        "server/_core/sdk.test.ts",
+        "server/_core/sessionRenewal.ts",
+        "server/_core/cookies.ts",
+        "server/_core/workosAuth.ts",
+        "server/_core/otpLogin.ts",
+        "server/_core/devAuth.ts",
+        "server/_core/hostedSessionRevoke.ts",
+        "server/_core/workosAuth.test.ts",
+        "e2e/session-multi-device.e2e.ts",
+        "docs/plans/SESSION-per-device.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Logout revokes only the caller's session chain (and only its own WorkOS hosted sid), never sessionsValidAfter for the person. Password reset, suspension, admin and revoke-others still end all. ACCESS_TTL_MS 365 days. Journey: sign in on two browser contexts, sign out one, the other stays signed in; revoke-others signs out the other.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "BYOR-release",
       "title": "Turn on the seeker's one-time invite link: BYOR_LINK_ENABLED and VITE_BYOR_LINK true (Base, D-090, D-426)",
       "row": "ROADMAP",
@@ -1778,6 +1832,28 @@
       "epic": "D-048-p3"
     },
     {
+      "id": "QA-passkey-live",
+      "title": "Live passkey journey on skipwait.me as the demo seeker (live-QA passkey mode), proof before the owner's real-device check (Base, D-437 (3)(4))",
+      "row": "D-172",
+      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
+      "tier": 2,
+      "lane": "qa-passkey-live",
+      "branch": "agent/queue/qa-passkey-live",
+      "status": "todo",
+      "syncedTo": "D-437",
+      "dependsOn": [],
+      "owns": [
+        "scripts/live-qa-passkey.mjs",
+        "scripts/liveQaPasskey.test.ts",
+        ".github/workflows/live-qa.yml",
+        "scripts/liveQaJourneys.test.ts",
+        "docs/plans/DEVICE-SIGNIN-referrer.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-437 (4): the founder checks only after proof. Adds live-qa mode 'passkey': demo seeker, Chrome virtual authenticator, add -> sign out -> autofill sign-in -> button sign-in -> remove, desktop and phone, leaves no passkey behind. Manual dispatch only.",
+      "epic": "D-172"
+    },
+    {
       "id": "DEVICE-SIGNIN-seeker-release",
       "title": "Release seeker passkey/biometric sign-in after a real phone and laptop check: PASSKEY_SIGNIN_ENABLED true, captures at 1280 and 390 (D-408 (1))",
       "row": "D-172",
@@ -1786,16 +1862,26 @@
       "lane": "auth-device",
       "branch": "agent/queue/device-signin-seeker-release",
       "status": "owner",
-      "syncedTo": "D-415",
+      "syncedTo": "D-437",
       "dependsOn": [],
       "owns": [
         "server/_core/passkeyLogin.ts",
         "server/_core/passkeyLogin.test.ts",
         "client/src/components/goal/GoalPasskeySignIn.tsx",
         "docs/plans/DEVICE-SIGNIN-referrer.md",
-        "docs/BUGFREE_GATE.md"
+        "docs/BUGFREE_GATE.md",
+        "client/src/pages/GoalSignIn.tsx",
+        "client/src/pages/passkeyManagement.test.tsx",
+        "client/src/components/goal/GoalPasskeySignIn.test.tsx",
+        "client/src/components/goal/GoalAppShell.tsx",
+        "e2e/passkey-seeker.e2e.ts",
+        "design/goal-ui/captures/passkey-seeker/**",
+        "scripts/live-qa-passkey.mjs",
+        "scripts/liveQaPasskey.test.ts",
+        ".github/workflows/live-qa.yml",
+        "docs/plans/assignments.json"
       ],
-      "note": "Owner D-408. Build is on main (PR #697). Real-device proof required before the flip. D-415 (4)(d), (5), owner Nov 28: parked at owner until the owner's real-device session; then flip in production with the owner present (migration 0115 confirmed first), rollback.yml on any failure.",
+      "note": "Owner D-408. Build is on main (PR #697). Real-device proof required before the flip. D-415 (4)(d), (5), owner Nov 28: parked at owner until the owner's real-device session; then flip in production with the owner present (migration 0115 confirmed first), rollback.yml on any failure. D-437 (3): add 'Add a passkey on this device' for any signed-in seeker and a one-time offer after any sign-in method; prove with a CI virtual-authenticator journey and the same journey live as the demo seeker before the owner's real-device check.",
       "epic": "D-172"
     },
     {
