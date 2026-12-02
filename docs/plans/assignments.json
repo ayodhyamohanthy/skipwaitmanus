@@ -372,7 +372,7 @@
       "tier": 2,
       "lane": "mobile-install",
       "branch": "agent/queue/mobile-install",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-435",
       "dependsOn": [],
       "owns": [
@@ -380,6 +380,10 @@
         "client/src/components/install/installPrompt.test.tsx",
         "client/src/lib/appBadge.ts",
         "client/src/lib/appBadge.test.ts",
+        "client/src/lib/threadApi.ts",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
         "client/src/components/PwaStatus.tsx",
         "client/src/main.tsx",
         "client/public/manifest.webmanifest",
@@ -398,7 +402,7 @@
       "tier": 2,
       "lane": "mobile-device-native",
       "branch": "agent/queue/mobile-device-native",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-435",
       "dependsOn": [],
       "owns": [
@@ -417,6 +421,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "MOBILE_DEVICE_NATIVE off. Every feature has a fallback; location only on tap and never stored; no Contacts API. loginRule/signIn pins must stay green (seeker code autofill is D-406's code).",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MOBILE-near-me",
+      "title": "'Near me' on job location filters: match the person's location to job locations only on tap, with no third-party geocoder and nothing stored (Base, D-435 (3))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 2,
+      "lane": "mobile-near-me",
+      "branch": "agent/queue/mobile-near-me",
+      "status": "architect",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Split from MOBILE-device-native: a location-to-job-location match needs a bundled open city list (e.g. GeoNames, CC-BY) or a server-side match that receives coordinates for the filter alone. Architect: choose one, its size and privacy cost, and the honest fallback; location only on tap, never stored, never sent to a third party.",
       "epic": "ROADMAP"
     },
     {
@@ -931,6 +954,54 @@
       ],
       "note": "D-371 (4). Build docs/plans/LAUNCH-qa-fixes.md.",
       "epic": "D-212"
+    },
+    {
+      "id": "QA-a11y-gate",
+      "title": "Live-QA accessibility check: axe (WCAG 2.2 A/AA) on the core screens at 1280/390 and keyboard-only core journeys; serious or critical fails (Base, D-438)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten-gaps.md",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "lane": "qa-a11y-gate",
+      "branch": "agent/queue/qa-a11y-gate",
+      "dependsOn": [],
+      "owns": [
+        "scripts/live-qa-a11y.mjs",
+        "scripts/liveQaA11y.mjs",
+        "scripts/liveQaA11y.test.ts",
+        ".github/workflows/live-qa.yml",
+        "package.json",
+        "pnpm-lock.yaml",
+        "design/goal-ui/captures/qa-a11y/**",
+        "docs/plans/QUALITY-ten-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-438 (1). Adds dev dependency @axe-core/playwright (free, approved in D-438). Demo accounts only (D-373), never an administrator, no mutation. Findings are filed as bug+automated issues for the picker; fixing them is out of scope."
+    },
+    {
+      "id": "QA-slow-network",
+      "title": "Live-QA slow-network and offline proof at 390: slow-4G page budgets (LCP <= 4.0 s, commit usable <= 5.0 s) and an offline mid-request check that keeps the note and sends exactly once (Base, D-438)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten-gaps.md",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "lane": "qa-slow-network",
+      "branch": "agent/queue/qa-slow-network",
+      "dependsOn": [],
+      "owns": [
+        "scripts/live-qa-network.mjs",
+        "scripts/liveQaNetwork.mjs",
+        "scripts/liveQaNetwork.test.ts",
+        ".github/workflows/live-qa.yml",
+        "design/goal-ui/captures/qa-network/**",
+        "docs/plans/QUALITY-ten-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-438 (2). Demo seeker only; the one request the offline retry sends is withdrawn by the run, checked by request id and ledger key like live-qa-journeys.mjs. Over-budget pages are filed as bug+automated issues; fixing them is out of scope."
     },
     {
       "id": "OPEN-contracts",
@@ -1905,6 +1976,55 @@
       ],
       "note": "Architect first: VAPID keys as declared Worker secrets, opt-in after a benefit line, no personal data in payloads, caps and quiet hours, one-tap off; email stays the record (D-060). D-435 (5): moved from v1.1 to v1.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "SEEKER-wait-expectation",
+      "title": "A waiting seeker sees how long verified employees at that company usually take to answer, only above the 3-request/3-referrer floor; plus the v1 time-to-first-answer admin metric (v1, D-438)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten-gaps.md",
+      "status": "architect",
+      "syncedTo": "D-438",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "lane": "seeker-wait-expectation",
+      "branch": "agent/queue/seeker-wait-expectation",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/QUALITY-ten-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-438 (3). Architect first: write the executable packet and file-owned build rows plus a release row (switch off). Nothing per referrer, no seen/viewed signal (D-006); below the floor an honest line, never an invented figure (D-153)."
+    },
+    {
+      "id": "I18N-hindi",
+      "title": "Hindi, the first D-093 language: complete hi catalogue and Noto Devanagari, hidden until the founder-batch human review of money, credit, legal and trust keys (v1, D-438)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten-gaps.md",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "lane": "i18n-hindi",
+      "branch": "agent/queue/i18n-hindi",
+      "dependsOn": [
+        "D-093.picker",
+        "D-093.mount"
+      ],
+      "owns": [
+        "shared/i18n/locales/hi.json",
+        "shared/i18n/catalog.ts",
+        "shared/i18n/hi.test.ts",
+        "shared/languages.ts",
+        "client/src/lib/languageFont.ts",
+        "client/src/lib/languageFont.test.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "design/goal-ui/captures/i18n-hindi/**",
+        "docs/plans/QUALITY-ten-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-438 (4), D-093 §6.3. Land with reviewed:false; the reviewed:true flip is the last commit, only after a fluent human review is recorded in the PR (D-093 Q2, founder batch). Terms/Privacy stay English. Prices and counts stay data."
     },
     {
       "id": "PICKER-dep-about-to-land",

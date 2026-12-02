@@ -26,6 +26,7 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | XP-request-role-title-migration, XP-request-role-title | packets ready; implementation unverified | [Migration-first title display](XP-request-role-title.md), preserving private-job exclusion and unchanged money inputs |
 | COPY-landing-referral-cost | queued | The landing states today's pricing, not the retired "every ask costs the same" |
 | LAUNCH-qa-fixes | queued | The remaining launch QA fixes |
+| QA-a11y-gate, QA-slow-network | new (D-438) | [Accessibility and slow/offline-network proof](QUALITY-ten-gaps.md) in live QA: axe at 1280/390 plus keyboard-only core journeys; slow-4G page budgets and an offline mid-request check |
 
 **Go-live gate (decided under D-426):**
 1. Every Base row done and verified live on the canonical site, with captures at 1280 and 390.
@@ -49,6 +50,8 @@ Goal: referrers arrive and come back. Done when 50 real companies have a verifie
 | D-048-R-employer-talent, D-048-R-employer-billing | queued | Employer pages' remaining acceptance (24 h Sentry check) |
 | DEVICE-SIGNIN-seeker-release | owner | Seeker passkeys after the owner's phone and laptop check |
 | PUSH-notifications | new, architect (D-427); v1 by D-435 (5) | Free web push, opt-in and capped: a referrer sees a new request in seconds |
+| SEEKER-wait-expectation | new, architect (D-438) | [A waiting seeker sees how long employees at that company usually take](QUALITY-ten-gaps.md), only above the D-086/D-104 floors; also the v1 time-to-first-answer metric |
+| I18N-hindi | new (D-438) | [Hindi](QUALITY-ten-gaps.md), the first D-093 language; hidden until the founder-batch human review of money, legal and trust strings |
 
 ## v1.1: trust and return (days 30 to 60)
 
