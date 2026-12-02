@@ -7,6 +7,16 @@
 >
 > **Owner says `build`, `resume`, `continue` or `next`?** Continue current work, never restart an old plan. First follow [the current-instruction preflight](./docs/BUILD_CONTINUITY.md) (D-225): fetch current main, read latest instructions and decisions plus the previous repo-only outcome, check goal alignment and ownership, then use `node scripts/next-task.mjs --claim "<your model name>"`. Read its assignment against those decisions before implementation; stale or conflicting context holds only the affected task. Claude sessions build too; any capable session takes any task the picker hands it (D-348, owner, Nov 16, superseding D-225's reasoning-only role). Keep the picker's exact session-tagged name for later flags. The picker is not proof that the preflight was read.
 
+## Erasure completion recovery (D-436, D-200 unblock)
+
+`docs/plans/PRIVACY-erasure-recovery.md` registers contracts, additive migration
+and durable runtime/delivery repair before the retained erasure release. The
+existing probe reproduces premature and duplicate completion notices. Confirm
+identity removal before notification, preserve compatible progress logs and
+reconcile uncertain sends without blind retry. The switch stays off; provider
+retention, founder-named test account and all release acceptance gates remain.
+Planning is not a runtime fix, migration, legal exemption or activation proof.
+
 ## Private outcome execution planning (D-426)
 
 `docs/plans/OUTCOME-tracking.md` registers six file-owned v1.1 children then
