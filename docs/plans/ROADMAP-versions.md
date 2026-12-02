@@ -47,7 +47,8 @@ Goal: referrers arrive and come back. Done when 50 real companies have a verifie
 | D-099-bonus-pages | queued | Sourced referral-bonus pages (loop L5) |
 | REASONS-coach-contracts → REASONS-coach-migration → REASONS-coach-durable-store → REASONS-coach-provider-route → REASONS-coach-ui-qa → REASONS-coach-release | packet-backed v1 build/release | [Five children and retained release](REASONS-coach-release.md): durable free-only admission and a sole-provider coach; baseline stays dark, implementation/migration/release unverified |
 | AUTH-email-link-code, AUTH-email-link-release | queued | Email link plus code sign-in for everyone (D-406) |
-| D-048-R-employer-talent, D-048-R-employer-billing | queued | Employer pages' remaining acceptance (24 h Sentry check) |
+| D-048-R-employer-talent | queued | Employer talent page acceptance |
+| D-048-R-employer-billing | acceptance verified — D-048-R-employer-billing | Signed-in 1280/390 QA and employer-route 24 h Sentry check recorded in [the release evidence](../../design/goal-ui/captures/employer-billing/release-20261202/README.md) |
 | DEVICE-SIGNIN-seeker-release | owner | Seeker passkeys after the owner's phone and laptop check |
 | PUSH-notifications | new, architect (D-427); v1 by D-435 (5) | Free web push, opt-in and capped: a referrer sees a new request in seconds |
 | SEEKER-wait-expectation | new, architect (D-438) | [A waiting seeker sees how long employees at that company usually take](QUALITY-ten-gaps.md), only above the D-086/D-104 floors; also the v1 time-to-first-answer metric |
