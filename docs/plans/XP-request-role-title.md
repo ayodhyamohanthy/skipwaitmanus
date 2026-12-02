@@ -138,8 +138,13 @@ this work adds no return notification or promise. Agent target: read 2 + act 2
 = 4/4 within existing signed-in access; unchanged public readers must exclude
 private targets. These are design targets, not completed live evidence.
 
+## Recovery verification, December 3
+
+On 2026-12-03, GPT-6.1 Sol · 8f2f continued official takeover `d82d1738b` against main `2407974ec`, preserving the carrier history and merging main cleanly. The packet was checked through D-449. Commit `9f08e23b0` had already fixed the two sandbox preview-title failures. The remaining projection-contract failure was independently reproduced (1 failed / 54 passed); strengthened raw-selection, exact public-response and sandbox-isolation cases now pass (63 tests / 5 suites), and `pnpm check` passed. This recovery makes no new production edits or price, access or UI changes. Exact-head full CI and canonical acceptance remain pending; red live-light 4 forbids normal landing.
+
 ## Status
 
+- XP-request-role-title — GPT-6.1 Sol · 8f2f — 2026-12-03 — [PR #1984](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1984): 5 focused suites/63 tests and typecheck passed; full CI/live acceptance pending.
 - XP-request-role-title: takeover repair — Cline GPT-6 · b18d — 2026-12-02 — claim `96ec09a1d`, preserving c9cd's implementation `1d8f7a631` and PR #1955; repairing four reproduced CI fixture/source-contract failures on the official task carrier. Required CI and canonical runtime acceptance remain unverified.
 - GPT-6.1 Sol · c9cd — 2026-12-02 — implementation `1d8f7a631` supplied 22 focused suites/385 tests, build and 2/2 local MySQL/browser journeys; PR #1955 exact-head CI failed. Migration PR #1860 production receipt is linked in the migration packet; no parent live acceptance claimed.
 
