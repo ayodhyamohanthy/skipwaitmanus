@@ -458,6 +458,42 @@ IDs are unique and never reused: immediately before committing a new entry, fetc
 | D-437 | 2026-12-01 | **Stay signed in on every device for as long as possible; sign out ends only this device; passkeys ship complete and proven; and every change starts with a 10/10 precheck and reaches the founder only with proof (owner, Dec 1 2026, in this Claude Code session: "users can sin in in desktop and mobile at a time no session log out should be there", "let users be signed in for long time as possible", "when you say me to check i expect you everything is working and you have proofs", "you check confirm test then come to me at final stage", "always do a precheck on what can make something 10/10", "and help us reach our goal", "superior user experience first time ,every time any device any location", "any user"; technical rulings under D-434 (2)).** (1) **Many devices at once.** A person can be signed in on desktop and phone together, and signing in on one never signs out another. **Sign out ends only this device's session**: today `sdk.revokeSession` moves `sessionsValidAfter` for the whole person and revokes every WorkOS hosted session, so signing out on a phone also signs out the laptop. 'Sign out of all devices' stays an explicit choice in Settings (`/api/account/sessions/revoke-others`), and password reset, suspension and admin action still end every session at once (security unchanged). This needs a per-session revocation record, so the migration is its own Tier 1 row first (`SESSION-revocation-migration`), then `SESSION-per-device-signout`. (2) **As long as possible.** The sliding session grows from 30 to 365 days, renewed on use (the existing daily renewal), so anyone who opens SkipWait at least once a year is never asked to sign in again. The sign-in methods do not change (the D-030/D-406/D-408 founder-locked rule stands); a referrer's referrer actions still need the work-email proof those rules require. (3) **Passkeys ship complete.** Today a seeker can save a passkey only right after an email-and-password sign-in, so anyone who signs in with Google has no way to add one, and the management page only removes passkeys. Therefore `DEVICE-SIGNIN-seeker-release` also adds 'Add a passkey on this device' for any signed-in seeker and offers it once after any sign-in method. It is proven by a CI journey on MySQL 8 with Chrome's virtual authenticator (add, sign out, sign in with the passkey, remove) and by the same journey on skipwait.me as the demo seeker, before the founder's real-device check. (4) **The 10/10 precheck and proof rule (binding for every session).** Before building or handing over anything, a session first writes what would make it 10/10 for the user, first time and every time, for any user (every audience, screen-reader and keyboard users, every supported language), on any device and entry path (for example Google sign-in, not only email) and from any location (any country, slow or offline network), the empty, error and offline states, and what would make a person trust it and tell a friend. It builds to that list, then proves it itself: tests, a journey signed in as that audience on desktop and phone, and live checks with screenshots. Only the steps that truly need the founder reach him, last and with the proof attached. A request to the founder without that proof is a defect. | Owner messages in this session, Dec 1 2026; `server/_core/sdk.ts` revokeSession → `db.revokeUserSessions` (whole person) and `workosAuth.ts` logout revoking all hosted sessions; `ACCESS_TTL_MS` 30 days; `client/src/pages/GoalSignIn.tsx` management page has no add action; `PasskeyEnrollmentOffer` only after password or email-code sign-in | Extends D-434 (1) with the precheck rule; amends the Oct 16 30-day sliding session mandate to 365 days. Affects tasks: DEVICE-SIGNIN-seeker-release, SESSION-revocation-migration, SESSION-per-device-signout | adopted - owner (Claude Code · cb1d) |
 | D-438 | 2026-12-02 | **Four 10/10 gaps that no queued row was building get rows: an automated accessibility check, slow-network and offline proof, an honest answer-time line for waiting seekers, and Hindi (owner, Dec 2 2026, in this Claude Code session: "What 10/10 are we missing nd not building", then "Push these"; decided under D-434 (2) and D-427).** (1) **`QA-a11y-gate` (Base, rated 10/10):** a live-QA `a11y` mode scans the signed-out and demo signed-in core screens at 1280 and 390 with axe (WCAG 2.2 A/AA) and fails on serious or critical violations. It also walks both core journeys by keyboard only. D-437 names screen-reader and keyboard users, and nothing measured them. The free dev dependency `@axe-core/playwright` is approved here (team rule package gate). (2) **`QA-slow-network` (Base, 9/10):** a live-QA `network` mode at 390 on slow 4G holds each core page to LCP ≤ 4.0 s and a usable commit ≤ 5.0 s. It proves that going offline mid-request keeps the typed note and creates nothing, and that the retry sends exactly one request. (3) **`SEEKER-wait-expectation` (v1, 9/10, architect first):** a per-company median time from first visibility to the first referrer decision over 90 days. It is shown before send and on a waiting request only at ≥3 answered requests and ≥3 distinct deciding referrers (D-086/D-104 floors); below the floor an honest line replaces it. Nothing per referrer and no seen/viewed signal, so no referrer pressure (D-006). The platform median is also the admin metric for the D-426 v1 exit number. (4) **`I18N-hindi` (v1, 9/10):** the first per-language row under D-093 §6.3. The full Hindi catalogue and its Noto Devanagari font land hidden (`reviewed: false`). The money, credit, legal and trust keys need a fluent human review, which goes in the founder's batch (D-093 Q2, D-434 (3)) before Hindi becomes selectable. Terms and Privacy stay English. (5) **Not registered:** bug issues #1930 and #1931 are already picker tasks through PICKER-bug-issues. (6) **Unchanged:** prices, money, login methods, legal text and every production switch. All new dependencies are free; no spending. Strongest counterargument: none of these adds referrer supply, the real go-live gap (D-429 gate 3); they make the product right, not useful. | Queue and code audit on main `0410338f`, Dec 2 2026: no accessibility scanner in `package.json`, CI, `e2e/` or live QA; no throttled or offline live-QA step; no answer-time line in `client/src`; `shared/i18n/locales/` holds only a README (`docs/plans/QUALITY-ten-gaps.md`) | New rows under D-427. Affects tasks: QA-a11y-gate, QA-slow-network, SEEKER-wait-expectation, I18N-hindi | adopted - Claude Code · 3b5b (CEO, D-434) |
 
+### December 2 employer-talent acceptance ruling (D-200)
+
+`Cline GPT-6 · 583d` took the official `D-048-R-employer-talent` unblock
+`f49e355e8` after three 25-second lock retries. The old report's future
+24-hour endpoint has elapsed. [Fresh employer QA 46864441147](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46864441147)
+passed sign-in and all six employer route/viewport checks; its talent page
+captures at 1280/390 are readable. Four event-level production queries (web
+URL/transaction and backend talent API URL/transaction) for November 30
+17:50 UTC through December 1 17:50 UTC each returned zero, with no additional
+page. Other production events existed. The [evidence receipt](../design/goal-ui/captures/employer-talent/acceptance-20261202/README.md)
+records separate web/API identities and preserves the incomplete menu proof.
+
+**Ruling, rated 9/10 for truthful acceptance:** this is no longer a time or
+credential block. The remaining capture defect is generated by
+`scripts/live-qa-signed-in.mjs`: visibility of Sign out can precede completion
+of the account menu's finite fade-in, and the runner takes a screenshot at
+that point. Both fresh menu images are translucent. A deterministic paused
+fade reproduction shows ordinary capture at opacity 0.5 and Playwright's
+`animations: "disabled"` capture at 1. Add exactly that option to the open-menu
+screenshot, retaining every existing menu visibility, Escape, route and error
+assertion; add a regression asserting the screenshot option. Do not alter
+product animation, menu styling, auth, workflows, endpoint contracts or data.
+
+The existing release row gains only `scripts/live-qa-signed-in.mjs` and
+`scripts/liveQaSignedIn.test.ts` for this repair. It keeps its current queue
+position, branch, dependencies and `todo` status. After this docs ruling lands,
+the official picker assigns the source repair on that row's existing carrier;
+required CI and a fresh employer navigate run must show readable, settled menu
+captures at 1280/390 before completion. The 24-hour route receipt is retained;
+recheck current canonical identity/readiness and route errors after the new
+run. No release switch is replayed and no founder input is needed. Strongest
+counterargument: a capture change cannot prove actual contrast; inspect the
+new pixels and leave acceptance open if they are still unreadable. D-370
+removes the historical review gate, never the evidence requirement.
+
+
 ### D-427 execution record, December 1, 2026 (decided under D-200)
 
 `SHARE-waiting-request` now has an [executable v1 packet](plans/SHARE-waiting-request.md)
@@ -1810,6 +1846,41 @@ planning, no runtime, rollout, new owner-policy ID, price, legal, login, money,
 notification, dependency, setting or spending change.
 Affects tasks: SEEKER-wait-expectation, SEEKER-wait-contracts,
 SEEKER-wait-backend, SEEKER-wait-ui.
+
+## December 2 erasure-release recovery ruling (D-200/D-223/D-436)
+
+Official unblock Cline GPT-6 · f00f (`35fc9c990`) audited current main
+`a6e060f44`, the unchanged erasure runtime, and draft acceptance PR #1954
+at `722990cb41188f537038fb6a894265777e45c684`. An independent clean-environment
+execution of its existing probe exited 1 with two intended-contract violations:
+identity-removal failure sent one completion email while identity remained
+(expected zero); lost progress save and retry sent two notices (expected one).
+Its green CI 46876416113 is bounded acceptance evidence, not a repaired release.
+
+Ruling within existing D-436 truthfulness/idempotency requirements: register
+three Base file-owned contracts/migration/runtime recovery children immediately
+before the retained `PRIVACY-erasure-release`, and add runtime recovery as its
+activation dependency. Exact contracts and proof are in
+`docs/plans/PRIVACY-erasure-recovery.md`. Confirm every deletion before a
+completion notice; durably minimize/preserve then purge the verified recipient;
+retain compatible erasure-v1 decoding; fence concurrent workers and reconcile
+uncertain provider acceptance without blind resend. A lease/outbox alone does
+not establish exactly-once external delivery; unavailable provider guarantees
+remain a release gate. Encrypted recipient data is still personal data, never
+a legal-retention exemption.
+
+Preserve #1954's test-only carrier and evidence, unrelated queue order/holders,
+existing provider/continuity-retention disposition, active-storage/hold checks,
+SDK/multi-worker/audience acceptance and the founder-named disposable live
+account. The switch stays false. Rating 9/10: repairs two reproduced trust defects;
+strongest counterargument is that an external send cannot be made atomic by a
+local transaction, hence the explicit uncertain state and reconciliation proof.
+No new owner-policy ID, runtime fix, SQL allocation/application, dependency,
+provider guarantee, legal text, money/login rule, spending or live erasure is
+claimed or authorized by this docs-only ruling.
+Affects tasks: PRIVACY-erasure-recovery-contracts,
+PRIVACY-erasure-recovery-migration, PRIVACY-erasure-recovery,
+PRIVACY-erasure-release.
 
 ## December 2 v1 browser-push execution packet (decided under D-200/D-223)
 

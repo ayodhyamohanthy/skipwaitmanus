@@ -478,6 +478,87 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "PRIVACY-erasure-recovery-contracts",
+      "title": "Lock erasure completion truth, compatible progress and durable notification recovery contracts (Base, D-436)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-recovery.md",
+      "tier": 1,
+      "lane": "privacy-erasure-recovery-contracts",
+      "branch": "agent/queue/privacy-erasure-recovery-contracts",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": ["PRIVACY-erasure-workflow"],
+      "owns": [
+        "shared/privacyErasureRecovery.ts",
+        "shared/privacyErasureRecovery.test.ts",
+        "docs/plans/PRIVACY-erasure-recovery.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-200 unblock ruling: strict versioned recovery/storage blueprint before SQL. Preserve erasure-v1 log positions; deletion must precede completion notice; encrypted temporary recipient is personal data, not a retention exemption. Define uncertain send/reconciliation; switch stays off.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "PRIVACY-erasure-recovery-migration",
+      "title": "Add durable erasure recovery and completion-notice receipt storage before runtime (Base)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-recovery.md",
+      "tier": 1,
+      "lane": "privacy-erasure-recovery-migration",
+      "branch": "agent/queue/privacy-erasure-recovery-migration",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": ["PRIVACY-erasure-recovery-contracts"],
+      "owns": [
+        "drizzle/deploy/*_privacy_erasure_recovery.sql",
+        "e2e/privacy-erasure-recovery-schema.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/PRIVACY-erasure-recovery.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Allocate next free SQL number at build after checking main/open PRs. Additive, unique request/notice receipt, claim/version fences and minimized recipient lifecycle per contracts. Apply-twice and production migration proof before schema-dependent code; no activation.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "PRIVACY-erasure-recovery",
+      "title": "Repair premature and duplicate erasure completion notices with durable cross-worker recovery (Base)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-recovery.md",
+      "tier": 1,
+      "lane": "privacy-erasure-recovery",
+      "branch": "agent/queue/privacy-erasure-recovery",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": ["PRIVACY-erasure-recovery-migration"],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/privacyErasure.ts",
+        "server/privacyErasure.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "server/privacyErasureRecovery*.ts",
+        "server/privacyErasureDelivery*.ts",
+        "server/privateReferralRoutes.ts",
+        "server/emailDelivery.ts",
+        "server/emailDelivery.test.ts",
+        "shared/privacyErasure.ts",
+        "shared/privacyErasure.test.ts",
+        "client/src/pages/goal/admin-people/GoalAdminPrivacyRequests.tsx",
+        "client/src/pages/goal/admin-people/adminPrivacyRequests.goal.test.tsx",
+        "e2e/privacyErasureRecoveryProbe.ts",
+        "e2e/privacy-erasure-recovery.e2e.ts",
+        "design/goal-ui/captures/privacy-erasure/**",
+        "AGENTS.md",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/plans/PRIVACY-erasure-workflow.md",
+        "docs/plans/PRIVACY-erasure-recovery.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "One integration owner; models only after verified migration. Original PR #1954 probe must pass unchanged expectations. Confirm deletion before notice, preserve recipient safely, fence concurrent workers, reconcile uncertain send without blind resend. Real-MySQL crash/retry/concurrency and SDK/access checks; scoped email changes preserve other callers. Flag false; no legal/provider-retention waiver or live erasure.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "PRIVACY-erasure-release",
       "title": "Turn on erasure completion: ERASURE_COMPLETION_ENABLED true after a live check on a test account (Base, D-436)",
       "row": "ROADMAP",
@@ -488,7 +569,8 @@
       "status": "todo",
       "syncedTo": "D-438",
       "dependsOn": [
-        "PRIVACY-erasure-workflow"
+        "PRIVACY-erasure-workflow",
+        "PRIVACY-erasure-recovery"
       ],
       "owns": [
         "shared/privacyErasure.ts",
@@ -497,7 +579,7 @@
         "docs/plans/PRIVACY-erasure-workflow.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-436 release: flip only the constant and its pin. Before landing: admin captures at 1280/375 in the QA sandbox (REVIEWER_ALLOW_ADMIN there only), a fixture or sandbox journey request -> review -> complete, and the founder's decision on the provider-side gaps listed in the packet Status (Clarity/Sentry/Chargebee customer record). A live erasure is an action on a real account: run it only on a test account the founder names.",
+      "note": "D-436 release: activation only after the three PRIVACY-erasure-recovery children and all prior gates. Existing test-only PR #1954 remains a separate acceptance carrier, never activation proof. Admin 1280/375 sandbox captures, durable completion/recovery and provider/continuity-retention disposition remain required. ERASURE_COMPLETION_ENABLED stays false; live erasure only on the disposable test account the founder names.",
       "epic": "ROADMAP"
     },
     {
@@ -927,7 +1009,21 @@
         "client/src/pages/conversation/ReferrerConversation.tsx",
         "design/goal-ui/content.json",
         "client/src/pages/myRequests.goal.test.tsx",
+        "client/src/pages/myRequests.empty.test.tsx",
+        "client/src/pages/myRequests.pendingStates.test.tsx",
+        "client/src/pages/myRequests.sampleStates.test.tsx",
+        "client/src/pages/myRequests.statusHelp.test.tsx",
+        "client/src/pages/myRequests.withdraw.test.tsx",
+        "client/src/pages/myCompanyInbox.goalReview.test.tsx",
+        "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "client/src/pages/myCompanyInbox.pinnedWork.test.tsx",
+        "client/src/pages/myCompanyInbox.serverAccess.test.tsx",
+        "client/src/pages/myCompanyInbox.stepUp.test.tsx",
+        "client/src/pages/conversation/SeekerConversation.goal.test.tsx",
+        "client/src/pages/referralConversation.test.tsx",
         "design/goal-ui/captures/xp-referral-words/",
+        "e2e/report-from-conversation.e2e.ts",
+        "e2e/withdraw.e2e.ts",
         "docs/plans/XP-first-experience.md",
         "docs/plans/assignments.json"
       ],
@@ -1897,7 +1993,7 @@
       "lane": "d048-release-employer-talent",
       "branch": "agent/queue/d048-r-employer-talent",
       "status": "todo",
-      "syncedTo": "D-416",
+      "syncedTo": "D-438",
       "dependsOn": [
         "D-048-p3-employer-talent"
       ],
@@ -1908,9 +2004,11 @@
         "client/src/pages/goal/employer-talent/talent.goal.test.tsx",
         "client/src/pages/TalentDiscovery.tsx",
         "client/src/pages/goal/employer-talent/**",
-        "design/goal-ui/captures/employer-talent/**"
+        "design/goal-ui/captures/employer-talent/**",
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts"
       ],
-      "note": "Per-surface release row (D-317), directly after its build under D-332/FIFO. Add employer-talent to RELEASED and its exact-list pin. D-342 bounds the two added client paths to PR #1210 review 6912897217 F1-F3: invalidate opened and late profiles on list refresh/current access loss; allow only the latest list request to commit data/error/loading across initial load and searches; reconcile a confirmed unlock with a concurrently displayed row without restoring a filtered-out row. Write deterministic red-first tests, including stale failures, pending searches and initial-load ordering. Amendment must land before runtime repair. Preserve the original build/release contributions, findings and official fix/review markers; no manual claim or Fixed verdict here. Existing unmerged instinct/qualify-employer-talent-nov9 candidate remains uncertified, with actual provenance retained if reused. Endpoint shapes, prices, billing/debits, consent/access, auth, providers, schema and sales switches unchanged. Gates before landing: current-main composition; kit-drift check; flag-on behavior/failure/race tests; captures at 1280 and 390; fresh independent Tier 1 review by a model that built/fixed neither page nor release; exact required CI and protected merge. Report captures to owner; no real-money QA. Later release landers merge main and keep every released id. D-342 changes only bounded repair owns, syncedTo and this note; branch, status, tier, dependencies and queue position stay unchanged. D-344 (2) (Nov 16): fix-in-place. This row also owns its page's files from D-048-p3-employer-talent, so an independent-review finding on the page is fixed on this row's own pull request, with no separate register ruling. A finding in a file outside these owns (for example the shared shell) is still routed to that file's row, as D-338 did. The tier, the switch, the gates and the independent review are unchanged. D-346 (2) (Nov 16): the employer surfaces follow the launch set (owner: \"employers model can pushed a bit later\"). Work already in progress, such as PR #1210, continues; new employer builds come after the launch set. D-416 (Nov 28): parked at owner until the repository secret REVIEWER_EMPLOYER_PASSWORD exists; then extend the reviewer reset and Live QA runner to the employer role and take the signed-in 1280/390 captures plus the 24 h Sentry check. Unparked Nov 30 (Claude Code · c9d4, D-200): D-422 (3) records the owner added REVIEWER_EMPLOYER_PASSWORD and Live QA signs in as the employer, which is D-416's only park condition. Captures: signed-in Live QA run 46478522328 on live web 00eb6acb5 / API e22ee274d, every employer route 200 at 1280 and 390, no sideways scroll, no page, console or request errors, account menu present (the earlier red, run 46470759368, was BUG-1798, fixed by #1805; the runner closed issues #1798-#1800); the 12 captures are the run's artifact live-qa-00eb6acb5f94d4dba933c7c726c10b7334ac7296 (employer/employer-{talent,billing}-{1280,390}[-account-menu].png). Remaining and unverified: the 24 h Sentry check on this page's routes from the 00eb6acb5 release (about 17:50 UTC Nov 30 to 17:50 UTC Dec 1); then mark done.",
+      "note": "Per-surface release row (D-317), directly after its build under D-332/FIFO. Add employer-talent to RELEASED and its exact-list pin. D-342 bounds the two added client paths to PR #1210 review 6912897217 F1-F3: invalidate opened and late profiles on list refresh/current access loss; allow only the latest list request to commit data/error/loading across initial load and searches; reconcile a confirmed unlock with a concurrently displayed row without restoring a filtered-out row. Write deterministic red-first tests, including stale failures, pending searches and initial-load ordering. Amendment must land before runtime repair. Preserve the original build/release contributions, findings and official fix/review markers; no manual claim or Fixed verdict here. Existing unmerged instinct/qualify-employer-talent-nov9 candidate remains uncertified, with actual provenance retained if reused. Endpoint shapes, prices, billing/debits, consent/access, auth, providers, schema and sales switches unchanged. Gates before landing: current-main composition; kit-drift check; flag-on behavior/failure/race tests; captures at 1280 and 390; fresh independent Tier 1 review by a model that built/fixed neither page nor release; exact required CI and protected merge. Report captures to owner; no real-money QA. Later release landers merge main and keep every released id. D-342 changes only bounded repair owns, syncedTo and this note; branch, status, tier, dependencies and queue position stay unchanged. D-344 (2) (Nov 16): fix-in-place. This row also owns its page's files from D-048-p3-employer-talent, so an independent-review finding on the page is fixed on this row's own pull request, with no separate register ruling. A finding in a file outside these owns (for example the shared shell) is still routed to that file's row, as D-338 did. The tier, the switch, the gates and the independent review are unchanged. D-346 (2) (Nov 16): the employer surfaces follow the launch set (owner: \"employers model can pushed a bit later\"). Work already in progress, such as PR #1210, continues; new employer builds come after the launch set. D-416 (Nov 28): parked at owner until the repository secret REVIEWER_EMPLOYER_PASSWORD exists; then extend the reviewer reset and Live QA runner to the employer role and take the signed-in 1280/390 captures plus the 24 h Sentry check. Unparked Nov 30 (Claude Code · c9d4, D-200): D-422 (3) records the owner added REVIEWER_EMPLOYER_PASSWORD and Live QA signs in as the employer, which is D-416's only park condition. Captures: signed-in Live QA run 46478522328 on live web 00eb6acb5 / API e22ee274d, every employer route 200 at 1280 and 390, no sideways scroll, no page, console or request errors, account menu present (the earlier red, run 46470759368, was BUG-1798, fixed by #1805; the runner closed issues #1798-#1800); the 12 captures are the run's artifact live-qa-00eb6acb5f94d4dba933c7c726c10b7334ac7296 (employer/employer-{talent,billing}-{1280,390}[-account-menu].png). December 2 D-200 unblock: the full recorded 24 h route watch elapsed and four event-level web/API URL/transaction queries returned zero; fresh employer QA 46864441147 passes six route/viewport checks. Both menu PNGs are captured during fade-in, so settled contrast remains unverified. After the docs ruling lands, this row owns the two Live QA script/test paths only to add animations: disabled to the open-menu screenshot and its regression. Preserve every visibility, Escape and error check, product animation and draft #1814 history. Run required CI and fresh employer QA with inspected settled 1280/390 captures before done; no time, credential or owner block remains. D-370 supersedes historical independent-review wording.",
       "epic": "D-048-p3"
     },
     {
@@ -13587,6 +13685,76 @@
         "docs/plans/assignments.json"
       ],
       "note": "Architect first: match in memory and delete, explicit consent, nothing stored or sent automatically.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OWNER-dec2-directions",
+      "title": "Owner's Dec 2 directions: no dead end at uncovered companies, shorter sign-in, location-first jobs, the 30-second and agent-ready gauges, agent-first gate, audience growth, long-range vision (D-439 to D-446)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 1,
+      "lane": "owner-dec2-directions",
+      "branch": "agent/queue/owner-dec2-directions",
+      "status": "in-review",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "Built by a Claude Code session on the owner's direct instructions of Dec 2 2026 (he wrote 'go with recommended options' and 'i trust you'); its pull request carries the work and the D-439 to D-446 register entries. No production switch is flipped by it: the agent release order is recorded in D-444.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "AGENT-READ-company-pages",
+      "title": "Company pages readable by agents, LLMs and search without JavaScript: prerendered facts, request link and Organization JSON-LD for every directory company (D-443, D-445)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "agent-read-company-pages",
+      "branch": "agent/queue/agent-read-company-pages",
+      "status": "in-review",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "Being built by the Claude Code session that registered it (D-447). Proof: a plain curl of /explore/<slug> shows the company's facts in HTML; sitemap lists every company page.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "AGENT-READ-robots",
+      "title": "robots.txt allows well-behaved agents to read public search and company endpoints while private /api paths stay disallowed (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "agent-read-robots",
+      "branch": "agent/queue/agent-read-robots",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "docs/AGENT_READY.md gap 2. Keep scripts/llmsTxt.test.ts and the public-route list aligned; private routes stay blocked.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MAGIC-sent-followup",
+      "title": "The sent screen says how and when the seeker will hear back and never says 'credit' (D-442 gauge gap, D-180)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "magic-sent-followup",
+      "branch": "agent/queue/magic-sent-followup",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "docs/MAGIC_GAUGE.md 'Where we stand': sentAskDetail in client/src/pages/explore/useAskComposer.tsx. Money facts stay from shared/moneyCopy.ts; no money behaviour change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "AGENT-release",
+      "title": "Release agent access: D-178.release section 8 proof on the D-393 sandbox, then the agent and auto-send switches with SKIPPIE_AGENT_USER_IDS=all through a reviewed config change, verified live (D-444)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 1,
+      "lane": "agent-release",
+      "branch": "agent/queue/agent-release",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live.",
       "epic": "ROADMAP"
     }
   ]
