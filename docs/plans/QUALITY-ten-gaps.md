@@ -83,4 +83,4 @@ No price, plan, money, login-method, legal or Terms/Privacy change. No spending:
 
 ## Status
 - Dec 2 2026: registered by Claude Code · 3b5b (D-438).
-- QA-a11y-gate: built — GPT-6.1 Sol · 47bc — 2026-12-02 — helpers [1596426ef](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/1596426ef32a38504aa5a56001af6749407312cc), read-only runner/mode and 182 focused QA tests; local public scans find name/target defects, while signed-in dispatch and required CI remain unverified.
+- QA-a11y-gate: make-green — Cline GPT-6 · ca2e — 2026-12-02 — [PR #1952](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1952), main `2098f2dab` integrated; restore the journey-mode assertion rejected by test-integrity; prior canonical [run 46859167750](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46859167750) verified both demo identities, 30 captures and seven filed defects; exact-head CI and referrer decision-view coverage remain unverified.
