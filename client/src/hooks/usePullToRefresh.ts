@@ -25,6 +25,8 @@ export function usePullToRefresh({ enabled, onRefresh, canRefresh }: { enabled: 
 
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
+    // A refresh can settle after the screen (or a test) has gone; never set state then.
+    let alive = true;
     const reset = () => { start.current = null; current.current = 0; setDistance(0); };
     const onStart = (event: Event) => {
       if (busy.current || window.scrollY > 0 || allowed.current?.() === false) { start.current = null; return; }
@@ -50,13 +52,14 @@ export function usePullToRefresh({ enabled, onRefresh, canRefresh }: { enabled: 
       try { pending = refresh.current(); } catch (error) { pending = Promise.reject(error); }
       Promise.resolve(pending)
         .catch(() => { /* the screen keeps its own error state; the pull only re-reads */ })
-        .finally(() => { busy.current = false; setState("idle"); });
+        .finally(() => { busy.current = false; if (alive) setState("idle"); });
     };
     window.addEventListener("touchstart", onStart, { passive: true });
     window.addEventListener("touchmove", onMove, { passive: true });
     window.addEventListener("touchend", onEnd);
     window.addEventListener("touchcancel", onEnd);
     return () => {
+      alive = false;
       window.removeEventListener("touchstart", onStart);
       window.removeEventListener("touchmove", onMove);
       window.removeEventListener("touchend", onEnd);
