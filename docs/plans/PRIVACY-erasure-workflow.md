@@ -34,3 +34,4 @@ Every step must be safe to run twice. A partial failure leaves the request `in_r
 
 ## Status
 - Dec 1 2026: registered by Claude Code · cb1d (D-436).
+- PRIVACY-erasure-workflow: in progress — Claude Code · e451 — 2026-12-02 — branch agent/queue/privacy-erasure-workflow.
