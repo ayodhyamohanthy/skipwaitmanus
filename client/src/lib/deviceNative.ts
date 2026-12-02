@@ -18,7 +18,7 @@ export function deviceNativeEnabled(): boolean { return testOverride ?? MOBILE_D
  * (pinned by deviceNative.test.ts), so switching off removes both together.
  */
 export const SHARE_TARGET_MANIFEST_ENTRY = Object.freeze({
-  action: "/share",
+  action: "/share-target",
   method: "GET",
   params: Object.freeze({ title: "title", text: "text", url: "url" }),
 });
@@ -125,7 +125,7 @@ function webLink(candidate: string | null): string | null {
 }
 
 /**
- * The job link from an Android share (GET /share?title=&text=&url=). Apps put
+ * The job link from an Android share (GET /share-target?title=&text=&url=). Apps put
  * the link in `url` or inside `text` ("… https://… via LinkedIn"); anything
  * that is not one http(s) link of reasonable length is refused.
  */

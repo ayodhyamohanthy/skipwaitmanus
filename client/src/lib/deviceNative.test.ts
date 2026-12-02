@@ -161,8 +161,8 @@ describe("extractSharedJobLink (Android share target)", () => {
 
 describe("manifest share target", () => {
   const manifest = JSON.parse(readFileSync(path.resolve(__dirname, "../../public/manifest.webmanifest"), "utf8")) as Record<string, unknown>;
-  it("is a GET to /share carrying title, text and url", () => {
-    expect(SHARE_TARGET_MANIFEST_ENTRY).toEqual({ action: "/share", method: "GET", params: { title: "title", text: "text", url: "url" } });
+  it("is a GET to /share-target carrying title, text and url", () => {
+    expect(SHARE_TARGET_MANIFEST_ENTRY).toEqual({ action: "/share-target", method: "GET", params: { title: "title", text: "text", url: "url" } });
   });
   it("is in the manifest exactly when the switch is on (the release adds both together)", () => {
     if (MOBILE_DEVICE_NATIVE) expect(manifest.share_target).toEqual(SHARE_TARGET_MANIFEST_ENTRY);
