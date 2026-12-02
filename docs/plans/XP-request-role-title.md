@@ -73,7 +73,9 @@ Insert the child immediately before the existing Base parent, retaining every ex
 - `@server/db.ts`: only the audited creation, public/saved-job exclusion, eligible-review preparation and request display-title projections, plus `@server/privateReferralRoutes.ts`'s predicate/dependency contract. Existing money/classifier inputs and transitions are untouched.
 - `@server/adminSupport.ts`, `@server/askInvites.ts`: their existing authorized title projections only.
 - `@server/referralReviewDispatch.ts`, `@server/referrerReviewEmail.ts`, `@server/reviewDeliveryRetry.ts`, `@server/poolReviewEmail.ts`: optional role propagation/body escaping only; no Slack or delivery policy change.
-- Existing behavioral tests `@server/askFromJob.test.ts`, `@server/jobExplorerRoutes.test.ts`, `@server/jobFunctionRoutes.test.ts`, `@server/askNoteProjection.test.ts`, `@server/privateReferralRoutes.integration.test.ts`, `@server/referrerOneClickReview.test.ts`, `@server/reviewDeliveryRetry.test.ts`, `@server/poolReviewEmail.test.ts`, `@server/askInviteRoutes.test.ts`; new `@server/db.referralTitle.test.ts`, `@server/referrerReviewEmail.test.ts` as needed for uncovered consumer-visible cases.
+- Existing behavioral tests `@server/askFromJob.test.ts`, `@server/jobExplorerRoutes.test.ts`, `@server/jobFunctionRoutes.test.ts`, `@server/askNoteProjection.test.ts`, `@server/privateReferralRoutes.integration.test.ts`, `@server/referrerOneClickReview.test.ts`, `@server/reviewDeliveryRetry.test.ts`, `@server/poolReviewEmail.test.ts`, `@server/askInviteRoutes.test.ts`; new `@server/db.referralTitle.test.ts`, `@server/referrerReviewEmail.test.ts` as needed for uncovered consumer-visible cases. CI recovery also owns `@server/savedRoleState.test.ts`, `@server/db.landedJourney.test.ts`, `@server/db.referralPassReopen.test.ts` and `@server/opportunityTargetUrl.test.ts`: adapt existing fixtures/source boundaries to the shared display SQL and privacy predicate, retaining their access, idempotency and money assertions.
+- `@server/inMemoryDrizzle.testkit.ts`: generic scalar `COALESCE(NULLIF(TRIM(column), ''), fallback)` semantics for real email/reader fixtures; no hardcoded job field or altered eligibility. Obsolete column-identity assertions are removed, not pinned to the new implementation.
+- Existing transaction fixtures `@server/db.askCostStored.test.ts`, `@server/db.askPinnedWork.test.ts`, `@server/db.askOutOfCredits.test.ts`, `@server/db.companyCap.test.ts`, `@server/db.openAskSlots.test.ts`, `@server/db.opportunityFirstLook.test.ts` and `@server/privateReferralRoutes.requestInboxLink.test.ts`: mock only optional external title resolution, retaining actual SQL projection, wallet, ownership and delivery assertions.
 - Existing render tests for `MyRequests`, `MyCompanyInbox` and both conversation views; `@e2e/referral-title.e2e.ts`; `@design/goal-ui/captures/xp-request-role-title/` (fictional local/demo data only). Production credential handling stays inside the existing Live QA workflow; no workflow, account or secret changes.
 - This packet, the migration packet, `@docs/plans/XP-first-experience.md`, `@docs/plans/assignments.json`; update `@AGENTS.md`'s concise system map only when the implementation changes it. The architecture PR also updates `@docs/DECISIONS.md` and `@docs/plans/ROADMAP-versions.md`.
 
@@ -116,8 +118,29 @@ Review checklist (not an independent-review gate): no title-driven pricing chang
 
 Stop/report only a genuine unresolved owner/external prerequisite under D-407. New price/legal/login/settings/spending decisions remain the owner's. Local setup, missing acceptance or the unfinished migration are not global blocked reports: build ahead or use the picker's session-local avoid route as appropriate. Report the real outcome and continue under D-235.
 
+## Recovery verification, December 2
+
+Cline GPT-6 · b18d read current main `e0822aa93`, instructions, BRIEF/PRD/AGENTS,
+continuity, collaboration, delegation, the queue and decisions through D-448.
+The official claim is `96ec09a1d`. Preserve the existing implementation
+`1d8f7a631` from PR #1955 rather than duplicate it; its off-queue carrier and
+four failing CI tests were independently checked. The local reproduction was
+4 failed / 84 passed. The repaired final focused run is 15 suites / 286 tests
+passing, including consented-title fallback and the restored projection
+assertion. Token audit, migration lint, deploy-trigger coverage, the 603-row
+assignment validator, test-integrity and diff checks pass. Typecheck, runtime
+build, isolated browser proof, exact-head CI and canonical acceptance are
+separate pending checks until their actual results are recorded.
+
+The existing D-437 precheck above remains the acceptance target. Gauge target:
+intent 2 + win 2 + trust 2 + return 1 = 7/8 for identifying an existing request;
+this work adds no return notification or promise. Agent target: read 2 + act 2
+= 4/4 within existing signed-in access; unchanged public readers must exclude
+private targets. These are design targets, not completed live evidence.
+
 ## Status
 
-- XP-request-role-title: takeover in progress — GPT-6.1 Sol · e9e3 — 2026-12-02 — branch `agent/queue/xp-request-role-title`; integrated origin/main `7dda4172`; no published runtime implementation; migration 0130 production apply/checksum/readiness, parent runtime, exact-head CI and live acceptance unverified.
+- XP-request-role-title: takeover repair — Cline GPT-6 · b18d — 2026-12-02 — claim `96ec09a1d`, preserving c9cd's implementation `1d8f7a631` and PR #1955; repairing four reproduced CI fixture/source-contract failures on the official task carrier. Required CI and canonical runtime acceptance remain unverified.
+- GPT-6.1 Sol · c9cd — 2026-12-02 — implementation `1d8f7a631` supplied 22 focused suites/385 tests, build and 2/2 local MySQL/browser journeys; PR #1955 exact-head CI failed. Migration PR #1860 production receipt is linked in the migration packet; no parent live acceptance claimed.
 
 - GPT-6.1 Sol · a581 — 2026-12-01 — architecture packet and migration-first child specified on `agent/architect/xp-request-role-title` (claim `58ef5c3a0`); runtime, production migration and live acceptance unverified.

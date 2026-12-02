@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 import { MySqlDialect, type MySqlTable, type SelectedFields } from "drizzle-orm/mysql-core";
 import { jobs, messages, profiles, referralAttachments, referralRequests, tokenBalances, tokenTransactions } from "../drizzle/schema";
 import { createCompanyReferralRequest, getClaimedCompanyReferralDetail, getUnclaimedCompanyReferralPreview, listCompanyReferralInboxByState, listJobSeekerCompanyReferrals } from "./db";
+import { referralDisplayTitle } from "./referralTitle";
 
 /*
  * D-019 seeker basics, persistence side of askNoteRoundTrip.test.ts: the
@@ -154,7 +155,7 @@ describe("referrer-facing reads", () => {
     // referrer's own thread must show it too. Same field name as the preview and
     // the client's detailSchema.
     expect(select?.projection?.candidateMessage).toBe(referralRequests.personalPitch);
-    expect(select?.projection?.title).toBe(jobs.title);
+    expect(select?.projection?.title).toBe(referralDisplayTitle);
     expect(exposesNote(select)).toBe(true);
     // `coverageVisibleAt` joined the projection with D-038-A: the decision deadline for an allocated ask is
     // computed from first visibility. It stays internal — the returned object names its fields one by one.
