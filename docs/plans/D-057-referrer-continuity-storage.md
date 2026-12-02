@@ -65,4 +65,4 @@ Done means compatible models/readers with negative ownership proof; not linked l
 
 ## Status
 
-D-057-referrer-continuity.storage: in progress — GPT-6.1 Sol · 7a80 — 2026-12-02 — migration-matched models, ownership/intents and scoped private history; PR #1821; local 134 tests, check/build pass; push/exact-head CI/landing pending.
+D-057-referrer-continuity.storage: implemented — GPT-6.1 Sol · 7a80 — 2026-12-02 — models, strict receipt codec, scoped ownership/store/private-state readers and read-only reconcile added; PR #1821 head `dc4415641`, local merge of current main `8df3358a6` at `1eabfc04`; focused 134/134, `pnpm check`, `pnpm build`, migration lint, deploy-trigger check and `git diff --check` pass; merged-head required CI pending, no activation or browser/live acceptance claimed.
