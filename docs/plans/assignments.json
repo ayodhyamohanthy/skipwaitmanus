@@ -398,7 +398,7 @@
       "tier": 2,
       "lane": "mobile-device-native",
       "branch": "agent/queue/mobile-device-native",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-435",
       "dependsOn": [],
       "owns": [
@@ -417,6 +417,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "MOBILE_DEVICE_NATIVE off. Every feature has a fallback; location only on tap and never stored; no Contacts API. loginRule/signIn pins must stay green (seeker code autofill is D-406's code).",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MOBILE-near-me",
+      "title": "'Near me' on job location filters: match the person's location to job locations only on tap, with no third-party geocoder and nothing stored (Base, D-435 (3))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 2,
+      "lane": "mobile-near-me",
+      "branch": "agent/queue/mobile-near-me",
+      "status": "architect",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Split from MOBILE-device-native: a location-to-job-location match needs a bundled open city list (e.g. GeoNames, CC-BY) or a server-side match that receives coordinates for the filter alone. Architect: choose one, its size and privacy cost, and the honest fallback; location only on tap, never stored, never sent to a third party.",
       "epic": "ROADMAP"
     },
     {
