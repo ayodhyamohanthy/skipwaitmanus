@@ -49,7 +49,7 @@ Goal: referrers arrive and come back. Done when 50 real companies have a verifie
 | AUTH-email-link-code, AUTH-email-link-release | queued | Email link plus code sign-in for everyone (D-406) |
 | D-048-R-employer-talent, D-048-R-employer-billing | queued | Employer pages' remaining acceptance (24 h Sentry check) |
 | DEVICE-SIGNIN-seeker-release | owner | Seeker passkeys after the owner's phone and laptop check |
-| PUSH-notifications | new, architect (D-427); v1 by D-435 (5) | Free web push, opt-in and capped: a referrer sees a new request in seconds |
+| PUSH-contracts → PUSH-migration → PUSH-backend → PUSH-integration → PUSH-web → PUSH-qa → PUSH-notifications | packet-backed v1 build/release (D-427/D-435) | [Six file-owned children](PUSH-notifications.md), then retained release: device opt-in, quiet/capped private updates through the existing worker; email unchanged. Runtime, migration and activation unimplemented/unverified. |
 | SEEKER-wait-contracts → SEEKER-wait-backend → SEEKER-wait-ui → SEEKER-wait-expectation | packet-backed v1 build/release (D-438) | [Three file-owned children and retained release](SEEKER-wait-expectation.md): first-visibility 90-day median above both canonical-person privacy floors, honest sparse/offline context and separate admin cohorts. Switch starts off; runtime and live acceptance remain unimplemented/unverified. |
 | I18N-hindi | new (D-438) | [Hindi](QUALITY-ten-gaps.md), the first D-093 language; hidden until the founder-batch human review of money, legal and trust strings |
 
@@ -157,8 +157,17 @@ Packet acceptance must prove sent request → prepared seeker-owned post/link �
 
 Carry the overall D-430 bar: live demo seeker/referrer/employer core journeys, no open journey live-QA bug or "10/10 gap", search to a sent request under 2 minutes and work-email code to a first referrer decision under 2 minutes, with no dead ends. Administrator QA uses `REVIEWER_ALLOW_ADMIN=true` only in the QA sandbox, never a production demo administrator; preserve the owner's own signed-in production look. Exact-release verification, all seven release lights and green required CI remain mandatory. No price, money rule, legal wording, founder-locked login or super-administrator rule changes.
 
-### PUSH-notifications (architect, Tier 2, v1 by D-435 (5); was v1.1, D-427)
+### PUSH-notifications (packet-backed Tier 1 release, v1 by D-435 (5); was v1.1, D-427)
 Packet first: standard Web Push with VAPID keys (free; keys as Worker secrets declared in `.env.example`), opt-in after a clear benefit line, never on first visit; referrers get "A new referral request at <Company>", seekers get status changes; no seeker name, role details or personal data in the payload; at most a few a day per person with quiet hours; one-tap off; delivery failures and expired subscriptions handled and logged. Email (D-060) stays the record.
+
+The [executable packet](PUSH-notifications.md) supplies six file-owned contracts,
+migration, backend, lifecycle-integration, web and QA children immediately before
+the retained parent at this v1 position. Payload-free VAPID uses the existing
+worker plus an authenticated minimal preview. Canonical-person rolling caps,
+device consent, quiet hours, uncertain-send fencing and atomic access-change
+cancellation preserve privacy without replacing email or the separate session
+policy. New behaviour starts off. No migration number, key, legal amendment,
+real-device proof or feature activation is supplied by this planning handoff.
 
 ### WARM-path-finder (architect, Tier 1, v2)
 Packet first: the seeker's own connections export, matched in memory against directory companies and deleted after the match; explicit consent; the seeker sends each invite link themselves; nothing is stored or sent automatically.
@@ -172,3 +181,4 @@ Packet first: the seeker's own connections export, matched in memory against dir
 - SEO-company-pages: packet prepared — GPT-6.1 Sol · 0e35, 2026-12-01 — [claim e9eb10e0c](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/e9eb10e0cfad36231ec139533a15bd8df2915b52); executable packet/five children replace the roadmap-only handoff; implementation, migration and release remain unverified.
 - SHARE-waiting-request: packet authored — Cline GPT-6 · 1d9a, 2026-12-01: preserved re-sync #1870 and registered [six build children plus retained release](SHARE-waiting-request.md); runtime, migration, activation and canonical acceptance remain unimplemented/unverified.
 - REASONS-coach-release: packet prepared — GPT-6.1 Sol · 7ba1 — 2026-12-01; prior re-sync #1881 preserved, [five file-owned children and retained release](REASONS-coach-release.md) registered. Budget hard-stop, sole-provider proof, D-139 terms, scoped switch authority and D-428 spending boundary remain; runtime and switch unchanged, implementation/release unverified.
+- PUSH-notifications: packet prepared — GPT-6.1 Sol · 3f3c — 2026-12-02 — claim `50228ce23`; six file-owned v1 children and retained release; runtime, migration, secure keys, legal/device readiness and activation remain unimplemented/unverified.
