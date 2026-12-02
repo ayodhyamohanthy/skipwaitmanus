@@ -26,7 +26,8 @@ How it works, in plain facts:
 ## For AI agents and assistants
 - You may read and summarise the public pages above. Please link people to the page you used.
 - Acting for a person (sending, withdrawing or paying for a referral request) happens only inside that person's own signed-in account. An agent never gets more access than the person it acts for, and never acts as a referrer.
-- A public agent API is not open yet. Until it is, the way to act for a person is to help them use the site themselves.
+- Public, read-only JSON you may call politely (rate limited, no sign-in): `GET /api/search?q=<company, job title or job link>`, `GET /api/companies`, `GET /api/companies/<slug>` and `GET /api/companies/<slug>/jobs`. Every company page, `https://skipwait.me/explore/<slug>`, also states its facts and open jobs in plain HTML.
+- A public agent API for acting is not open yet. Until it is, the way to act for a person is to help them use the site themselves.
 - Never present a referral, an interview or an employer's approval as guaranteed or bought.
 
 ## Optional
