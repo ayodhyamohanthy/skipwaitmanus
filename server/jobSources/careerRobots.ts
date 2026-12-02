@@ -26,9 +26,16 @@ export function robotsAllows(text: string, path: string): boolean {
     }
   }
   groups.push(group);
-  const score = (agents: string[]) => Math.max(-1, ...agents.map(agent => agent === "*" ? 0 : agent && "skipwait.me job catalog".includes(agent) ? agent.length : -1));
-  const best = Math.max(-1, ...groups.map(entry => score(entry.agents)));
-  const selected = groups.filter(entry => best >= 0 && score(entry.agents) === best);
+  const groupScores = groups.map(entry => {
+    let score = -1;
+    for (const agent of entry.agents) {
+      if (agent === "*") score = Math.max(score, 0);
+      else if (agent === "skipwait" || agent === "skipwait.me") score = Math.max(score, agent.length);
+    }
+    return score;
+  });
+  const best = Math.max(-1, ...groupScores);
+  const selected = groups.filter((_, index) => best >= 0 && groupScores[index] === best);
   // The shared host pacer guarantees one second; refuse delays it cannot meet.
   if (selected.some(entry => entry.delay > 1)) return false;
   let length = -1;

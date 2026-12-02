@@ -42,8 +42,8 @@ export const careerBoardFound = (target: { provider: DiscoveredJobProvider; boar
 export async function probeCareerBoard(io: BoardIo, target: CareerTarget, company: DiscoveredCompanyRef): Promise<BoardProbe> {
   const { provider, token, boardUrl } = target;
   if (!tokenPattern.test(token)) return { status: "failed", reason: "invalid_input" };
-  // https://www.bamboohr.com/legal/terms-of-service (2026-12-01) forbids automated copying.
-  // Keep its tested adapter available for a later permitted feed; never read a tenant meanwhile.
+  // Terms §4.2 restricts robot/spider monitoring or copying of BambooHR Service content.
+  // Keep its parser fixture-tested, but do not request tenant data without a permitted path.
   if (provider === "bamboohr") return { status: "absent" };
   try {
     const origin = new URL(boardUrl).origin;

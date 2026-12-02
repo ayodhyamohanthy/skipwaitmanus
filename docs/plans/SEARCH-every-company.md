@@ -47,13 +47,11 @@ Read more permitted, keyless careers sources with the D-424 (3) ownership proof 
 |---|---|
 | Workable (`apply.workable.com`) | robots allows all |
 | Personio tenant feed (`<slug>.jobs.personio.de`) | `Allow: /` |
-| BambooHR (`<slug>.bamboohr.com`) | allows all |
+| BambooHR (`<slug>.bamboohr.com`) | Adapter disabled; Terms §4.2 restricts robots/spiders from monitoring or copying Service content except customer-data export under the docs. [Official terms](https://www.bamboohr.com/legal/terms-of-service) were checked Dec 2, 2026; last updated Sep 18, 2026. |
 | Rippling ATS (`ats.rippling.com`) | disallows only `/internal/` |
 | Teamtailor career sites | disallows only app paths |
 | Recruitee tenant (`<slug>.recruitee.com`) | no robots; `api.recruitee.com` disallows all and is not used |
 | schema.org `JobPosting` on the company's own official careers page | only where that site's robots allow, e.g. `jobs.zalando.com` allows |
-| BambooHR (`<slug>.bamboohr.com`) | adapter covered by fixtures, live read disabled: BambooHR terms checked Dec 1 forbid automated copying without permission |
-
 | Workday (`myworkdayjobs.com`) | only if its robots and terms permit; the Dec 1 check did not load |
 
 - SmartRecruiters stays unread (D-424 (4)).
@@ -96,7 +94,7 @@ No price, money rule, login rule or legal text changes. Nothing is charged befor
 
 ## Status
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
-- SEARCH-jobs-more-sources: takeover — Cline GPT-6 · 19a5 — December 2, 2026; preserved source `8b8781a53`, claim `a7870afca`; eight completeness/robots/ownership regressions reproduced red, then 65 focused tests passed. Full gate, provider-policy readback and canonical release remain unverified.
+- SEARCH-jobs-more-sources: takeover — GPT-6.1 Sol · 71b2 — 2026-12-02 — preserved `8b8781a53`/`da37f157c`/`ad875d98a`, claim `d2dc080a1`, current-main integration `fdc91a0d8`; crawler-selection regression reproduced (1 red, 8 passed), focused/typecheck/build/policy verification running; canonical release and 24-hour watch unverified.
 
 ### December 2 takeover verification
 
@@ -106,6 +104,12 @@ The takeover fixes early caching of partial structured lists, selected robots cr
 
 Teamtailor pagination follow-up: three tests failed on the preserved reader (100-job truncation, later-page failure, ignored offset), then passed with offset traversal and duplicate-page refusal; all 38 source/completeness/pagination tests passed together. [Official Teamtailor RSS documentation](https://support.teamtailor.com/en/articles/659553-job-feed-in-xml) documents the 100-job default and `offset` parameter; read December 2, 2026. The public `career.teamtailor.com/jobs.rss` returned HTTP 200 with 16 items during this session. No canonical deployment or 24-hour watch is claimed.
 - `SEARCH-jobs-more-sources` implements the bounded feed/structured-data readers and official-link ownership checks; `SEARCH-careers-site-detect` separately owns finding careers links from homepages/sitemaps, broader ATS detection and scheduled refresh. No duplicate discovery path is added here.
+
+### Crawler-selection precheck and repair
+
+Seeker moment: a company result must show genuine, complete jobs or an honest retry, never a missing list caused by applying another crawler's rules. For seekers/referrers on any device, language, entry path or network, this backend step preserves the existing accessible filters, referral actions and offline/error UI; it adds no new audience flow. Trust requires company proof, source permission, bounded reads, no partial-list caching and no data/charging change. These are this step's 10/10 conditions, not a claim that the global D-430 journey bar has passed.
+
+The robots selector incorrectly treated the descriptive `catalog` word in its HTTP User-Agent as crawler identity. It now selects using the crawler identifier rather than incidental description text. A behavioral regression covers both unwanted denial and a false permission from another crawler's Allow rule; matching SkipWait and default-group behavior stay covered. No provider policy, robots restriction, budget, cap or authentication boundary is relaxed.
 - SEARCH-worldwide-request-release: make green — Cline GPT-6 · 5111 — December 2, 2026 — takeover `6e6737b3a` on [#1895](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1895); prior CI passed MySQL journeys/build/typecheck but five switch-off assumptions failed; integrated validation, canonical captures and 24 h watch remain unverified.
 - SEARCH-find-every-company: in progress — GPT-6 · e0a4 — 2026-12-01 — takeover `d751d8a0f`, preserved red fixtures `b8fab3cab`; 113 focused tests/typecheck/build/static audits pass, real-source HTTP 200 returns Notion/Rippling/Box; full-suite and canonical release remain unverified.
 - Dec 1 2026: D-432 adds SEARCH-jobs-index and SEARCH-jobs-results-page and the always-there careers link to SEARCH-careers-site-detect (Claude Code · cb1d).

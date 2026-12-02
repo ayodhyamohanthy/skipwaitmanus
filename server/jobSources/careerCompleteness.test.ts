@@ -62,6 +62,14 @@ describe("source crawl delay", () => {
     expect(robotsAllows("User-agent: *\nAllow: /\nUser-agent: other\nCrawl-delay: 30", "/jobs")).toBe(true);
     expect(robotsAllows("User-agent: *\nCrawl-delay: 0.5\nUser-agent: other\nDisallow: /", "/jobs")).toBe(true);
   });
+  it("matches only this crawler's product token, not incidental User-agent substrings", () => {
+    expect(robotsAllows("User-agent: *\nAllow: /\nUser-agent: catalog\nDisallow: /", "/jobs")).toBe(true);
+    expect(robotsAllows("User-agent: *\nDisallow: /\nUser-agent: catalog\nAllow: /", "/jobs")).toBe(false);
+    expect(robotsAllows("User-agent: *\nAllow: /\nUser-agent: wait\nDisallow: /", "/jobs")).toBe(true);
+    expect(robotsAllows("User-agent: SkipWait.Me\nDisallow: /private", "/private/jobs")).toBe(false);
+    expect(robotsAllows("User-agent: SkipWait\nDisallow: /private", "/private/jobs")).toBe(false);
+    expect(robotsAllows("User-agent: SkipWait.Me\nDisallow: /private", "/jobs")).toBe(true);
+  });
 });
 
 describe("registrable company ownership", () => {
