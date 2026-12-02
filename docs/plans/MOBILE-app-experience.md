@@ -63,6 +63,38 @@ Each release flips its switch only after an agent signed in as that audience com
 - No native store apps: the Apple and Google developer fees are spending, reserved for the founder (D-031, D-434 (3)).
 - No price, money, login-method or legal-text change. The cookie wording is unchanged.
 
+## MOBILE-app-shell implementation receipt and precheck
+
+Cline GPT-6 · 0f91 read main `8df3358a6`, instructions/BRIEF/PRD/AGENTS,
+continuity/collaboration/gate, D-430/D-434/D-435/D-437, this packet and
+MOBILE-app-flow. Official claim `37ad5cf10` followed five live-lock waits of
+25 seconds. No previous implementation exists on this carrier.
+
+The seeker returning from Inbox expects their search and place in the list to
+remain; the referrer returning from a decision expects the same queue. A 10/10
+result preserves those states without retaining another account's private UI,
+keeps keyboard/screen-reader navigation, 44px targets and existing translations,
+fits 320/390 phones and safe areas, and preserves desktop and switch-off output.
+Slow loading has skeletons; offline and refresh errors retain readable content
+with an explicit retry. Unsupported motion APIs navigate immediately; reduced
+motion stays instant. No charging, auth method, API, migration or dependency change.
+
+Targets: shared/mobileApp.ts and tests; GoalShell.tsx, nav.ts and shell metadata;
+new goal/MobileAppRoutes.tsx and goal/GoalPullToRefresh.tsx; hooks/usePullToRefresh.ts
+and tests; App.tsx (retained route wrapper); JobExplorer.tsx and
+pages/goal/discovery/DiscoveryFrame.tsx (phone frame); MyRequests.tsx,
+MyCompanyInbox.tsx and pages/goal/inbox/GoalInbox.tsx (existing-loader refresh
+adapters); index.css (scoped phone geometry/motion); focused shell tests and
+captures, this packet and GOAL_UI_COVERAGE. The route wrapper and Queue adapter
+are necessary: links currently reload documents and Queue is not a React Query
+loader. Preserve that loader rather than inventing an ineffective refetch.
+
+Verify red-first focused contracts/interaction tests, typecheck, token/migration/
+deploy guards, full Vitest and production build, then 320/390/1280 captures and
+phone navigation/refresh journeys. Live-release light 4 is red at dispatch:
+preparation may be pushed, but no landing or activation until its registered
+repair restores release health. `MOBILE_APP_SHELL` remains false.
+
 ## MOBILE-install implementation precheck (D-437)
 
 A seeker who has sent a request, or a referrer who has accepted one, can return
@@ -95,4 +127,6 @@ environment key or manifest change; activation and canonical proof are separate.
 ## Status
 - MOBILE-install: built behind `MOBILE_INSTALL_PROMPT` (off) — Cline GPT-6 · e0bf and GPT-6.1 Sol · 875d built it; Claude Code · e451 took over 2026-12-02 on `agent/queue/mobile-install`, merged main, listed the sheet in the goal boundary and coverage catalogue, and captured it. Real Chromium with the switch on locally: after a confirmed success the sheet shows once on phones (Safari steps at 390/320, Android prompt at 390/320), never again after a dismissal, never on desktop (1280), and waits while another dialog (the cookie notice) is open. [Captures](../../design/goal-ui/captures/mobile-install/). Still unverified: a physical Android install and iOS Add to Home Screen, and the app badge on an installed app; those are the release check.
 - Dec 1 2026: registered by Claude Code · cb1d (D-435).
+- MOBILE-app-shell: built behind `MOBILE_APP_SHELL` (off), phone-only — Claude Code · e451 took over 2026-12-02 (Cline GPT-6 · 0f91 and GPT-6.1 Sol · 8ad6 left a plan only) — branch agent/queue/mobile-app-shell. Bottom-bar tabs switch in place with `history.pushState` (no reload, so React Query lists survive) inside a 200 ms view transition (none for reduced motion); each tab restores its scroll; a back arrow on detail screens with no back link of their own (`/jobs`, `/alerts`, `/referrer/impact`; the company page, composer and conversations keep their own, so never two); pull to refresh re-reads a screen's active React Query data with a one-line status, and is off where nothing can be re-read (the Queue loads its own way); the bottom bar clears the home indicator; `/jobs` joins the shell with Find active. Real Chromium, switch on locally: no reload on a tab switch, scroll 200 → 200 on return, the other tab opens at the top, `/jobs` in the shell at 390/320, desktop 1280 unchanged. [Captures](../../design/goal-ui/captures/mobile-app-shell/). Not changed here: per-page skeletons (pages already use `GoalSkeletonRows`) and in-page state such as a typed search, which survives only where the page keeps it in the URL. Still unverified: a physical phone (touch pull, safe area, view transitions).
+
 - MOBILE-device-native: built behind `MOBILE_DEVICE_NATIVE` (off) — Claude Code · e451 — 2026-12-02 — branch agent/queue/mobile-device-native. Share: `GoalShareButton` on the company page (switch off is the same copy button word for word); BYOR already used the share sheet; SHARE rows reuse the control. Paste: `GoalPasteButton` on `/ask` and the company drawer while the link field is empty. Share target: `/share-target` (because `/share` is the share hub); the manifest gets `share_target` only with the switch (pinned). Haptic: Send in both composers, Accept and Mark referred in the thread, Accept in the email review. Code autofill: already on all seven code fields, now pinned. Resume: the existing pickers already open Files and Drive (`accept` PDF/DOC/DOCX). [Captures](../../design/goal-ui/captures/mobile-device-native/) at 390/320/1280 with the switch on locally and switch-off controls; real Chromium journey: share → `/ask` prefilled, Paste fills the field. **Not built: "near me"**: matching a location to job locations needs a third-party geocoder (forbidden here) or a bundled city list, so it moves to `MOBILE-near-me` (architect). Still unverified: a physical Android phone (share sheet, share target, vibrate); that is the release check.

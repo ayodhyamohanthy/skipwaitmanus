@@ -1,7 +1,7 @@
 // GoalShell (spec §4.1): rail + top bar on desktop, top bar + bottom bar on
 // phones. The wordmark is a wordmark, not a black block (BRIEF.md §116).
 // Nothing here fetches: credits, verification and menu arrive as props.
-import { Bell } from "lucide-react";
+import { ArrowLeft, Bell } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
@@ -10,6 +10,7 @@ import { goalNavFor, type GoalNavId } from "./nav";
 import { GoalMoreMenu } from "./GoalMoreMenu";
 import { GoalNum } from "./GoalNum";
 import { GoalButton } from "./GoalButton";
+import { useMobileAppShell } from "./mobileAppShell";
 
 export type GoalShellCredits =
   | { state: "ready"; count: number }
@@ -116,9 +117,12 @@ function AccountSlot({ account }: { account: GoalShellProps["account"] }) {
 export function GoalShell({ active, verifiedReferrer, pageTitle, credits, referralCountLinked = true, account, languagePicker, alertsHref, showAlerts = true, giveReferralHref = referrerSignInHref(), hideBottomBar = false, drawer, children }: GoalShellProps) {
   const items = goalNavFor(verifiedReferrer);
   const balanceError = credits?.state === "error";
+  // MOBILE-app-shell (D-435 (1)): phone-only app behaviour behind MOBILE_APP_SHELL (off).
+  const app = useMobileAppShell();
   return (
     <div
       data-testid="goal-shell"
+      data-mobile-app-shell={app.enabled ? "" : undefined}
       className={cn(
         "g-scope grid min-h-screen",
         drawer ? "gdesk:grid-cols-[var(--g-rail-w)_minmax(0,1fr)_var(--g-drawer-w)]" : "gdesk:grid-cols-[var(--g-rail-w)_minmax(0,1fr)]",
@@ -162,6 +166,11 @@ export function GoalShell({ active, verifiedReferrer, pageTitle, credits, referr
       <header className={cn("sticky top-0 z-20 self-start gdesk:col-start-2 gdesk:col-end-[-1] gdesk:row-start-1 flex h-14 items-center gap-2 border-b border-g-hairline bg-g-surface pr-3 pl-6", "max-gdesk:gap-1 max-gdesk:pr-1 max-gdesk:pl-2.5", balanceError && "max-gdesk:h-[72px]")}>
         {/* phone: avatar left, no wordmark (BRIEF.md §149) */}
         <span className="gdesk:hidden mx-0.5 flex items-center gap-2">
+          {app.backHref ? (
+            <a href={app.backHref} aria-label="Back" onClick={app.onBackClick} className="g-hit -ml-1 inline-flex size-11 items-center justify-center rounded-g-control text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover">
+              <ArrowLeft aria-hidden="true" className="size-5" strokeWidth={1.75} />
+            </a>
+          ) : null}
           {/* The top bar already has its own alerts control; keep one bell on phones. */}
           <span className="[&_[data-skipwait-notification-bell]]:hidden"><AccountSlot account={account} /></span>
           {!verifiedReferrer ? <GiveReferralLink href={giveReferralHref} variant="bar" /> : null}
@@ -184,7 +193,10 @@ export function GoalShell({ active, verifiedReferrer, pageTitle, credits, referr
       {/* Main. Pinned to row 2 on phone: the bottom bar spans rows 2..-1
           (sticky, self-end), so an auto-placed main would skip the occupied
           rows and land in an implicit 4th row below a blank viewport. */}
-      <main className="max-gdesk:col-start-1 max-gdesk:row-start-2 gdesk:col-start-2 gdesk:row-start-2 min-w-0">{children}</main>
+      <main className="max-gdesk:col-start-1 max-gdesk:row-start-2 gdesk:col-start-2 gdesk:row-start-2 min-w-0">
+        {app.pullLabel ? <p role="status" className="gdesk:hidden pointer-events-none fixed inset-x-0 top-16 z-30 mx-auto w-fit rounded-full border border-g-hairline bg-g-surface px-3 py-1 text-g-meta text-g-ink-2">{app.pullLabel}</p> : null}
+        {children}
+      </main>
 
       {/* Desktop drawer column */}
       {drawer ? <div className="max-gdesk:hidden gdesk:col-start-3 gdesk:row-start-2">{drawer}</div> : null}
@@ -196,6 +208,7 @@ export function GoalShell({ active, verifiedReferrer, pageTitle, credits, referr
             <a
               key={item.id}
               href={item.href}
+              onClick={app.enabled ? event => app.onTabClick(event, item.href) : undefined}
               aria-current={item.id === active ? "page" : undefined}
               className={cn(
                 "flex flex-1 flex-col items-center justify-center gap-0.5 text-g-badge text-g-ink-3",
