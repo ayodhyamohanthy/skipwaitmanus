@@ -100,45 +100,36 @@ export async function readContinuityEmploymentTx(tx: ContinuityTx, personId: num
     verifiedAt, employment: "verified" as const };
 }
 
-/** Same-user immutable acceptance and outcome evidence; IDs stay internal. */
+/** Same-user history, reduced in acceptance-epoch order. A seeker's later
+ * confirmation must not credit every previous acceptor of a reopened request. */
 export async function readContinuityHistoryTx(tx: ContinuityTx, userId: number): Promise<ContinuityState["history"]> {
   await lockContinuityUserTx(tx, userId);
-  const accepted = await tx.select({ requestId: referralTransitionEvents.referralRequestId, revision: referralTransitionEvents.resultingRevision })
-    .from(referralTransitionEvents).where(and(eq(referralTransitionEvents.actorUserId, userId),
-      eq(referralTransitionEvents.fromStatus, "pending"), eq(referralTransitionEvents.resultingStatus, "approved"),
-      inArray(referralTransitionEvents.action, ["approve", "review"])));
-  const acceptedRevisions = new Map<number, number>();
-  for (const event of accepted) {
-    if (!identityId.safeParse(event.requestId).success || !z.number().int().nonnegative().safeParse(event.revision).success) throw new ContinuityStorageError();
-    acceptedRevisions.set(event.requestId, Math.min(acceptedRevisions.get(event.requestId) ?? Infinity, event.revision));
-  }
-
-  const requestIds = Array.from(acceptedRevisions.keys()), referred = new Set<number>(), chunkSize = 200;
-  for (let offset = 0; offset < requestIds.length; offset += chunkSize) {
-    const chunk = requestIds.slice(offset, offset + chunkSize);
-    const outcomes = await tx.select({ requestId: referralTransitionEvents.referralRequestId,
-      revision: referralTransitionEvents.resultingRevision, actorUserId: referralTransitionEvents.actorUserId,
-      action: referralTransitionEvents.action, status: referralTransitionEvents.resultingStatus,
-      seekerUserId: referralRequests.jobSeekerId,
-    }).from(referralTransitionEvents).innerJoin(referralRequests,
-      eq(referralRequests.id, referralTransitionEvents.referralRequestId)).where(and(
-      inArray(referralTransitionEvents.referralRequestId, chunk),
-      inArray(referralTransitionEvents.action, ["progress", "seeker_confirmed_referred"]),
-      inArray(referralTransitionEvents.resultingStatus, ["intro_made", "interview", "offer"])));
-    for (const outcome of outcomes) {
-      if (!identityId.safeParse(outcome.requestId).success || !identityId.safeParse(outcome.actorUserId).success
-        || !identityId.safeParse(outcome.seekerUserId).success || !z.number().int().nonnegative().safeParse(outcome.revision).success) {
-        throw new ContinuityStorageError();
-      }
-      const acceptedRevision = acceptedRevisions.get(outcome.requestId);
-      if (acceptedRevision === undefined || outcome.revision <= acceptedRevision) continue;
-      const referrerMarked = outcome.action === "progress" && outcome.actorUserId === userId;
-      const seekerConfirmed = outcome.action === "seeker_confirmed_referred" && outcome.status === "intro_made"
-        && outcome.actorUserId === outcome.seekerUserId;
-      if (referrerMarked || seekerConfirmed) referred.add(outcome.requestId);
+  const own = await tx.select({ requestId: referralTransitionEvents.referralRequestId }).from(referralTransitionEvents).where(and(
+    eq(referralTransitionEvents.actorUserId, userId), eq(referralTransitionEvents.fromStatus, "pending"),
+    eq(referralTransitionEvents.resultingStatus, "approved"), inArray(referralTransitionEvents.action, ["approve", "review"])));
+  const requests = Array.from(new Set(own.map(row => identityId.parse(row.requestId)))), referred = new Set<number>();
+  for (let offset = 0; offset < requests.length; offset += 200) {
+    const chunk = requests.slice(offset, offset + 200);
+    const owners = await tx.select({ id: referralRequests.id, seeker: referralRequests.jobSeekerId }).from(referralRequests).where(inArray(referralRequests.id, chunk));
+    const seekers = new Map(owners.map(row => [identityId.parse(row.id), identityId.parse(row.seeker)]));
+    const events = await tx.select({ requestId: referralTransitionEvents.referralRequestId, revision: referralTransitionEvents.resultingRevision,
+      actor: referralTransitionEvents.actorUserId, action: referralTransitionEvents.action,
+      from: referralTransitionEvents.fromStatus, status: referralTransitionEvents.resultingStatus }).from(referralTransitionEvents)
+      .where(inArray(referralTransitionEvents.referralRequestId, chunk));
+    events.sort((left, right) => left.requestId - right.requestId || left.revision - right.revision);
+    const active = new Map<number, number>();
+    for (const event of events) {
+      if (!identityId.safeParse(event.requestId).success || !identityId.safeParse(event.actor).success
+        || !z.number().int().nonnegative().safeParse(event.revision).success) throw new ContinuityStorageError();
+      if (event.from === "pending" && event.status === "approved" && (event.action === "approve" || event.action === "review")) active.set(event.requestId, event.actor);
+      const acceptor = active.get(event.requestId);
+      if (acceptor === userId && ((event.action === "progress" && event.actor === userId && ["intro_made", "interview", "offer"].includes(event.status))
+        || (event.action === "seeker_confirmed_referred" && event.actor === seekers.get(event.requestId) && event.status === "intro_made"))) referred.add(event.requestId);
+      if (["referred_lapse", "step_back", "employment_change"].includes(event.action)
+        || event.status === "pending" || ["declined", "withdrawn", "closed"].includes(event.status)) active.delete(event.requestId);
     }
   }
-  return { acceptedCount: acceptedRevisions.size, referredCount: referred.size };
+  return continuityStateSchema.shape.history.parse({ acceptedCount: requests.length, referredCount: referred.size });
 }
 
 export async function readEndedContinuityCredentialTx(tx: ContinuityTx, input: { userId: number; personId: number; provider: string; subject: string }) {
@@ -158,9 +149,12 @@ export async function readEndedContinuityCredentialTx(tx: ContinuityTx, input: {
   return { retired: true as const, employmentVersion: alias.retiredEmploymentVersion, reason: alias.retirementReason, retiredAt: alias.retiredAt?.toISOString() };
 }
 
-async function personalLoginLinkedTx(tx: ContinuityTx, personId: number, userId: number): Promise<boolean> {
+export async function personalLoginLinkedTx(tx: ContinuityTx, personId: number, userId: number): Promise<boolean> {
   const aliases = await tx.select().from(verifiedLoginAliases).where(and(eq(verifiedLoginAliases.canonicalPersonId, personId), eq(verifiedLoginAliases.canonicalUserId, userId)));
-  const usable = aliases.filter(alias => alias.retiredAt === null && alias.retiredEmploymentVersion === null && alias.retirementReason === null);
+  const workDomains = new Set(aliases.filter(alias => alias.provider === "work_email_otp" && alias.normalizedVerifiedEmail !== null)
+    .map(alias => alias.normalizedVerifiedEmail?.split("@")[1]));
+  const usable = aliases.filter(alias => alias.retiredAt === null && alias.retiredEmploymentVersion === null && alias.retirementReason === null
+    && (alias.normalizedVerifiedEmail === null || !workDomains.has(alias.normalizedVerifiedEmail.split("@")[1])));
   if (usable.some(alias => alias.provider === "workos" && usable.some(witness => witness.provider === "workos_password" && witness.subject === alias.subject))) return true;
   const rows = await tx.select().from(referrerContinuityIntents).where(and(eq(referrerContinuityIntents.sourcePersonId, personId),
     eq(referrerContinuityIntents.sourceUserId, userId), eq(referrerContinuityIntents.state, "committed"), eq(referrerContinuityIntents.purpose, "personal_login")));
