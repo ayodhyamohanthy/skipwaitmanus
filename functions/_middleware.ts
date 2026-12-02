@@ -88,6 +88,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/settings",
   "/share",
   "/share-card/:token",
+  "/share-target",
   "/shipping",
   "/sign-in",
   "/start",

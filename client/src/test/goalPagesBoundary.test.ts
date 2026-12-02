@@ -67,6 +67,10 @@ const AUDITED: AuditEntry[] = [
   { file: "components/thread/threadModel.ts", kind: "behavior-only", reason: "pure thread stage/copy helpers (STAGES, stageOf, credit and pending copy strings), 87 lines, no JSX and no className; imported read-only by the goal conversation page (D-048-p3-conversation)" },
   { file: "components/inbox/inboxThreads.ts", kind: "behavior-only", reason: "inbox data loading and threading model (zod contracts, fetchers, split logic), no UI; the goal inbox imports it read-only for the packet-mandated shared data contract carrying the pre-acceptance privacy invariants (D-048-p3-inbox)" },
   { file: "pages/explore/UniversalSearchResults.tsx", kind: "goal-styled", reason: "SEARCH-universal results (careers-site jobs, presence label, Apply on the careers site and Ask for a referral), goal tokens and GoalButton only; /explore renders it and goal /jobs reuses it when no posted role matches a search (FIX-jobs-catalog-search, issue 1706)" },
+  { file: "pages/jobs/JobsResultsDetail.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
+  { file: "pages/jobs/JobsResultsFacts.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
+  { file: "pages/jobs/JobsResultsFilters.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
+  { file: "pages/jobs/JobsResultsList.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
 ];
 
 type Read = (file: string) => string | null;

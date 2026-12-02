@@ -3,7 +3,9 @@
 // two sibling doors, an optional right-hand slot (the account menu or a sign-in
 // on /jobs) and the page body. It fetches nothing itself.
 import type { ReactNode } from "react";
+import { GoalAppShell } from "@/components/goal/GoalAppShell";
 import { GoalBrandMark } from "@/components/goal/GoalBrandMark";
+import { usePhoneAppShell } from "@/components/goal/mobileAppShell";
 
 const DOORS = [
   { href: "/explore", label: "Explore companies" },
@@ -12,6 +14,21 @@ const DOORS = [
 ] as const;
 
 export function DiscoveryFrame({ screen, page, current, account, children }: { screen: string; page: string; current: "/jobs" | "/wall"; account?: ReactNode; children: ReactNode }) {
+  // MOBILE-app-shell (D-435 (1)), switch off: on a phone /jobs joins the app shell and its tab bar (Find).
+  const appShell = usePhoneAppShell() && current === "/jobs";
+  if (appShell) {
+    return (
+      <GoalAppShell active="find" pageTitle="Roles">
+        <div data-skipwait-screen={screen} data-goal-page={page} className="mx-auto w-full max-w-5xl px-4 pb-12 pt-4 font-g-sans text-g-body text-g-ink">
+          <nav aria-label="Discover" className="mb-4 flex items-center gap-4 text-g-meta text-g-ink-2">
+            <a href="/jobs" aria-current="page" className="inline-flex min-h-11 items-center text-g-ink underline decoration-g-ink underline-offset-[6px]">Roles</a>
+            <a href="/wall" className="inline-flex min-h-11 items-center hover:text-g-ink">Openings</a>
+          </nav>
+          {children}
+        </div>
+      </GoalAppShell>
+    );
+  }
   return (
     <div data-skipwait-screen={screen} data-goal-page={page} className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
       <header className="border-b border-g-hairline bg-g-surface">
