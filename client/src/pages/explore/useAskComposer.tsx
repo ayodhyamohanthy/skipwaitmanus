@@ -21,6 +21,7 @@ import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { useAskQuote } from "@/hooks/useAskQuote";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
+import { notifyInstallSuccess } from "@/lib/appBadge";
 import { ASK_PREFILL_TTL_MS, clearAskPrefill, readAskPrefill, saveAskPrefill } from "@/lib/askPrefill";
 import { clearDiscoveryHandoff, readDiscoveryHandoff } from "./discoveryHandoff";
 import { clearReferralDraft, readReferralDraft } from "@/lib/pwaContinuity";
@@ -731,6 +732,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         trackHref: `/conversation/${created.requestId}`,
       });
       setSentRequestId(created.requestId);
+      notifyInstallSuccess();
       trackClarityEvent(created.waitingForCoverage ? "journey_request_sent_pool" : "journey_request_sent_delivered");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["credit-balance"] }),

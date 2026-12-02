@@ -63,6 +63,36 @@ Each release flips its switch only after an agent signed in as that audience com
 - No native store apps: the Apple and Google developer fees are spending, reserved for the founder (D-031, D-434 (3)).
 - No price, money, login-method or legal-text change. The cookie wording is unchanged.
 
+## MOBILE-install implementation precheck (D-437)
+
+A seeker who has sent a request, or a referrer who has accepted one, can return
+from the home screen without another marketing detour. Installation is optional;
+no first-visit interruption, invented success, notification permission or outcome
+promise. Offer it once per browser after a confirmed success, only on phones and
+only with a usable Android prompt or Safari instructions. An existing dialog
+finishes first. Keyboard focus, Escape, screen-reader labels, 44px controls,
+reduced motion, safe areas and 320/390 fit are required. The English-only UI adds
+no claim of translations; words wrap at narrow widths and zoom. Slow/offline or
+unsupported devices retain the current flow. Blocked storage fails closed so a
+choice that cannot be remembered never causes repeat prompts. An installed app
+uses the existing `/` home routing and manifest. Badge counts come from existing
+validated inbox reads, never notification totals or fabricated zeroes on failure;
+sign-out clears them. No push permission or extra server state is introduced.
+
+Scope adds small confirmed-success notifications in
+`client/src/pages/explore/useAskComposer.tsx`, `client/src/lib/threadApi.ts`,
+`client/src/pages/MyCompanyInbox.tsx` and
+`client/src/pages/goal/email-review/GoalEmailReviewAction.tsx`. These are needed
+because existing success paths do not share a mutation cache or event. Their
+requests, responses and transitions stay unchanged. The install component owns
+the event and default-off constant; `main.tsx` mounts it once and conditionally
+mounts the badge reader. Existing GoalSheet/GoalButton primitives are reused;
+the 21st.dev candidate search was inspected, with no remote code or dependency
+adopted. Verify focused red/green tests, nearby flow regressions, typecheck,
+build, token audit and phone/desktop captures before publishing. No migration,
+environment key or manifest change; activation and canonical proof are separate.
+
 ## Status
+- MOBILE-install: built behind `MOBILE_INSTALL_PROMPT` (off) — Cline GPT-6 · e0bf and GPT-6.1 Sol · 875d built it; Claude Code · e451 took over 2026-12-02 on `agent/queue/mobile-install`, merged main, listed the sheet in the goal boundary and coverage catalogue, and captured it. Real Chromium with the switch on locally: after a confirmed success the sheet shows once on phones (Safari steps at 390/320, Android prompt at 390/320), never again after a dismissal, never on desktop (1280), and waits while another dialog (the cookie notice) is open. [Captures](../../design/goal-ui/captures/mobile-install/). Still unverified: a physical Android install and iOS Add to Home Screen, and the app badge on an installed app; those are the release check.
 - Dec 1 2026: registered by Claude Code · cb1d (D-435).
 - MOBILE-device-native: built behind `MOBILE_DEVICE_NATIVE` (off) — Claude Code · e451 — 2026-12-02 — branch agent/queue/mobile-device-native. Share: `GoalShareButton` on the company page (switch off is the same copy button word for word); BYOR already used the share sheet; SHARE rows reuse the control. Paste: `GoalPasteButton` on `/ask` and the company drawer while the link field is empty. Share target: `/share-target` (because `/share` is the share hub); the manifest gets `share_target` only with the switch (pinned). Haptic: Send in both composers, Accept and Mark referred in the thread, Accept in the email review. Code autofill: already on all seven code fields, now pinned. Resume: the existing pickers already open Files and Drive (`accept` PDF/DOC/DOCX). [Captures](../../design/goal-ui/captures/mobile-device-native/) at 390/320/1280 with the switch on locally and switch-off controls; real Chromium journey: share → `/ask` prefilled, Paste fills the field. **Not built: "near me"**: matching a location to job locations needs a third-party geocoder (forbidden here) or a bundled city list, so it moves to `MOBILE-near-me` (architect). Still unverified: a physical Android phone (share sheet, share target, vibrate); that is the release check.

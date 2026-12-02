@@ -16,6 +16,7 @@ import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { fetchCompanyAccess } from "@/components/referrer-home/referrerData";
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { notifyInstallSuccess } from "@/lib/appBadge";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { captureClientError, scrubSentryUrl } from "@/lib/sentry";
@@ -234,6 +235,7 @@ export default function GoalEmailReviewAction() {
         throw new Error(message);
       }
       setState(parsed.data.status === "approved" ? "approved" : "passed");
+      if (parsed.data.status === "approved") notifyInstallSuccess();
     } catch (reason) {
       setError(getErrorMessageAndReport(reason, "email-review-decision", reviewPath));
       setState("error");
