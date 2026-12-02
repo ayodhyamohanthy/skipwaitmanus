@@ -5,7 +5,7 @@
 // It reads window.location and moves with history.pushState, which wouter's
 // browser router listens to, so the shell needs no router hooks of its own.
 import { QueryClientContext } from "@tanstack/react-query";
-import { useContext, useEffect, type MouseEvent } from "react";
+import { useContext, useEffect, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { backTargetFor, mobileAppShellEnabled } from "@shared/mobileApp";
 import { usePullToRefresh, type PullState } from "@/hooks/usePullToRefresh";
@@ -84,4 +84,21 @@ export function useMobileAppShell() {
       else go(backHref);
     },
   };
+}
+
+const PHONE_QUERY = "(max-width: 640px)";
+
+/** True on a phone-width screen while MOBILE_APP_SHELL is on; follows rotation and resizing. */
+export function usePhoneAppShell(): boolean {
+  const enabled = mobileAppShellEnabled();
+  const [phone, setPhone] = useState(() => enabled && matches(PHONE_QUERY));
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined" || typeof window.matchMedia !== "function") { setPhone(false); return; }
+    const query = window.matchMedia(PHONE_QUERY);
+    const update = () => setPhone(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, [enabled]);
+  return phone;
 }
