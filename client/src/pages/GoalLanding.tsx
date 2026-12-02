@@ -44,25 +44,22 @@ function reducedMotion(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** Fade-up once, when scrolled into view. Reduced motion / no IO: render fully. */
+/** Animate once on entry; content stays visible if observation never fires. */
 export function Reveal({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     if (reducedMotion() || !("IntersectionObserver" in window)) return;
-    el.style.opacity = "0";
-    el.style.transform = "translateY(12px)";
-    el.style.transition = "opacity 200ms ease-out, transform 200ms ease-out";
+    let animation: Animation | undefined;
     const io = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
-        el.style.opacity = "1";
-        el.style.transform = "none";
+        animation = el.animate?.([{ transform: "translateY(12px)" }, { transform: "none" }], { duration: 200, easing: "ease-out" });
         io.disconnect();
       }
     });
     io.observe(el);
-    return () => io.disconnect();
+    return () => { io.disconnect(); animation?.cancel(); };
   }, []);
   return <div ref={ref} className={className}>{children}</div>;
 }

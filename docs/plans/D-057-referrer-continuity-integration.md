@@ -51,6 +51,8 @@ No new provider/redirect setting, dependency, money movement, legal copy, public
 7. Logout cancels pending intents for the selected source session; global logout/suspension invalidates all of that person's intents through durable revocation epochs. Revoking another hosted session cancels its intents without signing out the current device. The existing hosted revocation lag is not authorization for a pending sensitive linking operation. Handle partial external revoke failures visibly; never report full revocation when only a cookie was cleared.
 8. Switch-off new routes refuse before provider/creation effects. Private recovery/result reads, committed ownership and retired-credential denials remain durable. Existing seeker/referrer/admin basics remain intact. New failures are sanitized in logs/Sentry and shown plainly; no token, raw address, query/fragment or provider payload in diagnostics.
 
+**Old-company hand-back (D-433).** Wire the employment service's disposition into the existing owners: the D-038 lapse/referred-lapse transitions in `server/db.ts`, grant revocation in `server/referrerDocumentAccess.ts`, cancel-before-send in `server/referralReviewDispatch.ts`, and reopened-ask redelivery through the keyed path in `server/coverageDelivery.ts`. Same lock order, one transaction with the employment change, no network call inside it; notices only after commit.
+
 ## Red-first controls and acceptance
 
 Add HTTP/real-resolver regressions, not handler echoes: later personal email-code returns the same person; exact aliases win; unverified and foreign credentials cannot attach; cross-user/private-history denial; mixed Bearer/cookie binding; missing Google method and replay/response loss; old enrollment endpoint cannot bypass move rules; gap/retired OTP/passkey/step-up refusal; own-employer all-domain guard after linking/move; every actual logout/revoke/suspension invalidates pending proof; founder identity/role/aliases survive ambiguity; provider/storage failure causes no partial commit. Keep existing login-rule, password witness/reset, OTP, SDK, step-up, referrer-session-gate, own-employer, privacy and admin controls green.
@@ -66,3 +68,4 @@ Do not publish unfixed private security detail. Preserve positive D-400 invarian
 ## Status
 
 D-057-referrer-continuity.integration: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — existing-flow cutover unbuilt; composed identity, revocation, passkey and privacy acceptance remain unverified.
+- 2026-12-01 — Claude Code · cb1d — re-synced to D-433 (owner's old-company disposition); docs only.

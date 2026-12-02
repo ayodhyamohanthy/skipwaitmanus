@@ -1,0 +1,36 @@
+# PRIVACY-erasure-workflow: a deletion request can actually be completed (D-436)
+
+> Read `docs/BRIEF.md` first. One Tier 1 row (`PRIVACY-erasure-workflow`), claimed through the picker; completion stays behind `ERASURE_COMPLETION_ENABLED` (off) until its release check.
+
+## Why
+On Dec 1 2026 the owner's live captures of `/admin/privacy-requests` and a read of the code showed the following:
+- A signed-in person can request account deletion in Settings (`DeleteAccountPanel`), and an administrator can start the review.
+- Completing the review is refused: `server/privateReferralRoutes.ts` returns 409 "Completion is blocked until a verified erasure workflow…".
+- No queued task built that workflow.
+
+Meanwhile the Privacy page (`TrustPrivacy.tsx`) tells people "Export or delete your data anytime from Settings". That promise has to be true before launch (D-430, D-153).
+
+## What to build
+An administrator completes a reviewed deletion request in one audited action. It runs these steps in order, each recorded with its outcome:
+1. **Access ends:** revoke every session of every alias of the canonical person (the existing revocation path), and disable future sign-in for those aliases.
+2. **Personal data removed:** the name, emails, screen name and public profile; resumes and documents in storage, with each deletion confirmed by the storage provider; direct messages the person wrote, replaced by "deleted message" for the other party; notification and email preferences; and analytics identifiers.
+3. **Open work closed honestly:** open referral requests are withdrawn through the existing withdrawal transition, so the existing refund rules apply unchanged. A referrer's open claims are released through the D-038 lapse transition (as in D-433). No new debit or refund is invented.
+4. **Legally kept records stay, without the identity:** ledger, payment, refund and invoice rows stay for financial records and fraud prevention, which is what the Privacy page already says. They are linked to an opaque erased-person id, never to a name or email. A counterpart's own history (for example "you referred someone") keeps the fact and loses the person.
+5. **The founder is never erasable.** The super administrator account (D-400) refuses with `FounderProtectedError`.
+6. **The provider account is deleted:** the WorkOS user, where one exists. A failure is recorded and retried, never reported as done.
+
+Every step must be safe to run twice. A partial failure leaves the request `in_review`, with the failed step named on the admin page and a retry. The admin page shows each step's state. The person gets one email saying the deletion is complete, sent to their last verified address before it is removed.
+
+## Unchanged
+- No change to the Terms or Privacy text (founder-reserved, D-434 (3)).
+- If the build finds the current text cannot be met, report the exact sentence and stop. Do not change the text.
+- No price or money rule changes. No real data is deleted in QA: use fixtures only.
+
+## Acceptance
+- Red-first tests for each step, for replay and for partial failure.
+- A fixture journey: request → review → complete, then confirm the person cannot sign in, has no files in storage, and the ledger rows survive with no identity attached.
+- Captures of the admin page at 1280 and 375.
+- Required CI. Then the release flips `ERASURE_COMPLETION_ENABLED` with a live check on a test account.
+
+## Status
+- Dec 1 2026: registered by Claude Code · cb1d (D-436).
