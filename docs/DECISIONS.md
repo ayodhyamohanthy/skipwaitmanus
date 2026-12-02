@@ -1850,6 +1850,41 @@ notification, dependency, setting or spending change.
 Affects tasks: SEEKER-wait-expectation, SEEKER-wait-contracts,
 SEEKER-wait-backend, SEEKER-wait-ui.
 
+## December 2 erasure-release recovery ruling (D-200/D-223/D-436)
+
+Official unblock Cline GPT-6 · f00f (`35fc9c990`) audited current main
+`a6e060f44`, the unchanged erasure runtime, and draft acceptance PR #1954
+at `722990cb41188f537038fb6a894265777e45c684`. An independent clean-environment
+execution of its existing probe exited 1 with two intended-contract violations:
+identity-removal failure sent one completion email while identity remained
+(expected zero); lost progress save and retry sent two notices (expected one).
+Its green CI 46876416113 is bounded acceptance evidence, not a repaired release.
+
+Ruling within existing D-436 truthfulness/idempotency requirements: register
+three Base file-owned contracts/migration/runtime recovery children immediately
+before the retained `PRIVACY-erasure-release`, and add runtime recovery as its
+activation dependency. Exact contracts and proof are in
+`docs/plans/PRIVACY-erasure-recovery.md`. Confirm every deletion before a
+completion notice; durably minimize/preserve then purge the verified recipient;
+retain compatible erasure-v1 decoding; fence concurrent workers and reconcile
+uncertain provider acceptance without blind resend. A lease/outbox alone does
+not establish exactly-once external delivery; unavailable provider guarantees
+remain a release gate. Encrypted recipient data is still personal data, never
+a legal-retention exemption.
+
+Preserve #1954's test-only carrier and evidence, unrelated queue order/holders,
+existing provider/continuity-retention disposition, active-storage/hold checks,
+SDK/multi-worker/audience acceptance and the founder-named disposable live
+account. The switch stays false. Rating 9/10: repairs two reproduced trust defects;
+strongest counterargument is that an external send cannot be made atomic by a
+local transaction, hence the explicit uncertain state and reconciliation proof.
+No new owner-policy ID, runtime fix, SQL allocation/application, dependency,
+provider guarantee, legal text, money/login rule, spending or live erasure is
+claimed or authorized by this docs-only ruling.
+Affects tasks: PRIVACY-erasure-recovery-contracts,
+PRIVACY-erasure-recovery-migration, PRIVACY-erasure-recovery,
+PRIVACY-erasure-release.
+
 ## December 2 v1 browser-push execution packet (decided under D-200/D-223)
 
 Official architect GPT-6.1 Sol · 3f3c, claim `50228ce23`, audited main
