@@ -11,6 +11,7 @@ import { ADMIN_ACCESS_MESSAGE, AdminAccessError, adminKeys, adminRequest, adminR
 import { caseAge, companyCase, enrollmentCase, reportCase, type ReviewCase } from "@/components/admin/reviewCases";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { UnlistedDemandView } from "@/components/admin/UnlistedDemandView";
+import { DiscoveredCompaniesView } from "@/components/admin/DiscoveredCompaniesView";
 import { AdminGoalFrame, AdminGoalHeading } from "./AdminGoalFrame";
 import { AdminSupportSignals } from "./AdminSupportSignals";
 import { adminTabFor, plural } from "./adminGoalCopy";
@@ -104,6 +105,7 @@ export default function GoalAdminOverview() {
         </div>
       ) : null}
       <UnlistedDemandView />
+      <DiscoveredCompaniesView />
       <AdminSupportSignals />
     </AdminGoalFrame>
   );

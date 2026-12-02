@@ -13,6 +13,23 @@ import type { UniversalSearchState } from "./universalSearch";
 const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 const presenceLabel = (presence: SearchJobHit["referrerPresence"]) => (presence === "present" ? "Referrers here" : "No referrers yet");
 
+/** Case, accent and punctuation folded, so "Stripe " and "stripe" name the same company. */
+const fold = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * SEARCH-company-first-jobs (D-426, D-360 (3)): the company the query names, when it names one exactly: a directory
+ * suggestion (whose own jobs carry its slug) or a worldwide candidate (no catalog jobs of its own). Null for a title
+ * or keyword search, which keeps the one plain list.
+ */
+export function namedCompany(state: Pick<UniversalSearchState, "query" | "suggestions" | "discovered">): { name: string; slug: string | null } | null {
+  const q = fold(state.query);
+  if (!q) return null;
+  const listed = state.suggestions.find(company => fold(company.name) === q || fold(company.slug) === q);
+  if (listed) return { name: listed.name, slug: listed.slug };
+  const worldwide = state.discovered.find(company => fold(company.name) === q);
+  return worldwide ? { name: worldwide.name, slug: null } : null;
+}
+
 export interface UniversalSearchResultsProps {
   state: UniversalSearchState;
   onOpenJobLink(slug: string, url: string): void;
@@ -28,23 +45,16 @@ function JobLinkCard({ link, onOpen }: { link: SearchJobLink; onOpen(slug: strin
         <a href={link.url} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center text-g-meta ${TEXT_LINK}`}>Apply on the careers site<span className="sr-only"> (opens in a new tab)</span></a>
         {slug ? <GoalButton variant="outline" onClick={() => onOpen(slug, link.url)}>Ask for a referral</GoalButton> : null}
       </div>
-      {slug ? null : <p className="mt-2 text-g-meta text-g-ink-3">No referral door at this company yet. <Link href="/invite" className={TEXT_LINK}>Ask us to open the door</Link>.</p>}
+      {slug ? null : <p className="mt-2 text-g-meta text-g-ink-3">We could not match this posting to a company in the directory. <Link href="/invite" className={TEXT_LINK}>Request this company</Link>.</p>}
     </div>
   );
 }
 
-export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearchResultsProps) {
-  if (state.status !== "ready") return null;
-  const { jobLink, jobs } = state;
-  // No result of its own: the box's existing no-match line already says what to
-  // try next (paste the job link, request the company), so this section stays
-  // silent instead of repeating it.
-  if (!jobLink && jobs.length === 0) return null;
+function JobList({ jobs, label, heading, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; heading: boolean; onOpenJobLink(slug: string, url: string): void }) {
   return (
-    <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">
-      {jobLink ? <JobLinkCard link={jobLink} onOpen={onOpenJobLink} /> : null}
-      {jobs.length > 0 ? (
-        <ul aria-label="Jobs" className="mt-4 divide-y divide-g-hairline border-t border-g-hairline">
+    <div className="mt-4">
+      {heading ? <h2 className="text-g-label text-g-ink">{label}</h2> : null}
+      <ul aria-label={label} className={`${heading ? "mt-2 " : ""}divide-y divide-g-hairline border-t border-g-hairline`}>
           {jobs.map(job => (
             <li key={job.id} className="flex gap-4 py-4 max-gdesk:flex-col max-gdesk:gap-3">
               <div className="min-w-0 flex-1">
@@ -58,8 +68,32 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
               </div>
             </li>
           ))}
-        </ul>
-      ) : null}
+      </ul>
+    </div>
+  );
+}
+
+export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearchResultsProps) {
+  if (state.status !== "ready") return null;
+  const { jobLink, jobs } = state;
+  // No result of its own: the box's existing no-match line already says what to
+  // try next (paste the job link, request the company), so this section stays
+  // silent instead of repeating it.
+  if (!jobLink && jobs.length === 0) return null;
+  // A search that names a company shows its own jobs first; another company's job that only mentions the name is
+  // labelled, never listed as the named company's (D-360 (3)).
+  const named = namedCompany(state);
+  const own = named?.slug ? jobs.filter(job => job.companySlug === named.slug) : [];
+  const others = named ? jobs.filter(job => !own.includes(job)) : [];
+  return (
+    <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">
+      {jobLink ? <JobLinkCard link={jobLink} onOpen={onOpenJobLink} /> : null}
+      {named ? (
+        <>
+          {own.length > 0 ? <JobList jobs={own} label={`Jobs at ${named.name}`} heading onOpenJobLink={onOpenJobLink} /> : null}
+          {others.length > 0 ? <JobList jobs={others} label={`Other jobs that mention “${state.query.trim()}”`} heading onOpenJobLink={onOpenJobLink} /> : null}
+        </>
+      ) : jobs.length > 0 ? <JobList jobs={jobs} label="Jobs" heading={false} onOpenJobLink={onOpenJobLink} /> : null}
     </section>
   );
 }

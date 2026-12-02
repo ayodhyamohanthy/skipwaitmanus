@@ -7,7 +7,7 @@
 | Task / tier | `D-057-referrer-continuity.employment` / 1 |
 | Lane / branch | `d057-continuity-employment` / `agent/queue/d057-continuity-employment` |
 | Depends on | `D-057-referrer-continuity.storage` |
-| Checked | main `2b7194d8031f9c22b82a34f39bc1b6193c62e439`, D-424 |
+| Checked | main `0410338f233b6e1aa215d9370bc3a66b7bff0e94`, D-437; prior #1825 was dependency-only, storage #1821 is now merged |
 
 ## Goal and governing rules
 
@@ -27,11 +27,15 @@ D-057: "the referrer profile moves to the new company, the old company's access 
 
 New `server/referrerEmployment.ts`, `server/referrerEmployment.test.ts`, `server/referrerEmploymentStore.ts`, `server/referrerEmploymentStore.test.ts`, `server/referrerHistory.ts`, `server/referrerHistory.test.ts`, and this packet. Consume the storage/model contract. Existing auth, DB enrollment/access, delivery/notification, post/link and route call sites belong to the integration row. No new schema, money/ledger change, dependency, provider setting, legal wording or activation.
 
+## Implementation precheck (D-434/D-437)
+
+Referrer moment: keep a private record after a job change without exposing it to a recycled work inbox or leaving former-company access open. 10/10 requires the same canonical owner, source/session-bound proof, atomic hand-back with no money movement, personal-login recovery, retry-safe results and honest failures. Keyboard/screen-reader, every supported language, desktop/phone and slow/offline entry paths must consume the same server contract; this service-only row does not claim their UI or live journey proof. Integration owns existing auth, delivery and access callers; both creation switches remain off.
+
 ## Service contract and transaction
 
 1. `startEmploymentChange(source,{operationId,email,expectedEmploymentVersion})` validates the fresh active source and selected session, work-domain policy, exact current version, durable limits and personal-login recovery before a move/gap. Prove a replacement with the existing in-portal OTP sender/verify service; bind its receipt digest, exact HMAC work-email fingerprint, source session and purpose to the continuity intent. A standalone login or D-245 referrer-actions proof cannot authorize this operation.
 2. `commitEmploymentChange(source,intentId)` and `enterEmploymentGap(source,{operationId,expectedEmploymentVersion})` use the common lock order and app clock. Lock the canonical person/current user and current-employment version before old-work inspection or mutation. Ambiguous multiple canonical users/employments require review, not automatic consolidation. Recheck revocation/suspension, exact receipt/version and method before consumption.
-3. Until the owner answers the parent question, refuse `active_referrals_require_policy` if old-company allocation/claim/accepted work, an active document grant, a live old-company opportunity post or a pending/leased old-work dispatch needs disposition. Include closed accepted requests whose grant remains active. Refuse before consuming proof or changing profile, alias, deadlines, allocation, grant, delivery or ledger. No silent release, refund, transfer, close, retained-access default or partial success. This is a pending-owner boundary, not the final feature policy.
+3. **Old-company work (D-433, owner, Dec 1).** In the same transaction as the move or gap, after the version lock and before the profile change: release unaccepted allocations/claims through the D-038 lapse transition with exclusion reason `employment_change`; reopen accepted-not-Referred requests exactly as the D-038 referred lapse (revoke the grant, no ledger row, credit stays with the reopened ask); keep accepted-and-Referred history and revoke any still-active grant; end old-company request-thread access; close live old-company posts and release capacity allocations; mark pending/leased old-work dispatch cancelled before send. Queue one seeker notice per affected request and one leaver summary through the existing transactional path. No new debit, refund, transfer or retained access. Any state the code cannot classify still refuses `active_referrals_require_policy` with nothing changed, and every partial failure rolls back the whole change.
 4. For a decided safe case, claim the newly proved work email and attach its `work_email_otp` provider alias to the same canonical user/person in the profile/event/intent transaction; a foreign owner refuses before mutation. Write one employment event/result, move that user's profile to the newly proved domain/time, or clear current verification for a gap. Never create/reparent a user/person, combine history, rewrite acceptance events, touch a wallet or grant free delivery. Existing history remains on the same user. No usable personal login -> gap refuses `personal_login_required` before mutation.
 5. Retire former work credentials durably without deleting/recycling ownership. An old work-email code/login or work-bound passkey cannot re-enter the private record, restore old employment or count as proof for the new employer. Keep these denials when creation switches are rolled back. Address reassignment is a neutral conflict/private review, never entry to the former employee's record.
 6. Invalidate old session-bound employment proofs using the new verification/version and existing revocation boundaries; do not upgrade an existing personal session into a code session. Current/new work actions still require D-245/D-408 proof. Preserve usable personal login and founder access while ending obsolete work-credential authority.
@@ -55,4 +59,5 @@ Done is a tested service boundary and explicit unresolved-policy refusal, not ac
 
 ## Status
 
-D-057-referrer-continuity.employment: ahead work paused at dependency — GPT-6.1 Sol · 3603 — 2026-12-01 — branch `agent/queue/d057-continuity-employment`; main `2b7194d8`; the storage branch/PR contains only its claim/status, with no migration-backed model or transaction API. Need the storage output before implementing schema-backed employment/history services; no runtime implementation or acceptance claimed.
+D-057-referrer-continuity.employment: takeover — GPT-6.1 Sol · 66bb — 2026-12-02 — [PR #1825](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1825), claim `2013c6363`; storage dependency merged in #1821, employment/history implementation underway; tests, composed concurrency and live acceptance unverified.
+- 2026-12-01 — Claude Code · cb1d — re-synced to D-433 (owner's old-company disposition); prior dependency-only source/history retained.

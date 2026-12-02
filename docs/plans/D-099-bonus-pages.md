@@ -11,10 +11,10 @@
 | Queue rows | `D-099-bonus-pages` (slice A: data, admin entry and the report path; no public pages and no sitemap entries (D-374); Tier 1 because it adds a migration) and `D-099-bonus-line` (slice B: one neutral, sourced fact line on `/explore/:slug` only (D-374); Tier 2). There is no §3b row: status goes in this packet's Status section (D-134). |
 | Decisions | D-099 (the spec), D-087 (L5 rules), D-089 (3) (build order 2, 1, 3, after the demand list), D-102 (every number is real), D-055 and D-063 (referrers are never paid by skipwait.me), D-097 (behind a flag), D-150 and the doctrine (one next step, one black commit), D-153 (plain intent first), D-149 (c) (money lines from `shared/moneyCopy.ts`), D-031 (no paid tools), D-068 and D-088 (docs and fullstack in the same push), D-163 |
 | Size | A: L (four commits); B: S (one commit) |
-| Implementer | any model; A gets an independent Tier 1 review by a model other than its builder (D-151) |
+| Implementer | any capable session; green required CI lands every tier without independent review (D-370) |
 | Branches | A: `agent/claude/d099-bonus-pages`; B: `agent/queue/d099-bonus-line`, both from the latest `origin/main` |
 | Depends on | A: `D-090-BYOR`, `D-089-request-inbox` and `D-086-demand-list` (the owner's order: ideas 2, then 1, then 3, after the demand list; D-162 waived the demand-list gate for BYOR only), plus `D-048-F-flags` and `D-048-F-routes`, which own `client/src/App.tsx` and `.env.example` first. B: `D-099-bonus-pages`, `D-048-p3-live-review-find` (B adds one line to the pages that row redesigns) and `D-048-F-primitives` (it owns `GoalListRow.tsx` first). The picker enforces all of them. |
-| Verified against | `main` `06323e5c` on 2026-10-23 (CEO, Claude Code · e11c) |
+| Verified against | Slice B: `main` `c9f9b74e2`, 2026-12-01, decisions through D-424; D-374 still governs the bonus scope, with both flags off. The older source map below is historical. |
 
 ## 1. Goal
 Someone looking at a company page (`/explore/:slug`) can see, at most, one neutral fact line about the employer's own published referral programme: the figure, its source, the date we checked it, and that skipwait.me never pays referrers (D-374, D-055, D-087, D-323 (4)). SkipWait never leads with an employer's bonus and never offers it as a reason to refer: no `/bonuses` pages, no sitemap entries, no line in the `/explore` list, no title, heading, button, email subject, push or share text built on it. Every figure is real and sourced; with no checked figure there is no line at all.
@@ -139,12 +139,12 @@ Zod schemas, strict, so unknown keys fail.
 ## 9. Definition of done
 - [ ] Every §7 test was red first and is green now, and no existing assertion was weakened.
 - [ ] Gate on your commit merged with the latest `origin/main` (`docs/BRIEF.md` "How to ship"); `node scripts/scope-check.mjs <task-id>` is clean.
-- [ ] Slice A: an independent Tier 1 review passed (D-151); findings fixed red-first.
+- [ ] Required exact-head CI is green; no independent-review gate applies (D-370).
 - [ ] Both flags off in production. A QA pass with them on, on a test environment, covers: an admin enters a figure for a fictional company → its company page shows the one fact line (and the `/explore` list does not) → a report → an admin decision → withdraw → the line disappears.
 - [ ] Docs in the same push: this Status section; `docs/plans/assignments.json`; the `AGENTS.md` living-map row (add "Referral-bonus fact line (`/api/company-bonuses*`, `/api/admin/company-bonuses*`, one line on `/explore/:slug`)"); the `docs/PRD.md` roadmap row; the `docs/DECISIONS.md` D-099 sync cell; plan §5 (the migration number).
 - [ ] Live after landing: API `verify-live-release.sh` CONVERGED, web `git-commit` meta matches, and `/bonuses` still answers the not-found page (no route exists).
 
-## 10. Review checklist (for the independent reviewer of slice A)
+## 10. Acceptance checklist
 1. Prove every public route answers 404 while the server flag is off, by a request in a test, not by reading code.
 2. Prove the public payload is the allow-list exactly (§5.3), and that no reporter data reaches any public route.
 3. Prove ruling 2 with a lookalike domain and a subdomain, and that the check reads that company's own `companyDomains`, never a client-supplied list.
@@ -161,6 +161,6 @@ Zod schemas, strict, so unknown keys fail.
 
 ## Status
 Two rows share this packet (D-134); each writes its own line.
-- D-099-bonus-pages: todo; waits for `D-090-BYOR`, `D-089-request-inbox`, `D-086-demand-list`, `D-048-F-flags` and `D-048-F-routes`.
-- D-099-bonus-line: todo; waits for `D-099-bonus-pages`, `D-048-p3-live-review-find` and `D-048-F-primitives`.
+- D-099-bonus-pages: make-green verified — GPT-6.1 Sol · 3b4b — 2026-12-01 — runtime `cab97a490` passed [required CI 46501916471](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46501916471), including MySQL journeys; integrated main `bfd2f713e` and verified 0127 production acceptance; local typecheck, 162 focused tests, build and token/migration/deploy audits pass; flags-on QA/captures and feature release acceptance remain unverified; draft, auto-merge disabled, both bonus flags off.
+- D-099-bonus-line: implemented — GPT-6.1 Sol · 31ba — 2026-12-01 — [PR #1581](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1581), 176 focused tests plus final 18 report/fact tests, typecheck/build/audits passed; [local real-route QA and 1280/390 captures](../../design/goal-ui/captures/bonus-line/qa-result.json) use fictional identities and an in-memory store; both flags off; exact-head CI and deployed acceptance pending.
 - D-099-bonus-pages and D-099-bonus-line: re-synced to D-378 — Claude Code · e969 — 2026-11-22. Entries naming them since D-227: D-219 and D-221 (pricing re-sync lists; this packet has no credit or price wording, and its honesty line agrees), D-366 (7) (the bonus hold) and D-374 (the owner's answer). Slice A keeps data, admin entry and the report path and drops the public pages and sitemap. Slice B is one neutral, sourced fact line on `/explore/:slug` only. Dependencies are unchanged.
