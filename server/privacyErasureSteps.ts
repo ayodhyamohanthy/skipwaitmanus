@@ -1,0 +1,330 @@
+// PRIVACY-erasure-workflow (D-436): the eight erasure steps, written against a narrow data port so each
+// step's rule is tested on fixtures and the database adapter (server/privacyErasure.ts) stays thin.
+//
+// Every step is safe to run twice: it reads what is left and acts only on that, and "already gone"
+// counts as done. A step never moves money: open work closes only through the existing withdrawal and
+// D-038 lapse transitions, so their refund rules apply unchanged (D-034, D-038, D-147). Ledger, payment,
+// refund and invoice rows are never touched; they keep the account id, which after the last step has no
+// name, email or provider identity attached (the opaque erased-person id).
+import { DeleteObjectCommand, HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { WorkOS } from "@workos-inc/node";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
+import {
+  accountPreferences, askDrafts, assistantConnections, assistantTokens, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
+  identityEmailOwners, identityLinkAudits, jobs, messages, notifications, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
+  referralShareCards, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlerts,
+  userFollows, users, verifiedLoginAliases, workEmailOtpReceipts,
+} from "../drizzle/schema";
+import type { ErasureFailureReason, ErasureStepId } from "../shared/privacyErasure";
+import { REFERRED_DEADLINE_ENABLED } from "../shared/referral";
+import { isFounderSuperAdmin } from "./_core/adminIdentity";
+import { getDb, lapseAllocationTx, lapseClaimTx, lapseReferredTx, withdrawCompanyReferralRequest } from "./db";
+
+/** Everything the steps act on: one canonical person and every account row that belongs to them. */
+export type ErasureSubject = {
+  readonly requestId: number;
+  readonly userId: number;
+  readonly personId: number | null;
+  readonly accountIds: readonly number[];
+  readonly openIds: readonly string[];
+  /** Every address on record for the person, read only for the founder check. */
+  readonly emails: readonly string[];
+  /** The person is frozen for an identity review (an ambiguous historic duplicate). */
+  readonly identityReviewPending: boolean;
+};
+
+export type StepOutcome = { readonly state: "done" | "not_needed" } | { readonly state: "failed"; readonly reason: ErasureFailureReason };
+export type HeldWork = { readonly requestId: number; readonly status: "pending" | "approved" };
+
+/** The file store cannot delete from here (for example the managed Forge proxy has no delete call). */
+export class StorageDeleteUnsupportedError extends Error {
+  constructor() { super("The configured file storage cannot delete files"); this.name = "StorageDeleteUnsupportedError"; }
+}
+/** The sign-in provider is not configured or could not be reached. */
+export class ProviderUnavailableError extends Error {
+  constructor() { super("The sign-in provider is unavailable"); this.name = "ProviderUnavailableError"; }
+}
+
+export type ErasurePort = {
+  /** Suspends every account row and the canonical person, moves sessionsValidAfter to now, removes passkeys and API keys, pauses referring. */
+  endAccess(subject: ErasureSubject, now: Date): Promise<void>;
+  /** Work this person holds as a referrer: pending requests they claimed or were allocated, and accepted ones not yet marked Referred. */
+  listHeldWork(subject: ErasureSubject): Promise<HeldWork[]>;
+  /** Runs the existing D-038 lapse transition for that request now; "not_released" when no lapse transition applies. */
+  releaseHeldWork(subject: ErasureSubject, work: HeldWork): Promise<"released" | "not_released">;
+  /** This person's own pending requests, with the account that sent each. */
+  listOwnPendingRequests(subject: ErasureSubject): Promise<Array<{ requestId: number; seekerUserId: number }>>;
+  /** The existing seeker withdrawal transition; "picked_up" when it refuses because an employee claimed the request. */
+  withdrawOwnRequest(seekerUserId: number, requestId: number): Promise<"withdrawn" | "picked_up">;
+  /** This person's own requests an employee accepted and has not yet marked Referred. */
+  countOwnAcceptedRequests(subject: ErasureSubject): Promise<number>;
+  /** Deletes profile, preferences, notifications, alerts, drafts, saved roles, follows, links, webhooks and share cards; closes posts. */
+  removeProfileData(subject: ErasureSubject): Promise<number>;
+  /** Storage keys of every resume, document and upload part this person owns. */
+  listStoredObjects(subject: ErasureSubject): Promise<string[]>;
+  deleteStoredObject(key: string): Promise<void>;
+  storedObjectExists(key: string): Promise<boolean>;
+  /** Deletes the document, upload and data-export rows once their files are confirmed gone. */
+  forgetStoredDocuments(subject: ErasureSubject): Promise<number>;
+  /** Replaces every message this person wrote with "Deleted message" and clears their request notes. */
+  replaceWrittenText(subject: ErasureSubject): Promise<number>;
+  listProviderAccounts(subject: ErasureSubject): Promise<string[]>;
+  /** Deletes one provider account; "absent" when the provider no longer has it. */
+  deleteProviderAccount(providerUserId: string): Promise<"deleted" | "absent">;
+  lastVerifiedAddress(subject: ErasureSubject): Promise<string | null>;
+  sendCompletionEmail(to: string): Promise<boolean>;
+  /** Removes name, every email address, login aliases and provider subjects; keeps account ids for retained records. */
+  removeIdentity(subject: ErasureSubject): Promise<void>;
+};
+
+/** D-400: the founder is never erasable, whichever login of the founder's canonical person asked. */
+export const isFounderSubject = (subject: ErasureSubject) => subject.emails.some(email => isFounderSuperAdmin(email));
+
+const done: StepOutcome = { state: "done" };
+const notNeeded: StepOutcome = { state: "not_needed" };
+const failed = (reason: ErasureFailureReason): StepOutcome => ({ state: "failed", reason });
+
+async function closeOpenWork(port: ErasurePort, subject: ErasureSubject): Promise<StepOutcome> {
+  let touched = 0;
+  // Referrer side first (D-038, as D-433 does on an employment change): each held request goes back to colleagues.
+  for (const work of await port.listHeldWork(subject)) {
+    if (await port.releaseHeldWork(subject, work) === "released") touched += 1;
+  }
+  if ((await port.listHeldWork(subject)).length > 0) return failed("unreleasable_hold");
+  // Seeker side: the existing withdrawal, so its refund rules apply unchanged. A picked-up or accepted request waits.
+  let waiting = false;
+  for (const request of await port.listOwnPendingRequests(subject)) {
+    if (await port.withdrawOwnRequest(request.seekerUserId, request.requestId) === "withdrawn") touched += 1;
+    else waiting = true;
+  }
+  if (waiting || await port.countOwnAcceptedRequests(subject) > 0) return failed("waiting_on_referrer");
+  return touched > 0 ? done : notNeeded;
+}
+
+async function deleteDocuments(port: ErasurePort, subject: ErasureSubject): Promise<StepOutcome> {
+  const keys = Array.from(new Set(await port.listStoredObjects(subject)));
+  for (const key of keys) {
+    try { await port.deleteStoredObject(key); } catch (error) {
+      if (error instanceof StorageDeleteUnsupportedError) return failed("storage_unsupported");
+      return failed("storage_unconfirmed");
+    }
+    // Confirmed by the store itself, never assumed from a delete call that returned.
+    if (await port.storedObjectExists(key)) return failed("storage_unconfirmed");
+  }
+  const forgotten = await port.forgetStoredDocuments(subject);
+  return keys.length > 0 || forgotten > 0 ? done : notNeeded;
+}
+
+async function deleteProviderAccounts(port: ErasurePort, subject: ErasureSubject): Promise<StepOutcome> {
+  const accounts = Array.from(new Set(await port.listProviderAccounts(subject)));
+  if (accounts.length === 0) return notNeeded;
+  for (const account of accounts) {
+    try { await port.deleteProviderAccount(account); } catch (error) {
+      return failed(error instanceof ProviderUnavailableError ? "provider_unavailable" : "provider_failed");
+    }
+  }
+  return done;
+}
+
+async function sendCompletionEmail(port: ErasurePort, subject: ErasureSubject): Promise<StepOutcome> {
+  const address = await port.lastVerifiedAddress(subject);
+  if (!address) return notNeeded;
+  return await port.sendCompletionEmail(address) ? done : failed("email_failed");
+}
+
+export const ERASURE_STEP_RUNNERS: Readonly<Record<ErasureStepId, (port: ErasurePort, subject: ErasureSubject, now: Date) => Promise<StepOutcome>>> = {
+  access_ended: async (port, subject, now) => { await port.endAccess(subject, now); return done; },
+  open_work_closed: (port, subject) => closeOpenWork(port, subject),
+  profile_removed: async (port, subject) => await port.removeProfileData(subject) > 0 ? done : notNeeded,
+  documents_deleted: (port, subject) => deleteDocuments(port, subject),
+  messages_replaced: async (port, subject) => await port.replaceWrittenText(subject) > 0 ? done : notNeeded,
+  provider_account_deleted: (port, subject) => deleteProviderAccounts(port, subject),
+  completion_email_sent: (port, subject) => sendCompletionEmail(port, subject),
+  identity_removed: async (port, subject) => { await port.removeIdentity(subject); return done; },
+};
+
+// ---- Database port ---------------------------------------------------------------------------------------
+// Every query is scoped to subject.accountIds / subject.openIds / subject.personId, read only from rows already
+// linked to one canonical person. A forced "now" past every deadline runs the existing lapse transitions at once
+// (as D-433 does for an employment change); their exclusion rows, slot release and ledger behaviour are unchanged.
+
+export const ERASED_MESSAGE = "Deleted message";
+const LAPSE_NOW = Number.MAX_SAFE_INTEGER;
+const LAPSE_NOTICE_KEYS = { claim: "claim-lapsed", allocation: "allocation-lapsed", accepted: "referred-lapsed" } as const;
+const affected = (result: unknown) => {
+  const header = Array.isArray(result) ? result[0] : result;
+  return header && typeof header === "object" && "affectedRows" in header ? Number(header.affectedRows) || 0 : 0;
+};
+
+/** The seeker's notice after an erasure release says what happened, not "didn't decide within 48 hours". */
+export function erasureReleaseNotice(companyDomain: string) {
+  return {
+    title: `Update on your referral request — ${companyDomain}`,
+    body: `The verified employee who had your request can no longer take it on. It's open again to other verified employees at ${companyDomain}. Nothing about what you were charged has changed.`,
+  };
+}
+
+function r2Client(): { client: S3Client; bucket: string } | null {
+  const { R2_ACCOUNT_ID: accountId, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey, R2_BUCKET: bucket } = process.env;
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucket) return null;
+  return { client: new S3Client({ region: "auto", endpoint: `https://${accountId}.r2.cloudflarestorage.com`, credentials: { accessKeyId, secretAccessKey } }), bucket };
+}
+const forgeConfigured = () => Boolean(process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY);
+const objectKey = (key: string) => key.replace(/^\/+/, "");
+const isNotFound = (error: unknown) => error instanceof Error && (error.name === "NotFound" || error.name === "NoSuchKey"
+  || ("$metadata" in error && typeof error.$metadata === "object" && error.$metadata !== null && "httpStatusCode" in error.$metadata && error.$metadata.httpStatusCode === 404));
+const providerStatus = (error: unknown) => error && typeof error === "object" && "status" in error ? Number(error.status) : 0;
+
+export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: string) => Promise<boolean> }): Promise<ErasurePort> {
+  const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  const r2 = r2Client();
+  const ids = (subject: ErasureSubject) => [...subject.accountIds];
+  const openIds = (subject: ErasureSubject) => subject.openIds.length > 0 ? [...subject.openIds] : ["\u0000"];
+  const aliasScope = (subject: ErasureSubject) => subject.personId
+    ? or(eq(verifiedLoginAliases.canonicalPersonId, subject.personId), inArray(verifiedLoginAliases.canonicalUserId, ids(subject)))
+    : inArray(verifiedLoginAliases.canonicalUserId, ids(subject));
+
+  return {
+    async endAccess(subject, now) {
+      await db.transaction(async tx => {
+        await tx.update(users).set({ suspended: true, sessionsValidAfter: now }).where(inArray(users.id, ids(subject)));
+        if (subject.personId) await tx.update(canonicalPeople).set({ suspended: true, sessionsValidAfter: now }).where(eq(canonicalPeople.id, subject.personId));
+        await tx.delete(passkeyCredentials).where(inArray(passkeyCredentials.openId, openIds(subject)));
+        await tx.delete(passkeyChallenges).where(inArray(passkeyChallenges.openId, openIds(subject)));
+        await tx.update(assistantTokens).set({ revokedAt: now }).where(and(inArray(assistantTokens.userId, ids(subject)), isNull(assistantTokens.revokedAt)));
+        await tx.update(seekerAgentGrants).set({ revokedAt: now }).where(and(inArray(seekerAgentGrants.userId, ids(subject)), isNull(seekerAgentGrants.revokedAt)));
+        await tx.update(assistantConnections).set({ status: "revoked", revokedAt: now }).where(and(inArray(assistantConnections.userId, ids(subject)), eq(assistantConnections.status, "connected")));
+        // No new request is routed to a referrer who asked to be erased.
+        await tx.update(profiles).set({ paused: true, workEmailVerifiedAt: null }).where(inArray(profiles.userId, ids(subject)));
+      });
+    },
+    async listHeldWork(subject) {
+      const rows = await db.select({ requestId: referralRequests.id, status: referralRequests.status }).from(referralRequests).where(and(inArray(referralRequests.referrerId, ids(subject)), inArray(referralRequests.status, ["pending", "approved"])));
+      return rows.flatMap(row => row.status === "pending" || row.status === "approved" ? [{ requestId: row.requestId, status: row.status }] : []);
+    },
+    async releaseHeldWork(subject, work) {
+      return db.transaction(async tx => {
+        const current = (await tx.select({ referrerId: referralRequests.referrerId, seekerId: referralRequests.jobSeekerId, companyDomain: jobs.company }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(eq(referralRequests.id, work.requestId)).limit(1))[0];
+        if (!current?.referrerId || !subject.accountIds.includes(current.referrerId)) return "not_released";
+        let kind: keyof typeof LAPSE_NOTICE_KEYS | null = null;
+        if (work.status === "pending") {
+          if ((await lapseClaimTx(tx, work.requestId, LAPSE_NOW)).lapsed) kind = "claim";
+          else if ((await lapseAllocationTx(tx, work.requestId, LAPSE_NOW)).lapsed) kind = "allocation";
+        } else if (REFERRED_DEADLINE_ENABLED && (await lapseReferredTx(tx, work.requestId, LAPSE_NOW)).lapsed) kind = "accepted";
+        if (!kind) return "not_released";
+        const eventKey = `${LAPSE_NOTICE_KEYS[kind]}:${work.requestId}:${current.referrerId}`.slice(0, 120);
+        await tx.update(notifications).set(erasureReleaseNotice(current.companyDomain)).where(and(eq(notifications.eventKey, eventKey), eq(notifications.userId, current.seekerId)));
+        return "released";
+      });
+    },
+    async listOwnPendingRequests(subject) {
+      const rows = await db.select({ requestId: referralRequests.id, seekerUserId: referralRequests.jobSeekerId }).from(referralRequests).where(and(inArray(referralRequests.jobSeekerId, ids(subject)), eq(referralRequests.status, "pending")));
+      return rows;
+    },
+    async withdrawOwnRequest(seekerUserId, requestId) {
+      try { await withdrawCompanyReferralRequest(seekerUserId, requestId); return "withdrawn"; } catch (error) {
+        if (error instanceof Error && /already claimed by a verified employee/.test(error.message)) return "picked_up";
+        throw error;
+      }
+    },
+    async countOwnAcceptedRequests(subject) {
+      return (await db.select({ id: referralRequests.id }).from(referralRequests).where(and(inArray(referralRequests.jobSeekerId, ids(subject)), eq(referralRequests.status, "approved")))).length;
+    },
+    async removeProfileData(subject) {
+      return db.transaction(async tx => {
+        const owned = ids(subject); const now = new Date();
+        const results = [
+          await tx.delete(profiles).where(inArray(profiles.userId, owned)),
+          await tx.delete(accountPreferences).where(inArray(accountPreferences.userId, owned)),
+          await tx.delete(notifications).where(inArray(notifications.userId, owned)),
+          await tx.delete(seekerAlerts).where(inArray(seekerAlerts.userId, owned)),
+          await tx.delete(askDrafts).where(inArray(askDrafts.userId, owned)),
+          await tx.delete(savedRoles).where(inArray(savedRoles.jobSeekerId, owned)),
+          await tx.delete(userFollows).where(or(inArray(userFollows.followerUserId, owned), inArray(userFollows.followingUserId, owned))),
+          await tx.delete(referrerSlackWebhooks).where(inArray(referrerSlackWebhooks.referrerId, owned)),
+          await tx.update(referrerFastTrackLinks).set({ isActive: false, vanityAlias: null, deactivatedAt: now }).where(and(inArray(referrerFastTrackLinks.referrerId, owned), or(eq(referrerFastTrackLinks.isActive, true), isNotNull(referrerFastTrackLinks.vanityAlias)))),
+          await tx.update(referralShareCards).set({ isActive: false, revokedAt: now }).where(and(inArray(referralShareCards.createdByUserId, owned), eq(referralShareCards.isActive, true))),
+          await tx.update(companyOpportunities).set({ isActive: false }).where(and(inArray(companyOpportunities.ownerId, owned), eq(companyOpportunities.isActive, true))),
+          await tx.delete(workEmailOtpReceipts).where(inArray(workEmailOtpReceipts.userId, owned)),
+        ];
+        return results.reduce((sum, result) => sum + affected(result), 0);
+      });
+    },
+    async listStoredObjects(subject) {
+      const owned = ids(subject);
+      const attachments = await db.select({ key: referralAttachments.fileKey }).from(referralAttachments).where(inArray(referralAttachments.ownerId, owned));
+      const sessions = await db.select({ id: resumeUploadSessions.id, key: resumeUploadSessions.permanentStorageKey }).from(resumeUploadSessions).where(inArray(resumeUploadSessions.ownerId, owned));
+      const chunks = sessions.length > 0 ? await db.select({ key: resumeUploadChunks.storageKey }).from(resumeUploadChunks).where(inArray(resumeUploadChunks.sessionId, sessions.map(row => row.id))) : [];
+      return [...attachments.map(row => row.key), ...sessions.flatMap(row => row.key ? [row.key] : []), ...chunks.map(row => row.key)];
+    },
+    async deleteStoredObject(key) {
+      await db.delete(documentBlobs).where(eq(documentBlobs.fileKey, key));
+      if (r2) {
+        try { await r2.client.send(new DeleteObjectCommand({ Bucket: r2.bucket, Key: objectKey(key) })); } catch (error) { if (!isNotFound(error)) throw error; }
+      } else if (forgeConfigured()) throw new StorageDeleteUnsupportedError();
+    },
+    async storedObjectExists(key) {
+      if ((await db.select({ id: documentBlobs.id }).from(documentBlobs).where(eq(documentBlobs.fileKey, key)).limit(1)).length > 0) return true;
+      if (!r2) return false;
+      try { await r2.client.send(new HeadObjectCommand({ Bucket: r2.bucket, Key: objectKey(key) })); return true; } catch (error) {
+        if (isNotFound(error)) return false;
+        throw error;
+      }
+    },
+    async forgetStoredDocuments(subject) {
+      return db.transaction(async tx => {
+        const owned = ids(subject);
+        const results = [
+          await tx.delete(referralAttachments).where(inArray(referralAttachments.ownerId, owned)),
+          await tx.delete(resumeUploadSessions).where(inArray(resumeUploadSessions.ownerId, owned)),
+          await tx.delete(dataExports).where(inArray(dataExports.userId, owned)),
+        ];
+        return results.reduce((sum, result) => sum + affected(result), 0);
+      });
+    },
+    async replaceWrittenText(subject) {
+      return db.transaction(async tx => {
+        const owned = ids(subject);
+        const results = [
+          await tx.update(messages).set({ body: ERASED_MESSAGE }).where(and(inArray(messages.senderId, owned), ne(messages.body, ERASED_MESSAGE))),
+          await tx.update(referralRequests).set({ personalPitch: "" }).where(and(inArray(referralRequests.jobSeekerId, owned), ne(referralRequests.personalPitch, ""))),
+          await tx.update(referralRequests).set({ referrerMessage: null }).where(and(inArray(referralRequests.referrerId, owned), isNotNull(referralRequests.referrerMessage))),
+        ];
+        return results.reduce((sum, result) => sum + affected(result), 0);
+      });
+    },
+    async listProviderAccounts(subject) {
+      const aliases = await db.select({ subject: verifiedLoginAliases.subject }).from(verifiedLoginAliases).where(and(eq(verifiedLoginAliases.provider, "workos"), aliasScope(subject)));
+      const fromOpenIds = subject.openIds.flatMap(openId => openId.startsWith("workos_") ? [openId.slice("workos_".length)] : []);
+      return [...aliases.map(row => row.subject), ...fromOpenIds];
+    },
+    async deleteProviderAccount(providerUserId) {
+      const apiKey = process.env.WORKOS_API_KEY;
+      if (!apiKey) throw new ProviderUnavailableError();
+      try { await new WorkOS(apiKey).userManagement.deleteUser(providerUserId); return "deleted"; } catch (error) {
+        if (providerStatus(error) === 404) return "absent";
+        throw error;
+      }
+    },
+    async lastVerifiedAddress(subject) {
+      const alias = (await db.select({ email: verifiedLoginAliases.normalizedVerifiedEmail }).from(verifiedLoginAliases).where(and(aliasScope(subject), isNotNull(verifiedLoginAliases.normalizedVerifiedEmail))).orderBy(desc(verifiedLoginAliases.verifiedAt)).limit(1))[0];
+      if (alias?.email) return alias.email;
+      if (!subject.personId) return null;
+      return (await db.select({ email: canonicalPeople.normalizedVerifiedEmail }).from(canonicalPeople).where(eq(canonicalPeople.id, subject.personId)).limit(1))[0]?.email ?? null;
+    },
+    sendCompletionEmail: to => wiring.sendCompletionEmail(to),
+    async removeIdentity(subject) {
+      await db.transaction(async tx => {
+        const owned = ids(subject);
+        for (const id of owned) {
+          await tx.update(users).set({ name: null, email: null, loginMethod: null, openId: `erased_${subject.requestId}_${id}`, suspended: true }).where(eq(users.id, id));
+        }
+        if (subject.personId) await tx.update(canonicalPeople).set({ normalizedVerifiedEmail: null, suspended: true }).where(eq(canonicalPeople.id, subject.personId));
+        await tx.delete(verifiedLoginAliases).where(aliasScope(subject));
+        await tx.delete(identityEmailOwners).where(inArray(identityEmailOwners.canonicalUserId, owned));
+        await tx.update(identityLinkAudits).set({ subject: null, evidence: null }).where(subject.personId ? or(eq(identityLinkAudits.canonicalPersonId, subject.personId), inArray(identityLinkAudits.canonicalUserId, owned)) : inArray(identityLinkAudits.canonicalUserId, owned));
+        await tx.update(employerAccounts).set({ billingEmail: "" }).where(inArray(employerAccounts.userId, owned));
+      });
+    },
+  };
+}
