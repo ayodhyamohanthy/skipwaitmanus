@@ -7,7 +7,7 @@
 | Task / tier | `D-057-referrer-continuity.integration` / 1 |
 | Lane / branch | `d057-continuity-integration` / `agent/queue/d057-continuity-integration` |
 | Depends on | `D-057-referrer-continuity.linking`, `D-057-referrer-continuity.employment` |
-| Checked | main `00eb6acb5f94d4dba933c7c726c10b7334ac7296`, D-424 |
+| Checked | `origin/main` `e0822aa93e3331cc34d9b39d2d154db45e2a4a8b`; decisions through D-448 |
 
 ## Goal and authority
 
@@ -30,23 +30,43 @@ This is the single integration owner for hot existing server files:
 - `server/_core/index.ts`: continuity route/dependency registration only.
 - `server/_core/workosAuth.ts`: linking-purpose callback dispatch and pending-proof revocation; ordinary login/admin rules unchanged.
 - `server/_core/otpLogin.ts`: ended-work-credential guard and revocation only.
+- `server/_core/sdk.ts`, `server/_core/devAuth.ts`, `server/_core/workosSession.ts`, `server/_core/seekerEmailCode.ts`, `server/_core/reviewerLogin.ts`: signed selected-credential provenance and account resolution across issue/verify/renewal; no new login method.
 - `server/referrerSessionGate.ts`, `server/referrerStepUp.ts`: current-employment/version invalidation only, without weakening D-245.
+- `server/referrerStepUpRoutes.ts`: preserve selected-credential provenance when renewing the selected app cookie after step-up.
 - `server/_core/passkeyLogin.ts`: ended/current employment integration with the actual D-408 referrer-passkey implementation; preserve its existing methods/window.
+- `server/_core/sdk.ts`, `server/_core/devAuth.ts` and their focused session controls: preserve the verified credential's alias separately from the canonical account in code-session tokens and identity projection, retain it on renewal, and enforce retirement/current employment before code authority or access. Canonical openId alone cannot distinguish personal continuity from an ended work-code session. No new session ledger or sign-in method.
 - `server/privateReferralRoutes.ts`: work-email enrollment dispatch, existing caller access and safe history wiring only.
 - `server/coverageDelivery.ts`, `server/referralReviewDispatch.ts`, `server/referrerDocumentAccess.ts`: current-employment/version authorization integration only; preserve existing delivery, privacy and recovery logic.
 - `server/accountSessions.ts`, `server/routers.ts`: scoped pending-intent invalidation on the existing revoke/logout paths only.
-- New `server/referrerContinuityRoutes.ts`, `server/referrerContinuityRoutes.test.ts`, `server/db.referrerContinuity.test.ts`, `server/referrerContinuityRevocation.test.ts`.
+- New `server/referrerContinuityRoutes.ts`, `server/referrerContinuityRoutes.test.ts`, `server/db.referrerContinuity.test.ts`, `server/referrerContinuityRevocation.test.ts`, `server/referrerContinuityAuth.ts`, `server/referrerContinuitySource.ts`, `server/referrerEmploymentAccess.ts`, and `server/referrerEmploymentHandBack.ts`.
+- Focused controls: `server/db.loginIdentityLinking.test.ts`, `server/db.loginIdentityFastPath.test.ts`, `server/_core/otpLogin.test.ts`, `server/_core/otpLogin.amr.test.ts`, `server/_core/sdk.session.test.ts`, `server/_core/devAuth.session.test.ts`, `server/_core/workosAuth.test.ts`, `server/_core/workosIdentity.test.ts`, `server/accountSessions.test.ts`, `server/referrerSessionGate.test.ts`, `server/referrerSessionGate.requestId.test.ts`, `server/referrerStepUp.test.ts`, and `server/referrerStepUp.seedFixture.test.ts`.
 - This packet and `AGENTS.md`'s affected auth/continuity map.
 
 No new provider/redirect setting, dependency, money movement, legal copy, public history or feature activation. Keep business implementations in the named services, not copied into route handlers. Use the existing DB/identity/session source and shared contract. Narrow additional scope only through an explicit plan update if current source moved.
 
-## Implementation precheck and read receipt (D-437)
+## 10/10 precheck (D-434/D-437; decisions checked through D-448)
 
-Current main: `987ee3289`, merged into this task branch as `435939681`. Read `docs/BRIEF.md`, `AGENTS.md`, `docs/DECISIONS.md` through D-438 and the December 2 D-200 employer-talent ruling, `docs/BUILD_CONTINUITY.md`, `docs/PRD.md`, `docs/BUGFREE_GATE.md`, this packet and the parent/contracts/storage/linking/employment packets. Prior branch outcome: `63abde9df`, `1338d0998`, `756dfeb7b`, `4c8b57689` were claim/takeover markers only; no source delta or task PR. Dependency PRs #1824/#1825 are merged. No current decision changes this integration beyond D-433, already reflected below.
+Named moment: a referrer changes jobs and fears losing their private record, having an old employer retain access, or having a recycled work inbox take over the account. They expect the same canonical person to keep their history, prove the new work email in the existing flow, and lose old-company authority only through the committed employment transition. A seeker whose request is handed back expects no extra charge or false claim that the request is already visible.
 
-10/10 moment: a referrer changing employers wants one private record without a recycled inbox or old-company access exposing it; a seeker expects hand-back without another charge. Preserve exact-subject precedence, verified-email single ownership, source-session binding, current employment/version checks and D-433's same-transaction hand-back. Regressions must prove refusal, replay/response-loss recovery and cross-person/company boundaries; never merge identities or alter money, document policy or founder access outside the assigned transitions. Existing screens and login methods remain unchanged. This server-only row does not claim accessible desktop/phone journeys, real-MySQL races or live proof; those remain with the assigned UI/QA/release rows.
+Before implementation, the 10/10 bar is:
 
-Passkey evidence: PR #1754 is open with failing unit checks; its current diff adds `passkeyReferrerPolicy` and changes `referrerSessionGate.ts`, not `passkeyLogin.ts`. Preserve that branch and its off-state; do not claim D-408 integration until its actual implementation is on main. D-437 session-revocation rows remain separate; this task adds no session ledger.
+- **Every audience and access need:** referrers can continue through existing work-email and personal-session entry paths; seeker and administrator sign-in and safety boundaries remain intact. Keyboard-only and screen-reader use of existing entry and recovery controls must remain operable, and no new untranslated message or hidden state is introduced.
+- **Every device and entry path:** desktop and phone, direct route and in-product entry, code verification, personal sign-in, callback, renewal, recovery, and sign-out all preserve the same source/session binding. A personal session never silently becomes a work-code session, and a retired credential never regains former-company access.
+- **Every location and network:** behavior is country-independent; slow, interrupted, and offline requests do not create duplicate identities, consume proof twice, or report success before durable completion. Retry or recovery returns the same committed result only to its source.
+- **Empty, error, and offline states:** no current employment, no private history, an expired or mismatched proof, a foreign/recycled alias, an unavailable provider/store, partial logout/revocation, and an unclassifiable old-company item each produce a safe, truthful refusal or recovery path—never empty-as-success, cross-user disclosure, silent failure, or a partial hand-back.
+- **Trust and word of mouth:** private history remains owner-only; former-company access, documents, dispatches, and request visibility follow the current employment version; no accounts or wallets are merged or moved, no money rule changes, and every user-facing result states only what actually committed. A referrer should be able to trust the account will still be theirs after a job change and recommend the flow without caveats.
+
+This integration row is server-only and adds no new UI. The D-442 30-second gauge therefore remains for the owning user-surface rows; this row must not add a confusing or misleading wait. Its tests can establish resolver, source/session, revocation, hand-back and authorization contracts, but cannot certify screen-reader/keyboard journeys, every supported language, real-MySQL scheduling, desktop/phone journeys or live behavior. Those remain explicit unverified evidence until the owning QA/release work proves them. Creation switches remain off.
+
+## Current-main read receipt
+
+Read `origin/main` `e0822aa93e3331cc34d9b39d2d154db45e2a4a8b`, `AGENTS.md`, `docs/BRIEF.md`, `docs/DECISIONS.md` through D-448 (including the Dec 2 D-200 employer-talent acceptance ruling), `docs/BUILD_CONTINUITY.md`, `docs/PRD.md`, `docs/BUGFREE_GATE.md`, `COLLABORATION.md`, this packet, the D-057 parent and contracts/storage/linking/employment packets. The composed integration still depends on the already merged linking/employment outputs (#1824/#1825).
+
+Decision check: D-437's precheck/proof and selected-device expectations apply; this row preserves source-session intent cancellation and does not replace the separate session-revocation work. D-438's accessibility, slow/offline, answer-time and Hindi rows do not add integration ownership; D-439–D-442 change company/search/sign-in presentation or user-surface measurement, not this server contract. D-443/D-444 keep agent actions within the user's own authorization and add no continuity authority. D-434–D-436, D-445–D-448 and the Dec 2 D-200 employer-talent ruling do not change this task's scope, dependencies or acceptance; D-448 explicitly lists no affected tasks. D-433 remains the governing old-company hand-back contract. No founder-reserved action is required or changed here: this work spends no money, changes no live price or legal text, acts in no founder's name, and changes neither the locked sign-in rule nor super-administrator rule.
+
+Branch outcome: the task branch is at `a86b5501302b622685ea793e0c6eea57b582b988`, with pushed commits `1e3a11d9dc0f7c25a4993815c9b4e7cbbe7093c5` and `a86b5501302b622685ea793e0c6eea57b582b988`. The first preserves optional signed `credentialOpenId` while retaining baseline `sessionsValidAfter` revocation and absent legacy `auth_time`; its focused SDK session/security tests passed 43. The second preserves credential alias, `authTime`, and `ssid` on D-245 step-up cookie re-sign; its focused step-up/fixture tests passed 31. Aggregate `pnpm check` exited 0 after four compile fixes. The initial combined focused run on dirty WIP remains 255 passed/24 failed across 8 failed files; it is not erased or treated as composed acceptance. Existing dirty source WIP is preserved and this resync edits no source.
+
+Current integration is incomplete. Passkey behavior must use the actual D-408 implementation and remain off until its release; this row must not duplicate it or claim it from a guard stub. D-437's per-device revocation/session rows remain distinct; this row must enforce actual selected-session validity for continuity operations. Resolver, logout/revocation, D-433 hand-back and current-employment/access caller routes remain unfinished. Required CI, merge with current main, real-MySQL contention, browser journeys and live acceptance are unverified.
 
 ## Existing-flow cutover
 
@@ -78,5 +98,4 @@ Do not publish unfixed private security detail. Preserve positive D-400 invarian
 
 ## Status
 
-D-057-referrer-continuity.integration: takeover — GPT-6.1 Sol · d212 — 2026-12-02 — merged latest main `987ee3289` as `435939681`; carried branch had no source changes or PR; integration and composed acceptance unverified.
-- 2026-12-01 — Claude Code · cb1d — re-synced to D-433 (owner's old-company disposition); docs only.
+D-057-referrer-continuity.integration: in progress — GPT-6.1 Sol · d212 — checked `origin/main` `e0822aa93e3331cc34d9b39d2d154db45e2a4a8b`; commits `1e3a11d9d` (43 focused SDK/security tests passed) and `a86b55013` (31 focused step-up/fixture tests passed); `pnpm check` exited 0 after four compile fixes; initial combined dirty-WIP run remains 255 passed/24 failed across 8 failed files. Resolver, logout/revocation, D-433 hand-back and access routes remain incomplete; required CI, current-main merge, real-MySQL, browser and live acceptance are unverified.
