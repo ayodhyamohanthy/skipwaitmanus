@@ -509,8 +509,7 @@
       "packet": "docs/plans/ROADMAP-versions.md",
       "tier": 1,
       "lane": "byor-release",
-      "branch": "agent/queue/byor-release",
-      "status": "todo",
+      "status": "in-review",
       "syncedTo": "D-426",
       "dependsOn": [
         "D-090-BYOR"
