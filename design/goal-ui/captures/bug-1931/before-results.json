@@ -1,0 +1,16 @@
+[
+  {
+    "width": 1280,
+    "reproduced": true,
+    "alert": "Passkey sign-in could not connect to your device or the server. Try again or use another sign-in option.",
+    "webSha": "8d2bd3bc49d6f4f9985146b43b04460a251eb54b",
+    "errors": []
+  },
+  {
+    "width": 390,
+    "reproduced": true,
+    "alert": "Passkey sign-in could not connect to your device or the server. Try again or use another sign-in option.",
+    "webSha": "8d2bd3bc49d6f4f9985146b43b04460a251eb54b",
+    "errors": []
+  }
+]
