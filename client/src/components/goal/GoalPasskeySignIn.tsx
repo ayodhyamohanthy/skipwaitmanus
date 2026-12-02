@@ -20,7 +20,9 @@ import { useEffect, useState } from "react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 
-const availabilityClient = new QueryClient();
+// Created on first use, not at import: the app shell imports this module on every page.
+let sharedClient: QueryClient | undefined;
+function availabilityClient(): QueryClient { return (sharedClient ??= new QueryClient()); }
 const availabilitySchema = z.object({ enabled: z.boolean() }).strict();
 
 export function usePasskeyAvailability(active = true) {
@@ -36,7 +38,7 @@ export function usePasskeyAvailability(active = true) {
     refetchOnWindowFocus: false,
     staleTime: 0,
     gcTime: 0,
-  }, availabilityClient);
+  }, availabilityClient());
   return { enabled: query.isFetchedAfterMount && !query.isFetching && query.data?.enabled === true && !query.isError, pending: query.isPending || query.isFetching };
 }
 
@@ -134,7 +136,7 @@ export function PasskeyAddOffer({ seeker }: { seeker: boolean }) {
       const body = (await response.json()) as { credentials?: unknown[] };
       return Array.isArray(body.credentials) ? body.credentials.length : null;
     },
-  }, availabilityClient);
+  }, availabilityClient());
   if (!seeker || seen || supported !== true || !availability.enabled || credentials.data !== 0 || state === "hidden") return null;
   if (state === "saved") return <p role="status" className="mb-4 rounded-[10px] border border-g-hairline p-4 text-g-meta text-g-ink">Passkey saved. Next time, sign in with your face, fingerprint or screen lock.</p>;
   return (

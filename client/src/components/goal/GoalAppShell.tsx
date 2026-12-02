@@ -52,7 +52,7 @@ export function GoalAppShell({ active, pageTitle, drawer, children }: { active: 
     >
       <GoalLanguageConsent />
       {/* D-437 (3): once per device, a signed-in seeker with no passkey is offered one, whatever way they signed in. */}
-      <PasskeyAddOffer seeker={Boolean(isLoaded && isSignedIn && access.status === "unverified")} />
+      {isLoaded && isSignedIn && access.status === "unverified" ? <PasskeyAddOffer seeker /> : null}
       {children}
     </GoalShell>
   );
