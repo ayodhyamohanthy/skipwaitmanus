@@ -40,6 +40,14 @@ This is the single integration owner for hot existing server files:
 
 No new provider/redirect setting, dependency, money movement, legal copy, public history or feature activation. Keep business implementations in the named services, not copied into route handlers. Use the existing DB/identity/session source and shared contract. Narrow additional scope only through an explicit plan update if current source moved.
 
+## Implementation precheck and read receipt (D-437)
+
+Current main: `987ee3289`, merged into this task branch as `435939681`. Read `docs/BRIEF.md`, `AGENTS.md`, `docs/DECISIONS.md` through D-438 and the December 2 D-200 employer-talent ruling, `docs/BUILD_CONTINUITY.md`, `docs/PRD.md`, `docs/BUGFREE_GATE.md`, this packet and the parent/contracts/storage/linking/employment packets. Prior branch outcome: `63abde9df`, `1338d0998`, `756dfeb7b`, `4c8b57689` were claim/takeover markers only; no source delta or task PR. Dependency PRs #1824/#1825 are merged. No current decision changes this integration beyond D-433, already reflected below.
+
+10/10 moment: a referrer changing employers wants one private record without a recycled inbox or old-company access exposing it; a seeker expects hand-back without another charge. Preserve exact-subject precedence, verified-email single ownership, source-session binding, current employment/version checks and D-433's same-transaction hand-back. Regressions must prove refusal, replay/response-loss recovery and cross-person/company boundaries; never merge identities or alter money, document policy or founder access outside the assigned transitions. Existing screens and login methods remain unchanged. This server-only row does not claim accessible desktop/phone journeys, real-MySQL races or live proof; those remain with the assigned UI/QA/release rows.
+
+Passkey evidence: PR #1754 is open with failing unit checks; its current diff adds `passkeyReferrerPolicy` and changes `referrerSessionGate.ts`, not `passkeyLogin.ts`. Preserve that branch and its off-state; do not claim D-408 integration until its actual implementation is on main. D-437 session-revocation rows remain separate; this task adds no session ledger.
+
 ## Existing-flow cutover
 
 1. Ordinary first-time verified-email resolution and explicit attachment share `identityEmailOwners` under the same lock order, preserving exact-subject precedence and unverified-email isolation. A personal password/Google alias and later first-time D-406 email-code credential resolve to the same canonical user, not a new person. Backfilled owner conflicts are explicit refusal; no empty-account merge. Every identity mutation preserves the founder through the existing helper, including sibling/verified-alias cases. Do not add another founder definition.
@@ -70,5 +78,5 @@ Do not publish unfixed private security detail. Preserve positive D-400 invarian
 
 ## Status
 
-D-057-referrer-continuity.integration: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — existing-flow cutover unbuilt; composed identity, revocation, passkey and privacy acceptance remain unverified.
+D-057-referrer-continuity.integration: takeover — GPT-6.1 Sol · d212 — 2026-12-02 — merged latest main `987ee3289` as `435939681`; carried branch had no source changes or PR; integration and composed acceptance unverified.
 - 2026-12-01 — Claude Code · cb1d — re-synced to D-433 (owner's old-company disposition); docs only.
