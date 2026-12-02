@@ -36,8 +36,8 @@ Every step must be safe to run twice. A partial failure leaves the request `in_r
 
 ### Scope and read receipt — 2026-12-02
 - New claim `GPT-6.1 Sol · 5a6d`; no verified prior session identity. Read `AGENTS.md`, `docs/BRIEF.md`, `docs/PRD.md`, this packet and decisions through D-438, including D-434/D-436/D-437/D-438, against base `f247678831dcfde89b7be8232a5d21750e4dba15` (implementation PR #1941); release branch tip `678d5cf2b`.
-- Fetched `origin/main` at `b60f64b55`: subsequent BYOR changes do not change this packet or the named erasure/source/test/dependency paths; not integrated in this baseline.
-- Acceptance preparation adds only `e2e/privacy-erasure.e2e.ts`, `e2e/privacyErasureSandbox.ts`, this packet and the release row's declared test scope. No product runtime, dependency/lockfile, flag, schema/migration, legal text, provider or production-data change. `ERASURE_COMPLETION_ENABLED` stays **false**; these test additions do not authorize activation.
+- Incoming `origin/main` `07458e70e` was integrated in merge `793469172`; its changes do not alter the erasure runtime or its tests, and the decision register remains through D-438.
+- Acceptance preparation includes `e2e/privacy-erasure.e2e.ts`, `e2e/privacyErasureSandbox.ts`, the standalone `e2e/privacyErasureRecoveryProbe.ts`, the synthetic UI harness/captures in `design/goal-ui/captures/privacy-erasure/`, this packet and the release row's declared test scope. No product runtime, dependency/lockfile, flag, schema/migration, legal text, provider or production-data change. `ERASURE_COMPLETION_ENABLED` stays **false**; this evidence does not authorize activation.
 
 ### 10/10 user moment and precheck (D-434/D-437)
 - A seeker/referrer choosing deletion wants every alias/device's access, identity and personal files gone; fears leftover identity or false completion; expects accurate completion with financial records retained without identity and counterpart data untouched. An administrator needs the exact failed step and safe retry. Trust worth recommending means no hidden retention, dead end, false success or duplicate notice/money move.
@@ -65,7 +65,46 @@ Every step must be safe to run twice. A partial failure leaves the request `in_r
 - The fixture requires an explicit local `E2E_DATABASE_URL` and no live provider credentials. It injects `erasureCompletionEnabled: true` only into its in-process routes; the shared default flag remains **false**. Identity is a synthetic header, email is captured, and storage is database blobs.
 - Not proof of SDK/session revocation or future sign-in denial, open-work transitions, external storage/WorkOS/email/analytics/billing-provider deletion, multi-worker recovery, UI/accessibility/network journeys, required CI or a canonical/live release. All release checklist and founder gates above remain open.
 
+### Integrated focused validation — 2026-12-02
+- On integrated source `793469172`, the validation worker reported the same five focused suites **70/70 passed**, `pnpm check` passed, and the temporary TypeScript configuration explicitly including both database E2E files and the UI fixture passed in **216.854s**. A subsequent supplemental check on that base plus the new probe's async `main()` entry point explicitly included all three E2E source files and the UI fixture: `pnpm exec tsc --noEmit --project .tsconfig.privacy-erasure-validation-ses-dc9a115b.json` **passed in 39.19s**, retaining the original compiler options/exclusions and reusing the private incremental cache; the temporary config was removed afterward. The clean-environment probe rerun still exited **1 with two intended-contract violations**, not a passing recovery result.
+- `pnpm build` passed; `node scripts/design-token-audit.mjs` passed across **511 files**. These results are not a full-repository Vitest run, exact required CI, or canonical web/API release proof; those remain unverified.
+
+### Synthetic admin UI evidence — 2026-12-02
+- The [capture manifest](../../design/goal-ui/captures/privacy-erasure/manifest.json) records **3/3 synthetic journeys**, at **1280×900, 375×812 and 390×844**, with four states each: **12 captures**. Source `0a754416b` renders the actual [GoalAdminPrivacyRequests component](../../client/src/pages/goal/admin-people/GoalAdminPrivacyRequests.tsx) through a [source fixture](../../design/goal-ui/captures/privacy-erasure/fixture.tsx), not the signed-in live application. Authentication and API responses are synthetic; only the component's completion prop is enabled, not the product flag.
+- Recorded capture command ([harness](../../design/goal-ui/captures/privacy-erasure/capture.mjs)); not rerun for this documentation update:
+  ```sh
+  env -i HOME="$HOME" PATH="$PATH" LANG=en_US.UTF-8 pnpm exec tsx design/goal-ui/captures/privacy-erasure/capture.mjs
+  ```
+
+| State | 1280 | 375 | 390 |
+| --- | --- | --- | --- |
+| Confirmation before consent | [Capture](../../design/goal-ui/captures/privacy-erasure/confirmation-before-1280.png) | [Capture](../../design/goal-ui/captures/privacy-erasure/confirmation-before-375.png) | [Capture](../../design/goal-ui/captures/privacy-erasure/confirmation-before-390.png) |
+| Confirmation ready | [Capture](../../design/goal-ui/captures/privacy-erasure/confirmation-ready-1280.png) | [Capture](../../design/goal-ui/captures/privacy-erasure/confirmation-ready-375.png) | [Capture](../../design/goal-ui/captures/privacy-erasure/confirmation-ready-390.png) |
+| Failed step and retry | [Capture](../../design/goal-ui/captures/privacy-erasure/failed-step-1280.png) | [Capture](../../design/goal-ui/captures/privacy-erasure/failed-step-375.png) | [Capture](../../design/goal-ui/captures/privacy-erasure/failed-step-390.png) |
+| Completed | [Capture](../../design/goal-ui/captures/privacy-erasure/completed-1280.png) | [Capture](../../design/goal-ui/captures/privacy-erasure/completed-375.png) | [Capture](../../design/goal-ui/captures/privacy-erasure/completed-390.png) |
+
+- Exactly **3 expected auth-fallback diagnostics** were recorded, one per viewport: `[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth`. There were **0 unexpected console errors/warnings, 0 page errors, 0 failed requests, 0 non-loopback requests and 0 unexpected API calls**. Each journey had one queue read and two completion writes; unconfirmed/disabled activation added no write. No horizontal overflow was recorded in any of the 12 states.
+- Programmatic keyboard focus plus **Enter/Space** exercised selection, confirmation and retry. This is not a full keyboard Tab journey, axe audit or screen-reader proof. Live sign-in/authorization and canonical release, actual server/storage/provider/email erasure, empty/read-error/offline/slow-network states, supported-language coverage and real-device/installed-app journeys remain unverified.
+
+### Confirmed recovery blockers — 2026-12-02
+- The [standalone deterministic probe](../../e2e/privacyErasureRecoveryProbe.ts) runs the real `runPrivacyErasure` against explicit typed in-memory ports with fixed inputs, empty open work and fictional addresses. It rejects production/database/provider configuration before importing the server graph; no database adapter, `getDb`, network, real email or money operation is invoked.
+  ```sh
+  env -i HOME="$HOME" PATH="$PATH" LANG=en_US.UTF-8 NODE_ENV=test pnpm exec tsx e2e/privacyErasureRecoveryProbe.ts
+  ```
+- Actual result on integrated source `793469172`: **exit 1, two contract violations**. Expected values below are the intended safe contracts, not assertions that the faulty behavior should pass.
+
+| Injected fault | Expected completion emails | Actual completion emails | Preserved actual state |
+| --- | --- | --- | --- |
+| Identity removal fails | 0 | 1 | Request `in_review`; identity remains; `identity_removed` failed while `completion_email_sent` is already done. |
+| Progress save fails after the email is sent but before its checkpoint persists; then retry | 1 total | 2 total | First failure: `in_review`, one email, identity remains, email/identity checkpoints pending. Retry: `completed`, identity removed, both checkpoints done, second email sent. |
+
+- The first save rejection is checked against the exact injected exception; unrelated exceptions are rethrown. This is deliberately not a `*.e2e.ts` passing required test or an expected-failure wrapper. Existing tests and runtime are unchanged. These single-process synthetic reproductions establish the two defects, not durable database, restart, concurrent-worker or multi-replica recovery proof.
+- Before activation, repair completion truthfulness: the completion notice must follow confirmed identity removal and all other required deletion steps, not precede a step that can fail. Safely reconcile last-address delivery with that requirement. Prove durable outbox/idempotency and reconciliation across failed progress writes, provider acknowledgement/response loss, retries, restarts and concurrent workers; a process-local guard or a happy-path replay is insufficient. No such repair or proof is claimed here; the source switch remains **off**.
+- The current Privacy promise ([unchanged source](../../client/src/pages/TrustPrivacy.tsx)) is:
+  > Export or delete your data anytime from Settings.
+  It cannot be fully certified until Clarity/Sentry/Chargebee provider-side deletion/retention and storage-only continuity-intent email retention are resolved, alongside the recovery defects and remaining release checks. Local database/UI fixtures do not resolve those gaps. No Terms/Privacy text change, new decision, legal exemption or retention waiver is made.
+
 ## Status
-- PRIVACY-erasure-release: in progress — GPT-6.1 Sol · 5a6d — 2026-12-02 — `b86b5903d` + [new local MySQL tests](../../e2e/privacy-erasure.e2e.ts): 3/3 passed; SDK/provider/open-work/multi-worker/UI/live acceptance unverified; switch off.
+- PRIVACY-erasure-release: blocked from activation — GPT-6.1 Sol · 5a6d — 2026-12-02 — [probe](../../e2e/privacyErasureRecoveryProbe.ts): two recovery violations; [0a754416b database evidence](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/0a754416b2dd4138c84f5d8940f77d444b34a0f3): 3/3 passed; [UI manifest](../../design/goal-ui/captures/privacy-erasure/manifest.json): 12 synthetic captures; provider/continuity retention and founder-named test account unresolved, durable/live/required-CI acceptance unverified; row `todo`, switch off.
 - Dec 1 2026: registered by Claude Code · cb1d (D-436).
 - PRIVACY-erasure-workflow: built behind `ERASURE_COMPLETION_ENABLED = false` — Claude Code · e451 — 2026-12-02 — branch agent/queue/privacy-erasure-workflow: eight idempotent, recorded steps (`server/privacyErasureSteps.ts`; step log kept after the admin note in the existing `privacyRequests.resolution`, no migration), founder refusal via `FounderProtectedError` (403), completion through the existing review endpoint (today's 409 unchanged while off), admin page completion mode; fixture tests only (`shared/privacyErasure.test.ts`, `server/privacyErasureSteps.test.ts`, `server/privacyErasure.test.ts`, page test). Unverified: no real-database or e2e run, no 1280/375 captures, no live check; Forge storage cannot delete (the step fails closed), a personal-link hold has no release transition (step fails `unreleasable_hold`), and Clarity, Sentry and Chargebee provider-side records and storage-only continuity-intent emails are not erased by this row.
