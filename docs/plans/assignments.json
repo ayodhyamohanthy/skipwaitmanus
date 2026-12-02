@@ -371,6 +371,24 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FIX-pull-refresh-unmount",
+      "title": "Red main 5c6d016d: pull-to-refresh never sets state after unmount, and its tests unmount every hook",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 2,
+      "lane": "fix-pull-refresh-unmount",
+      "branch": "agent/queue/fix-main-5c6d016d",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "owns": [
+        "client/src/hooks/usePullToRefresh.ts",
+        "client/src/hooks/usePullToRefresh.test.ts"
+      ],
+      "note": "Main CI run 46903156207 (5c6d016d) failed shard 1/3 with uncaught 'window is not defined' from a React render scheduled after usePullToRefresh.test.ts finished (from MOBILE-app-shell, #1939). Fix on the picker's red-main lock branch, PR #1965. Registered post-hoc because the D-166 queue gate refuses an unregistered branch, as FIX-share-hub-link-ready was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "MOBILE-install",
       "title": "Install SkipWait on the phone: one-time prompt after the first success (Android beforeinstallprompt, iOS steps), app badge with unread count (Base, D-435 (2))",
       "row": "ROADMAP",
@@ -487,7 +505,9 @@
       "branch": "agent/queue/privacy-erasure-recovery-contracts",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PRIVACY-erasure-workflow"],
+      "dependsOn": [
+        "PRIVACY-erasure-workflow"
+      ],
       "owns": [
         "shared/privacyErasureRecovery.ts",
         "shared/privacyErasureRecovery.test.ts",
@@ -507,7 +527,9 @@
       "branch": "agent/queue/privacy-erasure-recovery-migration",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PRIVACY-erasure-recovery-contracts"],
+      "dependsOn": [
+        "PRIVACY-erasure-recovery-contracts"
+      ],
       "owns": [
         "drizzle/deploy/*_privacy_erasure_recovery.sql",
         "e2e/privacy-erasure-recovery-schema.e2e.ts",
@@ -528,7 +550,9 @@
       "branch": "agent/queue/privacy-erasure-recovery",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PRIVACY-erasure-recovery-migration"],
+      "dependsOn": [
+        "PRIVACY-erasure-recovery-migration"
+      ],
       "owns": [
         "drizzle/schema.ts",
         "server/schemaReconcile.ts",
@@ -2118,7 +2142,9 @@
       "branch": "agent/queue/push-migration",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PUSH-contracts"],
+      "dependsOn": [
+        "PUSH-contracts"
+      ],
       "owns": [
         "drizzle/deploy/*_browser_push.sql",
         "e2e/push-migration.e2e.ts",
@@ -2139,7 +2165,9 @@
       "branch": "agent/queue/push-backend",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PUSH-migration"],
+      "dependsOn": [
+        "PUSH-migration"
+      ],
       "owns": [
         "drizzle/schema.ts",
         "server/schemaReconcile.ts",
@@ -2175,7 +2203,10 @@
       "branch": "agent/queue/push-integration",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PUSH-backend", "SESSION-per-device-signout"],
+      "dependsOn": [
+        "PUSH-backend",
+        "SESSION-per-device-signout"
+      ],
       "owns": [
         "server/db.ts",
         "server/poolNudges.ts",
@@ -2215,7 +2246,10 @@
       "branch": "agent/queue/push-web",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PUSH-backend", "PUSH-integration"],
+      "dependsOn": [
+        "PUSH-backend",
+        "PUSH-integration"
+      ],
       "owns": [
         "client/public/sw.js",
         "client/src/main.tsx",
@@ -2249,7 +2283,10 @@
       "branch": "agent/queue/push-qa",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PUSH-integration", "PUSH-web"],
+      "dependsOn": [
+        "PUSH-integration",
+        "PUSH-web"
+      ],
       "owns": [
         "server/webPushWorker.test.ts",
         "e2e/web-push.e2e.ts",
@@ -2274,7 +2311,12 @@
       "branch": "agent/queue/push-notifications",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PUSH-backend", "PUSH-integration", "PUSH-web", "PUSH-qa"],
+      "dependsOn": [
+        "PUSH-backend",
+        "PUSH-integration",
+        "PUSH-web",
+        "PUSH-qa"
+      ],
       "owns": [
         "shared/pushNotifications.ts (switch only)",
         "shared/pushNotifications.test.ts (release behaviour only)",
@@ -13755,6 +13797,20 @@
       "syncedTo": "D-438",
       "dependsOn": [],
       "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "AGENT-PUBLIC-mcp",
+      "title": "A public, read-only MCP endpoint any AI assistant can call without an account: search companies and jobs, see whether insiders are reachable, get the request link (D-443, D-448)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "agent-public-mcp",
+      "branch": "agent/queue/agent-public-mcp",
+      "status": "todo",
+      "syncedTo": "D-447",
+      "dependsOn": [],
+      "note": "Direction in docs/VISION.md (D-448). Public data only (the same answers as /api/search and /api/companies), rate-limited per IP, no writes, no sign-in, no personal or request data; the authenticated MCP and agent API stay behind their switch (D-444). Proof: an MCP client lists the tools and gets a real answer from skipwait.me.",
       "epic": "ROADMAP"
     }
   ]
