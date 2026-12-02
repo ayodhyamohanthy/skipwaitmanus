@@ -123,6 +123,10 @@ secondary indexes/FK from an interrupted apply are added through individual
 information-schema guards. Rollback retains the table, counters and payloads;
 the feature remains off. Real-MySQL journeys exercise SQL and the existing checksum
 runner directly; a source-text/duplicated-DDL Vitest pin is not acceptance.
+SQL SHA-256: `040ff8da077a7264f1262e0456269646deb321ea8f3069c3d8960110f109de9f`.
+The 16 isolated real-MySQL cases cover empty/compatible/replay/partial state,
+column/key/FK/engine drift and the existing checksum runner's failure, receipt,
+no-op replay and changed-checksum refusal. No new Vitest source-text pin is added.
 
 
 Only trusted existing public-source reads may upsert snapshots: directory catalogue reads, or a discovered company re-proven server-side against official-domain discovery and the owned-board rule. A raw public jobs request cannot supply a trusted company name, board URL or payload to store. Reuse guarded provider I/O and limits; no new arbitrary crawler. Upserts are domain-keyed and idempotent; an older in-flight read cannot replace a newer generation or revive a hidden/removed job. Corrupt/incompatible/expired payloads are not served as current content.
@@ -222,6 +226,6 @@ Primary technical references read December 1, 2026 (rationale, not product accep
 
 ## Status
 
-- SEO-company-migration: in progress — GPT-6.1 Sol · b31d — 2026-12-02 — takeover `69340f624` preserves `a59be6524`; 0133 storage contract/reservation recorded; SQL, real-MySQL CI and production checksum/readiness unverified.
+- SEO-company-migration: implemented — GPT-6.1 Sol · b31d — 2026-12-02 — [reservation `61d456f5c`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/61d456f5c); guarded 0133 SQL and 16 MySQL cases authored; local typecheck/scope/lint and 12 focused tests pass; 13 initial missing-file reds observed, real-MySQL CI and production checksum/readiness unverified.
 - SEO-company-pages architecture: GPT-6.1 Sol · 0e35, 2026-12-01 — claim `e9eb10e0c`; packet/five-row split, 244 focused tests, registry invariants, decision-ID check and typecheck passed; implementation, migration, activation and live acceptance unverified.
 - SEO-company-contracts: done — GPT-6.1 Sol · 32af — 2026-12-01 — source `af4130853`, PR #1880, CI `46677209287` (11,131 tests passed/18 skipped); local full gate 600s timeout/incomplete, separate build/focused/audits passed; SEO off, parent runtime/live acceptance unverified.

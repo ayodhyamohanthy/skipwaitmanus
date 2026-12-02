@@ -1071,7 +1071,6 @@
       ],
       "owns": [
         "drizzle/deploy/0133_company_seo_snapshots.sql",
-        "scripts/companySeoMigration.test.ts",
         "e2e/company-seo-migration.e2e.ts",
         "docs/KIT_V4_BUILD_PLAN.md",
         "docs/DEPLOY.md",
