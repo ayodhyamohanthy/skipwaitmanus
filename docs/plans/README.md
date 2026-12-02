@@ -195,3 +195,14 @@ predicate govern initial HTML, client metadata and both sitemap surfaces. No pri
 target, employee count or raw demand is published. New collection/delivery starts off;
 planning supplies no migration, runtime, activation or feature-acceptance proof.
 
+## December 2 v1 optional browser-push execution
+
+[`PUSH-notifications.md`](PUSH-notifications.md) defines six file-owned contracts,
+migration, backend, lifecycle-integration, web and QA children before its retained
+release parent. Explicit device consent, rolling canonical-person caps, quiet
+hours and a safe authenticated preview use the existing worker; email remains
+unchanged. The separate per-device session output is a real integration dependency.
+New behaviour starts off; registration provides no runtime, SQL allocation,
+secret, legal approval, device-delivery proof or activation. Unrelated order and
+holders remain unchanged.
+
