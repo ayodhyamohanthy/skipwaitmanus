@@ -30,3 +30,4 @@ The seeker passkey build is on main (PR #697, `server/_core/passkeyLogin.ts`, `P
 
 - DEVICE-SIGNIN-seeker-release: todo — registered by Claude Code · 530c, Nov 26 2026 (D-408).
 - DEVICE-SIGNIN-referrer-passkeys: todo — registered by Claude Code · 530c, Nov 26 2026 (D-408).
+- QA-passkey-live: in progress — Claude Code · cb1d — 2026-12-02 — adds live-qa mode `passkey` (demo seeker, Chrome virtual authenticator, desktop 1280 and phone 375: sign in, offer, add, sign out, autofill sign-in, button sign-in, remove; leaves no passkey behind). Runs after DEVICE-SIGNIN-seeker-release deploys; its result is the proof shown to the owner before the real-device check.
