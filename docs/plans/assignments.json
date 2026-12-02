@@ -12605,7 +12605,7 @@
       "lane": "d057-continuity-storage",
       "branch": "agent/queue/d057-continuity-storage",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-437",
       "dependsOn": [
         "D-057-referrer-continuity.migration"
       ],
@@ -12613,10 +12613,15 @@
       "owns": [
         "drizzle/schema.ts",
         "server/schemaReconcile.ts",
+        "server/schemaDeployGuard.test.ts",
+        "server/referrerContinuitySchema.test.ts",
         "server/identityEmailOwnership.ts",
         "server/identityEmailOwnership.test.ts",
         "server/referrerContinuityStore.ts",
         "server/referrerContinuityRows.ts",
+        "server/referrerContinuityRows.test.ts",
+        "server/referrerContinuityState.ts",
+        "server/referrerContinuityStore.testkit.ts",
         "server/referrerContinuityStore.test.ts",
         "AGENTS.md",
         "docs/plans/D-057-referrer-continuity-storage.md",
