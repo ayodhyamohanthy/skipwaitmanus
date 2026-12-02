@@ -71,6 +71,9 @@ export async function runPasskeyJourney({ launch, password, outDir, log = consol
         await cdp.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled: false });
         await page.goto(`${ORIGIN}/sign-in`, { waitUntil: "networkidle" });
         await cdp.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled: true });
+        // D-440: the saved-passkey button sits behind "More ways to sign in" on the default layout.
+        const more = page.getByRole("button", { name: "More ways to sign in" });
+        if (await more.count()) await more.first().click();
         await page.getByRole("button", { name: /Use a saved passkey/ }).click();
         await page.waitForURL(url => !url.pathname.startsWith("/sign-in"), { timeout: 20_000 }).catch(() => {});
         const button = await listStatus(context);

@@ -248,13 +248,15 @@ describe("Company presence is independent of careers inventory", () => {
     await screen.findByRole("heading", { name: secondJob.title });
     const initialOptions = screen.getAllByRole("option").map(option => option.textContent);
     view.rerender(<CompanyJobs company={{ ...company, referrerPresence: "none" }} onPickJob={pick} />);
-    await screen.findByText("No referrers yet");
+    await screen.findByText(`Request now · goes to ${company.name} employees as they join`);
+    expect(screen.getByTestId("company-jobs-waiting-explainer").textContent).toBe(`Send your request now. It goes to verified ${company.name} employees as they join SkipWait, and nothing is spent until one can see it.`);
     expect(listedTitles()).toEqual([job.title, secondJob.title]);
     expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual(initialOptions);
     fireEvent.click(within(jobsList()).getAllByRole("button", { name: "Ask for a referral" })[0]);
     expect(pick).toHaveBeenCalledExactlyOnceWith(job);
     view.rerender(<CompanyJobs company={company} onPickJob={pick} />);
-    expect(screen.queryByText("No referrers yet")).toBeNull();
+    expect(screen.queryByText(/Request now · goes to .+ employees as they join/)).toBeNull();
+    expect(screen.queryByTestId("company-jobs-waiting-explainer")).toBeNull();
     expect(screen.queryByText("Verified referrers have joined")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy company link" })).toBeNull();
     expect(listedTitles()).toEqual([job.title, secondJob.title]);
@@ -266,7 +268,7 @@ describe("Company presence is independent of careers inventory", () => {
     stubCatalog();
     renderJobs({ company: closedCompany });
     await screen.findByRole("heading", { name: job.title });
-    expect(screen.queryByText("No referrers yet")).toBeNull();
+    expect(screen.queryByText(/Request now · goes to .+ employees as they join/)).toBeNull();
     expect(screen.queryByText("Verified referrers have joined")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy company link" })).toBeNull();
   });
@@ -346,7 +348,7 @@ describe("Honest catalog read states", () => {
     renderJobs();
     await screen.findByText(/We can’t list careers-site jobs right now/);
     expect(screen.queryByRole("list", { name: "Careers-site jobs" })).toBeNull();
-    expect(screen.queryByText("No referrers yet")).toBeNull();
+    expect(screen.queryByText(/Request now · goes to .+ employees as they join/)).toBeNull();
   });
 
   it("keeps loading distinct from an empty result", () => {
@@ -394,5 +396,28 @@ describe("Honest catalog read states", () => {
     expect(screen.getByText("You’re offline. Connect to load careers-site jobs.")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.queryByText("No jobs were returned by this careers source.")).toBeNull();
+  });
+});
+
+describe("D-441 company jobs use the location picked on /explore", () => {
+  afterEach(() => { try { window.localStorage.removeItem("skipwait:preferred-location"); } catch { /* jsdom */ } });
+
+  it("pre-picks the matching place and offers every location back", async () => {
+    window.localStorage.setItem("skipwait:preferred-location", "Bangalore");
+    const fetchMock = stubCatalog({ ...catalog, jobs: [job, secondJob], facets });
+    renderJobs();
+    const note = await screen.findByTestId("company-jobs-location-note");
+    expect(note.textContent).toContain("Showing jobs in Bengaluru, from your location.");
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("location=Bengaluru"))).toBe(true));
+    fireEvent.click(within(note).getByRole("button", { name: "Show all locations" }));
+    await waitFor(() => expect(screen.queryByTestId("company-jobs-location-note")).toBeNull());
+  });
+
+  it("with no job there, says so and keeps every location listed", async () => {
+    window.localStorage.setItem("skipwait:preferred-location", "Tokyo");
+    stubCatalog({ ...catalog, jobs: [job, secondJob], facets });
+    renderJobs();
+    expect((await screen.findByTestId("company-jobs-location-note")).textContent).toBe("No Example Works jobs in Tokyo right now. Showing jobs in other locations.");
+    expect(within(screen.getByRole("list", { name: "Careers-site jobs" })).getAllByRole("listitem")).toHaveLength(2);
   });
 });

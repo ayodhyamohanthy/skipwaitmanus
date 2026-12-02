@@ -2,6 +2,9 @@
 
 One page. DECISIONS.md owns rulings; this owns what the product is, who it serves, and what ships next. Update in the same PR as the slice that changes it (D-088).
 
+## Where it is going (D-446)
+Job referrals are the wedge, as books were for Amazon. The long-range vision is the world's platform for introductions from verified insiders, built on four assets: verified work identity, private consent-based request rails, a private outcome record and agent access. Nothing beyond job referrals starts before the D-426 go-live gate (10 real companies with a verified referrer), and no product copy promises it.
+
 ## Who it serves
 Job seekers and job referrers (owner, Oct 21 02:50 IST, D-089). Every product, design and growth choice is judged by their happiness: task success, trust, effort saved. Anything that would annoy either side is reported, not shipped.
 
@@ -25,6 +28,7 @@ Every slice is tagged with the loop it feeds. Referrer supply is the bottleneck.
 ## Roadmap (status board)
 | Slice | Loop | Owner lane | Status |
 | --- | --- | --- | --- |
+| Erasure completion recovery (D-436) | L6 | contracts → migration → runtime → retained release | [Repair packet](plans/PRIVACY-erasure-recovery.md) follows reproduced premature/duplicate completion notices. All repair implementation and migration remain unverified; completion stays off and existing provider/live-test gates remain. |
 | GO-LIVE-1b (PR #359) | - | QA + build | landed (#359); passes stay off (`PASS_SALES_ENABLED = false`, D-146) |
 | W0 goal shell (PR #361) | L6 | build | live (#361) |
 | W1 comps: /explore + ask drawer (w1-comps) | L1 | build | live (#362), reviewed in #472; the redesign to the doctrine is D-048-p3-live-review-find (D-150) |

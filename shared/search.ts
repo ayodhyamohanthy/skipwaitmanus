@@ -9,6 +9,7 @@
 // a count, an id or a name, and it is never availability (D-176).
 import { z } from "zod";
 import { discoveredCompanySchema, publicCompanySchema } from "./companies";
+import { preferredLocationSchema } from "./jobLocation";
 
 /** The route's length cap: longer input is refused, never truncated. */
 export const SEARCH_QUERY_MAX = 200;
@@ -19,8 +20,8 @@ export const SEARCH_JOB_LIMIT = 20;
 /** One client's requests per minute; a person typing stays far below it. */
 export const SEARCH_RATE_LIMIT = 60;
 
-/** One `q`, no other keys; the route refuses anything else. */
-export const searchQuerySchema = z.strictObject({ q: z.string().trim().min(1).max(SEARCH_QUERY_MAX) });
+/** One `q` and, optionally, the seeker's `loc` (D-441: jobs there rank first); the route refuses any other key. */
+export const searchQuerySchema = z.strictObject({ q: z.string().trim().min(1).max(SEARCH_QUERY_MAX), loc: preferredLocationSchema.optional() });
 
 /** What the server decided the input is. */
 export const searchInputKindSchema = z.enum(["job-link", "company-website", "company-name", "job-title"]);

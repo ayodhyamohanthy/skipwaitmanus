@@ -18,7 +18,7 @@ Bug issues #1930 and #1931 found in the same review are already picker tasks (`B
 **Who and what moment:** a screen-reader or keyboard-only seeker searching a company and sending a request, and a referrer deciding on one. They want to finish without a mouse; they fear a control they cannot reach or a button with no name.
 
 **Build:**
-1. Add `@axe-core/playwright` as a dev dependency (MPL-2.0 for axe-core, MIT for the Playwright wrapper; free; approved in D-438). Not shipped to users.
+1. Add `@axe-core/playwright` as a dev dependency (MPL-2.0 for both the pinned wrapper and axe-core; free; approved in D-438). Not shipped to users.
 2. A new live-QA mode `a11y` (`scripts/live-qa-a11y.mjs`, helpers in `scripts/liveQaA11y.mjs`), manual dispatch plus the existing schedule. It runs the signed-out pages (`/`, `/explore`, a company page, `/jobs`, `/sign-in`, `/pricing`, `/help`) and, with the demo seeker and referrer (D-373 secrets, never an administrator), the signed-in core screens (My requests, the composer, the referrer inbox and request view), at 1280 and 390.
 3. Each screen runs an axe scan with the WCAG 2.2 A and AA rules. The run fails on any `serious` or `critical` violation, naming the route, rule, selector and width. `moderate`/`minor` are listed in the summary only.
 4. A keyboard pass on the two core journeys: with only Tab, Shift+Tab, Enter, Space and Escape, reach and operate search → company → request composer's commit (stopping before send), and sign-in → inbox → a request's decision controls (stopping before deciding). Each step asserts visible focus (a non-zero outline or ring) and that focus never lands behind an open dialog or sheet.
@@ -28,6 +28,10 @@ Bug issues #1930 and #1931 found in the same review are already picker tasks (`B
 **Not in scope:** fixing the violations found. Each serious or critical failure is filed as a `bug` + `automated` issue through the existing live-QA filing path, so the picker hands it out (PICKER-bug-issues).
 
 **Acceptance:** red-first unit tests for the scan summariser (fails on serious/critical, passes on minor, names route and width) and for the keyboard-step helper on fixtures. One real dispatch against skipwait.me with its run link and the summary in the PR. Required CI.
+
+**Execution contract:** dispatch `live-qa.yml` with `mode=a11y`; the same read-only job also runs every six hours. A task-branch dispatch checks out that branch's runner but still reads only `https://skipwait.me`. The two demo passwords stay in Actions secrets. `live-qa/a11y/summary.json`, the Actions summary and its screenshot artifact carry the evidence; raw axe HTML, request bodies and credentials are never retained. Distinct `a11y-public`, `a11y-seeker` and `a11y-referrer` issue keys prevent a navigation-only pass from closing accessibility defects.
+
+Keyboard navigation uses the named keys above; text needed to operate search is typed through the keyboard, never filled by script. Reaching Send or a decision is the stopping point, not permission to activate it. A missing demo request, unavailable page, failed scan, unknown release or absent credential is a failed proof, never a substituted fixture or passing empty scan. Fixtures prove the scanner, not the site's accessibility. Axe and keyboard checks do not establish screen-reader compatibility or complete WCAG conformance.
 
 ## Row 2: `QA-slow-network` (Tier 2, Base)
 **Who and what moment:** a seeker in a city with a weak mobile connection, or on a train that drops signal mid-request. They want the page to show something useful fast and to keep what they typed; they fear a blank screen or a lost request.
@@ -80,3 +84,4 @@ No price, plan, money, login-method, legal or Terms/Privacy change. No spending:
 ## Status
 - Dec 2 2026: registered by Claude Code · 3b5b (D-438).
 - QA-slow-network: in progress — Claude Code · e451 — 2026-12-02 — branch agent/queue/qa-slow-network.
+- QA-a11y-gate: make-green — Cline GPT-6 · ca2e — 2026-12-02 — [PR #1952](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1952), main `2098f2dab` integrated; restore the journey-mode assertion rejected by test-integrity; prior canonical [run 46859167750](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46859167750) verified both demo identities, 30 captures and seven filed defects; exact-head CI and referrer decision-view coverage remain unverified.
