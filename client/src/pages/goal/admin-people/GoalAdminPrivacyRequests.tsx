@@ -8,14 +8,21 @@
 // the server's rows only; nothing is fabricated. A failed start re-reads the
 // queue before it says anything: "unchanged" only when the server's row shows
 // it, and the typed note stays in the field either way (PR 1205).
+// PRIVACY-erasure-workflow (D-436): with ERASURE_COMPLETION_ENABLED on, an
+// in-review request instead offers one audited "Complete erasure" (after an
+// identity check is confirmed), shows each recorded step's state from the
+// server's step log, names a failed step and offers the retry. Off, this page
+// is exactly as before.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { ERASURE_COMPLETION_ENABLED, ERASURE_FAILURE_COPY, erasureCompletionResponseSchema, erasureStepViews, parseErasureResolution, type ErasureCompletionResponse, type ErasureLog, type ErasureStepState } from "@shared/privacyErasure";
 import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { GoalStatus } from "@/components/goal/GoalStatus";
-import { ADMIN_ACCESS_MESSAGE, AdminAccessError, adminRequest, adminRetry } from "@/components/admin/adminApi";
+import { ADMIN_ACCESS_MESSAGE, ADMIN_NETWORK_ERROR, AdminAccessError, adminRequest, adminRetry, type TokenSource } from "@/components/admin/adminApi";
+import type { GoalStatusValue } from "@/components/goal/GoalStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { cn } from "@/lib/utils";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
@@ -27,6 +34,52 @@ const BLOCKED = "Completion is blocked until a verified erasure workflow records
 const LOAD_FALLBACK = "We could not load privacy requests";
 const UPDATE_FALLBACK = "We could not update this request";
 const RECOVERED = "The review was started. Its confirmation was lost, so this page re-read the request.";
+const ERASE_BODY = "Complete each reviewed deletion in one audited action. Every step is recorded; payment, refund and credit records stay, without the person's name or email.";
+const ERASE_REASON = "Completing runs every step in order and records each one. A step that fails keeps the request in review and can be retried.";
+const ERASE_FALLBACK = "We could not run this erasure";
+const ERASE_CONFIRM = "I checked that this request came from the account holder, and the account should be erased.";
+const STEP_TONE: Record<ErasureStepState, { status: GoalStatusValue; label: string }> = {
+  done: { status: "referred", label: "Done" },
+  not_needed: { status: "withdrawn", label: "Nothing to remove" },
+  failed: { status: "expired", label: "Failed" },
+  pending: { status: "waiting", label: "Not started" },
+};
+
+/** The completion call reads a refusal's own words: the founder refusal is a 403 that is not the access gate. */
+async function postErasure(requestId: number, getToken: TokenSource): Promise<ErasureCompletionResponse> {
+  const token = await getToken();
+  let response: Response;
+  try {
+    response = await fetch(`/api/admin/privacy-requests/${requestId}/review`, { method: "POST", credentials: "include", headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" }, body: JSON.stringify({ status: "completed" }) });
+  } catch {
+    throw new Error(ADMIN_NETWORK_ERROR);
+  }
+  const payload: unknown = await response.json().catch(() => null);
+  const message = payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string" && payload.error ? payload.error : null;
+  if (response.status === 401 || (response.status === 403 && (!message || /administrator access/i.test(message)))) throw new AdminAccessError(ADMIN_ACCESS_MESSAGE);
+  if (!response.ok) throw new Error(message ?? ERASE_FALLBACK);
+  const parsed = erasureCompletionResponseSchema.safeParse(payload);
+  if (!parsed.success) throw new Error(ERASE_FALLBACK);
+  return parsed.data;
+}
+
+function ErasureSteps({ log }: { log: ErasureLog | null }) {
+  const failedReason = log?.r ? ERASURE_FAILURE_COPY[log.r] : null;
+  return (
+    <section aria-label="Erasure steps" className="mt-5 border-t border-g-hairline pt-4">
+      <h3 className="text-g-label text-g-ink">Erasure steps</h3>
+      <ol className="mt-2">
+        {erasureStepViews(log).map(step => (
+          <li key={step.id} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-g-hairline py-2 last:border-b-0">
+            <span className="text-g-meta text-g-ink">{step.label}</span>
+            <GoalStatus {...STEP_TONE[step.state]} />
+          </li>
+        ))}
+      </ol>
+      {failedReason ? <p role="status" className="mt-3 text-g-meta text-g-ink">{failedReason}</p> : null}
+    </section>
+  );
+}
 
 type Failure = { request: PrivacyRequestRow; message: string; outcome: "unchanged" | "unknown" };
 
@@ -53,7 +106,7 @@ function RequestQueue({ list, selectedId, loading, error, onRetry, onPick }: { l
   );
 }
 
-export default function GoalAdminPrivacyRequests() {
+export default function GoalAdminPrivacyRequests({ completionEnabled = ERASURE_COMPLETION_ENABLED }: { completionEnabled?: boolean } = {}) {
   const { isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
@@ -62,6 +115,8 @@ export default function GoalAdminPrivacyRequests() {
   const [failed, setFailed] = useState<Failure | null>(null);
   const [recovered, setRecovered] = useState<number | null>(null);
   const [checking, setChecking] = useState(false);
+  const [confirmed, setConfirmed] = useState<number | null>(null);
+  const [eraseFailure, setEraseFailure] = useState<{ requestId: number; message: string } | null>(null);
 
   const readRequests = async () => (await adminRequest(adminPeoplePaths.privacyRequests, privacyRequestsResponseSchema, fetchToken, LOAD_FALLBACK)).requests;
   const requests = useQuery({ queryKey: adminPeopleKeys.privacyRequests, enabled: Boolean(isSignedIn), retry: adminRetry, queryFn: readRequests });
@@ -88,6 +143,23 @@ export default function GoalAdminPrivacyRequests() {
       const message = error instanceof Error ? error.message : UPDATE_FALLBACK;
       if (error instanceof AdminAccessError) { setRecovered(null); setFailed({ request, message, outcome: "unchanged" }); return; }
       await reconcile(request, message);
+    },
+  });
+
+  const erase = useMutation({
+    mutationFn: async (request: PrivacyRequestRow) => postErasure(request.id, fetchToken),
+    onSuccess: (result, request) => {
+      queryClient.setQueryData<PrivacyRequestRow[]>(adminPeopleKeys.privacyRequests, rows => (rows ?? []).map(row => row.id === request.id ? { ...row, status: result.request.status, resolution: result.request.resolution } : row));
+      setEraseFailure(null);
+    },
+    // Whatever the failure, the server's step log is the truth: re-read it before saying anything.
+    onError: async (error, request) => {
+      const message = error instanceof Error ? error.message : ERASE_FALLBACK;
+      if (!(error instanceof AdminAccessError)) {
+        const reread = await rereadOrNull(readRequests);
+        if (reread) queryClient.setQueryData<PrivacyRequestRow[]>(adminPeopleKeys.privacyRequests, reread);
+      }
+      setEraseFailure({ requestId: request.id, message });
     },
   });
 
@@ -122,12 +194,17 @@ export default function GoalAdminPrivacyRequests() {
   // A loaded, empty queue offers a reload, never a disabled "Choose a request" for a list with nothing in it.
   const queueEmpty = requests.isSuccess && list.length === 0;
   const failure = failed && selected && failed.request.id === selected.id ? failed : null;
-  const note = selected ? notes[selected.id] ?? selected.resolution ?? "" : "";
+  const recorded = parseErasureResolution(selected?.resolution);
+  const note = selected ? notes[selected.id] ?? recorded.note : "";
   const typed = selected ? notes[selected.id] : undefined;
+  // Completion mode: the switch is on and this request is in review or already completed.
+  const erasing = Boolean(completionEnabled && selected && (selected.status === "in_review" || selected.status === "completed"));
+  const completed = selected?.status === "completed";
+  const eraseError = eraseFailure && selected && eraseFailure.requestId === selected.id ? eraseFailure.message : null;
 
   return (
     <AdminGoalFrame screen="admin-privacy-requests">
-      <AdminGoalHeading goalLine={GOAL_PAGE.goalLine} body={BODY} />
+      <AdminGoalHeading goalLine={GOAL_PAGE.goalLine} body={completionEnabled ? ERASE_BODY : BODY} />
       <div className="grid gap-6 gdesk:grid-cols-[340px_minmax(0,1fr)]">
         <RequestQueue list={list} selectedId={selectedId} loading={requests.isLoading} error={loadError} onRetry={() => void requests.refetch()} onPick={id => { setSelectedId(id); setFailed(null); setRecovered(null); }} />
         <section aria-live="polite" className="min-w-0 border border-g-hairline bg-g-surface p-5 gdesk:p-6">
@@ -145,6 +222,33 @@ export default function GoalAdminPrivacyRequests() {
             <p className="text-g-meta text-g-ink-2" aria-busy={requests.isLoading || undefined}>{requests.isLoading ? "Loading privacy requests…" : loadError ? "No request is shown while the queue failed to load." : "No request is selected."}</p>
           )}
           <div className="mt-6">
+            {erasing && selected ? (
+              <>
+                {recorded.note ? <p className="text-g-meta text-g-ink-2">{`Note: ${recorded.note}`}</p> : null}
+                <ErasureSteps log={recorded.log} />
+                <div className="mt-6">
+                  <GoalNextStep reason={completed ? "This erasure is complete. Its steps and the retained financial records are recorded above." : ERASE_REASON}>
+                    {!completed ? (
+                      <label className="mt-3 flex items-start gap-2 text-g-meta text-g-ink">
+                        <input type="checkbox" className="mt-1" checked={confirmed === selected.id} onChange={event => setConfirmed(event.target.checked ? selected.id : null)} />
+                        <span>{ERASE_CONFIRM}</span>
+                      </label>
+                    ) : null}
+                    {eraseError ? <p role="alert" className="mt-3 text-g-meta text-g-ink">{`${asSentence(eraseError)} The steps above are what the server recorded.`}</p> : null}
+                    <GoalButton
+                      variant="primary"
+                      className="mt-4"
+                      busy={erase.isPending}
+                      busyLabel="Erasing…"
+                      disabledReason={completed ? "This erasure is complete" : confirmed === selected.id ? undefined : "Confirm the identity check first"}
+                      onClick={() => { if (!completed && confirmed === selected.id && !erase.isPending) erase.mutate(selected); }}
+                    >
+                      {completed ? "Erasure complete" : recorded.log ? "Retry erasure" : "Complete erasure"}
+                    </GoalButton>
+                  </GoalNextStep>
+                </div>
+              </>
+            ) : (
             <GoalNextStep reason={selected ? "Starting the review records it against this request and its audit trail. Completion stays with a verified erasure workflow, never this page." : queueEmpty ? "Nothing is waiting for a decision right now. Reload to check again." : "Pick a request to read who asked and start its review."}>
               {selected ? (
                 <>
@@ -180,6 +284,7 @@ export default function GoalAdminPrivacyRequests() {
               </GoalButton>
               )}
             </GoalNextStep>
+            )}
           </div>
         </section>
       </div>
