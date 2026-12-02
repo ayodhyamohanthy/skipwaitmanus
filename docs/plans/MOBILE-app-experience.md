@@ -65,3 +65,4 @@ Each release flips its switch only after an agent signed in as that audience com
 
 ## Status
 - Dec 1 2026: registered by Claude Code · cb1d (D-435).
+- MOBILE-v2-release: in progress — GPT-6.1 Sol · bf61 — 2026-12-02 — branch agent/queue/mobile-v2-release.
