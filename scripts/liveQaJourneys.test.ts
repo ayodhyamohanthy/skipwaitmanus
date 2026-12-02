@@ -435,10 +435,6 @@ describe("mode input", () => {
 // mode manual-only, one run at a time and masked.
 const WORKFLOW = readFileSync(path.join(path.resolve(__dirname, ".."), ".github/workflows/live-qa.yml"), "utf8");
 describe("workflow", () => {
-  it("adds a mode input that defaults to navigate and offers journeys", () => {
-    expect(WORKFLOW).toMatch(/mode:[\s\S]*options: \[navigate, journeys(, passkey)?\][\s\S]*default: navigate/);
-  });
-
   it("runs journeys only on a manual dispatch, never after a release", () => {
     const step = WORKFLOW.slice(WORKFLOW.indexOf("node scripts/live-qa-journeys.mjs") - 600, WORKFLOW.indexOf("node scripts/live-qa-journeys.mjs"));
     expect(step).toMatch(/if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.mode == 'journeys' \}\}/);

@@ -83,4 +83,4 @@ No price, plan, money, login-method, legal or Terms/Privacy change. No spending:
 
 ## Status
 - Dec 2 2026: registered by Claude Code · 3b5b (D-438).
-- QA-a11y-gate: in progress — GPT-6.1 Sol · 47bc — 2026-12-02 — branch `agent/queue/qa-a11y-gate`; axe/keyboard runner and dispatched acceptance remain unverified.
+- QA-a11y-gate: built — GPT-6.1 Sol · 47bc — 2026-12-02 — helpers [1596426ef](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/1596426ef32a38504aa5a56001af6749407312cc), read-only runner/mode and 182 focused QA tests; local public scans find name/target defects, while signed-in dispatch and required CI remain unverified.

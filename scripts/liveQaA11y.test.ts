@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { keyboardStep, primaryNameProblems, summarizeScan } from "./liveQaA11y.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
+import { installReadOnlyGuard, runA11y } from "./live-qa-a11y.mjs";
 
 const node = (target: string[]) => ({ target, html: '<button data-private="not-for-evidence">Private content</button>' });
 const violation = (id: string, impact: string, target = ["#commit"]) => ({ id, impact, nodes: [node(target)] });
@@ -140,5 +141,65 @@ describe("automatic accessibility issue isolation", () => {
     const failed = planIssueActions({ summary: summary("a11y-public", [failure]), openIssues: current, runUrl: "https://example.test/run/2" });
     expect(failed).toEqual([expect.objectContaining({ kind: "comment", number: 2, body: expect.stringContaining(failure) })]);
     expect(planIssueActions({ summary: summary("a11y-public", []), openIssues: current, runUrl: "https://example.test/run/3" })).toEqual([expect.objectContaining({ kind: "close", number: 2 })]);
+  });
+});
+
+describe("live page mutation firewall", () => {
+  async function guard(url: string, method = "GET", navigation = false) {
+    let handler: ((route: object) => Promise<void>) | undefined;
+    const decisions: string[] = [];
+    await installReadOnlyGuard({ route: async (_pattern: string, callback: (route: object) => Promise<void>) => { handler = callback; } });
+    if (!handler) throw new Error("request guard was not installed");
+    await handler({
+      request: () => ({ url: () => url, method: () => method, isNavigationRequest: () => navigation }),
+      continue: async () => { decisions.push("continue"); },
+      abort: async () => { decisions.push("abort"); },
+    });
+    return decisions;
+  }
+
+  it("permits canonical documents/assets, but refuses external and administrator navigation", async () => {
+    expect(await guard("https://skipwait.me/explore", "GET", true)).toEqual(["continue"]);
+    expect(await guard("https://skipwait.me/assets/index.js")).toEqual(["continue"]);
+    expect(await guard("https://skipwait.me/admin", "GET", true)).toEqual(["abort"]);
+    expect(await guard("https://skipwait.me/api/admin/users")).toEqual(["abort"]);
+    expect(await guard("https://outside.example.test/", "GET", true)).toEqual(["abort"]);
+  });
+
+  it("blocks sends, decisions, checkout and OTP email even if a keyboard action would submit one", async () => {
+    for (const pathname of ["/api/company-referrals", "/api/company-referrals/7/claim", "/api/company-referrals/7/one-click-review", "/api/chargebee/banded/plan-checkout", "/api/auth/otp/send", "/api/auth/reviewer/sign-in"]) {
+      expect(await guard(`https://skipwait.me${pathname}`, "POST"), pathname).toEqual(["abort"]);
+    }
+    expect(await guard("https://skipwait.me/api/company-referrals/7", "DELETE")).toEqual(["abort"]);
+  });
+});
+
+describe("runner failure evidence", () => {
+  it("saves explicit unverified coverage when Chromium cannot launch, without echoing secret-bearing errors", async () => {
+    const files = new Map<string, string>();
+    const secret = "fixture-secret-not-for-artifacts";
+    const result = await runA11y({
+      passwords: { seeker: secret },
+      launch: async () => { throw new Error(`launch failed ${secret}`); },
+      fetchText: async (url: string) => url.endsWith("/api/health/ready")
+        ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) })
+        : `<meta name="git-commit" content="${"b".repeat(40)}">`,
+      mkdir: async () => {},
+      writeFile: async (file: string, text: string) => { files.set(file, text); },
+      outDir: "/fixture-output",
+    });
+    expect(result.code).toBe(1);
+    const evidence = files.get("/fixture-output/a11y/summary.json");
+    expect(evidence).toBeDefined();
+    expect(evidence).not.toContain(secret);
+    const recorded = JSON.parse(evidence ?? "{}");
+    expect(recorded.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/run", fails: ["browser launch or accessibility execution failed"] }));
+    for (const width of [1280, 390]) expect(recorded.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/explore", width, fails: ["required screen was not scanned"] }));
+    expect(recorded.roles.slice(1).every((role: { signIn: { ok: boolean } }) => !role.signIn.ok)).toBe(true);
+  });
+
+  it("records an unknown or moved release as a failure consumed by automatic issue filing", async () => {
+    const result = await runA11y({ launch: async () => { throw new Error("no browser"); }, fetchText: async () => "{}", mkdir: async () => {}, writeFile: async () => {} });
+    expect(result.summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["exact web/API releases were not ready and unchanged throughout the run"] }));
   });
 });
