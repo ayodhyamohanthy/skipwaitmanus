@@ -31,6 +31,8 @@ MOVED_SURFACES.add("components/requests/BothRolesSheet.tsx");
 MOVED_SURFACES.add("components/referrer-home/GoalReferralLinkPanel.tsx");
 // MOBILE-device-native (D-435 (3)): the Android share target, new and goal-native (behind MOBILE_DEVICE_NATIVE).
 MOVED_SURFACES.add("pages/ShareTarget.tsx");
+// MOBILE-install (D-435 (2)): the one-time install sheet, new and goal-native (behind MOBILE_INSTALL_PROMPT).
+MOVED_SURFACES.add("components/install/InstallPrompt.tsx");
 // SEARCH-worldwide-company-jobs (D-423/D-424): a worldwide company's careers-board jobs with filters, new and
 // goal-native, rendered only by the already-moved Explore page while DISCOVERED_JOBS_ENABLED is on.
 MOVED_SURFACES.add("pages/explore/DiscoveredCompanyJobs.tsx");
