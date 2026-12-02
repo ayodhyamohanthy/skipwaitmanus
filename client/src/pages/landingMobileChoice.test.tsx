@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// MOBILE-landing-choice (D-414): the one-screen phone landing behind MOBILE_LANDING_V2 (off), the
-// /how-it-works page carrying the landing's proof sections, and the slim cookie bar (layout only).
+// MOBILE-landing-choice (D-414), prepared by XP-landing-mobile (D-430): phone entry,
+// /how-it-works proof content and the existing slim cookie bar; activation stays separate.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -11,6 +11,7 @@ import { assertGoalPage } from "@/test/goalPageContract";
 import { GOAL_LANDING_FIGURES_HREF, HOW_IT_WORKS, MOBILE_LANDING, MOBILE_LANDING_V2 } from "@shared/landingContent";
 import { FREE_ASKS_PER_MONTH } from "@shared/moneyCopy";
 import { PUBLIC_ROUTES } from "@shared/publicRoutes";
+import { landingSnapshot } from "../../../scripts/prerender-public-pages";
 
 const auth = vi.hoisted(() => ({ isLoaded: true, isSignedIn: false }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => auth }));
@@ -31,7 +32,7 @@ beforeEach(() => { Object.assign(auth, { isLoaded: true, isSignedIn: false }); w
 afterEach(() => { cleanup(); setPhone(false); });
 
 describe("MOBILE_LANDING_V2 switch", () => {
-  it("starts off, and the sitemap does not list /how-it-works while it is off", () => {
+  it("stays off while physical-phone acceptance is outstanding", () => {
     expect(MOBILE_LANDING_V2).toBe(false);
     expect(PUBLIC_ROUTES.some(r => r.route === "/how-it-works")).toBe(false);
   });
@@ -80,6 +81,35 @@ describe("the phone landing", () => {
     fireEvent.change(screen.getByPlaceholderText(MOBILE_LANDING.seekerPlaceholder), { target: { value: "  Wipro data analyst " } });
     fireEvent.click(screen.getByRole("button", { name: MOBILE_LANDING.seekerSubmit }));
     expect(memory.history?.at(-1)).toBe("/explore?q=Wipro%20data%20analyst");
+  });
+
+  it("keeps a search typed into the cold-rendered phone form, including focus and submission", () => {
+    const boot = window as { __swLandingQuery?: string; __swLandingFocus?: boolean };
+    boot.__swLandingQuery = "Stripe analyst";
+    boot.__swLandingFocus = true;
+    try {
+      const memory = memoryLocation({ path: "/", record: true });
+      render(<Router hook={memory.hook}><GoalMobileLanding /></Router>);
+      const input = screen.getByRole("searchbox", { name: MOBILE_LANDING.seekerPlaceholder });
+      expect((input as HTMLInputElement).value).toBe("Stripe analyst");
+      expect(document.activeElement).toBe(input);
+      fireEvent.click(screen.getByRole("button", { name: MOBILE_LANDING.seekerSubmit }));
+      expect(memory.history?.at(-1)).toBe("/explore?q=Stripe%20analyst");
+    } finally {
+      delete boot.__swLandingQuery;
+      delete boot.__swLandingFocus;
+    }
+  });
+
+  it("cold renders the same phone entry with a native search form and both role paths", () => {
+    const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
+    const mobile = doc.querySelector('[data-skipwait-snapshot="landing-mobile"]');
+    expect(mobile?.querySelector("h1")?.textContent).toBe(MOBILE_LANDING.h1);
+    const form = mobile?.querySelector('form[action="/explore"][method="get"]');
+    expect(form?.querySelector('input[name="q"][type="search"]')).toBeTruthy();
+    expect(form?.querySelector('button[type="submit"]')?.textContent).toBe(MOBILE_LANDING.seekerSubmit);
+    expect(mobile?.querySelector('[data-testid="mobile-landing-referrer"]')?.getAttribute("href")).toContain("intent=referrer");
+    expect(mobile?.querySelector('a[href="/how-it-works"]')).toBeTruthy();
   });
 
   it("opens only the referrer work-email sign-in for the referrer card, role carried (login rule D-030)", () => {

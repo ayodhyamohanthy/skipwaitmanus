@@ -1235,3 +1235,26 @@ D-420's employer-parity ruling (9/10) and D-421's bounded growth release (8/10) 
 - **D-431, active, 9/10:** company/job discovery plus an honest request action supports reach. It affects separate search rows and changes no coach provider, budget or activation requirement; do not smuggle its request-switch release into coaching.
 - **Action:** reconcile the roadmap's coach section and only this task's note/`syncedTo` with D-431, preserving `status: architect`, v1 order, owners and every unrelated task. Source confirms process-local caps and the configured-provider-to-Forge fall-through remain release gaps. No new decision, runtime, dependency, migration, provider call, setting, spend or switch change.
 - **Cursor:** unchanged. This is a bounded assigned-row re-sync, not the outstanding complete oldest-20/top-five D-206 audit.
+
+### 2026-12-01, Cline GPT-6 · ef30 (bounded OUTCOME-tracking packet)
+
+- **Read receipt:** main `04c2da37f95fb1351c4d3f00f80da9482710844e`; instructions, BRIEF/PRD/AGENTS, continuity/collaboration/gate, roadmap/queue, D-426–D-431 and relevant referral/status/privacy/consent sources read. No prior outcome implementation/PR; official architect claim `44d58c359` followed three lock waits at 25-second intervals. The fourth attempt claimed this row; a separate clean worktree carries the packet.
+- **D-426, active, 9/10:** staged trust work has a goal and reporting measure; self-report is useful but not verified hiring or a guaranteed outcome. Preserve v1.1 order and require real referred provenance, independent private reports and consented minimum-size company buckets.
+- **D-427, active, 9/10:** authorization permits building decided roadmap rows; it does not prove adoption or privacy. This is the existing outcome row, not a new speculative feature or rollout.
+- **D-428, active, 9/10:** build before a paid prerequisite; this packet uses existing/free tools and spends nothing.
+- **D-429, active as amended by D-430, 8/10:** L3 truthful progress supports return but is not measured causal growth. Count durable distinct reports privately, exclude demos and report missingness; no outreach or invented baseline.
+- **D-430, active, 9/10:** require functional audience journeys, both two-minute goals, every affected screen at 1280/390, sandbox-only demo admin, exact-release/seven-light proof and post-release watch. This planning PR claims none of those future runtime results.
+- **D-431, active, 9/10:** company discovery supports reach but changes no outcome consent, status, money or activation rules.
+- **Action:** six file-owned children plus retained release; operation/epoch-bound receipts, private defaults, explicit partner sharing and seeker-only public contribution. D-104's three-referrer floor is retained alongside three distinct seekers. Existing money/access/timers/email remain untouched. No owner question, new policy ID, source branch for a child, SQL reservation or switch activation.
+- **Cursor:** unchanged; bounded assigned-row review, not a claim to the outstanding full oldest-20/top-five D-206 audit.
+
+### 2026-12-02, Codex GPT-6 · 6e8f (XP-landing-mobile takeover)
+
+- **Read receipt:** main `a5a180c11`, instructions/BRIEF/PRD/AGENTS, continuity/collaboration/gate, DESIGN/doctrine, both mobile packets, queue, prior `3fcc43a13` implementation/captures, green CI `46595578732` and coordination question `7303166050`; official takeover `471ae84ae` after three 25-second lock retries.
+- **D-414/D-421, active, 9/10:** immediate search and both roles reduce visible effort; the counterargument is that viewport geometry cannot prove phone input or completed authentication. Retain the physical-phone and completed-sign-in comparison before activation.
+- **D-426/D-427, active, 9/10:** preserve Base order and build the already approved landing; a default-off merge alone cannot improve live reach. Keep release acceptance as an explicit dependent row at that same position.
+- **D-428, active, 9/10:** use installed/free tooling without a purchase; no spending step is needed for this preparation.
+- **D-429/D-430, active, 9/10:** functional audience journeys, both two-minute goals and canonical captures remain the pitch gate; no causal conversion gain or finished 10/10 experience is claimed from local evidence.
+- **D-431, active, 9/10:** preserve the existing company-search route and source behavior; this preparation adds no discovery, referral or charging contract.
+- **Action:** preserve/integrate prior repairs, validate the composition and publish preparation with the landing switch off; register `XP-landing-mobile-release` without changing unrelated order/holders or waiving any remaining acceptance.
+- **Cursor:** unchanged; bounded assigned-row review, not the full oldest-20/top-five audit.
