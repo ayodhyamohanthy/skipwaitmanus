@@ -7,6 +7,8 @@ import { REQUEST_INBOX_LINK_ENABLED, publicScreenName, screenNameInputSchema, sc
 import { ScreenNameRefusedError, screenNameRefusalStatus } from "./referrerScreenName";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
 import { dispatchReferralReviewDeliveries } from "./referralReviewDispatch";
+import type { jobs } from "../drizzle/schema";
+import { isPrivateReferralJob, omitPrivateReferralFields } from "./privateReferralJob";
 import { buildClaimedAskDetailView, claimResponseView } from "./referrerAskView";
 import { isOpenAskAttachment, toLockedAskAttachment } from "../shared/referrerAskView";
 import { captureServerError } from "./sentry";
@@ -156,12 +158,12 @@ export type PrivateReferralRouteDeps = {
   getUserEmailById?: (userId: number) => Promise<string | null>;
   createNotification?: (userId: number, category: "referral" | "message" | "status" | "system", title: string, body: string) => Promise<void>;
   sendEmail?: (input: { to: string; subject: string; html: string }) => Promise<{ sent: boolean; reason?: string }>;
-  prepareReferrerReviewEmailNotifications?: (requestId: number) => Promise<Array<{ referrerId: number; email: string; linkToken: string; companyDomain: string }>>;
+  prepareReferrerReviewEmailNotifications?: (requestId: number) => Promise<Array<{ referrerId: number; email: string; linkToken: string; companyDomain: string; roleTitle?: string }>>;
   claimReferralReviewDelivery?: (requestId:number,referrerId:number,channel:"email"|"slack",leaseOwner:string)=>Promise<{id:number}|undefined>;
   completeReferralReviewDelivery?: (id:number,leaseOwner:string,result:{status:"sent"|"failed"|"unknown";providerMessageId?:string;error?:string})=>Promise<{recorded:boolean}>;
   resolveReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<{ requestId: number }>;
   consumeReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<void>;
-  sendReferrerReviewEmail?: (input: { to: string; companyDomain: string; reviewUrl: string }) => Promise<{ sent: boolean; reason: string }>;
+  sendReferrerReviewEmail?: (input: { to: string; companyDomain: string; reviewUrl: string; roleTitle?: string }) => Promise<{ sent: boolean; reason: string }>;
   saveReferrerSlackWebhook?: (userId: number, webhookUrl: string) => Promise<{ connected: boolean }>;
   getReferrerSlackWebhookStatus?: (userId: number) => Promise<{ connected: boolean; active?: boolean; updatedAt?: Date }>;
   deactivateReferrerSlackWebhook?: (userId: number) => Promise<{ deactivated: boolean }>;
@@ -226,7 +228,7 @@ export type PrivateReferralRouteDeps = {
   getRevenueSummary?: () => Promise<{ byProvider: Array<{ provider: string; currency: string; totalAmount: number; count: number }>; totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; refundedTotalByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; recordedAt: Date }>;
   listAdminApprovalQueue?: (limit?: number) => Promise<unknown[]>;
   resolveAdminApproval?: (adminUserId: number, itemKind: "referral_request" | "referrer_enrollment" | "payment" | "employer_application", itemId: number, decision: "approved" | "rejected", note?: string) => Promise<unknown>;
-  listJobs?: (input: { query?: string; location?: string }) => Promise<unknown[]>;
+  listJobs?: (input: { query?: string; location?: string }) => Promise<Array<Partial<typeof jobs.$inferSelect>>>;
   listSavedRoles?: (userId: number) => Promise<unknown[]>;
   setSavedRole?: (userId: number, jobId: number, saved: boolean) => Promise<{ saved: boolean }>;
   listUsersAdmin?: (limit?: number) => Promise<unknown[]>;
@@ -412,7 +414,8 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const jobs = await deps.listJobs?.({ query, location }) ?? [];
       // Defense in depth: the public route must never expose private referral
       // targets even if an alternate listJobs dependency regresses.
-      const publicJobs = jobs.filter(job => !(job && typeof job === "object" && ((job as { title?: string }).title === "Role from shared job link" || (job as { description?: string }).description === "Private referral request routed from a Target Role URL.")));
+      const publicJobs = jobs.filter(job => !isPrivateReferralJob(job))
+        .map(omitPrivateReferralFields);
       res.set("Cache-Control", "public, max-age=60");
       res.json({ jobs: publicJobs.slice(0, 50) });
     } catch { res.status(500).json({ error: "We could not load the job list right now" }); }

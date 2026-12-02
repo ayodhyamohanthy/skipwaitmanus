@@ -74,6 +74,8 @@ Insert the child immediately before the existing Base parent, retaining every ex
 - `@server/adminSupport.ts`, `@server/askInvites.ts`: their existing authorized title projections only.
 - `@server/referralReviewDispatch.ts`, `@server/referrerReviewEmail.ts`, `@server/reviewDeliveryRetry.ts`, `@server/poolReviewEmail.ts`: optional role propagation/body escaping only; no Slack or delivery policy change.
 - Existing behavioral tests `@server/askFromJob.test.ts`, `@server/jobExplorerRoutes.test.ts`, `@server/jobFunctionRoutes.test.ts`, `@server/askNoteProjection.test.ts`, `@server/privateReferralRoutes.integration.test.ts`, `@server/referrerOneClickReview.test.ts`, `@server/reviewDeliveryRetry.test.ts`, `@server/poolReviewEmail.test.ts`, `@server/askInviteRoutes.test.ts`; new `@server/db.referralTitle.test.ts`, `@server/referrerReviewEmail.test.ts` as needed for uncovered consumer-visible cases.
+- `@server/inMemoryDrizzle.testkit.ts`: generic scalar `COALESCE(NULLIF(TRIM(column), ''), fallback)` semantics for real email/reader fixtures; no hardcoded job field or altered eligibility. Obsolete column-identity assertions are removed, not pinned to the new implementation.
+- Existing transaction fixtures `@server/db.askCostStored.test.ts`, `@server/db.askPinnedWork.test.ts`, `@server/db.askOutOfCredits.test.ts`, `@server/db.companyCap.test.ts`, `@server/db.openAskSlots.test.ts`, `@server/db.opportunityFirstLook.test.ts` and `@server/privateReferralRoutes.requestInboxLink.test.ts`: mock only optional external title resolution, retaining actual SQL projection, wallet, ownership and delivery assertions.
 - Existing render tests for `MyRequests`, `MyCompanyInbox` and both conversation views; `@e2e/referral-title.e2e.ts`; `@design/goal-ui/captures/xp-request-role-title/` (fictional local/demo data only). Production credential handling stays inside the existing Live QA workflow; no workflow, account or secret changes.
 - This packet, the migration packet, `@docs/plans/XP-first-experience.md`, `@docs/plans/assignments.json`; update `@AGENTS.md`'s concise system map only when the implementation changes it. The architecture PR also updates `@docs/DECISIONS.md` and `@docs/plans/ROADMAP-versions.md`.
 
@@ -109,6 +111,6 @@ Stop/report only a genuine unresolved owner/external prerequisite under D-407. N
 
 ## Status
 
-- XP-request-role-title: in progress — GPT-6.1 Sol · cecb — 2026-12-01 — branch `agent/queue/xp-request-role-title`; runtime and live acceptance unverified.
+- XP-request-role-title: implementation verified locally — GPT-6.1 Sol · c9cd — 2026-12-02 — [takeover `dad323447`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/dad323447); 22 focused Vitest suites/385 tests, typecheck, production build and token/migration/trigger audits pass; isolated MySQL browser journey 2/2 at 1280/390, captures in `design/goal-ui/captures/xp-request-role-title/`; migration PR #1860 applied and ready. Protected PR/exact-head CI, canonical runtime title behavior and scoped live watch remain unverified.
 
 - GPT-6.1 Sol · a581 — 2026-12-01 — architecture packet and migration-first child specified on `agent/architect/xp-request-role-title` (claim `58ef5c3a0`); runtime, production migration and live acceptance unverified.
