@@ -1,0 +1,54 @@
+[
+  {
+    "width": 1280,
+    "unread": 19,
+    "badge": "9+",
+    "name": "Notifications, 19 unread",
+    "violations": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious"
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "width": 1280,
+    "unread": 19,
+    "badge": "9+",
+    "name": "Notifications, 19 unread",
+    "violations": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious"
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "unread": 19,
+    "badge": "9+",
+    "name": "Notifications, 19 unread",
+    "violations": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious"
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "unread": 19,
+    "badge": "9+",
+    "name": "Notifications, 19 unread",
+    "violations": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious"
+      }
+    ],
+    "pageErrors": []
+  }
+]

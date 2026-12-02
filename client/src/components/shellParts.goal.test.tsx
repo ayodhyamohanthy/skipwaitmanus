@@ -240,9 +240,21 @@ describe("NotificationBell on the goal system", () => {
     bellState.unread = 21;
     cleanup();
     render(<NotificationBell />);
-    await waitForBell("Notifications, 11 unread");
+    await waitForBell("Notifications, 9+ (11 unread)");
     const capped = bellButton()?.querySelector('[data-skipwait-notification-count="11"]');
     expect(capped?.textContent).toBe("9+");
+    expect(bellButton()?.getAttribute("aria-label")).toContain(capped?.textContent);
+  });
+
+  it.each([1, 9, 10, 19, 99])("includes the visible badge and exact %i unread count in its accessible name", async unread => {
+    bellState.unread = unread * 2 - 1;
+    render(<NotificationBell />);
+    const label = unread > 9 ? `Notifications, 9+ (${unread} unread)` : `Notifications, ${unread} unread`;
+    await waitForBell(label);
+    const badge = bellButton()?.querySelector("[data-skipwait-notification-count]");
+    expect(badge?.textContent).toBe(unread > 9 ? "9+" : String(unread));
+    expect(bellButton()?.getAttribute("aria-label")).toContain(badge?.textContent);
+    expect(badge?.getAttribute("data-skipwait-notification-count")).toBe(String(unread));
   });
 
   it("opens /notifications and loads the count once, on mount, with no timer", async () => {

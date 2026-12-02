@@ -52,7 +52,7 @@ export function NotificationBell() {
       type="button"
       data-skipwait-notification-bell="true"
       onClick={() => go("/notifications")}
-      aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
+      aria-label={unreadCount > 9 ? `Notifications, ${countLabel} (${unreadCount} unread)` : unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
       title="Notifications"
       className="g-hit relative grid size-9 place-items-center rounded-g-control text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover hover:text-g-ink max-gdesk:size-11"
     >

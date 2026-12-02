@@ -1,0 +1,98 @@
+[
+  {
+    "width": 1280,
+    "unread": 0,
+    "badge": "",
+    "name": "Notifications",
+    "violations": [],
+    "pageErrors": []
+  },
+  {
+    "width": 1280,
+    "unread": 1,
+    "badge": "1",
+    "name": "Notifications, 1 unread",
+    "violations": [],
+    "pageErrors": []
+  },
+  {
+    "width": 1280,
+    "unread": 9,
+    "badge": "9",
+    "name": "Notifications, 9 unread",
+    "violations": [],
+    "pageErrors": []
+  },
+  {
+    "width": 1280,
+    "unread": 10,
+    "badge": "9+",
+    "name": "Notifications, 9+ (10 unread)",
+    "violations": [],
+    "pageErrors": []
+  },
+  {
+    "width": 1280,
+    "unread": 19,
+    "badge": "9+",
+    "name": "Notifications, 9+ (19 unread)",
+    "violations": [],
+    "pageErrors": []
+  },
+  {
+    "width": 1280,
+    "unread": 99,
+    "badge": "9+",
+    "name": "Notifications, 9+ (99 unread)",
+    "violations": [],
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "unread": 0,
+    "badge": "",
+    "name": "Notifications",
+    "violations": [],
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "unread": 1,
+    "badge": "1",
+    "name": "Notifications, 1 unread",
+    "violations": [],
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "unread": 9,
+    "badge": "9",
+    "name": "Notifications, 9 unread",
+    "violations": [],
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "unread": 10,
+    "badge": "9+",
+    "name": "Notifications, 9+ (10 unread)",
+    "violations": [],
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "unread": 19,
+    "badge": "9+",
+    "name": "Notifications, 9+ (19 unread)",
+    "violations": [],
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "unread": 99,
+    "badge": "9+",
+    "name": "Notifications, 9+ (99 unread)",
+    "violations": [],
+    "pageErrors": []
+  }
+]
