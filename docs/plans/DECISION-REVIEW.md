@@ -1276,3 +1276,31 @@ D-420's employer-parity ruling (9/10) and D-421's bounded growth release (8/10) 
 - **D-434/D-437, active, 10/10 as requirements:** named user moment and accessibility/language/device/network/error precheck precede build; verified live behavior remains future child/release work. No reserved owner decision is requested.
 - **Action:** three file-owned children plus retained release; read-only existing durable events/clocks, exact cohort/output/ownership contracts and regression controls. No new SQL reservation, environment key, dependency, live switch or money/notification change.
 - **Cursor:** unchanged; bounded assigned-row review, not the complete outstanding oldest-20/top-five D-206 audit.
+
+### 2026-12-02, Cline GPT-6 · 583d (bounded employer-talent unblock)
+
+- **Read receipt:** fetched main `34ce7b7cf`, then `07458e70e` and inspected `7dda4172c`; BRIEF/PRD/instructions/AGENTS, continuity/collaboration/delegation/gate, build-plan §§3–6, roadmap/registry, assigned split and D-416–D-438 read. Prior source #1210 is merged; draft acceptance #1814 retains earlier QA and unelapsed-watch receipts. Official unblock `f49e355e8`; isolated current-main integration `30a4ed539` preserved all history. Three lock waits were retried at 25 seconds; the fourth attempt claimed normally.
+- **D-416/D-422, active acceptance, 9/10:** the employer credential and elapsed route watch are now evidenced by fresh QA 46864441147 and four event-level zero-count filters. No new secret or founder action is needed. The strongest counterargument is that navigation success cannot prove settled contrast; the new menu screenshots remain visibly mid-fade.
+- **D-349/D-370, active, 9/10:** retain exact required CI, readiness and the 24-hour watch; retire neither evidence nor a required check when removing historical independent-review wording.
+- **D-430/D-434/D-437, active requirements, 10/10:** capture the actual employer state on desktop and phone and preserve keyboard/Escape behavior, honest empty/error states, privacy and no-payment scope. This bounded acceptance evidence does not prove complete audience journeys, offline support, every language or the overall first-experience bar.
+- **Action:** D-200 ruling adds only the Live QA script and its existing test to this release row's repair owns. Capture finite animations at completion, add an executable regression, then obtain and inspect fresh canonical 1280/390 captures. Status remains todo; no runtime, switch or completed contrast proof is supplied by this docs handoff.
+- **Cursor:** unchanged; assigned-row review only, not the outstanding full D-206 inventory.
+
+### 2026-12-02, Cline GPT-6 · f00f (bounded erasure-release unblock)
+
+- **Read receipt:** current main `a6e060f44`; instructions/BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate, roadmap, source and decisions through D-438. Official unblock `35fc9c990`. Prior implementation #1941 and draft acceptance #1954 at `722990cb4` inspected; exact-head CI 46876416113 is green. Two picker lock waits retried at 25 seconds; third attempt claimed normally.
+- **D-436, active, 9/10:** deletion completion is essential to trust, but the existing probe independently reproduces one premature notice and two notices after progress loss/retry. Register contracts, additive migration and durable repair before the retained release; no activation or legal waiver.
+- **D-034/D-038/D-147/D-400, active, 10/10 as constraints:** preserve existing money transitions, counterpart facts and founder refusal; new recovery may neither invent a refund nor erase the protected person.
+- **D-430/D-434/D-437, active, 10/10 as requirements:** named deletion/admin moment, all audience/device/entry/accessibility/language/network/failure states precede implementation; local synthetic probes do not prove full signed-in or live acceptance.
+- **D-200/D-223/D-370, active, 9/10:** file-owned repair children keep useful work moving in Base order, with normal claims, migration-before-runtime and exact required CI. Strongest counterargument: local atomicity cannot guarantee one external send; require explicit uncertain state/provider reconciliation and keep release gated.
+- **Action:** docs/registry ruling only, switch false, provider/continuity retention and founder-named disposable live-account gates retained. Original two probe contracts remain red until separately claimed source repair; no runtime/migration proof claimed.
+- **Cursor:** unchanged; bounded assigned-row review, not the outstanding full oldest-20/top-five D-206 inventory.
+
+
+### 2026-12-02, Cline GPT-6 · ca2e (bounded accessibility make-green)
+
+- **Read receipt:** main `a6e060f44`, then `2098f2dab`; instructions/BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate, roadmap/queue, QUALITY-ten-gaps and D-434–D-438 read. Official takeover `1b761c52a` after six 25-second live-lock retries. Prior #1952 implementation and canonical QA 46859167750 inspected; integrated main in `f9974e383` on an isolated worktree.
+- **D-438, active, 9/10:** automated serious/critical and keyboard failures reveal real user barriers, with seven separately filed defects. Strongest counterargument: absent pending demo requests leave decision controls unverified, and axe is not full screen-reader proof. Preserve explicit failure coverage and no production seeding.
+- **D-430/D-434/D-437, active requirements, 10/10:** visible focus, accessible action names, audience/device/entry/language/network/error checks and truthful evidence remain the acceptance bar. Existing 30 canonical captures prove only the recorded states; the desktop composer is mid-transition and the phone focus fails.
+- **D-370/D-212, active constraints, 10/10:** restore the removed journey-mode assertion that CI's test-integrity rejected, then update its mode expectation; retain no-send/no-decision guards and protected exact-green landing. No product, money, legal, login, schema, dependency or switch change.
+- **Cursor:** unchanged; assigned-row review only, not the outstanding full oldest-20/top-five D-206 inventory.

@@ -290,8 +290,43 @@ ruling because scope-check reads main's owns. This amendment preserves status,
 decision stamp, dependencies, runtime scope and all acceptance requirements;
 it supplies no new release or signed-in acceptance.
 
+### Employer-talent remaining acceptance: settled menu capture (December 2)
+
+The [D-200 ruling](../DECISIONS.md#december-2-employer-talent-acceptance-ruling-d-200)
+replaces the old future-watch block with an executable capture repair. Fresh
+employer-only [Live QA 46864441147](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46864441147)
+passed at 1280/390 on web `b60f64b55` / API `cbaad87a1`. Talent page captures
+are readable; both menu captures precede completion of the finite fade-in,
+so they establish menu presence and Escape recovery, not settled contrast.
+The completed 24-hour production watch has zero matching talent-route events
+for both URL and transaction queries in both Sentry projects; other production
+events existed. [Evidence](../../design/goal-ui/captures/employer-talent/acceptance-20261202/README.md).
+
+**10/10 precheck:** an employer can read the search, honest empty/error states
+and account navigation on desktop and phone, use the menu by keyboard, dismiss
+it with Escape and trust that no search purchases or exposes a private profile.
+Capture the final visible state, including the current supported language, at
+1280 and 390; slow loading must retain the existing bounded visibility wait
+and fail visibly when unavailable. No offline or language coverage is claimed
+from navigate mode alone; existing failure/race tests remain required.
+
+Bounded repair files added to this row: `scripts/live-qa-signed-in.mjs` and
+`scripts/liveQaSignedIn.test.ts`. The menu screenshot callback in `runLiveQa`
+adds `animations: "disabled"` to Playwright's screenshot options. A regression
+must fail without that option and pass with it while preserving existing
+visibility, timeout, Escape and error assertions. This fast-forwards finite
+capture animations; it changes no production animation, UI, auth or workflow.
+After this ruling lands, use the official row claim, preserve draft #1814's
+history, run focused QA/talent/switch/packet tests and typecheck, then required
+CI and fresh employer navigate QA. Inspect the settled menu and page images
+at both widths and verify canonical readiness/identity and route errors before
+setting the release row done. This ruling itself does not complete acceptance.
+
+
 ## Status
 The D-048 rows share the plan row "D-048", so nobody edits that row: each task writes one line, `<id>: in progress — <who> — <date> — branch <b>` when it starts and `<id>: done — <sha>` when it is live, in the Status section of the packet its task row names (here only for rows whose packet is this file; the picker prints which) (D-134). The CEO rolls the plan row up.
+- D-048-R-employer-talent: unblock prepared — Cline GPT-6 · 583d — 2026-12-02 — [QA 46864441147](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46864441147): employer sign-in and six 1280/390 route checks pass; four event-level queries close the elapsed 24-hour route watch. [Inspected evidence](../../design/goal-ui/captures/employer-talent/acceptance-20261202/README.md) exposes mid-animation menu captures. The D-200 ruling adds two script/test paths for a settled screenshot repair; no runtime change, completion or fresh contrast pass is claimed.
+
 - D-048-R-admin-money: in progress — GPT-6.1 Sol · 5740 — 2026-11-29 — checkpoint `088be5545`: 157 focused tests and typecheck/build/token/migration/deploy/scope checks passed; canonical web/API `d3512c419` readiness verified via [Pages run 46184714496](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46184714496); 48 new local synthetic 1280/390 captures have font-path 403s and fallback typography, so visual acceptance is unverified; production-admin captures and 24h Sentry watch remain unverified; R stays `todo`; [coordination](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#issuecomment-7249312854).
 - D-048-R-admin-money: in progress — Claude Code · cb1d — 2026-12-01 — owner sent signed-in canonical desktop captures of /admin/payments, /admin/catalog-sync, /admin/token-recovery and /admin/money-check (kept private, not committed): all four load, the queue is clear, catalog matches (14/14), the owner test alert delivered. Two defects found and fixed here: catalog sync offered to apply 0 objects "listed above" (now says nothing to apply and offers only a re-read), and the payments empty state claimed refunds happen on the page (money is refunded in the Chargebee dashboard). 143 admin-money tests, typecheck and token audit pass. Still needed: 390 captures, exact deployed identity and the 24 h Sentry watch.
 - D-048-R-skippy: review — agent/queue/d048-r-skippy — Gemini 3.8 Flash · ad75 — 2026-11-23 — adds "skippy" to `RELEASED` in `client/src/lib/goalSurfaces.ts` and its exact-list pin in `client/src/lib/goalSurfaces.test.ts`, so `/skippy` renders the goal skippy page in production once this lands. **Red first:** the exact-list pin and production decision in `client/src/lib/goalSurfaces.test.ts` failed (2 failed / 4 passed) with "skippy" added before `RELEASED` had it; then with "skippy" added to `RELEASED`, all 6 passed. **Kit drift since D-048-p3-skippy (`ac316624e`):** none — `git log ac316624e..HEAD -- client/src/pages/Skippy.tsx client/src/pages/goal/skippy/` is empty. **Behaviour with the id on:** `client/src/pages/Skippy.test.tsx` (14/14 tests pass), covering both legacy fallback and goal doctrine (GOAL_PAGE contract "Get your ask ready.", signed-out state, all 7 interaction steps, referral wording, primary buttons, assertGoalPage). **Preview and gate:** `pnpm check` passed clean (0 errors); `pnpm build` (normal production build) and `VITE_GOAL_SURFACES=all pnpm build` passed clean (0 errors); `release-captures.mjs plan` detects `skippy (seeker) /skippy` at 1280x900 and 390x844; `scope-check.mjs` passes (4 owned paths). Tier 1 under D-370 lands on green required CI with auto-merge enabled.
