@@ -226,6 +226,6 @@ Primary technical references read December 1, 2026 (rationale, not product accep
 
 ## Status
 
-- SEO-company-migration: CI repair — GPT-6.1 Sol · b31d — 2026-12-02 — [#1909](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1909), [CI 46777136967](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46777136967): typecheck/units/build and migration apply/replay passed; split two invalid drift-fixture ALTERs; 14 migration cases passed, two fixture setups and an unrelated blocked-service-worker journey failed; new-head CI/production unverified.
+- SEO-company-migration: landing — GPT-6.1 Sol · da20 — 2026-12-02 — [#1909](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1909): integrated main `dbcb8a91a`, preserved 0133 and its 16 MySQL cases; prior [CI 46780627592](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46780627592) passed; integrated-head CI and production checksum/readiness remain unverified.
 - SEO-company-pages architecture: GPT-6.1 Sol · 0e35, 2026-12-01 — claim `e9eb10e0c`; packet/five-row split, 244 focused tests, registry invariants, decision-ID check and typecheck passed; implementation, migration, activation and live acceptance unverified.
 - SEO-company-contracts: done — GPT-6.1 Sol · 32af — 2026-12-01 — source `af4130853`, PR #1880, CI `46677209287` (11,131 tests passed/18 skipped); local full gate 600s timeout/incomplete, separate build/focused/audits passed; SEO off, parent runtime/live acceptance unverified.
