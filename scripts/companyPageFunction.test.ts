@@ -49,12 +49,15 @@ describe("functions/explore/[slug]", () => {
     expect(html).toContain("Open jobs load from OpenAI’s careers site on this page.");
   });
 
-  it("answers 404 with noindex for an unknown company, still serving the app", async () => {
+  it("never turns an API 404 into a page 404: it serves today's page unchanged (Dec 2 regression)", async () => {
+    // On Dec 2 the function's API call answered 404 for every company, so every company page became a 404.
+    vi.spyOn(console, "error").mockImplementation(() => {});
     api(new Response("{}", { status: 404 }));
-    const { ctx } = context("no-such-co");
+    const { ctx, next } = context("openai");
     const response = await run(ctx);
-    expect(response.status).toBe(404);
-    expect(response.headers.get("x-robots-tag")).toBe("noindex");
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-robots-tag")).toBeNull();
     expect(await response.text()).toBe(LANDING);
   });
 

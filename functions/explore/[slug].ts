@@ -4,6 +4,11 @@
 // it for people. Every failure falls back to exactly today's response; nothing here can break the page.
 import { COMPANY_PAGE_SLUG, companyPageCompanySchema, companyPageJobsSchema, renderCompanyPage, type CompanyPageJob } from "../../shared/companyPageHtml";
 
+/**
+ * The same API origin the /api proxy uses (functions/api/[[path]].ts). A Pages Function's own fetch to
+ * https://skipwait.me/api/... does not reach the API container (it answered 404 for every company on Dec 2),
+ * so the configured origin comes first; without one, the page is served unchanged.
+ */
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
 /** The pristine SPA shell the build saves (scripts/prerender-public-pages.tsx); index.html holds the landing page. */
 export const APP_SHELL_PATH = "/app-shell";
@@ -34,14 +39,8 @@ export const onRequest: PagesFunction<Env> = async context => {
     readJson(`${base}/jobs`),
   ]);
 
-  // An unknown company is a real 404 (still the app, which shows its own not-found state).
-  if (companyRead?.status === 404) {
-    const fallback = await context.next();
-    const headers = new Headers(fallback.headers);
-    headers.set("X-Robots-Tag", "noindex");
-    return new Response(fallback.body, { status: 404, headers });
-  }
-
+  // Never trust a non-success answer enough to change the page's status: on Dec 2 an unreachable API answered 404
+  // for every company and turned real company pages into 404s. Anything but a parsed company serves today's page.
   const company = companyPageCompanySchema.safeParse((companyRead?.body as { company?: unknown } | null)?.company);
   if (!shellResponse?.ok || !company.success) {
     console.error(`[company-page] fell back for ${slug}: shell=${shellResponse?.status ?? "error"} company=${companyRead?.status ?? "error"}`);
