@@ -322,7 +322,7 @@ describe("goal /jobs", () => {
     expect(fetch).toHaveBeenCalledWith("/api/jobs?query=engineer");
     expect(fetch.mock.calls.some(([url]) => String(url) === "/api/search?q=engineer")).toBe(true);
     expect(screen.queryByText("No jobs match. Try a broader search.")).toBeNull();
-    expect(screen.getByText("No referrers yet")).toBeTruthy();
+    expect(screen.getByText(/Request now · goes to .+ employees as they join/)).toBeTruthy();
     expect(screen.getByText("Referrers here")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Apply on the careers site for Platform Engineer" }).getAttribute("href")).toBe("https://careers.synthetic.example/jobs/901");
     assertGoalPage(container, JOBS_GOAL);

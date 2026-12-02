@@ -116,9 +116,9 @@ describe("UniversalSearchResults", () => {
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1");
   });
 
-  it("says 'No referrers yet' when the company has none", () => {
+  it("says a request goes to the company's employees as they join when it has none (D-439)", () => {
     render(<UniversalSearchResults state={ready({ jobs: [job({ referrerPresence: "none" })] })} onOpenJobLink={vi.fn()} />);
-    expect(screen.getByText("No referrers yet")).toBeTruthy();
+    expect(screen.getByText(/Request now · goes to .+ employees as they join/)).toBeTruthy();
     expect(screen.queryByText("Referrers here")).toBeNull();
   });
 

@@ -49,7 +49,7 @@ describe("catalog jobs goal page", () => {
     expect(screen.getByRole("link", { name: "Synthetic Co" }).getAttribute("href")).toBe("/explore/synthetic");
     expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith("/api/jobs/results"))).toBe(true);
     expect(screen.getByRole("heading", { name: "Summary" })).toBeTruthy();
-    expect(screen.getAllByText("No referrers yet").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Request now · goes to .+ employees as they join/).length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/\d+ referrers|guaranteed referral|free referral/i);
   });
 

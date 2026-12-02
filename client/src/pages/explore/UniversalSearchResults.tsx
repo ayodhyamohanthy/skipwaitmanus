@@ -2,16 +2,16 @@
 // shows its company and role with "Apply on the careers site" and "Ask for a
 // referral"; a title or keyword answer lists open careers-site jobs, newest
 // first, each with the company, its locations, the honest presence label
-// ("Referrers here" / "No referrers yet", D-360 (5)) and the same two actions.
+// ("Referrers here" / "Request now · goes to <Company> employees as they join", D-439) and the same two actions.
 // An empty job list while no source is live says so instead of claiming no
 // such job (D-175).
 import { Link } from "wouter";
 import type { SearchJobHit, SearchJobLink } from "@shared/search";
 import { GoalButton } from "@/components/goal";
 import type { UniversalSearchState } from "./universalSearch";
+import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 
 const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
-const presenceLabel = (presence: SearchJobHit["referrerPresence"]) => (presence === "present" ? "Referrers here" : "No referrers yet");
 
 /** Case, accent and punctuation folded, so "Stripe " and "stripe" name the same company. */
 const fold = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -60,7 +60,7 @@ function JobList({ jobs, label, heading, onOpenJobLink }: { jobs: SearchJobHit[]
               <div className="min-w-0 flex-1">
                 <h3 className="break-words text-g-label text-g-ink">{job.title}</h3>
                 <p className="mt-1 break-words text-g-meta text-g-ink-3">{job.companyName}{job.locations.length ? ` · ${job.locations.join(" · ")}` : ""}</p>
-                <p className="mt-2 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{presenceLabel(job.referrerPresence)}</p>
+                <p className="mt-2 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel(job.referrerPresence, job.companyName)}</p>
               </div>
               <div className="flex shrink-0 flex-col items-start gap-1 gdesk:items-end">
                 <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" aria-label={`Apply on the careers site for ${job.title}`} className={`inline-flex min-h-11 items-center text-g-meta ${TEXT_LINK}`}>Apply on the careers site<span className="sr-only"> (opens in a new tab)</span></a>

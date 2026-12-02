@@ -248,13 +248,15 @@ describe("Company presence is independent of careers inventory", () => {
     await screen.findByRole("heading", { name: secondJob.title });
     const initialOptions = screen.getAllByRole("option").map(option => option.textContent);
     view.rerender(<CompanyJobs company={{ ...company, referrerPresence: "none" }} onPickJob={pick} />);
-    await screen.findByText("No referrers yet");
+    await screen.findByText(`Request now · goes to ${company.name} employees as they join`);
+    expect(screen.getByTestId("company-jobs-waiting-explainer").textContent).toBe(`Send your request now. It goes to verified ${company.name} employees as they join SkipWait, and nothing is spent until one can see it.`);
     expect(listedTitles()).toEqual([job.title, secondJob.title]);
     expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual(initialOptions);
     fireEvent.click(within(jobsList()).getAllByRole("button", { name: "Ask for a referral" })[0]);
     expect(pick).toHaveBeenCalledExactlyOnceWith(job);
     view.rerender(<CompanyJobs company={company} onPickJob={pick} />);
-    expect(screen.queryByText("No referrers yet")).toBeNull();
+    expect(screen.queryByText(/Request now · goes to .+ employees as they join/)).toBeNull();
+    expect(screen.queryByTestId("company-jobs-waiting-explainer")).toBeNull();
     expect(screen.queryByText("Verified referrers have joined")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy company link" })).toBeNull();
     expect(listedTitles()).toEqual([job.title, secondJob.title]);
@@ -266,7 +268,7 @@ describe("Company presence is independent of careers inventory", () => {
     stubCatalog();
     renderJobs({ company: closedCompany });
     await screen.findByRole("heading", { name: job.title });
-    expect(screen.queryByText("No referrers yet")).toBeNull();
+    expect(screen.queryByText(/Request now · goes to .+ employees as they join/)).toBeNull();
     expect(screen.queryByText("Verified referrers have joined")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy company link" })).toBeNull();
   });
@@ -346,7 +348,7 @@ describe("Honest catalog read states", () => {
     renderJobs();
     await screen.findByText(/We can’t list careers-site jobs right now/);
     expect(screen.queryByRole("list", { name: "Careers-site jobs" })).toBeNull();
-    expect(screen.queryByText("No referrers yet")).toBeNull();
+    expect(screen.queryByText(/Request now · goes to .+ employees as they join/)).toBeNull();
   });
 
   it("keeps loading distinct from an empty result", () => {
