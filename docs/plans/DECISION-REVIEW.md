@@ -1295,3 +1295,12 @@ D-420's employer-parity ruling (9/10) and D-421's bounded growth release (8/10) 
 - **D-200/D-223/D-370, active, 9/10:** file-owned repair children keep useful work moving in Base order, with normal claims, migration-before-runtime and exact required CI. Strongest counterargument: local atomicity cannot guarantee one external send; require explicit uncertain state/provider reconciliation and keep release gated.
 - **Action:** docs/registry ruling only, switch false, provider/continuity retention and founder-named disposable live-account gates retained. Original two probe contracts remain red until separately claimed source repair; no runtime/migration proof claimed.
 - **Cursor:** unchanged; bounded assigned-row review, not the outstanding full oldest-20/top-five D-206 inventory.
+
+
+### 2026-12-02, Cline GPT-6 · ca2e (bounded accessibility make-green)
+
+- **Read receipt:** main `a6e060f44`, then `2098f2dab`; instructions/BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate, roadmap/queue, QUALITY-ten-gaps and D-434–D-438 read. Official takeover `1b761c52a` after six 25-second live-lock retries. Prior #1952 implementation and canonical QA 46859167750 inspected; integrated main in `f9974e383` on an isolated worktree.
+- **D-438, active, 9/10:** automated serious/critical and keyboard failures reveal real user barriers, with seven separately filed defects. Strongest counterargument: absent pending demo requests leave decision controls unverified, and axe is not full screen-reader proof. Preserve explicit failure coverage and no production seeding.
+- **D-430/D-434/D-437, active requirements, 10/10:** visible focus, accessible action names, audience/device/entry/language/network/error checks and truthful evidence remain the acceptance bar. Existing 30 canonical captures prove only the recorded states; the desktop composer is mid-transition and the phone focus fails.
+- **D-370/D-212, active constraints, 10/10:** restore the removed journey-mode assertion that CI's test-integrity rejected, then update its mode expectation; retain no-send/no-decision guards and protected exact-green landing. No product, money, legal, login, schema, dependency or switch change.
+- **Cursor:** unchanged; assigned-row review only, not the outstanding full oldest-20/top-five D-206 inventory.

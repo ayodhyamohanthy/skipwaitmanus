@@ -13686,6 +13686,76 @@
       ],
       "note": "Architect first: match in memory and delete, explicit consent, nothing stored or sent automatically.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "OWNER-dec2-directions",
+      "title": "Owner's Dec 2 directions: no dead end at uncovered companies, shorter sign-in, location-first jobs, the 30-second and agent-ready gauges, agent-first gate, audience growth, long-range vision (D-439 to D-446)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 1,
+      "lane": "owner-dec2-directions",
+      "branch": "agent/queue/owner-dec2-directions",
+      "status": "in-review",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "Built by a Claude Code session on the owner's direct instructions of Dec 2 2026 (he wrote 'go with recommended options' and 'i trust you'); its pull request carries the work and the D-439 to D-446 register entries. No production switch is flipped by it: the agent release order is recorded in D-444.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "AGENT-READ-company-pages",
+      "title": "Company pages readable by agents, LLMs and search without JavaScript: prerendered facts, request link and Organization JSON-LD for every directory company (D-443, D-445)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "agent-read-company-pages",
+      "branch": "agent/queue/agent-read-company-pages",
+      "status": "in-review",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "Being built by the Claude Code session that registered it (D-447). Proof: a plain curl of /explore/<slug> shows the company's facts in HTML; sitemap lists every company page.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "AGENT-READ-robots",
+      "title": "robots.txt allows well-behaved agents to read public search and company endpoints while private /api paths stay disallowed (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "agent-read-robots",
+      "branch": "agent/queue/agent-read-robots",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "docs/AGENT_READY.md gap 2. Keep scripts/llmsTxt.test.ts and the public-route list aligned; private routes stay blocked.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MAGIC-sent-followup",
+      "title": "The sent screen says how and when the seeker will hear back and never says 'credit' (D-442 gauge gap, D-180)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "magic-sent-followup",
+      "branch": "agent/queue/magic-sent-followup",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "docs/MAGIC_GAUGE.md 'Where we stand': sentAskDetail in client/src/pages/explore/useAskComposer.tsx. Money facts stay from shared/moneyCopy.ts; no money behaviour change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "AGENT-release",
+      "title": "Release agent access: D-178.release section 8 proof on the D-393 sandbox, then the agent and auto-send switches with SKIPPIE_AGENT_USER_IDS=all through a reviewed config change, verified live (D-444)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 1,
+      "lane": "agent-release",
+      "branch": "agent/queue/agent-release",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live.",
+      "epic": "ROADMAP"
     }
   ]
 }
