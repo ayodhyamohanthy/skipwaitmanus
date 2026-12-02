@@ -41,6 +41,8 @@ Make the linking, current-employer, gap and recovery contracts executable before
 9. Employment requests bind an expected employment version and an authenticated operation. New work email is proved through the existing in-portal OTP service and an intent-bound enrollment receipt, never `/api/auth/otp/*`. Moving or entering a gap preserves the same canonical user/person. The mutation refuses with `active_referrals_require_policy` while old-employer work requires the parent's unresolved policy; this is an explicit pending-owner boundary, not a refund/document default. A gap requires an already usable personal login to avoid stranding the person.
 10. Closed refusals: `not_available`, `reauth_required`, `session_mismatch`, `proof_invalid`, `proof_expired`, `alias_conflict`, `identity_review_required`, `stale_employment`, `personal_login_required`, `active_referrals_require_policy`, `rate_limited`, `provider_unavailable`. Routes use 404 while their switch is off, 401 when signed out, 403 for an identity/session denial, 409 for a conflict, 429 with `Retry-After`, and sanitized 502/503 for provider/storage failure. No existence detail about another account.
 
+**D-433 additions:** add exclusion reason `employment_change` (same class as `lapsed_claim`/`lapsed_allocation`: never a pass reason, not counted by the D-018 baseline), a typed old-work disposition summary on the committed employment result (counts per state only, no request IDs or seeker identity), and two notice kinds (seeker: request back with other employees; leaver: hand-back summary). `active_referrals_require_policy` stays only for a state the service cannot classify.
+
 ## Executable v1 handoff
 
 `shared/referrerContinuity.ts` exports strict schemas and inferred types; parsing a receipt does not attest its evidence or grant authority.
@@ -84,3 +86,4 @@ Review checklist: no new login method; no unverified-email linking; no client au
 ## Status
 
 D-057-referrer-continuity.contracts: in progress — GPT-6.1 Sol · 2267 — 2026-12-01 — [published carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/d057-continuity-contracts); strict v1 contracts and blueprint in progress; focused checks, provider/storage/runtime acceptance unverified.
+- 2026-12-01 — Claude Code · cb1d — re-synced to D-433 (owner's old-company disposition); docs only.

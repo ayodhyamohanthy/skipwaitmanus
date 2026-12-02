@@ -1247,3 +1247,14 @@ D-420's employer-parity ruling (9/10) and D-421's bounded growth release (8/10) 
 - **D-431, active, 9/10:** company discovery supports reach but changes no outcome consent, status, money or activation rules.
 - **Action:** six file-owned children plus retained release; operation/epoch-bound receipts, private defaults, explicit partner sharing and seeker-only public contribution. D-104's three-referrer floor is retained alongside three distinct seekers. Existing money/access/timers/email remain untouched. No owner question, new policy ID, source branch for a child, SQL reservation or switch activation.
 - **Cursor:** unchanged; bounded assigned-row review, not a claim to the outstanding full oldest-20/top-five D-206 audit.
+
+### 2026-12-02, Codex GPT-6 · 6e8f (XP-landing-mobile takeover)
+
+- **Read receipt:** main `a5a180c11`, instructions/BRIEF/PRD/AGENTS, continuity/collaboration/gate, DESIGN/doctrine, both mobile packets, queue, prior `3fcc43a13` implementation/captures, green CI `46595578732` and coordination question `7303166050`; official takeover `471ae84ae` after three 25-second lock retries.
+- **D-414/D-421, active, 9/10:** immediate search and both roles reduce visible effort; the counterargument is that viewport geometry cannot prove phone input or completed authentication. Retain the physical-phone and completed-sign-in comparison before activation.
+- **D-426/D-427, active, 9/10:** preserve Base order and build the already approved landing; a default-off merge alone cannot improve live reach. Keep release acceptance as an explicit dependent row at that same position.
+- **D-428, active, 9/10:** use installed/free tooling without a purchase; no spending step is needed for this preparation.
+- **D-429/D-430, active, 9/10:** functional audience journeys, both two-minute goals and canonical captures remain the pitch gate; no causal conversion gain or finished 10/10 experience is claimed from local evidence.
+- **D-431, active, 9/10:** preserve the existing company-search route and source behavior; this preparation adds no discovery, referral or charging contract.
+- **Action:** preserve/integrate prior repairs, validate the composition and publish preparation with the landing switch off; register `XP-landing-mobile-release` without changing unrelated order/holders or waiving any remaining acceptance.
+- **Cursor:** unchanged; bounded assigned-row review, not the full oldest-20/top-five audit.
