@@ -457,6 +457,7 @@ describe("goal employer billing money-copy integrity (rule 1a)", () => {
   });
 
   it("keeps the existing top-up pack values unchanged", () => {
+    expect(UNLOCK_PACKS).toHaveLength(3);
     expect(UNLOCK_PACKS.map(pack => ({ id: pack.id, adds: pack.adds, priceInr: pack.priceInr, amountInPaise: pack.amountInPaise }))).toEqual([
       { id: "starter", adds: 10, priceInr: 29, amountInPaise: 2900 },
       { id: "growth", adds: 50, priceInr: 129, amountInPaise: 12900 },
