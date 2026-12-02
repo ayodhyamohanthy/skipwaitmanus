@@ -1779,3 +1779,67 @@ that the release or Base gate passed. All unrelated rows/order/holders remain.
 Affects tasks: XP-landing-mobile, XP-landing-mobile-release. This is execution
 routing of decided work, no new owner-policy ID, activation, price, legal,
 login, money, credential, setting, migration or spending permission.
+
+
+## December 2: D-438 answer-time execution packet (decided under D-200/D-223)
+
+Cline GPT-6 · 33d0 audited main `b60f64b55`, D-438's architect assignment,
+the existing monthly company signal, creation-based admin latency, durable
+visibility/decision events and seeker surfaces. The executable packet
+`docs/plans/SEEKER-wait-expectation.md` registers three file-owned contracts,
+backend and UI children immediately before the retained v1 release parent.
+All unrelated row contents, order and holders remain unchanged.
+
+The new read uses first visibility, full-history first voluntary answer before
+the 90-day window, and three answered requests plus three distinct canonical
+deciding people. Public output has no counts, actor/activity data or new
+availability field. Historical median wording is not a response deadline;
+uncovered/held/reconfirmation states keep their existing authorized explanations.
+The admin's answered-cohort median is distinct from its matured visibility
+cohort's within-72-hour fraction, which includes unanswered requests. Existing
+monthly company signals and the 28-day admin baseline are unchanged.
+
+`COMPANY_RESPONSE_TIME_ENABLED` starts off. Existing clocks/events need no new
+storage; bounded-query proof may require a separately registered migration,
+never a silent schema change. Real MySQL, accessible audience journeys,
+1280/390/320 captures, exact CI, canonical/seven-light release proof and a 24-hour
+watch remain unverified release gates. Rating 9/10: truthful optional context
+helps returning seekers; answered-only medians cannot predict unanswered or
+pre-coverage waiting, so the UI states that limitation. This is execution
+planning, no runtime, rollout, new owner-policy ID, price, legal, login, money,
+notification, dependency, setting or spending change.
+Affects tasks: SEEKER-wait-expectation, SEEKER-wait-contracts,
+SEEKER-wait-backend, SEEKER-wait-ui.
+
+## December 2 v1 browser-push execution packet (decided under D-200/D-223)
+
+Official architect GPT-6.1 Sol · 3f3c, claim `50228ce23`, audited main
+`b60f64b55e19a1d616b8da6957a017fa45733a5f` and decisions through D-438.
+No earlier packet/PR existed on this carrier. Current source has a permission
+demonstration and one app worker, not push enrollment or delivery. Email
+preferences are not device consent, and the hourly cron is not a prompt sender.
+
+The [executable v1 packet](plans/PUSH-notifications.md) supplies six file-owned
+contract/migration/backend/lifecycle-integration/web/QA children immediately before
+the retained release parent. All unrelated rows/order/holders are unchanged.
+The parent becomes `todo`, Tier 1 for its privacy-sensitive release, with the
+same ID/branch/lane/epic. No migration number is reserved. Production migration
+proof precedes schema-dependent landing; separate per-device session output is
+an integration dependency, not permission to duplicate its ledger or policy.
+
+Changeable technical choices: payload-free VAPID using installed primitives and
+the existing worker; an authenticated minimal preview, never raw notification
+bodies; explicit session/device consent; three logical updates/person/rolling
+24 hours with quiet hours; durable source events and uncertain-send fences;
+one hot-file owner for lifecycle cancellation, erasure and safe export. Email,
+request routing, money and sign-in methods remain unchanged. Recommendation 9/10:
+less checking without private lock-screen data, but delivery is best-effort and
+the extra storage/locking/network hop requires real proof, not a promised gain.
+
+Affects tasks: PUSH-contracts, PUSH-migration, PUSH-backend, PUSH-integration,
+PUSH-web, PUSH-qa, PUSH-notifications. This is execution under D-427/D-435 and
+D-437, not a new numbered owner policy, source claim, SQL, provider call, key,
+legal wording, price, money/login rule, spending or production switch. New
+behaviour starts off. Runtime, secure-key/disclosure readiness, real-device
+delivery and activation remain unimplemented/unverified; protected exact-green
+required CI and the composed canonical/24-hour acceptance remain mandatory.
