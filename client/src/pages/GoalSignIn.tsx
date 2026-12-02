@@ -12,11 +12,16 @@ import { MONEY_SENTENCE_SHORT } from "@shared/moneyCopy";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { GoalButton } from "@/components/goal/GoalButton";
-import { usePasskeyAvailability } from "@/components/goal/GoalPasskeySignIn";
+import { addPasskeyOnThisDevice, usePasskeyAvailability, usePlatformPasskeySupport } from "@/components/goal/GoalPasskeySignIn";
 
 const credentialsSchema = z.object({ credentials: z.array(z.object({
   id: z.string(), deviceName: z.string().nullable(), createdAt: z.string().datetime(), lastUsedAt: z.string().datetime().nullable(),
 }).strict()) }).strict();
+
+/** "2 Dec 2026" reads the same in every country; "12/2/2026" does not. */
+function readableDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
 
 function PasskeyManagementLink() {
   const availability = usePasskeyAvailability();
@@ -38,6 +43,7 @@ export function PasskeyManagement() {
     gcTime: 0,
     queryFn: async () => {
       const response = await fetch("/api/auth/passkey/list", { credentials: "same-origin", cache: "no-store" });
+      if (response.status === 401) throw new Error("Sign in to see and add passkeys for this account.");
       if (response.status === 403) throw new Error("Sign in with your seeker account to manage its passkeys. Referrers use work-email codes.");
       if (!response.ok) throw new Error("We could not load your passkeys. Check your connection and try again.");
       const parsed = credentialsSchema.safeParse(await response.json());
@@ -45,6 +51,18 @@ export function PasskeyManagement() {
       return parsed.data;
     },
   }, managementClient);
+
+  const supported = usePlatformPasskeySupport(availability.enabled);
+  const [adding, setAdding] = useState(false);
+  async function add() {
+    setAdding(true); setError(""); setNotice("");
+    const result = await addPasskeyOnThisDevice();
+    setAdding(false);
+    if (!result.ok) { setError(result.error); return; }
+    try { localStorage.setItem("skipwait_passkey_offer_seen", "true"); } catch { /* storage restricted */ }
+    setNotice("Passkey saved. Next time, sign in with your face, fingerprint or screen lock.");
+    await credentials.refetch();
+  }
 
   async function revoke(credentialId: string) {
     setBusy(true); setError(""); setNotice("");
@@ -65,7 +83,7 @@ export function PasskeyManagement() {
 
   return <section className="g-scope" aria-labelledby="passkey-management-title">
     <h1 id="passkey-management-title" className="text-g-display">Manage your saved passkeys.</h1>
-    <p className="mt-3 text-g-body text-g-ink-2">Remove a device you no longer use. Your email and social sign-in options remain available.</p>
+    <p className="mt-3 text-g-body text-g-ink-2">Add this device to sign in with your face, fingerprint or screen lock, or remove a device you no longer use. Your email and social sign-in options remain available.</p>
     {availability.pending ? <p role="status" className="mt-6 text-g-meta">Checking passkey availability…</p> : !availability.enabled ? <p role="status" className="mt-6 text-g-meta">Passkey management is not available right now. Your other sign-in options still work.</p> : <>
       {credentials.isPending && <p role="status" className="mt-6 text-g-meta">Loading your passkeys…</p>}
       {credentials.isError && <div className="mt-6">
@@ -74,13 +92,15 @@ export function PasskeyManagement() {
         <GoalButton className="mt-3" variant="outline" busy={credentials.isFetching} busyLabel="Loading…" onClick={() => { void credentials.refetch(); }}>Try again</GoalButton>
       </div>}
       {!credentials.isError && credentials.data && <>
+        {supported === true ? <GoalButton className="mt-6" variant="primary" busy={adding} busyLabel="Waiting for your device…" disabledReason={busy ? "Removal in progress" : undefined} onClick={() => { void add(); }}>Add a passkey on this device</GoalButton>
+          : supported === false ? <p className="mt-6 text-g-meta text-g-ink-2">This browser cannot save a passkey with the device's own lock. Try the browser your phone or computer came with.</p> : null}
         {credentials.data.credentials.length === 0 ? <p className="mt-6 text-g-body">You have no saved passkeys.</p> : <ul className="mt-6 divide-y divide-g-hairline border-y border-g-hairline">
           {credentials.data.credentials.map((credential, index) => {
             const name = credential.deviceName || `Saved passkey ${index + 1}`;
             return <li key={credential.id} className="py-5">
               <p className="break-words text-g-label">{name}</p>
-              <p className="mt-1 text-g-meta text-g-ink-3">Added <time className="font-g-mono" dateTime={credential.createdAt}>{new Date(credential.createdAt).toLocaleDateString()}</time></p>
-              <p className="text-g-meta text-g-ink-3">{credential.lastUsedAt ? <>Last used <time className="font-g-mono" dateTime={credential.lastUsedAt}>{new Date(credential.lastUsedAt).toLocaleDateString()}</time></> : "Not used to sign in yet"}</p>
+              <p className="mt-1 text-g-meta text-g-ink-3">Added <time className="font-g-mono" dateTime={credential.createdAt}>{readableDate(credential.createdAt)}</time></p>
+              <p className="text-g-meta text-g-ink-3">{credential.lastUsedAt ? <>Last used <time className="font-g-mono" dateTime={credential.lastUsedAt}>{readableDate(credential.lastUsedAt)}</time></> : "Not used to sign in yet"}</p>
               {confirmId === credential.id ? <div className="mt-3">
                 <p className="text-g-meta">Remove this passkey? You will need another sign-in option on this device.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -95,7 +115,8 @@ export function PasskeyManagement() {
       {error && <div className="mt-4"><p role="alert" className="text-g-meta">{error}</p><GoalButton variant="outline" busy={credentials.isFetching} busyLabel="Reloading…" onClick={() => { setConfirmId(null); setError(""); void credentials.refetch(); }}>Reload passkeys</GoalButton></div>}
       {notice && <p role="status" className="mt-4 text-g-meta">{notice}</p>}
     </>}
-    <Link href="/sign-in" className="mt-6 inline-flex min-h-11 items-center text-g-label underline underline-offset-2">Back to sign-in</Link>
+    {credentials.data ? <Link href="/explore" className="mt-6 inline-flex min-h-11 items-center text-g-label underline underline-offset-2">Back to SkipWait</Link>
+      : <Link href="/sign-in" className="mt-6 inline-flex min-h-11 items-center text-g-label underline underline-offset-2">Back to sign-in</Link>}
   </section>;
 }
 

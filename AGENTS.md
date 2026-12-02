@@ -7,6 +7,14 @@
 >
 > **Owner says `build`, `resume`, `continue` or `next`?** Continue current work, never restart an old plan. First follow [the current-instruction preflight](./docs/BUILD_CONTINUITY.md) (D-225): fetch current main, read latest instructions and decisions plus the previous repo-only outcome, check goal alignment and ownership, then use `node scripts/next-task.mjs --claim "<your model name>"`. Read its assignment against those decisions before implementation; stale or conflicting context holds only the affected task. Claude sessions build too; any capable session takes any task the picker hands it (D-348, owner, Nov 16, superseding D-225's reasoning-only role). Keep the picker's exact session-tagged name for later flags. The picker is not proof that the preflight was read.
 
+## Private outcome execution planning (D-426)
+
+`docs/plans/OUTCOME-tracking.md` registers six file-owned v1.1 children then
+retained release. Reports require proven referral, remain private unless
+explicitly shared, and never alter lifecycle, money, document access or email.
+Only seeker-consented company buckets meeting three-seeker/three-referrer floors
+are public. New behavior starts off; planning is not runtime/migration/live proof.
+
 ## Public request-sharing execution (D-427/D-430)
 
 The v1 packet `docs/plans/SHARE-waiting-request.md` registers six file-owned
@@ -14,6 +22,38 @@ contract/migration/storage/API/UI/QA children before its retained release row.
 Public links expose only company/safe role and confer no review or routing
 rights; native work-code verification, private review and charging apply.
 Creation starts off. This is planning, not runtime, migration or activation proof.
+
+## Reasons-coach execution (D-426/D-428/D-430)
+
+`docs/plans/REASONS-coach-release.md` registers five file-owned contracts,
+migration, durable-store, provider-route and UI-QA children before release.
+The existing coach stays dark; durable free-only admission, sole-provider/data
+terms, verified migration and scoped switch authority remain release gates.
+This packet changes no runtime baseline, provider setting or spending permission.
+
+## Who decides, and toward what (D-434, owner, Dec 1 2026)
+
+**End goal:** SkipWait becomes the go-to platform for job referrals, with a superior experience built backwards from the user.
+**Method:** start every change from a named seeker or referrer moment: what they want, fear and expect, and the outcome they get. Then design the journey, flow, UI and logic, and only then build.
+**Proof:** a journey counts as superior only when an agent signed in as that audience completes it on desktop and phone with no dead end, no confusing state and no untrue sentence (D-430).
+
+**Who decides:** Claude Code sessions run the company as its C-suite (CEO, CTO, CDO, CPO, CMO). They decide and act on product, engineering, design, growth, priorities, queue order, technical rulings and the release of a built feature whose acceptance passes. They record each decision in `docs/DECISIONS.md` with evidence and a 1-10 rating.
+
+**Founder's reserved list:** wherever this file says "the owner approves", that now applies only to this list, and he is asked in one batch for a one-line yes:
+- spending money or credits;
+- real payments;
+- live prices;
+- Terms and Privacy text;
+- anything done in his name;
+- the founder-locked sign-in rule and super administrator.
+
+Steps that need his own devices or accounts (real-device checks, admin captures, provider dashboards) stay his too.
+
+**Reporting:** he gets a short board report instead of routine questions.
+
+**10/10 precheck and proof (D-437, binding).** Before building or handing over anything, write what would make it 10/10 for the user, first time and every time: any user (every audience, screen-reader and keyboard users, every supported language), any device and entry path, any location (any country, slow or offline network), the empty, error and offline states, and what would make a person trust it and tell a friend. Build to that list, then prove it yourself with tests, a journey signed in as that audience on desktop and phone, and live checks with screenshots. Only steps that truly need the founder reach him, last and with the proof attached.
+
+**Unchanged:** CI, money, privacy and identity rules.
 
 ## Owner queue order: FIFO (October 31)
 
@@ -336,12 +376,13 @@ every endpoint here; record the active boundary and its source of truth.
 | Client routes and page states | `client/src/App.tsx`, `client/src/pages/`; React Query owns server state, explicit loading/empty/error states, no fabricated records |
 | WorkOS seeker/admin auth | `client/src/_core/auth.tsx`, `server/_core/workosAuth.ts`, `server/_core/sdk.ts`; canonical person + verified aliases, revocable sessions |
 | Work-email OTP/referrer enrollment | `server/_core/otpLogin.ts`, `server/workEmailOtp.ts`, `server/privateReferralRoutes.ts`; receipt-backed OTP state, atomic verified-email enrollment |
+| Referrer continuity storage only (0129; no active routes) | `drizzle/schema.ts` and SELECT-only `server/schemaReconcile.ts` model migrated email owners, continuity intents, employment events and retained alias retirement. `server/identityEmailOwnership.ts` provides immutable verified-email allocation; `server/referrerContinuityRows.ts` validates full v1 SQL receipts; `server/referrerContinuityStore.ts` supplies source/session-bound transactional operations and immutable recovery; `server/referrerContinuityState.ts` provides exact-owner private aggregates/current-employment and ended-credential reads. Callers must recheck actual selected-session authority and commit alias/witness/event/audit writes atomically. No allocator cutover, mounted route, login/employment behavior or activation; both creation switches stay off. |
 | Verified-referrer gate (`/api/company-referrals/access`; `/queue`, `/inbox` referring side, `/referrer/impact`, `/post-opportunity`, `/alerts` referral routing, account-menu referrer links) | `shared/referrerAccess.ts` (contract + the one `isVerifiedReferrer` predicate), `client/src/hooks/useReferrerAccess.ts`; server verdict only (never the session's emails): checking -> verified/unverified, failed check = retryable error, never the gate |
 | Health and release identity (`/api/health*`) | `server/healthRoutes.ts`, `src/worker.ts`; live -> validating/failed -> ready, exact baked SHA |
 | Job-link preview (`/api/job-link/preview`) | `server/jobLinkPreviewRoutes.ts`, `server/employerRouting.ts`; validated public URL -> fresh/stale/error preview |
 | Reasons coach (`POST /api/ask/reasons-coach`; `REASONS_COACH_ENABLED = false`) | `shared/reasonsCoach.ts`, `server/reasonsCoachRoutes.ts`, `client/src/pages/explore/ReasonsCoach.tsx`; off -> 404/no UI; when separately enabled, authenticated reasons-only input -> capped questions or existing help, never edits reasons; process-local caps are not a durable budget guard |
 | Company directory (`/api/companies*`, `/api/admin/companies*`) | `server/companyDirectoryRoutes.ts`, `server/companyDirectory.ts`, `shared/companies.ts`; server-owned `companies` + `companyDomains` (0076), operational availability is a backend-routing input only; the directory has no public open/not-open status (D-176), admin-gated writes, row names via `companyIdentityOf` |
-| Worldwide waiting referral requests (`POST /api/company-referrals` with `discoveredCompany`; `DISCOVERED_REQUEST_ENABLED = false`, D-423) | `shared/companies.ts`, `server/discoveredCompanyAdd.ts`, `server/privateReferralRoutes.ts`, `server/db.ts`, existing `/explore` → `/ask` composer/prefill; off refuses before admission. Healthy exact official-domain proof → add-once directory/domain/audit transaction with durable five-additions/user/hour limit → existing waiting request, no spend until first visibility. Optional job link, no invented posting; newly available coverage refuses for explicit company-page cost review. Admin-only `/api/admin/companies/discovered` and `/admin` list the newest 100 additions. No migration or activation; D-393 sandbox release acceptance remains separate. |
+| Worldwide waiting referral requests (`POST /api/company-referrals` with `discoveredCompany`; `DISCOVERED_REQUEST_ENABLED = true`, D-423/D-431) | `shared/companies.ts`, `server/discoveredCompanyAdd.ts`, `server/privateReferralRoutes.ts`, `server/db.ts`, existing `/explore` → `/ask` composer/prefill; false remains the rollback and refuses before admission. Healthy exact official-domain proof → add-once directory/domain/audit transaction with durable five-additions/user/hour limit → existing waiting request, no spend until first visibility. Optional job link, no invented posting; newly available coverage refuses for explicit company-page cost review. Admin-only `/api/admin/companies/discovered` and `/admin` list the newest 100 additions. No migration; sandbox CI and canonical release/24 h monitoring evidence live in `docs/plans/SEARCH-every-company.md`. |
 | Referral-bonus data, admin entry and company-page fact (`/api/company-bonuses*`, `/api/admin/company-bonuses*`, `/api/admin/company-bonus-reports*`, `/admin/bonuses`, one line on `/explore/:slug`; `BONUS_PAGES_ENABLED`/`VITE_BONUS_PAGES`, off) | `shared/referralBonus.ts`, `server/referralBonusStore.ts`, `server/referralBonusRoutes.ts`, `client/src/pages/AdminBonuses.tsx`, `client/src/pages/explore/CompanyBonusLine.tsx`, `client/src/components/bonus/ReportBonusFigure.tsx`; one admin-sourced figure per company (0127), employer-domain source, shared currency formatting and 365-day freshness on cached reads; failed or missing data hides the optional fact, never the company page. Reports use the existing signed-in path and five-per-day cap, with consent-gated report-open analytics. Every route 404 while the server flag is off; no directory fact, public bonus page, sitemap entry or middleware pattern (D-099, D-374). |
 | Worldwide company jobs (`GET /api/discovered-companies/jobs`; `DISCOVERED_JOBS_ENABLED = false`, SEARCH-worldwide-company-jobs, D-423/D-424) | `shared/discoveredJobs.ts`, `server/discoveredJobsRoutes.ts`, `server/discoveredCompanyJobs.ts`, `server/discoveredJobBoards.ts`, `server/discoveredJobsPage.ts`, `client/src/pages/explore/DiscoveredCompanyJobs.tsx`; off -> 404/no UI. A picked worldwide company's public Greenhouse/Ashby/Lever board, shown only when the board proves it is the company's (its own website or job links on the official domain, or its own name under the domain-label slug); every job held (up to 2,000), 50 a page with LinkedIn-style filters and counts; listed/none cached 6 h, degraded never cached or shown as none; SmartRecruiters not read (robots.txt) |
 | Company demand (`/api/company-demand*`, `/api/admin/company-demand/unlisted`) | `server/companyDemandRoutes.ts`, `server/companyDemand.ts`, `shared/companyDemand.ts`, `client/src/components/demand/`; k-anonymous distinct-person counts (>=3 or "few") at listed companies, read-only admin queue of unlisted demand; both switches enabled at release (D-086, D-374) |

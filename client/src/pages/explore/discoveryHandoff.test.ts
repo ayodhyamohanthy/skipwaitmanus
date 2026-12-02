@@ -11,6 +11,12 @@ import { DISCOVERY_HANDOFF_KEY, clearDiscoveryHandoff, readDiscoveryHandoff, sav
 
 const { go, uploadResumeMock } = vi.hoisted(() => ({ go: vi.fn(), uploadResumeMock: vi.fn() }));
 
+// This suite pins the display-only rollback. The released request composer is covered in discoveredRequest.test.tsx.
+vi.mock("@shared/companies", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companies")>(),
+  DISCOVERED_REQUEST_ENABLED: false,
+}));
+
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: "user-7", getToken: async () => "test-token" }),
   useUser: () => ({ user: { fullName: "Ada Byron", primaryEmailAddress: { emailAddress: "ada@example.com" }, emailAddresses: [] } }),

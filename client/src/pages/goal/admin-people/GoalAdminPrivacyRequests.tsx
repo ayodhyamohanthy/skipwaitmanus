@@ -119,6 +119,8 @@ export default function GoalAdminPrivacyRequests() {
   const list = requests.data ?? [];
   const selected = list.find(request => request.id === selectedId) ?? null;
   const loadError = requests.error ? requests.error.message : "";
+  // A loaded, empty queue offers a reload, never a disabled "Choose a request" for a list with nothing in it.
+  const queueEmpty = requests.isSuccess && list.length === 0;
   const failure = failed && selected && failed.request.id === selected.id ? failed : null;
   const note = selected ? notes[selected.id] ?? selected.resolution ?? "" : "";
   const typed = selected ? notes[selected.id] : undefined;
@@ -143,7 +145,7 @@ export default function GoalAdminPrivacyRequests() {
             <p className="text-g-meta text-g-ink-2" aria-busy={requests.isLoading || undefined}>{requests.isLoading ? "Loading privacy requests…" : loadError ? "No request is shown while the queue failed to load." : "No request is selected."}</p>
           )}
           <div className="mt-6">
-            <GoalNextStep reason={selected ? "Starting the review records it against this request and its audit trail. Completion stays with a verified erasure workflow, never this page." : "Pick a request to read who asked and start its review."}>
+            <GoalNextStep reason={selected ? "Starting the review records it against this request and its audit trail. Completion stays with a verified erasure workflow, never this page." : queueEmpty ? "Nothing is waiting for a decision right now. Reload to check again." : "Pick a request to read who asked and start its review."}>
               {selected ? (
                 <>
                   <label className="mt-3 block text-g-label text-g-ink">Internal resolution note
@@ -163,6 +165,9 @@ export default function GoalAdminPrivacyRequests() {
                   {recovered === selected.id ? <p role="status" className="mt-3 text-g-meta text-g-ink-2">{RECOVERED}</p> : null}
                 </>
               ) : null}
+              {queueEmpty && !selected ? (
+                <GoalButton variant="primary" className="mt-4" busy={requests.isFetching} busyLabel="Reloading…" onClick={() => { void requests.refetch(); }}>Reload the queue</GoalButton>
+              ) : (
               <GoalButton
                 variant="primary"
                 className="mt-4"
@@ -173,6 +178,7 @@ export default function GoalAdminPrivacyRequests() {
               >
                 {selected ? "Start review" : "Choose a request"}
               </GoalButton>
+              )}
             </GoalNextStep>
           </div>
         </section>
