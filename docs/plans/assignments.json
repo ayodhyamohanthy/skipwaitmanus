@@ -536,6 +536,8 @@
         "SESSION-revocation-migration"
       ],
       "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
         "server/_core/sdk.ts",
         "server/_core/sessionRevocations.ts",
         "server/_core/sessionRevocations.test.ts",
@@ -551,7 +553,7 @@
         "docs/plans/SESSION-per-device.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Logout revokes only the caller's session chain (and only its own WorkOS hosted sid), never sessionsValidAfter for the person. Password reset, suspension, admin and revoke-others still end all. ACCESS_TTL_MS 365 days. Journey: sign in on two browser contexts, sign out one, the other stays signed in; revoke-others signs out the other.",
+      "note": "Logout revokes only the caller's session chain (and only its own WorkOS hosted sid), never sessionsValidAfter for the person. Password reset, suspension, admin and revoke-others still end all. ACCESS_TTL_MS 365 days. Journey: sign in on two browser contexts, sign out one, the other stays signed in; revoke-others signs out the other. Owns the sessionRevocations export (drizzle/schema.ts, matching frozen 0135 SQL) and SELECT-only readiness contract (server/schemaReconcile.ts), implemented only after recorded production migration proof; keep unused declarations with their consumer to avoid two-PR churn (D-200/D-314/D-370 scope only).",
       "epic": "ROADMAP"
     },
     {
