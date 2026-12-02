@@ -14,10 +14,10 @@ on:
         options: [both, seeker, referrer, employer, all]
         default: both
       mode:
-        description: "navigate (default) or journeys (demo accounts only, no money)"
+        description: "navigate (default), journeys (demo accounts only, no money) or passkey (demo seeker passkey journey, leaves nothing behind)"
         required: false
         type: choice
-        options: [navigate, journeys]
+        options: [navigate, journeys, passkey]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
@@ -74,7 +74,7 @@ jobs:
           done
       - name: Sign in and capture
         id: qa
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'journeys' }}
+        if: ${{ github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey') }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
@@ -92,10 +92,18 @@ jobs:
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
           LIVE_QA_TRIGGER: ${{ github.event_name }}
         run: node scripts/live-qa-journeys.mjs
+      # DEVICE-SIGNIN-seeker-release (D-437 (3)): the seeker passkey journey on skipwait.me with Chrome's virtual
+      # authenticator, as the demo seeker only. Manual dispatch only; it removes every passkey it adds.
+      - name: Sign in and run the passkey journey
+        id: passkey
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'passkey' }}
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+        run: node scripts/live-qa-passkey.mjs
       # QA-auto-issues (D-409): one bug issue per failing role and page (labels bug, automated), a comment when it fails
       # again, closed when a later run of that role passes. Navigate runs only; the summary is already redacted.
       - name: File bugs for failures
-        if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.mode != 'journeys') }}
+        if: ${{ always() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey')) }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
