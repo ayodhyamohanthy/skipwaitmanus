@@ -291,7 +291,7 @@
       "tier": 2,
       "lane": "search-jobs-results-page",
       "branch": "agent/queue/search-jobs-results-page",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-437",
       "dependsOn": [],
       "owns": [

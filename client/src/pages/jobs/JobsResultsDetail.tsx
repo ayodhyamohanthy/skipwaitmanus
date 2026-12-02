@@ -15,9 +15,11 @@ function Detail({ job }: Pick<Props, "job">) {
     <GoalDetailPane labelledBy={`jobs-detail-${job.id}`} title={job.title} titleSize="heading" className="min-w-0 pb-6 [overflow-wrap:anywhere]"
       meta={[
         <a href={`/explore/${job.companySlug}`} className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px]">{job.companyName}</a>,
-        job.locations.length ? job.locations.join(" · ") : "Location not specified",
-        WORK_MODE_LABELS[job.workMode], levelLabel, job.jobFunction,
-      ].filter(Boolean)}>
+        // Same 44 px centred box as the company link, so the facts line up beside it.
+        ...[job.locations.length ? job.locations.join(" · ") : "Location not specified", WORK_MODE_LABELS[job.workMode], levelLabel, job.jobFunction]
+          .filter((fact): fact is string => Boolean(fact))
+          .map(fact => <span className="inline-flex min-h-11 items-center">{fact}</span>),
+      ]}>
       <div className="flex flex-col items-start gap-2 text-g-meta text-g-ink-2"><JobsResultsDate date={job.publishedAt} /><JobsResultsPresence presence={job.referrerPresence} /></div>
       <section className="mt-6">
         <h3 className="text-g-label text-g-ink">Summary</h3>
