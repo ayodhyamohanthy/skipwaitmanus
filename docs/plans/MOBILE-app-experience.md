@@ -65,3 +65,4 @@ Each release flips its switch only after an agent signed in as that audience com
 
 ## Status
 - Dec 1 2026: registered by Claude Code · cb1d (D-435).
+- MOBILE-device-native: in progress — Claude Code · e451 — 2026-12-02 — branch agent/queue/mobile-device-native
