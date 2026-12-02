@@ -29,7 +29,7 @@ function passwordClient(overrides: Partial<LinkPasswordClient> = {}): LinkPasswo
     ...overrides,
   };
 }
-const named = (name: string, extra: Record<string, unknown> = {}) => Object.assign(new Error("provider said no"), { name, ...extra });
+const named = (name: string, extra: Record<string, string | number> = {}) => Object.assign(new Error("provider said no"), { name, ...extra });
 
 describe("link state and digests", () => {
   it("generates a canonical challenge whose digest, not the challenge, is the stored state", () => {
