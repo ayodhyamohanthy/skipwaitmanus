@@ -16,7 +16,13 @@
  * promised. Internal identifiers, amounts, charges, card rules, timing,
  * expiration and recovery behavior stay exactly as they are.
  */
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import {
   CREDIT_RULE,
   FREE_ASKS_CHIP,
@@ -26,7 +32,7 @@ import {
   REFERRER_MONEY_SENTENCE,
   REFERRERS_NEVER_PAID,
   REFERRING_FREE_LINE,
-  askCostLanding,
+  LANDING_REFERRAL_COST,
   askCostLine,
   creditReservedPhrase,
   creditUsedPhrase,
@@ -59,13 +65,13 @@ const REFERRAL_SAFE_COPY: ReadonlyArray<readonly [string, string]> = [
   ["askCostLine: one left", askCostLine({ open: true, balance: 1 }).line],
   ["askCostLine: empty wallet", askCostLine({ open: true, balance: 0 }).line],
   ["creditUsedPhrase: flat", creditUsedPhrase(false)],
-  ["askCostLanding: waitBody", askCostLanding(false).waitBody],
-  ["askCostLanding: fairRule", askCostLanding(false).fairRule],
+  ["LANDING_REFERRAL_COST: waitBody", LANDING_REFERRAL_COST.waitBody],
+  ["LANDING_REFERRAL_COST: fairRule", LANDING_REFERRAL_COST.fairRule],
 ];
 
 describe("D-180 public money copy", () => {
   it("distinguishes the submitted request from its balance debit and refund", () => {
-    const lines = [askCostLine({ open: true, balance: 8, cost: 5 }).line, askCostLine({ open: true, balance: 3, cost: 5 }).line, CREDIT_RULE, askCostLanding(false).fairRule];
+    const lines = [askCostLine({ open: true, balance: 8, cost: 5 }).line, askCostLine({ open: true, balance: 3, cost: 5 }).line, CREDIT_RULE, LANDING_REFERRAL_COST.fairRule];
     for (const line of lines) expect(line).not.toMatch(/(?:costs? \d+ referral requests?|uses? \d+ of your \d+ referral requests?|\d+ referral requests? (?:is|are) used|referral request comes back)/i);
     expect(lines[0]).toBe("Uses 5 from your balance of 8");
     expect(lines[1]).toBe("This referral request uses 5 from your balance. You have 3. Add 2 more.");

@@ -26,10 +26,12 @@ import {
 } from "@/components/goal";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
+import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readAskPrefill } from "@/lib/askPrefill";
 import { useAskDraft } from "@/lib/askDraftApi";
 import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
+import { hapticTick } from "@/lib/deviceNative";
 import { applySeo } from "@/lib/seo";
 import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL } from "@shared/moneyCopy";
 import { completeTargetRoleUrl, jobLinkFitsCompany, isValidTargetRoleUrl } from "@shared/referralUrl";
@@ -37,7 +39,7 @@ import { WHY_ME_MAX } from "@shared/whyMe";
 import { domainBelongsToCompany, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
 import { JobLinkFromPosting } from "./explore/JobLinkFromPosting";
 import { ReasonsCoach } from "./explore/ReasonsCoach";
-import { useAskComposer } from "./explore/useAskComposer";
+import { useAskComposer, type AskComposer } from "./explore/useAskComposer";
 
 const PLACEHOLDERS = [
   "One result that proves you can do this job…",
@@ -59,12 +61,14 @@ export default function Ask() {
     const slug = prefill?.companySlug ?? draft?.companySlug;
     return directory.data?.companies.find(company => company.slug === slug) ?? null;
   })();
-  const company = slugCompany ?? urlCompany;
+  const directoryCompany = slugCompany ?? urlCompany;
 
-  const composer = useAskComposer(company);
+  const composer = useAskComposer(directoryCompany);
+  const company = composer.discoveredCompany ? null : directoryCompany;
 
   useEffect(() => {
     const companies = directory.data?.companies;
+    if (composer.discoveredCompany) { setUrlCompany(null); return; }
     if (!companies || !isValidTargetRoleUrl(composer.url.trim())) { setUrlCompany(null); return; }
     if (!jobLinkPrefillEnabled()) {
       setUrlCompany(companies.find(item => jobLinkFitsCompany(composer.url, item.domains)) ?? null);
@@ -80,14 +84,15 @@ export default function Ask() {
     const preview = composer.jobLinkPreview;
     setUrlCompany(preview && isSafePreview(preview) ? companies.find(item => domainBelongsToCompany(preview.companyDomain, item.domains)) ?? null : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [composer.url, directory.data, composer.jobLinkPreview]);
+  }, [composer.url, directory.data, composer.jobLinkPreview, composer.discoveredCompany]);
 
   useEffect(() => {
     applySeo({ title: "Ask for a referral", description: "Ask a verified employee for a referral. Your name and resume stay private until one accepts.", path: "/ask" });
   }, []);
 
   const sent = composer.sent;
-  const goalLine = company ? `Get referred at ${company.name}.` : "Get referred.";
+  const companyName = composer.discoveredCompany?.name ?? company?.name;
+  const goalLine = companyName ? `Get referred at ${companyName}.` : "Get referred.";
   // While sign-in resolves, the composer must not render (packet item 5): the
   // signed-out form exists for reading, but a send under an unresolved
   // identity is never offered — the frame says what is happening instead.
@@ -109,7 +114,7 @@ export default function Ask() {
 
         {sent ? (
           <div className="mt-8" role="status">
-            <h1 className="text-g-display text-g-ink">Ask sent to {sent.company}.</h1>
+            <h1 className="wrap-anywhere text-g-display text-g-ink">{composer.discoveredCompany ? `Referral request saved for ${sent.company}.` : `Ask sent to ${sent.company}.`}</h1>
             <GoalStatus className="mt-4" status="waiting" label="Waiting" stepper={{ stage: 0 }} />
             <p className="mt-4 text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
             {sent.slots ? <p className="mt-2 text-g-meta text-g-ink-3">{sent.slots}</p> : null}
@@ -121,14 +126,15 @@ export default function Ask() {
         ) : (
           <>
             <header className="mt-6">
-              <h1 className="text-g-display text-g-ink">{goalLine}</h1>
-              {composer.context ? <p className="mt-1 truncate text-g-meta text-g-ink-3">{composer.context}</p> : null}
+              <h1 className="wrap-anywhere text-g-display text-g-ink">{goalLine}</h1>
+              {composer.context ? <p className={`mt-1 text-g-meta text-g-ink-3 ${composer.discoveredCompany ? "wrap-anywhere" : "truncate"}`}>{composer.context}</p> : null}
             </header>
 
             <div className="mt-5 grid gap-2">
               {company ? <GoalVerifiedMark mutedText className="font-semibold text-g-ink">{`Only verified ${company.name} employees can see it`}</GoalVerifiedMark> : null}
-              <p className="text-pretty text-g-body text-g-ink-2">Referrers see your job link and reasons. Your name and resume are shared only if one accepts.</p>
-              {!composer.signedIn ? <p className="text-pretty text-g-meta text-g-ink-2">You’ll sign in before it’s sent. We keep your link and reasons.</p> : null}
+              <p className="text-pretty text-g-body text-g-ink-2">{composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name and resume are shared only if one accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts."}</p>
+              {composer.discoveredCompany ? <p className="text-pretty text-g-meta text-g-ink-2">Your request waits for a verified employee who can see it. Employee availability and a referral are not guaranteed.</p> : null}
+              {!composer.signedIn ? <p className="text-pretty text-g-meta text-g-ink-2">{composer.discoveredCompany ? "You’ll sign in before it’s sent. We keep your company, optional link and reasons." : "You’ll sign in before it’s sent. We keep your link and reasons."}</p> : null}
             </div>
 
             <div className="mt-8 grid gap-6">
@@ -154,7 +160,7 @@ export default function Ask() {
                     <Link href={composer.topUp?.href ?? ADD_CREDITS_HREF} onClick={composer.onTopUp}>{ADD_CREDITS_LABEL}</Link>
                   </GoalButton>
                 ) : (
-                  <GoalButton variant="primary" touch="large" className="max-gdesk:w-full" busy={composer.sending} busyLabel={composer.sendBusyLabel} disabledReason={composer.sendBlocked} onClick={composer.send}>
+                  <GoalButton variant="primary" touch="large" className="max-gdesk:w-full" busy={composer.sending} busyLabel={composer.sendBusyLabel} disabledReason={composer.sendBlocked} onClick={() => { hapticTick(); composer.send(); }}>
                     {composer.sendLabel}
                   </GoalButton>
                 )}
@@ -165,21 +171,21 @@ export default function Ask() {
           </>
         )}
       </div>
+      {composer.bothRolesPrompt}
     </GoalAppShell>
   );
 }
 
-type Composer = ReturnType<typeof useAskComposer>;
-
-function AskFields({ composer, company, companies }: { composer: Composer; company: PublicCompany | null; companies?: readonly PublicCompany[] }) {
+function AskFields({ composer, company, companies }: { composer: AskComposer; company: PublicCompany | null; companies?: readonly PublicCompany[] }) {
   const linkId = useId();
   const resumeId = useId();
+  const linkCompany = composer.discoveredCompany ? { name: composer.discoveredCompany.name, domains: [composer.discoveredCompany.domain] } : company;
   return (
     <>
       <GoalField
-        label="Job link"
+        label={composer.linkOptional ? "Job link (optional)" : "Job link"}
         htmlFor={linkId}
-        hint={composer.hint && composer.hint.tone !== "error" ? { icon: Info, text: composer.hint.text, tone: composer.hint.tone === "pass" ? "pass" : "muted" } : undefined}
+        hint={composer.hint && composer.hint.tone !== "error" ? { icon: Info, text: composer.hint.text, tone: composer.hint.tone === "pass" ? "pass" : "muted" } : composer.linkOptional ? { icon: Info, text: "Add a link if you have a specific role in mind.", tone: "muted" } : undefined}
         error={composer.hint?.tone === "error" ? composer.hint.text : undefined}
       >
         <GoalTextInput
@@ -196,8 +202,10 @@ function AskFields({ composer, company, companies }: { composer: Composer; compa
           onBlur={composer.onUrlBlur}
         />
       </GoalField>
+      {/* MOBILE-device-native (switch off): paste a job link in one tap while the field is empty. */}
+      {!composer.url.trim() ? <GoalPasteButton label="Paste job link" className="-mt-4" onPaste={text => composer.onUrlChange(text, true)} /> : null}
       {/* D-094 item 2 (switch off): what the posting says, under its link. */}
-      <JobLinkFromPosting url={composer.url} company={company} companies={companies} />
+      <JobLinkFromPosting url={composer.url} company={linkCompany} companies={companies} />
       {composer.postSelection ? (
         <p className="-mt-4 text-pretty text-g-meta text-g-ink-3">The employee who posted this role sees your ask first, for 48 hours. After that, other verified referrers at the company can pick it up.</p>
       ) : null}
@@ -235,7 +243,7 @@ function AskFields({ composer, company, companies }: { composer: Composer; compa
           <GoalReasonInput key={index} index={index} value={reason} max={WHY_ME_MAX} placeholder={PLACEHOLDERS[index]} onChange={value => composer.onReasonChange(index, value)} />
         ))}
         {composer.reasonsError ? <p role="alert" className="text-g-meta text-g-ink">{composer.reasonsError}</p> : null}
-        <ReasonsCoach reasons={composer.reasons} signedIn={composer.signedIn} companyName={company?.name} />
+        <ReasonsCoach reasons={composer.reasons} signedIn={composer.signedIn} companyName={composer.discoveredCompany?.name ?? company?.name} />
       </fieldset>
 
       <PinnedWorkPicker work={composer.work} />

@@ -19,6 +19,7 @@ import GoalEmployerTalent, { GOAL_PAGE, TALENT_UNLOCK_COST } from "./GoalEmploye
 const { go, toast } = vi.hoisted(() => ({ go: vi.fn(), toast: vi.fn() }));
 vi.mock("wouter", () => ({ Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>, useLocation: () => ["/employer/talent", go] }));
 vi.mock("sonner", () => ({ toast }));
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => null }));
 
 type Reply = { ok: boolean; status: number; headers: Headers; json: () => Promise<unknown> };
 const reply = (body: unknown, status = 200): Reply => ({ ok: status < 400, status, headers: new Headers({ "content-type": "application/json" }), json: async () => body });

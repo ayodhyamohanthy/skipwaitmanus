@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/kit/button";
 import { referrerGreeting } from "@/components/landed/landedModel";
+import { hapticTick } from "@/lib/deviceNative";
 import type { ThreadRequest, ThreadRole } from "@/lib/threadApi";
 import { ModalError, ThreadModal } from "./ThreadModal";
 import { companyName, stageIndex, stageOf } from "./threadModel";
@@ -197,7 +198,7 @@ export function ReferrerPanel({ request, role, passed, returnPath, onAccept, onP
               <ModalError message={action.error} />
               <footer className="mt-6 flex justify-end gap-2">
                 <Button variant="ghost" onClick={close}>Cancel</Button>
-                <Button disabled={!confirmed || action.busy} onClick={() => submit(onAccept, "We could not accept this request")}>Accept <Check /></Button>
+                <Button disabled={!confirmed || action.busy} onClick={() => { hapticTick(); void submit(onAccept, "We could not accept this request"); }}>Accept <Check /></Button>
               </footer>
             </>
           )}
@@ -235,7 +236,7 @@ export function ReferrerPanel({ request, role, passed, returnPath, onAccept, onP
               <ModalError message={action.error} />
               <footer className="mt-6 flex justify-end gap-2">
                 <Button variant="ghost" onClick={close}>Cancel</Button>
-                <Button disabled={action.busy} onClick={() => submit(() => onMarkReferred(reference.trim() || undefined), "We could not mark this as referred")}>Confirm <Check /></Button>
+                <Button disabled={action.busy} onClick={() => { hapticTick(); void submit(() => onMarkReferred(reference.trim() || undefined), "We could not mark this as referred"); }}>Confirm <Check /></Button>
               </footer>
             </>
           )}

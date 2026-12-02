@@ -1,0 +1,201 @@
+import { MySqlDialect } from "drizzle-orm/mysql-core";
+import { type SQL } from "drizzle-orm";
+import { describe, expect, it, vi } from "vitest";
+import { jobFunctionSchema } from "../shared/jobFunctions";
+import { JOBS_RESULTS_MAX_OFFSET, jobsResultsQuerySchema } from "../shared/jobsResults";
+import {
+  buildJobExplorerQueries, createJobExplorerStore, JobExplorerUnavailableError,
+  JOB_EXPLORER_SNAPSHOT_CONFIG, type JobExplorerDatabase, type JobExplorerSnapshot,
+} from "./jobExplorerStore";
+
+const connection = vi.hoisted(() => ({ getDb: vi.fn() }));
+vi.mock("./db", async importOriginal => ({
+  ...await importOriginal<typeof import("./db")>(), getDb: connection.getDb,
+}));
+
+const now = new Date("2026-12-02T12:00:00.000Z");
+const postedParameters = [
+  "day", new Date("2026-12-01T12:00:00.000Z"), now,
+  "week", new Date("2026-11-25T12:00:00.000Z"), now,
+  "month", new Date("2026-11-02T12:00:00.000Z"), now,
+];
+const jobFunction = jobFunctionSchema.options[0];
+const pages: Array<[number, number, number | null]> = [[50, 500, 100], [450, 500, null], [JOBS_RESULTS_MAX_OFFSET, 1_000_100, null]];
+const render = (statement: SQL) => new MySqlDialect().sqlToQuery(statement);
+const query = (input = {}) => jobsResultsQuerySchema.parse(input);
+const row = (id = 1) => ({
+  id, companyId: 42, companySlug: "acme", companyName: "Acme", title: "Engineer",
+  locations: '["London","London","Paris"]', workMode: "hybrid", department: null,
+  jobFunction, level: 7, applyUrl: "https://acme.example/jobs/1", snippet: "Stored snippet",
+  publishedAt: new Date("2026-12-01T12:00:00.000Z"),
+});
+
+function fixture(options: { total?: number; rows?: object[]; facets?: object[][]; present?: number[] } = {}) {
+  const replies: object[] = [
+    [[{ total: String(options.total ?? 1) }], []],
+    ...(options.facets ?? [
+      [{ value: "London", count: "1200" }], [{ value: "hybrid", count: 1300 }],
+      [{ value: "7", count: "1400" }], [{ value: jobFunction, count: 1500 }],
+      [{ value: "day", count: 1600 }, { value: "week", count: 1700 }, { value: "month", count: 1800 }],
+    ]).map(rows => [rows, []]),
+    [options.rows ?? [row()], []],
+  ];
+  let index = 0;
+  const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+    const reply = replies[index++];
+    if (!reply) throw new Error("Unexpected SQL read");
+    return reply;
+  });
+  const presentCompanyIds = vi.fn(async (_ids: readonly number[]): Promise<ReadonlySet<number>> => new Set(options.present ?? []));
+  const snapshot: JobExplorerSnapshot = { execute, presentCompanyIds };
+  const readSnapshot = vi.fn(async <T>(read: (source: JobExplorerSnapshot) => Promise<T>): Promise<T> => read(snapshot));
+  const database: JobExplorerDatabase = { readSnapshot };
+  return { store: createJobExplorerStore({ database: async () => database, now: () => now }), execute, presentCompanyIds, readSnapshot };
+}
+
+describe("job explorer SQL plan", () => {
+  it("uses only open jobs at listed companies and verified sources bound to the same company", () => {
+    const plan = buildJobExplorerQueries(query(), now);
+    for (const statement of [plan.total, ...Object.values(plan.facets), plan.page]) {
+      const { sql, params } = render(statement);
+      expect(sql).toContain("FROM catalogJobs j");
+      expect(sql).toContain("c.id = j.companyId");
+      expect(sql).toContain("s.id = j.sourceId AND s.companyId = j.companyId");
+      expect(sql).toContain("j.closedAt IS NULL");
+      expect(sql).toContain("s.status = 'verified'");
+      expect(sql).toContain("c.status = 'listed'");
+      expect(params).toEqual(statement === plan.page ? [50, 0] : statement === plan.facets.posted ? postedParameters : []);
+      expect(sql).not.toMatch(/\b(?:INSERT|UPDATE|DELETE|NOW|FOR UPDATE)\b/i);
+    }
+  });
+
+  it("parameterizes and escapes q across title, stored snippet, company and existing location search", () => {
+    const q = "50%_\\' OR 1=1 --";
+    const statement = render(buildJobExplorerQueries(query({ q }), now).total);
+    expect(statement.sql).not.toContain(q);
+    for (const column of ["j.title", "j.snippet", "c.name", "j.locations"]) expect(statement.sql).toContain(`${column} LIKE ?`);
+    expect(statement.params).toEqual(Array(4).fill("%50\\%\\_\\\\' OR 1=1 --%"));
+  });
+
+  it("makes each of the five facets disjunctive while preserving q and the other four filters", () => {
+    const plan = buildJobExplorerQueries(query({ q: "engineer", location: "London", workMode: "hybrid", level: 7, function: jobFunction, posted: "week" }), now);
+    const own = { locations: "London", workModes: "hybrid", levels: 7, functions: jobFunction, posted: new Date("2026-11-25T12:00:00.000Z") };
+    for (const key of ["locations", "workModes", "levels", "functions", "posted"] as const) {
+      const excluded = own[key];
+      const statement = render(plan.facets[key]);
+      const start = key === "posted" ? 1 : 0;
+      expect(statement.params.slice(start, start + 4)).toEqual(Array(4).fill("%engineer%"));
+      if (key !== "posted") expect(statement.params).not.toContainEqual(excluded);
+      for (const [other, active] of Object.entries(own)) {
+        if (other !== key) expect(statement.params).toContainEqual(active);
+      }
+      if (key === "posted") expect(statement.sql.match(/j\.publishedAt >= \?/g)).toHaveLength(3);
+      expect(statement.sql).not.toMatch(/\bLIMIT\b/i);
+    }
+    expect(render(plan.total).params).toEqual(["%engineer%", "%engineer%", "%engineer%", "%engineer%", "London", "hybrid", 7, jobFunction, own.posted, now]);
+  });
+
+  it("uses exact JSON string location membership and counts each job once per location", () => {
+    const plan = buildJobExplorerQueries(query({ location: 'Paris" OR true' }), now);
+    expect(render(plan.total).sql).toContain("JSON_CONTAINS(j.locations, JSON_QUOTE(?), '$')");
+    expect(render(plan.total).params).toContain('Paris" OR true');
+    const locations = render(plan.facets.locations).sql;
+    expect(locations).toContain("JSON_TABLE(j.locations, '$[*]'");
+    expect(locations).toContain("COUNT(DISTINCT j.id)");
+    expect(locations).toContain("GROUP BY");
+    expect(locations).not.toContain("JSON_CONTAINS");
+  });
+
+  it.each([["day", "2026-12-01"], ["week", "2026-11-25"], ["month", "2026-11-02"]])("uses app-clock rolling %s dates, excluding null and future dates", (posted, day) => {
+    const plan = buildJobExplorerQueries(query({ posted }), now);
+    const total = render(plan.total);
+    expect(total.sql).toContain("j.publishedAt IS NOT NULL");
+    expect(total.sql).toContain("j.publishedAt >= ? AND j.publishedAt <= ?");
+    expect(total.params).toEqual([new Date(`${day}T12:00:00.000Z`), now]);
+    expect(render(plan.facets.posted).params).toEqual(postedParameters);
+  });
+
+  it("aggregates the full catalog before a bounded 50-job page with stable null-last sorting", () => {
+    const plan = buildJobExplorerQueries(query({ offset: 350 }), now);
+    for (const statement of [plan.total, ...Object.values(plan.facets)]) expect(render(statement).sql).not.toMatch(/\bLIMIT\b/i);
+    expect(render(plan.page).sql).toContain("ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
+    expect(render(plan.page).params).toEqual([50, 350]);
+    expect(render(plan.page).sql).not.toMatch(/SELECT\s+(?:j\.)?\*/i);
+  });
+});
+
+describe("job explorer store", () => {
+  it("parses full totals/facets, deduplicates locations, strips internal IDs and loads page-only presence", async () => {
+    const test = fixture({ total: 1234, rows: [row(), { ...row(2), publishedAt: null }], present: [42] });
+    const result = await test.store.results(query());
+    expect(result.total).toBe(1234);
+    expect(result.facets).toEqual({ locations: { London: 1200 }, workModes: { hybrid: 1300 }, levels: { "7": 1400 }, functions: { [jobFunction]: 1500 }, posted: { day: 1600, week: 1700, month: 1800 } });
+    expect(result.jobs[0]).toEqual({ ...row(), companyId: undefined, locations: ["London", "Paris"], publishedAt: "2026-12-01T12:00:00.000Z", referrerPresence: "present" });
+    expect(result.jobs[0]).not.toHaveProperty("companyId");
+    expect(result.jobs[1]?.publishedAt).toBeNull();
+    expect(result.nextOffset).toBeNull();
+    expect(test.readSnapshot).toHaveBeenCalledTimes(1);
+    expect(test.execute).toHaveBeenCalledTimes(7);
+    expect(test.presentCompanyIds).toHaveBeenCalledExactlyOnceWith([42]);
+  });
+
+  it("uses none when no joined verified referrer exists and permits a genuine empty catalog", async () => {
+    expect((await fixture().store.results(query())).jobs[0]?.referrerPresence).toBe("none");
+    const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], []] });
+    expect(await empty.store.results(query())).toEqual({ jobs: [], total: 0, facets: { locations: {}, workModes: {}, levels: {}, functions: {}, posted: {} }, nextOffset: null });
+    expect(empty.presentCompanyIds).not.toHaveBeenCalled();
+  });
+
+  it.each(pages)("computes nextOffset at offset %i without a 200-candidate cap", async (offset, total, expected) => {
+    const test = fixture({ total, rows: Array.from({ length: 50 }, (_, index) => row(index + 1)) });
+    expect((await test.store.results(query({ offset }))).nextOffset).toBe(expected);
+  });
+
+  it("throws an explicit unavailable error instead of returning an empty catalog without a database", async () => {
+    const store = createJobExplorerStore({ database: async () => null });
+    await expect(store.results(query())).rejects.toBeInstanceOf(JobExplorerUnavailableError);
+  });
+
+  it.each([
+    { rows: [{ ...row(), applyUrl: "javascript:alert(1)" }] },
+    { rows: [{ ...row(), applyUrl: "https://user:secret@acme.example/job" }] },
+    { rows: [{ ...row(), locations: "broken-json" }] },
+    { rows: [{ ...row(), email: "private@example.test" }] },
+    { facets: [[{ value: "London", count: "NaN" }], [], [], [], []] },
+  ])("rejects malformed or unsafe persisted output rather than hiding it as zero jobs", async options => {
+    await expect(fixture(options).store.results(query())).rejects.toThrow();
+  });
+
+  it("propagates query failures and validates inputs before opening a snapshot", async () => {
+    const database = vi.fn(async (): Promise<JobExplorerDatabase> => { throw new Error("SQL unavailable"); });
+    const store = createJobExplorerStore({ database });
+    await expect(store.results(query())).rejects.toThrow("SQL unavailable");
+    database.mockClear();
+    await expect(store.results({ ...query(), offset: -1 })).rejects.toThrow();
+    expect(database).not.toHaveBeenCalled();
+  });
+
+  it("declares one repeatable-read, read-only consistent snapshot", () => {
+    expect(JOB_EXPLORER_SNAPSHOT_CONFIG).toEqual({ isolationLevel: "repeatable read", accessMode: "read only", withConsistentSnapshot: true });
+  });
+
+  it("passes the snapshot configuration to the existing DB connection and executes all seven reads there", async () => {
+    const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], []] });
+    const transaction = vi.fn(async <T>(read: (tx: Pick<JobExplorerSnapshot, "execute">) => Promise<T>) => read({ execute: empty.execute }));
+    connection.getDb.mockResolvedValue({ transaction });
+    await expect(createJobExplorerStore({ now: () => now }).results(query())).resolves.toMatchObject({ total: 0, jobs: [] });
+    expect(transaction).toHaveBeenCalledExactlyOnceWith(expect.any(Function), JOB_EXPLORER_SNAPSHOT_CONFIG);
+    expect(empty.execute).toHaveBeenCalledTimes(7);
+    connection.getDb.mockResolvedValue(null);
+    await expect(createJobExplorerStore().results(query())).rejects.toBeInstanceOf(JobExplorerUnavailableError);
+  });
+
+  it("does not turn an executor failure into an empty catalog or retry outside the snapshot", async () => {
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => { throw new Error("SQL connection lost"); });
+    const presentCompanyIds = vi.fn(async (): Promise<ReadonlySet<number>> => new Set());
+    const database: JobExplorerDatabase = { readSnapshot: read => read({ execute, presentCompanyIds }) };
+    await expect(createJobExplorerStore({ database: async () => database }).results(query())).rejects.toThrow("SQL connection lost");
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(presentCompanyIds).not.toHaveBeenCalled();
+  });
+});

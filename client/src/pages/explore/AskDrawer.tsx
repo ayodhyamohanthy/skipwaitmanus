@@ -16,6 +16,8 @@ import {
   GoalVerifiedMark,
   GoalTextInput,
 } from "@/components/goal";
+import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
+import { hapticTick } from "@/lib/deviceNative";
 import type { PublicCompany } from "@shared/companies";
 import type { CatalogJob } from "@shared/jobCatalog";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
@@ -85,6 +87,9 @@ export type AskDrawerProps = {
   draftState: "idle" | "saving" | "saved";
   error: ReactNode;
   sent: AskSentView | null;
+  /** MOBILE-both-prompt (switch off): the composer's sent-state sheet. Rendered inside the drawer's React tree so the
+   * desktop drawer (non-modal) reads the sheet's focus as its own and stays open under it. */
+  bothRolesPrompt?: ReactNode;
   onAnother(): void;
 };
 
@@ -109,7 +114,7 @@ export function AskDrawer(props: AskDrawerProps) {
     target.scrollIntoView?.({ block: "center" });
     target.focus({ preventScroll: true });
   };
-  const pressSend = () => { if (props.sendProblemField) focusProblem(); props.onSend(); };
+  const pressSend = () => { if (props.sendProblemField) focusProblem(); hapticTick(); props.onSend(); };
   const pressBlockedSend = () => { props.onBlockedSend?.(); focusProblem(); };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !props.sending) {
@@ -165,6 +170,7 @@ export function AskDrawer(props: AskDrawerProps) {
           <p className="text-g-heading text-g-ink">Referral request sent to {sent.company}.</p>
           <p className="text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
           {sent.slots ? <p className="text-g-meta text-g-ink-2">{sent.slots}</p> : null}
+          {props.bothRolesPrompt}
         </div>
       ) : (
         <div className="contents" onKeyDown={onKeyDown}>
@@ -234,7 +240,7 @@ export function AskDrawer(props: AskDrawerProps) {
                     </GoalButton>
                   ) : null}
                 </div>
-              ) : (
+              ) : (<>
                 <GoalTextInput
                   id={linkId}
                   autoFocus
@@ -249,7 +255,9 @@ export function AskDrawer(props: AskDrawerProps) {
                   onChange={event => props.onUrlChange(event.target.value, (event.nativeEvent as InputEvent).inputType === "insertFromPaste")}
                   onBlur={props.onUrlBlur}
                 />
-              )}
+                {/* MOBILE-device-native (switch off): paste a job link in one tap while the field is empty. */}
+                {!props.url.trim() ? <GoalPasteButton label="Paste job link" className="mt-2" onPaste={text => props.onUrlChange(text, true)} /> : null}
+              </>)}
             </GoalField>
           )}
 

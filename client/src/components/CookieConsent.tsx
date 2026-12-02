@@ -52,12 +52,23 @@ export function applyAnalyticsConsent(choice: CookieConsentChoice | null): void 
   }
 }
 
+// MOBILE-landing-choice (D-414 rule 4): the phone landing's slim bar. Same words and choices
+// as the card (the wording is the owner's privacy text, so both render COOKIE_WORDS); smaller
+// controls, and it sits in the page's flow at the bottom of the one-screen layout instead of
+// floating over it, so nothing on that screen is ever covered.
+const BAR_CHOICE_CLASS = "inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
+
+function CookieWords({ className }: { className: string }) {
+  return <p className={className}><strong>Cookies, honestly.</strong> Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads. <Link href="/privacy" className="underline">Privacy</Link></p>;
+}
+
 /**
  * Cookie consent banner for the public launch page (first visit). Essential
  * cookies keep sign-in working; optional analytics stay off unless the visitor
- * accepts all. The choice is stored on-device only.
+ * accepts all. The choice is stored on-device only. `variant="bar"` is the
+ * phone landing's slim in-flow bar (layout only).
  */
-export default function CookieConsent() {
+export default function CookieConsent({ variant = "card" }: { variant?: "card" | "bar" } = {}) {
   const [visible, setVisible] = useState(() => readCookieConsent() === null);
   const bannerRef = useRef<HTMLDivElement | null>(null);
   const [bannerHeight, setBannerHeight] = useState(0);
@@ -89,16 +100,26 @@ export default function CookieConsent() {
     setVisible(false);
   };
 
+  if (variant === "bar") {
+    return (
+      <div role="dialog" aria-label="Cookie choices" data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+        <CookieWords className="text-[12px] leading-[1.35] text-g-ink" />
+        <div className="mt-1 flex justify-end gap-2">
+          <button type="button" onClick={() => save("essential")} className={BAR_CHOICE_CLASS}>Essential only</button>
+          <button type="button" onClick={() => save("all")} className={BAR_CHOICE_CLASS}>Accept all</button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <div aria-hidden="true" style={{ height: bannerHeight }} data-testid="cookie-consent-spacer" />
-      {/* Goal system (D-048-F-shell-parts): a floating dialog, so it follows the
-          popover rules - goal radius and popover shadow, no kit elevation - and
-          it carries .g-scope itself because it renders outside the app shell on
-          the signed-out landing. The words and the two choices are unchanged. */}
-      <div ref={bannerRef} role="dialog" aria-label="Cookie choices" className="g-scope fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] mx-auto max-w-xl rounded-g-popover border border-g-control-edge bg-g-surface p-5 shadow-g-popover gdesk:bottom-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <p className="text-g-body text-g-ink"><strong>Cookies, honestly.</strong> Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads. <Link href="/privacy" className="underline">Privacy</Link></p>
-        <div className="mt-4 flex flex-wrap justify-end gap-2">
+      {/* Desktop keeps the floating card; phones use an edge-to-edge bar.
+          GoalShell's existing marker reserves its visible phone tab bar. */}
+      <div ref={bannerRef} role="dialog" aria-label="Cookie choices" className="g-scope fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] mx-auto max-w-xl rounded-g-popover border border-g-control-edge bg-g-surface p-5 shadow-g-popover max-gdesk:inset-x-0 max-gdesk:bottom-0 max-gdesk:max-w-none max-gdesk:rounded-none max-gdesk:border-x-0 max-gdesk:border-b-0 max-gdesk:border-g-hairline max-gdesk:px-4 max-gdesk:pt-2 max-gdesk:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-gdesk:shadow-none max-gdesk:[body:has([data-goal-bottom-bar])_&]:bottom-14 gdesk:bottom-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <CookieWords className="text-g-body text-g-ink max-gdesk:text-g-meta" />
+        <div className="mt-4 flex flex-wrap justify-end gap-2 max-gdesk:mt-2">
           <button type="button" onClick={() => save("essential")} className={CHOICE_CLASS}>Essential only</button>
           <button type="button" onClick={() => save("all")} className={CHOICE_CLASS}>Accept all</button>
         </div>
