@@ -89,6 +89,8 @@ async function isolate(context: BrowserContext) {
   await context.route("**/*", async route => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort("blockedbyclient");
+    // This exact POST only generates/stores a local WebAuthn challenge; it contacts no provider.
+    if (route.request().method() === "POST" && url.pathname === "/api/auth/passkey/login/options") return route.continue();
     // Never contact an email provider or payment endpoint accidentally.
     if (route.request().method() !== "GET" && /^\/api\/(?:auth\/|chargebee\/|payments?\/)/.test(url.pathname)) {
       throw new Error(`Unexpected provider mutation: ${url.pathname}`);
@@ -271,6 +273,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
           viewport, mode: "production", candidate: "in-memory defaults only", originalFlags: originals,
           transforms, diskSourceUnchanged, sessionVerified, requestCreated: requestId !== undefined, withdrawn, ownRequestSelected, accepted, steppedBack,
           realBoundaries: ["local dev-auth session", "directory", "access", "quote", "resume upload", "request creation", "locked preview/document denial", "acceptance/document access", "referrer step-back", "owner withdrawal", "MySQL E2E harness"],
+          realAllowedAuthPosts: ["/api/auth/passkey/login/options"],
           simulated: ["seeker email-code send", "seeker email-code verify provider boundary", "job-link preview"],
           gaps: ["real email/provider login", "desktop", "physical device/AT/languages", "offline/slow network", "canonical-live release"],
           activationProof: false,

@@ -65,4 +65,4 @@ Each release flips its switch only after an agent signed in as that audience com
 
 ## Status
 - Dec 1 2026: registered by Claude Code · cb1d (D-435).
-- MOBILE-v2-release: GPT-6.1 Sol · bf61 — 2026-12-02 — [candidate proof](../../design/goal-ui/captures/mobile-v2-release/README.md): 69 focused tests/typecheck/build pass; 39 exact-viewport simulated states captured; real-MySQL CI spec added, execution and activation unverified; both switches off.
+- MOBILE-v2-release: GPT-6.1 Sol · bf61 — 2026-12-02 — draft PR #1932; [candidate proof](../../design/goal-ui/captures/mobile-v2-release/README.md): Escape left focus on BODY at 390/320; optional native Dialog.Trigger and sign-in wiring fixed in source, RED 2 then GREEN 4 focus tests, 71 combined focused tests and typecheck passed; browser keyboard rerun and CI acceptance pending; both switches still off, activation unverified.

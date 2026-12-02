@@ -140,6 +140,15 @@ skip. Cleanup reconciles the owner's own status, steps back if approved, checks
 document access is revoked, then withdraws only that request. Browser external HTTP/WebSocket traffic
 and service workers are blocked; no email, provider login or payment is needed.
 
+The guard additionally permits only the exact POST
+`/api/auth/passkey/login/options`, after checking the browser request's origin
+is `http://127.0.0.1:4312`. It reaches the real loopback-proxied backend: the
+handler generates local WebAuthn options and stores an expiring challenge, with
+no email, external-provider call, session creation or spending. Passkey
+availability, challenge responses and UI are not mocked or disabled. The
+receipt lists this path under `realAllowedAuthPosts`; all other unsimulated
+auth/payment mutation paths remain blocked by the existing guard.
+
 Viewport-only `mobile-v2-*.png` files check dimensions, control boxes and
 horizontal overflow, with first-screen checks on landing and initial sign-in
 controls. The attached sanitized receipt records original flag declarations,
@@ -159,6 +168,47 @@ against that temporary config. Keep the temporary file out of the worktree.
 Even a green run is not desktop comparison, real provider/email, physical-phone,
 keyboard/screen-reader, every-language, offline/slow-network or canonical-live
 release proof, and grants no activation permission.
+
+## Independent native-keyboard and denied-storage proof — failed acceptance
+
+`node design/goal-ui/captures/mobile-v2-release/keyboard.mjs` was actually run
+on December 2, 2026, against source `6fc918b2652407193f9288a3ce99464b9d881c9b`.
+The latest `keyboard-proof.json` records **12/14 scenario passes, 2 failures**
+and 19 exact-viewport PNGs at 390×664, 320×568 and 1280×800. It exits **1**;
+this is not a keyboard-accessibility acceptance pass.
+
+- All three sizes: both direct role controls were reached with native Tab and
+  had visible focus; Enter selected each role. Named headings, email labels and
+  initial controls passed. Carried referrer intent offered no social/password
+  method. Both initial forms rendered with local/session storage getters
+  throwing `SecurityError` (5/1 denied accesses per entry), without a page error.
+- Both phone sizes: native Enter opened the named methods sheet. Thirteen Tab
+  and thirteen Shift+Tab presses each stayed inside and reached all six named
+  controls with visible focus. **Escape closed the sheet but left focus on
+  `BODY`, not the “More ways to sign in” trigger.** Both checks failed at
+  `escape-focus-restoration`; no assertion was skipped or weakened.
+- Failure surface: `client/src/pages/goal/sign-in/GoalSeekerForm.tsx` and
+  `client/src/components/goal/GoalSheet.tsx`. See
+  `keyboard-sheet-tab-contained-{390x664,320x568}.png` and
+  `keyboard-failure-more-methods-keyboard-{390x664,320x568}.png` (explicit files,
+  not full-page captures). The 320px contained sheet, 390px Escape failure and
+  1280px role-focus image were visually inspected.
+
+The runner owns preview PID **96133**, started with a minimal environment and
+the documented `NODE_ENV=production`; shutdown is verified and port 4311 is
+free. It refuses an occupied port. Latest source/harness hashes, PNG hashes and
+dimensions were checked; both on-disk switches remain false. There were zero
+uncaught page errors, unexpected APIs or auth mutations. External HTTP/socket
+traffic and service workers were blocked; only local Vite HMR was permitted.
+
+Earlier blank-render attempts remain historical records in `previousRuns`;
+some early filenames were reused. Only the latest top-level screenshot hashes
+are verified current artifacts. The documented production environment resolved
+the blank render; the earlier HMR-only correction had not. This signed-out,
+fake-auth-boundary proof sends no email, creates no genuine session and never
+mocks referral creation. It is not screen-reader certification, physical-phone,
+real-provider, authenticated, all-language or live-release proof. Fixing focus
+return and re-proving it remains necessary; **activation is not authorized**.
 
 ## Completed switch-off desktop comparison — signed-out simulation only
 
@@ -192,3 +242,15 @@ This proves only signed-out/transport-simulated desktop visual parity for these
 13 states. It is not genuine authentication, physical-phone, real provider or
 canonical-live proof, and it does not resolve the separately documented real
 browser resize-recovery gap or authorize activation.
+
+December 2 source-fix update: Escape left focus on `BODY` at 390/320 in the
+preserved browser proof. Optional native `Dialog.Trigger` support in `GoalSheet`
+and the existing More ways button wired through it in `GoalSeekerForm` now fix
+focus return in source: the regression was RED (2 failures), then GREEN (4
+focus/reset tests); all 71 combined focused tests and typecheck passed. The
+browser keyboard rerun remains pending. Last CI run `46808445680` passed 128
+existing E2E tests; the new journeys were blocked by an overbroad local-passkey
+challenge guard, now corrected, but the full journey remains unverified. CI
+unit shards were all green; local full Vitest had 32 file failures under load,
+so no local full-gate pass is claimed. Draft PR #1932 remains pending CI
+acceptance; both mobile switches stay off, and activation is not authorized.
