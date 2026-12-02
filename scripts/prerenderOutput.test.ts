@@ -31,6 +31,9 @@ const SHELL = [
   "</head><body><div id=\"root\"></div></body></html>",
 ].join("");
 
+/** The one non-route file the step writes: the pristine shell (D-443). */
+const APP_SHELL_FILE = "app-shell.html";
+
 /** Cloudflare Pages serves `/` from index.html and `/about` from about.html. */
 const fileFor = (routePath: string): string => (routePath === "/" ? "index.html" : `${routePath.slice(1)}.html`);
 
@@ -59,12 +62,18 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
   });
 
   it("writes one <route>.html per public route and nothing extra", () => {
-    const written = readdirSync(dist).filter(name => name.endsWith(".html")).sort();
+    // AGENT-READ-company-pages (D-443): app-shell.html is the one deliberate extra, the untouched shell the
+    // company-page function fills; it is not a route and is checked on its own below.
+    const written = readdirSync(dist).filter(name => name.endsWith(".html") && name !== APP_SHELL_FILE).sort();
     expect(written).toEqual(PUBLIC_ROUTES.map(route => fileFor(route.route)).sort());
   });
 
-  it("replaces the empty shell placeholder in every file", () => {
-    for (const name of readdirSync(dist).filter(entry => entry.endsWith(".html"))) {
+  it("keeps the untouched shell as app-shell.html for functions/explore/[slug].ts (D-443)", () => {
+    expect(readFileSync(path.join(dist, APP_SHELL_FILE), "utf8")).toBe(SHELL);
+  });
+
+  it("replaces the empty shell placeholder in every route file", () => {
+    for (const name of readdirSync(dist).filter(entry => entry.endsWith(".html") && entry !== APP_SHELL_FILE)) {
       const html = readFileSync(path.join(dist, name), "utf8");
       expect(html, `${name} still has the empty SPA shell`).not.toMatch(/<div id="root">\s*<\/div>/);
     }
