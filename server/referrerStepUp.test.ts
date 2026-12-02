@@ -16,8 +16,8 @@ const identityFns = vi.hoisted(() => ({
 // one of them is a spy here; the route deps below never hand the router any db.
 vi.mock("./db", async importOriginal => ({ ...(await importOriginal<typeof import("./db")>()), ...identityFns, getDb: async () => undefined }));
 
-import { registerReferrerStepUpRoutes, type ReferrerStepUpRouteDeps } from "./referrerStepUpRoutes";
-import { createMemoryStepUpStore, type StepUpProfile } from "./referrerStepUp";
+import { registerReferrerStepUpRoutes, reSignOwnCookie, type ReferrerStepUpRouteDeps } from "./referrerStepUpRoutes";
+import { createMemoryStepUpStore, sha256Hex, type StepUpProfile } from "./referrerStepUp";
 import type { ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 import { OTP_LOCK_AFTER_FAILURES } from "./otpPolicy";
@@ -25,7 +25,7 @@ import { STEP_UP_CODE_TTL_MS, STEP_UP_PROOF_TTL_MS } from "../shared/referrerSte
 
 const T0 = Date.UTC(2026, 9, 30, 9, 0, 0);
 type Account = { id: number; openId: string; suspended: boolean; sessionsValidAfter: Date };
-type TestIdentity = { account: { id: number; openId: string }; sessionKey?: string; sessionAmr?: "work_email_otp" };
+type TestIdentity = { account: { id: number; openId: string }; sessionKey?: string; sessionOpenId?: string; sessionAmr?: "work_email_otp" };
 
 function world() {
   let now = T0 + 60 * 60_000;
@@ -46,13 +46,13 @@ function world() {
   ]);
   const byId = (id: number) => [...accounts.values()].find(account => account.id === id)!;
   const identities = new Map<string, TestIdentity>([
-    ["P-S1", { account: { id: 1, openId: "user_P" }, sessionKey: "workos:session_S1" }],
-    ["P-S2", { account: { id: 1, openId: "user_P" }, sessionKey: "workos:session_S2" }],
-    ["P-app", { account: { id: 1, openId: "user_P" }, sessionKey: "app:0f8fad5b-d9cb-469f-a165-70867728950e" }],
-    ["P-bearer", { account: { id: 1, openId: "user_P" }, sessionKey: "workos:session_S1" }],
-    ["R-S9", { account: { id: 3, openId: "user_R" }, sessionKey: "workos:session_S9" }],
-    ["Q-code", { account: { id: 2, openId: "workemail_ref@acme.com" }, sessionKey: "app:7c9e6679-7425-40de-944b-e07fc1f90ae7", sessionAmr: "work_email_otp" }],
-    ["S-S5", { account: { id: 4, openId: "user_S" }, sessionKey: "workos:session_S5" }],
+    ["P-S1", { account: { id: 1, openId: "user_P" }, sessionOpenId: "user_P", sessionKey: "workos:session_S1" }],
+    ["P-S2", { account: { id: 1, openId: "user_P" }, sessionOpenId: "user_P", sessionKey: "workos:session_S2" }],
+    ["P-app", { account: { id: 1, openId: "user_P" }, sessionOpenId: "user_P", sessionKey: "app:0f8fad5b-d9cb-469f-a165-70867728950e" }],
+    ["P-bearer", { account: { id: 1, openId: "user_P" }, sessionOpenId: "user_P", sessionKey: "workos:session_S1" }],
+    ["R-S9", { account: { id: 3, openId: "user_R" }, sessionOpenId: "user_R", sessionKey: "workos:session_S9" }],
+    ["Q-code", { account: { id: 2, openId: "workemail_ref@acme.com" }, sessionOpenId: "workemail_ref@acme.com", sessionKey: "app:7c9e6679-7425-40de-944b-e07fc1f90ae7", sessionAmr: "work_email_otp" }],
+    ["S-S5", { account: { id: 4, openId: "user_S" }, sessionOpenId: "user_S", sessionKey: "workos:session_S5" }],
   ]);
   // The app_session_id cookies the gate may verify (§0 item 8): token -> session.
   const cookies = new Map<string, { openId: string; amr?: "work_email_otp" }>([
@@ -71,6 +71,7 @@ function world() {
     verifySessionCookie: async token => (token ? cookies.get(token) ?? null : null),
     getAccountByOpenId: async openId => accounts.get(openId),
     getProfile: async userId => profiles.get(userId),
+    isCurrentReferrerSession: async () => true,
     isReferrerOfRequest: async (userId, requestId) => userId === 1 && requestId === 701,
   };
   const deps: ReferrerStepUpRouteDeps = {
@@ -119,6 +120,96 @@ function world() {
 }
 
 const codeRequired = { error: "Confirm your work email with a code to continue.", code: "work_email_code_required" };
+
+describe("legacy step-up cookie renewal", () => {
+  it("preserves the selected credential alias, authTime, and existing ssid", async () => {
+    const cookieSession = {
+      openId: "user_P",
+      name: "P",
+      credentialOpenId: "ref@acme.com",
+      ssid: "0f8fad5b-d9cb-469f-a165-70867728950e",
+      authTime: undefined,
+    };
+    const renewedSession = { ...cookieSession };
+    const getUserByOpenId = vi.fn(async (openId: string) => openId === "user_P" ? { id: 1 } : undefined);
+    const verifySession = vi.fn(async (token: string) => token === "old-cookie" ? cookieSession : token === "renewed-cookie" ? renewedSession : null);
+    let created: { openId: string; options: { name?: string; ssid?: string; authTime?: number; credentialOpenId?: string } } | undefined;
+
+    const result = await reSignOwnCookie(
+      { headers: { cookie: "app_session_id=old-cookie" } },
+      { account: { id: 1, openId: "user_P" }, sessionOpenId: "ref@acme.com" },
+      {
+        verifySession,
+        getUserByOpenId,
+        createSessionToken: async (openId, options) => {
+          created = { openId, options };
+          return "renewed-cookie";
+        },
+      },
+    );
+
+    expect(result).toEqual({ token: "renewed-cookie", sessionKey: "app:0f8fad5b-d9cb-469f-a165-70867728950e" });
+    expect(getUserByOpenId).toHaveBeenCalledWith("user_P");
+    expect(created).toEqual({
+      openId: "user_P",
+      options: {
+        name: "P",
+        ssid: "0f8fad5b-d9cb-469f-a165-70867728950e",
+        authTime: undefined,
+        credentialOpenId: "ref@acme.com",
+      },
+    });
+    expect(created && Object.prototype.hasOwnProperty.call(created.options, "authTime")).toBe(true);
+  });
+
+  it("adds a session key only when renewing a pre-ssid cookie", async () => {
+    const cookieSession = { openId: "user_P", name: "P", credentialOpenId: "ref@acme.com", authTime: undefined };
+    const renewedSession = { ...cookieSession, ssid: "0f8fad5b-d9cb-469f-a165-70867728950e" };
+    let createdOptions: { name?: string; ssid?: string; authTime?: number; credentialOpenId?: string } | undefined;
+    const result = await reSignOwnCookie(
+      { headers: { cookie: "app_session_id=old-cookie" } },
+      { account: { id: 1, openId: "user_P" }, sessionOpenId: "ref@acme.com" },
+      {
+        verifySession: async token => token === "old-cookie" ? cookieSession : renewedSession,
+        getUserByOpenId: async () => ({ id: 1 }),
+        createSessionToken: async (_openId, options) => { createdOptions = options; return "renewed-cookie"; },
+      },
+    );
+
+    expect(result).toEqual({ token: "renewed-cookie", sessionKey: "app:0f8fad5b-d9cb-469f-a165-70867728950e" });
+    expect(createdOptions).toEqual({ name: "P", authTime: undefined, credentialOpenId: "ref@acme.com" });
+    expect(createdOptions && Object.prototype.hasOwnProperty.call(createdOptions, "authTime")).toBe(true);
+    expect(createdOptions && Object.prototype.hasOwnProperty.call(createdOptions, "ssid")).toBe(false);
+  });
+
+  it("will not renew a same-account cookie for a different selected credential or session", async () => {
+    const cookieSession = {
+      openId: "user_P",
+      name: "P",
+      credentialOpenId: "ref@acme.com",
+      sid: "session_cookie",
+      authTime: 100,
+    };
+    const getUserByOpenId = vi.fn(async () => ({ id: 1 }));
+    const verifySession = vi.fn(async () => cookieSession);
+    const createSessionToken = vi.fn(async () => "unused");
+
+    const differentCredential = await reSignOwnCookie(
+      { headers: { cookie: "app_session_id=old-cookie" } },
+      { account: { id: 1, openId: "user_P" }, sessionOpenId: "user_P", authTime: 100 },
+      { verifySession, getUserByOpenId, createSessionToken },
+    );
+    const differentSession = await reSignOwnCookie(
+      { headers: { cookie: "app_session_id=old-cookie" } },
+      { account: { id: 1, openId: "user_P" }, sessionOpenId: "ref@acme.com", sessionKey: "workos:session_selected", authTime: 100 },
+      { verifySession, getUserByOpenId, createSessionToken },
+    );
+
+    expect(differentCredential).toBeNull();
+    expect(differentSession).toBeNull();
+    expect(createSessionToken).not.toHaveBeenCalled();
+  });
+});
 
 beforeEach(() => { Object.values(identityFns).forEach(fn => fn.mockReset()); });
 
@@ -306,15 +397,15 @@ describe("§0b.7 item 6: logout, revocation, suspension and employer change end 
     return { w, after, access };
   };
 
-  it("logout and revokeUserSessions move sessionsValidAfter", async () => {
+  it("explicit global revocation moves sessionsValidAfter", async () => {
     const { after, access } = await blockedAfter(w => { w.accounts.get("user_P")!.sessionsValidAfter = new Date(w.now()); });
     expect(after.status).toBe(403);
     expect(after.body).toEqual(codeRequired);
     expect(access.body.codeRequired).toBe(true);
   });
 
-  it("logout also marks the proof revoked", async () => {
-    const { w, after } = await blockedAfter(async w => { await w.store.revokeForUser(1, "logout", new Date(w.now())); });
+  it("this-device logout marks only that session's proof revoked", async () => {
+    const { w, after } = await blockedAfter(async w => { await w.store.revokeForSession(1, sha256Hex("workos:session_S1"), "logout", new Date(w.now())); });
     expect(after.status).toBe(403);
     expect(w.store.rows().find(row => row.verifiedAt)?.revokedReason).toBe("logout");
   });
