@@ -103,12 +103,21 @@ Run the existing money/identity/privacy focused suites in addition to new title 
 
 The migration child has a production acceptance receipt; the coherent runtime PR has green exact-head required CI and a protected merge; canonical releases/readiness are verified; the affected demo journeys/captures pass; scrubbed title-resolution failures are observable. No open live-QA bug or 10/10-gap against this journey may be silently closed without a later passing run. Record time-to-request/decision where the existing harness measures it; this row alone does not certify the entire D-430 bar or authorize outreach.
 
+### 7.1 10/10 precheck (D-437)
+
+- **Seeker:** an official pasted job link supplies the verified role title before sending; the same title appears in My referrals and both conversation views. Unknown, mismatched, unavailable or timed-out metadata stays honestly labeled, including the existing placeholder; an offline retry creates no duplicate request.
+- **Referrer:** the title is clear before deciding, while seeker identity and documents remain hidden until acceptance. Existing list, preview, accepted detail and email paths agree without changing access, routing, or delivery eligibility.
+- **Every supported device, entry path and language:** the existing title fields remain readable on desktop and phone (1280/390), with no clipping and normal keyboard/screen-reader text exposure. Localized surrounding copy never translates or invents the employer's title.
+- **Trust and failure states:** title enrichment cannot alter the target company, job classification, quote, charge or request fingerprint. Public search and saved-role paths exclude private request jobs even when their title looks ordinary. Preview failure uses bounded fallback behavior, with no URL, title or email in telemetry.
+- **Proof before handoff:** red-first behavior tests cover source precedence, privacy, replay, pricing invariance, every authorized projection and email delivery; local MySQL/browser journeys and inspected 1280/390 captures pass; migration 0130 has production apply/checksum/readiness proof; exact-head CI and canonical live journeys pass.
+
+
 Review checklist (not an independent-review gate): no title-driven pricing change; no private clone in public jobs or saved roles; no fetch under locks or on replay/read; all title consumers cut over; every email path escaped and idempotent; actual migration applied before runtime; no secrets/private screenshots or new dependencies; exact-head CI/live proof linked. Unknown historical titles remain honestly unknown.
 
 Stop/report only a genuine unresolved owner/external prerequisite under D-407. New price/legal/login/settings/spending decisions remain the owner's. Local setup, missing acceptance or the unfinished migration are not global blocked reports: build ahead or use the picker's session-local avoid route as appropriate. Report the real outcome and continue under D-235.
 
 ## Status
 
-- XP-request-role-title: in progress — GPT-6.1 Sol · cecb — 2026-12-01 — branch `agent/queue/xp-request-role-title`; runtime and live acceptance unverified.
+- XP-request-role-title: takeover in progress — GPT-6.1 Sol · e9e3 — 2026-12-02 — branch `agent/queue/xp-request-role-title`; integrated origin/main `7dda4172`; no published runtime implementation; migration 0130 production apply/checksum/readiness, parent runtime, exact-head CI and live acceptance unverified.
 
 - GPT-6.1 Sol · a581 — 2026-12-01 — architecture packet and migration-first child specified on `agent/architect/xp-request-role-title` (claim `58ef5c3a0`); runtime, production migration and live acceptance unverified.
