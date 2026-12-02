@@ -371,6 +371,24 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FIX-pull-refresh-unmount",
+      "title": "Red main 5c6d016d: pull-to-refresh never sets state after unmount, and its tests unmount every hook",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 2,
+      "lane": "fix-pull-refresh-unmount",
+      "branch": "agent/queue/fix-main-5c6d016d",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "owns": [
+        "client/src/hooks/usePullToRefresh.ts",
+        "client/src/hooks/usePullToRefresh.test.ts"
+      ],
+      "note": "Main CI run 46903156207 (5c6d016d) failed shard 1/3 with uncaught 'window is not defined' from a React render scheduled after usePullToRefresh.test.ts finished (from MOBILE-app-shell, #1939). Fix on the picker's red-main lock branch, PR #1965. Registered post-hoc because the D-166 queue gate refuses an unregistered branch, as FIX-share-hub-link-ready was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "MOBILE-install",
       "title": "Install SkipWait on the phone: one-time prompt after the first success (Android beforeinstallprompt, iOS steps), app badge with unread count (Base, D-435 (2))",
       "row": "ROADMAP",
@@ -478,6 +496,93 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "PRIVACY-erasure-recovery-contracts",
+      "title": "Lock erasure completion truth, compatible progress and durable notification recovery contracts (Base, D-436)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-recovery.md",
+      "tier": 1,
+      "lane": "privacy-erasure-recovery-contracts",
+      "branch": "agent/queue/privacy-erasure-recovery-contracts",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [
+        "PRIVACY-erasure-workflow"
+      ],
+      "owns": [
+        "shared/privacyErasureRecovery.ts",
+        "shared/privacyErasureRecovery.test.ts",
+        "docs/plans/PRIVACY-erasure-recovery.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-200 unblock ruling: strict versioned recovery/storage blueprint before SQL. Preserve erasure-v1 log positions; deletion must precede completion notice; encrypted temporary recipient is personal data, not a retention exemption. Define uncertain send/reconciliation; switch stays off.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "PRIVACY-erasure-recovery-migration",
+      "title": "Add durable erasure recovery and completion-notice receipt storage before runtime (Base)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-recovery.md",
+      "tier": 1,
+      "lane": "privacy-erasure-recovery-migration",
+      "branch": "agent/queue/privacy-erasure-recovery-migration",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [
+        "PRIVACY-erasure-recovery-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/*_privacy_erasure_recovery.sql",
+        "e2e/privacy-erasure-recovery-schema.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/PRIVACY-erasure-recovery.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Allocate next free SQL number at build after checking main/open PRs. Additive, unique request/notice receipt, claim/version fences and minimized recipient lifecycle per contracts. Apply-twice and production migration proof before schema-dependent code; no activation.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "PRIVACY-erasure-recovery",
+      "title": "Repair premature and duplicate erasure completion notices with durable cross-worker recovery (Base)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-recovery.md",
+      "tier": 1,
+      "lane": "privacy-erasure-recovery",
+      "branch": "agent/queue/privacy-erasure-recovery",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [
+        "PRIVACY-erasure-recovery-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/privacyErasure.ts",
+        "server/privacyErasure.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "server/privacyErasureRecovery*.ts",
+        "server/privacyErasureDelivery*.ts",
+        "server/privateReferralRoutes.ts",
+        "server/emailDelivery.ts",
+        "server/emailDelivery.test.ts",
+        "shared/privacyErasure.ts",
+        "shared/privacyErasure.test.ts",
+        "client/src/pages/goal/admin-people/GoalAdminPrivacyRequests.tsx",
+        "client/src/pages/goal/admin-people/adminPrivacyRequests.goal.test.tsx",
+        "e2e/privacyErasureRecoveryProbe.ts",
+        "e2e/privacy-erasure-recovery.e2e.ts",
+        "design/goal-ui/captures/privacy-erasure/**",
+        "AGENTS.md",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/plans/PRIVACY-erasure-workflow.md",
+        "docs/plans/PRIVACY-erasure-recovery.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "One integration owner; models only after verified migration. Original PR #1954 probe must pass unchanged expectations. Confirm deletion before notice, preserve recipient safely, fence concurrent workers, reconcile uncertain send without blind resend. Real-MySQL crash/retry/concurrency and SDK/access checks; scoped email changes preserve other callers. Flag false; no legal/provider-retention waiver or live erasure.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "PRIVACY-erasure-release",
       "title": "Turn on erasure completion: ERASURE_COMPLETION_ENABLED true after a live check on a test account (Base, D-436)",
       "row": "ROADMAP",
@@ -488,16 +593,23 @@
       "status": "todo",
       "syncedTo": "D-438",
       "dependsOn": [
-        "PRIVACY-erasure-workflow"
+        "PRIVACY-erasure-workflow",
+        "PRIVACY-erasure-recovery"
       ],
       "owns": [
         "shared/privacyErasure.ts",
         "shared/privacyErasure.test.ts",
+        "e2e/privacy-erasure.e2e.ts",
+        "e2e/privacyErasureSandbox.ts",
+        "e2e/privacyErasureRecoveryProbe.ts",
+        "e2e/playwright.config.ts",
+        "scripts/e2eWorkerEnvironment.mjs",
+        "scripts/e2eWorkerEnvironment.test.ts",
         "design/goal-ui/captures/privacy-erasure/**",
         "docs/plans/PRIVACY-erasure-workflow.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-436 release: flip only the constant and its pin. Before landing: admin captures at 1280/375 in the QA sandbox (REVIEWER_ALLOW_ADMIN there only), a fixture or sandbox journey request -> review -> complete, and the founder's decision on the provider-side gaps listed in the packet Status (Clarity/Sentry/Chargebee customer record). A live erasure is an action on a real account: run it only on a test account the founder names.",
+      "note": "D-436 release: activation only after the three PRIVACY-erasure-recovery children and all prior gates. Existing test-only PR #1954 remains a separate acceptance carrier, never activation proof. Admin 1280/375 sandbox captures, durable completion/recovery and provider/continuity-retention disposition remain required. ERASURE_COMPLETION_ENABLED stays false; live erasure only on the disposable test account the founder names.",
       "epic": "ROADMAP"
     },
     {
@@ -2036,7 +2148,9 @@
       "branch": "agent/queue/push-migration",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PUSH-contracts"],
+      "dependsOn": [
+        "PUSH-contracts"
+      ],
       "owns": [
         "drizzle/deploy/*_browser_push.sql",
         "e2e/push-migration.e2e.ts",
@@ -2057,7 +2171,9 @@
       "branch": "agent/queue/push-backend",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PUSH-migration"],
+      "dependsOn": [
+        "PUSH-migration"
+      ],
       "owns": [
         "drizzle/schema.ts",
         "server/schemaReconcile.ts",
@@ -2093,7 +2209,10 @@
       "branch": "agent/queue/push-integration",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PUSH-backend", "SESSION-per-device-signout"],
+      "dependsOn": [
+        "PUSH-backend",
+        "SESSION-per-device-signout"
+      ],
       "owns": [
         "server/db.ts",
         "server/poolNudges.ts",
@@ -2133,7 +2252,10 @@
       "branch": "agent/queue/push-web",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PUSH-backend", "PUSH-integration"],
+      "dependsOn": [
+        "PUSH-backend",
+        "PUSH-integration"
+      ],
       "owns": [
         "client/public/sw.js",
         "client/src/main.tsx",
@@ -2167,7 +2289,10 @@
       "branch": "agent/queue/push-qa",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PUSH-integration", "PUSH-web"],
+      "dependsOn": [
+        "PUSH-integration",
+        "PUSH-web"
+      ],
       "owns": [
         "server/webPushWorker.test.ts",
         "e2e/web-push.e2e.ts",
@@ -2192,7 +2317,12 @@
       "branch": "agent/queue/push-notifications",
       "status": "todo",
       "syncedTo": "D-438",
-      "dependsOn": ["PUSH-backend", "PUSH-integration", "PUSH-web", "PUSH-qa"],
+      "dependsOn": [
+        "PUSH-backend",
+        "PUSH-integration",
+        "PUSH-web",
+        "PUSH-qa"
+      ],
       "owns": [
         "shared/pushNotifications.ts (switch only)",
         "shared/pushNotifications.test.ts (release behaviour only)",
@@ -13603,6 +13733,90 @@
         "docs/plans/assignments.json"
       ],
       "note": "Architect first: match in memory and delete, explicit consent, nothing stored or sent automatically.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OWNER-dec2-directions",
+      "title": "Owner's Dec 2 directions: no dead end at uncovered companies, shorter sign-in, location-first jobs, the 30-second and agent-ready gauges, agent-first gate, audience growth, long-range vision (D-439 to D-446)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 1,
+      "lane": "owner-dec2-directions",
+      "branch": "agent/queue/owner-dec2-directions",
+      "status": "in-review",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "Built by a Claude Code session on the owner's direct instructions of Dec 2 2026 (he wrote 'go with recommended options' and 'i trust you'); its pull request carries the work and the D-439 to D-446 register entries. No production switch is flipped by it: the agent release order is recorded in D-444.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "AGENT-READ-company-pages",
+      "title": "Company pages readable by agents, LLMs and search without JavaScript: prerendered facts, request link and Organization JSON-LD for every directory company (D-443, D-445)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "agent-read-company-pages",
+      "branch": "agent/queue/agent-read-company-pages",
+      "status": "in-review",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "Being built by the Claude Code session that registered it (D-447). Proof: a plain curl of /explore/<slug> shows the company's facts in HTML; sitemap lists every company page.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "AGENT-READ-robots",
+      "title": "robots.txt allows well-behaved agents to read public search and company endpoints while private /api paths stay disallowed (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "agent-read-robots",
+      "branch": "agent/queue/agent-read-robots",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "docs/AGENT_READY.md gap 2. Keep scripts/llmsTxt.test.ts and the public-route list aligned; private routes stay blocked.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MAGIC-sent-followup",
+      "title": "The sent screen says how and when the seeker will hear back and never says 'credit' (D-442 gauge gap, D-180)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "magic-sent-followup",
+      "branch": "agent/queue/magic-sent-followup",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "docs/MAGIC_GAUGE.md 'Where we stand': sentAskDetail in client/src/pages/explore/useAskComposer.tsx. Money facts stay from shared/moneyCopy.ts; no money behaviour change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "AGENT-release",
+      "title": "Release agent access: D-178.release section 8 proof on the D-393 sandbox, then the agent and auto-send switches with SKIPPIE_AGENT_USER_IDS=all through a reviewed config change, verified live (D-444)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 1,
+      "lane": "agent-release",
+      "branch": "agent/queue/agent-release",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [],
+      "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "AGENT-PUBLIC-mcp",
+      "title": "A public, read-only MCP endpoint any AI assistant can call without an account: search companies and jobs, see whether insiders are reachable, get the request link (D-443, D-448)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "agent-public-mcp",
+      "branch": "agent/queue/agent-public-mcp",
+      "status": "todo",
+      "syncedTo": "D-447",
+      "dependsOn": [],
+      "note": "Direction in docs/VISION.md (D-448). Public data only (the same answers as /api/search and /api/companies), rate-limited per IP, no writes, no sign-in, no personal or request data; the authenticated MCP and agent API stay behind their switch (D-444). Proof: an MCP client lists the tools and gets a real answer from skipwait.me.",
       "epic": "ROADMAP"
     }
   ]

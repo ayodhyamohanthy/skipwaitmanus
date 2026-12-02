@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // MOBILE-app-shell (D-435 (1)): pull down at the top of a list to refresh it.
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PULL_REFRESH_THRESHOLD_PX } from "@shared/mobileApp";
 import { usePullToRefresh } from "./usePullToRefresh";
@@ -12,7 +12,9 @@ function touch(type: string, y: number) {
 }
 function setScroll(y: number) { Object.defineProperty(window, "scrollY", { value: y, configurable: true }); }
 
-afterEach(() => setScroll(0));
+// No vitest globals here, so Testing Library cannot unmount on its own: unmount every hook so no listener
+// or late state update outlives its test (main went red on exactly that, run 46903156207).
+afterEach(() => { cleanup(); setScroll(0); });
 
 describe("usePullToRefresh", () => {
   it("disabled: listens to nothing", () => {
@@ -59,8 +61,8 @@ describe("usePullToRefresh", () => {
     const onRefresh = vi.fn().mockRejectedValue(new Error("offline"));
     const { result } = renderHook(() => usePullToRefresh({ enabled: true, onRefresh }));
     act(() => { touch("touchstart", 0); touch("touchmove", 400); });
-    await act(async () => { touch("touchend", 0); await Promise.resolve(); await Promise.resolve(); });
-    expect(result.current.state).toBe("idle");
+    act(() => { touch("touchend", 0); });
+    await vi.waitFor(() => expect(result.current.state).toBe("idle"));
   });
 
   it("a screen with nothing to re-read ignores the pull", () => {
@@ -69,5 +71,17 @@ describe("usePullToRefresh", () => {
     act(() => { touch("touchstart", 0); touch("touchmove", 400); touch("touchend", 0); });
     expect(onRefresh).not.toHaveBeenCalled();
     expect(result.current.state).toBe("idle");
+  });
+
+  it("a refresh that settles after unmount sets no state", async () => {
+    let settle: () => void = () => {};
+    const onRefresh = vi.fn(() => new Promise<void>(resolve => { settle = resolve; }));
+    const { result, unmount } = renderHook(() => usePullToRefresh({ enabled: true, onRefresh }));
+    act(() => { touch("touchstart", 0); touch("touchmove", 400); touch("touchend", 0); });
+    expect(result.current.state).toBe("refreshing");
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    unmount();
+    await act(async () => { settle(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+    expect(errors).not.toHaveBeenCalled();
   });
 });
