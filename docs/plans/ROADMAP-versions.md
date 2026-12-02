@@ -51,7 +51,7 @@ Goal: referrers arrive and come back. Done when 50 real companies have a verifie
 | D-048-R-employer-billing | acceptance verified — D-048-R-employer-billing | Signed-in 1280/390 QA and employer-route 24 h Sentry check recorded in [the release evidence](../../design/goal-ui/captures/employer-billing/release-20261202/README.md) |
 | DEVICE-SIGNIN-seeker-release | owner | Seeker passkeys after the owner's phone and laptop check |
 | PUSH-contracts → PUSH-migration → PUSH-backend → PUSH-integration → PUSH-web → PUSH-qa → PUSH-notifications | packet-backed v1 build/release (D-427/D-435) | [Six file-owned children](PUSH-notifications.md), then retained release: device opt-in, quiet/capped private updates through the existing worker; email unchanged. Runtime, migration and activation unimplemented/unverified. |
-| SEEKER-wait-expectation | new, architect (D-438) | [A waiting seeker sees how long employees at that company usually take](QUALITY-ten-gaps.md), only above the D-086/D-104 floors; also the v1 time-to-first-answer metric |
+| SEEKER-wait-contracts → SEEKER-wait-backend → SEEKER-wait-ui → SEEKER-wait-expectation | packet-backed v1 build/release (D-438) | [Three file-owned children and retained release](SEEKER-wait-expectation.md): first-visibility 90-day median above both canonical-person privacy floors, honest sparse/offline context and separate admin cohorts. Switch starts off; runtime and live acceptance remain unimplemented/unverified. |
 | I18N-hindi | new (D-438) | [Hindi](QUALITY-ten-gaps.md), the first D-093 language; hidden until the founder-batch human review of money, legal and trust strings |
 
 ## v1.1: trust and return (days 30 to 60)
