@@ -43,6 +43,18 @@ describe("functions/explore/[slug]", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  it("reads the API through the service binding with the canonical URL, never a same-zone fetch", async () => {
+    const globalFetch = vi.fn(async () => new Response("not found", { status: 404 }));
+    vi.stubGlobal("fetch", globalFetch);
+    const binding = vi.fn(async (input: string) => new Response(JSON.stringify(String(input).endsWith("/jobs") ? JOBS : COMPANY)));
+    const { ctx } = context("openai");
+    const response = await run({ ...ctx, env: { ...ctx.env, API: { fetch: binding }, API_ORIGIN: "https://elsewhere.example" } });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("<h1>Get referred at OpenAI.</h1>");
+    expect(binding.mock.calls.map(call => String(call[0])).sort()).toEqual(["https://skipwait.me/api/companies/openai", "https://skipwait.me/api/companies/openai/jobs"]);
+    expect(globalFetch).not.toHaveBeenCalled();
+  });
+
   it("still renders the company when the jobs read fails", async () => {
     api(new Response(JSON.stringify(COMPANY)), "throw");
     const html = await (await run(context("openai").ctx)).text();

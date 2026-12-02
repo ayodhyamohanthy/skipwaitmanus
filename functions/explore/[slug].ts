@@ -5,20 +5,23 @@
 import { COMPANY_PAGE_SLUG, companyPageCompanySchema, companyPageJobsSchema, renderCompanyPage, type CompanyPageJob } from "../../shared/companyPageHtml";
 
 /**
- * The same API origin the /api proxy uses (functions/api/[[path]].ts). A Pages Function's own fetch to
- * https://skipwait.me/api/... does not reach the API container (it answered 404 for every company on Dec 2),
- * so the configured origin comes first; without one, the page is served unchanged.
+ * A Pages Function's own fetch to https://skipwait.me/api/... never reaches the API Worker (Cloudflare does not
+ * run another Worker's route for a same-zone subrequest, so it answered 404 for every company on Dec 2). The
+ * `API` service binding (wrangler.toml) calls the API Worker directly; the canonical URL it receives passes
+ * src/worker.ts's host check. Without the binding, the configured origin is tried, and any failure serves the
+ * page unchanged.
  */
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
 /** The pristine SPA shell the build saves (scripts/prerender-public-pages.tsx); index.html holds the landing page. */
 export const APP_SHELL_PATH = "/app-shell";
 const API_TIMEOUT_MS = 2500;
 
-type Env = { API_ORIGIN?: string; ASSETS?: { fetch: (input: Request | URL | string) => Promise<Response> } };
+type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
+type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
 
-async function readJson(url: string): Promise<{ status: number; body: unknown } | null> {
+async function readJson(api: Fetcher | undefined, url: string): Promise<{ status: number; body: unknown } | null> {
   try {
-    const response = await fetch(url, { headers: { accept: "application/json", "user-agent": "skipwait-company-page/1.0 (+https://skipwait.me/llms.txt)" }, signal: AbortSignal.timeout(API_TIMEOUT_MS) });
+    const response = await (api ? api.fetch(url, init()) : fetch(url, init()));
     if (response.status === 404) return { status: 404, body: null };
     if (!response.ok) return { status: response.status, body: null };
     return { status: 200, body: await response.json() };
@@ -27,16 +30,21 @@ async function readJson(url: string): Promise<{ status: number; body: unknown } 
   }
 }
 
+function init(): RequestInit {
+  return { headers: { accept: "application/json", "user-agent": "skipwait-company-page/1.0 (+https://skipwait.me/llms.txt)" }, signal: AbortSignal.timeout(API_TIMEOUT_MS) };
+}
+
 export const onRequest: PagesFunction<Env> = async context => {
   const slug = String(context.params.slug ?? "");
   if (!COMPANY_PAGE_SLUG.test(slug) || context.request.method !== "GET" || !context.env.ASSETS) return context.next();
-  const apiOrigin = context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
+  // Through the binding the URL must be the canonical one the API Worker accepts.
+  const apiOrigin = context.env.API ? DEFAULT_API_ORIGIN : context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
   const base = `${apiOrigin}/api/companies/${encodeURIComponent(slug)}`;
 
   const [shellResponse, companyRead, jobsRead] = await Promise.all([
     context.env.ASSETS.fetch(new URL(APP_SHELL_PATH, context.request.url)).catch(() => null),
-    readJson(base),
-    readJson(`${base}/jobs`),
+    readJson(context.env.API, base),
+    readJson(context.env.API, `${base}/jobs`),
   ]);
 
   // Never trust a non-success answer enough to change the page's status: on Dec 2 an unreachable API answered 404
