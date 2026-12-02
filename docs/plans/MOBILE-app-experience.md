@@ -63,5 +63,38 @@ Each release flips its switch only after an agent signed in as that audience com
 - No native store apps: the Apple and Google developer fees are spending, reserved for the founder (D-031, D-434 (3)).
 - No price, money, login-method or legal-text change. The cookie wording is unchanged.
 
+## MOBILE-app-shell implementation receipt and precheck
+
+Cline GPT-6 · 0f91 read main `8df3358a6`, instructions/BRIEF/PRD/AGENTS,
+continuity/collaboration/gate, D-430/D-434/D-435/D-437, this packet and
+MOBILE-app-flow. Official claim `37ad5cf10` followed five live-lock waits of
+25 seconds. No previous implementation exists on this carrier.
+
+The seeker returning from Inbox expects their search and place in the list to
+remain; the referrer returning from a decision expects the same queue. A 10/10
+result preserves those states without retaining another account's private UI,
+keeps keyboard/screen-reader navigation, 44px targets and existing translations,
+fits 320/390 phones and safe areas, and preserves desktop and switch-off output.
+Slow loading has skeletons; offline and refresh errors retain readable content
+with an explicit retry. Unsupported motion APIs navigate immediately; reduced
+motion stays instant. No charging, auth method, API, migration or dependency change.
+
+Targets: shared/mobileApp.ts and tests; GoalShell.tsx, nav.ts and shell metadata;
+new goal/MobileAppRoutes.tsx and goal/GoalPullToRefresh.tsx; hooks/usePullToRefresh.ts
+and tests; App.tsx (retained route wrapper); JobExplorer.tsx and
+pages/goal/discovery/DiscoveryFrame.tsx (phone frame); MyRequests.tsx,
+MyCompanyInbox.tsx and pages/goal/inbox/GoalInbox.tsx (existing-loader refresh
+adapters); index.css (scoped phone geometry/motion); focused shell tests and
+captures, this packet and GOAL_UI_COVERAGE. The route wrapper and Queue adapter
+are necessary: links currently reload documents and Queue is not a React Query
+loader. Preserve that loader rather than inventing an ineffective refetch.
+
+Verify red-first focused contracts/interaction tests, typecheck, token/migration/
+deploy guards, full Vitest and production build, then 320/390/1280 captures and
+phone navigation/refresh journeys. Live-release light 4 is red at dispatch:
+preparation may be pushed, but no landing or activation until its registered
+repair restores release health. `MOBILE_APP_SHELL` remains false.
+
 ## Status
 - Dec 1 2026: registered by Claude Code · cb1d (D-435).
+- MOBILE-app-shell: in progress — Cline GPT-6 · 0f91 — 2026-12-02 — branch agent/queue/mobile-app-shell; claim `37ad5cf10`, isolated worktree; implementation and release proof pending.
