@@ -1833,6 +1833,28 @@
       "epic": "D-048-p3"
     },
     {
+      "id": "QA-passkey-live",
+      "title": "Live passkey journey on skipwait.me as the demo seeker (live-QA passkey mode), proof before the owner's real-device check (Base, D-437 (3)(4))",
+      "row": "D-172",
+      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
+      "tier": 2,
+      "lane": "qa-passkey-live",
+      "branch": "agent/queue/qa-passkey-live",
+      "status": "todo",
+      "syncedTo": "D-437",
+      "dependsOn": [],
+      "owns": [
+        "scripts/live-qa-passkey.mjs",
+        "scripts/liveQaPasskey.test.ts",
+        ".github/workflows/live-qa.yml",
+        "scripts/liveQaJourneys.test.ts",
+        "docs/plans/DEVICE-SIGNIN-referrer.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-437 (4): the founder checks only after proof. Adds live-qa mode 'passkey': demo seeker, Chrome virtual authenticator, add -> sign out -> autofill sign-in -> button sign-in -> remove, desktop and phone, leaves no passkey behind. Manual dispatch only.",
+      "epic": "D-172"
+    },
+    {
       "id": "DEVICE-SIGNIN-seeker-release",
       "title": "Release seeker passkey/biometric sign-in after a real phone and laptop check: PASSKEY_SIGNIN_ENABLED true, captures at 1280 and 390 (D-408 (1))",
       "row": "D-172",
