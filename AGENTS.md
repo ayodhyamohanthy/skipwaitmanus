@@ -31,6 +31,15 @@ The existing coach stays dark; durable free-only admission, sole-provider/data
 terms, verified migration and scoped switch authority remain release gates.
 This packet changes no runtime baseline, provider setting or spending permission.
 
+## Optional browser-push execution (D-427/D-435)
+
+`docs/plans/PUSH-notifications.md` registers six file-owned v1 contracts,
+migration, backend, lifecycle-integration, web and QA children before release.
+Payload-free delivery uses the existing worker and authenticated safe preview;
+device consent, rolling caps, quiet hours and access-change cancellation are
+separate from unchanged email. The switch starts off. Planning is not runtime,
+migration, key provisioning, legal approval or real-device delivery proof.
+
 ## Who decides, and toward what (D-434, owner, Dec 1 2026)
 
 **End goal:** SkipWait becomes the go-to platform for job referrals, with a superior experience built backwards from the user.
