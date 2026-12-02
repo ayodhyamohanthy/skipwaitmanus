@@ -7,7 +7,7 @@
 | Task / tier | `D-057-referrer-continuity.employment` / 1 |
 | Lane / branch | `d057-continuity-employment` / `agent/queue/d057-continuity-employment` |
 | Depends on | `D-057-referrer-continuity.storage` |
-| Checked | main `00eb6acb5f94d4dba933c7c726c10b7334ac7296`, D-424 |
+| Checked | main `0410338f233b6e1aa215d9370bc3a66b7bff0e94`, D-437; prior #1825 was dependency-only, storage #1821 is now merged |
 
 ## Goal and governing rules
 
@@ -26,6 +26,15 @@ D-057: "the referrer profile moves to the new company, the old company's access 
 ## Exact scope
 
 New `server/referrerEmployment.ts`, `server/referrerEmployment.test.ts`, `server/referrerEmploymentStore.ts`, `server/referrerEmploymentStore.test.ts`, `server/referrerHistory.ts`, `server/referrerHistory.test.ts`, and this packet. Consume the storage/model contract. Existing auth, DB enrollment/access, delivery/notification, post/link and route call sites belong to the integration row. No new schema, money/ledger change, dependency, provider setting, legal wording or activation.
+
+Required contract corrections in this row also own `shared/referrerContinuity.ts`, its contract tests, and `server/referrerContinuityState.ts`: confirm carries the exact transient work email (the intent/receipt retain only its HMAC); employment results may carry the D-433 strict count-only disposition; expose the existing transaction-local personal-login reader rather than duplicating it. Existing v1 results without a disposition remain readable. New writes remain dark until the integration release; no SQL or version reinterpretation is introduced.
+
+`createReferrerEmploymentService` requires a transaction-local D-433 hand-back adapter, implemented by the integration owner using existing transitions, and a post-commit delivery/error adapter. Neither has a no-op/default implementation. A failed hand-back aborts identity/profile/receipt changes; integration must serialize old-company actions on the same canonical-person employment lock. No real-MySQL scheduling or live composition is claimed by this service boundary.
+Documentation synchronization also owns the continuity living-map line in `AGENTS.md`, the PRD continuity paragraph, the parent's superseded old-policy text and the integration packet's exact service handoff. The shared history reader is corrected once, for every caller, so a seeker's confirmation after reassignment cannot credit an earlier acceptor.
+
+## Implementation precheck (D-434/D-437)
+
+Referrer moment: keep a private record after a job change without exposing it to a recycled work inbox or leaving former-company access open. 10/10 requires the same canonical owner, source/session-bound proof, atomic hand-back with no money movement, personal-login recovery, retry-safe results and honest failures. Keyboard/screen-reader, every supported language, desktop/phone and slow/offline entry paths must consume the same server contract; this service-only row does not claim their UI or live journey proof. Integration owns existing auth, delivery and access callers; both creation switches remain off.
 
 ## Service contract and transaction
 
@@ -51,9 +60,9 @@ Cover initial enrollment versus replacement, valid same-user move, usable-person
 
 Implement the disabled service/store/private projection together with meaningful regression fixtures. Run the dedicated employment/history suites and affected existing work-email/impact/link/own-employer controls plus `pnpm check` once; runtime build and exact required CI still apply. Commit/push `feat(referrer): preserve private history across bounded employment changes`; update this one-line Status. Protected auto-merge; both creation switches stay off.
 
-Done is a tested service boundary and explicit unresolved-policy refusal, not activated employer change or a settled old-work disposition. If a needed access path has no current/version predicate, hand its exact call site to integration; do not duplicate policy in another module. If an owner answer changes request/grant/money treatment, amend contracts/owning tests through the normal queue before that action releases. Never infer the answer from a profile upsert.
+Done is the tested disabled service/store/private-history boundary, not activated employer change. D-433 has settled the policy; integration must supply its real old-work/notice/dispatch adapter and every current-employment access guard before release. Real-MySQL contention, signed-in desktop/phone journeys and canonical/watch proof remain in the QA/release children.
 
 ## Status
 
-D-057-referrer-continuity.employment: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — employment/gap/history services unbuilt; old-work policy and composed access/concurrency acceptance remain unverified.
-- 2026-12-01 — Claude Code · cb1d — re-synced to D-433 (owner's old-company disposition); docs only.
+D-057-referrer-continuity.employment: implemented — GPT-6.1 Sol · 66bb — 2026-12-02 — [PR #1825](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1825); disabled employment/store/retirement and epoch-scoped private history; typecheck, 225/225 affected tests, token/migration/deploy-trigger gates and production build pass; required CI, composed MySQL/browser and live acceptance unverified.
+- 2026-12-01 — Claude Code · cb1d — re-synced to D-433 (owner's old-company disposition); prior dependency-only source/history retained.

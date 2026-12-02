@@ -49,6 +49,7 @@ import { serveStatic, setupVite } from "./vite";
 import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
+import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
@@ -188,6 +189,7 @@ async function startServer() {
   };
   registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl });
   registerReasonsCoachRoutes(app, { resolveIdentity });
+  registerJobExplorerRoutesWithDrizzle(app);
   // BYOR off must answer before body parsers and session renewal can reach any user/database state.
   app.use(askInviteFeatureGateMiddleware);
     // Public control-plane bodies stay small. The two deprecated JSON document

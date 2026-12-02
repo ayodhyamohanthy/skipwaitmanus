@@ -300,3 +300,36 @@ Synthetic drawer exploration (December 2, 2026): the isolated 320×568 filled
 and sending states measured 0px overflow, not CI’s 45px failure. The inconclusive
 evidence is archived outside this repository; actual failing-state CI diagnostics
 remain pending, and no product fix is claimed.
+
+## December 2 shell-overflow repair — Cline GPT-6 · cd50
+
+Downloaded CI 46823854398's candidate PNG/layout artifact before choosing a
+repair. The 320px composer screenshot fits its drawer, but the document and
+underlying shell header/main/navigation are 365px wide. The retained real-CSS
+`shell-layout.mjs` runner reproduces this without an API or provider: a signed-in
+seeker's ready/loading/error top bar reaches 364/362/388px at 320px. Its explicit
+44px account-menu fixture mirrors the adapter's phone slot. It exercises real
+GoalShell source, tokens and Tailwind, with only presentation props supplied.
+
+The phone-only repair bounds the grid, leaves the decorative beta badge on
+desktop, and wraps failed-balance copy above its existing Retry action in an
+88px header. It preserves every existing control, text, API and switch.
+Two new component tests were RED (2 failures, 26 passes), then the combined
+shell/sign-in/login/landing set passed 88 tests. Typecheck, build and broader
+journey results are recorded separately when complete.
+
+`shell-overflow/before/summary.json` records three failing 320px seeker states;
+`shell-overflow/after/summary.json` records 18/18 passing states (seeker/referrer,
+ready/loading/error, 320/390/1280), zero page errors and zero horizontal overflow.
+All six 1280px before/after PNGs were compared byte-for-byte and match. The
+bounded PNG subset includes both narrow ready/error states and phone/desktop
+controls; these actual images were inspected. The executable runner writes a
+receipt and viewport screenshots before failing a fit assertion:
+
+```sh
+NODE_ENV=production node design/goal-ui/captures/mobile-v2-release/shell-layout.mjs /tmp/mobile-v2-shell-layout
+```
+
+This is component/CSS proof, separate from the real-API MySQL candidate journey,
+canonical release, physical-device and assistive-technology acceptance. Both
+mobile constants remain false; no activation or completed release is claimed.

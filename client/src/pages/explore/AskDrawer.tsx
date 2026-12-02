@@ -16,6 +16,8 @@ import {
   GoalVerifiedMark,
   GoalTextInput,
 } from "@/components/goal";
+import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
+import { hapticTick } from "@/lib/deviceNative";
 import type { PublicCompany } from "@shared/companies";
 import type { CatalogJob } from "@shared/jobCatalog";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
@@ -112,7 +114,7 @@ export function AskDrawer(props: AskDrawerProps) {
     target.scrollIntoView?.({ block: "center" });
     target.focus({ preventScroll: true });
   };
-  const pressSend = () => { if (props.sendProblemField) focusProblem(); props.onSend(); };
+  const pressSend = () => { if (props.sendProblemField) focusProblem(); hapticTick(); props.onSend(); };
   const pressBlockedSend = () => { props.onBlockedSend?.(); focusProblem(); };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !props.sending) {
@@ -238,7 +240,7 @@ export function AskDrawer(props: AskDrawerProps) {
                     </GoalButton>
                   ) : null}
                 </div>
-              ) : (
+              ) : (<>
                 <GoalTextInput
                   id={linkId}
                   autoFocus
@@ -253,7 +255,9 @@ export function AskDrawer(props: AskDrawerProps) {
                   onChange={event => props.onUrlChange(event.target.value, (event.nativeEvent as InputEvent).inputType === "insertFromPaste")}
                   onBlur={props.onUrlBlur}
                 />
-              )}
+                {/* MOBILE-device-native (switch off): paste a job link in one tap while the field is empty. */}
+                {!props.url.trim() ? <GoalPasteButton label="Paste job link" className="mt-2" onPaste={text => props.onUrlChange(text, true)} /> : null}
+              </>)}
             </GoalField>
           )}
 

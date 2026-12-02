@@ -7,6 +7,7 @@ import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
 import type { JobLevel } from "@shared/jobLevel";
 import { SITE_ORIGIN } from "@shared/publicRoutes";
 import { GoalButton, GoalNum, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
+import { GoalShareButton } from "@/components/goal/GoalShareButton";
 import { trackClarityEvent } from "@/lib/clarity";
 import { formatDay } from "@/lib/displayPrefs";
 import { useCompanyJobs } from "./companyJobsApi";
@@ -38,7 +39,6 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink }: CompanyJobsP
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [keyword, setKeyword] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [knownFacets, setKnownFacets] = useState<CompanyJobsResponse["facets"]>();
   const online = useOnlineStatus();
   const id = useId();
@@ -73,15 +73,6 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink }: CompanyJobsP
     setFilters(EMPTY_FILTERS);
     setKeyword("");
     trackClarityEvent("journey_jobs_filtered");
-  }
-  async function copyCompanyLink() {
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
-      await navigator.clipboard.writeText(companyUrl);
-      setCopyState("copied");
-    } catch {
-      setCopyState("failed");
-    }
   }
 
   let body: ReactNode;
@@ -140,8 +131,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink }: CompanyJobsP
     </> : null}
     {company.referrerPresence === "none" ? <div className="mt-4 text-g-meta text-g-ink-3">
       <p>Know someone who works here? Share the public company page.</p>
-      <GoalButton variant="ghost" flush onClick={() => { void copyCompanyLink(); }}>Copy company link</GoalButton>
-      <p role="status">{copyState === "copied" ? "Company link copied." : copyState === "failed" ? <>Copy this public link: <a className={TEXT_LINK} href={companyUrl}>{companyUrl}</a></> : null}</p>
+      <GoalShareButton title={`${company.name} on SkipWait`} text={`Work at ${company.name}? Verify your work email on SkipWait to see referral requests for your company. You decide each one.`} url={companyUrl} copyLabel="Copy company link" shareLabel="Share company page" copiedText="Company link copied." />
     </div> : null}
     {available ? <details className="mt-3 text-g-meta text-g-ink-3"><summary className="min-h-11 cursor-pointer py-3 text-g-ink-2">Careers source details</summary>
       <p>Jobs from {company.name}’s verified careers source.{first?.syncedAt ? <> Last synced <GoalNum>{formatDay(first.syncedAt)}</GoalNum>.</> : null}</p>

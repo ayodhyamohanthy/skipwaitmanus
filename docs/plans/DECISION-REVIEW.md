@@ -1258,3 +1258,30 @@ D-420's employer-parity ruling (9/10) and D-421's bounded growth release (8/10) 
 - **D-431, active, 9/10:** preserve the existing company-search route and source behavior; this preparation adds no discovery, referral or charging contract.
 - **Action:** preserve/integrate prior repairs, validate the composition and publish preparation with the landing switch off; register `XP-landing-mobile-release` without changing unrelated order/holders or waiving any remaining acceptance.
 - **Cursor:** unchanged; bounded assigned-row review, not the full oldest-20/top-five audit.
+
+### 2026-12-02, Claude Code · 3b5b (bounded 10/10 gap review, D-438)
+
+- **Read receipt:** main `0410338f`; instructions, BRIEF, ROADMAP-versions, D-426–D-437 and the open queue (214 rows) read against the D-437 10/10 precheck.
+- **D-437, active, 10/10:** the precheck names screen-reader and keyboard users, every supported language and slow or offline networks; no row measured any of them. Action: D-438.
+- **D-438, adopted, 9/10:** four rows (`QA-a11y-gate`, `QA-slow-network`, `SEEKER-wait-expectation`, `I18N-hindi`). Strongest counterargument: none adds referrer supply, the go-live gate code cannot meet (D-426 gate 3); they make the product right, not useful. Hindi waits on a founder-batch human review (D-093 Q2).
+- **Cursor:** unchanged; bounded review, not the full oldest-20/top-five D-206 audit.
+
+
+### 2026-12-02, Cline GPT-6 · 33d0 (bounded SEEKER-wait-expectation packet)
+
+- **Read receipt:** main `b60f64b55e19a1d616b8da6957a017fa45733a5f`; instructions/BRIEF/PRD/AGENTS, continuity/collaboration/gate, roadmap/queue, D-426–D-438 and relevant D-104/D-176, signal/baseline/event/identity/seeker sources read. Prior clone task MOBILE-install merged as #1938; its captures remain untouched. Official architect claim `f0e553d75` succeeded first attempt; no lock retry was needed. No prior answer-time implementation/PR existed.
+- **D-438, active, 9/10:** answer-time context addresses a waiting seeker's uncertainty; strongest counterargument is selection bias from answered requests and no estimate of waiting for coverage. Action: explicit first-visibility wording, canonical deciding-person floors, historical median without a deadline, neutral sparse fallback and a separate matured admin fraction including unanswered requests.
+- **D-104/D-176, active, 9/10:** company-only aggregates preserve employee privacy when both floors hold. Keep the old monthly signal untouched; no new directory availability/count state, no ranking, per-person timing or activity signal.
+- **D-426/D-430, active, 9/10:** retain v1 order, separate default-off release, real audience desktop/phone journeys, both two-minute goals, canonical/seven-light proof and the scoped watch. A planning PR establishes none of that runtime acceptance.
+- **D-434/D-437, active, 10/10 as requirements:** named user moment and accessibility/language/device/network/error precheck precede build; verified live behavior remains future child/release work. No reserved owner decision is requested.
+- **Action:** three file-owned children plus retained release; read-only existing durable events/clocks, exact cohort/output/ownership contracts and regression controls. No new SQL reservation, environment key, dependency, live switch or money/notification change.
+- **Cursor:** unchanged; bounded assigned-row review, not the complete outstanding oldest-20/top-five D-206 audit.
+
+### 2026-12-02, Cline GPT-6 · 583d (bounded employer-talent unblock)
+
+- **Read receipt:** fetched main `34ce7b7cf`, then `07458e70e` and inspected `7dda4172c`; BRIEF/PRD/instructions/AGENTS, continuity/collaboration/delegation/gate, build-plan §§3–6, roadmap/registry, assigned split and D-416–D-438 read. Prior source #1210 is merged; draft acceptance #1814 retains earlier QA and unelapsed-watch receipts. Official unblock `f49e355e8`; isolated current-main integration `30a4ed539` preserved all history. Three lock waits were retried at 25 seconds; the fourth attempt claimed normally.
+- **D-416/D-422, active acceptance, 9/10:** the employer credential and elapsed route watch are now evidenced by fresh QA 46864441147 and four event-level zero-count filters. No new secret or founder action is needed. The strongest counterargument is that navigation success cannot prove settled contrast; the new menu screenshots remain visibly mid-fade.
+- **D-349/D-370, active, 9/10:** retain exact required CI, readiness and the 24-hour watch; retire neither evidence nor a required check when removing historical independent-review wording.
+- **D-430/D-434/D-437, active requirements, 10/10:** capture the actual employer state on desktop and phone and preserve keyboard/Escape behavior, honest empty/error states, privacy and no-payment scope. This bounded acceptance evidence does not prove complete audience journeys, offline support, every language or the overall first-experience bar.
+- **Action:** D-200 ruling adds only the Live QA script and its existing test to this release row's repair owns. Capture finite animations at completion, add an executable regression, then obtain and inspect fresh canonical 1280/390 captures. Status remains todo; no runtime, switch or completed contrast proof is supplied by this docs handoff.
+- **Cursor:** unchanged; assigned-row review only, not the outstanding full D-206 inventory.

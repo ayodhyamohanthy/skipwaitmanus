@@ -85,6 +85,27 @@ describe("GoalShell", () => {
     expect(bottomBar?.className).toContain("max-gdesk:row-start-2");
   });
 
+  it("constrains the phone grid and keeps decorative beta metadata out of its crowded header", () => {
+    renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer={false} credits={{ state: "ready", count: 3 }}><p>content</p></GoalShell>);
+    expect(screen.getByTestId("goal-shell").className).toContain("max-gdesk:grid-cols-[minmax(0,1fr)]");
+    expect(screen.getByTestId("beta-badge").parentElement?.className).toContain("max-gdesk:hidden");
+    expect(screen.getAllByRole("link", { name: /Give a referral/ }).length).toBe(2);
+    expect(screen.getByRole("link", { name: "Alerts" })).toBeTruthy();
+  });
+
+  it("allows the phone balance failure to wrap while keeping Retry fully reachable", () => {
+    const retry = vi.fn();
+    renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer={false} credits={{ state: "error", onRetry: retry }}><p>content</p></GoalShell>);
+    expect(screen.getByTestId("goal-shell").className).toContain("max-gdesk:grid-rows-[88px_");
+    const compact = screen.getAllByTestId("goal-credits-pill")[1];
+    expect(compact.className).toContain("max-w-24");
+    expect(compact.className).not.toContain("whitespace-nowrap");
+    const retryButton = compact.querySelector("button");
+    expect(retryButton).not.toBeNull();
+    if (retryButton) fireEvent.click(retryButton);
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
   it("renders no credits pill when credits is null", () => {
     renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer><p>content</p></GoalShell>);
     expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
