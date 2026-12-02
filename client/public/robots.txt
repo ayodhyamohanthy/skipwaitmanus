@@ -3,6 +3,11 @@ User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /api/
+# D-443: well-behaved agents may read the public, rate-limited endpoints (search, company directory and jobs).
+# Everything else under /api/ stays private.
+Allow: /api/search
+Allow: /api/companies
+Allow: /api/jobs
 Disallow: /conversation/
 Disallow: /inbox
 Disallow: /messages
