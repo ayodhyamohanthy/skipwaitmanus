@@ -11,6 +11,8 @@ import { GoalShareButton } from "@/components/goal/GoalShareButton";
 import { trackClarityEvent } from "@/lib/clarity";
 import { formatDay } from "@/lib/displayPrefs";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
+import { jobMatchesLocation } from "@shared/jobLocation";
+import { usePreferredLocation } from "@/lib/preferredLocation";
 import { useCompanyJobs } from "./companyJobsApi";
 import type { CompanyJobsFilters } from "./companyJobsApi";
 
@@ -54,6 +56,23 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink }: CompanyJobsP
   const companyUrl = new URL(`/explore/${encodeURIComponent(company.slug)}`, SITE_ORIGIN).href;
   const facets = first?.facets ?? knownFacets;
   const showFilters = available || Boolean(query.isError && knownFacets);
+  // D-441: the location picked on /explore pre-picks the busiest matching place once per company and choice;
+  // with no job there, the full list stays and one line says so. Clearing or changing the filter is never undone.
+  const preferred = usePreferredLocation();
+  const [located, setLocated] = useState<{ preferred: string; place: string | null; others: number } | null>(null);
+  useEffect(() => {
+    if (!preferred || located?.preferred === preferred || !available || !first || query.isPlaceholderData || hasFilters) return;
+    const places = Object.entries(first.facets.locations).filter(([place]) => jobMatchesLocation([place], preferred)).sort(([, a], [, b]) => b - a);
+    setLocated({ preferred, place: places[0]?.[0] ?? null, others: Math.max(0, places.length - 1) });
+    if (places[0]) setFilters(current => ({ ...current, location: places[0][0] }));
+  }, [preferred, located, available, first, query.isPlaceholderData, hasFilters]);
+  const locationNote = located && located.preferred === preferred && available
+    ? located.place === null
+      ? <p data-testid="company-jobs-location-note" className="mt-2 text-g-meta text-g-ink-2">No {company.name} jobs in {preferred} right now. Showing jobs in other locations.</p>
+      : filters.location === located.place
+        ? <p data-testid="company-jobs-location-note" className="mt-2 text-g-meta text-g-ink-2">Showing jobs in {located.place}, from your location.{located.others > 0 ? ` ${located.others} more ${located.others === 1 ? "place matches" : "places match"} it in Location.` : ""} <GoalButton variant="ghost" flush onClick={() => changeFilter("location", "")}>Show all locations</GoalButton></p>
+        : null
+    : null;
 
   useEffect(() => {
     if (available && first && !query.isPlaceholderData) setKnownFacets(first.facets);
@@ -125,6 +144,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink }: CompanyJobsP
       </div>
       {available && !query.isPlaceholderData ? <p data-testid="company-jobs-count" className="mt-2 text-g-meta text-g-ink-3"><GoalNum>{shownJobs.length}</GoalNum>{needle ? ` matching ${shownJobs.length === 1 ? "job" : "jobs"} loaded` : ` ${shownJobs.length === 1 ? "job" : "jobs"} loaded`}{needle && query.hasNextPage ? "; search covers loaded jobs. Load more to search further." : null}</p> : null}
     </div> : null}
+    {locationNote}
     {available && first?.completeness === "partial" ? <p className="mt-2 text-g-meta text-g-ink-2">This list is partial and may omit openings.</p> : null}
     <div aria-live="polite">{body}</div>
     {available && !query.isPending && !query.isPlaceholderData ? <>

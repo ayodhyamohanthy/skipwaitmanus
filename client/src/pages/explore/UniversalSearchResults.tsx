@@ -10,6 +10,7 @@ import type { SearchJobHit, SearchJobLink } from "@shared/search";
 import { GoalButton } from "@/components/goal";
 import type { UniversalSearchState } from "./universalSearch";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
+import { jobMatchesLocation } from "@shared/jobLocation";
 
 const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 
@@ -73,9 +74,28 @@ function JobList({ jobs, label, heading, onOpenJobLink }: { jobs: SearchJobHit[]
   );
 }
 
+/**
+ * D-441: with a location picked, jobs there come first under their own heading; with none there, one plain line
+ * says so and the jobs elsewhere follow, so an answer is never silently empty or silently somewhere else.
+ */
+function LocatedJobs({ jobs, label, location, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; location: string; onOpenJobLink(slug: string, url: string): void }) {
+  if (!location) return <JobList jobs={jobs} label={label} heading onOpenJobLink={onOpenJobLink} />;
+  const here = jobs.filter(job => jobMatchesLocation(job.locations, location));
+  const elsewhere = jobs.filter(job => !here.includes(job));
+  return (
+    <>
+      {here.length > 0
+        ? <JobList jobs={here} label={`${label} in ${location}`} heading onOpenJobLink={onOpenJobLink} />
+        : <p data-testid="universal-search-no-location-jobs" className="mt-4 text-g-meta text-g-ink-2">No {label.charAt(0).toLowerCase() + label.slice(1)} in {location} right now.{elsewhere.length > 0 ? " Here are jobs in other locations." : ""}</p>}
+      {elsewhere.length > 0 ? <JobList jobs={elsewhere} label={`${label} in other locations`} heading onOpenJobLink={onOpenJobLink} /> : null}
+    </>
+  );
+}
+
 export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearchResultsProps) {
   if (state.status !== "ready") return null;
   const { jobLink, jobs } = state;
+  const location = state.location ?? "";
   // No result of its own: the box's existing no-match line already says what to
   // try next (paste the job link, request the company), so this section stays
   // silent instead of repeating it.
@@ -90,10 +110,10 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
       {jobLink ? <JobLinkCard link={jobLink} onOpen={onOpenJobLink} /> : null}
       {named ? (
         <>
-          {own.length > 0 ? <JobList jobs={own} label={`Jobs at ${named.name}`} heading onOpenJobLink={onOpenJobLink} /> : null}
+          {own.length > 0 ? <LocatedJobs jobs={own} label={`Jobs at ${named.name}`} location={location} onOpenJobLink={onOpenJobLink} /> : null}
           {others.length > 0 ? <JobList jobs={others} label={`Other jobs that mention “${state.query.trim()}”`} heading onOpenJobLink={onOpenJobLink} /> : null}
         </>
-      ) : jobs.length > 0 ? <JobList jobs={jobs} label="Jobs" heading={false} onOpenJobLink={onOpenJobLink} /> : null}
+      ) : jobs.length > 0 ? (location ? <LocatedJobs jobs={jobs} label="Matching jobs" location={location} onOpenJobLink={onOpenJobLink} /> : <JobList jobs={jobs} label="Jobs" heading={false} onOpenJobLink={onOpenJobLink} />) : null}
     </section>
   );
 }

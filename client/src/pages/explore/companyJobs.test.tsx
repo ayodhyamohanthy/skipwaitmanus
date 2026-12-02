@@ -398,3 +398,26 @@ describe("Honest catalog read states", () => {
     expect(screen.queryByText("No jobs were returned by this careers source.")).toBeNull();
   });
 });
+
+describe("D-441 company jobs use the location picked on /explore", () => {
+  afterEach(() => { try { window.localStorage.removeItem("skipwait:preferred-location"); } catch { /* jsdom */ } });
+
+  it("pre-picks the matching place and offers every location back", async () => {
+    window.localStorage.setItem("skipwait:preferred-location", "Bangalore");
+    const fetchMock = stubCatalog({ ...catalog, jobs: [job, secondJob], facets });
+    renderJobs();
+    const note = await screen.findByTestId("company-jobs-location-note");
+    expect(note.textContent).toContain("Showing jobs in Bengaluru, from your location.");
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("location=Bengaluru"))).toBe(true));
+    fireEvent.click(within(note).getByRole("button", { name: "Show all locations" }));
+    await waitFor(() => expect(screen.queryByTestId("company-jobs-location-note")).toBeNull());
+  });
+
+  it("with no job there, says so and keeps every location listed", async () => {
+    window.localStorage.setItem("skipwait:preferred-location", "Tokyo");
+    stubCatalog({ ...catalog, jobs: [job, secondJob], facets });
+    renderJobs();
+    expect((await screen.findByTestId("company-jobs-location-note")).textContent).toBe("No Example Works jobs in Tokyo right now. Showing jobs in other locations.");
+    expect(within(screen.getByRole("list", { name: "Careers-site jobs" })).getAllByRole("listitem")).toHaveLength(2);
+  });
+});
