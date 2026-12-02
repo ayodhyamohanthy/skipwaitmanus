@@ -13798,6 +13798,20 @@
       "dependsOn": [],
       "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "AGENT-PUBLIC-mcp",
+      "title": "A public, read-only MCP endpoint any AI assistant can call without an account: search companies and jobs, see whether insiders are reachable, get the request link (D-443, D-448)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "agent-public-mcp",
+      "branch": "agent/queue/agent-public-mcp",
+      "status": "todo",
+      "syncedTo": "D-447",
+      "dependsOn": [],
+      "note": "Direction in docs/VISION.md (D-448). Public data only (the same answers as /api/search and /api/companies), rate-limited per IP, no writes, no sign-in, no personal or request data; the authenticated MCP and agent API stay behind their switch (D-444). Proof: an MCP client lists the tools and gets a real answer from skipwait.me.",
+      "epic": "ROADMAP"
     }
   ]
 }
