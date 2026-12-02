@@ -31,6 +31,30 @@ The existing coach stays dark; durable free-only admission, sole-provider/data
 terms, verified migration and scoped switch authority remain release gates.
 This packet changes no runtime baseline, provider setting or spending permission.
 
+## Who decides, and toward what (D-434, owner, Dec 1 2026)
+
+**End goal:** SkipWait becomes the go-to platform for job referrals, with a superior experience built backwards from the user.
+**Method:** start every change from a named seeker or referrer moment: what they want, fear and expect, and the outcome they get. Then design the journey, flow, UI and logic, and only then build.
+**Proof:** a journey counts as superior only when an agent signed in as that audience completes it on desktop and phone with no dead end, no confusing state and no untrue sentence (D-430).
+
+**Who decides:** Claude Code sessions run the company as its C-suite (CEO, CTO, CDO, CPO, CMO). They decide and act on product, engineering, design, growth, priorities, queue order, technical rulings and the release of a built feature whose acceptance passes. They record each decision in `docs/DECISIONS.md` with evidence and a 1-10 rating.
+
+**Founder's reserved list:** wherever this file says "the owner approves", that now applies only to this list, and he is asked in one batch for a one-line yes:
+- spending money or credits;
+- real payments;
+- live prices;
+- Terms and Privacy text;
+- anything done in his name;
+- the founder-locked sign-in rule and super administrator.
+
+Steps that need his own devices or accounts (real-device checks, admin captures, provider dashboards) stay his too.
+
+**Reporting:** he gets a short board report instead of routine questions.
+
+**10/10 precheck and proof (D-437, binding).** Before building or handing over anything, write what would make it 10/10 for the user, first time and every time: any user (every audience, screen-reader and keyboard users, every supported language), any device and entry path, any location (any country, slow or offline network), the empty, error and offline states, and what would make a person trust it and tell a friend. Build to that list, then prove it yourself with tests, a journey signed in as that audience on desktop and phone, and live checks with screenshots. Only steps that truly need the founder reach him, last and with the proof attached.
+
+**Unchanged:** CI, money, privacy and identity rules.
+
 ## Owner queue order: FIFO (October 31)
 
 **D-426 (owner delegation, Dec 1): versions decide the order.** Base (go-live) rows first, then v1, then every other open row in FIFO order, then the v1.1 and v2 rows; the go-live gate and every version's rows and exit numbers are in `docs/plans/ROADMAP-versions.md`. Nothing in it turns a switch on by itself.
@@ -352,6 +376,7 @@ every endpoint here; record the active boundary and its source of truth.
 | Client routes and page states | `client/src/App.tsx`, `client/src/pages/`; React Query owns server state, explicit loading/empty/error states, no fabricated records |
 | WorkOS seeker/admin auth | `client/src/_core/auth.tsx`, `server/_core/workosAuth.ts`, `server/_core/sdk.ts`; canonical person + verified aliases, revocable sessions |
 | Work-email OTP/referrer enrollment | `server/_core/otpLogin.ts`, `server/workEmailOtp.ts`, `server/privateReferralRoutes.ts`; receipt-backed OTP state, atomic verified-email enrollment |
+| Referrer continuity storage only (0129; no active routes) | `drizzle/schema.ts` and SELECT-only `server/schemaReconcile.ts` model migrated email owners, continuity intents, employment events and retained alias retirement. `server/identityEmailOwnership.ts` provides immutable verified-email allocation; `server/referrerContinuityRows.ts` validates full v1 SQL receipts; `server/referrerContinuityStore.ts` supplies source/session-bound transactional operations and immutable recovery; `server/referrerContinuityState.ts` provides exact-owner private aggregates/current-employment and ended-credential reads. Callers must recheck actual selected-session authority and commit alias/witness/event/audit writes atomically. No allocator cutover, mounted route, login/employment behavior or activation; both creation switches stay off. |
 | Verified-referrer gate (`/api/company-referrals/access`; `/queue`, `/inbox` referring side, `/referrer/impact`, `/post-opportunity`, `/alerts` referral routing, account-menu referrer links) | `shared/referrerAccess.ts` (contract + the one `isVerifiedReferrer` predicate), `client/src/hooks/useReferrerAccess.ts`; server verdict only (never the session's emails): checking -> verified/unverified, failed check = retryable error, never the gate |
 | Health and release identity (`/api/health*`) | `server/healthRoutes.ts`, `src/worker.ts`; live -> validating/failed -> ready, exact baked SHA |
 | Job-link preview (`/api/job-link/preview`) | `server/jobLinkPreviewRoutes.ts`, `server/employerRouting.ts`; validated public URL -> fresh/stale/error preview |
