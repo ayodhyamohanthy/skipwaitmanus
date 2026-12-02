@@ -157,6 +157,18 @@ contains no cookies, auth state, headers, codes or request bodies. The additiona
 CI upload retains only these PNGs and the receipt JSON for 14 days, not traces
 or credentials. Existing failure-artifact handling is unchanged.
 
+`e2e/mobileV2Capture.ts` writes each exact-viewport PNG and
+`mobile-v2-receipt-layout-${name}.json` **before** any hard layout assertion.
+The JSON contains viewport/document/body widths, control geometry, helper-source
+SHA-256 and up to 25 horizontally out-of-viewport elements with allow-listed
+tag/role/test-ID/class, boxes and computed sizing/grid/position styles. It never
+reads text content, form values, element IDs, account IDs, headers or cookies;
+numeric/dynamic test IDs are redacted. The existing receipt glob includes these
+diagnostics without a workflow change. Zero-overflow, control bounds and
+first-screen checks still fail strictly; recording a failure does not waive it.
+CI must capture the actual authenticated 320px failure before a product fix is
+chosen; an isolated drawer fixture is not evidence of its cause.
+
 Discovery/typechecking are not journey execution. Without local MySQL/Docker,
 the real journey remains **not executed locally** until its CI run proves it.
 The main TypeScript project excludes E2E files. For a direct spec check, create
@@ -169,11 +181,11 @@ Even a green run is not desktop comparison, real provider/email, physical-phone,
 keyboard/screen-reader, every-language, offline/slow-network or canonical-live
 release proof, and grants no activation permission.
 
-## Independent native-keyboard and denied-storage proof — failed acceptance
+## Independent native-keyboard and denied-storage proof — pre-fix history
 
 `node design/goal-ui/captures/mobile-v2-release/keyboard.mjs` was actually run
 on December 2, 2026, against source `6fc918b2652407193f9288a3ce99464b9d881c9b`.
-The latest `keyboard-proof.json` records **12/14 scenario passes, 2 failures**
+The preserved `keyboard-before-focus-fix.json` records **12/14 scenario passes, 2 failures**
 and 19 exact-viewport PNGs at 390×664, 320×568 and 1280×800. It exits **1**;
 this is not a keyboard-accessibility acceptance pass.
 
@@ -196,7 +208,7 @@ this is not a keyboard-accessibility acceptance pass.
 
 The runner owns preview PID **96133**, started with a minimal environment and
 the documented `NODE_ENV=production`; shutdown is verified and port 4311 is
-free. It refuses an occupied port. Latest source/harness hashes, PNG hashes and
+free. It refuses an occupied port. That run's source/harness hashes, PNG hashes and
 dimensions were checked; both on-disk switches remain false. There were zero
 uncaught page errors, unexpected APIs or auth mutations. External HTTP/socket
 traffic and service workers were blocked; only local Vite HMR was permitted.
@@ -207,8 +219,9 @@ are verified current artifacts. The documented production environment resolved
 the blank render; the earlier HMR-only correction had not. This signed-out,
 fake-auth-boundary proof sends no email, creates no genuine session and never
 mocks referral creation. It is not screen-reader certification, physical-phone,
-real-provider, authenticated, all-language or live-release proof. Fixing focus
-return and re-proving it remains necessary; **activation is not authorized**.
+real-provider, authenticated, all-language or live-release proof. Focus return
+still required repair at that source; the completed post-fix rerun is recorded
+below. **Activation is not authorized**.
 
 ## Completed switch-off desktop comparison — signed-out simulation only
 
@@ -248,9 +261,42 @@ preserved browser proof. Optional native `Dialog.Trigger` support in `GoalSheet`
 and the existing More ways button wired through it in `GoalSeekerForm` now fix
 focus return in source: the regression was RED (2 failures), then GREEN (4
 focus/reset tests); all 71 combined focused tests and typecheck passed. The
-browser keyboard rerun remains pending. Last CI run `46808445680` passed 128
+unchanged browser keyboard rerun subsequently passed as recorded below. Last CI run `46808445680` passed 128
 existing E2E tests; the new journeys were blocked by an overbroad local-passkey
 challenge guard, now corrected, but the full journey remains unverified. CI
 unit shards were all green; local full Vitest had 32 file failures under load,
 so no local full-gate pass is claimed. Draft PR #1932 remains pending CI
 acceptance; both mobile switches stay off, and activation is not authorized.
+
+## Post-fix native-keyboard rerun — 14/14 bounded checks passed
+
+On December 2, 2026 (05:30:11–05:31:29 UTC), the existing, unchanged
+`keyboard.mjs` was syntax-checked and executed at immutable source
+`f6a404bed34a7060cf8beda71155dce46e3216a2`. It exited **0**: **14/14 checks
+passed, 0 failed**, with **19 exact-viewport PNGs** at 390×664, 320×568 and
+1280×800. `keyboard-proof.json` is the current receipt; the pre-fix receipt is
+preserved separately in `keyboard-before-focus-fix.json` and in Git history.
+
+Native Tab/Enter role choice, visible focus, named headings/form labels,
+referrer-only methods and both denied-storage forms passed at every size.
+Both phone sheets contained all six controls through 13 Tab and 13 Shift+Tab
+presses each. Escape closed each sheet and the final focus assertions confirmed
+the trigger was active and `:focus-visible`. The actual return-focus images
+were visually inspected:
+- `keyboard-sheet-escape-restored-390x664.png`
+- `keyboard-sheet-escape-restored-320x568.png`
+
+All 19 current PNG SHA-256 hashes/dimensions and the unchanged harness hash
+`9fee190bb977efbbb289bb7a6a771c84d9845b3e79abf1a1eb32b78a7c3f04d4` were
+verified. There were zero page errors, unexpected APIs or auth mutations.
+The runner's own preview PID **16297** was stopped in cleanup; port **4311**
+was confirmed free. No script, assertion or product source was changed for
+this rerun; both disk switches remain false. This remains signed-out,
+controlled-auth-boundary Chromium evidence—not screen-reader certification,
+physical-device, real-provider/email, authenticated or production-release proof.
+It authorizes no activation.
+
+Synthetic drawer exploration (December 2, 2026): the isolated 320×568 filled
+and sending states measured 0px overflow, not CI’s 45px failure. The inconclusive
+evidence is archived outside this repository; actual failing-state CI diagnostics
+remain pending, and no product fix is claimed.

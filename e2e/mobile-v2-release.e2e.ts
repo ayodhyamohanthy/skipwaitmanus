@@ -4,13 +4,14 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { BrowserContext, Locator, Page, TestInfo } from "playwright/test";
+import type { BrowserContext } from "playwright/test";
 import { createServer, type ViteDevServer } from "vite";
 import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
 import { lockedAskAttachmentSchema } from "../shared/referrerAskView";
 import { referrerAccessResponseSchema } from "../shared/referrerAccess";
 import { devSignIn, expect, expectCreated, REASONS, sendAsk, test } from "./fixtures";
+import { capture } from "./mobileV2Capture";
 
 const ORIGIN = "http://127.0.0.1:4312";
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -101,24 +102,6 @@ async function isolate(context: BrowserContext) {
     if (new URL(socket.url()).host === "127.0.0.1:4312") socket.connectToServer();
     else socket.close();
   });
-}
-
-async function capture(page: Page, info: TestInfo, name: string, controls: Locator[] = [], firstScreen = false) {
-  await page.evaluate(() => document.fonts.ready);
-  for (const control of controls) {
-    await expect(control).toBeVisible();
-    if (firstScreen) await expect(control).toBeInViewport({ ratio: 1 });
-    else await control.scrollIntoViewIfNeeded();
-    const box = await control.boundingBox();
-    if (!box) throw new Error(`Missing control box: ${name}`);
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
-  }
-  await page.evaluate(() => window.scrollTo(0, 0));
-  expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth)).toBeLessThanOrEqual(0);
-  const png = await page.screenshot({ path: info.outputPath(`mobile-v2-${name}.png`), fullPage: false });
-  expect({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) }).toEqual(page.viewportSize());
-  expect(await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))).toEqual(page.viewportSize());
 }
 
 for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }]) {
