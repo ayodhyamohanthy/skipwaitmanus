@@ -162,6 +162,9 @@ const readFileText = (file: File) => new Promise<string>((resolve, reject) => {
 });
 
 beforeEach(() => {
+  // XP-cookie-notice mounts the cookie choices on Explore; these drawer tests run as a visitor who already chose,
+  // so the notice is not a second dialog beside the drawer under test.
+  localStorage.setItem("skipwait:cookie-consent", "essential");
   authState.isLoaded = true;
   authState.isSignedIn = true;
   accessState.status = "unverified";
