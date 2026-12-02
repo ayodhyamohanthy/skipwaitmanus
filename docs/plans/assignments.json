@@ -456,7 +456,7 @@
       "tier": 1,
       "lane": "privacy-erasure-workflow",
       "branch": "agent/queue/privacy-erasure-workflow",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-436",
       "dependsOn": [],
       "owns": [
@@ -475,6 +475,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-436. ERASURE_COMPLETION_ENABLED off. Fixtures only, never real data in QA. No Terms/Privacy text change: stop and report a sentence that cannot be met. A schema change, if any, is a separate migration row registered first.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "PRIVACY-erasure-release",
+      "title": "Turn on erasure completion: ERASURE_COMPLETION_ENABLED true after a live check on a test account (Base, D-436)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-workflow.md",
+      "tier": 1,
+      "lane": "privacy-erasure-release",
+      "branch": "agent/queue/privacy-erasure-release",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [
+        "PRIVACY-erasure-workflow"
+      ],
+      "owns": [
+        "shared/privacyErasure.ts",
+        "shared/privacyErasure.test.ts",
+        "design/goal-ui/captures/privacy-erasure/**",
+        "docs/plans/PRIVACY-erasure-workflow.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-436 release: flip only the constant and its pin. Before landing: admin captures at 1280/375 in the QA sandbox (REVIEWER_ALLOW_ADMIN there only), a fixture or sandbox journey request -> review -> complete, and the founder's decision on the provider-side gaps listed in the packet Status (Clarity/Sentry/Chargebee customer record). A live erasure is an action on a real account: run it only on a test account the founder names.",
       "epic": "ROADMAP"
     },
     {
@@ -541,7 +564,7 @@
       "tier": 1,
       "lane": "byor-release",
       "branch": "agent/queue/byor-release",
-      "status": "todo",
+      "status": "in-review",
       "syncedTo": "D-426",
       "dependsOn": [
         "D-090-BYOR"
