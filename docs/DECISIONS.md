@@ -1779,3 +1779,34 @@ that the release or Base gate passed. All unrelated rows/order/holders remain.
 Affects tasks: XP-landing-mobile, XP-landing-mobile-release. This is execution
 routing of decided work, no new owner-policy ID, activation, price, legal,
 login, money, credential, setting, migration or spending permission.
+
+
+## December 2: D-438 answer-time execution packet (decided under D-200/D-223)
+
+Cline GPT-6 · 33d0 audited main `b60f64b55`, D-438's architect assignment,
+the existing monthly company signal, creation-based admin latency, durable
+visibility/decision events and seeker surfaces. The executable packet
+`docs/plans/SEEKER-wait-expectation.md` registers three file-owned contracts,
+backend and UI children immediately before the retained v1 release parent.
+All unrelated row contents, order and holders remain unchanged.
+
+The new read uses first visibility, full-history first voluntary answer before
+the 90-day window, and three answered requests plus three distinct canonical
+deciding people. Public output has no counts, actor/activity data or new
+availability field. Historical median wording is not a response deadline;
+uncovered/held/reconfirmation states keep their existing authorized explanations.
+The admin's answered-cohort median is distinct from its matured visibility
+cohort's within-72-hour fraction, which includes unanswered requests. Existing
+monthly company signals and the 28-day admin baseline are unchanged.
+
+`COMPANY_RESPONSE_TIME_ENABLED` starts off. Existing clocks/events need no new
+storage; bounded-query proof may require a separately registered migration,
+never a silent schema change. Real MySQL, accessible audience journeys,
+1280/390/320 captures, exact CI, canonical/seven-light release proof and a 24-hour
+watch remain unverified release gates. Rating 9/10: truthful optional context
+helps returning seekers; answered-only medians cannot predict unanswered or
+pre-coverage waiting, so the UI states that limitation. This is execution
+planning, no runtime, rollout, new owner-policy ID, price, legal, login, money,
+notification, dependency, setting or spending change.
+Affects tasks: SEEKER-wait-expectation, SEEKER-wait-contracts,
+SEEKER-wait-backend, SEEKER-wait-ui.

@@ -2007,23 +2007,121 @@
       "epic": "ROADMAP"
     },
     {
-      "id": "SEEKER-wait-expectation",
-      "title": "A waiting seeker sees how long verified employees at that company usually take to answer, only above the 3-request/3-referrer floor; plus the v1 time-to-first-answer admin metric (v1, D-438)",
+      "id": "SEEKER-wait-contracts",
+      "title": "Lock private company answer-time and admin cohort contracts; shared switch starts off (v1, D-438)",
       "row": "ROADMAP",
-      "packet": "docs/plans/QUALITY-ten-gaps.md",
-      "status": "architect",
+      "packet": "docs/plans/SEEKER-wait-expectation.md",
+      "status": "todo",
       "syncedTo": "D-438",
       "epic": "ROADMAP",
       "tier": 1,
-      "lane": "seeker-wait-expectation",
-      "branch": "agent/queue/seeker-wait-expectation",
+      "lane": "seeker-wait-contracts",
+      "branch": "agent/queue/seeker-wait-contracts",
       "dependsOn": [],
       "owns": [
-        "docs/plans/",
-        "docs/plans/QUALITY-ten-gaps.md",
+        "shared/companyResponseTime.ts",
+        "shared/companyResponseTime.test.ts",
+        "docs/plans/SEEKER-wait-expectation.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-438 (3). Architect first: write the executable packet and file-owned build rows plus a release row (switch off). Nothing per referrer, no seen/viewed signal (D-006); below the floor an honest line, never an invented figure (D-153)."
+      "note": "Strict company/admin schemas, first-visibility 90-day cohort and 3-request/3-canonical-deciding-referrer floors. COMPANY_RESPONSE_TIME_ENABLED=false; no routes or activation."
+    },
+    {
+      "id": "SEEKER-wait-backend",
+      "title": "Read first-visibility answer cohorts with canonical-person floors and authorized private routes (v1, D-438)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEEKER-wait-expectation.md",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "lane": "seeker-wait-backend",
+      "branch": "agent/queue/seeker-wait-backend",
+      "dependsOn": [
+        "SEEKER-wait-contracts"
+      ],
+      "owns": [
+        "server/companyResponseTime.ts",
+        "server/companyResponseTimeSource.ts",
+        "server/companyResponseTimeRoutes.ts",
+        "server/companyResponseTime.test.ts",
+        "server/companyResponseTimeSource.test.ts",
+        "server/companyResponseTimeRoutes.test.ts",
+        "server/_core/index.ts",
+        "e2e/company-response-time.e2e.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "docs/plans/SEEKER-wait-expectation.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Read-only source/routes; own-request scope before aggregation; admin matured denominator includes unanswered requests. No lifecycle/money/provider writes, no legacy baseline/signal changes. Real MySQL and bounded query-plan proof; switch stays off."
+    },
+    {
+      "id": "SEEKER-wait-ui",
+      "title": "Add optional answer-time context to the composer, own waiting requests and admin flow health (v1, D-438)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEEKER-wait-expectation.md",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "lane": "seeker-wait-ui",
+      "branch": "agent/queue/seeker-wait-ui",
+      "dependsOn": [
+        "SEEKER-wait-backend"
+      ],
+      "owns": [
+        "client/src/components/requests/CompanyResponseTime.tsx",
+        "client/src/components/requests/companyResponseTime.test.tsx",
+        "client/src/lib/companyResponseTimeApi.ts",
+        "client/src/lib/companyResponseTimeApi.test.ts",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/exploreDrawer.test.tsx",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.goal.test.tsx",
+        "client/src/pages/goal/admin-ops/GoalResponseTimePanel.tsx",
+        "client/src/pages/goal/admin-ops/GoalResponseTimePanel.test.tsx",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "design/goal-ui/content.json",
+        "design/goal-ui/captures/seeker-wait/**",
+        "docs/plans/SEEKER-wait-expectation.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Independent account-scoped React Query, coarse historical wording and honest sparse/offline states; no Send dependency or availability oracle. Existing goal UI/i18n, 1280/390/320 captures; switch stays off."
+    },
+    {
+      "id": "SEEKER-wait-expectation",
+      "title": "Release verified company answer-time context and the v1 first-answer admin metric (v1, D-438)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEEKER-wait-expectation.md",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "lane": "seeker-wait-expectation",
+      "branch": "agent/queue/seeker-wait-expectation",
+      "dependsOn": [
+        "SEEKER-wait-backend",
+        "SEEKER-wait-ui"
+      ],
+      "owns": [
+        "shared/companyResponseTime.ts (switch only)",
+        "shared/companyResponseTime.test.ts",
+        "e2e/company-response-time.e2e.ts",
+        "design/goal-ui/captures/seeker-wait/**",
+        "docs/qa/seeker-wait-expectation.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/QUALITY-ten-gaps.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/PRD.md",
+        "AGENTS.md",
+        "docs/DECISIONS.md",
+        "docs/plans/SEEKER-wait-expectation.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Retained release, not planning-only done. Shared switch off until child/real-MySQL/query-plan proof, audience journeys and 1280/390/320 captures; exact CI, canonical/seven-light acceptance and 24h watch. No sparse figures or per-referrer signals."
     },
     {
       "id": "I18N-hindi",
