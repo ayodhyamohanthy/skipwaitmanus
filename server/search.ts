@@ -13,7 +13,7 @@ import { and, eq, isNull, like, or } from "drizzle-orm";
 import { getDomainWithoutSuffix } from "tldts";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
-import { jobMatchesLocation, locationTerms } from "../shared/jobLocation";
+import { jobMatchesLocation, locationTerms, splitTrailingLocation } from "../shared/jobLocation";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { catalogJobs, companies as companiesTable, companyJobSources } from "../drizzle/schema";
@@ -256,15 +256,21 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   }
 
   const bySlug = new Map(snapshot.companies.map(company => [company.slug, company]));
-  const companies = searchCompanies(snapshot.companies, query)
+  const companiesFor = (text: string) => searchCompanies(snapshot.companies, text)
     .map(company => bySlug.get(company.slug))
     .filter((company): company is AdminCompany => company !== undefined)
     .slice(0, SEARCH_COMPANY_LIMIT)
     .map(company => companyHit(company, snapshot.presentIds));
-  const outcome = await discoverSafely(deps, query, clientKey);
+  // D-441: "software engineer bengaluru" searches "software engineer" with Bengaluru first, unless the
+  // location box already says where. A company whose own name ends with a place still matches whole.
+  const split = location ? null : splitTrailingLocation(query);
+  const whole = companiesFor(query);
+  const companies = whole.length > 0 || !split ? whole : companiesFor(split.query);
+  const searchText = split && whole.length === 0 ? split.query : query;
+  const outcome = await discoverSafely(deps, searchText, clientKey);
   const discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
   const jobs = deps.catalogEnabled()
-    ? (await rankedSearchJobs(deps, query, location)).map(row => jobHit(row, snapshot.presentIds))
+    ? (await rankedSearchJobs(deps, searchText, location ?? (searchText === query ? undefined : split?.location))).map(row => jobHit(row, snapshot.presentIds))
     : [];
   const kind: SearchInputKind = companies.length > 0 || discovered.length > 0 ? "company-name" : "job-title";
   return searchResponseSchema.parse({
@@ -272,7 +278,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     query,
     companies,
     discovered,
-    ...(COMPANY_DISCOVERY_ENABLED && normalize(query).length >= COMPANY_DISCOVERY_MIN_QUERY ? { discoveryState: outcome.state } : {}),
+    ...(COMPANY_DISCOVERY_ENABLED && normalize(searchText).length >= COMPANY_DISCOVERY_MIN_QUERY ? { discoveryState: outcome.state } : {}),
     jobLink: null,
     jobs,
     catalogState,
