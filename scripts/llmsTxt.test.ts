@@ -30,4 +30,13 @@ describe("llms.txt (D-443)", () => {
     expect(text).toContain("only inside that person's own signed-in account");
     expect(text).not.toMatch(/guaranteed referral|buy a referral|paid referral/i);
   });
+
+  it("robots.txt opens only the public read endpoints to agents and keeps the rest of /api private (D-443)", () => {
+    const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
+    expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual(["/api/companies", "/api/jobs", "/api/search"]);
+    expect(robots).toMatch(/^Disallow: \/api\/$/m);
+    for (const path of ["/api/admin", "/api/auth", "/api/company-referrals", "/api/credits", "/api/agent", "/api/documents"]) {
+      expect(allows.filter(allow => allow.startsWith("/api/")).some(allow => path.startsWith(allow))).toBe(false);
+    }
+  });
 });
