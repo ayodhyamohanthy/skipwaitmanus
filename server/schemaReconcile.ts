@@ -253,6 +253,19 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
+  // SEO-company-migration (0133): SELECT-only readiness requires the complete storage tuple.
+  { table: "companySeoSnapshots", column: "domain", definition: "varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "companySeoSnapshots", column: "companyId", definition: "int NULL" },
+  { table: "companySeoSnapshots", column: "schemaVersion", definition: "tinyint unsigned NOT NULL DEFAULT 1" },
+  { table: "companySeoSnapshots", column: "refreshGeneration", definition: "bigint unsigned NOT NULL DEFAULT 0" },
+  { table: "companySeoSnapshots", column: "generation", definition: "bigint unsigned NULL" },
+  { table: "companySeoSnapshots", column: "payload", definition: "json NULL" },
+  { table: "companySeoSnapshots", column: "digest", definition: "char(64) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "companySeoSnapshots", column: "checkedAt", definition: "datetime(3) NULL" },
+  { table: "companySeoSnapshots", column: "expiresAt", definition: "datetime(3) NULL" },
+  { table: "companySeoSnapshots", column: "generatedAt", definition: "datetime(3) NULL" },
+  { table: "companySeoSnapshots", column: "contentLastmod", definition: "datetime(3) NULL" },
+  { table: "companySeoSnapshots", column: "updatedAt", definition: "datetime(3) NOT NULL" },
   // D-057 (0129): explicit app-clock values; no default or update trigger.
   { table: "identityEmailOwners", column: "normalizedVerifiedEmail", definition: "varchar(320) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
   { table: "identityEmailOwners", column: "canonicalPersonId", definition: "int NOT NULL" },

@@ -139,6 +139,39 @@ describe("healthy aggregate-free company SEO snapshots", () => {
     expect(getter).not.toHaveBeenCalled();
     rejectInput({ extra: undefined }); rejectInput({ extra: () => "PRIVATE_SENTINEL" });
   });
+  it("rejects descriptor-spoofing proxies without throwing or executing their hidden getter", () => {
+    const getter = vi.fn(() => { throw new Error("PRIVATE_SENTINEL"); });
+    function spoof<T extends { name: string }>(target: T): T {
+      Object.defineProperty(target, "name", { configurable: true, enumerable: true, get: getter });
+      return new Proxy(target, { getOwnPropertyDescriptor(object, key) {
+        return key === "name" ? { configurable: true, enumerable: true, writable: true, value: "Cedar Labs" }
+          : Reflect.getOwnPropertyDescriptor(object, key);
+      } });
+    }
+    const payload = spoof(serializeCompanySeoSnapshot(ready(), NOW).payload);
+    const schema = createCompanySeoSnapshotSchema(() => NOW);
+    expect(() => schema.safeParse(payload)).not.toThrow();
+    expect(schema.safeParse(payload).success).toBe(false);
+    expect(() => parseCompanySeoSnapshot(payload, NOW)).toThrow(new RegExp(`^${ERROR}$`));
+    expect(() => serializeCompanySeoSnapshot(spoof(ready()), NOW)).toThrow(new RegExp(`^${ERROR}$`));
+    expect(getter).not.toHaveBeenCalled();
+  });
+  it("rejects root and nested proxies before ownKeys can conceal configurable private fields", () => {
+    const ownKeys = vi.fn((target: object) => Reflect.ownKeys(target).filter(key => key !== "privateTarget"));
+    function concealed<T extends object>(target: T): T {
+      Object.defineProperty(target, "privateTarget", { configurable: true, enumerable: true, value: "PRIVATE_SENTINEL" });
+      return new Proxy(target, { ownKeys });
+    }
+    const { payload } = serializeCompanySeoSnapshot(ready(), NOW), job = payload.jobs[0], source = payload.sources[0];
+    for (const value of [new Proxy(payload, {}), concealed({ ...payload }),
+      { ...payload, identity: concealed({ ...payload.identity }) }, { ...payload, jobs: [concealed({ ...job })] },
+      { ...payload, sources: [concealed({ ...source })] }, { ...payload, jobs: concealed([...payload.jobs]) },
+      { ...payload, sources: concealed([...payload.sources]) }, { ...payload, jobs: [{ ...job, locations: concealed([...job.locations]) }] }])
+      rejectStored(value);
+    const revoked = Proxy.revocable(payload, {}); revoked.revoke(); rejectStored(revoked.proxy);
+    expect(ownKeys).not.toHaveBeenCalled();
+    expect(parseCompanySeoSnapshot(JSON.stringify(payload), NOW)).toEqual(payload);
+  });
 });
 
 describe("shared evidence, time and UTF-8 bounds", () => {
@@ -208,6 +241,34 @@ describe("shared evidence, time and UTF-8 bounds", () => {
     expect(JSON.stringify(input).length).toBeLessThan(COMPANY_SEO_MAX_BYTES);
     expect(Buffer.byteLength(JSON.stringify(input), "utf8")).toBeGreaterThan(COMPANY_SEO_MAX_BYTES);
     expect(() => serializeCompanySeoSnapshot(input, NOW)).toThrow(ERROR);
+  });
+  it("reserves canonical DATETIME(3) lastmod bytes even when generatedAt omits milliseconds", () => {
+    const input = { ...ready(), generatedAt: "2026-12-03T12:00:00Z" };
+    expect(serializeCompanySeoSnapshot(input, NOW).digest).toBe(PINNED_DIGEST);
+    input.jobs = Array.from({ length: 50 }, (_, i) => ({ ...input.jobs[0], id: `public-${i}`, locations: Array.from({ length: 20 }, () => "x".repeat(200)) }));
+    input.total = 50;
+    const initial = serializeCompanySeoSnapshot(input, NOW).payload;
+    const wrap = (payload: typeof initial, lastmod: string) => ({ version: 1, document: { ...payload, presence: "unknown", indexable: true }, lastmod });
+    const canonicalLastmod = iso(Date.parse(input.generatedAt));
+    let remaining = COMPANY_SEO_MAX_BYTES - Buffer.byteLength(JSON.stringify(wrap(initial, input.generatedAt)), "utf8");
+    expect(remaining).toBeGreaterThan(0);
+    for (const job of input.jobs) job.locations = job.locations.map(location => {
+      const count = Math.min(remaining, location.length); remaining -= count;
+      return "é".repeat(count) + "x".repeat(location.length - count);
+    });
+    expect(remaining).toBe(0);
+    const candidate = { ...input, digest: initial.digest };
+    expect(Buffer.byteLength(JSON.stringify(wrap(candidate, input.generatedAt)), "utf8")).toBe(COMPANY_SEO_MAX_BYTES);
+    expect(Buffer.byteLength(JSON.stringify(wrap(candidate, canonicalLastmod)), "utf8")).toBe(COMPANY_SEO_MAX_BYTES + 4);
+    expect(createCompanySeoPublicationSchema(() => NOW).safeParse(wrap(candidate, input.generatedAt)).success).toBe(true);
+    expect(createCompanySeoPublicationSchema(() => NOW).safeParse(wrap(candidate, canonicalLastmod)).success).toBe(false);
+    expect(() => serializeCompanySeoSnapshot(input, NOW)).toThrow(ERROR);
+    input.jobs[0].title = input.jobs[0].title.slice(0, -4);
+    const { payload, json } = serializeCompanySeoSnapshot(input, NOW);
+    expect(payload.generatedAt).toBe(input.generatedAt);
+    expect(Buffer.byteLength(JSON.stringify(wrap(payload, canonicalLastmod)), "utf8")).toBe(COMPANY_SEO_MAX_BYTES);
+    expect(createCompanySeoPublicationSchema(() => NOW).safeParse(wrap(payload, canonicalLastmod)).success).toBe(true);
+    expect(parseCompanySeoSnapshot(json, NOW)).toEqual(payload);
   });
   it("does not mutate or retain mutable input references, including frozen nested inputs", () => {
     const input = ready(), before = JSON.stringify(input);

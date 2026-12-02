@@ -1,6 +1,7 @@
 // Healthy public-source evidence only. Ownership/liveness and current directory
 // visibility must still be proven by trusted callers before admission and serving.
 import { createHash } from "node:crypto";
+import { types } from "node:util";
 import { z } from "zod";
 import {
   COMPANY_SEO_MAX_BYTES, companySeoIdentitySchema, companySeoJobSchema, companySeoSourceSchema,
@@ -25,6 +26,7 @@ const inputShape = snapshotShape.omit({ digest: true });
  * No getters/toJSON are invoked, and only plain objects and dense arrays pass.
  * The bounded v1 shape needs at most four nested levels, not arbitrary recursion. */
 function assertJsonData<T>(value: T, ancestors = new Set<object>(), depth = 0): void {
+  if (types.isProxy(value)) throw new Error(INVALID);
   if (value === null || typeof value === "string" || typeof value === "boolean") return;
   if (typeof value === "number" && Number.isFinite(value) && !Object.is(value, -0)) return;
   if (typeof value !== "object" || depth > 8 || ancestors.has(value)) throw new Error(INVALID);
@@ -48,7 +50,7 @@ function assertJsonData<T>(value: T, ancestors = new Set<object>(), depth = 0): 
 
 const jsonObjectSchema = z.custom<object>(value => {
   try {
-    if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+    if (value === null || typeof value !== "object" || types.isProxy(value) || Array.isArray(value)) return false;
     assertJsonData(value);
     return true;
   } catch { return false; }
@@ -71,7 +73,7 @@ function contentDigest(snapshot: CompanySeoSnapshotInput): string {
 
 /** Clock is sampled once on EVERY parse. The shared public contract owns all
  * evidence/URL/reference/total/time invariants; synthetic aggregates are transient.
- * Reserve the ready publication envelope with a full timestamp, not just null.
+ * Reserve the ready publication envelope with canonical millisecond lastmod.
  * Serving must reparse again after joining fresh optional presence/demand. */
 export function createCompanySeoSnapshotSchema(clock: () => number) {
   return jsonObjectSchema.pipe(snapshotShape).superRefine((snapshot, ctx) => {
@@ -84,7 +86,7 @@ export function createCompanySeoSnapshotSchema(clock: () => number) {
       });
       if (!publicDocument.success) { reject(); return; }
       if (snapshot.state === "ready" && !createCompanySeoPublicationSchema(() => nowMs).safeParse({
-        version: 1, document: publicDocument.data, lastmod: snapshot.generatedAt,
+        version: 1, document: publicDocument.data, lastmod: new Date(Date.parse(snapshot.generatedAt)).toISOString(),
       }).success) { reject(); return; }
       if (snapshot.digest !== contentDigest(snapshot)) reject();
     } catch { reject(); }

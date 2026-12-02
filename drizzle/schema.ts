@@ -2,7 +2,7 @@ import { bigint, boolean, char, check, customType, datetime, index, int, json, m
 import { sql } from "drizzle-orm";
 import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import type { ContinuityProofReceipt, ContinuityResult } from "../shared/referrerContinuity";
-import type { CompanySeoDocument } from "../shared/companySeo";
+import type { CompanySeoSnapshotPayload } from "../server/companySeoSnapshot";
 
 
 export const canonicalPeople = mysqlTable("canonicalPeople", {
@@ -455,15 +455,15 @@ export const catalogJobs = mysqlTable("catalogJobs", {
 }, table => [uniqueIndex("catalog_jobs_source_external_unique").on(table.sourceId, table.externalId), index("catalog_jobs_company_closed_idx").on(table.companyId, table.closedAt), index("catalog_jobs_company_level_idx").on(table.companyId, table.level)]);
 
 // SEO-company-migration 0133: durable, public-only company snapshot inventory.
-// The payload is parsed by shared/companySeo before it can be served; refreshGeneration
+// The aggregate-free payload is parsed by server/companySeoSnapshot; refreshGeneration
 // is reserved durably so an older source read cannot overwrite newer content.
 export const companySeoSnapshots = mysqlTable("companySeoSnapshots", {
   domain: varchar("domain", { length: 255 }).notNull(),
   companyId: int("companyId").references(() => companies.id, { onDelete: "set null", onUpdate: "restrict" }),
   schemaVersion: tinyint("schemaVersion", { unsigned: true }).default(1).notNull(),
-  refreshGeneration: bigint("refreshGeneration", { mode: "number", unsigned: true }).default(0).notNull(),
-  generation: bigint("generation", { mode: "number", unsigned: true }),
-  payload: json("payload").$type<CompanySeoDocument>(),
+  refreshGeneration: bigint("refreshGeneration", { mode: "bigint", unsigned: true }).default(BigInt(0)).notNull(),
+  generation: bigint("generation", { mode: "bigint", unsigned: true }),
+  payload: json("payload").$type<CompanySeoSnapshotPayload>(),
   digest: char("digest", { length: 64 }),
   checkedAt: datetime("checkedAt", { fsp: 3 }),
   expiresAt: datetime("expiresAt", { fsp: 3 }),
