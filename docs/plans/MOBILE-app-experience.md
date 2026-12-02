@@ -65,4 +65,4 @@ Each release flips its switch only after an agent signed in as that audience com
 
 ## Status
 - Dec 1 2026: registered by Claude Code · cb1d (D-435).
-- MOBILE-v2-release: in progress — GPT-6.1 Sol · bf61 — 2026-12-02 — branch agent/queue/mobile-v2-release.
+- MOBILE-v2-release: GPT-6.1 Sol · bf61 — 2026-12-02 — [candidate proof](../../design/goal-ui/captures/mobile-v2-release/README.md): 69 focused tests/typecheck/build pass; 39 exact-viewport simulated states captured; real-MySQL CI spec added, execution and activation unverified; both switches off.

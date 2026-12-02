@@ -1,0 +1,151 @@
+# Mobile v2 local proof — not activation acceptance
+
+These scripts render the existing app through the existing production-mode Vite
+configuration. An `enforce: pre` plugin checks an exact, unique source match in
+Home and GoalSignInPage, then changes only the two default props **in memory**.
+Both exported mobile constants must stay false on disk. Source SHA, per-file
+SHA-256, replacement strings and actual transform matches appear in the receipt.
+The server refuses source drift. No UI, authentication method or release switch
+is edited. The `/api` proxy points only to `127.0.0.1:34161`.
+
+Run from the repository root with a minimal environment:
+
+```sh
+env -i PATH="$PATH" HOME="$HOME" NODE_ENV=production node design/goal-ui/captures/mobile-v2-release/serve.mjs
+env -i PATH="$PATH" HOME="$HOME" node design/goal-ui/captures/mobile-v2-release/capture.mjs
+```
+
+The fixed browser origin is `http://127.0.0.1:4311`. All other browser HTTP traffic
+and external WebSockets are blocked; service workers are blocked. Browser API
+requests never reach the proxy in this phase. Auth uses the existing harness's
+tRPC `auth.me` null response; passkey availability is explicitly false. Only OTP
+send and rejected verify transport are simulated. Unknown APIs fail the receipt;
+referral creation is never mocked. No real email is sent. Each viewport gets a
+fresh context, no authenticated identity, no cookies loaded, and no credential
+state, trace, headers or request payloads saved. Fictional reserved-domain emails
+are used. Passkey availability/auth configuration are controlled fixtures, not
+claims about deployment. The inherited local-environment auth fallback is not
+production authentication proof.
+
+Screenshots and `summary.json` are generated in `candidate/`. A failed run exits
+nonzero and saves a failure screenshot; inspect the receipt before claiming a
+pass. Controls are checked for visible, scroll-reachable boxes and zero
+horizontal overflow. Initial control boxes are measured before any scrolling;
+scroll-reachable is not a claim that every recovery control fits above the fold.
+Cold Vite compilation gets a separate 60-second navigation/readiness allowance;
+each control still has a 12-second assertion timeout. Desktop retains inline alternatives rather than a phone
+sheet. These are Chromium viewport captures, not physical-phone/keyboard/AT,
+every-language, authenticated or canonical-live journey evidence.
+
+For switch-off desktop comparison, stop the candidate server, restart it with
+`MOBILE_V2_CANDIDATE=0` in the minimal environment, then rerun capture. Results go
+to `switch-off/`; the capture itself never changes flags. A completed signed-out
+run is necessary but insufficient: genuine local authenticated seeker/referrer
+journeys, the required comparisons, physical-phone checks and the packet's live
+release acceptance remain separate. No activation permission is implied.
+
+## Preserved retry failure and diagnostic boundary
+
+`candidate-initial-failure/summary.json` preserves the original 36-state failed
+run and its desktop retry screenshot. `diagnosis/reproduction.json` compares
+normal seeker entry with malformed-link recovery using value-presence booleans,
+DOM identity and alerts; no entered values are logged. Both retain the email,
+error and enabled retry immediately after HTTP 503 and scrolling. DOM replacement
+and cleared email were observed around some file-path screenshot calls.
+`diagnosis/isolation.json` and `diagnosis/file-write-probe.json` retain the
+buffer-only and separate-file-write controls. No navigation or HMR reload was
+observed; the precise mechanism remains unverified. This is not evidence that
+the authentication application itself caused the reset.
+
+The harness now takes screenshots into memory and writes artifacts only after
+the browser closes. It additionally asserts input-presence booleans remain
+unchanged across every screenshot, keeping all retry and overflow checks. It
+never refills to hide a reset. Existing output is renamed to a timestamped
+`candidate-prior-*` or `switch-off-prior-*` directory before a rerun, not deleted.
+Read the latest receipt for the actual result; these diagnostics are not a pass.
+
+## Full-page capture side effect: instrumented cause
+
+`diagnosis/viewport-comparison.json` records the controlled comparison. During
+full-page desktop referrer-code capture, the 1280×800 window and visual viewport
+transiently became **1×1**, then returned to 1280×800. The phone media query
+changed false → true → false. The responsive branches in
+`client/src/pages/goal/sign-in/GoalSignInPage.tsx` changed, replacing the code
+input with an empty email form. Viewport-only captures of seeker HTTP503 and
+referrer-code states retained the original inputs at exactly 1280×800. This
+supersedes the earlier file-path/artifact-I/O hypothesis; deferring writes alone
+did not prevent the full-page failure.
+
+`candidate-fullpage-diagnostic/` preserves the latest failed full-page run;
+`candidate-initial-failure/` remains intact. Acceptance screenshots now use
+`fullPage: false`, including failure screenshots. Every normal capture asserts
+the PNG dimensions and post-capture window equal the requested viewport, the
+original input nodes remain mounted, and input-state booleans are unchanged.
+All functional, retry and horizontal-overflow assertions remain. Each image
+shows exactly one viewport; below-fold controls are checked by scrolling and
+their measured boxes, not misrepresented as initially visible.
+
+**Real browser resize recovery remains a separate, unverified potential gap.**
+The harness change does not fix or certify state preservation when a real user
+crosses the phone breakpoint. No product source or production constant changed.
+
+## Candidate journey against the disposable E2E MySQL server
+
+`e2e/mobile-v2-release.e2e.ts` is discovered by the existing CI MySQL 8 journey
+job (`pnpm e2e`), before any activation. It starts its own production-mode Vite
+server on `127.0.0.1:4312`, using the repository config, an empty temporary env
+directory, and only a loopback API proxy (`E2E_PORT`, default 3100). Home's prop
+and GoalSignInPage's default are changed only in memory using the same exact,
+unique source targets and SHA-256 drift checks as `serve.mjs`. Unlike that
+signed-out script, this spec accepts either original mobile flag value and
+checks the original declarations and source hashes remain unchanged afterward.
+
+```sh
+# Discovery only: does not start Vite, the API, or MySQL.
+pnpm exec playwright test -c e2e/playwright.config.ts --list
+pnpm check
+# Requires disposable local MySQL 8, the E2E database URL and installed Chromium.
+# prepare resets the E2E database: never point E2E_DATABASE_URL at real data.
+pnpm build
+node scripts/e2e-server.mjs prepare
+pnpm exec playwright test -c e2e/playwright.config.ts e2e/mobile-v2-release.e2e.ts
+```
+
+Each 390×664 and 320×568 journey has fresh seeker and seeded-referrer contexts.
+Only the seeker email-code send/verify provider boundary and posting preview
+are simulated; verify establishes a genuine local dev-auth session. Directory,
+auth.me, referrer access, quote, upload and referral creation reach the real
+backend. Setup reuses or creates only the synthetic `acme.example` directory
+entry through the seeded administrator API. Each created request is withdrawn
+by its owner in `finally`, after the accepting referrer steps back through the
+existing own-request API. The seeker returns to `/explore` after simulated
+provider completion and searches again using the real search UI. The selected
+company's native drawer handles link, reasons, file selection and send without
+direct navigation to `/ask`. The new request must reach the real referrer inbox;
+its exact-ID deep link opens the decision pane. Locked preview/file denial and
+hidden name/filename are checked before the real **Accept & connect** action;
+the resulting conversation must reveal the name and permit the uploaded file.
+Missing delivery, controls or acceptance fails the test, never a conditional
+skip. Cleanup reconciles the owner's own status, steps back if approved, checks
+document access is revoked, then withdraws only that request. Browser external HTTP/WebSocket traffic
+and service workers are blocked; no email, provider login or payment is needed.
+
+Viewport-only `mobile-v2-*.png` files check dimensions, control boxes and
+horizontal overflow, with first-screen checks on landing and initial sign-in
+controls. The attached sanitized receipt records original flag declarations,
+source hashes, transform matches and the real/simulated/gap distinctions; it
+contains no cookies, auth state, headers, codes or request bodies. The additional
+CI upload retains only these PNGs and the receipt JSON for 14 days, not traces
+or credentials. Existing failure-artifact handling is unchanged.
+
+Discovery/typechecking are not journey execution. Without local MySQL/Docker,
+the real journey remains **not executed locally** until its CI run proves it.
+The main TypeScript project excludes E2E files. For a direct spec check, create
+an external temporary `tsconfig.json` extending the repository's absolute
+`tsconfig.json`, with `include` containing the absolute spec path, `exclude: []`,
+and `compilerOptions.incremental: false`, then run `pnpm exec tsc --project`
+against that temporary config. Keep the temporary file out of the worktree.
+
+Even a green run is not desktop comparison, real provider/email, physical-phone,
+keyboard/screen-reader, every-language, offline/slow-network or canonical-live
+release proof, and grants no activation permission.
