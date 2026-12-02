@@ -126,15 +126,17 @@ for (const change of [
   "ADD COLUMN userId INT NULL",
   "DROP PRIMARY KEY, ADD PRIMARY KEY (domain,schemaVersion)",
   "DROP INDEX company_seo_snapshots_expiry_idx, ADD INDEX company_seo_snapshots_expiry_idx (generatedAt,domain)",
-  "DROP FOREIGN KEY company_seo_snapshots_company_fk, ADD CONSTRAINT company_seo_snapshots_company_fk FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE ON UPDATE RESTRICT",
+  ["DROP FOREIGN KEY company_seo_snapshots_company_fk", "ADD CONSTRAINT company_seo_snapshots_company_fk FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE ON UPDATE RESTRICT"],
   "ADD UNIQUE KEY unexpected_company_unique (companyId)",
   "ADD CONSTRAINT unexpected_generation_ck CHECK (generation < 2)",
-  "DROP FOREIGN KEY company_seo_snapshots_company_fk, ENGINE=MyISAM",
+  ["DROP FOREIGN KEY company_seo_snapshots_company_fk", "ENGINE=MyISAM"],
 ]) {
   test(`incompatible storage refuses without rewriting it: ${change}`, async () => {
     await withDatabase(async ({ db, apply }) => {
       await apply();
-      await db.query(`ALTER TABLE ${table} ${change}`);
+      for (const statement of typeof change === "string" ? [change] : change) {
+        await db.query(`ALTER TABLE ${table} ${statement}`);
+      }
       const before = await definition(db);
       await expect(apply()).rejects.toMatchObject({ code: "ER_BAD_FIELD_ERROR" });
       expect(await definition(db)).toEqual(before);
