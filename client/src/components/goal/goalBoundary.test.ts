@@ -29,6 +29,8 @@ MOVED_SURFACES.add("components/requests/BothRolesSheet.tsx");
 // D-089.ui (D-414 (2)): the referral-link panel, new and goal-native, mounted only by the goal /referrer-home aside
 // while REQUEST_INBOX_LINK_ENABLED is on.
 MOVED_SURFACES.add("components/referrer-home/GoalReferralLinkPanel.tsx");
+// MOBILE-device-native (D-435 (3)): the Android share target, new and goal-native (behind MOBILE_DEVICE_NATIVE).
+MOVED_SURFACES.add("pages/ShareTarget.tsx");
 // SEARCH-worldwide-company-jobs (D-423/D-424): a worldwide company's careers-board jobs with filters, new and
 // goal-native, rendered only by the already-moved Explore page while DISCOVERED_JOBS_ENABLED is on.
 MOVED_SURFACES.add("pages/explore/DiscoveredCompanyJobs.tsx");

@@ -43,9 +43,9 @@ Use what the phone already offers, each with a working fallback:
 - **Paste a job link** in one tap: the clipboard is read only when the person taps Paste, then goes to the existing job-link preview.
 - **Resume from the phone:** the file picker opens Files, iCloud Drive and Google Drive (`accept` PDF/DOCX), with progress shown.
 - **Code autofill:** every six-digit code field uses `autocomplete="one-time-code"` and `inputmode="numeric"`, so the keyboard offers the code from Mail or Messages. This covers the D-406 email-link code, the referrer work-email code and step-up.
-- **"Near me"** on job location filters asks for location only when tapped, uses it for the filter alone, and never stores or sends it anywhere else.
+- **"Near me"** on job location filters asks for location only when tapped, uses it for the filter alone, and never stores or sends it anywhere else. Split to `MOBILE-near-me` (architect): it needs a way to match a location to job locations without a third-party geocoder.
 - **Haptic tick** (`navigator.vibrate(10)`, Android only) on the one commit per screen: send request, accept, refer.
-- **Share target (Android installed app):** the manifest's `share_target` puts SkipWait in the share sheet, so a job link shared from LinkedIn or Chrome opens `/ask` prefilled (GET `/share?url=`, validated like any pasted link). iOS has no share target, so Paste is its path.
+- **Share target (Android installed app):** the manifest's `share_target` puts SkipWait in the share sheet, so a job link shared from LinkedIn or Chrome opens `/ask` prefilled (GET `/share-target?url=`, validated like any pasted link; `/share` is the existing share hub). iOS has no share target, so Paste is its path.
 - **Passkeys and Face ID** are `DEVICE-SIGNIN-seeker-release` (on with the owner present).
 - **Push notifications** are `PUSH-notifications`, moved to v1 by D-435 (5).
 
@@ -65,3 +65,4 @@ Each release flips its switch only after an agent signed in as that audience com
 
 ## Status
 - Dec 1 2026: registered by Claude Code · cb1d (D-435).
+- MOBILE-device-native: built behind `MOBILE_DEVICE_NATIVE` (off) — Claude Code · e451 — 2026-12-02 — branch agent/queue/mobile-device-native. Share: `GoalShareButton` on the company page (switch off is the same copy button word for word); BYOR already used the share sheet; SHARE rows reuse the control. Paste: `GoalPasteButton` on `/ask` and the company drawer while the link field is empty. Share target: `/share-target` (because `/share` is the share hub); the manifest gets `share_target` only with the switch (pinned). Haptic: Send in both composers, Accept and Mark referred in the thread, Accept in the email review. Code autofill: already on all seven code fields, now pinned. Resume: the existing pickers already open Files and Drive (`accept` PDF/DOC/DOCX). [Captures](../../design/goal-ui/captures/mobile-device-native/) at 390/320/1280 with the switch on locally and switch-off controls; real Chromium journey: share → `/ask` prefilled, Paste fills the field. **Not built: "near me"**: matching a location to job locations needs a third-party geocoder (forbidden here) or a bundled city list, so it moves to `MOBILE-near-me` (architect). Still unverified: a physical Android phone (share sheet, share target, vibrate); that is the release check.
