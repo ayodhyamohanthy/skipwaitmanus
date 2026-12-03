@@ -21,6 +21,7 @@ import { createAuthActivityRetention } from "./authActivityRetention";
 import { createReviewDeliveryRetry } from "./reviewDeliveryRetry";
 import { createAgentAutoSendDigest } from "./agentAutoSendDigest";
 import { createPoolReviewEmail } from "./poolReviewEmail";
+import { createCareersSiteRefresh } from "./careersSite";
 import { createReachRetention } from "./reachRetention";
 import type { ScheduledJobDefinition } from "./scheduledJobRunner";
 
@@ -175,6 +176,14 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createReachRetention(),
+  },
+  {
+    // SEARCH-careers-site-detect (D-432): re-checks recently viewed careers sites.
+    name: "careers-site-refresh",
+    description: "Re-checks the careers page and job board of companies viewed in the last week before their cached check ages out, at most 10 a run; read-only, honours robots.txt",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createCareersSiteRefresh(),
   },
   {
     // SEARCH-jobs-index (D-432 (3)): grows the job catalog worldwide in the background, last in the tick so it

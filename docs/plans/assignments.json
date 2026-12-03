@@ -634,7 +634,7 @@
       "tier": 2,
       "lane": "search-careers-site-detect",
       "branch": "agent/queue/search-careers-site-detect",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-457",
       "dependsOn": [],
       "owns": [
@@ -653,6 +653,31 @@
         "client/src/pages/explore/careersPageLink.test.tsx"
       ],
       "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting. D-432 (1): the company page always shows \"Open <company>'s careers page\" once found. Dec 3 unblock: continue published carrier 413387a87 in an isolated worktree; preserve predecessor's unpublished files, finish the careers link/integration, and audit D-452 source restrictions before runtime acceptance.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-careers-site-release",
+      "title": "Turn on the built careers-site check and the \"Open <company>'s careers page\" link (CAREERS_SITE_ENABLED true), with a sandbox run, captures at 1280/390 and a 24 h Sentry watch",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-careers-site-release",
+      "branch": "agent/queue/search-careers-site-release",
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [
+        "SEARCH-careers-site-detect"
+      ],
+      "owns": [
+        "shared/careersSite.ts",
+        "server/careersSite.test.ts",
+        "server/careersSiteRoutes.test.ts",
+        "client/src/pages/explore/careersPageLink.test.tsx",
+        "design/goal-ui/captures/search-careers-site-release/**",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false); D-459: a built switch with no release row stays off. Flip only after the sandbox check in the packet. Rollback: CAREERS_SITE_ENABLED = false.",
       "epic": "ROADMAP"
     },
     {
