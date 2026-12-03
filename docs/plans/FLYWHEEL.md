@@ -19,7 +19,7 @@ Each turn of the wheel brings the next side in.
 | Action | Reward | Status |
 |---|---|---|
 | A seeker's friend joins with their link and sends a first request | Each gets 1 extra referral request; the inviter's unlocks on their next sent request, the friend's on their first | Live (`PERSONAL_REFERRAL_REWARD_TOKENS = 1`, `GoalShareHub`) |
-| A seeker brings an employee who verifies a work email at a company | Today 1 extra referral request. **Proposed: 3, once per company, at most 3 companies a month** (owner yes needed: free referrals are money, D-434 reserved list) | Live at 1 (`COMPANY_COVERAGE_REWARD_TOKENS = 1`); the change is `FLYWHEEL-supply-reward` |
+| A seeker brings an employee who verifies a work email at a company | Today 1 extra referral request. **Approved: 3, once per company, at most 3 companies a month** (owner's yes, D-457) | Live at 1 (`COMPANY_COVERAGE_REWARD_TOKENS = 1`); the change is `FLYWHEEL-supply-reward` |
 | A referrer invites a colleague at the same company | **No credits, money or perks (D-055, employer rules).** What they get: the waiting requests are shared across more colleagues, and a private line on their impact page saying how many people their colleagues have since helped | `FLYWHEEL-colleague-invite` (new) |
 | A referrer helps people | Private recognition only: impact stats, thank-yous, their own request link, the impact card they choose to share. Never ranked, never public (D-057) | Impact page live; card built and switched off (`SHARE-impact-card-release`) |
 | A seeker brings people in | A private "people you brought in" line on the share hub: referrers who verified through them and how many people those referrers have helped | Part of `FLYWHEEL-supply-reward` |
@@ -38,7 +38,7 @@ Each turn of the wheel brings the next side in.
 1. `BYOR-release`: built, release only.
 2. `SHARE-impact-card-release`: built, release only.
 3. `FLYWHEEL-colleague-invite` (new, Tier 2, switch `COLLEAGUE_INVITE_ENABLED` off): on the referrer home, one card "Bring a colleague at <Company>" with a link to `/referrer?company=<domain>`. When at least one request is waiting at the company, the card says how many (count only, never who). No reward, no ledger write.
-4. `FLYWHEEL-supply-reward` (new, Tier 1 money, switch `SUPPLY_REWARD_V2_ENABLED` off, parked at `owner` for the amount): raise the coverage reward to 3 once per company per canonical person, cap 3 a month, and add the "people you brought in" line. Built ahead behind its switch (D-399); it turns on only after the owner's one-line yes on the amount.
+4. `FLYWHEEL-supply-reward` (new, Tier 1 money, switch `SUPPLY_REWARD_V2_ENABLED` off; the amount was approved by the owner in D-457): raise the coverage reward to 3 once per company per canonical person, cap 3 a month, and add the "people you brought in" line. Built ahead behind its switch (D-399); the owner approved the amount (D-457); it turns on through its own release after acceptance proof.
 5. The `SHARE-*` chain, already registered.
 6. Measurement: the weekly reach report (`REACH-*`) gains two counts, verified referrers who arrived through an invite and seekers who arrived through one, so the wheel's speed is a number, not a feeling.
 
@@ -51,7 +51,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 | Win one dense network at a time (Facebook: Harvard, then campus by campus; Slack and Zoom: one team, then the company) | Company by company: 3 verified referrers at one company before the next; colleague invite inside the company | 9 | GROWTH engine 1, `FLYWHEEL-colleague-invite`, `REACH-*` |
 | Public pages that search indexes (LinkedIn profiles, Amazon product pages) | A public page per company with its jobs, readable without JavaScript and by AI assistants | 9 | Live (D-443, D-448) |
 | Every artifact carries the brand (Hotmail's signature line, Calendly's booking link) | A referrer's own request link ("request a referral from me"), the impact card and the share post, each honest and sent by the person | 8 | Live link, `SHARE-impact-card-release`, `SHARE-*` |
-| Two-sided invite bonus (PayPal, Dropbox) | 1 and 1 friend invite (live); a bigger reward for bringing a referrer (owner yes) | 7 | `FLYWHEEL-supply-reward` |
+| Two-sided invite bonus (PayPal, Dropbox) | 1 and 1 friend invite (live); 3 for bringing a referrer (approved, D-457) | 7 | `FLYWHEEL-supply-reward` |
 | Data network effect (Google search, Amazon recommendations) | Private outcomes per request improve matching and show honest per-company response facts, aggregate only | 8 | OUTCOME-tracking (D-426) |
 | Switching cost the user owns (LinkedIn connections, Apple's ecosystem) | A referrer's private track record travels with them across employers (D-057); a seeker's profile and requests stay theirs | 7 | D-057 rows |
 | Be the platform others build on (Microsoft, Stripe) | Agent-ready APIs and the public MCP: AI assistants send people here | 8 | Live MCP (D-448), `AGENT-release` |
@@ -63,5 +63,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 **What a smart critic says:** none of these turns until a few companies have referrers. Facebook didn't go viral on day one; it went dense at one campus first. Our first move stays founder seeding at 5 companies, and the loops above keep the wheel turning once seeded.
 
 ## 6. Status
+
+- Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`.
 
 - Dec 3 2026: registered by a Claude Code session (D-447); rows 3 and 4 added to the queue. No switch is turned on and no amount changes by this packet.
