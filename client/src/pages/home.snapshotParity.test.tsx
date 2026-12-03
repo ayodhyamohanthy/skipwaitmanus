@@ -3,7 +3,7 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import GoalLandingV9 from "./GoalLandingV9";
-import { landingSnapshot } from "../../../scripts/prerender-public-pages";
+import { LANDING_HERO_MIRROR_SCRIPT, landingSnapshot } from "../../../scripts/prerender-public-pages";
 import { LANDING_REFERRAL_COST, REFERRING_FREE_LINE } from "@shared/moneyCopy";
 import {
   GOAL_LANDING_BAND_H2,
@@ -131,6 +131,20 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
 
   it("the snapshot tracks pre-mount scroll for the mounted page", () => {
     expect(landingSnapshot([])).toContain("__swLandingScrollY");
+  });
+
+  // PR #2047 (CodeQL js/bad-code-sanitization): the hero's inline mirror script moved out of the hero markup
+  // template into LANDING_HERO_MIRROR_SCRIPT. The generated landing must be unchanged: the exact script, once,
+  // in the same place (right after the explore note, before the beta notice), in both layouts.
+  it("keeps the hero's mirror script exactly once and in place after it moved into its own constant", () => {
+    expect(LANDING_HERO_MIRROR_SCRIPT.startsWith("<script>")).toBe(true);
+    expect(LANDING_HERO_MIRROR_SCRIPT.endsWith("</script>")).toBe(true);
+    expect(LANDING_HERO_MIRROR_SCRIPT.match(/<\/script/g)).toHaveLength(1);
+    for (const html of [landingSnapshot([]), landingSnapshot([], true)]) {
+      expect(html.split(LANDING_HERO_MIRROR_SCRIPT)).toHaveLength(2);
+      expect(html).toMatch(/Explore before signing in\.<\/p><script>\(function\(\)\{var i=document\.querySelector\('\[data-skipwait-snapshot="landing"\] input\[name="q"\]'\)/);
+      expect(html).toContain(`${LANDING_HERO_MIRROR_SCRIPT}<div class="mt-3"><p class="mt-3 text-g-meta text-g-ink-3" data-testid="beta-notice-line">`);
+    }
   });
 
   it("prints no FAQ or pre-goal copy, with one H1 per responsive view", () => {
