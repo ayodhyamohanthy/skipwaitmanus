@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { keyboardStep, primaryNameProblems, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
+import { keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
-import { installReadOnlyGuard, runA11y } from "./live-qa-a11y.mjs";
+import { A11Y_DEMO_NOTE, createA11yDemoRequest, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
 
 const node = (target: string[]) => ({ target, html: '<button data-private="not-for-evidence">Private content</button>' });
 const violation = (id: string, impact: string, target = ["#commit"]) => ({ id, impact, nodes: [node(target)] });
@@ -265,5 +265,196 @@ describe("runner failure evidence", () => {
   it("records an unknown or moved release as a failure consumed by automatic issue filing", async () => {
     const result = await runA11y({ launch: async () => { throw new Error("no browser"); }, fetchText: async () => "{}", mkdir: async () => {}, writeFile: async () => {} });
     expect(result.summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["exact web/API releases were not ready and unchanged throughout the run"] }));
+  });
+});
+
+describe("targets under the phone's bottom bar are re-measured after scrolling (QA-a11y-precision)", () => {
+  // The axe node shape for target-size: the obscuring or crowding neighbours are the check's related nodes.
+  const sizeNode = (target: string, related: string[]) => ({ target: [target], html: "<a>private</a>", any: [{ id: "target-size", relatedNodes: related.map(selector => ({ target: [selector] })) }], all: [], none: [] });
+  const sizeViolation = (...nodes: ReturnType<typeof sizeNode>[]) => ({ id: "target-size", impact: "serious", nodes });
+  type Measure = { barOnly: boolean; clear?: boolean; scrollY?: number } | Error;
+  function fixture(measures: Record<string, Measure>, rerunTargets: string[] = []) {
+    const calls = { measured: [] as string[], restored: [] as number[], reruns: [] as string[][] };
+    const page = {
+      evaluate: async (_fn: unknown, arg: { target: string; related: string[]; bar: string } | number) => {
+        if (typeof arg === "number") { calls.restored.push(arg); return null; }
+        calls.measured.push(arg.target);
+        const measure = measures[arg.target];
+        if (measure instanceof Error) throw measure;
+        return measure ?? { barOnly: false };
+      },
+    };
+    class Builder {
+      rules: string[] = [];
+      constructor(_options: { page: unknown }) {}
+      withRules(rules: string[]) { this.rules = rules; return this; }
+      async analyze() {
+        calls.reruns.push(this.rules);
+        return { violations: rerunTargets.length ? [sizeViolation(...rerunTargets.map(target => sizeNode(target, ["nav[data-goal-bottom-bar] > a"])))] : [] };
+      }
+    }
+    return { page, Builder, calls };
+  }
+  const BAR_LINK = "nav[data-goal-bottom-bar] > a:nth-child(1)";
+
+  it("passes the #2014 shape: a 44px link the bar covered at the fold measures clear once scrolled, and the scroll is put back", async () => {
+    const { page, Builder, calls } = fixture({ ".share-role": { barOnly: true, clear: true, scrollY: 0 } });
+    const contrast = violation("color-contrast", "serious", [".muted"]);
+    const result = await remeasureBottomBarTargets(page, [sizeViolation(sizeNode(".share-role", [BAR_LINK])), contrast], Builder);
+    expect(result.violations).toEqual([contrast]);
+    expect(result.cleared).toEqual([".share-role"]);
+    expect(calls.reruns).toEqual([["target-size"]]);
+    expect(calls.restored).toEqual([0]);
+  });
+
+  it("keeps a real undersized target failing when it still fails clear of the bar", async () => {
+    const { page, Builder } = fixture({ ".tiny": { barOnly: true, clear: true, scrollY: 0 } }, [".tiny"]);
+    const original = sizeViolation(sizeNode(".tiny", [BAR_LINK]));
+    const result = await remeasureBottomBarTargets(page, [original], Builder);
+    expect(result.violations).toEqual([original]);
+    expect(result.cleared).toEqual([]);
+    expect(summarizeScan({ route: "/explore/wipro", width: 390, violations: result.violations }).fails).toHaveLength(1);
+  });
+
+  it("keeps the finding when the page cannot scroll the target clear of the bar (no bottom padding), without re-running axe", async () => {
+    const { page, Builder, calls } = fixture({ ".last-link": { barOnly: true, clear: false, scrollY: 0 } });
+    const original = sizeViolation(sizeNode(".last-link", [BAR_LINK]));
+    const result = await remeasureBottomBarTargets(page, [original], Builder);
+    expect(result.violations).toEqual([original]);
+    expect(result.kept).toEqual([".last-link: cannot be scrolled clear of the phone bottom bar"]);
+    expect(calls.reruns).toEqual([]);
+    expect(calls.restored).toEqual([0]);
+  });
+
+  it("never touches a target-size finding caused by anything but the bar, a pure size finding or another rule", async () => {
+    const { page, Builder, calls } = fixture({ ".crowded": { barOnly: false } });
+    const crowded = sizeViolation(sizeNode(".crowded", [".neighbour"]));
+    const small = sizeViolation({ ...sizeNode(".small", []), any: [{ id: "target-size", relatedNodes: [] }] });
+    const name = violation("button-name", "critical");
+    const result = await remeasureBottomBarTargets(page, [crowded, small, name], Builder);
+    expect(result.violations).toEqual([crowded, small, name]);
+    expect(calls.measured).toEqual([".crowded"]);
+    expect(calls.reruns).toEqual([]);
+  });
+
+  it("drops only the cleared node of a finding that names several targets", async () => {
+    const { page, Builder } = fixture({ ".share-role": { barOnly: true, clear: true, scrollY: 120 }, ".tiny": { barOnly: true, clear: true, scrollY: 120 } }, [".tiny"]);
+    const result = await remeasureBottomBarTargets(page, [sizeViolation(sizeNode(".share-role", [BAR_LINK]), sizeNode(".tiny", [BAR_LINK]))], Builder);
+    expect(result.violations).toHaveLength(1);
+    expect(result.violations[0].nodes.map((node: { target: string[] }) => node.target[0])).toEqual([".tiny"]);
+    expect(result.cleared).toEqual([".share-role"]);
+  });
+
+  it("fails closed: a measurement or re-scan error keeps the original finding", async () => {
+    const { page, Builder } = fixture({ ".share-role": new Error("detached") });
+    const original = sizeViolation(sizeNode(".share-role", [BAR_LINK]));
+    expect((await remeasureBottomBarTargets(page, [original], Builder)).violations).toEqual([original]);
+    const again = fixture({ ".share-role": { barOnly: true, clear: true, scrollY: 0 } });
+    class Broken extends again.Builder { async analyze(): Promise<never> { throw new Error("axe failed"); } }
+    expect((await remeasureBottomBarTargets(again.page, [original], Broken)).violations).toEqual([original]);
+  });
+});
+
+describe("the referrer checks make and clean up their own demo request (QA-a11y-precision)", () => {
+  type Row = { id: number; status: string; pitch: string; companyDomain: string; key?: string };
+  type Reply = { status: number; body: unknown };
+  // A sandbox server with the live routes' contracts: keyed create replays, repeat-safe withdraw, keyed ledger rows.
+  function sandbox(options: { free?: number; leftovers?: Row[]; loseFirstCreateReply?: boolean; loseFirstWithdrawReply?: boolean } = {}) {
+    const rows: Row[] = [...(options.leftovers ?? [])];
+    const ledger: { id: number; kind: string; credits: number; bucket: string; reference: { type: string; id: string }; createdAt: string }[] = [];
+    let free = options.free ?? 3;
+    let nextId = 900;
+    let documents = 0;
+    let lostCreate = Boolean(options.loseFirstCreateReply);
+    let lostWithdraw = Boolean(options.loseFirstWithdrawReply);
+    const posts: string[] = [];
+    const entry = (kind: string, credits: number, ref: string) => ledger.push({ id: ledger.length + 1, kind, credits, bucket: "cycle", reference: { type: "referral_request", id: ref }, createdAt: "2026-12-03T00:00:00.000Z" });
+    const api = {
+      get: async (target: string): Promise<Reply> => {
+        if (target === "/api/credits/summary") return { status: 200, body: { summary: { plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: free, purchasedCreditsRemaining: 0, promoCreditsRemaining: 0, totalAvailable: free, ledger: { balance: free } } } };
+        if (target === "/api/companies/wipro") return { status: 200, body: { company: { slug: "wipro", name: "Wipro", domains: ["wipro.com"] } } };
+        if (target === "/api/company-referrals/mine") return { status: 200, body: { requests: rows.map(({ key: _key, ...row }) => row) } };
+        if (target.startsWith("/api/credits/ledger")) return { status: 200, body: { entries: ledger } };
+        return { status: 404, body: null };
+      },
+      post: async (target: string, body?: Record<string, unknown>, headers?: Record<string, string>): Promise<Reply> => {
+        posts.push(target);
+        if (target === "/api/documents") { documents += 1; return { status: 201, body: { id: 70 + documents, fileName: "qa-demo-resume.png", mimeType: "image/png", fileSize: 70, url: `/api/documents/${70 + documents}` } }; }
+        if (target === "/api/company-referrals") {
+          const key = headers?.["Idempotency-Key"] ?? "";
+          let row = rows.find(item => item.key === key);
+          if (!row) {
+            row = { id: nextId++, status: "pending", pitch: String(body?.candidateMessage ?? ""), companyDomain: "wipro.com", key };
+            rows.push(row);
+            free -= 1;
+            entry("credit_spend", -1, `${row.id}#1`);
+          }
+          if (lostCreate) { lostCreate = false; throw new Error("socket hang up"); }
+          return { status: 201, body: { requestId: row.id, companyDomain: "wipro.com", coverageStatus: "covered" } };
+        }
+        const withdraw = /^\/api\/company-referrals\/(\d+)\/withdraw$/.exec(target);
+        if (withdraw) {
+          const row = rows.find(item => item.id === Number(withdraw[1]));
+          if (!row) return { status: 404, body: { error: "not in your account" } };
+          if (row.status === "pending") { row.status = "withdrawn"; free += 1; entry("withdrawal_refund", 1, `${row.id}#refund#1`); }
+          if (lostWithdraw) { lostWithdraw = false; throw new Error("socket hang up"); }
+          return { status: 200, body: { withdrawn: true, requestId: row.id, status: "withdrawn" } };
+        }
+        return { status: 404, body: null };
+      },
+    };
+    return { api, rows, posts, ledger };
+  }
+  const marked = (id: number, status = "pending"): Row => ({ id, status, pitch: A11Y_DEMO_NOTE, companyDomain: "wipro.com" });
+
+  it("creates one covered demo request from the free allowance and withdraws it, leaving none and proving both ledger keys", async () => {
+    const server = sandbox();
+    const created = await createA11yDemoRequest(server.api, { key: "qa-a11y-fixture-0001" });
+    expect(created.problems).toEqual([]);
+    expect(created.id).toBe(900);
+    const cleanup = await withdrawA11yDemoRequests(server.api, { proveLedgerFor: created.id });
+    expect(cleanup.problems).toEqual([]);
+    expect(cleanup.withdrawn).toEqual([900]);
+    expect(cleanup.remaining).toEqual([]);
+    expect(cleanup.ledger.map((row: { reference: { id: string } }) => row.reference.id)).toEqual(["900#1", "900#refund#1"]);
+    expect(server.rows.filter(row => row.status === "pending")).toEqual([]);
+  });
+
+  it("is idempotent on retry: a lost create reply replays the same request, and a lost withdraw reply is confirmed, not repeated", async () => {
+    const server = sandbox({ loseFirstCreateReply: true, loseFirstWithdrawReply: true });
+    const created = await createA11yDemoRequest(server.api, { key: "qa-a11y-fixture-0002" });
+    expect(created.problems).toEqual([]);
+    expect(server.rows).toHaveLength(1);
+    const cleanup = await withdrawA11yDemoRequests(server.api, { proveLedgerFor: created.id });
+    expect(cleanup.problems).toEqual([]);
+    expect(cleanup.remaining).toEqual([]);
+    expect(server.ledger.filter(row => row.kind === "withdrawal_refund")).toHaveLength(1);
+    const again = await withdrawA11yDemoRequests(server.api, {});
+    expect(again).toEqual(expect.objectContaining({ withdrawn: [], remaining: [], problems: [] }));
+  });
+
+  it("sweeps a crashed earlier run's demo request, and never touches the seeker's other requests", async () => {
+    const other: Row = { id: 41, status: "pending", pitch: "A real request the demo seeker wrote", companyDomain: "wipro.com" };
+    const server = sandbox({ leftovers: [marked(40), other, marked(39, "withdrawn")] });
+    const swept = await withdrawA11yDemoRequests(server.api, {});
+    expect(swept.withdrawn).toEqual([40]);
+    expect(server.rows.find(row => row.id === 41)?.status).toBe("pending");
+    expect(server.posts.filter(target => target.endsWith("/withdraw"))).toEqual(["/api/company-referrals/40/withdraw"]);
+  });
+
+  it("spends nothing and creates nothing without a free allowance", async () => {
+    const server = sandbox({ free: 0 });
+    const created = await createA11yDemoRequest(server.api, { key: "qa-a11y-fixture-0003" });
+    expect(created.id).toBeNull();
+    expect(created.problems.join(" ")).toMatch(/free-only allowance/);
+    expect(server.posts).toEqual([]);
+  });
+
+  it("reports a request it could not withdraw by id instead of claiming a clean run", async () => {
+    const server = sandbox({ leftovers: [marked(50)] });
+    const stuck = { ...server.api, post: async (target: string): Promise<Reply> => target.endsWith("/withdraw") ? { status: 409, body: { error: "conflicts with the current state" } } : server.api.post(target) };
+    const cleanup = await withdrawA11yDemoRequests(stuck, {});
+    expect(cleanup.remaining).toEqual([50]);
+    expect(cleanup.problems.join(" ")).toMatch(/request 50/);
   });
 });
