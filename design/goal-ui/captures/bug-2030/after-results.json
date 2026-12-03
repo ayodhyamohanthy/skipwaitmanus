@@ -1,0 +1,40 @@
+[
+  {
+    "route": "/explore/wipro (picked job)",
+    "width": 1280,
+    "failed": {
+      "quoteCalls": 3,
+      "offersTryAgain": true,
+      "saysEditLink": false,
+      "saysBalanceLow": false,
+      "keepsReasons": true,
+      "sendDisabled": true
+    },
+    "recovered": {
+      "quoteCalls": 4,
+      "tryAgainGone": true,
+      "sendEnabled": true,
+      "keepsReasons": true
+    },
+    "writes": []
+  },
+  {
+    "route": "/explore/wipro (picked job)",
+    "width": 390,
+    "failed": {
+      "quoteCalls": 3,
+      "offersTryAgain": true,
+      "saysEditLink": false,
+      "saysBalanceLow": false,
+      "keepsReasons": true,
+      "sendDisabled": true
+    },
+    "recovered": {
+      "quoteCalls": 4,
+      "tryAgainGone": true,
+      "sendEnabled": true,
+      "keepsReasons": true
+    },
+    "writes": []
+  }
+]

@@ -18,7 +18,7 @@ import { BothRolesPrompt } from "@/components/requests/BothRolesSheet";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { useOnlineStatus } from "@/components/goal";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
-import { useAskQuote } from "@/hooks/useAskQuote";
+import { useAskQuote, type AskQuoteFailure } from "@/hooks/useAskQuote";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
 import { notifyInstallSuccess } from "@/lib/appBadge";
@@ -252,6 +252,12 @@ export function sentAskDetail(input: { company: string; where: string; fastTrack
     : `It reached verified ${input.where}employees. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`;
 }
 
+/** BUG-2030: the failed-price line says what the seeker can do, never a step that is not there. */
+function quoteFailureDetail(failure: AskQuoteFailure, picked: boolean): string {
+  if (failure === "unavailable") return "The price check did not go through. Try again. What you wrote stays here.";
+  return picked ? "This job could not be priced. Try again, or choose another job." : "This job link could not be priced. Edit the job link, or try again.";
+}
+
 export type AskComposer = {
   signedIn: boolean;
   url: string;
@@ -273,6 +279,8 @@ export type AskComposer = {
   cost: AskCostLine;
   /** D-132 item 3 (flag VITE_ASK_LEVEL_COST): the by-level quote for the current link. Null while the flag is off or the quote is pending or failed; the flat one-credit line holds then. */
   costQuote: AskCostQuote | null;
+  /** BUG-2030 (#2030): set while the price check failed; a Try again control asks again (busy while it runs). */
+  quoteRetry: { onRetry(): void; busy: boolean } | null;
   /** D-132 item 3: set only when the target is a COVERED company and the wallet is short - the primary action becomes the top-up. Uncovered asks wait for free and never swap. */
   topUp: { shortfall: number; href: string } | null;
   onTopUp(event?: React.MouseEvent): void;
@@ -519,6 +527,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     opportunityId: postSelection?.opportunityId,
   });
   const quote = !discoveredCompany && quoteState.status === "ready" ? quoteState.quote : null;
+  // BUG-2030: a pending or failed price blocks Send for the price, not the balance;
+  // only a priced shortfall says the balance is low or offers referral options.
+  const priceBlocked = !discoveredCompany && (quoteState.status === "pending" || quoteState.status === "error");
+  const quoteRetry = !discoveredCompany && quoteState.status === "error" ? { onRetry: quoteState.retry, busy: quoteState.retrying } : null;
   // D-176: the same charge condition applies before every send. The server
   // decides delivery and any shortfall at commit, preserving the draft on refusal.
   const cost: AskCostLine = discoveredCompany
@@ -526,7 +538,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     : quoteState.status === "pending"
     ? { line: "Pricing this ask…", detail: "Send unlocks when the price is in.", blockedReason: "Pricing this ask…" }
     : quoteState.status === "error"
-      ? { line: "We could not price this ask", detail: "Edit the job link to try again.", blockedReason: "We could not price this ask" }
+      ? { line: "We could not price this ask", detail: quoteFailureDetail(quoteState.failure, Boolean(jobSelection || postSelection)), blockedReason: "We could not price this ask" }
       : askCostLine({ open: null, balance: quote ? quote.totalAvailable : isSignedIn && balance?.state === "ready" ? balance.count : null, cost: quote?.cost ?? (askLevelCostOn ? undefined : 1) });
   // Retain the dormant recovery callback and its destination for saved returns.
   // With the flag off the composer still makes no billing-catalog request.
@@ -823,8 +835,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     blockedSend: () => { setAttempted(true); if (blocked) announceSendProblem(blocked); },
     sendProblemField,
     linkBlocked: Boolean(jobLinkBlocked),
-    sendGuidance: !online ? blocked ?? null : cost.blockedReason && isSignedIn ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? ((linkOptional || url.trim()) && linkOk ? missing : null),
-    creditRecovery: online && Boolean(isSignedIn && cost.blockedReason),
+    sendGuidance: !online ? blocked ?? null : priceBlocked ? null : cost.blockedReason && isSignedIn ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? ((linkOptional || url.trim()) && linkOk ? missing : null),
+    creditRecovery: online && !priceBlocked && Boolean(isSignedIn && cost.blockedReason),
+    quoteRetry,
     send: () => { void send(); },
     onSaveDraft: isSignedIn && !discoveredCompany ? () => { void saveDraft(); } : null,
     draftState,

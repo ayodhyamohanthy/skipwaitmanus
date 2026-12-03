@@ -181,6 +181,7 @@ function CompanyPage({ company }: { company: PublicCompany }) {
           sendProblemField={composer.sendProblemField}
           linkBlocked={composer.linkBlocked}
           creditRecovery={composer.creditRecovery}
+          quoteRetry={composer.quoteRetry}
           onSend={composer.send}
           onSaveDraft={composer.onSaveDraft}
           draftState={composer.draftState}

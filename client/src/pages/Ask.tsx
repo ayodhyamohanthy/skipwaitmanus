@@ -146,6 +146,9 @@ export default function Ask() {
                 {/* Packet item 5: the page says which file is attached before sending. */}
                 {composer.resumeView ? <p className="text-g-meta text-g-ink-2">Attached resume: {composer.resumeView.name}</p> : null}
                 <p data-testid="goal-ask-cost" className="text-g-label text-g-ink">{composer.cost.line}</p>
+                {composer.quoteRetry ? (
+                  <GoalButton variant="outline" size="sm" className="mt-2" busy={composer.quoteRetry.busy} busyLabel="Checking the price…" onClick={composer.quoteRetry.onRetry}>Try again</GoalButton>
+                ) : null}
                 {composer.sendGuidance ? <p data-testid="ask-send-guidance" role="status" className="mt-3 text-pretty text-g-meta text-g-ink">{composer.sendGuidance}</p> : null}
                 {composer.creditRecovery ? <Link href="/plans" className="mt-2 inline-flex min-h-11 items-center text-g-meta text-g-ink underline underline-offset-4">View referral options</Link> : null}
                 {composer.sendError ? <div role="alert" className="mt-2 text-pretty text-g-meta text-g-ink">{composer.sendError}</div> : null}
