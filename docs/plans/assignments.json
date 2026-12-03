@@ -399,6 +399,28 @@
       "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in MOBILE-both-prompt. Rollback: BOTH_ROLES_PROMPT = false."
     },
     {
+      "id": "QA-a11y-precision",
+      "title": "Live accessibility check measures like a person: re-measure targets under the phone's bottom bar after scrolling, and make its own demo request for the referrer checks (cleaned up after)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten-gaps.md",
+      "tier": 2,
+      "lane": "qa-a11y-precision",
+      "branch": "agent/queue/qa-a11y-precision",
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/live-qa-a11y.mjs",
+        "scripts/liveQaA11y.mjs",
+        "scripts/liveQaA11y.test.ts",
+        "scripts/liveQaJourneyContracts.mjs",
+        "docs/plans/QUALITY-ten-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "From #2014 (44 px link measured as 3 px under the fixed bottom bar) and #1950 (no pending demo request for a11y-referrer). Never drops a real finding; demo accounts only."
+    },
+    {
       "id": "SHARE-impact-card-release",
       "title": "Release the referrer impact card (built, off) (v1.1, D-426)",
       "row": "ROADMAP",

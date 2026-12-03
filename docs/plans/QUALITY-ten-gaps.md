@@ -83,7 +83,15 @@ Hindi is first because it is first in the D-093 list and India is the INR market
 ## Unchanged
 No price, plan, money, login-method, legal or Terms/Privacy change. No spending: every new dependency here is free. No production switch flips in these rows. Live QA uses the demo accounts only (D-373) and never an administrator.
 
+### QA-a11y-precision (Tier 2, Dec 3 2026)
+Two defects in the live accessibility check itself, found while fixing #1950 and #2014 (Claude Code · c99b, Dec 3):
+1. **Targets under the phone's sticky bottom bar.** axe's target-size rule counts the fixed bottom navigation as covering a link that happens to sit at the bottom edge of the first screen (#2014: "Work at Wipro? Share a role" is 44 px tall and 171 px wide, yet measured at 3 px). A person scrolls; the check must too. For a target-size finding whose only obscuring element is the fixed bottom bar, scroll the target into view clear of the bar and measure again; keep the finding if it still fails, or if the page cannot scroll the target clear of the bar (missing bottom padding is a real defect). Never drop any other finding or rule.
+2. **No pending demo request for the referrer checks.** `a11y-referrer` needs a pending demo request to open the request view and decision controls (#1950), and fails when none exists. Before the referrer checks, create one demo request through the same sandbox path, demo accounts and free-only checks as `scripts/live-qa-journeys.mjs`, and withdraw it after; record its id and ledger key and prove cleanup like the journeys run. Demo accounts only (D-373), never an administrator, never a real company or real money.
+Tests: the bottom-bar re-measure keeps a real undersized target failing and passes the #2014 shape; a page with no bottom padding still fails; the request setup and cleanup are idempotent on retry and leave no request behind. Acceptance: required CI, then a live `mode=a11y` run whose remaining findings are real.
+
 ## Status
+
+- Dec 3 2026: QA-a11y-precision registered by Claude Code · a746 (bottom-bar re-measure and a self-made demo request for the referrer checks).
 - Dec 2 2026: registered by Claude Code · 3b5b (D-438).
 - QA-slow-network: in progress — Cline GPT-6 · c44b — 2026-12-02 — `agent/queue/qa-slow-network`; slow-4G budgets, guarded demo offline retry and cleanup, scheduled/manual workflow and deterministic evidence tests implemented; exact-head CI and real dispatch remain unverified.
 - QA-a11y-gate: make-green — Cline GPT-6 · ca2e — 2026-12-02 — [PR #1952](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1952), main `2098f2dab` integrated; restore the journey-mode assertion rejected by test-integrity; prior canonical [run 46859167750](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46859167750) verified both demo identities, 30 captures and seven filed defects; exact-head CI and referrer decision-view coverage remain unverified.
