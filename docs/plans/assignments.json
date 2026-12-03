@@ -470,8 +470,8 @@
       "tier": 1,
       "lane": "mobile-v2-flip",
       "branch": "agent/queue/mobile-v2-flip",
-      "status": "todo",
-      "syncedTo": "D-435",
+      "status": "done",
+      "syncedTo": "D-466",
       "dependsOn": [],
       "owns": [
         "shared/landingContent.ts (switch only)",
