@@ -122,11 +122,13 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   { name: "billing-review-retry", description: "Retries durable billing review notifications; expired ambiguous submissions need operator reconciliation", windowMs: 60 * MINUTE, leaseMs: 5 * MINUTE, run: () => runBillingReviewOutbox() },
   {
-    // D-174-job-catalog (packet section 5.5): daily refresh of catalog rows
-    // from verified boards. Does nothing while JOB_CATALOG_ENABLED is false.
+    // D-174-job-catalog (packet section 5.5): refresh of catalog rows from
+    // verified boards. Hourly since SEARCH-jobs-index: each run reads only due
+    // boards (about daily each), oldest first, within two minutes. Does nothing
+    // while JOB_CATALOG_ENABLED is false.
     name: "job-catalog-sync",
-    description: "Refreshes catalog jobs from verified company boards: upserts the full fetch, closes jobs missing from it, marks a failed source failing without touching jobs",
-    windowMs: 24 * 60 * MINUTE,
+    description: "Refreshes due verified company boards (about daily each, oldest first, two minutes a run): upserts the full fetch, closes missing jobs, marks a failed source failing",
+    windowMs: 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createJobCatalogSync(),
   },

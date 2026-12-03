@@ -4,10 +4,15 @@
 // failing; an unverified source stays unverified (a 404 board never reads as
 // "0 jobs"). While JOB_CATALOG_ENABLED is false the job does nothing (D-097).
 //
+// SEARCH-jobs-index (D-432 (3)) adds up to 200 verified boards a day, so one run can no longer read every
+// board. The job runs hourly and reads only boards that are due (never fetched, or last fetched or failed
+// 20 hours ago), oldest first, within a two-minute budget; each board is still refreshed about daily. The
+// board's evidence URL travels with it, so a Lever board on jobs.eu.lever.co is read from the EU API.
+//
 // The store operations are injectable so the refresh semantics are testable
 // without a database; the drizzle wiring lives at the bottom of the file.
 
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
 import { assignJobLevel } from "../../shared/jobLevel";
 import { classifyJobFunction } from "../../shared/jobFunctionClassifier";
@@ -24,7 +29,17 @@ export type CatalogSourceRow = {
   provider: string;
   boardToken: string;
   status: "verified" | "unverified" | "failing";
+  /** The board page that proved the source; names the Lever region (jobs.eu.lever.co). */
+  evidenceUrl?: string | null;
+  lastFetchedAt?: Date | null;
 };
+
+/** A board is read again this long after its last fetch or failure: about daily, whatever hour it last ran. */
+export const JOB_CATALOG_REFRESH_MS = 20 * 60 * 60_000;
+/** One hourly run starts no new board after this long, so it never delays the jobs after it. */
+export const JOB_CATALOG_SYNC_BUDGET_MS = 2 * 60_000;
+/** Due boards one run loads, oldest first. */
+export const JOB_CATALOG_SYNC_BATCH = 500;
 
 export type CatalogJobUpsert = {
   companyId: number;
@@ -43,11 +58,12 @@ export type CatalogJobUpsert = {
 };
 
 export type CatalogSyncStore = {
-  loadSources(): Promise<CatalogSourceRow[]>;
+  /** Due boards, oldest first (see JOB_CATALOG_REFRESH_MS). */
+  loadSources(now?: Date): Promise<CatalogSourceRow[]>;
   upsertJobs(jobs: CatalogJobUpsert[], now: Date): Promise<void>;
   closeMissing(sourceId: number, seenExternalIds: string[], now: Date): Promise<number>;
   markFetchOk(source: CatalogSourceRow, count: number, now: Date): Promise<void>;
-  markFetchFailed(source: CatalogSourceRow): Promise<void>;
+  markFetchFailed(source: CatalogSourceRow, now?: Date): Promise<void>;
 };
 
 /** A board that failed once is retried by the daily batch until it answers
@@ -83,9 +99,9 @@ export async function syncOneSource(
   now: Date,
   fetchImpl?: Parameters<typeof fetchJobBoard>[1] extends { fetchImpl?: infer F } ? F : never
 ): Promise<{ ok: boolean; closed: number; count: number }> {
-  const result = await fetchJobBoard(source, { fetchImpl });
+  const result = await fetchJobBoard({ provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl ?? undefined }, { fetchImpl });
   if (!result.ok) {
-    await store.markFetchFailed(source);
+    await store.markFetchFailed(source, now);
     return { ok: false, closed: 0, count: 0 };
   }
   const upserts = result.jobs.map((job) => toUpsert(source, job));
@@ -95,15 +111,24 @@ export async function syncOneSource(
   return { ok: true, closed, count: upserts.length };
 }
 
-export function createJobCatalogSync(store?: CatalogSyncStore, enabled: () => boolean = () => JOB_CATALOG_ENABLED) {
+export function createJobCatalogSync(
+  store?: CatalogSyncStore,
+  enabled: () => boolean = () => JOB_CATALOG_ENABLED,
+  deps: { budgetMs?: number; clock?: () => number } = {}
+) {
+  const budgetMs = deps.budgetMs ?? JOB_CATALOG_SYNC_BUDGET_MS;
+  const clock = deps.clock ?? Date.now;
   return async (context: JobRunContext): Promise<JobRunOutput> => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "flag_off" };
     const resolved = store ?? (await createDrizzleCatalogSyncStore());
     const now = new Date(context.nowMs);
-    const sources = await resolved.loadSources();
+    const sources = await resolved.loadSources(now);
+    const started = clock();
     let processed = 0;
     let failed = 0;
     for (const source of sources) {
+      // Boards left over are still due, oldest first, in the next hourly run.
+      if (clock() - started >= budgetMs) break;
       try {
         const outcome = await syncOneSource(source, resolved, now);
         processed += 1;
@@ -117,16 +142,23 @@ export function createJobCatalogSync(store?: CatalogSyncStore, enabled: () => bo
   };
 }
 
+/** Never-fetched boards first, then the longest since their last fetch (MySQL orders the same; kept for any reader). */
+export function dueOldestFirst<T extends { id: number; lastFetchedAt?: Date | null }>(rows: T[]): T[] {
+  const at = (row: T) => (row.lastFetchedAt ? row.lastFetchedAt.getTime() : Number.NEGATIVE_INFINITY);
+  return [...rows].sort((a, b) => at(a) - at(b) || a.id - b.id);
+}
+
 export async function createDrizzleCatalogSyncStore(): Promise<CatalogSyncStore> {
   const db = await getDb();
   if (!db) throw new Error("database unavailable");
   return {
-    async loadSources() {
+    async loadSources(now = new Date()) {
       try {
         await seedJobSourcesIfMissing(db);
       } catch (error) {
         captureServerError(error, { lane: "job-catalog-seed" });
       }
+      const dueBefore = new Date(now.getTime() - JOB_CATALOG_REFRESH_MS);
       const rows = await db
         .select({
           id: companyJobSources.id,
@@ -134,13 +166,23 @@ export async function createDrizzleCatalogSyncStore(): Promise<CatalogSyncStore>
           provider: companyJobSources.provider,
           boardToken: companyJobSources.boardToken,
           status: companyJobSources.status,
+          evidenceUrl: companyJobSources.evidenceUrl,
+          lastFetchedAt: companyJobSources.lastFetchedAt,
+          updatedAt: companyJobSources.updatedAt,
         })
-        // The daily batch fetches verified boards plus ones that failed once,
-        // so a single timeout is not permanent; an unverified source still
-        // waits for a human (a 404 board never reads as "0 jobs").
+        // Verified boards plus ones that failed once, so a single timeout is
+        // not permanent; an unverified source still waits for a human (a 404
+        // board never reads as "0 jobs"). Only due boards: never fetched, or
+        // last fetched 20 h ago; a failing board waits 20 h after its failure.
         .from(companyJobSources)
-        .where(inArray(companyJobSources.status, [...SYNCABLE_SOURCE_STATUSES]));
-      return rows;
+        .where(and(
+          inArray(companyJobSources.status, [...SYNCABLE_SOURCE_STATUSES]),
+          or(isNull(companyJobSources.lastFetchedAt), lt(companyJobSources.lastFetchedAt, dueBefore)),
+          or(eq(companyJobSources.status, "verified"), lt(companyJobSources.updatedAt, dueBefore)),
+        ))
+        .orderBy(sql`${companyJobSources.lastFetchedAt} IS NULL DESC`, asc(companyJobSources.lastFetchedAt), asc(companyJobSources.id))
+        .limit(JOB_CATALOG_SYNC_BATCH);
+      return dueOldestFirst(rows).map(({ updatedAt: _updatedAt, ...row }) => row);
     },
     async upsertJobs(jobs, now) {
       for (const job of jobs) {
@@ -198,15 +240,16 @@ export async function createDrizzleCatalogSyncStore(): Promise<CatalogSyncStore>
           .where(and(eq(companyJobSources.id, source.id), eq(companyJobSources.status, source.status)));
       }
     },
-    async markFetchFailed(source) {
+    async markFetchFailed(source, now = new Date()) {
       // A failed fetch changes no job. A verified source degrades to failing;
       // an unverified one stays unverified so a 404 board never reads as
-      // "0 jobs".
-      if (source.status === "verified") {
+      // "0 jobs". The failure time (updatedAt) makes a failing board wait a
+      // refresh interval before it is tried again.
+      if (source.status === "verified" || source.status === "failing") {
         await db
           .update(companyJobSources)
-          .set({ status: "failing" })
-          .where(and(eq(companyJobSources.id, source.id), ne(companyJobSources.status, "failing")));
+          .set({ status: "failing", updatedAt: now })
+          .where(and(eq(companyJobSources.id, source.id), inArray(companyJobSources.status, ["verified", "failing"])));
       }
     },
   };
