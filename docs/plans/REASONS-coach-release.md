@@ -13,6 +13,18 @@ Status: GPT-6.1 Sol · 7ba1 — December 1, 2026 — packet and five-child v1 sp
   reported release `0eebd977`, light 5 red: no landing while that hold stands.
   Recheck current ownership, decisions and exact release evidence before landing.
 
+Contracts unblock: GPT-6.1 Sol · f2f7 — December 3, 2026 — workspace-isolation ruling on `agent/architect/reasons-coach-contracts`, [lock 15023fe52](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/15023fe52); contract implementation and acceptance remain unverified.
+
+### Contracts worktree recovery (D-200/D-309)
+The December 3 register ruling resolves report `7ad70d98d`: another worktree's
+unpublished tests are preserved, not a product-policy dependency. The next
+official picker holder starts from the existing carrier's current origin tip
+in an isolated worktree (detached if necessary), keeping published history.
+Do not modify, copy or publish the predecessor's dirty files. Coordinate on
+PR #811 and reconcile any later publication before integration; never force
+push. This is not a new claim, source implementation or activation approval.
+Sections 4–8 and all funding, privacy, CI and release gates remain unchanged.
+
 ## 1. Goal, evidence and measurement
 Help seekers strengthen their own reasons without drafting facts; help referrers
 understand relevant evidence. Loop **L6 (saved progress)** uses existing drafts,
