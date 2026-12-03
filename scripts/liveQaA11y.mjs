@@ -152,6 +152,21 @@ export async function keyboardStep(page, { selector, activate, maxTabs = 120, di
   return { ok: false, reason: "target not reached within tab limit", tabs: maxTabs };
 }
 
+// Runs in the page. Read-only: waits for the element's finite entrance animations (a sliding drawer or sheet)
+// to end on their own, never finishing, cancelling or restyling them. Bounded, so a stalled one cannot hang a run.
+export async function settleAnimations(locator, { timeout = 3000 } = {}) {
+  if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 30_000) throw new Error("a11y settle: invalid timeout");
+  return locator.evaluate((element, limit) => {
+    const finite = element.getAnimations({ subtree: true }).filter(animation => {
+      const end = animation.effect?.getComputedTiming().endTime;
+      return typeof end === "number" && Number.isFinite(end) && animation.playState !== "finished";
+    });
+    if (!finite.length) return true;
+    const done = Promise.all(finite.map(animation => animation.finished.then(() => true, () => true))).then(() => true);
+    return Promise.race([done, new Promise(resolve => setTimeout(() => resolve(false), limit))]);
+  }, timeout);
+}
+
 export async function primaryNameProblems(page) {
   const controls = page.locator("[data-g-primary]");
   const problems = [];
@@ -175,7 +190,9 @@ export async function primaryNameProblems(page) {
       return { text: text.replace(/\s+/g, " ").trim(), role: explicitRole ?? (element.matches("a[href]") ? "link" : element.matches('button, input[type="submit"], input[type="button"], input[type="reset"]') ? "button" : null) };
     });
     const selector = `[data-g-primary] >> nth=${index}`;
-    if (!text || !role || !await control.and(page.getByRole(role, { name: text, exact: true })).count()) problems.push(`${selector}: primary accessible name differs from visible action text`);
+    // An open modal hides the page behind it from assistive tech (aria-hidden), but the control keeps its own
+    // name: includeHidden still compares that name with the visible text instead of reporting no name at all.
+    if (!text || !role || !await control.and(page.getByRole(role, { name: text, exact: true, includeHidden: true })).count()) problems.push(`${selector}: primary accessible name differs from visible action text`);
   }
   return problems;
 }

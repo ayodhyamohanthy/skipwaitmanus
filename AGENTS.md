@@ -70,6 +70,8 @@ Steps that need his own devices or accounts (real-device checks, admin captures,
 
 **Reporting:** he gets a short board report instead of routine questions.
 
+**Never at the cost of revenue (D-457, owner, Dec 3 2026):** "take decisions which are best without hititng our monetization or losing money". Every decision protects what we sell: free things carry no cash value, can't be refunded or converted, expire, are capped, and unlock only on a real outcome; a change that could cut paid sends names the metric that would show it and the point at which it is reviewed.
+
 **Speed is the moat (D-447, owner, Dec 2 2026).** Do not stop for the owner's decisions: take the top-scoring recommendation, act, record it here with its rating, and report after. The reserved list above, required CI and proof before "done" are unchanged.
 
 **10/10 precheck and proof (D-437, binding).** Before building or handing over anything, write what would make it 10/10 for the user, first time and every time: any user (every audience, screen-reader and keyboard users, every supported language), any device and entry path, any location (any country, slow or offline network), the empty, error and offline states, and what would make a person trust it and tell a friend. Build to that list, then prove it yourself with tests, a journey signed in as that audience on desktop and phone, and live checks with screenshots. Only steps that truly need the founder reach him, last and with the proof attached.
@@ -79,6 +81,10 @@ Steps that need his own devices or accounts (real-device checks, admin captures,
 ## The 30-second gauge (D-442, owner, Dec 2 2026)
 
 "If it takes 5 min to feel magical we probably already lost them. In 30 seconds they should get the dopamine wow." Every agent scores user-facing work against [`docs/MAGIC_GAUGE.md`](./docs/MAGIC_GAUGE.md): (1) know the intent before they type, (2) a real win within 30 seconds, (3) trust from the first interaction, (4) a reason to come back tomorrow. Each pull request that changes a user surface writes `Gauge: intent n · win n · trust n · return n = n/8` with evidence; 8/8 is the bar, below 6 does not ship unless it fixes a P0. The wow is never manufactured: truth, money, privacy and sign-in rules win.
+
+## Human nature first (D-454, owner, Dec 3 2026)
+
+"always consider human nature psychology into all our thinking. implement what helps us grow." Every change starts from the person: who and at what moment, what they want, fear and expect, the behavioural principle used (named and cited in [`docs/PSYCHOLOGY.md`](./docs/PSYCHOLOGY.md)), and whether they would thank us if they saw exactly how it works. Pull requests that change what a person sees or receives write a `Human:` line. Never fake scarcity, urgency or social proof, shame, pressure referrers, hide costs or pay for outcomes.
 
 ## Agent-ready and AI-native (D-443, owner, Dec 2 2026)
 
