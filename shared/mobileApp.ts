@@ -1,10 +1,13 @@
 // MOBILE-app-shell (D-435 (1), packet docs/plans/MOBILE-app-experience.md): on
 // phones every app screen uses the one goal app shell. These are its route
 // rules; GoalShell applies them only while the switch is on and only below the
-// desktop breakpoint, so desktop and switch-off output are unchanged.
+// desktop breakpoint, so desktop output is unchanged.
 
-/** Ships false. Its release row flips it after phone journeys pass at 390 and 320. */
-export const MOBILE_APP_SHELL = false;
+/**
+ * On since MOBILE-app-shell-release (D-459), after the seeker and referrer phone
+ * journeys passed at 390 and 320 with 1280 unchanged. Rollback: set it to false.
+ */
+export const MOBILE_APP_SHELL = true;
 
 let testOverride: boolean | null = null;
 /** Test seam: production reads the constant above. */

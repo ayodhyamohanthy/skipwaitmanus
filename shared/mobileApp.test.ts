@@ -5,10 +5,12 @@ import { MOBILE_APP_SHELL, PULL_REFRESH_THRESHOLD_PX, backTargetFor, mobileAppSh
 afterEach(() => setMobileAppShellForTests(null));
 
 describe("switch", () => {
-  it("ships off and the test seam toggles it", () => {
-    expect(MOBILE_APP_SHELL).toBe(false);
+  it("ships on (MOBILE-app-shell-release, D-459) and the test seam can turn it off as the rollback", () => {
+    expect(MOBILE_APP_SHELL).toBe(true);
+    expect(mobileAppShellEnabled()).toBe(true);
+    setMobileAppShellForTests(false);
     expect(mobileAppShellEnabled()).toBe(false);
-    setMobileAppShellForTests(true);
+    setMobileAppShellForTests(null);
     expect(mobileAppShellEnabled()).toBe(true);
   });
 });
