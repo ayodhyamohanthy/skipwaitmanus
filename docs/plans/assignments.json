@@ -13875,8 +13875,8 @@
       "tier": 1,
       "lane": "flywheel-supply-reward",
       "branch": "agent/queue/flywheel-supply-reward",
-      "status": "owner",
-      "syncedTo": "D-450",
+      "status": "todo",
+      "syncedTo": "D-457",
       "dependsOn": [],
       "owns": [
         "shared/supplyReward.ts",
@@ -13887,7 +13887,7 @@
         "client/src/pages/goal/seeker-small/shareHubGoal.test.tsx",
         "docs/plans/FLYWHEEL.md"
       ],
-      "note": "Parked at owner for the amount only (free referrals are money, D-434): may be built ahead behind its switch (D-399); never turned on without his one-line yes. Keyed ledger rows, one per canonical person per company, own-employer guard (D-414), monthly cap; the live 1-credit path stays the rollback.",
+      "note": "Amount approved by the owner (D-457): 3 extra referral requests once per company per canonical person, at most 3 companies a month. Monetization guardrails (D-457 (3)): unlock on the invited employee's first decision on any request, not verification alone; reward requests carry no cash value, can't be refunded, transferred or converted, and expire 90 days after unlock; review the switch if reward sends exceed 10% of paid extra-referral sends in a month. Built behind SUPPLY_REWARD_V2_ENABLED (off); its release turns it on after acceptance proof (ledger keyed per person and company, own-employer guard D-414, monthly cap, replay adds nothing, the live 1-credit path stays the rollback). No other price or plan changes.",
       "epic": "ROADMAP"
     },
     {
