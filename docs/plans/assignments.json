@@ -212,7 +212,7 @@
       "lane": "search-jobs-more-sources",
       "branch": "agent/queue/search-jobs-more-sources",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-452",
       "dependsOn": [],
       "owns": [
         "server/jobSources/",
@@ -236,7 +236,7 @@
       "lane": "search-careers-site-detect",
       "branch": "agent/queue/search-careers-site-detect",
       "status": "todo",
-      "syncedTo": "D-432",
+      "syncedTo": "D-452",
       "dependsOn": [],
       "owns": [
         "server/careersSite.ts",
@@ -265,7 +265,7 @@
       "lane": "search-jobs-index",
       "branch": "agent/queue/search-jobs-index",
       "status": "todo",
-      "syncedTo": "D-432",
+      "syncedTo": "D-453",
       "dependsOn": [],
       "owns": [
         "server/jobsIndex.ts",
@@ -282,6 +282,93 @@
       ],
       "note": "Owner, Dec 1: 'linkedin like search ... should get all job links'. D-424 (3) proof or careers-site detection -> D-423 directory admission + verified companyJobSources -> existing catalog sync. <=200 companies/day, robots-respecting, JOBS_INDEX_ENABLED off. A needed column becomes a separate Tier 1 migration row first.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-workday-boards",
+      "title": "Public Workday job boards where a public JSON endpoint exists and terms allow (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "search-workday-boards",
+      "branch": "agent/queue/search-workday-boards",
+      "status": "architect",
+      "syncedTo": "D-452",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Architect first: D-424 ownership rule; robots and terms checked per site; evidence page per company.",
+      "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "syncedTo": "D-456",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "REFER-packet",
+      "title": "Referral packet: after accepting, the referrer gets every field their company's referral form asks for, each with a copy button, the resume and a two-line why, beside Mark as referred (D-456)",
+      "tier": 2,
+      "lane": "refer-packet",
+      "branch": "agent/queue/refer-packet",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer/ReferralPacket.tsx",
+        "client/src/components/referrer/ReferralPacket.test.tsx",
+        "shared/referralPacket.ts",
+        "shared/referralPacket.test.ts",
+        "docs/plans/TOP-features.md"
+      ],
+      "note": "Switch REFERRAL_PACKET_ENABLED off. Reads only the existing accepted-view allow-list (shared/referrerAskView.ts); a new field is a Tier 1 privacy row first. Metric: median accept-to-Referred time."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "syncedTo": "D-456",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "SEEKER-meanwhile",
+      "title": "At a company with no referrer yet, show up to 3 similar companies where a verified employee can see requests today, with matching open jobs (D-456)",
+      "tier": 2,
+      "lane": "seeker-meanwhile",
+      "branch": "agent/queue/seeker-meanwhile",
+      "dependsOn": [],
+      "owns": [
+        "server/similarCompanies.ts",
+        "server/similarCompanies.test.ts",
+        "shared/similarCompanies.ts",
+        "client/src/pages/explore/MeanwhileCompanies.tsx",
+        "client/src/pages/explore/meanwhileCompanies.test.tsx",
+        "docs/plans/TOP-features.md"
+      ],
+      "note": "Switch MEANWHILE_ENABLED off. Same industry plus a shared function; only real current coverage; hidden when none qualifies. Metric: no-referrer company visits that end in a request somewhere."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "syncedTo": "D-456",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "MATCH-best-bets",
+      "title": "Your best referral bets: up to 10 open jobs you fit, ranked by fit then by a verified employee who can see a request now, from the profile you keep (D-456)",
+      "tier": 2,
+      "lane": "match-best-bets",
+      "branch": "agent/queue/match-best-bets",
+      "dependsOn": [
+        "SEARCH-jobs-index"
+      ],
+      "owns": [
+        "server/bestBets.ts",
+        "server/bestBets.test.ts",
+        "shared/bestBets.ts",
+        "shared/bestBets.test.ts",
+        "client/src/components/home/BestBets.tsx",
+        "client/src/components/home/BestBets.test.tsx",
+        "docs/plans/TOP-features.md"
+      ],
+      "note": "Switch BEST_BETS_ENABLED off. Deterministic matching, no paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search."
     },
     {
       "id": "SEARCH-jobs-results-page",
@@ -970,7 +1057,7 @@
       "lane": "xp-request-role-title",
       "branch": "agent/queue/xp-request-role-title",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-449",
       "dependsOn": [
         "XP-request-role-title-migration"
       ],
@@ -997,6 +1084,18 @@
         "server/jobExplorerRoutes.test.ts",
         "server/jobFunctionRoutes.test.ts",
         "server/askNoteProjection.test.ts",
+        "server/savedRoleState.test.ts",
+        "server/db.landedJourney.test.ts",
+        "server/db.referralPassReopen.test.ts",
+        "server/opportunityTargetUrl.test.ts",
+        "server/inMemoryDrizzle.testkit.ts",
+        "server/db.askCostStored.test.ts",
+        "server/db.askPinnedWork.test.ts",
+        "server/db.askOutOfCredits.test.ts",
+        "server/db.companyCap.test.ts",
+        "server/db.openAskSlots.test.ts",
+        "server/db.opportunityFirstLook.test.ts",
+        "server/privateReferralRoutes.requestInboxLink.test.ts",
         "server/privateReferralRoutes.integration.test.ts",
         "server/referrerOneClickReview.test.ts",
         "server/reviewDeliveryRetry.test.ts",
@@ -13650,33 +13749,14 @@
       "lane": "alerts-referrer-joins",
       "branch": "agent/queue/alerts-referrer-joins",
       "status": "architect",
-      "syncedTo": "D-426",
+      "syncedTo": "D-456",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: one email a day at most (D-060), preferences respected, one-tap unsubscribe.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "SEARCH-workday-boards",
-      "title": "Public Workday job boards where a public JSON endpoint exists and terms allow (v1.1, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
-      "tier": 2,
-      "lane": "search-workday-boards",
-      "branch": "agent/queue/search-workday-boards",
-      "status": "architect",
-      "syncedTo": "D-426",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Architect first: D-424 ownership rule; robots and terms checked per site; evidence page per company.",
+      "note": "Architect first: one email a day at most (D-060), preferences respected, one-tap unsubscribe. D-455/D-456: also new jobs for a saved title-plus-location search once SEARCH-jobs-index lands; real events only, nothing sent when nothing is new, one-click off.",
       "epic": "ROADMAP"
     },
     {
@@ -13765,6 +13845,111 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FLYWHEEL-colleague-invite",
+      "title": "Referrer home: 'Bring a colleague at <Company>' card with the company referrer link and the count of requests waiting there; no reward (D-450, D-055)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 2,
+      "lane": "flywheel-colleague-invite",
+      "branch": "agent/queue/flywheel-colleague-invite",
+      "status": "todo",
+      "syncedTo": "D-450",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer-home/ColleagueInviteCard.tsx",
+        "client/src/components/referrer-home/ColleagueInviteCard.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "shared/colleagueInvite.ts",
+        "server/colleagueInviteRoutes.ts",
+        "server/colleagueInviteRoutes.test.ts",
+        "docs/plans/FLYWHEEL.md"
+      ],
+      "note": "Switch COLLEAGUE_INVITE_ENABLED starts off. Count only, never who is waiting; no ledger write, no credit, no badge (D-055). Proof: 1280/390 captures of the card on and off, a test that no reward row is written.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FLYWHEEL-supply-reward",
+      "title": "Bringing a verified employee earns 3 extra referral requests once per company (cap 3 a month) and a private 'people you brought in' line; behind SUPPLY_REWARD_V2_ENABLED, off (D-450)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 1,
+      "lane": "flywheel-supply-reward",
+      "branch": "agent/queue/flywheel-supply-reward",
+      "status": "owner",
+      "syncedTo": "D-450",
+      "dependsOn": [],
+      "owns": [
+        "shared/supplyReward.ts",
+        "shared/supplyReward.test.ts",
+        "server/supplyReward.ts",
+        "server/supplyReward.test.ts",
+        "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
+        "client/src/pages/goal/seeker-small/shareHubGoal.test.tsx",
+        "docs/plans/FLYWHEEL.md"
+      ],
+      "note": "Parked at owner for the amount only (free referrals are money, D-434): may be built ahead behind its switch (D-399); never turned on without his one-line yes. Keyed ledger rows, one per canonical person per company, own-employer guard (D-414), monthly cap; the live 1-credit path stays the rollback.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "GROWTH-activation-metric",
+      "title": "Measure the aha: time from first visit to a seeker's first sent request and a referrer's first decision, reported weekly, consent-respecting (D-451, playbook item 12)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "tier": 2,
+      "lane": "growth-activation-metric",
+      "branch": "agent/queue/growth-activation-metric",
+      "status": "todo",
+      "syncedTo": "D-451",
+      "dependsOn": [],
+      "owns": [
+        "shared/activationMetric.ts",
+        "shared/activationMetric.test.ts",
+        "server/activationMetric.ts",
+        "server/activationMetric.test.ts",
+        "docs/plans/GROWTH-playbook.md"
+      ],
+      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "GROWTH-perf-budget",
+      "title": "Phone speed budget: the real page visible within 2.5 s on throttled 4G at 390 px for the top public and signed-in routes, checked in CI (D-451, playbook item 13)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "tier": 2,
+      "lane": "growth-perf-budget",
+      "branch": "agent/queue/growth-perf-budget",
+      "status": "todo",
+      "syncedTo": "D-451",
+      "dependsOn": [],
+      "owns": [
+        "e2e/perfBudget.e2e.ts",
+        "scripts/perf-budget.mjs",
+        "scripts/perfBudget.test.ts",
+        "docs/plans/GROWTH-playbook.md"
+      ],
+      "note": "Measure first, then fix the worst route in its own row; never weaken the budget to pass. Starts as a report, becomes a failing check once every route meets it.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "GROWTH-assistant-listings",
+      "title": "Listings for AI assistant tool directories and MCP registries: agents draft the text and checks, the founder submits in the company's name (D-451, playbook item 10)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "tier": 3,
+      "lane": "growth-assistant-listings",
+      "branch": "agent/queue/growth-assistant-listings",
+      "status": "owner",
+      "syncedTo": "D-451",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/GROWTH-assistant-listings.md",
+        "docs/plans/GROWTH-playbook.md"
+      ],
+      "note": "Agents prepare each listing (name, description, endpoint, screenshots, the exact submit step) in the packet; nothing is submitted without the founder's per-item yes (D-089). Public, free listings only (D-031).",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "BOOT-no-wrong-snapshot",
       "title": "No landing-page flash on slow phones: the 2.5s boot failsafe reveals the static snapshot only when it is this page's own snapshot (owner report, Dec 3)",
       "row": "ROADMAP",
@@ -13800,6 +13985,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "Found Dec 3 while landing BOOT-no-wrong-snapshot: since 1256fa0f7 (SEO-company-backend, migration 0133) every runtime PR's e2e journeys job fails with 'drizzle-kit push of the head schema failed' (TypeError: Do not know how to serialize a BigInt). Exported DDL stays DEFAULT 0, matching 0133. Built by a Claude Code session (D-447).",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FIX-invite-locked-link",
+      "title": "/invite shows a false 'temporarily unavailable' when the personal code is locked (D-155); give the plain /verify invitation instead",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "fix-invite-locked-link",
+      "branch": "agent/queue/fix-invite-locked-link",
+      "status": "in-review",
+      "syncedTo": "D-449",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer-home/referrerData.ts",
+        "client/src/pages/goal/invite/GoalInvite.tsx",
+        "client/src/pages/goal/invite/goalInvite.test.tsx"
+      ],
+      "note": "Owner report Dec 3. Server answers 200 { invite: null, locked: true } until a first paid invoice; referrers can never pay (D-055), so it was a permanent dead end for them. Built by a Claude Code session (D-447).",
       "epic": "ROADMAP"
     },
     {
