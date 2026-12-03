@@ -11,10 +11,12 @@ import { and, count, eq, gte, inArray, lt } from "drizzle-orm";
 import { companies, companyDomains, companyJobSources, operationalActivityLogs } from "../drizzle/schema";
 import {
   JOBS_INDEX_CANDIDATE_DEADLINE_MS,
+  JOBS_INDEX_CAP_CEILING,
   JOBS_INDEX_DAILY_ADDITION_LIMIT,
   JOBS_INDEX_SOURCE_ADDED_ACTION,
   boardSourceFromUrl,
   jobsIndexCandidateSchema,
+  jobsIndexProviderSchema,
   utcDayBounds,
   type JobsIndexBoardSource,
   type JobsIndexCandidate,
@@ -65,9 +67,12 @@ export function createBoardProof(deps: { io?: BoardIo; deadlineMs?: number } = {
         const probe = await probeBoard(io, target);
         if (probe.status === "failed") { unsure = true; continue; }
         if (probe.status !== "found") continue;
+        // Only the three public boards this index registers; never another reader (D-452 (5)).
+        const provider = jobsIndexProviderSchema.safeParse(probe.provider);
+        if (!provider.success) continue;
         const proof = boardProof(probe.evidence, target.token, candidate);
         if (proof === "domain" || (proof === "name" && nameTrusted)) {
-          return { state: "listed", source: { provider: probe.provider, boardUrl: probe.boardUrl }, name: probe.evidence.name, proof };
+          return { state: "listed", source: { provider: provider.data, boardUrl: probe.boardUrl }, name: probe.evidence.name, proof };
         }
       }
       return { state: unsure || timedOut ? "degraded" : "none", source: null };
@@ -86,10 +91,11 @@ function boardName(name: string | undefined): string | null {
   return value && value.length <= 160 && !/[<>\u0000-\u001f]/.test(value) ? value : null;
 }
 
-export type JobsIndexRegistration = { company: JobsIndexCandidate; source: JobsIndexBoardSource; origin: JobsIndexOrigin; now: Date };
+/** `dailyLimit` is the run's cap from the D-465 (5) ladder; the admission transaction re-checks it durably. */
+export type JobsIndexRegistration = { company: JobsIndexCandidate; source: JobsIndexBoardSource; origin: JobsIndexOrigin; now: Date; dailyLimit?: number };
 export type JobsIndexRegisterOutcome = Extract<JobsIndexStatus, "added" | "already_indexed" | "conflict" | "hidden" | "daily_cap">;
 export type JobsIndexStore = { registerSource(input: JobsIndexRegistration): Promise<JobsIndexRegisterOutcome> };
-export type JobsIndexContext = { origin?: JobsIndexOrigin; nameTrusted?: boolean };
+export type JobsIndexContext = { origin?: JobsIndexOrigin; nameTrusted?: boolean; dailyLimit?: number };
 
 export function createJobsIndex(deps: { store: JobsIndexStore; lookup: JobsIndexLookup }) {
   return {
@@ -107,7 +113,10 @@ export function createJobsIndex(deps: { store: JobsIndexStore; lookup: JobsIndex
       if (!source) return { status: "not_proven" };
       const name = nameTrusted ? candidate.name : boardName(found.name);
       if (!name) return { status: "not_proven" };
-      const status = await deps.store.registerSource({ company: { name, domain: candidate.domain }, source, origin: context.origin ?? "seed", now });
+      const status = await deps.store.registerSource({
+        company: { name, domain: candidate.domain }, source, origin: context.origin ?? "seed", now,
+        ...(context.dailyLimit === undefined ? {} : { dailyLimit: context.dailyLimit }),
+      });
       return { status };
     },
   };
@@ -181,7 +190,9 @@ export function createDrizzleJobsIndexStore(deps: { db?: () => Promise<Db | null
       const now = new Date(Math.floor(input.now.getTime() / 1000) * 1000);
       for (let attempt = 0; ; attempt += 1) {
         try {
-          return await db.transaction(tx => admitIndexedSource(tx, input, now, dailyLimit));
+          // The run's ladder cap, never above the ceiling; a caller without one gets the store's (200 by default).
+          const limit = Math.min(input.dailyLimit ?? dailyLimit, JOBS_INDEX_CAP_CEILING);
+          return await db.transaction(tx => admitIndexedSource(tx, input, now, limit));
         } catch (error) {
           if (!isDuplicateKeyError(error) || attempt >= 1) throw error;
         }

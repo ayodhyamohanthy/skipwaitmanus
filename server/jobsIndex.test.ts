@@ -127,6 +127,14 @@ describe("verified worldwide jobs-index admission", () => {
     expect([...memory.sources.values()][0]).toMatchObject({ company, origin: "directory" });
   });
 
+  it("hands the run's ladder cap to the store with the registration", async () => {
+    const registerSource = vi.fn(async (_input: JobsIndexRegistration) => "added" as const);
+    const index = createJobsIndex({ store: { registerSource }, lookup: async () => listed });
+    await index.indexCandidate(company, NOW, { nameTrusted: true, dailyLimit: 1000 });
+    await index.indexCandidate(company, NOW, { nameTrusted: true });
+    expect(registerSource.mock.calls.map(([input]) => input.dailyLimit)).toEqual([1000, undefined]);
+  });
+
   it("passes through a store's refusal and surfaces a store failure", async () => {
     const refusing: JobsIndexStore = { registerSource: async () => "hidden" };
     expect(await createJobsIndex({ store: refusing, lookup: async () => listed }).indexCandidate(company, NOW)).toEqual({ status: "hidden" });
@@ -282,6 +290,17 @@ describe("MySQL jobs-index store", () => {
     expect(fixture.rows(companies).map(row => row.name)).toEqual(["Acme"]);
     // The next UTC day starts a new count.
     await expect(store.registerSource(registration({ now: new Date("2026-12-03T00:00:01.000Z"), company: beta, source: betaSource }))).resolves.toBe("added");
+  });
+
+  it("holds the run's ladder cap instead of 200, and never more than the ceiling", async () => {
+    const today = Array.from({ length: 200 }, (_, i) => sourceAudit(i + 1, new Date(T.getTime() - i * 60_000)));
+    const fixture = createInMemoryDrizzle([[companies, []], [companyDomains, []], [companyJobSources, []], [operationalActivityLogs, today]]);
+    const store = storeOf(fixture);
+    await expect(store.registerSource(registration())).resolves.toBe("daily_cap");
+    await expect(store.registerSource(registration({ dailyLimit: 1000 }))).resolves.toBe("added");
+    const full = createInMemoryDrizzle([[companies, []], [companyDomains, []], [companyJobSources, []],
+      [operationalActivityLogs, Array.from({ length: 5000 }, (_, i) => sourceAudit(i + 1, new Date(T.getTime() - (i % 600) * 60_000)))]]);
+    await expect(storeOf(full).registerSource(registration({ dailyLimit: 1_000_000 }))).resolves.toBe("daily_cap");
   });
 
   it("leaves nothing half-written when a write fails inside the transaction", async () => {

@@ -3,25 +3,34 @@ import { companies, companyDomains, companyJobSources, companySuggestions, opera
 import {
   JOBS_INDEX_CHECKED_ACTION,
   JOBS_INDEX_DAILY_ADDITION_LIMIT,
+  JOBS_INDEX_RUN_ACTION,
   JOBS_INDEX_SOURCE_ADDED_ACTION,
   jobsIndexCandidateSchema,
   jobsIndexSweepResultSchema,
   type JobsIndexCandidate,
+  type JobsIndexRunRecord,
   type JobsIndexStatus,
 } from "../shared/jobsIndex";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import type { BoardIo } from "./discoveredJobBoards";
-import type { GuardedTextResult } from "./jobSources/fetch";
+import { JOB_SOURCE_USER_AGENT, type GuardedFetchResult, type GuardedTextResult } from "./jobSources/fetch";
 import {
+  HOST_BACKOFF_MS,
+  JOBS_INDEX_ROBOTS_AGENT,
   JOBS_INDEX_SEED,
+  createDiscoveryNameResolver,
   createDrizzleSweepStore,
+  createHostGuard,
   createHostPacer,
   createJobsIndexSweep,
   createPoliteBoardIo,
+  createReadMeter,
   createRobotsGate,
   parseRobots,
+  readOutcome,
   robotsAllows,
   suggestionDomain,
+  type JobsIndexSweepDeps,
   type JobsIndexSweepStore,
   type SweepCandidate,
 } from "./jobsIndexSweep";
@@ -34,10 +43,14 @@ const T0 = Date.parse("2026-12-02T12:00:00.000Z");
 const run = { nowMs: T0, windowKey: "2026-12-02T12:00Z" };
 const as = (company: JobsIndexCandidate, origin: SweepCandidate["origin"], nameTrusted = true): SweepCandidate => ({ ...company, origin, nameTrusted });
 
-function store(overrides: Partial<JobsIndexSweepStore> = {}): JobsIndexSweepStore & { checks: [string, JobsIndexStatus][] } {
+function store(overrides: Partial<JobsIndexSweepStore> = {}): JobsIndexSweepStore & { checks: [string, JobsIndexStatus][]; runs: JobsIndexRunRecord[] } {
   const checks: [string, JobsIndexStatus][] = [];
+  const runs: JobsIndexRunRecord[] = [];
   return {
     checks,
+    runs,
+    listRunRecords: async () => [],
+    recordRun: async record => { runs.push(record); },
     countDailyAdditions: async () => 0,
     listRecentlyChecked: async () => new Set(),
     listReachCandidates: async () => [],
@@ -50,13 +63,15 @@ function store(overrides: Partial<JobsIndexSweepStore> = {}): JobsIndexSweepStor
   };
 }
 const added = async () => ({ status: "added" as const });
+/** The sweep with no name lookup (tests never reach the real company lookup). */
+const sweepOf = (deps: JobsIndexSweepDeps) => createJobsIndexSweep({ resolveName: async () => null, ...deps });
 
 describe("bounded worldwide jobs-index sweep", () => {
   it("stays inert while disabled, before reading candidates or contacting a board", async () => {
     const countDailyAdditions = vi.fn(async () => 0);
     const listReachCandidates = vi.fn(async () => [as(acme, "reach")]);
     const indexCandidate = vi.fn(added);
-    const sweep = createJobsIndexSweep({ enabled: () => false, store: store({ countDailyAdditions, listReachCandidates }), indexCandidate, seed: [acme] });
+    const sweep = sweepOf({ enabled: () => false, store: store({ countDailyAdditions, listReachCandidates }), indexCandidate, seed: [acme] });
 
     await expect(sweep(run)).resolves.toEqual({ processed: 0, added: 0, failed: 0, skipped: "flag_off" });
     expect(countDailyAdditions).not.toHaveBeenCalled();
@@ -66,7 +81,7 @@ describe("bounded worldwide jobs-index sweep", () => {
 
   it("checks search picks first, then suggestions, directory gaps and the seed, once per domain", async () => {
     const indexed: [string, string, boolean | undefined][] = [];
-    const sweep = createJobsIndexSweep({
+    const sweep = sweepOf({
       enabled: () => true,
       concurrency: 1,
       store: store({
@@ -86,7 +101,7 @@ describe("bounded worldwide jobs-index sweep", () => {
 
   it("skips a company whose cached answer stands or that is already indexed, and a malformed one", async () => {
     const indexed: string[] = [];
-    const sweep = createJobsIndexSweep({
+    const sweep = sweepOf({
       enabled: () => true,
       store: store({
         listRecentlyChecked: async () => new Set(["acme.com"]),
@@ -102,7 +117,7 @@ describe("bounded worldwide jobs-index sweep", () => {
 
   it("stops new admissions at the persisted UTC-day cap, including across retries", async () => {
     const indexed: JobsIndexCandidate[] = [];
-    const sweep = createJobsIndexSweep({
+    const sweep = sweepOf({
       enabled: () => true,
       store: store({ listReachCandidates: async () => [as(acme, "reach"), as(beta, "reach")], countDailyAdditions: async () => JOBS_INDEX_DAILY_ADDITION_LIMIT - 1 }),
       seed: [],
@@ -116,7 +131,7 @@ describe("bounded worldwide jobs-index sweep", () => {
   it("does not scan anything once today's verified-source cap is already full", async () => {
     const listReachCandidates = vi.fn(async () => [as(acme, "reach")]);
     const indexCandidate = vi.fn(added);
-    const sweep = createJobsIndexSweep({ enabled: () => true, store: store({ listReachCandidates, countDailyAdditions: async () => JOBS_INDEX_DAILY_ADDITION_LIMIT }), indexCandidate });
+    const sweep = sweepOf({ enabled: () => true, store: store({ listReachCandidates, countDailyAdditions: async () => JOBS_INDEX_DAILY_ADDITION_LIMIT }), indexCandidate });
 
     await expect(sweep(run)).resolves.toEqual({ processed: 0, added: 0, failed: 0, skipped: "daily_cap" });
     expect(listReachCandidates).not.toHaveBeenCalled();
@@ -127,7 +142,7 @@ describe("bounded worldwide jobs-index sweep", () => {
     let inFlight = 0;
     let peak = 0;
     const many = Array.from({ length: 8 }, (_, i) => as({ name: `Company ${i}`, domain: `company${i}.com` }, "reach"));
-    const sweep = createJobsIndexSweep({
+    const sweep = sweepOf({
       enabled: () => true,
       concurrency: 3,
       store: store({ listReachCandidates: async () => many, countDailyAdditions: async () => JOBS_INDEX_DAILY_ADDITION_LIMIT - 2 }),
@@ -147,7 +162,7 @@ describe("bounded worldwide jobs-index sweep", () => {
     let peak = 0;
     let inFlight = 0;
     const many = Array.from({ length: 30 }, (_, i) => as({ name: `Company ${i}`, domain: `company${i}.com` }, "reach"));
-    const limited = createJobsIndexSweep({
+    const limited = sweepOf({
       enabled: () => true, concurrency: 3, checkLimit: 5, seed: [],
       store: store({ listReachCandidates: async () => many }),
       indexCandidate: async () => { inFlight += 1; peak = Math.max(peak, inFlight); await new Promise(resolve => setTimeout(resolve, 5)); inFlight -= 1; return { status: "not_proven" }; },
@@ -156,7 +171,7 @@ describe("bounded worldwide jobs-index sweep", () => {
     expect(peak).toBe(3);
 
     let now = 0;
-    const budgeted = createJobsIndexSweep({
+    const budgeted = sweepOf({
       enabled: () => true, concurrency: 1, budgetMs: 1_000, clock: () => now, seed: [],
       store: store({ listReachCandidates: async () => many }),
       indexCandidate: async () => { now += 600; return { status: "not_proven" }; },
@@ -167,7 +182,7 @@ describe("bounded worldwide jobs-index sweep", () => {
   it("caches each answer that is not an addition, counts a store failure and carries on", async () => {
     const answers: Record<string, JobsIndexStatus | Error> = { "acme.com": "not_proven", "beta.io": "unavailable", "gamma.dev": new Error("db down"), "delta.co": "already_indexed" };
     const fake = store({ listReachCandidates: async () => [acme, beta, gamma, delta].map(company => as(company, "reach")) });
-    const sweep = createJobsIndexSweep({
+    const sweep = sweepOf({
       enabled: () => true, concurrency: 1, seed: [], store: fake,
       indexCandidate: async candidate => { const answer = answers[candidate.domain]; if (answer instanceof Error) throw answer; return { status: answer }; },
     });
@@ -179,13 +194,88 @@ describe("bounded worldwide jobs-index sweep", () => {
 
   it("stops starting checks when the store reports the cap reached mid-run", async () => {
     const indexed: string[] = [];
-    const sweep = createJobsIndexSweep({
+    const sweep = sweepOf({
       enabled: () => true, concurrency: 1, seed: [],
       store: store({ listReachCandidates: async () => [acme, beta, gamma].map(company => as(company, "reach")) }),
       indexCandidate: async candidate => { indexed.push(candidate.domain); return { status: "daily_cap" }; },
     });
     await expect(sweep(run)).resolves.toMatchObject({ processed: 1, added: 0 });
     expect(indexed).toEqual(["acme.com"]);
+  });
+
+  it("reads today's cap from the D-465 (5) ladder of recorded runs and hands it to every admission", async () => {
+    // A clean week of runs at 200 a day steps the cap to 1,000, so 200 additions today no longer stop the sweep.
+    const week: JobsIndexRunRecord[] = Array.from({ length: 24 * 7 + 1 }, (_, i) => ({ at: T0 - i * 3_600_000, cap: 200, reads: 20, failed: 0, throttled: 0 }));
+    const limits: (number | undefined)[] = [];
+    const sweep = sweepOf({
+      enabled: () => true, seed: [],
+      store: store({ listRunRecords: async () => week, countDailyAdditions: async () => JOBS_INDEX_DAILY_ADDITION_LIMIT, listReachCandidates: async () => [as(acme, "reach")] }),
+      indexCandidate: async (_candidate, _now, context) => { limits.push(context.dailyLimit); return { status: "added" }; },
+    });
+    await expect(sweep(run)).resolves.toMatchObject({ processed: 1, added: 1 });
+    expect(limits).toEqual([1000]);
+
+    // With no history the cap is 200; a run checks 20 companies at 200 and 84 at 1,000.
+    const many = Array.from({ length: 120 }, (_, i) => as({ name: `Company ${i}`, domain: `company${i}.com` }, "reach"));
+    const at200 = sweepOf({ enabled: () => true, seed: [], store: store({ listReachCandidates: async () => many }), indexCandidate: async () => ({ status: "not_proven" }) });
+    await expect(at200(run)).resolves.toMatchObject({ processed: 20 });
+    const at1000 = sweepOf({ enabled: () => true, seed: [], store: store({ listRunRecords: async () => week, listReachCandidates: async () => many }), indexCandidate: async () => ({ status: "not_proven" }) });
+    await expect(at1000(run)).resolves.toMatchObject({ processed: 84 });
+  });
+
+  it("records a run's cap and read outcomes as ladder evidence, and nothing for a run that sent no request", async () => {
+    const meter = createReadMeter();
+    const fake = store({ listReachCandidates: async () => [as(acme, "reach"), as(beta, "reach")] });
+    const sweep = sweepOf({
+      enabled: () => true, concurrency: 1, seed: [], store: fake, meter,
+      indexCandidate: async () => { meter.record("answered"); meter.record("answered"); meter.record("failed"); return { status: "not_proven" }; },
+    });
+    await sweep(run);
+    expect(fake.runs).toEqual([{ at: T0, cap: 200, reads: 6, failed: 2, throttled: 0 }]);
+    // The next run starts its count again.
+    await sweep({ ...run, nowMs: T0 + 3_600_000 });
+    expect(fake.runs[1]).toEqual({ at: T0 + 3_600_000, cap: 200, reads: 6, failed: 2, throttled: 0 });
+
+    const quiet = store({ listReachCandidates: async () => [as(acme, "reach")] });
+    await sweepOf({ enabled: () => true, seed: [], store: quiet, indexCandidate: async () => ({ status: "not_proven" }) })(run);
+    expect(quiet.runs).toEqual([]);
+  });
+
+  it("starts no new check after a host answered 429 or 403 in this run", async () => {
+    const meter = createReadMeter();
+    const indexed: string[] = [];
+    const fake = store({ listReachCandidates: async () => [acme, beta, gamma].map(company => as(company, "reach")) });
+    const sweep = sweepOf({
+      enabled: () => true, concurrency: 1, seed: [], store: fake, meter,
+      indexCandidate: async candidate => { indexed.push(candidate.domain); meter.record(candidate.domain === "beta.io" ? "throttled" : "answered"); return { status: "unavailable" }; },
+    });
+    await expect(sweep(run)).resolves.toMatchObject({ processed: 2 });
+    expect(indexed).toEqual(["acme.com", "beta.io"]);
+    expect(fake.runs).toEqual([{ at: T0, cap: 200, reads: 2, failed: 0, throttled: 1 }]);
+  });
+
+  it("gives a nameless candidate the company lookup's name, one lookup at a time, and never a trusted name's", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const looked: string[] = [];
+    const indexed: [string, string, boolean | undefined][] = [];
+    const sweep = createJobsIndexSweep({
+      enabled: () => true, concurrency: 3, seed: [],
+      store: store({ listReachCandidates: async () => [as({ name: "notion", domain: "notion.so" }, "reach", false), as(beta, "reach", false), as(gamma, "reach", false), as(acme, "reach")] }),
+      resolveName: async candidate => {
+        looked.push(candidate.domain);
+        inFlight += 1; peak = Math.max(peak, inFlight);
+        await new Promise(resolve => setTimeout(resolve, 5));
+        inFlight -= 1;
+        if (candidate.domain === "gamma.dev") throw new Error("lookup down");
+        return candidate.domain === "notion.so" ? "Notion" : null;
+      },
+      indexCandidate: async (candidate, _now, context) => { indexed.push([candidate.domain, candidate.name, context.nameTrusted]); return { status: "not_proven" }; },
+    });
+    await sweep(run);
+    expect(peak).toBe(1);
+    expect(looked.sort()).toEqual(["beta.io", "gamma.dev", "notion.so"]);
+    expect(indexed.sort()).toEqual([["acme.com", "Acme", true], ["beta.io", "Beta", false], ["gamma.dev", "Gamma", false], ["notion.so", "Notion", true]]);
   });
 
   it("ships a curated seed of real, distinct official domains", () => {
@@ -262,6 +352,94 @@ describe("robots.txt and pacing", () => {
     expect(base.json).not.toHaveBeenCalled();
     await expect(io.text("https://h.example.com/ok", "h.example.com")).resolves.toEqual({ ok: true, text: "", bytes: 0 });
     expect(pace).toHaveBeenCalledWith("h.example.com", 1000);
+  });
+});
+
+describe("company name lookup for nameless candidates", () => {
+  const found = (domain: string, name: string) => ({ name, domain });
+  it("keeps a name only from an exact official-domain match, asking by the domain label first", async () => {
+    const queries: string[] = [];
+    const resolve = createDiscoveryNameResolver(async query => {
+      queries.push(query);
+      if (query === "notion") return { companies: [found("notion.com", "Notion Capital"), found("notion.so", "Notion")], degraded: false };
+      return { companies: [], degraded: false };
+    });
+    await expect(resolve(as({ name: "Notion Labs", domain: "notion.so" }, "suggestion", false))).resolves.toBe("Notion");
+    expect(queries).toEqual(["notion"]);
+    await expect(resolve(as({ name: "Notion Labs", domain: "notion-labs.io" }, "suggestion", false))).resolves.toBeNull();
+    expect(queries.slice(1)).toEqual(["notion-labs", "Notion Labs"]);
+  });
+
+  it("stops at a degraded answer and leaves the name untrusted", async () => {
+    const discover = vi.fn(async () => ({ companies: [found("other.com", "Other")], degraded: true }));
+    await expect(createDiscoveryNameResolver(discover)(as({ name: "Acme Corp", domain: "acme.com" }, "suggestion", false))).resolves.toBeNull();
+    expect(discover).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("one request at a time per host, counted, and backing off on 429 or 403", () => {
+  const ok: GuardedFetchResult = { ok: true, payload: {}, bytes: 2 };
+  it("classifies every guarded answer, and counts nothing that was never sent", () => {
+    expect(readOutcome(ok)).toBe("answered");
+    expect(readOutcome({ ok: false, reason: "http_error", status: 404 })).toBe("answered");
+    expect(readOutcome({ ok: false, reason: "redirect_refused", status: 302 })).toBe("answered");
+    expect(readOutcome({ ok: false, reason: "http_error", status: 429 })).toBe("throttled");
+    expect(readOutcome({ ok: false, reason: "http_error", status: 403 })).toBe("throttled");
+    for (const failed of [{ reason: "http_error", status: 503 }, { reason: "network_error" }, { reason: "over_cap" }, { reason: "invalid_json" }] as const) {
+      expect(readOutcome({ ok: false, ...failed })).toBe("failed");
+    }
+    for (const unsent of ["refused_host", "invalid_input", "unsafe_destination"] as const) expect(readOutcome({ ok: false, reason: unsent })).toBeNull();
+  });
+
+  it("never overlaps two requests to one host, while other hosts go on", async () => {
+    const guard = createHostGuard({ pace: async () => undefined });
+    const open = new Map<string, number>();
+    const peaks = new Map<string, number>();
+    const send = (host: string) => guard.exclusive(host, () => guard.request(host, 0, async () => {
+      open.set(host, (open.get(host) ?? 0) + 1);
+      peaks.set(host, Math.max(peaks.get(host) ?? 0, open.get(host) ?? 0));
+      await new Promise(resolve => setTimeout(resolve, 5));
+      open.set(host, (open.get(host) ?? 0) - 1);
+      return ok;
+    }));
+    await Promise.all([send("a.example.com"), send("a.example.com"), send("a.example.com"), send("b.example.com")]);
+    expect(peaks.get("a.example.com")).toBe(1);
+    expect(peaks.get("b.example.com")).toBe(1);
+  });
+
+  it("leaves a host that answered 429 or 403 alone for an hour, and counts each read", async () => {
+    let now = 0;
+    const meter = createReadMeter();
+    const guard = createHostGuard({ pace: async () => undefined, meter, now: () => now });
+    const send = vi.fn(async (): Promise<GuardedFetchResult> => ({ ok: false, reason: "http_error", status: 429 }));
+    await expect(guard.request("a.example.com", 0, send)).resolves.toEqual({ ok: false, reason: "http_error", status: 429 });
+    await expect(guard.request("a.example.com", 0, send)).resolves.toEqual({ ok: false, reason: "refused_host" });
+    expect(send).toHaveBeenCalledTimes(1);
+    await expect(guard.request("b.example.com", 0, async () => ok)).resolves.toEqual(ok);
+    now = HOST_BACKOFF_MS - 1;
+    await guard.request("a.example.com", 0, async () => ok);
+    expect(meter.totals()).toEqual({ reads: 2, failed: 0, throttled: 1 });
+    now = HOST_BACKOFF_MS + 1;
+    await guard.request("a.example.com", 0, async () => ({ ok: false, reason: "http_error", status: 403 }) as GuardedFetchResult);
+    expect(meter.totals()).toEqual({ reads: 3, failed: 0, throttled: 2 });
+    meter.reset();
+    expect(meter.totals()).toEqual({ reads: 0, failed: 0, throttled: 0 });
+  });
+
+  it("reads a 429 or 403 robots.txt as unreachable, so the board is never read", async () => {
+    for (const status of [429, 403]) {
+      const gate = createRobotsGate({ fetchText: async () => ({ ok: false, reason: "http_error", status }) });
+      const base: BoardIo = { json: vi.fn(async () => ok), text: vi.fn(async () => ({ ok: true as const, text: "", bytes: 0 })), leverPace: async () => undefined };
+      const io = createPoliteBoardIo(base, gate, async () => undefined);
+      await expect(io.json("https://h.example.com/v1/x", "h.example.com")).resolves.toEqual({ ok: false, reason: "refused_host" });
+      expect(base.json).not.toHaveBeenCalled();
+    }
+  });
+
+  it("names SkipWait's crawler with a contact URL, under the token robots.txt groups are read for", () => {
+    expect(JOB_SOURCE_USER_AGENT).toMatch(/\(\+https:\/\/skipwait\.me\/[a-z]+\)$/);
+    expect(JOB_SOURCE_USER_AGENT.split(" ")[0]?.toLowerCase().startsWith(JOBS_INDEX_ROBOTS_AGENT)).toBe(true);
+    expect(parseRobots(`User-agent: *\nDisallow: /\n\nUser-agent: ${JOB_SOURCE_USER_AGENT.split(" ")[0]}\nAllow: /\n`).rules).toEqual([{ allow: true, path: "/" }]);
   });
 });
 
@@ -348,6 +526,27 @@ describe("MySQL sweep candidates", () => {
     await sweepStore.pruneChecks(T0);
     expect(fixture.rows(operationalActivityLogs).map(row => row.companyDomain)).not.toContain("old.com");
     expect(await sweepStore.countDailyAdditions(T0)).toBe(1);
+  });
+
+  it("keeps run rows as ladder evidence for 30 days, skipping malformed ones", async () => {
+    const runRow = (id: number, ageMs: number, metadata: string): Row => ({ id, actorUserId: null, action: JOBS_INDEX_RUN_ACTION, outcome: "success", resourceType: "jobs_index_run", resourceId: null, companyDomain: null, metadata, createdAt: new Date(T0 - ageMs) });
+    const { fixture, sweepStore } = fixtureWith([[operationalActivityLogs, [
+      runRow(1, 40 * DAY, '{"cap":200,"reads":5,"failed":0,"throttled":0}'),
+      runRow(2, 2 * DAY, '{"cap":200,"reads":5,"failed":1,"throttled":0}'),
+      runRow(3, DAY, "not json"),
+      runRow(4, DAY, '{"cap":300,"reads":5,"failed":0,"throttled":0}'),
+    ]]]);
+    await sweepStore.recordRun({ at: T0 + 500, cap: 1000, reads: 9, failed: 0, throttled: 1 });
+    expect(fixture.rows(operationalActivityLogs).at(-1)).toEqual(expect.objectContaining({
+      actorUserId: null, action: JOBS_INDEX_RUN_ACTION, outcome: "success", resourceType: "jobs_index_run", companyDomain: null, metadata: '{"cap":1000,"reads":9,"failed":0,"throttled":1}', createdAt: new Date(T0),
+    }));
+    expect(await sweepStore.listRunRecords(T0)).toEqual([
+      { at: T0 - 2 * DAY, cap: 200, reads: 5, failed: 1, throttled: 0 },
+      { at: T0, cap: 1000, reads: 9, failed: 0, throttled: 1 },
+    ]);
+    await expect(sweepStore.recordRun({ at: T0, cap: 1000, reads: 1, failed: 1, throttled: 1 })).rejects.toThrow();
+    await sweepStore.pruneChecks(T0);
+    expect(fixture.rows(operationalActivityLogs).map(row => row.id)).not.toContain(1);
   });
 });
 

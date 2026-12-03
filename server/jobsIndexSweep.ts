@@ -1,10 +1,13 @@
 // SEARCH-jobs-index (D-432 (3), ruling Dec 3): the hourly background sweep that grows the job catalog
 // worldwide. Candidates, in order: companies seekers picked in search (reachCompanyDays, last 30 days, by
 // resolved searches), seekers' company suggestions with a website, directory companies with no verified job
-// source, then a curated list of well-known companies. Each run checks at most 20 companies within two
-// minutes; the index adds at most 200 companies a UTC day, counted from durable audit rows. Board reads honour
-// each host's robots.txt (and its crawl delay) for the named user agent, are paced per host, and a company's
-// answer is cached (not proven: 30 days; unreachable: a day). Off while JOBS_INDEX_ENABLED is false.
+// source, then a curated list of well-known companies. A candidate with no trusted name gets one only from the
+// D-423 company lookup's exact official-domain match. The daily cap comes from the D-465 (5) ladder (200, then
+// 1,000, then 5,000), read from durable run rows; each run checks enough companies for that cap within two
+// minutes and records its reads. Board reads honour each host's robots.txt (and its crawl delay) for the named
+// user agent, go one at a time per host, and a 429 or 403 leaves the host alone for an hour and ends the run's
+// new checks (D-452 (4)). A company's answer is cached (not proven: 30 days; unreachable: a day). Off while
+// JOBS_INDEX_ENABLED is false.
 import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { companies, companyDomains, companyJobSources, companySuggestions, operationalActivityLogs } from "../drizzle/schema";
@@ -12,33 +15,37 @@ import {
   JOBS_INDEX_CANDIDATE_LIMIT,
   JOBS_INDEX_CHECKED_ACTION,
   JOBS_INDEX_CONCURRENCY,
-  JOBS_INDEX_DAILY_ADDITION_LIMIT,
   JOBS_INDEX_ENABLED,
   JOBS_INDEX_REACH_DAYS,
   JOBS_INDEX_RECHECK_NOT_PROVEN_DAYS,
   JOBS_INDEX_RECHECK_UNAVAILABLE_DAYS,
+  JOBS_INDEX_RUN_ACTION,
   JOBS_INDEX_RUN_BUDGET_MS,
-  JOBS_INDEX_RUN_CHECK_LIMIT,
+  JOBS_INDEX_RUN_RETENTION_DAYS,
   jobsIndexCandidateSchema,
+  jobsIndexDailyCap,
+  jobsIndexRunCheckLimit,
+  jobsIndexRunRecordSchema,
   type JobsIndexCandidate,
   type JobsIndexOrigin,
+  type JobsIndexRunRecord,
   type JobsIndexStatus,
   type JobsIndexSweepResult,
 } from "../shared/jobsIndex";
 import { reachCompanyKeySchema } from "../shared/reach";
-import { domainFromOfficialUrl } from "./companyDiscovery";
+import { discoverCompanies, domainFromOfficialUrl } from "./companyDiscovery";
 import { registrableDomain } from "./discoveredCompanyJobs";
 import { guardedBoardIo, type BoardIo } from "./discoveredJobBoards";
 import { getDb } from "./db";
 import { countIndexAdditions, createBoardProof, createDrizzleJobsIndexStore, createJobsIndex, type JobsIndexContext } from "./jobsIndex";
-import { fetchGuardedText, type GuardedFetchFailure, type GuardedTextResult } from "./jobSources/fetch";
+import { fetchGuardedText, type GuardedFetchFailure, type GuardedFetchResult, type GuardedTextResult } from "./jobSources/fetch";
 import type { JobRunContext } from "./scheduledJobRunner";
 
 const DAY_MS = 86_400_000;
 
 // ---------------------------------------------------------------- robots.txt and pacing
 
-/** The product token our requests carry ("skipwait.me job catalog", server/jobSources/fetch.ts). */
+/** The product token our requests carry (JOB_SOURCE_USER_AGENT, server/jobSources/fetch.ts). */
 export const JOBS_INDEX_ROBOTS_AGENT = "skipwait";
 export const ROBOTS_MAX_BYTES = 512 * 1024;
 export const ROBOTS_TTL_MS = DAY_MS;
@@ -46,6 +53,10 @@ export const ROBOTS_UNREACHABLE_TTL_MS = 60 * 60_000;
 /** The least gap between two requests to one host, and the most a crawl delay may ask before the host is skipped. */
 export const HOST_MIN_GAP_MS = 250;
 export const ROBOTS_MAX_CRAWL_DELAY_MS = 10_000;
+/** A host that answered 429 or 403 gets no request from the index for this long (D-452 (4)). */
+export const HOST_BACKOFF_MS = 60 * 60_000;
+/** Answers to robots.txt that mean "not now" or "not you", never "no file": the host is treated as unreachable. */
+const ROBOTS_REFUSAL_STATUSES: ReadonlySet<number> = new Set([403, 429]);
 
 export type RobotsRules = { rules: { allow: boolean; path: string }[]; crawlDelayMs: number };
 
@@ -97,8 +108,9 @@ export type RobotsVerdict = { allowed: true; delayMs: number } | { allowed: fals
 export type RobotsGate = { check(url: string, host: string): Promise<RobotsVerdict> };
 
 /**
- * One robots.txt read per host per day. A missing file (any 4xx) allows everything; an unreachable one
- * (5xx, network, redirect, oversize) allows nothing for an hour (RFC 9309 2.3.1).
+ * One robots.txt read per host per day. A missing file (a 4xx other than 403 or 429) allows everything;
+ * an unreachable or refusing one (403, 429, 5xx, network, redirect, oversize) allows nothing for an hour
+ * (RFC 9309 2.3.1, read conservatively so a throttled host is never crawled).
  */
 export function createRobotsGate(deps: { fetchText?: (url: string, host: string) => Promise<GuardedTextResult>; now?: () => number } = {}): RobotsGate {
   const fetchText = deps.fetchText ?? ((url, host) => fetchGuardedText(url, { allowedHost: host, maxBytes: ROBOTS_MAX_BYTES }));
@@ -113,7 +125,8 @@ export function createRobotsGate(deps: { fetchText?: (url: string, host: string)
     const run = (async () => {
       let result: GuardedTextResult;
       try { result = await fetchText(`https://${host}/robots.txt`, host); } catch { result = { ok: false, reason: "network_error" }; }
-      const missing = !result.ok && result.reason === "http_error" && result.status !== undefined && result.status >= 400 && result.status < 500;
+      const missing = !result.ok && result.reason === "http_error" && result.status !== undefined && result.status >= 400 && result.status < 500
+        && !ROBOTS_REFUSAL_STATUSES.has(result.status);
       const robots = result.ok ? parseRobots(result.text) : missing ? { rules: [], crawlDelayMs: 0 } : null;
       cache.set(host, { until: now() + (robots ? ROBOTS_TTL_MS : ROBOTS_UNREACHABLE_TTL_MS), robots });
       return robots;
@@ -148,17 +161,93 @@ export function createHostPacer(deps: { now?: () => number; sleep?: (ms: number)
 
 const robotsRefused: GuardedFetchFailure = { ok: false, reason: "refused_host" };
 
-/** The board reader the sweep uses: robots first, then the host's pace, then the guarded fetch. */
-export function createPoliteBoardIo(base: BoardIo, robots: RobotsGate, pace: (host: string, gapMs: number) => Promise<void>): BoardIo {
-  const gate = async (url: string, host: string): Promise<boolean> => {
-    const verdict = await robots.check(url, host);
-    if (!verdict.allowed) return false;
-    await pace(host, verdict.delayMs);
-    return true;
-  };
+/** How one sent request ended, for the D-465 (5) ladder; null when no request left (refused before sending). */
+export type ReadOutcome = "answered" | "failed" | "throttled";
+export function readOutcome(result: GuardedFetchResult | GuardedTextResult): ReadOutcome | null {
+  if (result.ok) return "answered";
+  switch (result.reason) {
+    case "http_error":
+      if (result.status === 429 || result.status === 403) return "throttled";
+      return result.status === undefined || result.status >= 500 ? "failed" : "answered";
+    case "redirect_refused":
+      return "answered";
+    case "network_error":
+    case "over_cap":
+    case "invalid_json":
+      return "failed";
+    case "refused_host":
+    case "invalid_input":
+    case "unsafe_destination":
+      return null;
+  }
+}
+
+export type ReadTotals = { reads: number; failed: number; throttled: number };
+/** Counts one run's sent requests; the sweep resets it at the start of each run. */
+export type ReadMeter = { record(outcome: ReadOutcome): void; reset(): void; totals(): ReadTotals };
+export function createReadMeter(): ReadMeter {
+  let totals: ReadTotals = { reads: 0, failed: 0, throttled: 0 };
   return {
-    json: async (url, host) => (await gate(url, host)) ? base.json(url, host) : robotsRefused,
-    text: async (url, host) => (await gate(url, host)) ? base.text(url, host) : robotsRefused,
+    record(outcome) {
+      totals = { reads: totals.reads + 1, failed: totals.failed + (outcome === "failed" ? 1 : 0), throttled: totals.throttled + (outcome === "throttled" ? 1 : 0) };
+    },
+    reset() { totals = { reads: 0, failed: 0, throttled: 0 }; },
+    totals: () => ({ ...totals }),
+  };
+}
+
+export type HostGuard = {
+  /** Runs one host's requests one at a time, in order (a robots.txt read inside uses `request` only). */
+  exclusive<T>(host: string, task: () => Promise<T>): Promise<T>;
+  /** Sends one request unless the host is backing off: paced, counted, and a 429 or 403 backs the host off. */
+  request<T extends GuardedFetchResult | GuardedTextResult>(host: string, gapMs: number, send: () => Promise<T>): Promise<T | GuardedFetchFailure>;
+};
+
+export function createHostGuard(deps: { pace: (host: string, gapMs: number) => Promise<void>; meter?: ReadMeter; now?: () => number; backoffMs?: number }): HostGuard {
+  const now = deps.now ?? Date.now;
+  const backoffMs = deps.backoffMs ?? HOST_BACKOFF_MS;
+  const backedOffUntil = new Map<string, number>();
+  const tails = new Map<string, Promise<void>>();
+  return {
+    exclusive(host, task) {
+      const previous = tails.get(host) ?? Promise.resolve();
+      const result = previous.then(task);
+      const tail = result.then(() => undefined, () => undefined);
+      tails.set(host, tail);
+      void tail.then(() => { if (tails.get(host) === tail) tails.delete(host); });
+      return result;
+    },
+    async request<T extends GuardedFetchResult | GuardedTextResult>(host: string, gapMs: number, send: () => Promise<T>): Promise<T | GuardedFetchFailure> {
+      if ((backedOffUntil.get(host) ?? 0) > now()) return robotsRefused;
+      await deps.pace(host, gapMs);
+      let result: T;
+      try { result = await send(); } catch (error) {
+        deps.meter?.record("failed");
+        throw error;
+      }
+      const outcome = readOutcome(result);
+      if (outcome) deps.meter?.record(outcome);
+      if (outcome === "throttled") backedOffUntil.set(host, now() + backoffMs);
+      return result;
+    },
+  };
+}
+
+/**
+ * The board reader the sweep uses: one request at a time per host; robots first, then the host's pace and
+ * any back-off, then the guarded fetch. Takes a host guard, or a pacer for a guard of its own.
+ */
+export function createPoliteBoardIo(base: BoardIo, robots: RobotsGate, guardOrPace: HostGuard | ((host: string, gapMs: number) => Promise<void>)): BoardIo {
+  const guard = typeof guardOrPace === "function" ? createHostGuard({ pace: guardOrPace }) : guardOrPace;
+  const polite = <T extends GuardedFetchResult | GuardedTextResult>(url: string, host: string, send: () => Promise<T>) =>
+    guard.exclusive(host, async (): Promise<T | GuardedFetchFailure> => {
+      const verdict = await robots.check(url, host);
+      if (!verdict.allowed) return robotsRefused;
+      return guard.request(host, verdict.delayMs, send);
+    });
+  return {
+    json: (url, host) => polite(url, host, () => base.json(url, host)),
+    text: (url, host) => polite(url, host, () => base.text(url, host)),
     leverPace: () => base.leverPace(),
   };
 }
@@ -201,14 +290,47 @@ export type JobsIndexSweepStore = {
   /** Of these domains, those already indexed (an active source) or hidden in the directory. */
   listCoveredDomains(domains: string[]): Promise<Set<string>>;
   recordCheck(domain: string, status: JobsIndexStatus, nowMs: number): Promise<void>;
+  /** Run rows from the last JOBS_INDEX_RUN_RETENTION_DAYS, the D-465 (5) ladder's evidence. */
+  listRunRecords(nowMs: number): Promise<JobsIndexRunRecord[]>;
+  recordRun(record: JobsIndexRunRecord): Promise<void>;
+  /** Drops expired check answers and run rows. */
   pruneChecks(nowMs: number): Promise<void>;
 };
 
 type IndexCandidate = (candidate: JobsIndexCandidate, now: Date, context: JobsIndexContext) => Promise<{ status: JobsIndexStatus }>;
+
+/** The company's own name for an official domain, or null when it cannot be told. */
+export type ResolveName = (candidate: SweepCandidate) => Promise<string | null>;
+type Discover = (query: string) => ReturnType<typeof discoverCompanies>;
+
+/**
+ * A search pick (domain only) or a seeker's suggestion carries no trusted name, and boards such as Notion's
+ * prove by name under the domain label. Ask the D-423 company lookup (Wikidata, CC0; its own cache, cooldown
+ * and breaker) for the domain's label, then for the given name, and keep a name only from a company whose
+ * official domain is exactly this one. A degraded answer stops the lookup and leaves the name untrusted, so
+ * only an on-domain board can prove it.
+ */
+export function createDiscoveryNameResolver(discover: Discover = query => discoverCompanies(query)): ResolveName {
+  return async candidate => {
+    const queries = Array.from(new Set([domainLabelName(candidate.domain), candidate.name].map(query => query.trim()).filter(query => query.length >= 2)));
+    for (const query of queries) {
+      const outcome = await discover(query);
+      const match = outcome.companies.find(company => company.domain.trim().toLowerCase() === candidate.domain);
+      if (match) return match.name;
+      if (outcome.degraded) return null;
+    }
+    return null;
+  };
+}
+
 export type JobsIndexSweepDeps = {
   enabled?: () => boolean;
   store?: JobsIndexSweepStore;
   indexCandidate?: IndexCandidate;
+  /** Name lookups run one at a time, so the sweep never crowds out a seeker's own search. */
+  resolveName?: ResolveName;
+  /** Counts the run's sent requests (the production board reader records into it). */
+  meter?: ReadMeter;
   seed?: readonly JobsIndexCandidate[];
   checkLimit?: number;
   concurrency?: number;
@@ -221,21 +343,26 @@ const CACHED: ReadonlySet<JobsIndexStatus> = new Set<JobsIndexStatus>(["not_prov
 
 export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
   const enabled = deps.enabled ?? (() => JOBS_INDEX_ENABLED);
-  const checkLimit = Math.min(deps.checkLimit ?? JOBS_INDEX_RUN_CHECK_LIMIT, JOBS_INDEX_CANDIDATE_LIMIT);
   const concurrency = Math.max(1, deps.concurrency ?? JOBS_INDEX_CONCURRENCY);
   const budgetMs = deps.budgetMs ?? JOBS_INDEX_RUN_BUDGET_MS;
   const clock = deps.clock ?? Date.now;
   const seed = deps.seed ?? JOBS_INDEX_SEED;
+  const meter = deps.meter ?? createReadMeter();
+  const resolveName = deps.resolveName ?? createDiscoveryNameResolver();
   let lazyStore: JobsIndexSweepStore | undefined;
   let lazyIndex: IndexCandidate | undefined;
   const storeOf = () => (lazyStore ??= deps.store ?? createDrizzleSweepStore());
-  const indexOf = (): IndexCandidate => (lazyIndex ??= deps.indexCandidate ?? defaultIndexCandidate());
+  const indexOf = (): IndexCandidate => (lazyIndex ??= deps.indexCandidate ?? defaultIndexCandidate(meter));
 
   return async (context: JobRunContext): Promise<JobsIndexSweepResult & { firstError?: unknown }> => {
     if (!enabled()) return { processed: 0, added: 0, failed: 0, skipped: "flag_off" };
     const store = storeOf();
-    let remaining = JOBS_INDEX_DAILY_ADDITION_LIMIT - (await store.countDailyAdditions(context.nowMs));
+    // D-465 (5): today's cap is read from the recorded runs, never set by hand.
+    const { cap } = jobsIndexDailyCap(await store.listRunRecords(context.nowMs), context.nowMs);
+    let remaining = cap - (await store.countDailyAdditions(context.nowMs));
     if (remaining <= 0) return { processed: 0, added: 0, failed: 0, skipped: "daily_cap" };
+    const checkLimit = Math.min(deps.checkLimit ?? jobsIndexRunCheckLimit(cap), JOBS_INDEX_CANDIDATE_LIMIT);
+    meter.reset();
 
     const checked = await store.listRecentlyChecked(context.nowMs);
     const picked: SweepCandidate[] = [];
@@ -268,10 +395,21 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
     let added = 0;
     let failed = 0;
     let firstError: unknown;
-    const check = async (candidate: SweepCandidate) => {
+    let lookups: Promise<unknown> = Promise.resolve();
+    const withName = (candidate: SweepCandidate): Promise<SweepCandidate> => {
+      if (candidate.nameTrusted) return Promise.resolve(candidate);
+      const next = lookups.then(() => resolveName(candidate)).then(
+        name => (name ? { ...candidate, name, nameTrusted: true } : candidate),
+        () => candidate,
+      );
+      lookups = next;
+      return next;
+    };
+    const check = async (picked: SweepCandidate) => {
       processed += 1;
       try {
-        const { status } = await index({ name: candidate.name, domain: candidate.domain }, now, { origin: candidate.origin, nameTrusted: candidate.nameTrusted });
+        const candidate = await withName(picked);
+        const { status } = await index({ name: candidate.name, domain: candidate.domain }, now, { origin: candidate.origin, nameTrusted: candidate.nameTrusted, dailyLimit: cap });
         if (status === "added") { added += 1; remaining -= 1; }
         if (status === "daily_cap") remaining = 0;
         if (CACHED.has(status)) await store.recordCheck(candidate.domain, status, context.nowMs);
@@ -280,23 +418,29 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
         firstError ??= error;
       }
     };
-    // Start a check only while every running one could still be an addition inside today's cap.
+    // Start a check only while every running one could still be an addition inside today's cap, and none
+    // after a host answered 429 or 403 this run (D-452 (4): back off, never push through).
     const running = new Set<Promise<void>>();
     for (const candidate of picked) {
       while (running.size > 0 && running.size >= Math.min(concurrency, remaining)) await Promise.race(running);
-      if (remaining <= 0 || clock() - started >= budgetMs) break;
+      if (remaining <= 0 || clock() - started >= budgetMs || meter.totals().throttled > 0) break;
       const task: Promise<void> = check(candidate).finally(() => running.delete(task));
       running.add(task);
     }
     await Promise.all(running);
+    // The ladder's evidence: a run that sent requests records its cap and how they ended.
+    const reads = meter.totals();
+    if (reads.reads > 0) await store.recordRun({ at: context.nowMs, cap, ...reads });
     // Keeps the answer cache bounded; a failure here fails the window visibly (a retry re-checks nothing cached).
     await store.pruneChecks(context.nowMs);
     return { processed, added, failed, ...(firstError === undefined ? {} : { firstError }) };
   };
 }
 
-function defaultIndexCandidate(): IndexCandidate {
-  const io = createPoliteBoardIo(guardedBoardIo, createRobotsGate(), createHostPacer());
+function defaultIndexCandidate(meter: ReadMeter): IndexCandidate {
+  const guard = createHostGuard({ pace: createHostPacer(), meter });
+  const robots = createRobotsGate({ fetchText: (url, host) => guard.request(host, HOST_MIN_GAP_MS, () => fetchGuardedText(url, { allowedHost: host, maxBytes: ROBOTS_MAX_BYTES })) });
+  const io = createPoliteBoardIo(guardedBoardIo, robots, guard);
   const index = createJobsIndex({ store: createDrizzleJobsIndexStore(), lookup: createBoardProof({ io }) });
   return (candidate, now, context) => index.indexCandidate(candidate, now, context);
 }
@@ -447,10 +591,32 @@ export function createDrizzleSweepStore(resolveDb: () => Promise<Db | null> = ge
         createdAt: new Date(Math.floor(nowMs / 1000) * 1000),
       });
     },
+    async listRunRecords(nowMs) {
+      const db = await requireDb();
+      const rows = await db.select({ createdAt: operationalActivityLogs.createdAt, metadata: operationalActivityLogs.metadata })
+        .from(operationalActivityLogs)
+        .where(and(eq(operationalActivityLogs.action, JOBS_INDEX_RUN_ACTION), gte(operationalActivityLogs.createdAt, new Date(nowMs - JOBS_INDEX_RUN_RETENTION_DAYS * DAY_MS))));
+      return rows.flatMap(row => {
+        let metadata: unknown;
+        try { metadata = JSON.parse(row.metadata ?? ""); } catch { return []; }
+        const parsed = jobsIndexRunRecordSchema.safeParse({ ...(metadata && typeof metadata === "object" ? metadata : {}), at: row.createdAt.getTime() });
+        return parsed.success ? [parsed.data] : [];
+      });
+    },
+    async recordRun(record) {
+      const db = await requireDb();
+      const { cap, reads, failed, throttled } = jobsIndexRunRecordSchema.parse(record);
+      await db.insert(operationalActivityLogs).values({
+        actorUserId: null, action: JOBS_INDEX_RUN_ACTION, outcome: "success", resourceType: "jobs_index_run",
+        metadata: JSON.stringify({ cap, reads, failed, throttled }), createdAt: new Date(Math.floor(record.at / 1000) * 1000),
+      });
+    },
     async pruneChecks(nowMs) {
       const db = await requireDb();
       await db.delete(operationalActivityLogs).where(and(eq(operationalActivityLogs.action, JOBS_INDEX_CHECKED_ACTION),
         lt(operationalActivityLogs.createdAt, new Date(nowMs - (JOBS_INDEX_RECHECK_NOT_PROVEN_DAYS + 1) * DAY_MS))));
+      await db.delete(operationalActivityLogs).where(and(eq(operationalActivityLogs.action, JOBS_INDEX_RUN_ACTION),
+        lt(operationalActivityLogs.createdAt, new Date(nowMs - (JOBS_INDEX_RUN_RETENTION_DAYS + 1) * DAY_MS))));
     },
   };
 }
