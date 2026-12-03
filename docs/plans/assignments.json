@@ -511,7 +511,7 @@
         "server/referrerSearchRoutes.test.ts",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "5 interests/day per referrer, one live interest per pair, 90-day quiet after decline, 7-day silent expiry. Accept spends a referral exactly like a request (quote first); referrers never pay (D-055). Agent path for the seeker's grant (D-443). Searching writes nothing a seeker can see; an interest shows only the company and role, never the referrer's identity."
+      "note": "5 interests/day per referrer, one live interest per pair, 90-day quiet after decline, 7-day silent expiry. Accept spends a referral exactly like a request (quote first); referrers never pay (D-055). Agent path for the seeker's grant (D-443). Searching writes nothing a seeker can see; an interest shows only the company and role, never the referrer's identity. Includes the opt-in weekly referrer note job (counts of new matching opted-in seekers, at most weekly, D-060 caps, one-click off), registered in scheduledJobRegistry with the existing lease pattern."
     },
     {
       "row": "ROADMAP",

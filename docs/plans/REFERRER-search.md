@@ -8,6 +8,7 @@ Owner, Dec 3 2026: "idea is to generate demand and supply". Each side becomes th
 
 - **Supply (more referrers).** An employee who opens SkipWait, or reads an outreach message, sees how many opted-in seekers match roles at their company ("12 people want to work at Stripe"). This shows counts only, at 3 or more, never who, following the k-anonymous rule of company demand (D-086). Finding people to help gives a new referrer something to do on day one, instead of an empty inbox, and gives them a reason to verify and to come back.
 - **Demand (more seekers).** "Let verified employees find you" gives a seeker a reason to sign up and complete a profile even when no referrer exists yet at the company they want. It also reaches people who aren't actively applying but would take the right referral.
+- **Retention and active users** (owner: "to get more users and usage of platform retention and active users"). Referrers get a reason to come back that is a real event, not a nudge (the D-455 hook): an opt-in weekly note when new opted-in seekers match roles at their company ("3 new people match roles at Stripe"). It carries counts only, is sent at most once a week within the D-060 email limits, and has one-click off. Seekers come back when an interest arrives, a real reply on their behalf. Success is weekly active seekers and referrers and their 4-week retention, not page views.
 - **The loop.** More opted-in seekers make the referrer count bigger, which brings more employees to verify; more verified employees make opting in worth more, which brings more seekers. The weekly reach number (D-429) and two counts, referrers who verified after seeing candidate counts and seekers who opted in, show whether the loop turns.
 
 ## The flow
@@ -43,7 +44,7 @@ Owner, Dec 3 2026: "idea is to generate demand and supply". Each side becomes th
 6. `RSEARCH-privacy-text` (owner): one Privacy Policy line describing the opt-in visibility. Terms and Privacy text is the owner's (D-434); agents draft it and the owner approves it.
 7. `RSEARCH-release` (Tier 1): turns the switch on after signed-in seeker and referrer journeys on desktop and phone, the owner's Privacy text, required CI and a 24-hour Sentry watch.
 
-**Metrics:** referrers who verify after seeing a candidate count (supply), seekers who opt in (demand), interests sent, interest acceptance rate, and the referral rate of accepted interests compared with seeker-initiated requests.
+**Metrics:** weekly active seekers and referrers and their 4-week retention, referrers who verify after seeing a candidate count (supply), seekers who opt in (demand), interests sent, interest acceptance rate, and the referral rate of accepted interests compared with seeker-initiated requests.
 
 ## Status
 
