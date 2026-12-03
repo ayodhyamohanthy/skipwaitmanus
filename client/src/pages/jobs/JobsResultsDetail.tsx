@@ -1,0 +1,64 @@
+import * as Dialog from "@radix-ui/react-dialog";
+import { ArrowLeft } from "lucide-react";
+import { GoalButton, GoalDetailPane, GoalNextStep } from "@/components/goal";
+import type { JobsResultsJob } from "@shared/jobsResults";
+import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
+import { JobsResultsDate, JobsResultsPresence } from "./JobsResultsFacts";
+import { WORK_MODE_LABELS } from "./JobsResultsFilters";
+import { focusJobResult } from "./useJobsResultsNavigation";
+
+type Props = { job: JobsResultsJob; desktop: boolean; notice: string; onRequest(): void; onClose(): void };
+
+function Detail({ job }: Pick<Props, "job">) {
+  const levelLabel = Object.entries(JOB_LEVEL_LABELS).find(([level]) => Number(level) === job.level)?.[1];
+  return (
+    <GoalDetailPane labelledBy={`jobs-detail-${job.id}`} title={job.title} titleSize="heading" className="min-w-0 pb-6 [overflow-wrap:anywhere]"
+      meta={[
+        <a href={`/explore/${job.companySlug}`} className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px]">{job.companyName}</a>,
+        // Same 44 px centred box as the company link, so the facts line up beside it.
+        ...[job.locations.length ? job.locations.join(" · ") : "Location not specified", WORK_MODE_LABELS[job.workMode], levelLabel, job.jobFunction]
+          .filter((fact): fact is string => Boolean(fact))
+          .map(fact => <span className="inline-flex min-h-11 items-center">{fact}</span>),
+      ]}>
+      <div className="flex flex-col items-start gap-2 text-g-meta text-g-ink-2"><JobsResultsDate date={job.publishedAt} /><JobsResultsPresence presence={job.referrerPresence} companyName={job.companyName} /></div>
+      <section className="mt-6">
+        <h3 className="text-g-label text-g-ink">Summary</h3>
+        <p className="mt-2 whitespace-pre-wrap text-g-body text-g-ink-2 [overflow-wrap:anywhere]">{job.snippet || "The careers site has the full job description."}</p>
+        <p className="mt-2 text-g-meta text-g-ink-3">This is a stored summary, not the full job description.</p>
+        <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-12 items-center text-g-label text-g-ink underline underline-offset-[3px]">Apply on the careers site</a>
+      </section>
+    </GoalDetailPane>
+  );
+}
+
+/** Radix goal-sheet foundation, scoped full viewport (GoalDrawer's 8px inset is not used). */
+export function JobsResultsDetail({ job, desktop, notice, onRequest, onClose }: Props) {
+  const detail = <Detail job={job} />;
+  const decision = <GoalNextStep reason="You’ll see the cost before sending. An employee decides whether to refer.">
+    <GoalButton variant="primary" touch="large" className="mt-4 max-w-full" aria-describedby={`jobs-detail-${job.id}`} onClick={onRequest}>Request a referral</GoalButton>
+    {notice ? <p role="alert" className="mt-3 text-g-meta text-g-ink [overflow-wrap:anywhere]">{notice}</p> : null}
+  </GoalNextStep>;
+  // The desktop decision precedes the unbounded reading content and stays in view
+  // while it scrolls; neither a long title nor summary can push it below the fold.
+  if (desktop) return <div className="min-w-0 border-l border-g-hairline">
+    <div data-testid="jobs-referral-dock" className="sticky top-4 z-10 bg-g-surface p-4">{decision}</div>
+    {detail}
+  </div>;
+  return (
+    <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-g-scrim" />
+        <Dialog.Content aria-modal="true" className="g-scope fixed inset-0 z-50 flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-g-surface font-g-sans text-g-ink motion-reduce:animate-none"
+          onCloseAutoFocus={event => { event.preventDefault(); focusJobResult(job.id); }}>
+          <Dialog.Title className="sr-only">{job.title}</Dialog.Title>
+          <Dialog.Description className="sr-only">Job summary and referral options at {job.companyName}.</Dialog.Description>
+          <div className="shrink-0 border-b border-g-hairline px-3 pt-[env(safe-area-inset-top)]">
+            <Dialog.Close asChild><GoalButton touch="large" className="h-12" leadingIcon={ArrowLeft} aria-label="Back to job results">Back to results</GoalButton></Dialog.Close>
+          </div>
+          <div data-testid="jobs-detail-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{detail}</div>
+          <div data-testid="jobs-referral-dock" className="shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">{decision}</div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
