@@ -278,7 +278,7 @@ describe("D-222: the person's own referrals-left count on every signed-in shell 
     state.credits = { state: "error", onRetry: vi.fn() };
     render(<AppShell><p>page</p></AppShell>);
     const header = screen.getByRole("banner");
-    for (const token of ["sticky", "top-0", "self-start", "max-gdesk:h-[72px]"]) expect(header.className).toContain(token);
+    for (const token of ["sticky", "top-0", "self-start", "max-gdesk:h-[88px]"]) expect(header.className).toContain(token);
   });
 
   it("never says credit and carries no icon or money glyph, in any state, on either route kind", () => {

@@ -204,6 +204,86 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "MONEY-sandbox-topup-ledger",
+      "title": "The daily money check flags wallet 128 (cycle 2026-12 expected 1, actual 3): confirm it is the sandbox seeker and record the D-393 sandbox free top-up as a keyed ledger row (D-458)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/D-048-phase-3-split.md",
+      "tier": 1,
+      "lane": "money-sandbox-topup-ledger",
+      "branch": "agent/queue/money-sandbox-topup-ledger",
+      "status": "todo",
+      "syncedTo": "D-458",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/sandboxTopUp.test.ts",
+        "shared/sandboxRequests.ts",
+        "docs/plans/D-048-phase-3-split.md"
+      ],
+      "note": "Found in the owner's Dec 3 money-check capture. Request creation tops the sandbox seeker's monthlyCreditsRemaining up to FREE_MONTHLY_ALLOWANCE with no tokenTransactions row (server/db.ts, D-393 comment), breaking 'every move is a keyed row' and making getCreditLedgerAudit report a mismatch. Fix the generator, not the audit: write one keyed top-up row (sandbox only, idempotent per request) so the cycle bucket reconciles; never change real seekers' allowance. Red-first: a sandbox spend after a top-up leaves the audit with zero mismatches; a non-sandbox seeker gets no top-up. First confirm user 128 is the sandbox seeker via the admin users page (owner) or a read-only query; if it is not, stop and report: that would be a real leak.",
+      "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "syncedTo": "D-459",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "MOBILE-app-shell-release",
+      "title": "Turn on the phone app shell: MOBILE_APP_SHELL true after seeker and referrer phone journeys pass at 390 and 320 (bottom tabs, back arrows, no website footer) (D-459)",
+      "tier": 2,
+      "lane": "mobile-app-shell-release",
+      "branch": "agent/queue/mobile-app-shell-release",
+      "owns": [
+        "shared/mobileApp.ts",
+        "shared/mobileApp.test.ts",
+        "docs/plans/MOBILE-app-experience.md",
+        "design/goal-ui/captures/mobile-app-shell-release/**"
+      ],
+      "note": "The shell is built (MOBILE-app-shell done) but no release row existed, so phones still get the compressed desktop site. Acceptance: signed-in seeker and referrer journeys (OPS-live-qa-runner demo accounts, never a password in a session) at 390 and 320 across every tab, a detail screen and back, pull-to-refresh, offline retry; 1280 captures prove desktop unchanged; required CI; 24 h Sentry watch after the flip; rollback is setting the constant back to false. No device-only check needed: it is layout and navigation."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "syncedTo": "D-459",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "MOBILE-device-native-release",
+      "title": "Turn on phone features: MOBILE_DEVICE_NATIVE true (native share sheet, paste a job link, share a job into SkipWait, haptic on the one commit) after the phone journeys and one owner phone check (D-459)",
+      "tier": 2,
+      "lane": "mobile-device-native-release",
+      "branch": "agent/queue/mobile-device-native-release",
+      "owns": [
+        "client/src/lib/deviceNative.ts",
+        "client/src/lib/deviceNative.test.ts",
+        "docs/plans/MOBILE-app-experience.md",
+        "design/goal-ui/captures/mobile-device-native-release/**"
+      ],
+      "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "syncedTo": "D-459",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "MOBILE-install-release",
+      "title": "Turn on the install prompt: MOBILE_INSTALL_PROMPT true after the phone journeys and one owner install on a real phone (D-459)",
+      "tier": 2,
+      "lane": "mobile-install-release",
+      "branch": "agent/queue/mobile-install-release",
+      "owns": [
+        "client/src/components/install/InstallPrompt.tsx",
+        "client/src/components/install/installPrompt.test.tsx",
+        "docs/plans/MOBILE-app-experience.md",
+        "design/goal-ui/captures/mobile-install-release/**"
+      ],
+      "note": "Built behind the switch (MOBILE-install done): shows once after a first successful action, never on desktop, never over another dialog. Release check: the owner adds SkipWait to a real phone's home screen once (Android or iPhone). Rollback: the constant back to false."
+    },
+    {
       "id": "SEARCH-jobs-more-sources",
       "title": "More companies show their careers jobs: Workable, Personio, BambooHR, Rippling, Teamtailor, Recruitee and schema.org JobPosting, each proven the company's (Base, D-431)",
       "row": "ROADMAP",
@@ -212,7 +292,7 @@
       "lane": "search-jobs-more-sources",
       "branch": "agent/queue/search-jobs-more-sources",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-452",
       "dependsOn": [],
       "owns": [
         "server/jobSources/",
@@ -236,7 +316,7 @@
       "lane": "search-careers-site-detect",
       "branch": "agent/queue/search-careers-site-detect",
       "status": "todo",
-      "syncedTo": "D-432",
+      "syncedTo": "D-457",
       "dependsOn": [],
       "owns": [
         "server/careersSite.ts",
@@ -253,7 +333,7 @@
         "client/src/pages/explore/CareersPageLink.tsx",
         "client/src/pages/explore/careersPageLink.test.tsx"
       ],
-      "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting. D-432 (1): the company page always shows \"Open <company>'s careers page\" once found.",
+      "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting. D-432 (1): the company page always shows \"Open <company>'s careers page\" once found. Dec 3 unblock: continue published carrier 413387a87 in an isolated worktree; preserve predecessor's unpublished files, finish the careers link/integration, and audit D-452 source restrictions before runtime acceptance.",
       "epic": "ROADMAP"
     },
     {
@@ -265,7 +345,7 @@
       "lane": "search-jobs-index",
       "branch": "agent/queue/search-jobs-index",
       "status": "todo",
-      "syncedTo": "D-432",
+      "syncedTo": "D-453",
       "dependsOn": [],
       "owns": [
         "server/jobsIndex.ts",
@@ -282,6 +362,93 @@
       ],
       "note": "Owner, Dec 1: 'linkedin like search ... should get all job links'. D-424 (3) proof or careers-site detection -> D-423 directory admission + verified companyJobSources -> existing catalog sync. <=200 companies/day, robots-respecting, JOBS_INDEX_ENABLED off. A needed column becomes a separate Tier 1 migration row first.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-workday-boards",
+      "title": "Public Workday job boards where a public JSON endpoint exists and terms allow (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "search-workday-boards",
+      "branch": "agent/queue/search-workday-boards",
+      "status": "architect",
+      "syncedTo": "D-452",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Architect first: D-424 ownership rule; robots and terms checked per site; evidence page per company.",
+      "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "syncedTo": "D-456",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "REFER-packet",
+      "title": "Referral packet: after accepting, the referrer gets every field their company's referral form asks for, each with a copy button, the resume and a two-line why, beside Mark as referred (D-456)",
+      "tier": 2,
+      "lane": "refer-packet",
+      "branch": "agent/queue/refer-packet",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer/ReferralPacket.tsx",
+        "client/src/components/referrer/ReferralPacket.test.tsx",
+        "shared/referralPacket.ts",
+        "shared/referralPacket.test.ts",
+        "docs/plans/TOP-features.md"
+      ],
+      "note": "Switch REFERRAL_PACKET_ENABLED off. Reads only the existing accepted-view allow-list (shared/referrerAskView.ts); a new field is a Tier 1 privacy row first. Metric: median accept-to-Referred time."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "syncedTo": "D-456",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "SEEKER-meanwhile",
+      "title": "At a company with no referrer yet, show up to 3 similar companies where a verified employee can see requests today, with matching open jobs (D-456)",
+      "tier": 2,
+      "lane": "seeker-meanwhile",
+      "branch": "agent/queue/seeker-meanwhile",
+      "dependsOn": [],
+      "owns": [
+        "server/similarCompanies.ts",
+        "server/similarCompanies.test.ts",
+        "shared/similarCompanies.ts",
+        "client/src/pages/explore/MeanwhileCompanies.tsx",
+        "client/src/pages/explore/meanwhileCompanies.test.tsx",
+        "docs/plans/TOP-features.md"
+      ],
+      "note": "Switch MEANWHILE_ENABLED off. Same industry plus a shared function; only real current coverage; hidden when none qualifies. Metric: no-referrer company visits that end in a request somewhere."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "syncedTo": "D-456",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "MATCH-best-bets",
+      "title": "Your best referral bets: up to 10 open jobs you fit, ranked by fit then by a verified employee who can see a request now, from the profile you keep (D-456)",
+      "tier": 2,
+      "lane": "match-best-bets",
+      "branch": "agent/queue/match-best-bets",
+      "dependsOn": [
+        "SEARCH-jobs-index"
+      ],
+      "owns": [
+        "server/bestBets.ts",
+        "server/bestBets.test.ts",
+        "shared/bestBets.ts",
+        "shared/bestBets.test.ts",
+        "client/src/components/home/BestBets.tsx",
+        "client/src/components/home/BestBets.test.tsx",
+        "docs/plans/TOP-features.md"
+      ],
+      "note": "Switch BEST_BETS_ENABLED off. Deterministic matching, no paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search."
     },
     {
       "id": "SEARCH-jobs-results-page",
@@ -971,7 +1138,7 @@
       "lane": "xp-request-role-title",
       "branch": "agent/queue/xp-request-role-title",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-449",
       "dependsOn": [
         "XP-request-role-title-migration"
       ],
@@ -998,6 +1165,18 @@
         "server/jobExplorerRoutes.test.ts",
         "server/jobFunctionRoutes.test.ts",
         "server/askNoteProjection.test.ts",
+        "server/savedRoleState.test.ts",
+        "server/db.landedJourney.test.ts",
+        "server/db.referralPassReopen.test.ts",
+        "server/opportunityTargetUrl.test.ts",
+        "server/inMemoryDrizzle.testkit.ts",
+        "server/db.askCostStored.test.ts",
+        "server/db.askPinnedWork.test.ts",
+        "server/db.askOutOfCredits.test.ts",
+        "server/db.companyCap.test.ts",
+        "server/db.openAskSlots.test.ts",
+        "server/db.opportunityFirstLook.test.ts",
+        "server/privateReferralRoutes.requestInboxLink.test.ts",
         "server/privateReferralRoutes.integration.test.ts",
         "server/referrerOneClickReview.test.ts",
         "server/reviewDeliveryRetry.test.ts",
@@ -1810,7 +1989,7 @@
       "lane": "reasons-coach-contracts",
       "branch": "agent/queue/reasons-coach-contracts",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-457",
       "dependsOn": [],
       "owns": [
         "shared/reasonsCoach.ts",
@@ -2024,8 +2203,8 @@
       "tier": 1,
       "lane": "d048-release-employer-talent",
       "branch": "agent/queue/d048-r-employer-talent",
-      "status": "todo",
-      "syncedTo": "D-438",
+      "status": "done",
+      "syncedTo": "D-457",
       "dependsOn": [
         "D-048-p3-employer-talent"
       ],
@@ -2040,7 +2219,7 @@
         "scripts/live-qa-signed-in.mjs",
         "scripts/liveQaSignedIn.test.ts"
       ],
-      "note": "Per-surface release row (D-317), directly after its build under D-332/FIFO. Add employer-talent to RELEASED and its exact-list pin. D-342 bounds the two added client paths to PR #1210 review 6912897217 F1-F3: invalidate opened and late profiles on list refresh/current access loss; allow only the latest list request to commit data/error/loading across initial load and searches; reconcile a confirmed unlock with a concurrently displayed row without restoring a filtered-out row. Write deterministic red-first tests, including stale failures, pending searches and initial-load ordering. Amendment must land before runtime repair. Preserve the original build/release contributions, findings and official fix/review markers; no manual claim or Fixed verdict here. Existing unmerged instinct/qualify-employer-talent-nov9 candidate remains uncertified, with actual provenance retained if reused. Endpoint shapes, prices, billing/debits, consent/access, auth, providers, schema and sales switches unchanged. Gates before landing: current-main composition; kit-drift check; flag-on behavior/failure/race tests; captures at 1280 and 390; fresh independent Tier 1 review by a model that built/fixed neither page nor release; exact required CI and protected merge. Report captures to owner; no real-money QA. Later release landers merge main and keep every released id. D-342 changes only bounded repair owns, syncedTo and this note; branch, status, tier, dependencies and queue position stay unchanged. D-344 (2) (Nov 16): fix-in-place. This row also owns its page's files from D-048-p3-employer-talent, so an independent-review finding on the page is fixed on this row's own pull request, with no separate register ruling. A finding in a file outside these owns (for example the shared shell) is still routed to that file's row, as D-338 did. The tier, the switch, the gates and the independent review are unchanged. D-346 (2) (Nov 16): the employer surfaces follow the launch set (owner: \"employers model can pushed a bit later\"). Work already in progress, such as PR #1210, continues; new employer builds come after the launch set. D-416 (Nov 28): parked at owner until the repository secret REVIEWER_EMPLOYER_PASSWORD exists; then extend the reviewer reset and Live QA runner to the employer role and take the signed-in 1280/390 captures plus the 24 h Sentry check. Unparked Nov 30 (Claude Code · c9d4, D-200): D-422 (3) records the owner added REVIEWER_EMPLOYER_PASSWORD and Live QA signs in as the employer, which is D-416's only park condition. Captures: signed-in Live QA run 46478522328 on live web 00eb6acb5 / API e22ee274d, every employer route 200 at 1280 and 390, no sideways scroll, no page, console or request errors, account menu present (the earlier red, run 46470759368, was BUG-1798, fixed by #1805; the runner closed issues #1798-#1800); the 12 captures are the run's artifact live-qa-00eb6acb5f94d4dba933c7c726c10b7334ac7296 (employer/employer-{talent,billing}-{1280,390}[-account-menu].png). December 2 D-200 unblock: the full recorded 24 h route watch elapsed and four event-level web/API URL/transaction queries returned zero; fresh employer QA 46864441147 passes six route/viewport checks. Both menu PNGs are captured during fade-in, so settled contrast remains unverified. After the docs ruling lands, this row owns the two Live QA script/test paths only to add animations: disabled to the open-menu screenshot and its regression. Preserve every visibility, Escape and error check, product animation and draft #1814 history. Run required CI and fresh employer QA with inspected settled 1280/390 captures before done; no time, credential or owner block remains. D-370 supersedes historical independent-review wording.",
+      "note": "Done December 3, 2026 under the December 2 D-200 acceptance ruling, checked through D-457. Capture-only source repair PR #1814 (https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1814) merged as 55d1d58f9e808acb3de252960e553f2477f20b0c; exact-head CI 47055830332 and main CI 47056600738 succeeded. Employer navigate QA 47056702018 (https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47056702018) succeeded with that runner checkout; canonical web 39217177393472c7d279d8db11cf436ec491000c and API 465888991abcd3099f10fb25a0d5999131e83967 are separate identities, matched by HTTP 200 / API ready readback around 2026-12-03T07:23:50Z. Six employer route/width results returned 200 without recorded errors or overflow. Primary GPT-6.1 Sol · 4e60 personally inspected all four talent page/menu PNGs at 1280/390: settled opaque readable menus, readable search/balance/cost/honest empty state, no overflow. Retained exact artifact copies, original summary and canonical proof: design/goal-ui/captures/employer-talent/acceptance-20261203/README.md; QA artifact 15694388548, live-qa-39217177393472c7d279d8db11cf436ec491000c. The historical 24 h route watch remains separately retained in acceptance-20261202 under the December 2 ruling; no new Sentry query is claimed. Relevant contract history retained: D-317/D-332 per-surface release; PR #1210 and D-342 F1-F3 require invalidating opened/late profiles on refresh or access loss, latest-list-only data/error/loading commits across initial load/searches, and confirmed-unlock reconciliation without restoring filtered-out rows, with stale-failure/race regressions. D-344 (2) permits fix-in-place; D-370 supersedes historical independent-review wording. D-416's employer-sign-in prerequisite was satisfied under D-422 (3). The settled-menu repair adds only animations: disabled to the capture and its regression, preserving visibility, Escape and error assertions and production animation. Preserve all prior build/release contributions, findings, fix/review markers and receipts; the unmerged instinct/qualify-employer-talent-nov9 candidate is not certified by this closeout. Endpoint shapes, prices, billing/debits, consent/access, auth, providers, schema and sales switches are unchanged. No payment, talent unlock or introduction occurred. This is bounded empty-state/menu navigation acceptance, not populated-profile, offline, all-language, accessibility-compliance or whole-site proof. Every other row, queue order, branch, owns and dependency is unchanged.",
       "epic": "D-048-p3"
     },
     {
@@ -6322,7 +6501,7 @@
       "lane": "d048-release-admin-money",
       "branch": "agent/queue/d048-r-admin-money-live-acceptance",
       "status": "owner",
-      "syncedTo": "D-419",
+      "syncedTo": "D-458",
       "dependsOn": [
         "D-048-p3-admin-money"
       ],
@@ -6340,7 +6519,7 @@
         "design/goal-ui/captures/admin-money/**",
         "client/src/test/goalPagesBoundary.test.ts"
       ],
-      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): original release #1204/df6559ce3 merged November 17; the previous acceptance carrier merged as #1365/3d1656f13 on November 22, without closing canonical acceptance. Preserve #1204/#1315/#1365, old refs/reports, synthetic proof and all history; inherit no PASS. admin-money stays RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/payments, /admin/catalog-sync, /admin/token-recovery and /admin/money-check at 1280 and 390 are inspected and linked, exact deployed web/API identities and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve the four-route parity and assertion contract in D-048-retire.md section 3b, current-head required CI and protected landing; synthetic proof is not live acceptance. D-370 removes independent review, not acceptance; D-349 waives only the conditional seven-day soak. K retains its existing R dependency: land this docs-only correction separately before K source publication, then integrate authoritative main; K must not land to establish its prerequisite. A draft alone is no durable hold against auto-land. Registration creates no branch or source assignment; only a later legitimate picker claim authorizes successor work. This ancillary TAKE OVER routing is not an UNBLOCK; local admin/Sentry gaps are not global blocks and D-407 (1)(c)/(d) forbids blocked reports for unfinished dependency/acceptance. No live apply, credits, refunds, money-check action, new auth/credential/setting or product change is authorized; no acceptance or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row.",
+      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): original release #1204/df6559ce3 merged November 17; the previous acceptance carrier merged as #1365/3d1656f13 on November 22, without closing canonical acceptance. Preserve #1204/#1315/#1365, old refs/reports, synthetic proof and all history; inherit no PASS. admin-money stays RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/payments, /admin/catalog-sync, /admin/token-recovery and /admin/money-check at 1280 and 390 are inspected and linked, exact deployed web/API identities and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve the four-route parity and assertion contract in D-048-retire.md section 3b, current-head required CI and protected landing; synthetic proof is not live acceptance. D-370 removes independent review, not acceptance; D-349 waives only the conditional seven-day soak. K retains its existing R dependency: land this docs-only correction separately before K source publication, then integrate authoritative main; K must not land to establish its prerequisite. A draft alone is no durable hold against auto-land. Registration creates no branch or source assignment; only a later legitimate picker claim authorizes successor work. This ancillary TAKE OVER routing is not an UNBLOCK; local admin/Sentry gaps are not global blocks and D-407 (1)(c)/(d) forbids blocked reports for unfinished dependency/acceptance. No live apply, credits, refunds, money-check action, new auth/credential/setting or product change is authorized; no acceptance or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row. Dec 3 (D-458): the owner's signed-in captures at 1280 and 390 were received and inspected (receipt in D-048-phase-3-split.md, images not committed) and deployed web/API identities recorded; only the 24-hour Sentry watch remains.",
       "epic": "D-048-p3"
     },
     {
@@ -6352,7 +6531,7 @@
       "lane": "d048-release-admin-people",
       "branch": "agent/queue/d048-r-admin-people-acceptance",
       "status": "owner",
-      "syncedTo": "D-419",
+      "syncedTo": "D-458",
       "dependsOn": [
         "D-048-p3-admin-people"
       ],
@@ -6364,7 +6543,7 @@
         "client/src/pages/goal/admin-people/**",
         "design/goal-ui/captures/admin-people/**"
       ],
-      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): PR #1205 merged as 276c0fea1da3722b919e6859b4d742238a4fdabb on November 16, but canonical acceptance remains unverified. Preserve old PR/refs/reports/history; inherit no PASS. admin-people is already RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/users and /admin/privacy-requests at 1280 and 390 are inspected and linked, exact deployed web/API identity and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve existing behavior/parity and current-head required CI/protected landing. D-370 removes independent review, not acceptance; D-349 waives the conditional seven-day soak, not the 24-hour watch. K retains its existing R dependency. This ancillary MAKEGREEN routing is not an UNBLOCK; D-407 (1)(c)/(d) forbids blocked reports for unfinished dependencies/acceptance. Registration creates no branch or source assignment: only a later legitimate picker claim authorizes successor work. No auth, payout, product, price, schema, live effect or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row.",
+      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): PR #1205 merged as 276c0fea1da3722b919e6859b4d742238a4fdabb on November 16, but canonical acceptance remains unverified. Preserve old PR/refs/reports/history; inherit no PASS. admin-people is already RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/users and /admin/privacy-requests at 1280 and 390 are inspected and linked, exact deployed web/API identity and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve existing behavior/parity and current-head required CI/protected landing. D-370 removes independent review, not acceptance; D-349 waives the conditional seven-day soak, not the 24-hour watch. K retains its existing R dependency. This ancillary MAKEGREEN routing is not an UNBLOCK; D-407 (1)(c)/(d) forbids blocked reports for unfinished dependencies/acceptance. Registration creates no branch or source assignment: only a later legitimate picker claim authorizes successor work. No auth, payout, product, price, schema, live effect or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row. Dec 3 (D-458): the owner's signed-in captures at 1280 and 390 were received and inspected (receipt in D-048-phase-3-split.md, images not committed) and deployed web/API identities recorded; only the 24-hour Sentry watch remains.",
       "epic": "D-048-p3"
     },
     {
@@ -13651,33 +13830,14 @@
       "lane": "alerts-referrer-joins",
       "branch": "agent/queue/alerts-referrer-joins",
       "status": "architect",
-      "syncedTo": "D-426",
+      "syncedTo": "D-456",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: one email a day at most (D-060), preferences respected, one-tap unsubscribe.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "SEARCH-workday-boards",
-      "title": "Public Workday job boards where a public JSON endpoint exists and terms allow (v1.1, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
-      "tier": 2,
-      "lane": "search-workday-boards",
-      "branch": "agent/queue/search-workday-boards",
-      "status": "architect",
-      "syncedTo": "D-426",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Architect first: D-424 ownership rule; robots and terms checked per site; evidence page per company.",
+      "note": "Architect first: one email a day at most (D-060), preferences respected, one-tap unsubscribe. D-455/D-456: also new jobs for a saved title-plus-location search once SEARCH-jobs-index lands; real events only, nothing sent when nothing is new, one-click off.",
       "epic": "ROADMAP"
     },
     {
@@ -13766,6 +13926,111 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FLYWHEEL-colleague-invite",
+      "title": "Referrer home: 'Bring a colleague at <Company>' card with the company referrer link and the count of requests waiting there; no reward (D-450, D-055)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 2,
+      "lane": "flywheel-colleague-invite",
+      "branch": "agent/queue/flywheel-colleague-invite",
+      "status": "todo",
+      "syncedTo": "D-450",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer-home/ColleagueInviteCard.tsx",
+        "client/src/components/referrer-home/ColleagueInviteCard.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "shared/colleagueInvite.ts",
+        "server/colleagueInviteRoutes.ts",
+        "server/colleagueInviteRoutes.test.ts",
+        "docs/plans/FLYWHEEL.md"
+      ],
+      "note": "Switch COLLEAGUE_INVITE_ENABLED starts off. Count only, never who is waiting; no ledger write, no credit, no badge (D-055). Proof: 1280/390 captures of the card on and off, a test that no reward row is written.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FLYWHEEL-supply-reward",
+      "title": "Bringing a verified employee earns 3 extra referral requests once per company (cap 3 a month) and a private 'people you brought in' line; behind SUPPLY_REWARD_V2_ENABLED, off (D-450)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 1,
+      "lane": "flywheel-supply-reward",
+      "branch": "agent/queue/flywheel-supply-reward",
+      "status": "todo",
+      "syncedTo": "D-457",
+      "dependsOn": [],
+      "owns": [
+        "shared/supplyReward.ts",
+        "shared/supplyReward.test.ts",
+        "server/supplyReward.ts",
+        "server/supplyReward.test.ts",
+        "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
+        "client/src/pages/goal/seeker-small/shareHubGoal.test.tsx",
+        "docs/plans/FLYWHEEL.md"
+      ],
+      "note": "Amount approved by the owner (D-457): 3 extra referral requests once per company per canonical person, at most 3 companies a month. Monetization guardrails (D-457 (3)): unlock on the invited employee's first decision on any request, not verification alone; reward requests carry no cash value, can't be refunded, transferred or converted, and expire 90 days after unlock; review the switch if reward sends exceed 10% of paid extra-referral sends in a month. Built behind SUPPLY_REWARD_V2_ENABLED (off); its release turns it on after acceptance proof (ledger keyed per person and company, own-employer guard D-414, monthly cap, replay adds nothing, the live 1-credit path stays the rollback). No other price or plan changes.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "GROWTH-activation-metric",
+      "title": "Measure the aha: time from first visit to a seeker's first sent request and a referrer's first decision, reported weekly, consent-respecting (D-451, playbook item 12)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "tier": 2,
+      "lane": "growth-activation-metric",
+      "branch": "agent/queue/growth-activation-metric",
+      "status": "todo",
+      "syncedTo": "D-451",
+      "dependsOn": [],
+      "owns": [
+        "shared/activationMetric.ts",
+        "shared/activationMetric.test.ts",
+        "server/activationMetric.ts",
+        "server/activationMetric.test.ts",
+        "docs/plans/GROWTH-playbook.md"
+      ],
+      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "GROWTH-perf-budget",
+      "title": "Phone speed budget: the real page visible within 2.5 s on throttled 4G at 390 px for the top public and signed-in routes, checked in CI (D-451, playbook item 13)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "tier": 2,
+      "lane": "growth-perf-budget",
+      "branch": "agent/queue/growth-perf-budget",
+      "status": "todo",
+      "syncedTo": "D-451",
+      "dependsOn": [],
+      "owns": [
+        "e2e/perfBudget.e2e.ts",
+        "scripts/perf-budget.mjs",
+        "scripts/perfBudget.test.ts",
+        "docs/plans/GROWTH-playbook.md"
+      ],
+      "note": "Measure first, then fix the worst route in its own row; never weaken the budget to pass. Starts as a report, becomes a failing check once every route meets it.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "GROWTH-assistant-listings",
+      "title": "Listings for AI assistant tool directories and MCP registries: agents draft the text and checks, the founder submits in the company's name (D-451, playbook item 10)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "tier": 3,
+      "lane": "growth-assistant-listings",
+      "branch": "agent/queue/growth-assistant-listings",
+      "status": "owner",
+      "syncedTo": "D-451",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/GROWTH-assistant-listings.md",
+        "docs/plans/GROWTH-playbook.md"
+      ],
+      "note": "Agents prepare each listing (name, description, endpoint, screenshots, the exact submit step) in the packet; nothing is submitted without the founder's per-item yes (D-089). Public, free listings only (D-031).",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "BOOT-no-wrong-snapshot",
       "title": "No landing-page flash on slow phones: the 2.5s boot failsafe reveals the static snapshot only when it is this page's own snapshot (owner report, Dec 3)",
       "row": "ROADMAP",
@@ -13801,6 +14066,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "Found Dec 3 while landing BOOT-no-wrong-snapshot: since 1256fa0f7 (SEO-company-backend, migration 0133) every runtime PR's e2e journeys job fails with 'drizzle-kit push of the head schema failed' (TypeError: Do not know how to serialize a BigInt). Exported DDL stays DEFAULT 0, matching 0133. Built by a Claude Code session (D-447).",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FIX-invite-locked-link",
+      "title": "/invite shows a false 'temporarily unavailable' when the personal code is locked (D-155); give the plain /verify invitation instead",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "fix-invite-locked-link",
+      "branch": "agent/queue/fix-invite-locked-link",
+      "status": "in-review",
+      "syncedTo": "D-449",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer-home/referrerData.ts",
+        "client/src/pages/goal/invite/GoalInvite.tsx",
+        "client/src/pages/goal/invite/goalInvite.test.tsx"
+      ],
+      "note": "Owner report Dec 3. Server answers 200 { invite: null, locked: true } until a first paid invoice; referrers can never pay (D-055), so it was a permanent dead end for them. Built by a Claude Code session (D-447).",
       "epic": "ROADMAP"
     },
     {
