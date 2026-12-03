@@ -13765,6 +13765,21 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "BOOT-no-wrong-snapshot",
+      "title": "No landing-page flash on slow phones: the 2.5s boot failsafe reveals the static snapshot only when it is this page's own snapshot (owner report, Dec 3)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 3,
+      "lane": "boot-no-wrong-snapshot",
+      "branch": "agent/queue/boot-no-wrong-snapshot",
+      "status": "in-review",
+      "syncedTo": "D-449",
+      "dependsOn": [],
+      "owns": ["client/index.html", "client/src/bootSnapshotReveal.test.ts", "docs/plans/assignments.json"],
+      "note": "Owner saw the old landing (logo and headline) before every other page on his phone. Cause: Pages serves the landing's prerendered HTML for routes without their own, and index.html revealed it after 2.5s while the app bundle was still downloading. Built by a Claude Code session (D-447).",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "AGENT-READ-robots",
       "title": "robots.txt allows well-behaved agents to read public search and company endpoints while private /api paths stay disallowed (D-443)",
       "row": "ROADMAP",
