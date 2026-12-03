@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { ACCOUNTS, ORIGIN, VIEWPORTS, redactor, signInMessage } from "./live-qa-signed-in.mjs";
 import { identityProblem, trpcJson } from "./liveQaJourneyContracts.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
-import { WCAG_TAGS, keyboardStep, primaryNameProblems, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
+import { WCAG_TAGS, keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 
 const TIMEOUT = 30_000;
 const PUBLIC = ["/", "/explore", "/explore/wipro", "/jobs", "/sign-in", "/pricing", "/help"];
@@ -32,7 +32,7 @@ export async function installReadOnlyGuard(context) {
   });
 }
 
-const entryOf = (route, width) => ({ route, width, status: null, capture: null, fails: [], findings: [], violations: [], steps: [] });
+const entryOf = (route, width) => ({ route, width, status: null, capture: null, fails: [], findings: [], violations: [], steps: [], remeasured: [] });
 const roleOf = role => ({ role: `a11y-${role}`, signIn: { ok: role === "public", status: null, ...(role === "public" ? {} : { message: "demo account identity was not verified" }) }, routes: [] });
 const locationOf = page => { try { return new URL(page.url()); } catch { return null; } };
 
@@ -61,6 +61,7 @@ function markdownOf(summary) {
     for (const entry of role.routes) {
       lines.push(`#### ${entry.route} · ${entry.width}px`, `- Document: ${entry.status ?? "no answer"}; capture: ${entry.capture ?? "not captured"}`);
       for (const step of entry.steps) lines.push(`- Keyboard: ${step}`);
+      for (const note of entry.remeasured ?? []) lines.push(`- Bottom bar: ${note}`);
       for (const text of entry.fails) lines.push(`- **FAIL:** ${text}`);
       for (const text of entry.findings) lines.push(`- Finding: ${text}`);
       lines.push("");
@@ -92,7 +93,10 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
     try {
       const Builder = AxeBuilder ?? (await import("@axe-core/playwright")).default;
       const report = await new Builder({ page }).withTags(WCAG_TAGS).analyze();
-      const projected = summarizeScan({ route: entry.route, width: entry.width, violations: report.violations });
+      // A target the phone bottom bar covers only at the fold is measured again once scrolled clear of it (#2014).
+      const measured = await remeasureBottomBarTargets(page, report.violations, Builder);
+      entry.remeasured = [...measured.cleared.map(selector => `${selector}: passes once scrolled clear of the phone bottom bar`), ...measured.kept];
+      const projected = summarizeScan({ route: entry.route, width: entry.width, violations: measured.violations });
       entry.fails.push(...projected.fails);
       entry.findings.push(...projected.findings);
       entry.violations = projected.violations;
