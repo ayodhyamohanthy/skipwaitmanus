@@ -99,6 +99,25 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(landingSnapshot([])).toContain("__swLandingFocus");
   });
 
+  // BUG-1989: on a slow phone the live check found no usable primary action on "/" at all. The mounted page
+  // replaced the snapshot's search input (type="search") with an untyped one, and its one black commit carried
+  // no data-g-primary mark, so after mount the landing had no next step a person, a screen reader or an agent
+  // could identify. Both paints now carry the same marked commit and the same working GET form.
+  it("marks the hero's one black commit and search field the same way before and after mount", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+    for (const [source, scope] of [["mounted goal landing", container], ["crawler landing snapshot", doc.querySelector("main")]] as const) {
+      const primaries = [...(scope?.querySelectorAll('[data-g-primary="true"]') ?? [])];
+      expect(primaries, source).toHaveLength(1);
+      expect(primaries[0]?.matches('button[type="submit"]'), source).toBe(true);
+      expect(flat(primaries[0]?.textContent ?? null), source).toContain("Findyourcompany");
+      const form = primaries[0]?.closest("form");
+      expect(form?.getAttribute("action"), source).toBe("/explore");
+      expect(form?.getAttribute("method"), source).toBe("get");
+      expect(form?.querySelector('input[type="search"][name="q"]'), source).not.toBeNull();
+    }
+  });
+
   it("mounting keeps the scroll position the visitor reached on the snapshot", () => {
     const w = window as { __swLandingScrollY?: number };
     w.__swLandingScrollY = 600;
