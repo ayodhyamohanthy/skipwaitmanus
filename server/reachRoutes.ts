@@ -3,7 +3,8 @@
 //                                        client, a neutral 202 {ok:true} for recorded, replayed, skipped and
 //                                        excluded alike; 400 invalid, 403 origin, 410 expired, 413 large, 429 rate,
 //                                        503 infrastructure
-//   GET  /api/admin/reach?weekStart=     the founder's private weekly supply report; administrators only
+//   GET  /api/admin/reach?weekStart=     the founder's private weekly supply report; administrators only, 60 a
+//                                        minute per client before identity is resolved
 // Both answer 404 before identity, store or provider work while REACH_TELEMETRY_ENABLED is false, and every answer is
 // `private, no-store`. No query, company name, identity, IP, witness or action ID is logged; failures are captured
 // as closed codes only.
@@ -155,6 +156,14 @@ export function registerReachRoutes(app: Express, deps: ReachRouteDeps) {
   const now = deps.now ?? (() => Date.now());
   const capture = deps.capture ?? ((code: ReachFailureCode, route: string) => captureServerError(new Error(code), { route, code }));
   const limit = createRateLimiter(now);
+  /** One per-client budget for each route (60 a minute), spent before any identity, store or directory read. */
+  const rateLimited = (req: Request, res: Response, route: string): boolean => {
+    const rate = limit(`${route}|${req.ip || "unknown"}`);
+    if (rate.allowed) return false;
+    setRetryAfter(res, rate.retryAfter);
+    res.status(429).json({ error: "Too many requests. Wait a minute and try again." });
+    return true;
+  };
   const accepted = (res: Response) => res.status(202).json({ ok: true });
   const unavailable = (res: Response, code: ReachFailureCode) => {
     capture(code, ROUTE);
@@ -165,12 +174,9 @@ export function registerReachRoutes(app: Express, deps: ReachRouteDeps) {
   app.post(ROUTE, async (req, res) => {
     res.set("Cache-Control", PRIVATE);
     if (!enabled()) return res.status(404).json({ error: "Not found" });
+    // The origin check comes first, so a forged cross-site post never spends a visitor's budget.
     if (!isTrustedAuthPost(req)) return res.status(403).json({ error: "This request must come from SkipWait." });
-    const rate = limit(req.ip || "unknown");
-    if (!rate.allowed) {
-      setRetryAfter(res, rate.retryAfter);
-      return res.status(429).json({ error: "Too many requests. Wait a minute and try again." });
-    }
+    if (rateLimited(req, res, ROUTE)) return;
     if (bodyBytes(req) > REACH_MAX_BODY_BYTES) return res.status(413).json({ error: "Request body is too large" });
     const parsed = reachResolutionInputSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Invalid company resolution" });
@@ -250,6 +256,7 @@ export function registerReachRoutes(app: Express, deps: ReachRouteDeps) {
   app.get(ADMIN_ROUTE, async (req, res) => {
     res.set("Cache-Control", PRIVATE);
     if (!enabled()) return res.status(404).json({ error: "Not found" });
+    if (rateLimited(req, res, ADMIN_ROUTE)) return;
     const failed = (code: ReachFailureCode) => {
       capture(code, ADMIN_ROUTE);
       res.locals.errorReported = true;

@@ -286,6 +286,15 @@ describe("POST /api/search/company-resolution", () => {
     expect((await post(h, directoryBody({ actionAt: new Date(clock).toISOString() }))).status).toBe(202);
   });
 
+  it("never lets a forged cross-site post spend a visitor's budget", async () => {
+    const h = harness();
+    for (let index = 0; index < 61; index += 1) {
+      expect((await request(h.app).post("/api/search/company-resolution").set("origin", "https://evil.example").send(directoryBody())).status).toBe(403);
+    }
+    expect((await post(h, directoryBody())).status).toBe(202);
+    expect(h.admitted).toHaveLength(1);
+  });
+
   it("answers 503 without a signing root, a database or a successful write, and leaks nothing", async () => {
     const noRoot = harness({ signingRoot: () => "" });
     const noDb = harness({ store: async () => undefined });
@@ -334,6 +343,21 @@ const rows = (over: Partial<ReachWeekRows> = {}): ReachWeekRows => ({
 });
 
 describe("GET /api/admin/reach", () => {
+  it("limits one client to 60 report reads a minute before identity, on its own budget, always no-store", async () => {
+    let clock = NOW;
+    const h = harness({ rows: rows(), now: () => clock });
+    for (let index = 0; index < 60; index += 1) expect((await request(h.app).get("/api/admin/reach")).status).toBe(401);
+    const limited = await request(h.app).get("/api/admin/reach").set("x-test-user", "admin");
+    expect(limited.status).toBe(429);
+    expect(limited.headers["retry-after"]).toBe("60");
+    expect(limited.headers["cache-control"]).toBe("private, no-store");
+    expect(h.resolveIdentity).toHaveBeenCalledTimes(60);
+    expect(h.storeFactory).not.toHaveBeenCalled();
+    expect((await post(h, directoryBody({ actionAt: new Date(clock).toISOString() }))).status).toBe(202);
+    clock += 60_000;
+    expect((await request(h.app).get("/api/admin/reach").set("x-test-user", "admin")).status).toBe(200);
+  });
+
   it("denies signed-out and non-admin callers before any read, always no-store", async () => {
     const h = harness({ rows: rows() });
     const signedOut = await request(h.app).get("/api/admin/reach");
