@@ -42,7 +42,7 @@ describe("career feeds in the public lookup", () => {
       'https://example-hiring.recruitee.com/api/offers/': { offers: [{ id: 1, title: "Engineer", careers_url: 'https://example-hiring.recruitee.com/o/one', company_name: "Example Hiring" }] },
     });
     expect(await lookupDiscoveredCompanyJobs(company, { io })).toMatchObject({ state: "listed", total: 1, source: { provider: "recruitee" } });
-    expect(calls.some(url => url.includes('api.recruitee.com'))).toBe(false);
+    expect(calls.some(url => new URL(url).hostname === 'api.recruitee.com')).toBe(false);
   });
   it("lists official JobPosting data without fetching any embedded external URL", async () => {
     const posting = { '@type': 'JobPosting', title: 'Engineer', url: 'https://example.com/jobs/one', hiringOrganization: { name: 'Example', sameAs: 'https://example.com' } };

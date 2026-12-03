@@ -49,6 +49,13 @@ describe("official careers structured data", () => {
     const page = `<script type="application/ld+json">${JSON.stringify({ '@graph': [{ '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', item: posting }, { ...posting, url: '/jobs/old', validThrough: '2020-01-01' }] }] })}</script>`;
     expect(parseCareerPage(page, 'https://example.com/careers', Date.parse('2026-12-01')).jobs).toMatchObject([{ title: 'Engineer', applyUrl: 'https://example.com/jobs/one', workMode: 'remote' }]);
   });
+  it("reads JSON-LD closed by an end tag with whitespace or attributes, in any case", () => {
+    const posting = JSON.stringify({ '@type': 'JobPosting', title: 'Engineer', url: '/jobs/one', hiringOrganization: { name: 'Example' } });
+    for (const end of ['</script >', '</SCRIPT\t\n bar>']) {
+      const page = `<script type="application/ld+json">${posting}${end}<p>after</p>`;
+      expect(parseCareerPage(page, 'https://example.com/careers', 0).jobs).toMatchObject([{ applyUrl: 'https://example.com/jobs/one' }]);
+    }
+  });
   it("does not turn arbitrary JSON or HTML into invented jobs", () => {
     expect(parseCareerPage('<script type="application/ld+json">{"@type":"Organization","name":"Example"}</script>', 'https://example.com/careers', 0).jobs).toEqual([]);
     expect(() => parseCareerPage('<script type="application/ld+json">{broken}</script>', 'https://example.com/careers', 0)).toThrow();
