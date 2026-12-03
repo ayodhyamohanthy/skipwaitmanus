@@ -50,30 +50,22 @@ describe("career feeds in the public lookup", () => {
     expect(await lookupDiscoveredCompanyJobs(company, { io })).toMatchObject({ state: "listed", source: { provider: "schema" }, jobs: [{ applyUrl: 'https://example.com/jobs/one' }] });
   });
   it("prefers a verified board with jobs over an empty speculative namesake board", async () => {
-    const id = '96501a74-e7b6-469d-8c69-6fdfd1c83bc0';
     const { io } = fixtureIo({
       [workableUrl]: { name: 'Example', jobs: [] },
-      'https://ats.rippling.com/api/v1/board/example/jobs': [{ uuid: id, name: 'Engineer', url: `https://ats.rippling.com/example/jobs/${id}` }],
-      [`https://ats.rippling.com/api/v1/board/example/jobs/${id}`]: { uuid: id, companyName: 'Example', unlistedFromSearch: false, board: { slug: 'example' } },
+      'https://example.recruitee.com/api/offers/': { offers: [{ id: 1, title: 'Engineer', careers_url: 'https://example.recruitee.com/o/one', company_name: 'Example' }] },
     });
-    expect(await lookupDiscoveredCompanyJobs(company, { io })).toMatchObject({ state: 'listed', source: { provider: 'rippling' }, total: 1 });
+    expect(await lookupDiscoveredCompanyJobs(company, { io })).toMatchObject({ state: 'listed', source: { provider: 'recruitee' }, total: 1 });
   });
-
-  it("uses the Rippling job detail as the board's own ownership witness", async () => {
+  it("does not fetch Rippling while its terms restrict automated systems and scraping", async () => {
     const id = '96501a74-e7b6-469d-8c69-6fdfd1c83bc0';
-    const { io } = fixtureIo({
+    const { io, calls } = fixtureIo({
+      'https://example.com/careers': '<a href="https://ats.rippling.com/example-hiring/jobs">Jobs</a>',
+      'https://ats.rippling.com/robots.txt': 'User-agent: *\nAllow: /',
       'https://ats.rippling.com/api/v1/board/example/jobs': [{ uuid: id, name: 'Engineer', url: `https://ats.rippling.com/example/jobs/${id}` }],
       [`https://ats.rippling.com/api/v1/board/example/jobs/${id}`]: { uuid: id, companyName: 'Example', unlistedFromSearch: false, board: { slug: 'example', boardURL: 'https://example.com/careers' } },
     });
-    expect(await lookupDiscoveredCompanyJobs(company, { io })).toMatchObject({ state: 'listed', source: { provider: 'rippling' }, total: 1 });
-  });
-  it("rejects a Rippling detail for a different board", async () => {
-    const id = '96501a74-e7b6-469d-8c69-6fdfd1c83bc0';
-    const { io } = fixtureIo({
-      'https://ats.rippling.com/api/v1/board/example/jobs': [{ uuid: id, name: 'Engineer', url: `https://ats.rippling.com/example/jobs/${id}` }],
-      [`https://ats.rippling.com/api/v1/board/example/jobs/${id}`]: { uuid: id, companyName: 'Example', unlistedFromSearch: false, board: { slug: 'other' } },
-    });
-    expect(await lookupDiscoveredCompanyJobs(company, { io })).toMatchObject({ state: 'degraded', jobs: [] });
+    expect(await lookupDiscoveredCompanyJobs(company, { io })).toMatchObject({ state: 'none', source: null, jobs: [] });
+    expect(calls.some(url => new URL(url).hostname === 'ats.rippling.com')).toBe(false);
   });
   it("does not fetch BambooHR while its terms forbid automated copying", async () => {
     const { io, calls } = fixtureIo({ 'https://example.com/careers': '<a href="https://example.bamboohr.com/careers">Jobs</a>' });

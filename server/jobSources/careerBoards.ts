@@ -8,6 +8,13 @@ import { permittedCareerRead } from "./careerRead";
 
 export const MORE_CAREER_PROVIDERS = ["workable", "personio", "bamboohr", "rippling", "teamtailor", "recruitee"] as const;
 export type MoreCareerProvider = typeof MORE_CAREER_PROVIDERS[number];
+/**
+ * Providers whose terms forbid automated reading: still detected, parsers kept fixture-tested, never requested
+ * (D-423; D-424 (4) keeps SmartRecruiters unread on the same ground).
+ * BambooHR Terms §4.2 restricts robot/spider monitoring or copying of Service content.
+ * Rippling Customer Terms §2.6 restrict automated systems and scraping (checked Dec 2 2026), whatever its robots.txt allows.
+ */
+export const TERMS_FORBID_READING: ReadonlySet<MoreCareerProvider> = new Set<MoreCareerProvider>(["bamboohr", "rippling"]);
 export type CareerTarget = { provider: MoreCareerProvider; token: string; boardUrl: string; officialLink?: boolean };
 const tokenPattern = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export function careerTargets(token: string): CareerTarget[] {
@@ -42,9 +49,8 @@ export const careerBoardFound = (target: { provider: DiscoveredJobProvider; boar
 export async function probeCareerBoard(io: BoardIo, target: CareerTarget, company: DiscoveredCompanyRef): Promise<BoardProbe> {
   const { provider, token, boardUrl } = target;
   if (!tokenPattern.test(token)) return { status: "failed", reason: "invalid_input" };
-  // Terms §4.2 restricts robot/spider monitoring or copying of BambooHR Service content.
-  // Keep its parser fixture-tested, but do not request tenant data without a permitted path.
-  if (provider === "bamboohr") return { status: "absent" };
+  // BambooHR and Rippling terms forbid automated reading (TERMS_FORBID_READING): no request, not even robots.txt.
+  if (TERMS_FORBID_READING.has(provider)) return { status: "absent" };
   try {
     const origin = new URL(boardUrl).origin;
     const feed = provider === "workable" ? `https://apply.workable.com/api/v1/widget/accounts/${token}`
