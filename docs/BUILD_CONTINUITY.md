@@ -4,6 +4,8 @@ Owner direction, October 28, 2026: every agent reads the latest instructions and
 
 ## Latest owner order: FIFO
 
+**D-426 (owner delegation, Dec 1 2026): versions decide the order.** Base (go-live) rows first, then v1, then every other open row in the FIFO order below, then the v1.1 and v2 rows (`docs/plans/ROADMAP-versions.md`). FIFO still orders everything the versions do not name.
+
 October 31 at 11:53-11:54 IST: "No go by priority queue only", then "FIFO always". Oldest queued work comes first, including unfinished acceptance, not whichever new feature or reasoning task a coordinator prefers. Fill session capacity only within that order and the existing roles, holds, ownership and review/CI gates. Inspect the current queue before dispatch; do not mistake an old done row for unfinished work or a merged implementation for completed acceptance. If the picker proposes a conflicting order, bring the exact task/stage evidence to Instinct before the affected dispatch, without taking over an owned lane or changing the queue silently. Preserve already-started work when correcting an out-of-order handoff.
 
 Sources: `phonemsg-01M68A1QZGARZGJNSVWG9NEBZY`, `phonemsg-01M68A28FYPYGJSQ7X9FBV64JS`. This instruction does not itself implement FIFO in the picker, release a held action or prove session receipt. The earlier institute feature direction remains authorized but is not an automatic priority override.
@@ -60,6 +62,8 @@ node scripts/agent-loop.mjs -- opencode run   # OpenCode: runs "opencode run bui
 node scripts/agent-loop.mjs -- codex exec     # Codex: runs "codex exec build" again after each conversation
 node scripts/agent-loop.mjs --session "GPT-6.1 Sol" -- codex exec   # one session name for this loop (D-415 (4)(a))
 ```
+
+**One picker run per clone (PICKER-single-flight, PICKER-common-dir-lock).** The run lock is `<git common dir>/next-task-run.lock`, shared by the root checkout and every linked worktree of that clone; separate clones keep separate locks and origin's first push still decides a claim. `NEXT: WAIT` with "another picker run is in progress on this clone" means a live run holds it (the message names the pid, and the file when it is an older picker's worktree-local lock): wait or rerun in a minute, never delete a live owner's lock. An older picker's malformed or unreadable lock always refuses; a person removes it only after confirming no picker runs in that worktree. `--report` and `--heartbeat` are exempt.
 
 **One name per loop (PICKER-durable-session, D-415 (4)(a)).** Start each loop with `--session "<model>"`, using exactly the model name the agent claims with. The loop keeps one `<model> · <tag>` name for its whole life (and across a restart of the loop) and passes it to every run as `SKIPWAIT_SESSION_NAME`, so a fresh conversation's bare `--claim "<model>"` continues the loop's own claim instead of minting a new tag and letting the old claim lapse after 2 hours. A name for another model is ignored with one line, and without `--session` nothing changes.
 

@@ -6,7 +6,7 @@ export type ReferrerPasskeyProfile = Pick<Profile, "userId" | "accountType" | "w
 
 /** The environment override is test-only; deployment configuration cannot release this feature. */
 export function referrerPasskeySignInOn(): boolean {
-  return REFERRER_PASSKEY_SIGNIN_ENABLED || (process.env.NODE_ENV === "test" && process.env.REFERRER_PASSKEY_SIGNIN_ENABLED === "true");
+  return REFERRER_PASSKEY_SIGNIN_ENABLED || (process.env.NODE_ENV === "test" && process.env.VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED === "true");
 }
 
 /**

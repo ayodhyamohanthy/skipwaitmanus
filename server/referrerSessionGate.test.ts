@@ -97,7 +97,7 @@ describe("D-408 work-email passkey sessions", () => {
   const nowMs = Date.UTC(2026, 10, 27);
   const alias = "workemail_ref@acme.com";
   function passkeyHarness() {
-    vi.stubEnv("REFERRER_PASSKEY_SIGNIN_ENABLED", "true");
+    vi.stubEnv("VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED", "true");
     const account: ReferrerPasskeyAccount = { id: 7, openId: "user_personal", suspended: false };
     const profile: ReferrerPasskeyProfile = { userId: 7, accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date(nowMs - 1000) };
     const identity: GateIdentity = { account, sessionOpenId: alias, sessionAmr: "passkey" };
@@ -119,7 +119,7 @@ describe("D-408 work-email passkey sessions", () => {
 
   it("refuses while the flag is off without reading passkey eligibility", async () => {
     const { app, getAccountByOpenId, getProfile } = passkeyHarness();
-    vi.stubEnv("REFERRER_PASSKEY_SIGNIN_ENABLED", "false");
+    vi.stubEnv("VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED", "false");
     expect((await request(app).get("/api/company-referrals/inbox")).status).toBe(403);
     expect(getAccountByOpenId).not.toHaveBeenCalled();
     expect(getProfile).not.toHaveBeenCalled();

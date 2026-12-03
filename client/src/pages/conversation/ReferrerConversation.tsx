@@ -256,7 +256,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {confirm === "stepback" ? (
               <div className="mt-4" role="group" aria-label="Step back from this referral">
                 <p className="text-g-label text-g-ink">Step back from this referral?</p>
-                <p className="mt-1 text-pretty text-g-meta text-g-ink-2">They’ll be told kindly, and the ask opens to your colleagues. No fault.</p>
+                <p className="mt-1 text-pretty text-g-meta text-g-ink-2">They’ll be told kindly, and the request opens to your colleagues. No fault.</p>
                 <div className="mt-3 flex items-center gap-2">
                   <GoalButton variant="ghost" flush size="sm" onClick={close}>Cancel</GoalButton>
                   <GoalButton variant="outline" size="sm" busy={busy} disabledReason={offline} onClick={() => { void run(props.onStepBack, "We could not record your step-back"); }}>Step back</GoalButton>
@@ -315,8 +315,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
           ) : null}
         </div>
 
-        <section aria-label="The ask" className="mt-6 border-t border-g-hairline pt-4">
-          <h2 className="g-num text-g-ink-3 uppercase">Ask</h2>
+        <section aria-label="The referral request" className="mt-6 border-t border-g-hairline pt-4">
+          <h2 className="g-num text-g-ink-3 uppercase">Referral request</h2>
           <p className="mt-3 text-g-meta font-semibold text-g-ink-2">{asker}</p>
           {request.pitch ? <p className="mt-1 break-words whitespace-pre-line text-g-body text-g-ink">{request.pitch}</p> : null}
           {!accepted ? (

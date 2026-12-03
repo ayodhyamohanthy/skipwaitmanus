@@ -21,24 +21,27 @@ export const ORIGIN = "https://skipwait.me";
 export const ACCOUNTS = Object.freeze({
   seeker: Object.freeze({ email: "seeker@reviewer.skipwait.me", secret: "REVIEWER_SEEKER_PASSWORD" }),
   referrer: Object.freeze({ email: "referrer@reviewer.skipwait.me", secret: "REVIEWER_REFERRER_PASSWORD" }),
+  employer: Object.freeze({ email: "employer@reviewer.skipwait.me", secret: "REVIEWER_EMPLOYER_PASSWORD" }),
 });
 
 /** Signed-in routes per role, each checked against client/src/App.tsx by the tests. */
 export const ROUTES = Object.freeze({
-  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support"]),
+  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]),
   referrer: Object.freeze(["/referrer-home", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]),
+  employer: Object.freeze(["/employer", "/employer/talent", "/employer/billing"]),
 });
 
 export const VIEWPORTS = Object.freeze([Object.freeze({ width: 1280, height: 900 }), Object.freeze({ width: 390, height: 844 })]);
 
 const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 5_000, MAX_LINE = 300;
 
-/** The workflow's `roles` input: both (default), seeker or referrer. */
+/** The workflow's roles input: both keeps the original two accounts; all adds the employer. */
 export function parseRoles(value) {
   const v = value || "both";
   if (v === "both") return ["seeker", "referrer"];
-  if (v === "seeker" || v === "referrer") return [v];
-  throw new Error(`roles must be both, seeker or referrer, not "${v}"`);
+  if (v === "all") return ["seeker", "referrer", "employer"];
+  if (v === "seeker" || v === "referrer" || v === "employer") return [v];
+  throw new Error(`roles must be both, seeker, referrer, employer or all, not "${v}"`);
 }
 
 /** A plain reason for a refused sign-in. The endpoint allows 8 tries per email in 15 minutes, so nothing retries. */
@@ -56,6 +59,10 @@ export async function checkAccountMenu(page, captureMenu) {
   let button;
   try {
     button = page.getByRole("button", { name: "Account menu", exact: true });
+    // QA-account-menu-wait: the signed-in header can render just after network idle, and an immediate check filed bugs
+    // that closed themselves minutes later (#1771, #1794, #1830, #1866). Wait up to the same limit; a button that never
+    // appears still fails below.
+    await button.waitFor({ state: "visible", timeout: ACCOUNT_MENU_TIMEOUT_MS }).catch(() => {});
     if (!(await button.isVisible())) return "button Account menu is not visible";
     await button.click({ timeout: ACCOUNT_MENU_TIMEOUT_MS });
   } catch {
@@ -209,7 +216,7 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
             if (!current.navigationError) {
               const menuFile = path.join(io.outDir, role, `${captureName(route, viewport.width).replace(/\.png$/, "")}-account-menu.png`);
               const menuError = await checkAccountMenu(page, async () => {
-                await page.screenshot({ path: menuFile, fullPage: true });
+                await page.screenshot({ path: menuFile, fullPage: true, animations: "disabled" });
                 current.accountMenuCapture = path.relative(io.outDir, menuFile);
               });
               if (menuError) current.accountMenuError = menuError;
@@ -234,7 +241,7 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const passwords = { seeker: process.env.REVIEWER_SEEKER_PASSWORD ?? "", referrer: process.env.REVIEWER_REFERRER_PASSWORD ?? "" };
+  const passwords = { seeker: process.env.REVIEWER_SEEKER_PASSWORD ?? "", referrer: process.env.REVIEWER_REFERRER_PASSWORD ?? "", employer: process.env.REVIEWER_EMPLOYER_PASSWORD ?? "" };
   try {
     const { chromium } = await import("playwright");
     const { code } = await runLiveQa({

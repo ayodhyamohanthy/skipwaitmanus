@@ -67,10 +67,6 @@ export function parseLeverJobs(payload: unknown): NormalizedCatalogJob[] {
       workMode = "remote";
     } else if (wp.includes("onsite") || wp.includes("on-site")) {
       workMode = "onsite";
-    } else if (rawLocation) {
-      if (/\bhybrid\b/i.test(rawLocation)) workMode = "hybrid";
-      else if (/\bremote\b/i.test(rawLocation)) workMode = "remote";
-      else workMode = "onsite";
     }
 
     const locations = [...parsedPrimary.locations];

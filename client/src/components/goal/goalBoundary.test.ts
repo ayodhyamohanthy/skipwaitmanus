@@ -17,12 +17,33 @@ MOVED_SURFACES.add("components/requests/ReconfirmRequest.tsx");
 // P0 (Nov 24): the job-link line draws a mismatch with the crimson GoalFieldError; it is rendered only by the moved
 // AskDrawer and Ask pages.
 MOVED_SURFACES.add("pages/explore/JobLinkFromPosting.tsx");
+// D-099 slice A (D-374): the report form is new and goal-native, rendered only by the moved ExploreCompany fact line.
+MOVED_SURFACES.add("components/bonus/ReportBonusFigure.tsx");
+MOVED_SURFACES.add("pages/explore/CompanyBonusLine.tsx");
 // D-394 (SEARCH-universal): the one-box results (a resolved posting and careers-site jobs), new and goal-native,
 // rendered only by the already-moved Explore page.
 MOVED_SURFACES.add("pages/explore/UniversalSearchResults.tsx");
 // MOBILE-both-prompt (D-414): the "Where do you work now?" sheet, new and goal-native, mounted only by the moved
 // composer (useAskComposer) in its sent state on the moved AskDrawer and Ask pages; switch BOTH_ROLES_PROMPT off.
 MOVED_SURFACES.add("components/requests/BothRolesSheet.tsx");
+// D-089.ui (D-414 (2)): the referral-link panel, new and goal-native, mounted only by the goal /referrer-home aside
+// while REQUEST_INBOX_LINK_ENABLED is on.
+MOVED_SURFACES.add("components/referrer-home/GoalReferralLinkPanel.tsx");
+// MOBILE-device-native (D-435 (3)): the Android share target, new and goal-native (behind MOBILE_DEVICE_NATIVE).
+MOVED_SURFACES.add("pages/ShareTarget.tsx");
+// MOBILE-install (D-435 (2)): the one-time install sheet, new and goal-native (behind MOBILE_INSTALL_PROMPT).
+MOVED_SURFACES.add("components/install/InstallPrompt.tsx");
+// SEARCH-worldwide-company-jobs (D-423/D-424): a worldwide company's careers-board jobs with filters, new and
+// goal-native, rendered only by the already-moved Explore page while DISCOVERED_JOBS_ENABLED is on.
+MOVED_SURFACES.add("pages/explore/DiscoveredCompanyJobs.tsx");
+// SEARCH-jobs-results-page (D-432 (4)): the /jobs results page and its parts, new and goal-native (behind JOBS_RESULTS_V2).
+MOVED_SURFACES.add("pages/jobs/JobsResultsPage.tsx");
+MOVED_SURFACES.add("pages/jobs/JobsResultsDetail.tsx");
+MOVED_SURFACES.add("pages/jobs/JobsResultsFacts.tsx");
+MOVED_SURFACES.add("pages/jobs/JobsResultsFilters.tsx");
+MOVED_SURFACES.add("pages/jobs/JobsResultsList.tsx");
+// D-423: new goal-native additions list, mounted only by the goal admin overview while admission is on.
+MOVED_SURFACES.add("components/admin/DiscoveredCompaniesView.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

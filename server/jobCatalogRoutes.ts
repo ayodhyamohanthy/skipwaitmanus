@@ -245,6 +245,38 @@ export function sourceLookupWithSeed<T>(getSource: (companyId: number) => Promis
   };
 }
 
+/** One open job as the public MCP shows it (AGENT-PUBLIC-mcp, D-448): public fields only. */
+export type PublicCompanyJob = { title: string; locations: string[]; applyUrl: string; publishedAt: string | null };
+export type PublicCompanyJobs = { state: "listed"; jobs: PublicCompanyJob[] } | { state: "unavailable" | "unknown_company" };
+
+/**
+ * AGENT-PUBLIC-mcp (D-448): a company's newest open jobs, read through the same store and seeded-source lookup the
+ * public /api/companies/:slug/jobs route uses, so an assistant sees exactly what the company page shows. Read only:
+ * it never triggers a refresh, and an unverified source or a switched-off catalog answers "unavailable".
+ */
+export function createPublicCompanyJobsReader(deps: { store?: Pick<JobCatalogStore, "findCompanyBySlug" | "getSourceForCompany" | "listCatalogJobs">; enabled?: boolean } = {}) {
+  let storePromise: Promise<JobCatalogStore> | null = null;
+  const lazy = () => (storePromise ??= createDrizzleJobCatalogStore());
+  const store = deps.store ?? {
+    findCompanyBySlug: async (slug: string) => (await lazy()).findCompanyBySlug(slug),
+    getSourceForCompany: sourceLookupWithSeed(
+      async (companyId: number) => (await lazy()).getSourceForCompany(companyId),
+      async () => { const db = await getDb(); if (db) await seedJobSourcesIfMissing(db); },
+    ),
+    listCatalogJobs: async (companyId: number) => (await lazy()).listCatalogJobs(companyId),
+  };
+  const enabled = deps.enabled ?? JOB_CATALOG_ENABLED;
+  return async (slug: string, limit: number): Promise<PublicCompanyJobs> => {
+    const company = await store.findCompanyBySlug(slug.slice(0, 48));
+    if (!company) return { state: "unknown_company" };
+    if (!enabled) return { state: "unavailable" };
+    const source = await store.getSourceForCompany(company.id);
+    if (!source || source.status === "unverified") return { state: "unavailable" };
+    const open = (await store.listCatalogJobs(company.id)).filter(job => !job.closedAt).sort(newestFirst);
+    return { state: "listed", jobs: open.slice(0, Math.max(0, limit)).map(job => ({ title: job.title, locations: job.locations, applyUrl: job.applyUrl, publishedAt: job.publishedAt })) };
+  };
+}
+
 /** Production wiring: drizzle-backed store + refresher behind one call, so
  *  server/_core/index.ts registers the catalog with a single line (switch
  *  only). */

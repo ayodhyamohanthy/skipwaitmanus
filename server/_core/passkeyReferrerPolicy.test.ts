@@ -10,14 +10,27 @@ afterEach(() => vi.unstubAllEnvs());
 describe("D-408 referrer passkey release policy", () => {
   it("stays off by default, with an override confined to exact test mode", () => {
     expect(REFERRER_PASSKEY_SIGNIN_ENABLED).toBe(false);
-    vi.stubEnv("REFERRER_PASSKEY_SIGNIN_ENABLED", "true");
+    vi.stubEnv("VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED", "true");
     vi.stubEnv("NODE_ENV", "production");
     expect(referrerPasskeySignInOn()).toBe(false);
     vi.stubEnv("NODE_ENV", "development");
     expect(referrerPasskeySignInOn()).toBe(false);
     vi.stubEnv("NODE_ENV", "test");
     expect(referrerPasskeySignInOn()).toBe(true);
-    vi.stubEnv("REFERRER_PASSKEY_SIGNIN_ENABLED", "TRUE");
+    vi.stubEnv("VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED", "TRUE");
+    expect(referrerPasskeySignInOn()).toBe(false);
+  });
+
+  it.each(["production", "development", "test"])("ignores the retired deployment-style override in %s", mode => {
+    vi.stubEnv("NODE_ENV", mode);
+    vi.stubEnv("VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED", "");
+    vi.stubEnv("REFERRER_PASSKEY_SIGNIN_ENABLED", "true");
+    expect(referrerPasskeySignInOn()).toBe(false);
+  });
+
+  it.each(["", "false", "TRUE", "1", " true", "true "])("refuses non-exact test override %j", value => {
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED", value);
     expect(referrerPasskeySignInOn()).toBe(false);
   });
 
