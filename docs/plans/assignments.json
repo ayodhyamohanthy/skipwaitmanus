@@ -278,7 +278,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
       "syncedTo": "D-459",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "MOBILE-app-shell-release",
@@ -470,8 +470,8 @@
       "tier": 1,
       "lane": "mobile-v2-flip",
       "branch": "agent/queue/mobile-v2-flip",
-      "status": "todo",
-      "syncedTo": "D-435",
+      "status": "done",
+      "syncedTo": "D-466",
       "dependsOn": [],
       "owns": [
         "shared/landingContent.ts (switch only)",
@@ -663,7 +663,7 @@
       "tier": 2,
       "lane": "search-jobs-index",
       "branch": "agent/queue/search-jobs-index",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-465",
       "dependsOn": [],
       "owns": [
@@ -680,6 +680,60 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner, Dec 1: 'linkedin like search ... should get all job links'. D-424 (3) proof or careers-site detection -> D-423 directory admission + verified companyJobSources -> existing catalog sync. <=200 companies/day rising to 1,000 then 5,000 on the D-465 (5) ladder, robots-respecting, JOBS_INDEX_ENABLED off. A needed column becomes a separate Tier 1 migration row first.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-board-validator-migration",
+      "title": "Store each job board's ETag so hourly re-reads can be conditional: an additive nullable validator column (Base, D-452 (8))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 1,
+      "lane": "search-board-validator-migration",
+      "branch": "agent/queue/search-board-validator-migration",
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [
+        "SEARCH-jobs-index"
+      ],
+      "owns": [
+        "drizzle/deploy/*_company_job_source_validator.sql",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "e2e/company-job-source-validator-schema.e2e.ts",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Registered by SEARCH-jobs-index (Claude Code · 4e76, Dec 3): Greenhouse, Lever and Ashby board APIs send ETag and answer If-None-Match with 304 (checked Dec 3). Additive nullable companyJobSources.etag varchar(255), next free SQL number at build after checking main and open PRs; apply twice, no backfill, no reader. Production migration proof before SEARCH-board-conditional-reads lands.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-board-conditional-reads",
+      "title": "Hourly board re-reads send If-None-Match, so an unchanged board costs a 304 and no download (Base, D-452 (8))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-board-conditional-reads",
+      "branch": "agent/queue/search-board-conditional-reads",
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [
+        "SEARCH-board-validator-migration"
+      ],
+      "owns": [
+        "server/jobSources/fetch.ts",
+        "server/jobSources/fetch.test.ts",
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "server/jobSources/ashby.ts",
+        "server/jobSources/ashby.test.ts",
+        "server/jobSources/lever.ts",
+        "server/jobSources/lever.test.ts",
+        "server/jobSources/sync.ts",
+        "server/jobSources/sync.test.ts",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "304 is a successful read (lastFetchedAt moves, no job changes); a 200 replaces the stored validator only after its jobs are upserted and missing ones closed. Only If-None-Match is added, to the existing allowlisted hosts. Sandbox proof: an unchanged board's second hourly read gets 304.",
       "epic": "ROADMAP"
     },
     {
@@ -1012,7 +1066,7 @@
         "docs/plans/MOBILE-app-experience.md",
         "docs/plans/assignments.json"
       ],
-      "note": "MOBILE_APP_SHELL off. Desktop unchanged; reduced motion respected; animation rules (<300 ms).",
+      "note": "Built with MOBILE_APP_SHELL off; MOBILE-app-shell-release turned it on (D-459). Desktop unchanged; reduced motion respected; animation rules (<300 ms).",
       "epic": "ROADMAP"
     },
     {

@@ -30,8 +30,9 @@ function touch(type: string, y: number) {
 
 afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); setMobileAppShellForTests(null); resetMobileAppShellMemoryForTests(); setScroll(0); vi.restoreAllMocks(); });
 
-describe("switch off", () => {
+describe("switch off (the rollback)", () => {
   it("no back arrow, no app-shell marker, and tab links are ordinary links", () => {
+    setMobileAppShellForTests(false);
     renderAt("/jobs", <GoalShell {...PROPS}><p>page</p></GoalShell>);
     expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
     expect(document.querySelector("[data-mobile-app-shell]")).toBeNull();
@@ -73,7 +74,8 @@ describe("switch on", () => {
     cleanup();
     setScroll(0);
     renderAt("/explore", <GoalShell {...PROPS}><p>page again</p></GoalShell>);
-    expect(scrollTo).toHaveBeenLastCalledWith(0, 640);
+    // Instant, never the page's smooth scroll: a tab switch is a 100+ a day move, so it does not glide (animation rules).
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 640, left: 0, behavior: "instant" });
   });
 
   it("a detail screen gets a back arrow to its tab; a tab does not", () => {
@@ -83,6 +85,18 @@ describe("switch on", () => {
     cleanup();
     renderAt("/explore", <GoalShell {...PROPS}><p>page</p></GoalShell>);
     expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
+  });
+
+  it("a detail screen's phone top bar trades the Give a referral door for the back arrow, so it fits a 320 px phone", () => {
+    setMobileAppShellForTests(true);
+    const header = () => document.querySelector("header") as HTMLElement;
+    renderAt("/jobs", <GoalShell {...PROPS}><p>page</p></GoalShell>);
+    expect(header().querySelector('[data-testid="goal-give-referral"]')).toBeNull();
+    // The desktop rail keeps its door; desktop is unchanged.
+    expect(screen.getAllByTestId("goal-give-referral")).toHaveLength(1);
+    cleanup();
+    renderAt("/explore", <GoalShell {...PROPS}><p>page</p></GoalShell>);
+    expect(header().querySelector('[data-testid="goal-give-referral"]')).not.toBeNull();
   });
 
   it("a screen that draws its own back link gets no second arrow", () => {

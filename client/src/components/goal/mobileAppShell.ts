@@ -50,10 +50,11 @@ export function useMobileAppShell() {
   const navigate = (href: string) => window.history.pushState(null, "", href);
   const queryClient = useContext(QueryClientContext);
 
-  // Arriving on a tab by an in-app move: back to where this tab was, or its top.
+  // Arriving on a tab by an in-app move: back to where this tab was, or its top. Instant, never
+  // the page's smooth scroll: a tab switch happens 100+ times a day, so it must not glide.
   useEffect(() => {
     if (!enabled || !navigatedInApp) return;
-    window.scrollTo(0, scrollByPath.get(location) ?? 0);
+    window.scrollTo({ top: scrollByPath.get(location) ?? 0, left: 0, behavior: "instant" });
   }, [enabled, location]);
 
   const phone = !matches("(min-width: 641px)");
