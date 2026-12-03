@@ -105,6 +105,8 @@ export const reachIdentitySchema = z.object({
   emailAddresses: z.array(emailSchema).optional(),
 });
 
+export type ReachIdentity = z.infer<typeof reachIdentitySchema>;
+
 export type ReachActor =
   | { kind: "anonymous" }
   | { kind: "excluded" }
@@ -124,7 +126,7 @@ const domainOf = (email: string) => email.trim().toLowerCase().split("@")[1] ?? 
  * unresolved session, administrators, the sandbox demo accounts and operator-domain accounts are excluded and
  * admit nothing. A signed-in person is keyed by canonical person, or by account when no canonical person exists.
  */
-export function classifyReachActor(identity: z.infer<typeof reachIdentitySchema> | undefined, suppliedSession: boolean, operatorDomains: readonly string[]): ReachActor {
+export function classifyReachActor(identity: ReachIdentity | undefined, suppliedSession: boolean, operatorDomains: readonly string[]): ReachActor {
   if (!identity) return suppliedSession ? { kind: "excluded" } : { kind: "anonymous" };
   if (identity.account.role === "admin") return { kind: "excluded" };
   const internal = new Set([SANDBOX_DOMAIN, ...operatorDomains.map(domain => domain.trim().toLowerCase())]);
