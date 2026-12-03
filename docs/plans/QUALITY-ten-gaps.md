@@ -93,5 +93,6 @@ Tests: the bottom-bar re-measure keeps a real undersized target failing and pass
 
 - Dec 3 2026: QA-a11y-precision registered by Claude Code · a746 (bottom-bar re-measure and a self-made demo request for the referrer checks).
 - Dec 2 2026: registered by Claude Code · 3b5b (D-438).
+- QA-a11y-precision: in progress — Claude Code · c99b — 2026-12-03 — branch agent/queue/qa-a11y-precision
 - QA-slow-network: in progress — Cline GPT-6 · c44b — 2026-12-02 — `agent/queue/qa-slow-network`; slow-4G budgets, guarded demo offline retry and cleanup, scheduled/manual workflow and deterministic evidence tests implemented; exact-head CI and real dispatch remain unverified.
 - QA-a11y-gate: make-green — Cline GPT-6 · ca2e — 2026-12-02 — [PR #1952](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1952), main `2098f2dab` integrated; restore the journey-mode assertion rejected by test-integrity; prior canonical [run 46859167750](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46859167750) verified both demo identities, 30 captures and seven filed defects; exact-head CI and referrer decision-view coverage remain unverified.
