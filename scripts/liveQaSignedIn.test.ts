@@ -18,7 +18,7 @@ const EMPLOYER_PW = "employer-fixture-password-03";
 const API_SHA = "a".repeat(40);
 const WEB_SHA = "b".repeat(40);
 
-type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; signOutVisible?: boolean; throws?: string };
+type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; signOutVisible?: boolean; throws?: string };
 
 /** A fake Playwright: records every call so the tests can prove what was (and was not) requested. */
 function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Record<string, number>, pages = {} as Record<string, PageScript>, echoPasswordInError = false } = {}) {
@@ -41,6 +41,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
         newPage: async () => {
           const handlers: Record<string, (arg: unknown) => void> = {};
           let width = 0, current = "", menuOpen = false;
+          const appeared = new Set<string>(); // QA-account-menu-wait: a late button shows once waited for
           const pageScript = () => pages[`${role}${current}@${width}`] ?? pages[`${role}${current}`] ?? {};
           return {
             setViewportSize: async (v: { width: number }) => { width = v.width; },
@@ -66,9 +67,16 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
               calls.push(`LOCATOR ${roleName} ${options.name} ${key}`);
               if (roleName === "button" && options.name === "Account menu" && options.exact === true) {
                 return {
+                  waitFor: async (opts: { state: string; timeout: number }) => {
+                    calls.push(`WAIT Account menu ${key} ${opts.state} ${opts.timeout}`);
+                    if (pageScript().accountMenuButtonVisible === false) throw new Error("button not visible");
+                    appeared.add(key);
+                  },
                   isVisible: async () => {
                     calls.push(`VISIBLE Account menu ${key}`);
-                    return pageScript().accountMenuButtonVisible !== false;
+                    const s = pageScript();
+                    if (s.accountMenuButtonVisible === false) return false;
+                    return s.accountMenuButtonLate ? appeared.has(key) : true;
                   },
                   click: async () => { calls.push(`CLICK Account menu ${key}`); menuOpen = true; },
                 };
@@ -252,9 +260,10 @@ describe("runLiveQa", () => {
         for (const viewport of VIEWPORTS) expect(h.calls).toContain(`CLICK Account menu ${role}${route}@${viewport.width}`);
       }
     }
-    const first = h.calls.filter(c => /^(LOCATOR|VISIBLE|CLICK|WAIT|KEY) /.test(c)).slice(0, 4);
+    const first = h.calls.filter(c => /^(LOCATOR|VISIBLE|CLICK|WAIT|KEY) /.test(c)).slice(0, 5);
     expect(first).toEqual([
       "LOCATOR button Account menu seeker/plans@1280",
+      "WAIT Account menu seeker/plans@1280 visible 5000",
       "VISIBLE Account menu seeker/plans@1280",
       "CLICK Account menu seeker/plans@1280",
       "LOCATOR menuitem Sign out seeker/plans@1280",
@@ -262,6 +271,21 @@ describe("runLiveQa", () => {
     expect(h.files.has(path.join("live-qa", "seeker", "plans-1280-account-menu.png"))).toBe(true);
     const saved = JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}");
     expect(saved.roles[0].routes[0].accountMenuCapture).toBe("seeker/plans-1280-account-menu.png");
+  });
+
+  it("QA-account-menu-wait: waits for an account button that renders late instead of failing the page (#1771, #1794, #1830, #1866)", async () => {
+    const h = harness({ pages: { "seeker/plans@390": { accountMenuButtonLate: true } } });
+    const { code, summary } = await run(h);
+    const late = summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/plans" && r.width === 390);
+    expect(late.fails).toEqual([]);
+    expect(code).toBe(0);
+    const order = h.calls.filter(c => c.endsWith("Account menu seeker/plans@390") || c.startsWith("WAIT Account menu seeker/plans@390"));
+    expect(order).toEqual([
+      "LOCATOR button Account menu seeker/plans@390",
+      "WAIT Account menu seeker/plans@390 visible 5000",
+      "VISIBLE Account menu seeker/plans@390",
+      "CLICK Account menu seeker/plans@390",
+    ]);
   });
 
   it("records a missing account button as stable route-and-width failures for one deduplicated automated issue", async () => {

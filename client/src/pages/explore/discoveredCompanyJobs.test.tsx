@@ -5,7 +5,8 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CompanyDirectoryResponse } from "@shared/companies";
+import { DISCOVERED_REQUEST_ENABLED, type CompanyDirectoryResponse } from "@shared/companies";
+import { DISCOVERY_HANDOFF_KEY } from "./discoveryHandoff";
 import type { DiscoveredJob, DiscoveredJobsResponse } from "@shared/discoveredJobs";
 import type * as DiscoveredJobsModule from "@shared/discoveredJobs";
 
@@ -86,13 +87,27 @@ describe("DiscoveredCompanyJobs", () => {
     expect(list.textContent).toContain("Berlin · Hybrid · Senior · Tech");
     expect(list.textContent).toContain("Location not stated · Remote · Early mid-level");
     expect(list.textContent).not.toContain("Remote · Remote");
-    expect(within(list).getAllByText("No referrers yet")).toHaveLength(3);
+    expect(within(list).getAllByText(/Request now · goes to .+ employees as they join/)).toHaveLength(3);
     expect(within(list).getByRole("link", { name: "Apply on the careers site for Data Analyst" }).getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando/jobs/2");
     expect(screen.getByTestId("discovered-jobs-count").textContent).toBe("Showing 3 of 3 jobs");
     expect(screen.getByText(/open jobs on Zalando’s public Greenhouse careers board/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Open the careers board/ }).getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando");
     expect(screen.queryByRole("button", { name: "Load more jobs" })).toBeNull();
     await waitFor(() => expect(events).toContain("journey_discovered_jobs_viewed"));
+  });
+
+  it("D-439: each job starts a waiting request for the company with its link filled in", async () => {
+    stub(() => json(200, listed([job(1), job(2, { title: "Data Analyst" })])));
+    wrap(<DiscoveredCompanyJobs company={zalando} />);
+    const list = await screen.findByRole("list", { name: "Jobs at Zalando" });
+    expect(within(list).getAllByText("Request now · goes to Zalando employees as they join")).toHaveLength(2);
+    const asks = within(list).queryAllByRole("button", { name: "Ask for a referral" });
+    if (!DISCOVERED_REQUEST_ENABLED) { expect(asks).toHaveLength(0); return; }
+    fireEvent.click(asks[1]);
+    const saved = JSON.parse(window.sessionStorage.getItem("skipwait-ask-prefill") ?? "null");
+    expect(saved).toMatchObject({ companySlug: null, targetRoleUrl: "https://job-boards.greenhouse.io/zalando/jobs/2", note: "", discoveredCompany: zalando });
+    expect(go).toHaveBeenCalledWith("/ask");
+    expect(events).toContain("journey_job_picked");
   });
 
   it("loads every page with Load more jobs", async () => {
@@ -205,10 +220,13 @@ describe("/explore with a worldwide company picked", () => {
     expect(within(section).getByRole("heading", { name: "Jobs at Zalando" })).toBeTruthy();
     await within(section).findByText("Software Engineer 1");
     expect(jobCalls(fetchMock)[0].searchParams.get("domain")).toBe("zalando.de");
-    // The black commit never jumps to another company's keyword match while the pick stands.
-    const commit = screen.getByRole("button", { name: /^Find/ });
-    expect(commit.getAttribute("aria-disabled")).toBe("true");
-    expect(commit.getAttribute("aria-describedby") && document.getElementById(commit.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Pick a Zalando job below, or paste a job link on the ask page.");
+    // The released request action keeps the exact company and never falls through to another company's job.
+    expect(DISCOVERED_REQUEST_ENABLED).toBe(true);
+    const commit = within(card).getByRole("link", { name: "Request a referral" });
+    expect(commit.getAttribute("href")).toBe("/ask");
+    expect(screen.queryByRole("button", { name: /^Find/ })).toBeNull();
+    fireEvent.click(commit);
+    expect(JSON.parse(localStorage.getItem(DISCOVERY_HANDOFF_KEY) ?? "null")).toEqual({ ...zalando, at: expect.any(Number) });
     fireEvent.click(within(card).getByRole("button", { name: "Back to results" }));
     await waitFor(() => expect(screen.queryByTestId("discovered-company-jobs")).toBeNull());
   });

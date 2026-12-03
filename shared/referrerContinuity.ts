@@ -1,6 +1,7 @@
 // D-057 continuity v1. Structural contracts only: trusted services acquire proof and enforce current authority.
 import { z } from "zod";
 import { companyDomainSchema, companyIdentityFieldsSchema } from "./companies";
+import { normalizeVerifiedEmail } from "./loginIdentity";
 import { PASSWORD_MAX, passwordPolicyError, resetTokenSchema } from "./passwordAuth";
 
 export const REFERRER_CONTINUITY_ENABLED = false;
@@ -17,7 +18,7 @@ export const continuityChallengeSchema = z.string().min(43).max(171).regex(/^[A-
   return remainder !== 1 && (remainder === 0 || last % (remainder === 2 ? 16 : 4) === 0);
 }, "Use canonical unpadded base64url (32–128 random bytes)");
 // Same normalization as server/db.ts normalizeVerifiedEmail; never Gmail/dot/plus equivalence.
-export const continuityEmailSchema = z.string().transform(value => value.trim().normalize("NFKC").toLowerCase())
+export const continuityEmailSchema = z.string().transform(normalizeVerifiedEmail)
   .pipe(z.email().max(320));
 export const continuityTimeSchema = z.string().regex(/^[1-9]\d{3}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
   .refine(value => Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value, "Use an exact UTC timestamp");
@@ -39,7 +40,7 @@ export const personalPasswordConfirmSchema = z.strictObject({
 export const employmentChangeStartSchema = z.strictObject({
   operationId: continuityOperationIdSchema, email: workEmail, expectedEmploymentVersion: employmentVersion,
 });
-export const employmentChangeConfirmSchema = z.strictObject({ intentId: continuityIntentIdSchema, receipt: continuityChallengeSchema });
+export const employmentChangeConfirmSchema = z.strictObject({ intentId: continuityIntentIdSchema, email: workEmail, receipt: continuityChallengeSchema });
 export const employmentGapSchema = z.strictObject({ operationId: continuityOperationIdSchema, expectedEmploymentVersion: employmentVersion });
 export type PersonalLoginStart = z.infer<typeof personalLoginStartSchema>;
 export type ContinuityIntentAction = z.infer<typeof continuityIntentActionSchema>;
@@ -67,12 +68,19 @@ export const continuityStateSchema = z.strictObject({
   if (value.history.referredCount > value.history.acceptedCount) ctx.addIssue({ code: "custom", message: "Referred history must be a subset of accepted history" });
 });
 export type ContinuityState = z.infer<typeof continuityStateSchema>;
+export const employmentDispositionSchema = z.strictObject({
+  releasedUnaccepted: count, reopenedAccepted: count, retainedReferred: count,
+  revokedGrants: count, closedPosts: count, releasedAllocations: count, cancelledDispatches: count,
+});
+export type EmploymentDisposition = z.infer<typeof employmentDispositionSchema>;
 export const continuityResultSchema = z.strictObject({
   version: continuityVersionSchema, kind: z.enum(["personal_linked", "employment_verified", "employment_gap"]), state: continuityStateSchema,
+  disposition: employmentDispositionSchema.optional(), // Older v1 receipts remain readable; new employment writes include it.
 }).superRefine((value, ctx) => {
   if ((value.kind === "personal_linked" && value.state.personalLogin !== "linked")
     || (value.kind === "employment_verified" && value.state.employment !== "verified")
     || (value.kind === "employment_gap" && value.state.employment !== "gap")) ctx.addIssue({ code: "custom", message: "Result contradicts its state" });
+  if (value.kind === "personal_linked" && value.disposition !== undefined) ctx.addIssue({ code: "custom", message: "Personal linking has no employment disposition" });
 });
 export type ContinuityResult = z.infer<typeof continuityResultSchema>;
 const operationFields = {

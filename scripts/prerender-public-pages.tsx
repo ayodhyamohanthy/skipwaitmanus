@@ -28,6 +28,7 @@ import { GUIDES } from "../client/src/content/guides";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } from "./prerenderSeo";
 import { BETA_BADGE_LABEL, BETA_NOTICE_LINE, BETA_NOTICE_LINK } from "../client/src/lib/betaNotice";
+import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 
 /** Route is declared here; its title and description come from @shared/publicRoutes. */
 export type PublicPage = {
@@ -77,7 +78,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
  * resolve before the bundle runs. The hero form is a real GET form, so the
  * company search also works with JavaScript disabled.
  */
-export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; title: string }>): string {
+export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; title: string }>, mobileLandingEnabled = MOBILE_LANDING_V2): string {
   // First paint uses the same current allowances as the mounted goal landing.
   const costCopy = LANDING_REFERRAL_COST;
   const h2Cls = "mt-4 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]";
@@ -127,7 +128,11 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   const exploreLinks = LANDING_EXPLORE.map(item => `<li><a href="${item.href}">${escapeHtml(item.label)}</a></li>`).join("");
   const guides = LANDING_GUIDES.map(item => `<li><a href="${item.href}">${escapeHtml(item.label)}</a> — ${escapeHtml(item.summary)}</li>`).join("");
   const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Guides</h2><ul>${guides}</ul><p><a href="${LANDING_EMPLOYER_LINK.href}">${escapeHtml(LANDING_EMPLOYER_LINK.label)}</a> — ${escapeHtml(LANDING_EMPLOYER_LINK.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
-  return `<main data-skipwait-snapshot="landing" class="min-h-screen bg-white font-g-sans text-g-ink">${header}${hero}${band}${compare}${stepsSection}${quote}${trustSection}${employee}${fair}${footer}${crawlerLinks}</main>`;
+  const desktop = `<main data-skipwait-snapshot="landing" class="min-h-screen bg-white font-g-sans text-g-ink">${header}${hero}${band}${compare}${stepsSection}${quote}${trustSection}${employee}${fair}${footer}${crawlerLinks}</main>`;
+  if (!mobileLandingEnabled) return desktop;
+  const mobile = renderToStaticMarkup(<Router ssrPath="/"><GoalMobileLanding /></Router>);
+  const mobileBoot = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing-mobile"] input[name="q"]');if(!i)return;i.addEventListener("input",function(){window.__swLandingQuery=i.value;});i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});})();</script>`;
+  return `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${mobileBoot}</div>`;
 }
 
 export type PublicSnapshot = { route: string; title: string; description: string; markup: string };
@@ -187,7 +192,9 @@ export function publicSnapshots(): PublicSnapshot[] {
   ].map(snapshot => {
     const route = publicRoute(snapshot.route);
     if (!route) throw new Error(`prerender: ${snapshot.route} is not declared in @shared/publicRoutes`);
-    return { ...snapshot, title: route.title, description: route.description };
+    const proofLink = MOBILE_LANDING_V2 && ["/jobs", "/explore"].includes(snapshot.route)
+      ? '<nav aria-label="Referral guide"><a href="/how-it-works">How it works</a></nav>' : "";
+    return { ...snapshot, markup: snapshot.markup + proofLink, title: route.title, description: route.description };
   });
 }
 
@@ -202,6 +209,9 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   (globalThis as { React?: typeof React }).React = React;
   const template = readFileSync(path.join(dist, "index.html"), "utf8");
   if (!/<div id="root">\s*<\/div>/.test(template)) throw new Error("prerender: #root placeholder not found in index.html");
+  // AGENT-READ-company-pages (D-443): keep the untouched shell, because index.html is rewritten into the landing
+  // page below. functions/explore/[slug].ts fills it with a company's live facts for agents and crawlers.
+  writeFileSync(path.join(dist, "app-shell.html"), template);
 
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.
@@ -221,7 +231,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
     const { default: Component } = await load();
     // These components render their own breadcrumb trail (see PolicyPageShell).
     const markup = renderToStaticMarkup(<Router ssrPath={routePath}><Component /></Router>);
-    write(routePath, renderPublicPage(template, route, markup, { extraJsonLd: extraJsonLd?.() }), markup.length);
+    write(routePath, renderPublicPage(template, route, markup, { extraJsonLd: extraJsonLd?.(), prependBody: routePath === "/how-it-works" ? breadcrumbsHtml(route) : undefined }), markup.length);
   }
 
   for (const snapshot of publicSnapshots()) {

@@ -11,6 +11,28 @@
 
 Not now: paid ads, a broad Product Hunt or Reddit launch, payouts or perks for referrers (D-055), scraping or automated posting.
 
+### v3.2 addendum: the reward flywheel (Dec 3 2026, D-450)
+
+Rewards now follow `docs/plans/FLYWHEEL.md`: the biggest seeker reward goes to bringing a verified employee at a company (supply is the bottleneck), the friend invite stays 1 and 1, and referrers get a shared load and private recognition, never pay or perks (D-055). The reward amount change waits for the owner's yes. Engine 1 (founder seeding) still starts the wheel; the loops in engine 2 keep it turning.
+
+The full checklist of proven growth strategies, each tied to a queue row agents execute and the metric it must move, is `docs/plans/GROWTH-playbook.md` (D-451).
+
+### v3.1 addendum: build the audience where it already is, worldwide (Dec 2 2026, D-445)
+
+> Owner: "think about distribution visibility of skipwait, we should be in places where our audience are globally", "we should build audience frame our platform and processes like that".
+
+**Audience is not a launch.** We build followers and trust now with things that are useful before a referrer exists: finding a company's jobs, nearby jobs first (D-441), honest guides. We point referrer-side reach at employees first, because they are the supply. We still hold "get referred today" promises and broad seeker launches for the go-live gate (engine 3). Rating 8/10: it compounds and costs no money. The 2 points: founder time is the scarce input, and audience can become a vanity number. That is why it is judged only by reach and verified referrers gained.
+
+**Where the audience is (rank by where referrers and job seekers already ask about referrals):**
+1. **AI assistants and search (agents, D-443).** People ask ChatGPT, Perplexity and Google "how do I get referred at <company>". We get there only when company pages are readable without JavaScript, `llms.txt` is accurate and pages are linkable. This is the cheapest worldwide channel and needs no posting.
+2. **LinkedIn.** Both sides are there, and employees already post "DM me for referrals". This is where engine 1's one-to-one messages go, plus useful posts. Posting in the founder's name needs his per-item yes (D-087, D-089).
+3. **Communities where people ask for referrals:** Reddit career subreddits, Blind, Discord and Slack groups, and India's Telegram and WhatsApp job groups. We reply one to one where a real question is asked, follow each community's rules, and say we are the founder. Never automated, never spam.
+4. **The product's own share moments (built in, every user is distribution):** the waiting-request share (D-427), the referrer's own request link and impact card, a company page worth sharing ("Request now · goes to <Company> employees as they join", D-439), and good link previews on every public page.
+
+**Frame the platform this way:** every public page is indexable, readable by agents and shareable with a preview that states the fact (not a slogan). Every finished action offers one honest share, once, never as a gate. Nothing promises a referral we cannot deliver.
+
+**Frame the process this way:** every pull request already names its growth loop (L1-L6, D-087). The weekly review adds one line per channel: what was posted or answered, and the reach and referrer change it produced (D-429 reach metric). A channel with no reach movement after 4 weeks is dropped or changed.
+
 ## v2 (Oct 16 2026): history below
 
 Saved as instructions by the owner on 2026-10-16. Read with `docs/DECISIONS.md`: D-010 north star, D-015 supply sprint (dates moved by D-064), D-026 vision, D-031 money rule, D-034–D-042 money rules and the product compass in `AGENTS.md`.

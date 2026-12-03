@@ -20,12 +20,16 @@ import {
   GoalCompanyRow,
   GoalEmptyState,
   GoalErrorState,
+  GoalField,
   GoalFilterChip,
   GoalNextStep,
   GoalNum,
   GoalSearchInput,
   GoalSkeletonRows,
+  GoalTextInput,
 } from "@/components/goal";
+import { LOCATION_SUGGESTIONS, PREFERRED_LOCATION_MAX } from "@shared/jobLocation";
+import { savePreferredLocation, usePreferredLocation } from "@/lib/preferredLocation";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { CompanyDemandList } from "@/components/demand/CompanyDemandList";
@@ -42,6 +46,7 @@ import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/comp
 import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
 import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
 import { DiscoveredCompanyJobs } from "./explore/DiscoveredCompanyJobs";
+import CookieConsent from "@/components/CookieConsent";
 
 // The goal line is the seeker's goal in their words; the directory IS the
 // next step, so the search lives inside the block. The page does not export
@@ -73,7 +78,9 @@ export default function Explore() {
   // D-394: the one box answers a company name, a company website, a job link
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
-  const companySearch = useUniversalSearch(query, typeahead);
+  // D-441: the seeker's location ranks search jobs there first; company pages read the same choice.
+  const preferredLocation = usePreferredLocation();
+  const companySearch = useUniversalSearch(query, typeahead, preferredLocation);
   // SEARCH-worldwide-company-jobs (D-423): the worldwide company the seeker picked; its jobs replace the search results.
   const [pickedDiscovered, setPickedDiscovered] = useState<DiscoveredCompany | null>(null);
   const discoveredJobs = typeahead && DISCOVERED_JOBS_ENABLED;
@@ -281,6 +288,7 @@ export default function Explore() {
               <GoalSearchInput label="Search companies" placeholder="Company, function or industry…" value={query} onChange={setQuery} />
             )}
           </div>
+          {typeahead ? <LocationBox saved={preferredLocation} /> : null}
           {!(DISCOVERED_REQUEST_ENABLED && pickedDiscovered) ? (
           <div className="mt-3 max-gdesk:grid">
             <GoalButton
@@ -340,6 +348,7 @@ export default function Explore() {
           </ol>
         </section>
       </div>
+      <CookieConsent />
     </GoalAppShell>
   );
 }
@@ -372,6 +381,36 @@ function DiscoveredLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
       {!loaded && initial}
       <img src={logoUrl} alt="" onLoad={() => setLoaded(true)} onError={() => setBroken(true)} className={loaded ? "size-5 shrink-0 rounded-sm object-contain" : "absolute inset-0 size-5 rounded-sm object-contain opacity-0"} />
     </span>
+  );
+}
+
+/**
+ * D-441: "Your location". Jobs there are listed first in search answers and pre-picked on company pages; with
+ * none there, the answer says so and shows other locations. Saved after a short pause so typing does not
+ * search on every letter; empty clears it.
+ */
+function LocationBox({ saved }: { saved: string }) {
+  const id = useId();
+  const [value, setValue] = useState(saved);
+  useEffect(() => { setValue(current => (current.trim() === saved ? current : saved)); }, [saved]);
+  useEffect(() => {
+    if (value.trim() === saved) return;
+    const timer = window.setTimeout(() => {
+      savePreferredLocation(value);
+      trackClarityEvent("journey_location_set");
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [value, saved]);
+  return (
+    <div className="mt-3">
+      <GoalField label="Your location" htmlFor={`${id}-location`} help="Optional. Jobs there are shown first.">
+        <div className="flex min-w-0 items-center gap-2">
+          <GoalTextInput id={`${id}-location`} list={`${id}-places`} placeholder="Any location, e.g. Bengaluru or Remote" autoComplete="address-level2" maxLength={PREFERRED_LOCATION_MAX} value={value} onChange={event => setValue(event.target.value)} />
+          {value ? <GoalButton variant="ghost" onClick={() => { setValue(""); savePreferredLocation(""); }}>Clear</GoalButton> : null}
+        </div>
+        <datalist id={`${id}-places`}>{LOCATION_SUGGESTIONS.map(place => <option key={place} value={place} />)}</datalist>
+      </GoalField>
+    </div>
   );
 }
 

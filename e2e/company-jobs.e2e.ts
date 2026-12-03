@@ -82,7 +82,7 @@ for (const width of [1280, 390]) {
     await expect(section.getByText("Verified referrers have joined", { exact: true })).toBeVisible();
     // D-174 §6.6: the jobs list now hands the picked row to the composer, so the
     // button is live and opens the drawer with that job locked (no dead button).
-    const pick = section.getByRole("button", { name: "Request a referral" }).first();
+    const pick = section.getByRole("button", { name: "Ask for a referral" }).first();
     await expect(pick).toBeVisible();
     await pick.click();
     const drawer = page.getByTestId("goal-drawer");
@@ -105,7 +105,9 @@ for (const width of [1280, 390]) {
 
     presence = "none";
     await page.reload();
-    await expect(section.getByText("No referrers yet", { exact: true })).toBeVisible();
+    // D-439: no dead end; the request goes to the company's employees as they join.
+    await expect(section.getByText("Request now · goes to Example Works employees as they join", { exact: true })).toBeVisible();
+    await expect(section.getByTestId("company-jobs-waiting-explainer")).toBeVisible();
     await expect(section.getByRole("button", { name: "Copy company link" })).toBeVisible();
     await expect(section.getByRole("heading", { name: "Senior Platform Engineer" })).toBeVisible();
     await section.screenshot({ path: testInfo.outputPath(`company-jobs-none-${width}.png`) });
@@ -114,13 +116,15 @@ for (const width of [1280, 390]) {
     catalog = { ...CATALOG, completeness: "partial" };
     await page.reload();
     await expect(section.getByText("This list is partial and may omit openings.")).toBeVisible();
-    await expect(section.getByText("No referrers yet", { exact: true })).toHaveCount(0);
+    await expect(section.getByText("Request now · goes to Example Works employees as they join", { exact: true })).toHaveCount(0);
     await expect(section.getByRole("button", { name: "Copy company link" })).toHaveCount(0);
     await section.screenshot({ path: testInfo.outputPath(`company-jobs-unknown-partial-${width}.png`) });
 
     catalog = { ...CATALOG, jobs: [] };
     await page.reload();
     await expect(section.getByText("No jobs were returned by this careers source.")).toBeVisible();
+    // XP-company-jobs-scannable: on phones the filters sit behind one "Filters" button (D-430 compact filters).
+    if (width === 390) await section.getByRole("button", { name: /^Filters/ }).click();
     await section.getByLabel("Location", { exact: true }).selectOption("Remote");
     await expect(section.getByText("No listed jobs match these filters.")).toBeVisible();
     await section.screenshot({ path: testInfo.outputPath(`company-jobs-filter-empty-${width}.png`) });
