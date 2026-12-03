@@ -158,6 +158,7 @@ export function registerReachRoutes(app: Express, deps: ReachRouteDeps) {
   const accepted = (res: Response) => res.status(202).json({ ok: true });
   const unavailable = (res: Response, code: ReachFailureCode) => {
     capture(code, ROUTE);
+    res.locals.errorReported = true; // The closed code above is the report; the generic 5xx capture stays quiet.
     return res.status(503).json({ error: "We could not record this right now." });
   };
 
@@ -251,6 +252,7 @@ export function registerReachRoutes(app: Express, deps: ReachRouteDeps) {
     if (!enabled()) return res.status(404).json({ error: "Not found" });
     const failed = (code: ReachFailureCode) => {
       capture(code, ADMIN_ROUTE);
+      res.locals.errorReported = true;
       return res.status(503).json({ error: "The reach report is unavailable right now. Try again in a minute." });
     };
     let raw: object | undefined;
