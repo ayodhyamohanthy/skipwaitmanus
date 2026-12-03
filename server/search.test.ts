@@ -10,6 +10,7 @@ import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchResponseSchema } from "../shared/search";
 import { classifySearchInput, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobs, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
 import { registerSearchRoutes } from "./searchRoutes";
+import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import type { DiscoveryOutcome } from "./companyDiscovery";
 import type { JobLinkPreview } from "./jobLinkPreview";
@@ -313,5 +314,27 @@ describe("GET /api/search", () => {
     const response = await request(app).get("/api/search?q=acme");
     expect(response.status).toBe(503);
     expect(response.headers["cache-control"]).toBe("no-store");
+  });
+
+  describe("REACH-backend discovery witnesses (D-429)", () => {
+    const now = new Date("2026-12-03T10:00:00.000Z");
+    const candidate: DiscoveredCompany = { name: "Zeta", domain: "zeta.com", source: "wikidata" };
+    const search = (q: string, clientKey?: string) => runUniversalSearch(q, deps({ discover: async () => ({ companies: [candidate], degraded: false }) }), clientKey);
+
+    it("leaves the answer byte-identical while collection is off or no issuer is wired", async () => {
+      const plain = await request(appWith({ search })).get("/api/search?q=zeta");
+      const off = await request(appWith({ search, reachWitness: createReachWitnessIssuer({ enabled: () => false, root: () => "root", now: () => now }) })).get("/api/search?q=zeta");
+      expect(plain.status).toBe(200);
+      expect(off.text).toBe(plain.text);
+      expect(searchResponseSchema.parse(plain.body).discovered).toEqual([candidate]);
+    });
+
+    it("signs each server-returned discovered candidate, and only those, while collection is on", async () => {
+      const on = await request(appWith({ search, reachWitness: createReachWitnessIssuer({ enabled: () => true, root: () => "root", now: () => now }) })).get("/api/search?q=zeta");
+      const body = searchResponseSchema.parse(on.body);
+      expect(body.discovered).toHaveLength(1);
+      expect(createReachSigner("root").verifyWitness(body.discovered[0]?.reachWitness ?? "", "zeta.com", now)).toBe("valid");
+      expect(JSON.stringify(body.companies)).not.toContain("reachWitness");
+    });
   });
 });

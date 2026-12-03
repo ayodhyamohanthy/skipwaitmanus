@@ -20,6 +20,7 @@ import { createAuthActivityRetention } from "./authActivityRetention";
 import { createReviewDeliveryRetry } from "./reviewDeliveryRetry";
 import { createAgentAutoSendDigest } from "./agentAutoSendDigest";
 import { createPoolReviewEmail } from "./poolReviewEmail";
+import { createReachRetention } from "./reachRetention";
 import type { ScheduledJobDefinition } from "./scheduledJobRunner";
 
 const MINUTE = 60_000;
@@ -162,5 +163,14 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 24 * 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createAuthActivityRetention(),
+  },
+  {
+    // REACH-backend (D-429): receipts past their horizon, searcher witnesses past eight UTC days, counts past 90.
+    // Runs whether or not collection is on, so rows written while it was on are still minimized after switch-off.
+    name: "reach-telemetry-retention",
+    description: "Deletes reach receipts past their admission horizon, daily searcher witnesses older than 8 UTC days and reach counts older than 90 days, 500 rows a batch and 20 batches a run",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createReachRetention(),
   },
 ];
