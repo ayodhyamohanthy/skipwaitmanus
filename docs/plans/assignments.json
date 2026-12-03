@@ -133,7 +133,7 @@
       "tier": 2,
       "lane": "search-worldwide-jobs-release",
       "branch": "agent/queue/search-worldwide-jobs-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-426",
       "dependsOn": [
         "SEARCH-worldwide-company-jobs"
@@ -146,7 +146,7 @@
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Switch and its pins only. Local run against real boards, captures, then the live check and a 24 h Sentry watch. Rollback: false.",
+      "note": "Switch and its pins only. Local run against real boards, captures, then the live check and a 24 h Sentry watch. Rollback: false. Dec 3: live on skipwait.me (DISCOVERED_JOBS_ENABLED true; GET /api/discovered-companies/jobs?domain=figma.com answers state listed from Figma's Greenhouse board); PR #1862 merged.",
       "epic": "ROADMAP"
     },
     {
@@ -353,6 +353,52 @@
       "note": "Built behind the switch (MOBILE-install done): shows once after a first successful action, never on desktop, never over another dialog. Release check: the owner adds SkipWait to a real phone's home screen once (Android or iPhone). Rollback: the constant back to false."
     },
     {
+      "row": "ROADMAP",
+      "tier": 2,
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "id": "SEARCH-jobs-results-release",
+      "title": "Turn on the built LinkedIn-style /jobs results page (JOBS_RESULTS_V2 true), with captures at 1280/390/320, a live search check and 24 h Sentry",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "lane": "search-jobs-results-release",
+      "branch": "agent/queue/search-jobs-results-release",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "client/src/pages/jobs/**",
+        "client/src/pages/JobExplorer.tsx",
+        "design/goal-ui/captures/jobs-results-release/**",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in SEARCH-jobs-results-page. Rollback: JOBS_RESULTS_V2 = false."
+    },
+    {
+      "row": "ROADMAP",
+      "tier": 2,
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "id": "MOBILE-both-prompt-release",
+      "title": "Turn on the built 'you can be both' sheet after a seeker's first request (BOTH_ROLES_PROMPT true), with captures, a live demo journey and 24 h Sentry",
+      "packet": "docs/plans/MOBILE-app-flow.md",
+      "lane": "mobile-both-prompt-release",
+      "branch": "agent/queue/mobile-both-prompt-release",
+      "owns": [
+        "shared/bothRolesPrompt.ts",
+        "server/bothRolesPrompt.test.ts",
+        "client/src/components/requests/bothRolesSheet.test.tsx",
+        "design/goal-ui/captures/mobile-both-prompt-release/**",
+        "docs/plans/MOBILE-app-flow.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in MOBILE-both-prompt. Rollback: BOTH_ROLES_PROMPT = false."
+    },
+    {
       "id": "SHARE-impact-card-release",
       "title": "Release the referrer impact card (built, off) (v1.1, D-426)",
       "row": "ROADMAP",
@@ -379,7 +425,7 @@
       "tier": 1,
       "lane": "byor-release",
       "branch": "agent/queue/byor-release",
-      "status": "in-review",
+      "status": "done",
       "syncedTo": "D-426",
       "dependsOn": [
         "D-090-BYOR"
@@ -391,7 +437,7 @@
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Flags and the config-contract pin only. D-090-BYOR §7 scenarios on the D-393 sandbox with demo accounts, C5 captures at 1280 and 390, verify-live-release on the exact commit, 24 h Sentry watch. No charge until a referrer can see the request (D-034).",
+      "note": "Flags and the config-contract pin only. D-090-BYOR §7 scenarios on the D-393 sandbox with demo accounts, C5 captures at 1280 and 390, verify-live-release on the exact commit, 24 h Sentry watch. No charge until a referrer can see the request (D-034). Dec 3: live on skipwait.me (BYOR_LINK_ENABLED and VITE_BYOR_LINK true; GET /api/ask-invites/<unknown> answers 'This link is not available', not 404); PR #1927 merged.",
       "epic": "ROADMAP"
     },
     {
@@ -400,8 +446,8 @@
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
       "tier": 1,
-      "lane": "mobile-v2-release",
-      "branch": "agent/queue/mobile-v2-release",
+      "lane": "mobile-v2-flip",
+      "branch": "agent/queue/mobile-v2-flip",
       "status": "todo",
       "syncedTo": "D-435",
       "dependsOn": [],
@@ -415,7 +461,7 @@
         "docs/plans/MOBILE-app-experience.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-435 (4): no pre-launch traffic to compare; agent-signed-in journeys (seeker, referrer, signed out) at 390x664 and 320x568 with captures, then flip both constants only. Post-launch comparison; roll back if search-start or sign-in completion drops.",
+      "note": "D-435 (4): no pre-launch traffic to compare; agent-signed-in journeys (seeker, referrer, signed out) at 390x664 and 320x568 with captures, then flip both constants only. Post-launch comparison; roll back if search-start or sign-in completion drops. Dec 3: PR #1932 merged candidate proof on agent/queue/mobile-v2-release with both switches still false, so the picker read the row as done; the flip itself moves to branch agent/queue/mobile-v2-flip (owner: 'pusht o production whatever is built').",
       "epic": "ROADMAP"
     },
     {
