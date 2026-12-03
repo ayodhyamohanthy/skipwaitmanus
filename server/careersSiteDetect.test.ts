@@ -84,6 +84,10 @@ describe("finding the careers page on the official site", () => {
 });
 
 describe("detecting the applicant-tracking system from the careers page", () => {
+  it("decodes a page's escaped links once, never twice", () => {
+    expect(detectAts(`<script>{"url":"https:\\/\\/jobs.lever.co\\/acme"}</script>`, page).map(board => board.slug)).toEqual(["acme"]);
+    expect(detectAts(`<a href="https://jobs.lever.co&amp;#47;acme">Jobs</a>`, page)).toEqual([]);
+  });
   const cases: [string, string, { provider: string; slug: string | null; boardUrl: string; region?: string }][] = [
     ["Greenhouse link", `<a href="https://job-boards.greenhouse.io/examplehq/jobs/123">Engineer</a>`, { provider: "greenhouse", slug: "examplehq", boardUrl: "https://job-boards.greenhouse.io/examplehq" }],
     ["Greenhouse embed script", `<div id="grnhse_app"></div><script src="https://boards.greenhouse.io/embed/job_board/js?for=examplehq"></script>`, { provider: "greenhouse", slug: "examplehq", boardUrl: "https://job-boards.greenhouse.io/examplehq" }],

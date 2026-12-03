@@ -97,7 +97,7 @@ export function parseJobPage(html: string, pageUrl: string, nowMs: number, compa
     }
     for (const child of Object.values(value)) visit(child, depth + 1);
   };
-  for (const script of Array.from(html.matchAll(/<script\b([^>]{0,2000})>([\s\S]*?)<\/script\s*>/gi))) {
+  for (const script of Array.from(html.matchAll(/<script\b([^>]{0,2000})>([\s\S]*?)<\/script\b[^>]*>/gi))) {
     if (!/\btype\s*=\s*["']application\/ld\+json["']/i.test(script[1])) continue;
     visit(jsonSchema.parse(JSON.parse(script[2])), 0);
   }

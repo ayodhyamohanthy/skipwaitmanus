@@ -50,6 +50,10 @@ describe("parsing one job page", () => {
       externalId: url, title: "Backend Engineer", applyUrl: url, locations: ["Berlin, DE"], publishedAt: "2026-11-20T00:00:00.000Z", snippet: "Build payments.",
     })]);
   });
+  it("ends a JSON-LD block at any closing script tag, attributes or whitespace included", () => {
+    const html = ld(posting()).replace("</script>", "</script\n data-x>");
+    expect(parseJobPage(html, url, opts.nowMs, company)).toEqual([expect.objectContaining({ title: "Backend Engineer" })]);
+  });
   it("reads a posting inside @graph and a remote posting", () => {
     const html = ld({ "@context": "https://schema.org", "@graph": [{ "@type": "WebPage" }, posting({ jobLocationType: "TELECOMMUTE", url: "https://example.com/careers/jobs/123-backend-engineer?src=ld" })] });
     expect(parseJobPage(html, url, opts.nowMs, company)).toEqual([expect.objectContaining({ workMode: "remote", applyUrl: "https://example.com/careers/jobs/123-backend-engineer?src=ld" })]);

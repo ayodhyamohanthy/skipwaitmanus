@@ -69,7 +69,7 @@ describe("finding the careers page and its board", () => {
   it("never reads a careers page on another domain", async () => {
     const { io, calls } = world({ "https://example.com/": `<a href="https://notexample.io/careers">Careers</a>` });
     expect(await detectCareersSite(example, { io })).toMatchObject({ state: "none", careersUrl: null, board: null });
-    expect(calls.some(url => url.includes("notexample.io"))).toBe(false);
+    expect(calls.some(url => new URL(url).hostname === "notexample.io")).toBe(false);
   });
   it("does not read a page robots.txt disallows", async () => {
     const { io, calls } = world({ "https://example.com/robots.txt": "User-agent: *\nDisallow: /careers", "https://example.com/": "<p>Home</p>", "https://example.com/careers": `<a href="https://jobs.lever.co/example">Jobs</a>` });
@@ -181,7 +181,7 @@ describe("the cache, the deadline and the refresh", () => {
     const later = T0 + CAREERS_SITE_REFRESH_AFTER_MS;
     calls.length = 0;
     expect(await createCareersSiteRefresh({ io, enabled: () => true })({ nowMs: later, windowKey: "2026-12-04T04:00Z" })).toEqual({ processed: 1, failed: 0 });
-    expect(calls.every(url => new URL(url).hostname.endsWith("example.com"))).toBe(true);
+    expect(calls.every(url => /(^|\.)example\.com$/.test(new URL(url).hostname))).toBe(true);
     expect(cachedCareersSite(example, later)?.checkedAt).toBe(later);
     expect(cachedCareersSite({ name: "Other", domain: "other.com" }, later)).toBeNull();
   });
@@ -256,7 +256,9 @@ describe("D-452 sources: free, permitted and never around a block", () => {
     const { io, calls } = world({ "https://example.com/careers": `<h1>Careers</h1><a href="${link}">Engineer</a>` });
     expect((await lookupDiscoveredCompanyJobs(example, { io, now: () => T0, careersSite: true })).state).toBe("none");
     const host = new URL(link).hostname;
-    expect(calls.filter(url => new URL(url).hostname === host || (host.endsWith("bamboohr.com") && url.includes("bamboohr")) || (host === "ats.rippling.com" && url.includes("rippling")))).toEqual([]);
+    // Not the linked board, and not the BambooHR or Rippling board the slug guesses name either (their terms forbid reading).
+    const never = new Set([host, "example.bamboohr.com", "ats.rippling.com"]);
+    expect(calls.filter(url => never.has(new URL(url).hostname))).toEqual([]);
     expect(cachedCareersSite(example, T0)).toMatchObject({ careersUrl: "https://example.com/careers", board: { readable: false } });
   });
   it("reads no job page robots.txt disallows, and lists no partial set", async () => {
