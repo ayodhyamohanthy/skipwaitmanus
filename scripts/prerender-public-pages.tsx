@@ -29,6 +29,7 @@ import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } from "./prerenderSeo";
 import { BETA_BADGE_LABEL, BETA_NOTICE_LINE, BETA_NOTICE_LINK } from "../client/src/lib/betaNotice";
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
+import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 
 /** Route is declared here; its title and description come from @shared/publicRoutes. */
 export type PublicPage = {
@@ -129,10 +130,23 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   const guides = LANDING_GUIDES.map(item => `<li><a href="${item.href}">${escapeHtml(item.label)}</a> — ${escapeHtml(item.summary)}</li>`).join("");
   const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Guides</h2><ul>${guides}</ul><p><a href="${LANDING_EMPLOYER_LINK.href}">${escapeHtml(LANDING_EMPLOYER_LINK.label)}</a> — ${escapeHtml(LANDING_EMPLOYER_LINK.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
   const desktop = `<main data-skipwait-snapshot="landing" class="min-h-screen bg-white font-g-sans text-g-ink">${header}${hero}${band}${compare}${stepsSection}${quote}${trustSection}${employee}${fair}${footer}${crawlerLinks}</main>`;
-  if (!mobileLandingEnabled) return desktop;
+  if (!mobileLandingEnabled) return `${desktop}${landingEarlyRevealScript()}`;
   const mobile = renderToStaticMarkup(<Router ssrPath="/"><GoalMobileLanding /></Router>);
   const mobileBoot = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing-mobile"] input[name="q"]');if(!i)return;i.addEventListener("input",function(){window.__swLandingQuery=i.value;});i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});})();</script>`;
-  return `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${mobileBoot}</div>`;
+  return `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${mobileBoot}${landingEarlyRevealScript()}</div>`;
+}
+
+/**
+ * BUG-1989: the landing snapshot is a working page (real links, a real GET search form, the goal styles from
+ * the shell's <head>), yet index.html kept it hidden until the app bundle had downloaded, parsed and
+ * committed: about 4 s on a slow phone. On the landing's own URL, on a device with no signed-in mark
+ * (lib/signedInHint), this reveals it as soon as the brand font is ready (1.8 s cap, as main.tsx) and tells
+ * the mounted Home to keep showing the landing while sign-in state loads. A signed-in device, blocked
+ * storage or any other route served this HTML keeps the old order, so a signed-in person never sees the
+ * landing first (D-414 rule 2) and no other page flashes it (BOOT-no-wrong-snapshot).
+ */
+export function landingEarlyRevealScript(): string {
+  return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${JSON.stringify(SIGNED_IN_HINT_KEY)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500","600","700"].map(function(w){return fonts.load(w+' 1em "Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
 }
 
 export type PublicSnapshot = { route: string; title: string; description: string; markup: string };

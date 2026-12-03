@@ -107,7 +107,7 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     const { container } = render(<GoalLandingV9 />);
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
     for (const [source, scope] of [["mounted goal landing", container], ["crawler landing snapshot", doc.querySelector("main")]] as const) {
-      const primaries = [...(scope?.querySelectorAll('[data-g-primary="true"]') ?? [])];
+      const primaries = Array.from(scope?.querySelectorAll('[data-g-primary="true"]') ?? []);
       expect(primaries, source).toHaveLength(1);
       expect(primaries[0]?.matches('button[type="submit"]'), source).toBe(true);
       expect(flat(primaries[0]?.textContent ?? null), source).toContain("Findyourcompany");
