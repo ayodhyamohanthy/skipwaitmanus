@@ -1440,7 +1440,8 @@
         "AGENTS.md",
         "docs/PRD.md",
         "docs/plans/SEO-company-pages.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/schemaReconcile.test.ts"
       ],
       "note": "One integration owner after verified production migration: models/readiness, source-proven public-only snapshot admission, generation-safe updates, current hidden-company exclusion, optional authoritative presence/demand, bounded refresh and strict lookup/publication routes. No raw jobs/private targets, search/user data, directory admission or provider spend. New reads/writes stay off.",
       "epic": "ROADMAP"
@@ -13773,6 +13774,44 @@
       "syncedTo": "D-438",
       "dependsOn": [],
       "note": "Being built by the Claude Code session that registered it (D-447). Proof: a plain curl of /explore/<slug> shows the company's facts in HTML; sitemap lists every company page.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "BOOT-no-wrong-snapshot",
+      "title": "No landing-page flash on slow phones: the 2.5s boot failsafe reveals the static snapshot only when it is this page's own snapshot (owner report, Dec 3)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 3,
+      "lane": "boot-no-wrong-snapshot",
+      "branch": "agent/queue/boot-no-wrong-snapshot",
+      "status": "in-review",
+      "syncedTo": "D-449",
+      "dependsOn": [],
+      "owns": [
+        "client/index.html",
+        "client/src/bootSnapshotReveal.test.ts",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner saw the old landing (logo and headline) before every other page on his phone. Cause: Pages serves the landing's prerendered HTML for routes without their own, and index.html revealed it after 2.5s while the app bundle was still downloading. Built by a Claude Code session (D-447).",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FIX-schema-bigint-default",
+      "title": "drizzle-kit crashes on companySeoSnapshots.refreshGeneration's BigInt default, so e2e journeys fail at database setup on every pull request; use sql`0` and pin it with a test",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "fix-schema-bigint-default",
+      "branch": "agent/queue/fix-schema-bigint-default",
+      "status": "in-review",
+      "syncedTo": "D-449",
+      "dependsOn": [],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/drizzleSchemaSerializable.test.ts",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Found Dec 3 while landing BOOT-no-wrong-snapshot: since 1256fa0f7 (SEO-company-backend, migration 0133) every runtime PR's e2e journeys job fails with 'drizzle-kit push of the head schema failed' (TypeError: Do not know how to serialize a BigInt). Exported DDL stays DEFAULT 0, matching 0133. Built by a Claude Code session (D-447).",
       "epic": "ROADMAP"
     },
     {
