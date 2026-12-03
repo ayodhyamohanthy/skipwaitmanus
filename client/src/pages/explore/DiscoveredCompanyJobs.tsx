@@ -17,6 +17,7 @@ import { GoalButton, GoalField, GoalNum, GoalSearchInput, GoalSkeletonRows, useO
 import { readApiJson } from "@/lib/apiResponse";
 import { trackClarityEvent } from "@/lib/clarity";
 import { formatDay } from "@/lib/displayPrefs";
+import { CareersPageLinkView, useCareersSite } from "./CareersPageLink";
 
 export type DiscoveredJobsFilterState = { q: string; posted: string; location: string; workMode: string; level: string; function: string };
 const NO_FILTERS: DiscoveredJobsFilterState = { q: "", posted: "", location: "", workMode: "", level: "", function: "" };
@@ -93,6 +94,8 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
   const first = query.data?.pages[0];
   const jobs = useMemo(() => (query.isPlaceholderData ? [] : query.data?.pages.flatMap(page => page.jobs) ?? []), [query.data, query.isPlaceholderData]);
   const listed = first?.state === "listed";
+  // D-432 (1): the official careers page, asked once the jobs lookup (which checks the site) has answered.
+  const careersUrl = useCareersSite(company, Boolean(first)).data?.careersUrl ?? null;
   const hasFilters = Object.values(filters).some(Boolean) || keyword !== "";
   const [viewed, setViewed] = useState(false);
 
@@ -129,7 +132,7 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
   } else if (first?.state === "none") {
     body = <div className="mt-4 text-g-meta text-g-ink-2">
       <p>No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>
-      <p className="mt-1"><a href={websiteUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center ${TEXT_LINK}`}>Visit {company.domain}<span className="sr-only"> (opens in a new tab)</span></a></p>
+      {careersUrl ? null : <p className="mt-1"><a href={websiteUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center ${TEXT_LINK}`}>Visit {company.domain}<span className="sr-only"> (opens in a new tab)</span></a></p>}
     </div>;
   } else if (first && first.total === 0) {
     body = <p className="mt-4 text-g-meta text-g-ink-2">{company.name}’s careers board lists no open jobs right now.</p>;
@@ -170,6 +173,7 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
         <GoalNum className="text-g-ink-2">{first.total}</GoalNum> open {first.total === 1 ? "job" : "jobs"} on {company.name}’s public {PROVIDER_LABELS[first.source.provider]} careers board. You apply on the company’s own site.{" "}
         <a href={first.source.boardUrl} target="_blank" rel="noopener noreferrer" className={TEXT_LINK}>Open the careers board<span className="sr-only"> (opens in a new tab)</span></a>
       </p> : null}
+      <CareersPageLinkView companyName={company.name} careersUrl={careersUrl === first?.source?.boardUrl ? null : careersUrl} className="mt-1" />
       {listed && first && first.total > 0 ? <div className="mt-4 grid min-w-0 gap-3">
         <GoalSearchInput label={`Search jobs at ${company.name}`} placeholder="Title or team…" value={keyword} onChange={value => { setKeyword(value); trackClarityEvent("journey_discovered_jobs_filtered"); }} />
         <div className="grid min-w-0 gap-3 gdesk:grid-cols-3">
