@@ -13803,6 +13803,25 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FIX-invite-locked-link",
+      "title": "/invite shows a false 'temporarily unavailable' when the personal code is locked (D-155); give the plain /verify invitation instead",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "fix-invite-locked-link",
+      "branch": "agent/queue/fix-invite-locked-link",
+      "status": "in-review",
+      "syncedTo": "D-449",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer-home/referrerData.ts",
+        "client/src/pages/goal/invite/GoalInvite.tsx",
+        "client/src/pages/goal/invite/goalInvite.test.tsx"
+      ],
+      "note": "Owner report Dec 3. Server answers 200 { invite: null, locked: true } until a first paid invoice; referrers can never pay (D-055), so it was a permanent dead end for them. Built by a Claude Code session (D-447).",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "AGENT-READ-robots",
       "title": "robots.txt allows well-behaved agents to read public search and company endpoints while private /api paths stay disallowed (D-443)",
       "row": "ROADMAP",
