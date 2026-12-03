@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { keyboardStep, primaryNameProblems, summarizeScan } from "./liveQaA11y.mjs";
+import { keyboardStep, primaryNameProblems, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
 import { installReadOnlyGuard, runA11y } from "./live-qa-a11y.mjs";
 
@@ -95,19 +95,36 @@ describe("keyboard-only step safety", () => {
 });
 
 describe("primary action names", () => {
-  function pageFor(controls: { text: string; accessibleName: string; role: string; visible?: boolean }[]) {
+  // hiddenFromTree: an open modal set aria-hidden on the page behind it; Playwright's role query skips such a
+  // control unless includeHidden is set, so its name could not be compared at all.
+  function pageFor(controls: { text: string; accessibleName: string; role: string; visible?: boolean; hiddenFromTree?: boolean }[]) {
     return {
       locator: () => ({
         count: async () => controls.length,
         nth: (index: number) => ({
           isVisible: async () => controls[index].visible !== false,
           evaluate: async () => ({ text: controls[index].text, role: controls[index].role }),
-          and: (query: { role: string; name: string; exact: boolean }) => ({ count: async () => query.exact && query.role === controls[index].role && query.name === controls[index].accessibleName ? 1 : 0 }),
+          and: (query: { role: string; name: string; exact: boolean; includeHidden?: boolean }) => ({
+            count: async () => query.exact && (!controls[index].hiddenFromTree || query.includeHidden === true) && query.role === controls[index].role && query.name === controls[index].accessibleName ? 1 : 0,
+          }),
         }),
       }),
-      getByRole: (role: string, options: { name: string; exact: boolean }) => ({ role, ...options }),
+      getByRole: (role: string, options: { name: string; exact: boolean; includeHidden?: boolean }) => ({ role, ...options }),
     };
   }
+
+  it("compares a primary behind an open phone sheet by its own name, not as a missing one (BUG-1948)", async () => {
+    const page = pageFor([
+      { text: "Find your company", accessibleName: "Find your company", role: "button", hiddenFromTree: true },
+      { text: "Send referral request", accessibleName: "Send referral request", role: "button" },
+    ]);
+    expect(await primaryNameProblems(page)).toEqual([]);
+  });
+
+  it("still reports a mismatched primary behind an open sheet", async () => {
+    const problems = await primaryNameProblems(pageFor([{ text: "Find your company", accessibleName: "Search", role: "button", hiddenFromTree: true }]));
+    expect(problems).toEqual(["[data-g-primary] >> nth=0: primary accessible name differs from visible action text"]);
+  });
 
   it("checks the computed button and link names, without treating an off-screen alternative as the active commit", async () => {
     const page = pageFor([
@@ -123,6 +140,53 @@ describe("primary action names", () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatch(/\[data-g-primary\].*accessible name/);
     expect(problems[0]).not.toMatch(/Private visible|Different private/);
+  });
+});
+
+describe("entrance animation settling (BUG-1948)", () => {
+  type FakeAnimation = { endTime: number; playState: string; finished: Promise<unknown>; touched: string[] };
+  const animation = (endTime: number, finished: Promise<unknown>, playState = "running"): FakeAnimation => ({ endTime, playState, finished, touched: [] });
+  function locatorFor(animations: FakeAnimation[]) {
+    const element = {
+      getAnimations: (options: { subtree: boolean }) => options.subtree ? animations.map(item => new Proxy(item, {
+        get(target, key) {
+          if (key === "effect") return { getComputedTiming: () => ({ endTime: target.endTime }) };
+          if (key === "finish" || key === "cancel" || key === "pause") return () => { target.touched.push(String(key)); };
+          return target[key as keyof FakeAnimation];
+        },
+      })) : [],
+    };
+    return { evaluate: async <T, A>(fn: (element: never, arg: A) => T, arg: A) => fn(element as never, arg) };
+  }
+
+  it("waits for the composer's slide-in to end on its own before the keyboard walk", async () => {
+    let end: (value: unknown) => void = () => {};
+    const slide = animation(200, new Promise(resolve => { end = resolve; }));
+    let settled: boolean | undefined;
+    const waiting = settleAnimations(locatorFor([slide])).then(result => { settled = result; });
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(settled).toBeUndefined();
+    end(undefined);
+    await waiting;
+    expect(settled).toBe(true);
+    expect(slide.touched).toEqual([]);
+  });
+
+  it("ignores endless spinners and animations that already ended", async () => {
+    const spinner = animation(Infinity, new Promise(() => {}));
+    const done = animation(200, new Promise(() => {}), "finished");
+    expect(await settleAnimations(locatorFor([spinner, done]))).toBe(true);
+  });
+
+  it("gives up after its bound instead of hanging, and reports it did not settle", async () => {
+    const stalled = animation(200, new Promise(() => {}));
+    expect(await settleAnimations(locatorFor([stalled]), { timeout: 20 })).toBe(false);
+    expect(stalled.touched).toEqual([]);
+  });
+
+  it("refuses an unbounded wait", async () => {
+    await expect(settleAnimations(locatorFor([]), { timeout: 0 })).rejects.toThrow();
+    await expect(settleAnimations(locatorFor([]), { timeout: 60_000 })).rejects.toThrow();
   });
 });
 
