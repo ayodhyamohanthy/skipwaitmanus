@@ -136,6 +136,21 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   return `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${mobileBoot}${landingEarlyRevealScript()}</div>`;
 }
 
+// Characters that could end an inline <script> element ("</script", "<!--") or a JavaScript string (U+2028,
+// U+2029) are written as \u escapes, which JSON and JavaScript both read back as the same character.
+const INLINE_SCRIPT_UNSAFE: Readonly<Record<string, string>> = {
+  "<": "\\u003c",
+  ">": "\\u003e",
+  "/": "\\u002f",
+  "\u2028": "\\u2028",
+  "\u2029": "\\u2029",
+};
+
+/** A JavaScript string literal for `value` that is safe to place inside an inline <script> element. */
+export function inlineScriptString(value: string): string {
+  return JSON.stringify(value).replace(/[<>/\u2028\u2029]/g, char => INLINE_SCRIPT_UNSAFE[char] ?? char);
+}
+
 /**
  * BUG-1989: the landing snapshot is a working page (real links, a real GET search form, the goal styles from
  * the shell's <head>), yet index.html kept it hidden until the app bundle had downloaded, parsed and
@@ -145,8 +160,8 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
  * storage or any other route served this HTML keeps the old order, so a signed-in person never sees the
  * landing first (D-414 rule 2) and no other page flashes it (BOOT-no-wrong-snapshot).
  */
-export function landingEarlyRevealScript(): string {
-  return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${JSON.stringify(SIGNED_IN_HINT_KEY)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500","600","700"].map(function(w){return fonts.load(w+' 1em "Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
+export function landingEarlyRevealScript(hintKey: string = SIGNED_IN_HINT_KEY): string {
+  return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${inlineScriptString(hintKey)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500","600","700"].map(function(w){return fonts.load(w+' 1em "Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
 }
 
 export type PublicSnapshot = { route: string; title: string; description: string; markup: string };
