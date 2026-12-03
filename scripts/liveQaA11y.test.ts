@@ -457,4 +457,90 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(cleanup.remaining).toEqual([50]);
     expect(cleanup.problems.join(" ")).toMatch(/request 50/);
   });
+
+  it("fails closed when the request list cannot be read, without withdrawing or proving anything", async () => {
+    const server = sandbox({ leftovers: [marked(60)] });
+    const unreadable = { ...server.api, get: async (target: string): Promise<Reply> => target === "/api/company-referrals/mine" ? { status: 200, body: { requests: "not a list" } } : server.api.get(target) };
+    const cleanup = await withdrawA11yDemoRequests(unreadable, { proveLedgerFor: 60 });
+    expect(cleanup.withdrawn).toEqual([]);
+    expect(cleanup.remaining).toEqual([60]);
+    expect(cleanup.problems.join(" ")).toMatch(/could not be listed/);
+    expect(server.posts).toEqual([]);
+  });
+
+  // The runner end to end with a scripted browser: every page step is inert, only the demo API answers.
+  function runnerFixture(server: ReturnType<typeof sandbox>) {
+    const events: string[] = [];
+    const page = () => {
+      let url = "about:blank";
+      return {
+        setViewportSize: async () => {}, close: async () => {}, screenshot: async () => {},
+        goto: async (target: string) => { url = target; return { status: () => 200 }; },
+        url: () => url,
+        locator: () => ({ first: () => ({ waitFor: async () => {} }), waitFor: async () => {}, count: async () => 0, evaluate: async () => false }),
+        waitForLoadState: async () => {}, waitForURL: async () => {}, waitForResponse: async () => ({}),
+        keyboard: { press: async () => {}, type: async () => {} },
+        evaluate: async () => ({ selector: "a", visible: true, focusVisible: true, insideDialog: true }),
+        getByRole: () => ({ isVisible: async () => false }),
+      };
+    };
+    const reply = (status: number, body: unknown) => ({ status: () => status, json: async () => body });
+    const browser = {
+      close: async () => {},
+      newContext: async () => {
+        let who = "";
+        const call = async (method: string, url: string, options: { data?: Record<string, unknown>; headers?: Record<string, string> } = {}) => {
+          const { pathname, search } = new URL(url);
+          if (pathname === "/api/auth/reviewer/sign-in") { who = String(options.data?.email ?? ""); return reply(200, { ok: true }); }
+          if (pathname === "/api/trpc/auth.me") return reply(200, { result: { data: { json: { email: who } } } });
+          if (pathname === "/api/company-referrals/inbox") {
+            events.push(`${who.split("@")[0]} inbox`);
+            return reply(200, { requests: server.rows.filter(row => row.status === "pending").map(({ id, status }) => ({ id, status })) });
+          }
+          if (who !== "seeker@reviewer.skipwait.me") return reply(403, null);
+          if (method === "GET") { const answer = await server.api.get(`${pathname}${search}`); return reply(answer.status, answer.body); }
+          events.push(`seeker ${pathname}`);
+          const answer = await server.api.post(pathname, options.data, options.headers);
+          return reply(answer.status, answer.body);
+        };
+        return {
+          route: async () => {}, close: async () => {}, newPage: async () => page(),
+          request: { get: (url: string, options?: object) => call("GET", url, options), post: (url: string, options?: object) => call("POST", url, options) },
+        };
+      },
+    };
+    class Axe { constructor(_options: { page: unknown }) {} withTags() { return this; } withRules() { return this; } async analyze() { return { violations: [] }; } }
+    const run = (passwords: Record<string, string>) => runA11y({
+      passwords, launch: async () => browser, AxeBuilder: Axe, mkdir: async () => {}, writeFile: async () => {}, now: 1764720000000,
+      fetchText: async (url: string) => url.endsWith("/api/health/ready") ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) }) : `<meta name="git-commit" content="${"b".repeat(40)}">`,
+    });
+    return { events, run };
+  }
+
+  it("makes the request before the referrer checks, withdraws it after them and records its id, ledger keys and cleanup", async () => {
+    // The crashed run's leftover still holds one of the three free referrals until it is swept.
+    const server = sandbox({ free: 2, leftovers: [marked(40)] });
+    const { events, run } = runnerFixture(server);
+    const { summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" });
+    expect(summary.demoRequest).toEqual(expect.objectContaining({ id: 900, swept: [40], withdrawn: [900], remaining: [], ledgerKeys: ["900#1", "900#refund#1"] }));
+    expect(events.filter(event => !event.endsWith("/api/documents"))).toEqual([
+      "seeker /api/company-referrals/40/withdraw", "seeker /api/company-referrals",
+      "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
+    ]);
+    expect(server.rows.filter(row => row.status === "pending")).toEqual([]);
+    const referrer = summary.roles.find((role: { role: string }) => role.role === "a11y-referrer");
+    expect(referrer.routes.some((entry: { route: string }) => entry.route === "/demo-request")).toBe(false);
+  });
+
+  it("files the setup failure and checks no one else's request when the demo seeker cannot sign in", async () => {
+    const server = sandbox();
+    const { events, run } = runnerFixture(server);
+    const { code, summary } = await run({ referrer: "fixture-referrer" });
+    expect(code).toBe(1);
+    expect(summary.demoRequest).toEqual(expect.objectContaining({ id: null, withdrawn: [], remaining: [] }));
+    expect(events).toEqual([]);
+    const referrer = summary.roles.find((role: { role: string }) => role.role === "a11y-referrer");
+    expect(referrer.routes).toContainEqual(expect.objectContaining({ route: "/demo-request", fails: [expect.stringMatching(/REVIEWER_SEEKER_PASSWORD/)] }));
+    expect(referrer.routes.filter((entry: { route: string; fails: string[] }) => entry.route === "/inbox" && entry.fails.some(text => /demo request was not made/.test(text)))).toHaveLength(2);
+  });
 });

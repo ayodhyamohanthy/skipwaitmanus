@@ -179,12 +179,17 @@ function markdownOf(summary) {
       lines.push("");
     }
   }
+  const demo = summary.demoRequest;
+  if (demo) {
+    const ids = list => list.join(", ") || "none";
+    lines.push("### Demo request for the referrer checks", "", `- Request: ${demo.id ?? "not made"}; ledger keys: ${ids(demo.ledgerKeys)}; withdrawn: ${ids(demo.withdrawn)}; swept from an earlier run: ${ids(demo.swept)}; left open: ${ids(demo.remaining)}`, "");
+  }
   return `${lines.join("\n")}\n`;
 }
 
 /** Inject only I/O for fixture proof; production origin, accounts and allowed operations are fixed. */
-export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, mkdir: makeDir = mkdir, writeFile: write = writeFile, appendSummary = async () => {}, setOutput = async () => {}, log = () => {}, outDir = "live-qa" } = {}) {
-  const summary = { origin: ORIGIN, mode: "a11y", release: await releaseOf(fetchText), roles: [roleOf("public"), roleOf("seeker"), roleOf("referrer")] };
+export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, mkdir: makeDir = mkdir, writeFile: write = writeFile, appendSummary = async () => {}, setOutput = async () => {}, log = () => {}, outDir = "live-qa", now = Date.now() } = {}) {
+  const summary = { origin: ORIGIN, mode: "a11y", release: await releaseOf(fetchText), roles: [roleOf("public"), roleOf("seeker"), roleOf("referrer")], demoRequest: null };
   const redact = redactor(Object.values(passwords));
   const root = path.join(outDir, "a11y");
   let browser;
@@ -267,29 +272,64 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
     } catch { entry.fails.push("company search to referral composer journey could not complete"); }
     finally { await scan(page, role, entry, "/explore", "composer"); }
   };
+  // QA-a11y-precision (#1950): the referrer checks open this run's own demo request, never anyone else's, and the
+  // demo seeker withdraws it after them. A crashed run's leftover is swept first; every failure is filed.
+  const demo = { id: null, swept: [], withdrawn: [], remaining: [], ledger: [], problems: [] };
+  let demoContext = null, demoApi = null;
+  const makeDemoRequest = async () => {
+    try {
+      demoContext = await browser.newContext({ serviceWorkers: "block" });
+      await installReadOnlyGuard(demoContext);
+      const seeker = { signIn: null };
+      await authenticate(demoContext, "seeker", seeker);
+      if (!seeker.signIn.ok) { demo.problems.push(`the demo seeker could not sign in to make the demo request: ${seeker.signIn.message}`); return; }
+      demoApi = demoSeekerApi(demoContext);
+      const swept = await withdrawA11yDemoRequests(demoApi);
+      demo.swept = swept.withdrawn;
+      demo.problems.push(...swept.problems);
+      const created = await createA11yDemoRequest(demoApi, { key: `qa-a11y-${now}-${Math.random().toString(36).slice(2, 10)}` });
+      demo.id = created.id;
+      demo.problems.push(...created.problems);
+    } catch { demo.problems.push("the demo request setup could not complete"); }
+  };
+  const withdrawDemoRequest = async role => {
+    try {
+      if (demoApi) {
+        const cleanup = await withdrawA11yDemoRequests(demoApi, { proveLedgerFor: demo.id });
+        Object.assign(demo, { withdrawn: cleanup.withdrawn, remaining: cleanup.remaining, ledger: cleanup.ledger });
+        demo.problems.push(...cleanup.problems);
+      }
+    } catch { demo.problems.push("the demo request cleanup could not complete; the next run sweeps it"); }
+    finally { await demoContext?.close().catch(() => {}); }
+    summary.demoRequest = { id: demo.id, ledgerKeys: demo.ledger.map(row => row.reference?.id ?? "unkeyed"), ledger: demo.ledger, swept: demo.swept, withdrawn: demo.withdrawn, remaining: demo.remaining };
+    if (demo.problems.length) {
+      const entry = entryOf("/demo-request", 0);
+      entry.fails.push(...new Set(demo.problems));
+      role.routes.push(entry);
+    }
+  };
   const referrerJourney = async (page, context, role, width) => {
     const entry = entryOf("/inbox", width);
     role.routes.push(entry);
     await navigate(page, "/inbox", entry);
     let expectedPath = "/inbox";
     try {
+      if (!demo.id) { entry.fails.push("this run's demo request was not made, so the request view and decision controls were not checked (see /demo-request)"); return; }
       const response = await context.request.get(`${ORIGIN}/api/company-referrals/inbox?scope=new`, { maxRedirects: 0, timeout: TIMEOUT });
       const body = response.status() === 200 ? await response.json() : null;
       if (!Array.isArray(body?.requests)) { entry.fails.push("demo request list could not be verified"); return; }
-      const request = body.requests.find(row => row.status === "pending" && Number.isSafeInteger(row.id) && row.id > 0);
-      const links = '[data-skipwait-screen="inbox"] a[href^="/conversation/"]';
-      const href = request ? `/conversation/${request.id}?from=inbox` : await page.locator(links).first().getAttribute("href", { timeout: 5_000 }).catch(() => null);
-      if (!href || !/^\/conversation\/[1-9]\d*(?:\?from=inbox)?$/.test(href)) { entry.fails.push("no existing demo request is available for request-view and decision proof"); return; }
-      if (!await walk(page, entry, "Open an existing inbox request", `a[href="${href}"]`, "Enter")) return;
-      expectedPath = new URL(href, ORIGIN).pathname;
+      if (!body.requests.some(row => row.id === demo.id && row.status === "pending")) { entry.fails.push("this run's demo request did not reach the demo referrer's inbox"); return; }
+      const href = `/conversation/${demo.id}?from=inbox`;
+      if (!await walk(page, entry, "Open this run's demo request", `a[href="${href}"]`, "Enter")) return;
+      expectedPath = `/conversation/${demo.id}`;
       await page.waitForURL(url => url.origin === ORIGIN && url.pathname === expectedPath, { timeout: TIMEOUT });
       await page.locator('[data-testid="goal-referrer-conversation"] h1').waitFor({ state: "visible", timeout: TIMEOUT });
-      entry.route = expectedPath;
+      entry.route = DEMO_CONVERSATION;
       const accept = '[data-testid="goal-referrer-conversation"] button[data-g-primary="true"]';
-      if (!await page.getByRole("button", { name: "Accept & connect", exact: true }).isVisible()) { entry.fails.push("no existing pending demo request is available to verify decision controls"); return; }
+      if (!await page.getByRole("button", { name: "Accept & connect", exact: true }).isVisible()) { entry.fails.push("the pending demo request did not offer its decision controls"); return; }
       await walk(page, entry, "Reach Accept without deciding", accept);
       await walk(page, entry, "Reach Pass without deciding", 'button[aria-haspopup="dialog"]');
-    } catch { entry.fails.push("existing request view or decision controls could not be checked"); }
+    } catch { entry.fails.push("the demo request view or decision controls could not be checked"); }
     finally { await scan(page, role, entry, expectedPath, "request"); }
   };
 
@@ -315,20 +355,23 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
           finally { await scan(page, role, entry, "/sign-in", "referrer-intent"); await page.close(); }
         }
         if (audience !== "public") { await authenticate(context, audience, role); if (!role.signIn.ok) continue; }
-        for (const viewport of VIEWPORTS) {
-          const page = await context.newPage();
-          try {
-            await page.setViewportSize(viewport);
-            for (const route of audience === "public" ? PUBLIC : SIGNED_IN[audience]) {
-              const entry = entryOf(route, viewport.width);
-              role.routes.push(entry);
-              await navigate(page, route, entry);
-              await scan(page, role, entry, route);
-            }
-            if (audience === "seeker") await seekerJourney(page, role, viewport.width);
-            if (audience === "referrer") await referrerJourney(page, context, role, viewport.width);
-          } finally { await page.close(); }
-        }
+        if (audience === "referrer") await makeDemoRequest();
+        try {
+          for (const viewport of VIEWPORTS) {
+            const page = await context.newPage();
+            try {
+              await page.setViewportSize(viewport);
+              for (const route of audience === "public" ? PUBLIC : SIGNED_IN[audience]) {
+                const entry = entryOf(route, viewport.width);
+                role.routes.push(entry);
+                await navigate(page, route, entry);
+                await scan(page, role, entry, route);
+              }
+              if (audience === "seeker") await seekerJourney(page, role, viewport.width);
+              if (audience === "referrer") await referrerJourney(page, context, role, viewport.width);
+            } finally { await page.close(); }
+          }
+        } finally { if (audience === "referrer") await withdrawDemoRequest(role); }
       } catch {
         const entry = entryOf("/run", 0);
         entry.fails.push(`${audience} scan setup or execution failed`);
