@@ -1091,9 +1091,10 @@
       "lane": "xp-landing-mobile-release",
       "branch": "agent/queue/xp-landing-mobile-release",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-449",
       "dependsOn": [
-        "XP-landing-mobile"
+        "XP-landing-mobile",
+        "MOBILE-v2-release"
       ],
       "owns": [
         "shared/landingContent.ts",
