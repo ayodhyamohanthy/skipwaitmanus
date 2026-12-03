@@ -1,5 +1,6 @@
 import { runBillingReviewOutbox } from "./billingReviewOutbox";
 import { createJobCatalogSync } from "./jobSources/sync";
+import { createJobsIndexSweep } from "./jobsIndexSweep";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
 // Each window runs at most once (server/scheduledJobRunner.ts); a job's window
 // is a whole number of cron periods so every period lands in exactly one.
@@ -162,5 +163,14 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 24 * 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createAuthActivityRetention(),
+  },
+  {
+    // SEARCH-jobs-index (D-432 (3)): grows the job catalog worldwide in the background, last in the tick so it
+    // never delays another job. Does nothing while JOBS_INDEX_ENABLED is false.
+    name: "jobs-index-sweep",
+    description: "Checks up to 20 companies an hour for a public careers board that proves it is theirs; adds at most 200 a day to the directory with a verified job source",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createJobsIndexSweep(),
   },
 ];
