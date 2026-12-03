@@ -1,4 +1,4 @@
-import { bigint, boolean, char, check, customType, datetime, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, text, timestamp, tinyint, uniqueIndex, varchar, foreignKey, ForeignKeyBuilder } from "drizzle-orm/mysql-core";
+import { bigint, boolean, char, check, customType, date, datetime, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, text, timestamp, tinyint, uniqueIndex, varchar, foreignKey, ForeignKeyBuilder } from "drizzle-orm/mysql-core";
 import { sql } from "drizzle-orm";
 import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import type { ContinuityProofReceipt, ContinuityResult } from "../shared/referrerContinuity";
@@ -478,6 +478,54 @@ export const companySeoSnapshots = mysqlTable("companySeoSnapshots", {
   index("company_seo_snapshots_company_idx").on(table.companyId),
   foreignKey({ name: "company_seo_snapshots_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("set null").onUpdate("restrict"),
 ]);
+
+// REACH (0132, D-429): aggregate company-resolution telemetry. Contracts: shared/reach.ts. The column types,
+// collations, keys and checks match drizzle/deploy/0132_reach_telemetry.sql exactly, so a drizzle-kit push builds
+// the table the migration validates. No actor, person, account, query, IP or metadata column exists.
+const reachCompanyKey = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(266) CHARACTER SET ascii COLLATE ascii_bin",
+});
+export const reachCompanyDays = mysqlTable("reachCompanyDays", {
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  companyKey: reachCompanyKey("companyKey").notNull(),
+  resolvedSearches: bigint("resolvedSearches", { mode: "number", unsigned: true }).default(0).notNull(),
+  reachableSearches: bigint("reachableSearches", { mode: "number", unsigned: true }).default(0).notNull(),
+  presentUnavailableSearches: bigint("presentUnavailableSearches", { mode: "number", unsigned: true }).default(0).notNull(),
+  noReferrerSearches: bigint("noReferrerSearches", { mode: "number", unsigned: true }).default(0).notNull(),
+  unknownSearches: bigint("unknownSearches", { mode: "number", unsigned: true }).default(0).notNull(),
+}, table => [
+  primaryKey({ name: "reach_company_days_pk", columns: [table.dayUtc, table.companyKey] }),
+  index("reach_company_days_company_day_idx").on(table.companyKey, table.dayUtc),
+  check("reach_company_days_counts_safe_ck", sql`resolvedSearches <= 9007199254740991 AND reachableSearches <= 9007199254740991
+    AND presentUnavailableSearches <= 9007199254740991 AND noReferrerSearches <= 9007199254740991 AND unknownSearches <= 9007199254740991`),
+  check("reach_company_days_category_sum_ck", sql`CAST(reachableSearches AS DECIMAL(20, 0)) + CAST(presentUnavailableSearches AS DECIMAL(20, 0))
+    + CAST(noReferrerSearches AS DECIMAL(20, 0)) + CAST(unknownSearches AS DECIMAL(20, 0)) = CAST(resolvedSearches AS DECIMAL(20, 0))`),
+]);
+export const reachResolutionReceipts = mysqlTable("reachResolutionReceipts", {
+  actionId: continuityAsciiChar("actionId", { length: 36 }).notNull(),
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  companyKey: reachCompanyKey("companyKey").notNull(),
+  evidence: mysqlEnum("evidence", ["reachable", "present_unavailable", "none", "unknown"]).notNull(),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+}, table => [
+  primaryKey({ name: "reach_resolution_receipts_pk", columns: [table.actionId] }),
+  index("reach_resolution_receipts_expiry_action_idx").on(table.expiresAt, table.actionId),
+]);
+export const reachDailySearchers = mysqlTable("reachDailySearchers", {
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  companyKey: reachCompanyKey("companyKey").notNull(),
+  searcherHash: continuityAsciiChar("searcherHash", { length: 64 }).notNull(),
+  hashKeyEpoch: continuityAsciiChar("hashKeyEpoch", { length: 64 }).notNull(),
+}, table => [
+  primaryKey({ name: "reach_daily_searchers_pk", columns: [table.dayUtc, table.companyKey, table.searcherHash] }),
+  index("reach_daily_searchers_day_hash_idx").on(table.dayUtc, table.searcherHash),
+]);
+export const reachCollectionDays = mysqlTable("reachCollectionDays", {
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  hashKeyEpoch: continuityAsciiChar("hashKeyEpoch", { length: 64 }),
+  distinctState: mysqlEnum("distinctState", ["ok", "unavailable"]).notNull(),
+  startedAt: datetime("startedAt", { fsp: 3 }).notNull(),
+}, table => [primaryKey({ name: "reach_collection_days_pk", columns: [table.dayUtc] })]);
 
 // Scheduled job runs (0078). Contract: shared/scheduledJobs.ts. One row per job
 // per window: the unique (jobName, windowKey) key is the single-flight lock and

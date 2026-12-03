@@ -8,6 +8,11 @@ import { validateBandedSchema } from "./bandedSchemaValidation";
 // New tables are created idempotently (IF NOT EXISTS) so a drifted live DB
 // self-heals without manual migration runs. Keep in sync with drizzle/schema.ts.
 export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
+  // REACH (0132, D-429): declaration metadata copied from the deploy migration; reconcile only SELECTs.
+  { table: "reachCompanyDays", createSql: `CREATE TABLE IF NOT EXISTS \`reachCompanyDays\` ( \`dayUtc\` DATE NOT NULL, \`companyKey\` VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`resolvedSearches\` BIGINT UNSIGNED NOT NULL DEFAULT 0, \`reachableSearches\` BIGINT UNSIGNED NOT NULL DEFAULT 0, \`presentUnavailableSearches\` BIGINT UNSIGNED NOT NULL DEFAULT 0, \`noReferrerSearches\` BIGINT UNSIGNED NOT NULL DEFAULT 0, \`unknownSearches\` BIGINT UNSIGNED NOT NULL DEFAULT 0, CONSTRAINT \`reach_company_days_pk\` PRIMARY KEY (\`dayUtc\`, \`companyKey\`), KEY \`reach_company_days_company_day_idx\` (\`companyKey\`, \`dayUtc\`), CONSTRAINT \`reach_company_days_counts_safe_ck\` CHECK ( \`resolvedSearches\` <= 9007199254740991 AND \`reachableSearches\` <= 9007199254740991 AND \`presentUnavailableSearches\` <= 9007199254740991 AND \`noReferrerSearches\` <= 9007199254740991 AND \`unknownSearches\` <= 9007199254740991 ), CONSTRAINT \`reach_company_days_category_sum_ck\` CHECK ( CAST(\`reachableSearches\` AS DECIMAL(20, 0)) + CAST(\`presentUnavailableSearches\` AS DECIMAL(20, 0)) + CAST(\`noReferrerSearches\` AS DECIMAL(20, 0)) + CAST(\`unknownSearches\` AS DECIMAL(20, 0)) = CAST(\`resolvedSearches\` AS DECIMAL(20, 0)) ) ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  { table: "reachResolutionReceipts", createSql: `CREATE TABLE IF NOT EXISTS \`reachResolutionReceipts\` ( \`actionId\` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`dayUtc\` DATE NOT NULL, \`companyKey\` VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`evidence\` ENUM('reachable', 'present_unavailable', 'none', 'unknown') NOT NULL, \`expiresAt\` DATETIME(3) NOT NULL, CONSTRAINT \`reach_resolution_receipts_pk\` PRIMARY KEY (\`actionId\`), KEY \`reach_resolution_receipts_expiry_action_idx\` (\`expiresAt\`, \`actionId\`) ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  { table: "reachDailySearchers", createSql: `CREATE TABLE IF NOT EXISTS \`reachDailySearchers\` ( \`dayUtc\` DATE NOT NULL, \`companyKey\` VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`searcherHash\` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`hashKeyEpoch\` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, CONSTRAINT \`reach_daily_searchers_pk\` PRIMARY KEY (\`dayUtc\`, \`companyKey\`, \`searcherHash\`), KEY \`reach_daily_searchers_day_hash_idx\` (\`dayUtc\`, \`searcherHash\`) ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  { table: "reachCollectionDays", createSql: `CREATE TABLE IF NOT EXISTS \`reachCollectionDays\` ( \`dayUtc\` DATE NOT NULL, \`hashKeyEpoch\` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL, \`distinctState\` ENUM('ok', 'unavailable') NOT NULL, \`startedAt\` DATETIME(3) NOT NULL, CONSTRAINT \`reach_collection_days_pk\` PRIMARY KEY (\`dayUtc\`) ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
   // D-057 (0129): declaration metadata only. reconcileSchema executes SELECTs, never these CREATEs.
   { table: "identityEmailOwners", createSql: `CREATE TABLE IF NOT EXISTS identityEmailOwners (
     normalizedVerifiedEmail varchar(320) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
@@ -253,6 +258,27 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
+  // REACH (0132): aggregate telemetry storage, no actor columns.
+  { table: "reachCompanyDays", column: "dayUtc", definition: "DATE NOT NULL" },
+  { table: "reachCompanyDays", column: "companyKey", definition: "VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachCompanyDays", column: "resolvedSearches", definition: "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+  { table: "reachCompanyDays", column: "reachableSearches", definition: "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+  { table: "reachCompanyDays", column: "presentUnavailableSearches", definition: "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+  { table: "reachCompanyDays", column: "noReferrerSearches", definition: "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+  { table: "reachCompanyDays", column: "unknownSearches", definition: "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+  { table: "reachResolutionReceipts", column: "actionId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachResolutionReceipts", column: "dayUtc", definition: "DATE NOT NULL" },
+  { table: "reachResolutionReceipts", column: "companyKey", definition: "VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachResolutionReceipts", column: "evidence", definition: "ENUM('reachable', 'present_unavailable', 'none', 'unknown') NOT NULL" },
+  { table: "reachResolutionReceipts", column: "expiresAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "reachDailySearchers", column: "dayUtc", definition: "DATE NOT NULL" },
+  { table: "reachDailySearchers", column: "companyKey", definition: "VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachDailySearchers", column: "searcherHash", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachDailySearchers", column: "hashKeyEpoch", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachCollectionDays", column: "dayUtc", definition: "DATE NOT NULL" },
+  { table: "reachCollectionDays", column: "hashKeyEpoch", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "reachCollectionDays", column: "distinctState", definition: "ENUM('ok', 'unavailable') NOT NULL" },
+  { table: "reachCollectionDays", column: "startedAt", definition: "DATETIME(3) NOT NULL" },
   // SEO-company-migration (0133): SELECT-only readiness requires the complete storage tuple.
   { table: "companySeoSnapshots", column: "domain", definition: "varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
   { table: "companySeoSnapshots", column: "companyId", definition: "int NULL" },
@@ -489,6 +515,14 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
 // skipped, and mismatched uniqueness is dropped and recreated.
 // Keep in sync with drizzle/schema.ts.
 export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: string; nonUnique?: boolean }> = [
+  // REACH (0132): primary keys and the composite readers.
+  { table: "reachCompanyDays", name: "PRIMARY", columns: "`dayUtc`,`companyKey`" },
+  { table: "reachCompanyDays", name: "reach_company_days_company_day_idx", columns: "`companyKey`,`dayUtc`", nonUnique: true },
+  { table: "reachResolutionReceipts", name: "PRIMARY", columns: "`actionId`" },
+  { table: "reachResolutionReceipts", name: "reach_resolution_receipts_expiry_action_idx", columns: "`expiresAt`,`actionId`", nonUnique: true },
+  { table: "reachDailySearchers", name: "PRIMARY", columns: "`dayUtc`,`companyKey`,`searcherHash`" },
+  { table: "reachDailySearchers", name: "reach_daily_searchers_day_hash_idx", columns: "`dayUtc`,`searcherHash`", nonUnique: true },
+  { table: "reachCollectionDays", name: "PRIMARY", columns: "`dayUtc`" },
   // D-057 (0129): primary/unique ownership and operation keys plus scoped readers.
   { table: "identityEmailOwners", name: "PRIMARY", columns: "`normalizedVerifiedEmail`" },
   { table: "identityEmailOwners", name: "identity_email_owners_person_idx", columns: "`canonicalPersonId`", nonUnique: true },
