@@ -4,7 +4,7 @@ Sources: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225
 
 ## What SkipWait is
 - skipwait.me: a job seeker sends one ask (an official careers-site or ATS job link, a resume, a short note); only that employer's work-email-verified employees can see, accept and refer.
-- Goal (D-010, D-026): the go-to global site for job referrals, getting people referred faster. Compass: referrals are the product; credits are the revenue engine; quality is the moat; never risk anyone's money. Gauges: `docs/MAGIC_GAUGE.md`, `docs/AGENT_READY.md` (D-442/3).
+- Goal (D-010, D-026): the go-to global site for job referrals, getting people referred faster. Compass: referrals are the product; credits are the revenue engine; quality is the moat; never risk anyone's money. Gauges: `docs/MAGIC_GAUGE.md`, `docs/AGENT_READY.md` (D-442/3). Human nature first: every change names the person's moment, fears and an honest behavioural principle from `docs/PSYCHOLOGY.md` (D-454).
 
 ## Rules you must not break
 - **Frozen to Nov 17 (D-059; P0s, new data or the owner's newer word only, e.g. D-132):** D-004, D-005, D-006, D-010, D-012(3), D-019, D-023, D-026, D-030 with D-049/D-057, D-031, D-039, D-041, D-042, D-044, D-055.
