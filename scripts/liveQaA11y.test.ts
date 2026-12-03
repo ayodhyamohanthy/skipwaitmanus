@@ -471,6 +471,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
   // The runner end to end with a scripted browser: every page step is inert, only the demo API answers.
   function runnerFixture(server: ReturnType<typeof sandbox>) {
     const events: string[] = [];
+    const signIns: string[] = [];
     const page = () => {
       let url = "about:blank";
       return {
@@ -487,11 +488,11 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     const reply = (status: number, body: unknown) => ({ status: () => status, json: async () => body });
     const browser = {
       close: async () => {},
-      newContext: async () => {
-        let who = "";
+      newContext: async (options: { storageState?: { who: string } } = {}) => {
+        let who = options.storageState?.who ?? "";
         const call = async (method: string, url: string, options: { data?: Record<string, unknown>; headers?: Record<string, string> } = {}) => {
           const { pathname, search } = new URL(url);
-          if (pathname === "/api/auth/reviewer/sign-in") { who = String(options.data?.email ?? ""); return reply(200, { ok: true }); }
+          if (pathname === "/api/auth/reviewer/sign-in") { who = String(options.data?.email ?? ""); signIns.push(who); return reply(200, { ok: true }); }
           if (pathname === "/api/trpc/auth.me") return reply(200, { result: { data: { json: { email: who } } } });
           if (pathname === "/api/company-referrals/inbox") {
             events.push(`${who.split("@")[0]} inbox`);
@@ -504,7 +505,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
           return reply(answer.status, answer.body);
         };
         return {
-          route: async () => {}, close: async () => {}, newPage: async () => page(),
+          route: async () => {}, close: async () => {}, newPage: async () => page(), storageState: async () => ({ who }),
           request: { get: (url: string, options?: object) => call("GET", url, options), post: (url: string, options?: object) => call("POST", url, options) },
         };
       },
@@ -514,14 +515,15 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
       passwords, launch: async () => browser, AxeBuilder: Axe, mkdir: async () => {}, writeFile: async () => {}, now: 1764720000000,
       fetchText: async (url: string) => url.endsWith("/api/health/ready") ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) }) : `<meta name="git-commit" content="${"b".repeat(40)}">`,
     });
-    return { events, run };
+    return { events, signIns, run };
   }
 
   it("makes the request before the referrer checks, withdraws it after them and records its id, ledger keys and cleanup", async () => {
     // The crashed run's leftover still holds one of the three free referrals until it is swept.
     const server = sandbox({ free: 2, leftovers: [marked(40)] });
-    const { events, run } = runnerFixture(server);
+    const { events, signIns, run } = runnerFixture(server);
     const { summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" });
+    expect(signIns).toEqual(["seeker@reviewer.skipwait.me", "referrer@reviewer.skipwait.me"]);
     expect(summary.demoRequest).toEqual(expect.objectContaining({ id: 900, swept: [40], withdrawn: [900], remaining: [], ledgerKeys: ["900#1", "900#refund#1"] }));
     expect(events.filter(event => !event.endsWith("/api/documents"))).toEqual([
       "seeker /api/company-referrals/40/withdraw", "seeker /api/company-referrals",

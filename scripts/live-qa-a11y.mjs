@@ -273,16 +273,17 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
     finally { await scan(page, role, entry, "/explore", "composer"); }
   };
   // QA-a11y-precision (#1950): the referrer checks open this run's own demo request, never anyone else's, and the
-  // demo seeker withdraws it after them. A crashed run's leftover is swept first; every failure is filed.
+  // demo seeker withdraws it after them. A crashed run's leftover is swept first; every failure is filed. The seeker's
+  // verified session is reused in memory, so the run still signs each demo account in once.
   const demo = { id: null, swept: [], withdrawn: [], remaining: [], ledger: [], problems: [] };
-  let demoContext = null, demoApi = null;
+  let seekerSession = null, demoContext = null, demoApi = null;
   const makeDemoRequest = async () => {
     try {
-      demoContext = await browser.newContext({ serviceWorkers: "block" });
+      if (!seekerSession) { demo.problems.push(`the demo seeker was not signed in (${summary.roles[1].signIn.message ?? "no session"}), so no demo request was made`); return; }
+      demoContext = await browser.newContext({ serviceWorkers: "block", storageState: seekerSession });
       await installReadOnlyGuard(demoContext);
-      const seeker = { signIn: null };
-      await authenticate(demoContext, "seeker", seeker);
-      if (!seeker.signIn.ok) { demo.problems.push(`the demo seeker could not sign in to make the demo request: ${seeker.signIn.message}`); return; }
+      const me = await demoContext.request.get(`${ORIGIN}/api/trpc/auth.me`, { maxRedirects: 0, timeout: TIMEOUT });
+      if (me.status() !== 200 || identityProblem("seeker", trpcJson(await me.json().catch(() => null))?.email)) { demo.problems.push("the demo seeker's session could not be verified, so no demo request was made"); return; }
       demoApi = demoSeekerApi(demoContext);
       const swept = await withdrawA11yDemoRequests(demoApi);
       demo.swept = swept.withdrawn;
@@ -371,7 +372,11 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
               if (audience === "referrer") await referrerJourney(page, context, role, viewport.width);
             } finally { await page.close(); }
           }
-        } finally { if (audience === "referrer") await withdrawDemoRequest(role); }
+        } finally {
+          // Read after the seeker's own checks, so a cookie the site refreshed meanwhile is the one reused.
+          if (audience === "seeker") seekerSession = await context.storageState().catch(() => null);
+          if (audience === "referrer") await withdrawDemoRequest(role);
+        }
       } catch {
         const entry = entryOf("/run", 0);
         entry.fails.push(`${audience} scan setup or execution failed`);
