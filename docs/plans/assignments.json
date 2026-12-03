@@ -204,6 +204,34 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "SENTRY-dec3",
+      "title": "Fix the recurring production errors in the Dec 3 Sentry list: a page that fails to load after a deploy reloads once, the health probes stop creating performance issues, and the scheduled-job health read uses one query",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SENTRY-dec3.md",
+      "tier": 2,
+      "lane": "sentry-dec3",
+      "branch": "agent/queue/sentry-dec3",
+      "status": "todo",
+      "syncedTo": "D-465",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/lib/lazyWithReload.ts",
+        "client/src/lib/lazyWithReload.test.ts",
+        "client/src/App.tsx",
+        "client/src/main.tsx",
+        "server/sentry.ts",
+        "server/sentry.test.ts",
+        "server/healthRoutes.ts",
+        "server/healthRoutes.test.ts",
+        "server/jobRunStore.ts",
+        "server/jobRunStore.test.ts",
+        "docs/plans/SENTRY-dec3.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner's production Sentry screenshot, Dec 3. P1: 88 events of 'Failed to fetch dynamically imported module' on /referrer-home (old tab after a deploy). Behaviour-preserving; no switch."
+    },
+    {
       "id": "MONEY-sandbox-topup-ledger",
       "title": "The daily money check flags wallet 128 (cycle 2026-12 expected 1, actual 3): confirm it is the sandbox seeker and record the D-393 sandbox free top-up as a keyed ledger row (D-458)",
       "row": "ROADMAP",
@@ -2507,7 +2535,7 @@
       "tier": 1,
       "lane": "auth-device",
       "branch": "agent/queue/device-signin-seeker-release",
-      "status": "owner",
+      "status": "done",
       "syncedTo": "D-437",
       "dependsOn": [],
       "owns": [
@@ -2527,7 +2555,7 @@
         ".github/workflows/live-qa.yml",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner D-408. Build is on main (PR #697). Real-device proof required before the flip. D-415 (4)(d), (5), owner Nov 28: parked at owner until the owner's real-device session; then flip in production with the owner present (migration 0115 confirmed first), rollback.yml on any failure. D-437 (3): add 'Add a passkey on this device' for any signed-in seeker and a one-time offer after any sign-in method; prove with a CI virtual-authenticator journey and the same journey live as the demo seeker before the owner's real-device check.",
+      "note": "Owner D-408. Build is on main (PR #697). Real-device proof required before the flip. D-415 (4)(d), (5), owner Nov 28: parked at owner until the owner's real-device session; then flip in production with the owner present (migration 0115 confirmed first), rollback.yml on any failure. D-437 (3): add 'Add a passkey on this device' for any signed-in seeker and a one-time offer after any sign-in method; prove with a CI virtual-authenticator journey and the same journey live as the demo seeker before the owner's real-device check. Dec 3 (owner): real-device check passed (\"passkey works\"); closed with the receipt in DEVICE-SIGNIN-referrer.md.",
       "epic": "D-172"
     },
     {
@@ -6706,7 +6734,7 @@
       "tier": 1,
       "lane": "d048-release-admin-money",
       "branch": "agent/queue/d048-r-admin-money-live-acceptance",
-      "status": "owner",
+      "status": "done",
       "syncedTo": "D-458",
       "dependsOn": [
         "D-048-p3-admin-money"
@@ -6725,7 +6753,7 @@
         "design/goal-ui/captures/admin-money/**",
         "client/src/test/goalPagesBoundary.test.ts"
       ],
-      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): original release #1204/df6559ce3 merged November 17; the previous acceptance carrier merged as #1365/3d1656f13 on November 22, without closing canonical acceptance. Preserve #1204/#1315/#1365, old refs/reports, synthetic proof and all history; inherit no PASS. admin-money stays RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/payments, /admin/catalog-sync, /admin/token-recovery and /admin/money-check at 1280 and 390 are inspected and linked, exact deployed web/API identities and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve the four-route parity and assertion contract in D-048-retire.md section 3b, current-head required CI and protected landing; synthetic proof is not live acceptance. D-370 removes independent review, not acceptance; D-349 waives only the conditional seven-day soak. K retains its existing R dependency: land this docs-only correction separately before K source publication, then integrate authoritative main; K must not land to establish its prerequisite. A draft alone is no durable hold against auto-land. Registration creates no branch or source assignment; only a later legitimate picker claim authorizes successor work. This ancillary TAKE OVER routing is not an UNBLOCK; local admin/Sentry gaps are not global blocks and D-407 (1)(c)/(d) forbids blocked reports for unfinished dependency/acceptance. No live apply, credits, refunds, money-check action, new auth/credential/setting or product change is authorized; no acceptance or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row. Dec 3 (D-458): the owner's signed-in captures at 1280 and 390 were received and inspected (receipt in D-048-phase-3-split.md, images not committed) and deployed web/API identities recorded; only the 24-hour Sentry watch remains.",
+      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): original release #1204/df6559ce3 merged November 17; the previous acceptance carrier merged as #1365/3d1656f13 on November 22, without closing canonical acceptance. Preserve #1204/#1315/#1365, old refs/reports, synthetic proof and all history; inherit no PASS. admin-money stays RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/payments, /admin/catalog-sync, /admin/token-recovery and /admin/money-check at 1280 and 390 are inspected and linked, exact deployed web/API identities and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve the four-route parity and assertion contract in D-048-retire.md section 3b, current-head required CI and protected landing; synthetic proof is not live acceptance. D-370 removes independent review, not acceptance; D-349 waives only the conditional seven-day soak. K retains its existing R dependency: land this docs-only correction separately before K source publication, then integrate authoritative main; K must not land to establish its prerequisite. A draft alone is no durable hold against auto-land. Registration creates no branch or source assignment; only a later legitimate picker claim authorizes successor work. This ancillary TAKE OVER routing is not an UNBLOCK; local admin/Sentry gaps are not global blocks and D-407 (1)(c)/(d) forbids blocked reports for unfinished dependency/acceptance. No live apply, credits, refunds, money-check action, new auth/credential/setting or product change is authorized; no acceptance or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row. Dec 3 (D-458): the owner's signed-in captures at 1280 and 390 were received and inspected (receipt in D-048-phase-3-split.md, images not committed) and deployed web/API identities recorded; only the 24-hour Sentry watch remains. Dec 3: the 24-hour Sentry watch is recorded in D-048-phase-3-split.md (no admin-route issue); closed.",
       "epic": "D-048-p3"
     },
     {
@@ -6736,7 +6764,7 @@
       "tier": 1,
       "lane": "d048-release-admin-people",
       "branch": "agent/queue/d048-r-admin-people-acceptance",
-      "status": "owner",
+      "status": "done",
       "syncedTo": "D-458",
       "dependsOn": [
         "D-048-p3-admin-people"
@@ -6749,7 +6777,7 @@
         "client/src/pages/goal/admin-people/**",
         "design/goal-ui/captures/admin-people/**"
       ],
-      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): PR #1205 merged as 276c0fea1da3722b919e6859b4d742238a4fdabb on November 16, but canonical acceptance remains unverified. Preserve old PR/refs/reports/history; inherit no PASS. admin-people is already RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/users and /admin/privacy-requests at 1280 and 390 are inspected and linked, exact deployed web/API identity and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve existing behavior/parity and current-head required CI/protected landing. D-370 removes independent review, not acceptance; D-349 waives the conditional seven-day soak, not the 24-hour watch. K retains its existing R dependency. This ancillary MAKEGREEN routing is not an UNBLOCK; D-407 (1)(c)/(d) forbids blocked reports for unfinished dependencies/acceptance. Registration creates no branch or source assignment: only a later legitimate picker claim authorizes successor work. No auth, payout, product, price, schema, live effect or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row. Dec 3 (D-458): the owner's signed-in captures at 1280 and 390 were received and inspected (receipt in D-048-phase-3-split.md, images not committed) and deployed web/API identities recorded; only the 24-hour Sentry watch remains.",
+      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): PR #1205 merged as 276c0fea1da3722b919e6859b4d742238a4fdabb on November 16, but canonical acceptance remains unverified. Preserve old PR/refs/reports/history; inherit no PASS. admin-people is already RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/users and /admin/privacy-requests at 1280 and 390 are inspected and linked, exact deployed web/API identity and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve existing behavior/parity and current-head required CI/protected landing. D-370 removes independent review, not acceptance; D-349 waives the conditional seven-day soak, not the 24-hour watch. K retains its existing R dependency. This ancillary MAKEGREEN routing is not an UNBLOCK; D-407 (1)(c)/(d) forbids blocked reports for unfinished dependencies/acceptance. Registration creates no branch or source assignment: only a later legitimate picker claim authorizes successor work. No auth, payout, product, price, schema, live effect or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row. Dec 3 (D-458): the owner's signed-in captures at 1280 and 390 were received and inspected (receipt in D-048-phase-3-split.md, images not committed) and deployed web/API identities recorded; only the 24-hour Sentry watch remains. Dec 3: the 24-hour Sentry watch is recorded in D-048-phase-3-split.md (no admin-route issue); closed.",
       "epic": "D-048-p3"
     },
     {
