@@ -64,6 +64,11 @@ const topBack = (page: Page) => page.locator("header").getByRole("link", { name:
 /** A finger tap at the control's centre: unlike a scripted click, it never scrolls the page first. */
 async function tap(page: Page, target: Locator) {
   await expect(target).toBeVisible();
+  // A tab or back move cross-fades for 200 ms; a finger lands after it, on the settled screen.
+  await expect.poll(() => page.evaluate(() => document.getAnimations().some(animation => {
+    const effect = animation.effect;
+    return effect instanceof KeyframeEffect && (effect.pseudoElement ?? "").startsWith("::view-transition");
+  })), "no view transition is running").toBe(false);
   const box = await target.boundingBox();
   if (!box) throw new Error("No box to tap");
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
