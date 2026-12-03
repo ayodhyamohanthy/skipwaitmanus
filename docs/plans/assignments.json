@@ -303,6 +303,34 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "HOOK-job-alerts",
+      "title": "Job alerts: new jobs at companies a seeker watches or for a saved title-plus-location search, as one opt-in daily digest with one-click off (D-455)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "tier": 2,
+      "lane": "hook-job-alerts",
+      "branch": "agent/queue/hook-job-alerts",
+      "status": "todo",
+      "syncedTo": "D-455",
+      "dependsOn": [
+        "SEARCH-jobs-index"
+      ],
+      "owns": [
+        "shared/jobAlerts.ts",
+        "shared/jobAlerts.test.ts",
+        "server/jobAlerts.ts",
+        "server/jobAlerts.test.ts",
+        "server/jobAlertsDigest.ts",
+        "server/jobAlertsDigest.test.ts",
+        "server/scheduledJobRegistry.ts",
+        "client/src/components/alerts/JobAlertToggle.tsx",
+        "client/src/components/alerts/JobAlertToggle.test.tsx",
+        "docs/plans/GROWTH-playbook.md"
+      ],
+      "note": "Builds on the existing seekerAlerts watch (server/db.ts) and the job index. Switch JOB_ALERTS_ENABLED starts off. Only jobs first seen since the last digest; nothing sent when nothing is new; at most one email a day per person across all alerts (D-060); preferences respected; any new column is a Tier 1 migration row registered first. Human (D-454): a seeker who saved a search wants to hear about new roles without checking daily, fears spam; principle: real-event trigger plus investment (the saved search).",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "SEARCH-jobs-results-page",
       "title": "LinkedIn-style /jobs results page: list, detail panel, filters with counts, Apply / Ask / Save per job (Base, D-432)",
       "row": "ROADMAP",

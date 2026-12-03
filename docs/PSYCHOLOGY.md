@@ -38,6 +38,23 @@ Write these four lines before building, and again in the pull request as `Human:
 | Labour illusion (Buell & Norton 2011) | People value results more when they see the work behind them | Show what we checked: "Verified Stripe employee", "Read 2,140 jobs from Stripe's careers page, updated 12 min ago" | Search results (D-452 (8)), trust marks |
 | IKEA effect (Norton, Mochon & Ariely 2012) | People value what they helped build | A seeker who writes their own reasons values the request more; AI suggests, the person decides (D-443) | Reasons coach, agent drafts |
 
+## The hook loop, built on real value (D-455)
+
+> Owner, Dec 3 2026: "all trtillion dollar companies have worked from human nature human psychology and hooke humans we should use those tactics too".
+
+The habit loop behind the biggest consumer products (Nir Eyal, *Hooked*, 2014; Charles Duhigg, *The Power of Habit*, 2012) has four steps. We use all four, and only with real value. Eyal's own test, the manipulation matrix, is ours: build a habit only around something that truly improves the person's life and that we would use ourselves.
+
+| Step | What it means | SkipWait seeker | SkipWait referrer |
+|---|---|---|---|
+| 1. Trigger | External: a message or notification. Internal: a feeling the product relieves | One message when something real happens: a reply, a new verified employee at a company they watch (live), new jobs for their saved search (`HOOK-job-alerts`). Internal: "I need a referral" means open SkipWait | One review email when a request reaches them (D-060), at most one a day. Internal: "someone asked me for a referral" means send them my SkipWait link |
+| 2. Action | The simplest behaviour in anticipation of reward | Search with a title and city, one tap to ask | One tap to open a request, one to decide |
+| 3. Variable reward | Rewards that vary keep attention; Eyal's three kinds are the tribe, the hunt and the self | The hunt: fresh jobs and new referrers that are genuinely new each time. The tribe: a real person answered | The tribe: a private thank-you from the person they helped. The self: their private track record grows (D-057) |
+| 4. Investment | Something the person puts in that makes the product better and loads the next trigger | Saved companies and searches, their profile and reasons, which bring better matches and the next alert | Their track record, their personal request link and their preferences, which bring better-matched requests |
+
+**What we don't copy:** slot-machine rewards with nothing real behind them, infinite feeds, streaks that guilt, fake "someone viewed you" alerts, push notifications for things that didn't happen, dark-pattern unsubscribes. They raise usage for a while and destroy the trust the product is made of.
+
+**The right habit for each side:** a job search comes and goes, so for seekers the goal is "the moment I need a referral, SkipWait is the first place I go", not daily scrolling; measure return visits when they have a real reason. Referrers stay employed and keep receiving requests, so they're the side for a light, steady habit; measure the median time to a decision.
+
 ## Lines we never cross
 
 These come from the same science, used against people. Each one costs trust, and trust is the product (D-323).
