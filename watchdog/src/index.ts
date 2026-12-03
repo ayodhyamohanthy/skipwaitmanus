@@ -29,9 +29,10 @@ interface Env {
 const STATE_KEY = "state";
 const DEFAULT_BASE_URL = "https://skipwait.me";
 const DEFAULT_REPO = "ayodhyamohanthy/skipwaitmanus";
-// The same two owner addresses server/errorAlerting.ts alerts (copied, not imported).
+// Match server/errorAlerting.ts recipients, including D-400's administrator copy.
 const ADMIN_ERROR_RECIPIENT = "ayodhya@skipwait.me";
 const ADMIN_ALERT_COPY_RECIPIENT = "ayodhya@mail.instinct.com";
+const ADMIN_MAILBOX_COPY_RECIPIENT = "admin@skipwait.me";
 const FROM = "noreply@skipwait.me";
 const DELIVERY_TIMEOUT_MS = 10_000;
 const MAX_BODY_CHARS = 200_000;
@@ -82,8 +83,10 @@ async function sendEmail(env: Env, subject: string, text: string): Promise<boole
     return false;
   }
   const primary = await sendOne(env.ZEPTOMAIL_API_KEY, ADMIN_ERROR_RECIPIENT, subject, text);
-  // The copy is best effort, as in server/errorAlerting.ts.
-  await sendOne(env.ZEPTOMAIL_API_KEY, ADMIN_ALERT_COPY_RECIPIENT, subject, text);
+  // Copies are best effort; the primary delivery still decides success.
+  for (const copy of [ADMIN_ALERT_COPY_RECIPIENT, ADMIN_MAILBOX_COPY_RECIPIENT]) {
+    await sendOne(env.ZEPTOMAIL_API_KEY, copy, subject, text);
+  }
   if (!primary) console.error("[watchdog] email delivery failed");
   return primary;
 }

@@ -315,10 +315,17 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
   };
 }
 
-const inviteSchema = z.object({ invite: z.object({ inviteCode: z.string().min(1) }) });
+// D-155: the personal code unlocks after a first paid invoice; until then the server answers 200 with
+// `{ invite: null, locked: true }`, which is an answer, not an outage (a referrer can never pay, D-055).
+const inviteSchema = z.union([
+  z.object({ invite: z.object({ inviteCode: z.string().min(1) }) }),
+  z.object({ invite: z.null(), locked: z.literal(true) }),
+]);
 
-export async function fetchPersonalInviteCode(getToken: TokenSource): Promise<string> {
-  return (await getJson("/api/personal-invites/me", getToken, inviteSchema, "Your personal invite link is temporarily unavailable. Please try again.")).invite.inviteCode;
+/** The caller's personal invite code, or null while it is locked (D-155). */
+export async function fetchPersonalInviteCode(getToken: TokenSource): Promise<string | null> {
+  const body = await getJson("/api/personal-invites/me", getToken, inviteSchema, "Your personal invite link is temporarily unavailable. Please try again.");
+  return body.invite ? body.invite.inviteCode : null;
 }
 
 const suggestionSchema = z.object({

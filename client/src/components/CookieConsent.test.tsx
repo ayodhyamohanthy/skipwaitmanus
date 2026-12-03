@@ -13,9 +13,31 @@ vi.mock("@microsoft/clarity", () => ({ default: { consentV2 } }));
 vi.mock("@/lib/clarity", () => ({ isClarityActive: () => clarity.active }));
 
 beforeEach(() => { window.localStorage.clear(); consentV2.mockReset(); clarity.active = false; });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.removeItem("skipwait:cookie-consent");
+});
 
 describe("CookieConsent", () => {
+  it("pins the open phone notice edge-to-edge at the bottom and above shell navigation", () => {
+    render(<CookieConsent />);
+    const banner = screen.getByRole("dialog", { name: "Cookie choices" });
+    expect(banner.className).toContain("max-gdesk:inset-x-0");
+    expect(banner.className).toContain("max-gdesk:bottom-0");
+    expect(banner.className).toContain("max-gdesk:[body:has([data-goal-bottom-bar])_&]:bottom-14");
+    expect(banner.className).toContain("gdesk:bottom-[max(1.5rem,env(safe-area-inset-bottom))]");
+    expect(banner.className).toContain("max-gdesk:shadow-none");
+  });
+  it("never covers an open referral composer: hidden behind a modal phone sheet, beside a docked desktop drawer (BUG-1948)", () => {
+    render(<CookieConsent />);
+    const banner = screen.getByRole("dialog", { name: "Cookie choices" });
+    // A modal sheet marks the page aria-hidden and traps focus and taps, so the notice could not be answered while
+    // it sat over the sheet's cost lines and Send; it steps aside until the sheet closes.
+    expect(banner.className).toContain("[[aria-hidden=true]_&]:hidden");
+    // The docked desktop drawer is not modal: the card stays answerable, centred in the column beside it.
+    expect(banner.className).toContain("gdesk:[body:has([data-testid=goal-drawer][data-state=open])_&]:right-[calc(var(--g-drawer-w)+0.75rem)]");
+  });
+
   it("shows on first visit and stores an essential-only choice", () => {
     render(<CookieConsent />);
     expect(screen.getByRole("dialog", { name: "Cookie choices" })).toBeTruthy();

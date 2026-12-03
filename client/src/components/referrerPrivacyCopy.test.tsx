@@ -728,4 +728,15 @@ describe("GoalOtpSignIn pre-choice privacy copy", () => {
     expectPreservedPromises(container);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("keeps the detailed privacy explanation inside a collapsed How it works disclosure", () => {
+    const container = renderPreChoice(<GoalOtpSignIn />);
+    const disclosure = container.querySelector("details");
+    expect(disclosure).not.toBeNull();
+    expect(disclosure?.open).toBe(false);
+    expect(disclosure?.querySelector("summary")?.textContent).toBe("How it works");
+    expect(disclosure?.textContent).toContain("not employment or employer endorsement");
+    expect(disclosure?.textContent).toContain("name and resume stay hidden until you accept");
+    expect(disclosure?.textContent).toContain("Nothing is sent from your account.");
+  });
 });

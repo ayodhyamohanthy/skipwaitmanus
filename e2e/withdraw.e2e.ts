@@ -16,11 +16,11 @@ test("withdraw returns the referral", async ({ context, page }) => {
   await expect.poll(() => readBalance(page)).toBe(before - cost);
 
   await page.getByRole("link", { name: "See my asks" }).click();
-  await page.getByRole("link", { name: "View ask" }).click();
+  await page.getByRole("link", { name: "View request" }).click();
   await expect(page).toHaveURL(/\/conversation\/\d+/);
-  await page.getByRole("button", { name: "Withdraw ask" }).click();
+  await page.getByRole("button", { name: "Withdraw request" }).click();
   // The confirmation is an inline group, not a dialog (SeekerConversation.tsx).
-  await page.getByRole("group", { name: "Withdraw this ask" }).getByRole("button", { name: "Withdraw", exact: true }).click();
+  await page.getByRole("group", { name: "Withdraw this request" }).getByRole("button", { name: "Withdraw", exact: true }).click();
   await expect(page.getByText("Withdrawn", { exact: true }).first()).toBeVisible();
 
   await page.reload();
