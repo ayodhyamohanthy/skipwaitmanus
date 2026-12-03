@@ -103,6 +103,30 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     expect(parseGreenhouseLocation(raw)).toEqual({ locations, workMode: "remote" });
   });
 
+  // BUG-1930 (#1930) live re-check, Dec 3: Stripe's board still produced "in the US",
+  // "LOCATION" and blank list entries as Location filter options.
+  it.each([
+    ["Remote in the US", ["US"]],
+    ["Remote in US", ["US"]],
+    ["Remote in Canada", ["Canada"]],
+    ["Toronto Canada, San Francisco, Remote in US, Remote in Canada", ["Toronto Canada", "San Francisco", "US", "Canada"]],
+    ["San Francisco, New York, Seattle, Chicago, Remote, Toronto", ["San Francisco", "New York", "Seattle", "Chicago", "Toronto"]],
+    ["San Francisco, New York, Seattle, Chicago, Atlanta, Remote in the US", ["San Francisco", "New York", "Seattle", "Chicago", "Atlanta", "US"]],
+  ])("keeps only whole places after 'Remote in': %s", (raw, locations) => {
+    const parsed = parseGreenhouseLocation(raw);
+    expect(parsed).toEqual({ locations, workMode: "remote" });
+    for (const place of parsed.locations) expect(place).not.toMatch(/^(?:in|the)\s|,\s*,|^\s|\s$/i);
+  });
+
+  it("splits a city-state list into whole city-state places", () => {
+    expect(parseGreenhouseLocation("New York, NY, San Francisco, CA")).toEqual({
+      locations: ["New York, NY", "San Francisco, CA"], workMode: "onsite",
+    });
+    expect(parseGreenhouseLocation("New York, New York, United States")).toEqual({
+      locations: ["New York, New York, United States"], workMode: "onsite",
+    });
+  });
+
   it("preserves hybrid precedence and grouped places", () => {
     expect(parseGreenhouseLocation("Germany (Berlin or Hybrid); Remote")).toEqual({
       locations: ["Germany (Berlin)"], workMode: "hybrid",
@@ -114,7 +138,7 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     expect(parseGreenhouseLocation("NYC")).toEqual({ locations: ["New York"], workMode: "onsite" });
   });
 
-  it.each(["N/A", "n/a", "NA", "tBd", "NONE", "-"])("treats %s as an unknown location", (raw) => {
+  it.each(["N/A", "n/a", "NA", "tBd", "NONE", "-", "LOCATION", "Location"])("treats %s as an unknown location", (raw) => {
     expect(parseGreenhouseLocation(` ${raw} `)).toEqual({ locations: [], workMode: "unknown" });
   });
 

@@ -99,7 +99,32 @@ const LOCATION_PLACEHOLDERS: Record<string, true> = {
   "n/a": true,
   none: true,
   tbd: true,
+  // BUG-1930: some boards send the form label itself ("LOCATION") as the place.
+  location: true,
 };
+
+// Region tokens that are also common city names in a list ("San Francisco, New
+// York, Seattle"). They qualify the place before them only when another region
+// follows ("New York, New York, United States"); otherwise they are a city.
+const CITY_LIKE_REGIONS = new Set(["new york", "washington", "la"]);
+
+type PlacePart = { text: string; standalone: boolean };
+
+/** Join each region suffix to the place it qualifies: "New York, NY, San
+ * Francisco, CA" is two places, "Los Angeles, California, United States" one. */
+function groupPlaceParts(parts: PlacePart[]): string[] {
+  const groups: string[][] = [];
+  parts.forEach((part, index) => {
+    const key = part.text.toLowerCase();
+    const next = parts[index + 1];
+    const last = groups[groups.length - 1];
+    const qualifiesLast = last !== undefined && !part.standalone && REGION_TOKENS.has(key)
+      && (!CITY_LIKE_REGIONS.has(key) || (next !== undefined && !next.standalone && REGION_TOKENS.has(next.text.toLowerCase())));
+    if (qualifiesLast) last.push(part.text);
+    else groups.push([part.text]);
+  });
+  return groups.map((group) => group.join(", "));
+}
 
 export function parseGreenhouseLocation(raw: string | null | undefined): {
   locations: string[];
@@ -125,26 +150,37 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     .replace(/\(\s+/g, "(").replace(/\s+\)/g, ")")
     .trim();
   if (!text) return { locations: hasRemote ? ["Remote"] : [], workMode };
-  if (hasRemote) {
-    text = text.replace(/^from\s+/i, "").replace(/^the\s+(?=(?:US|USA|United States)\b)/i, "");
-  }
+  const hasMode = hasRemote || hasHybrid;
+  // Removing the mode from "Remote in the US" or "Remote from the US" leaves a
+  // qualifier; what follows it is a place of its own (BUG-1930).
+  const placePart = (raw: string): PlacePart => {
+    const trimmed = raw.trim().replace(/^[,;\/–-]+\s*|\s*[,;\/–-]+$/g, "");
+    if (!hasMode) return { text: trimmed, standalone: false };
+    const qualified = /^(?:in|from)\s+/i.test(trimmed);
+    const text = trimmed
+      .replace(/^(?:in|from)\s+/i, "")
+      .replace(/^the\s+(?=(?:US|USA|United States|UK|United Kingdom)\b)/i, "");
+    return { text, standalone: qualified };
+  };
   // Delimiter precedence: ";" / " / " / " or " separate locations. Commas
   // split lists with at least three entries, but never hierarchical labels
   // such as "Los Angeles, California, United States". A removed final mode
   // still contributes its comma, so "Seattle, New York City, or Remote"
-  // yields two cities rather than one combined filter label.
+  // yields two cities rather than one combined filter label. Blank entries
+  // left by a removed mode ("Chicago,  , Toronto") are dropped.
   const rawParts: string[] = [];
   for (const segment of text.split(/\s*;\s*|\s+\/\s+|\s+or\s+/i)) {
     const commaParts = segment.split(/\s*,\s*/);
-    if (commaParts.length >= 3 && !commaParts.slice(1).some((p) => REGION_TOKENS.has(p.toLowerCase()))) {
-      rawParts.push(...commaParts);
+    const places = commaParts.map(placePart).filter((part) => part.text);
+    if (commaParts.length >= 3 || places.some((part) => part.standalone)) {
+      rawParts.push(...groupPlaceParts(places));
     } else {
-      rawParts.push(segment);
+      rawParts.push(places.map((part) => part.text).join(", "));
     }
   }
   const parts = rawParts
-    .map((p) => p.trim().replace(/^[,;\/–-]+\s*|\s*[,;\/–-]+$/g, ""))
-    .filter(Boolean)
+    .map((p) => p.trim())
+    .filter((p) => p && LOCATION_PLACEHOLDERS[p.toLowerCase()] !== true)
     .map((p) => LOCATION_ALIASES[p.toLowerCase()] ?? p);
   return { locations: parts, workMode };
 }

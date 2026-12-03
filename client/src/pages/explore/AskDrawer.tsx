@@ -76,6 +76,8 @@ export type AskDrawerProps = {
   /** True once the seeker pressed Send: what still stops the send is shown as an error (crimson), not a hint. */
   sendAttempted?: boolean;
   creditRecovery?: boolean;
+  /** BUG-2030: set while the price check failed; Try again asks again and is busy while it runs. */
+  quoteRetry?: { onRetry(): void; busy: boolean } | null;
   onSend(): void;
   /** A press on a blocked Send (button or keyboard): marks the attempt so the reason shows as an error. */
   onBlockedSend?: () => void;
@@ -132,6 +134,10 @@ export function AskDrawer(props: AskDrawerProps) {
     <>
       <p data-testid="goal-ask-cost" className="text-g-label text-g-ink">{props.cost.line}</p>
       <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>
+      {/* BUG-2030: a failed price check always has a way out that keeps what was written. */}
+      {props.quoteRetry ? (
+        <div><GoalButton variant="outline" size="sm" busy={props.quoteRetry.busy} busyLabel="Checking the price…" onClick={props.quoteRetry.onRetry}>Try again</GoalButton></div>
+      ) : null}
       <p data-testid="goal-money-sentence" className="text-pretty text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
       {/* One line per message: after a press the send error repeats a missing-field reason, so it is shown once. */}
       {props.sendGuidance && props.sendGuidance !== props.error ? (
