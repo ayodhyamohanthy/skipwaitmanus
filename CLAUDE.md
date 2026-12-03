@@ -12,6 +12,8 @@
 
 **The 30-second gauge (D-442, owner, Dec 2 2026).** Score every user-facing change against [`docs/MAGIC_GAUGE.md`](./docs/MAGIC_GAUGE.md): intent before they type, a real win within 30 seconds, trust from the first interaction, a reason to come back tomorrow. Write `Gauge: … = n/8` in the pull request; 8/8 is the bar, never a manufactured wow.
 
+**Human nature first (D-454, owner, Dec 3 2026).** Every change starts from the person's moment, wants, fears and expectations and a named, honest behavioural principle from [`docs/PSYCHOLOGY.md`](./docs/PSYCHOLOGY.md); PRs that change what a person sees write `Human: …`. If they'd feel played seeing how it works, it doesn't ship.
+
 **Agent-ready and AI-native (D-443, owner, Dec 2 2026).** Whatever a person can do on skipwait.me, paying included, an agent acting for them must be able to do; every public page must be readable without our JavaScript; and AI does the person's work wherever it can. Score user-facing and public-endpoint changes against [`docs/AGENT_READY.md`](./docs/AGENT_READY.md) (`Agent: … = n/4`); an agent never gets more than its user.
 
 **Super administrator (D-400, owner, Nov 25 2026, FOUNDER-LOCKED).** `ayodhya@skipwait.me` (founder) is the permanent super administrator with superior access over every administrator; `admin@skipwait.me` is the delegable administrator. No administrator, route, script or job may remove, suspend or demote the super administrator. The founder address lives only in `server/_core/adminIdentity.ts` and is never configurable. Details: AGENTS.md "Super administrator rule".

@@ -303,6 +303,74 @@
       "epic": "ROADMAP"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "syncedTo": "D-456",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "REFER-packet",
+      "title": "Referral packet: after accepting, the referrer gets every field their company's referral form asks for, each with a copy button, the resume and a two-line why, beside Mark as referred (D-456)",
+      "tier": 2,
+      "lane": "refer-packet",
+      "branch": "agent/queue/refer-packet",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer/ReferralPacket.tsx",
+        "client/src/components/referrer/ReferralPacket.test.tsx",
+        "shared/referralPacket.ts",
+        "shared/referralPacket.test.ts",
+        "docs/plans/TOP-features.md"
+      ],
+      "note": "Switch REFERRAL_PACKET_ENABLED off. Reads only the existing accepted-view allow-list (shared/referrerAskView.ts); a new field is a Tier 1 privacy row first. Metric: median accept-to-Referred time."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "syncedTo": "D-456",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "SEEKER-meanwhile",
+      "title": "At a company with no referrer yet, show up to 3 similar companies where a verified employee can see requests today, with matching open jobs (D-456)",
+      "tier": 2,
+      "lane": "seeker-meanwhile",
+      "branch": "agent/queue/seeker-meanwhile",
+      "dependsOn": [],
+      "owns": [
+        "server/similarCompanies.ts",
+        "server/similarCompanies.test.ts",
+        "shared/similarCompanies.ts",
+        "client/src/pages/explore/MeanwhileCompanies.tsx",
+        "client/src/pages/explore/meanwhileCompanies.test.tsx",
+        "docs/plans/TOP-features.md"
+      ],
+      "note": "Switch MEANWHILE_ENABLED off. Same industry plus a shared function; only real current coverage; hidden when none qualifies. Metric: no-referrer company visits that end in a request somewhere."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "syncedTo": "D-456",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "MATCH-best-bets",
+      "title": "Your best referral bets: up to 10 open jobs you fit, ranked by fit then by a verified employee who can see a request now, from the profile you keep (D-456)",
+      "tier": 2,
+      "lane": "match-best-bets",
+      "branch": "agent/queue/match-best-bets",
+      "dependsOn": [
+        "SEARCH-jobs-index"
+      ],
+      "owns": [
+        "server/bestBets.ts",
+        "server/bestBets.test.ts",
+        "shared/bestBets.ts",
+        "shared/bestBets.test.ts",
+        "client/src/components/home/BestBets.tsx",
+        "client/src/components/home/BestBets.test.tsx",
+        "docs/plans/TOP-features.md"
+      ],
+      "note": "Switch BEST_BETS_ENABLED off. Deterministic matching, no paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search."
+    },
+    {
       "id": "SEARCH-jobs-results-page",
       "title": "LinkedIn-style /jobs results page: list, detail panel, filters with counts, Apply / Ask / Save per job (Base, D-432)",
       "row": "ROADMAP",
@@ -13681,14 +13749,14 @@
       "lane": "alerts-referrer-joins",
       "branch": "agent/queue/alerts-referrer-joins",
       "status": "architect",
-      "syncedTo": "D-426",
+      "syncedTo": "D-456",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: one email a day at most (D-060), preferences respected, one-tap unsubscribe.",
+      "note": "Architect first: one email a day at most (D-060), preferences respected, one-tap unsubscribe. D-455/D-456: also new jobs for a saved title-plus-location search once SEARCH-jobs-index lands; real events only, nothing sent when nothing is new, one-click off.",
       "epic": "ROADMAP"
     },
     {
