@@ -217,15 +217,16 @@
       "epic": "ROADMAP",
       "owns": [
         "client/src/lib/lazyWithReload.ts",
-        "client/src/lib/lazyWithReload.test.ts",
+        "client/src/lib/lazyWithReload.test.tsx",
         "client/src/App.tsx",
         "client/src/main.tsx",
         "server/sentry.ts",
         "server/sentry.test.ts",
         "server/healthRoutes.ts",
-        "server/healthRoutes.test.ts",
         "server/jobRunStore.ts",
         "server/jobRunStore.test.ts",
+        "server/healthRoutes.jobs.test.ts",
+        "e2e/job-health-read.e2e.ts",
         "docs/plans/SENTRY-dec3.md",
         "docs/plans/assignments.json"
       ],
