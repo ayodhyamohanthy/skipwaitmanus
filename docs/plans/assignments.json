@@ -212,7 +212,7 @@
       "lane": "search-jobs-more-sources",
       "branch": "agent/queue/search-jobs-more-sources",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-452",
       "dependsOn": [],
       "owns": [
         "server/jobSources/",
@@ -236,7 +236,7 @@
       "lane": "search-careers-site-detect",
       "branch": "agent/queue/search-careers-site-detect",
       "status": "todo",
-      "syncedTo": "D-432",
+      "syncedTo": "D-452",
       "dependsOn": [],
       "owns": [
         "server/careersSite.ts",
@@ -265,7 +265,7 @@
       "lane": "search-jobs-index",
       "branch": "agent/queue/search-jobs-index",
       "status": "todo",
-      "syncedTo": "D-432",
+      "syncedTo": "D-452",
       "dependsOn": [],
       "owns": [
         "server/jobsIndex.ts",
@@ -281,6 +281,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner, Dec 1: 'linkedin like search ... should get all job links'. D-424 (3) proof or careers-site detection -> D-423 directory admission + verified companyJobSources -> existing catalog sync. <=200 companies/day, robots-respecting, JOBS_INDEX_ENABLED off. A needed column becomes a separate Tier 1 migration row first.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-workday-boards",
+      "title": "Public Workday job boards where a public JSON endpoint exists and terms allow (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "search-workday-boards",
+      "branch": "agent/queue/search-workday-boards",
+      "status": "architect",
+      "syncedTo": "D-452",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Architect first: D-424 ownership rule; robots and terms checked per site; evidence page per company.",
       "epic": "ROADMAP"
     },
     {
@@ -13658,25 +13677,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "Architect first: one email a day at most (D-060), preferences respected, one-tap unsubscribe.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "SEARCH-workday-boards",
-      "title": "Public Workday job boards where a public JSON endpoint exists and terms allow (v1.1, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
-      "tier": 2,
-      "lane": "search-workday-boards",
-      "branch": "agent/queue/search-workday-boards",
-      "status": "architect",
-      "syncedTo": "D-426",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Architect first: D-424 ownership rule; robots and terms checked per site; evidence page per company.",
       "epic": "ROADMAP"
     },
     {
