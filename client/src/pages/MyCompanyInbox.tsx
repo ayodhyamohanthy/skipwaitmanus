@@ -415,9 +415,10 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
           <GoalLockedPanel title="Identity and resume are shared after you accept" documentCount={preview?.attachments.length ?? 0} />
           <p className="mt-2 text-g-meta text-g-ink-3">Accepting shares names both ways and their resume. Referring comes later, through {company}&rsquo;s own process.</p>
           <p className="mt-1 text-g-meta text-g-ink-3">By accepting, you confirm you&apos;ll refer only through {company}&apos;s official process.</p>
-          <div className="mt-3 flex items-center gap-1.5">
+          <div className="mt-3 flex items-center gap-1.5 max-gdesk:flex-wrap">
             {/* Comp phone rule: position and K/J move to the sub bar (phonePosition
-                above); the two actions split the bar evenly. */}
+                above); the two actions split the bar evenly, and stack full width
+                when a narrow phone (320) cannot fit both labels on one row. */}
             <span className="contents max-gdesk:hidden">
               <GoalIconButton icon={ChevronUp} iconSize={18} aria-label="Previous request" disabledReason={index <= 0 ? "First request" : undefined} onClick={() => onMove(-1)} />
               <GoalIconButton icon={ChevronDown} iconSize={18} aria-label="Next request" disabledReason={index >= count - 1 ? "Last request" : undefined} onClick={() => onMove(1)} />
