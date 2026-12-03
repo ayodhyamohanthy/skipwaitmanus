@@ -229,25 +229,27 @@ function clearStartHandoff(): void {
  */
 export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; levelCost: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
   const creditUsed = creditUsedPhrase(input.levelCost);
-  const shortfall = input.levelCost ? "if you do not have enough then, we hold it until you add more." : "if you have no credit then, we hold it until you add one.";
+  const shortfall = input.levelCost ? "if you do not have enough then, we hold it until you add more." : "if your balance is empty then, we hold it until you add a referral.";
+  // MAGIC-sent-followup (D-442, D-180): every sent state says where updates arrive, and never says "credit".
+  const follow = " You'll see every update in My referrals and in your notifications.";
   if (input.fastTrack) {
     return noExpiry
-      ? `Only the ${input.where}employee whose link you used will see it. It stays open until they answer it or you withdraw it; withdrawing before pickup returns the credit, ${CREDIT_ENDED_CAVEAT}.`
-      : `Only the ${input.where}employee whose link you used will see it. If they don’t pick it up within ${ASK_TTL_DAYS} days, it closes and the credit comes back, ${CREDIT_ENDED_CAVEAT}.`;
+      ? `Only the ${input.where}employee whose link you used will see it. It stays open until they answer it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}.${follow}`
+      : `Only the ${input.where}employee whose link you used will see it. If they don’t pick it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}.${follow}`;
   }
   if (input.waitingForCoverage) {
     return noExpiry
-      ? `It's waiting in ${input.company}'s pool for verified employees who join, so nothing was spent. It stays open until one can see it and answers, or you withdraw it: when one can see it, ${creditUsed} and it goes live; ${shortfall}`
-      : `It's waiting in ${input.company}'s pool for verified employees who join, so nothing was spent. It waits for free up to ${COVERAGE_WAIT_DAYS} days: when one can see it, ${creditUsed} and it goes live; ${shortfall}`;
+      ? `It's waiting in ${input.company}'s pool for verified employees who join, so nothing was spent. It stays open until one can see it and answers, or you withdraw it: when one can see it, ${creditUsed} and it goes live; ${shortfall} We'll notify you the moment one can see it.${follow}`
+      : `It's waiting in ${input.company}'s pool for verified employees who join, so nothing was spent. It waits for free up to ${COVERAGE_WAIT_DAYS} days: when one can see it, ${creditUsed} and it goes live; ${shortfall} We'll notify you the moment one can see it.${follow}`;
   }
   if (input.firstLook) {
     return noExpiry
-      ? `The employee who posted this role sees your ask first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns the credit, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, the credit stays spent.`
-      : `The employee who posted this role sees your ask first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and the credit comes back, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, the credit stays spent.`;
+      ? `The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`
+      : `The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`;
   }
   return noExpiry
-    ? `It reached verified ${input.where}employees. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns the credit, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, the credit stays spent.`
-    : `It reached verified ${input.where}employees. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and the credit comes back, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, the credit stays spent.`;
+    ? `It reached verified ${input.where}employees. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`
+    : `It reached verified ${input.where}employees. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`;
 }
 
 export type AskComposer = {

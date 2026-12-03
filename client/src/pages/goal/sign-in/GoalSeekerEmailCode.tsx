@@ -27,7 +27,7 @@ async function postJson(path: string, payload: object): Promise<{ ok: boolean; s
   return { ok: res.ok, status: res.status, body: await res.json().catch(() => ({})) };
 }
 
-export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, onUsePassword, compact = false, onCodeEntry }: { returnTo: string; emailFieldId: string; passkeysEnabled: boolean; onUsePassword: () => void; compact?: boolean; onCodeEntry?: (entering: boolean) => void }) {
+export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, onUsePassword, compact = false, onCodeEntry, passwordLinkInline = !compact }: { returnTo: string; emailFieldId: string; passkeysEnabled: boolean; onUsePassword: () => void; compact?: boolean; onCodeEntry?: (entering: boolean) => void; /** D-440: false when "Use a password instead" lives under "More ways to sign in". */ passwordLinkInline?: boolean }) {
   const online = useOnlineStatus();
   const [stage, setStage] = useState<"email" | "code">("email");
   const [email, setEmail] = useState(() => rememberedSignInEmail("seeker"));
@@ -102,7 +102,7 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
       {!online ? <p role="status" className="text-g-meta text-g-ink-2">{OFFLINE_REASON}</p> : null}
       <GoalButton type="submit" variant="primary" className="w-full" busy={busy} busyLabel="Sending…"
         disabledReason={!online ? OFFLINE_REASON : cleanEmail ? undefined : "Enter your email"}>Email me a sign-in link</GoalButton>
-      {!compact ? <button type="button" className="min-h-11 text-center text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" onClick={onUsePassword}>
+      {passwordLinkInline ? <button type="button" className="min-h-11 text-center text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" onClick={onUsePassword}>
         Use a password instead
       </button> : null}
     </form>

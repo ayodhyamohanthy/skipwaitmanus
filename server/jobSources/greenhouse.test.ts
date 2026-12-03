@@ -87,6 +87,28 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     expect(parseGreenhouseLocation("Remote")).toEqual({ locations: ["Remote"], workMode: "remote" });
   });
 
+  it.each([
+    ["Chicago or Remote", ["Chicago"]],
+    ["New York, NY or Remote", ["New York, NY"]],
+    ["Dublin or Germany (Berlin or Remote)", ["Dublin", "Germany (Berlin)"]],
+    ["South San Francisco, New York City, or Remote ", ["South San Francisco", "New York"]],
+    ["Seattle and Remote", ["Seattle"]],
+    ["New York City, Toronto, Chicago, EMEA, or Remote", ["New York", "Toronto", "Chicago", "EMEA"]],
+    ["Remote, US", ["US"]],
+    ["Chicago or Remote or Seattle", ["Chicago", "Seattle"]],
+    ["Remote or Chicago", ["Chicago"]],
+    ["Portland, OR; Remote", ["Portland, OR"]],
+    ["Trinidad and Tobago; Remote", ["Trinidad and Tobago"]],
+  ])("keeps whole places around work-mode alternatives: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations, workMode: "remote" });
+  });
+
+  it("preserves hybrid precedence and grouped places", () => {
+    expect(parseGreenhouseLocation("Germany (Berlin or Hybrid); Remote")).toEqual({
+      locations: ["Germany (Berlin)"], workMode: "hybrid",
+    });
+  });
+
   it("aliases known names", () => {
     expect(parseGreenhouseLocation("Bangalore")).toEqual({ locations: ["Bengaluru"], workMode: "onsite" });
     expect(parseGreenhouseLocation("NYC")).toEqual({ locations: ["New York"], workMode: "onsite" });

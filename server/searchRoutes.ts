@@ -10,7 +10,7 @@ import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { captureServerError } from "./sentry";
 
 export type SearchRouteDeps = {
-  search: (query: string, clientKey?: string) => Promise<SearchResponse>;
+  search: (query: string, clientKey?: string, location?: string) => Promise<SearchResponse>;
   now?: () => number;
 };
 
@@ -44,7 +44,7 @@ export function registerSearchRoutes(app: Express, deps: SearchRouteDeps) {
     hits.set(key, !hit || at - hit.start >= WINDOW_MS ? { start: at, count: 1 } : { ...hit, count: hit.count + 1 });
 
     try {
-      const result = await deps.search(parsed.data.q, req.ip);
+      const result = await deps.search(parsed.data.q, req.ip, parsed.data.loc);
       res.set("Cache-Control", result.discoveryState === "degraded" ? "private, no-store" : "public, max-age=30").json(result);
     } catch (error) {
       if (error instanceof CompanyDirectoryUnavailableError) {

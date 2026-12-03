@@ -248,9 +248,24 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   // false.
   { table: "companyJobSources", createSql: `CREATE TABLE IF NOT EXISTS \`companyJobSources\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`provider\` varchar(20) NOT NULL, \`boardToken\` varchar(120) NOT NULL, \`evidenceUrl\` varchar(2048) NOT NULL, \`verifiedAt\` timestamp NULL, \`lastFetchedAt\` timestamp NULL, \`lastCount\` int NULL, \`status\` enum('verified','unverified','failing') NOT NULL DEFAULT 'unverified', \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT \`companyJobSources_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`company_job_sources_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`company_job_sources_provider_token_unique\`(\`provider\`,\`boardToken\`), INDEX \`company_job_sources_company_idx\`(\`companyId\`))` },
   { table: "catalogJobs", createSql: `CREATE TABLE IF NOT EXISTS \`catalogJobs\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`sourceId\` int NOT NULL, \`externalId\` varchar(190) NOT NULL, \`title\` varchar(300) NOT NULL, \`rawLocation\` varchar(300) NULL, \`locations\` text NOT NULL, \`workMode\` enum('onsite','hybrid','remote','unknown') NOT NULL DEFAULT 'unknown', \`department\` varchar(200) NULL, \`jobFunction\` varchar(60) NULL, \`level\` int NOT NULL, \`applyUrl\` varchar(2048) NOT NULL, \`snippet\` varchar(400) NOT NULL DEFAULT '', \`publishedAt\` timestamp NULL, \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, \`firstSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`lastSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`closedAt\` timestamp NULL, CONSTRAINT \`catalogJobs_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`catalog_jobs_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, CONSTRAINT \`catalog_jobs_source_fk\` FOREIGN KEY (\`sourceId\`) REFERENCES \`companyJobSources\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`catalog_jobs_source_external_unique\`(\`sourceId\`,\`externalId\`), INDEX \`catalog_jobs_company_closed_idx\`(\`companyId\`,\`closedAt\`), INDEX \`catalog_jobs_company_level_idx\`(\`companyId\`,\`level\`))` },
+  { table: "companySeoSnapshots", createSql: `CREATE TABLE IF NOT EXISTS \`companySeoSnapshots\` (\`domain\` varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`companyId\` int NULL, \`schemaVersion\` tinyint unsigned NOT NULL DEFAULT 1, \`refreshGeneration\` bigint unsigned NOT NULL DEFAULT 0, \`generation\` bigint unsigned NULL, \`payload\` json NULL, \`digest\` char(64) CHARACTER SET ascii COLLATE ascii_bin NULL, \`checkedAt\` datetime(3) NULL, \`expiresAt\` datetime(3) NULL, \`generatedAt\` datetime(3) NULL, \`contentLastmod\` datetime(3) NULL, \`updatedAt\` datetime(3) NOT NULL, CONSTRAINT \`companySeoSnapshots_domain\` PRIMARY KEY (\`domain\`), CONSTRAINT \`company_seo_snapshots_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE SET NULL ON UPDATE RESTRICT, INDEX \`company_seo_snapshots_expiry_idx\` (\`expiresAt\`,\`domain\`), INDEX \`company_seo_snapshots_company_idx\` (\`companyId\`)) ENGINE=InnoDB` },
+
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
+  // SEO-company-migration (0133): SELECT-only readiness requires the complete storage tuple.
+  { table: "companySeoSnapshots", column: "domain", definition: "varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "companySeoSnapshots", column: "companyId", definition: "int NULL" },
+  { table: "companySeoSnapshots", column: "schemaVersion", definition: "tinyint unsigned NOT NULL DEFAULT 1" },
+  { table: "companySeoSnapshots", column: "refreshGeneration", definition: "bigint unsigned NOT NULL DEFAULT 0" },
+  { table: "companySeoSnapshots", column: "generation", definition: "bigint unsigned NULL" },
+  { table: "companySeoSnapshots", column: "payload", definition: "json NULL" },
+  { table: "companySeoSnapshots", column: "digest", definition: "char(64) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "companySeoSnapshots", column: "checkedAt", definition: "datetime(3) NULL" },
+  { table: "companySeoSnapshots", column: "expiresAt", definition: "datetime(3) NULL" },
+  { table: "companySeoSnapshots", column: "generatedAt", definition: "datetime(3) NULL" },
+  { table: "companySeoSnapshots", column: "contentLastmod", definition: "datetime(3) NULL" },
+  { table: "companySeoSnapshots", column: "updatedAt", definition: "datetime(3) NOT NULL" },
   // D-057 (0129): explicit app-clock values; no default or update trigger.
   { table: "identityEmailOwners", column: "normalizedVerifiedEmail", definition: "varchar(320) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
   { table: "identityEmailOwners", column: "canonicalPersonId", definition: "int NOT NULL" },
@@ -308,6 +323,9 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "safetyReports", column: "dueAt", definition: "TIMESTAMP NULL" },
   { table: "companyOpportunities", column: "compensation", definition: "TEXT NULL" },
   { table: "jobs", column: "compensation", definition: "TEXT NULL" },
+  // 0130: additive request display metadata and independent private-target visibility.
+  { table: "jobs", column: "referralRoleTitle", definition: "VARCHAR(180) NULL" },
+  { table: "jobs", column: "isPrivateReferral", definition: "BOOLEAN NOT NULL DEFAULT FALSE" },
   { table: "referralRequests", column: "savedAt", definition: "TIMESTAMP NULL" },
   { table: "notifications", column: "eventKey", definition: "VARCHAR(120) NULL" },
   { table: "notifications", column: "kind", definition: "VARCHAR(32) NULL" },
@@ -545,6 +563,10 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "companyDomains", name: "company_domains_company_idx", columns: "`companyId`", nonUnique: true },
   { table: "jobs", name: "jobs_company_function_idx", columns: "`company`,`jobFunction`", nonUnique: true },
   // Scheduled job runs (0078): the unique key is the single-flight lock.
+  { table: "companySeoSnapshots", name: "PRIMARY", columns: "`domain`" },
+  { table: "companySeoSnapshots", name: "company_seo_snapshots_expiry_idx", columns: "`expiresAt`,`domain`", nonUnique: true },
+  { table: "companySeoSnapshots", name: "company_seo_snapshots_company_idx", columns: "`companyId`", nonUnique: true },
+
   { table: "jobRuns", name: "job_runs_job_window_unique", columns: "`jobName`,`windowKey`" },
   { table: "jobRuns", name: "job_runs_job_started_idx", columns: "`jobName`,`startedAt`", nonUnique: true },
   // Kit credit ledger (0089): the grant key is the idempotency claim.
@@ -673,6 +695,8 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   { table: "bandedReferralBalances", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "bandedFoundingMemberships", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "bandedCheckoutIntents", column: "userId", referencedTable: "users", referencedColumn: "id" },
+  { table: "companySeoSnapshots", column: "companyId", referencedTable: "companies", referencedColumn: "id" },
+
 ];
 
 // The only DDL this module ever runs: the fixed ALTER/CREATE statements derived
