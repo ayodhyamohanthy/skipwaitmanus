@@ -30,8 +30,9 @@ function touch(type: string, y: number) {
 
 afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); setMobileAppShellForTests(null); resetMobileAppShellMemoryForTests(); setScroll(0); vi.restoreAllMocks(); });
 
-describe("switch off", () => {
+describe("switch off (the rollback)", () => {
   it("no back arrow, no app-shell marker, and tab links are ordinary links", () => {
+    setMobileAppShellForTests(false);
     renderAt("/jobs", <GoalShell {...PROPS}><p>page</p></GoalShell>);
     expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
     expect(document.querySelector("[data-mobile-app-shell]")).toBeNull();

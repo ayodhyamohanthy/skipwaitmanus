@@ -22,7 +22,8 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   online = true;
   vi.spyOn(navigator, "onLine", "get").mockImplementation(() => online);
-  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  // A desktop width, answered like a real browser: the phone query "(max-width: 640px)" does not match.
+  vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: !query.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   window.history.replaceState(null, "", "/jobs"); localStorage.clear(); onlineManager.setOnline(true);
 });
 afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); });

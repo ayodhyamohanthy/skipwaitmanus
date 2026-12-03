@@ -26,7 +26,8 @@ beforeEach(() => phone(true));
 afterEach(() => { cleanup(); setMobileAppShellForTests(null); vi.unstubAllGlobals(); });
 
 describe("/jobs on a phone", () => {
-  it("switch off: the discovery frame, no app shell", () => {
+  it("switch off (the rollback): the discovery frame, no app shell", () => {
+    setMobileAppShellForTests(false);
     render(frame("/jobs"));
     expect(screen.queryByTestId("goal-shell")).toBeNull();
     expect(screen.getByRole("link", { name: "skipwait.me home" })).toBeTruthy();
