@@ -26,7 +26,8 @@ beforeEach(() => phone(true));
 afterEach(() => { cleanup(); setMobileAppShellForTests(null); vi.unstubAllGlobals(); });
 
 describe("/jobs on a phone", () => {
-  it("switch off: the discovery frame, no app shell", () => {
+  it("switch off (the rollback): the discovery frame, no app shell", () => {
+    setMobileAppShellForTests(false);
     render(frame("/jobs"));
     expect(screen.queryByTestId("goal-shell")).toBeNull();
     expect(screen.getByRole("link", { name: "skipwait.me home" })).toBeTruthy();
@@ -41,6 +42,18 @@ describe("/jobs on a phone", () => {
     expect(screen.getByText("Job list")).toBeTruthy();
     expect(document.querySelector('[data-skipwait-screen="job-explorer"]')).not.toBeNull();
     expect(screen.getByRole("link", { name: "Openings" }).getAttribute("href")).toBe("/wall");
+  });
+
+  it("switch on: a signed-out visitor keeps the page's Sign in, beside Roles and Openings", () => {
+    setMobileAppShellForTests(true);
+    render(
+      <DiscoveryFrame screen="job-explorer" page="discovery-jobs" current="/jobs" account={<button type="button">Sign in</button>}>
+        <p>Job list</p>
+      </DiscoveryFrame>,
+    );
+    const discover = screen.getByRole("navigation", { name: "Discover" });
+    expect(discover.parentElement?.contains(screen.getByRole("button", { name: "Sign in" }))).toBe(true);
+    expect(screen.getAllByRole("button", { name: "Sign in" })).toHaveLength(1);
   });
 
   it("switch on, desktop width: the discovery frame stays", () => {

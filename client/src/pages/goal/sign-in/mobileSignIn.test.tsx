@@ -4,7 +4,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { emailSignInLink } from "@shared/emailSignIn";
-import GoalSignInPage from "./GoalSignInPage";
+import GoalSignInPage, { MOBILE_SIGNIN_V2 } from "./GoalSignInPage";
 
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
@@ -39,6 +39,35 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
+});
+
+describe("MOBILE_SIGNIN_V2 switch (D-435 (4))", () => {
+  it("is on after the agent phone journeys", () => {
+    expect(MOBILE_SIGNIN_V2).toBe(true);
+  });
+
+  it.each([390, 320])("released default: an unqualified phone entry at %ipx gets the one-screen sign-in", width => {
+    open("", width);
+    render(<GoalSignInPage />);
+    expect(screen.getByRole("heading", { level: 1, name: "What brings you here?" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "I am here to" })).toBeTruthy();
+    expect(screen.queryByLabelText("Email address")).toBeNull();
+  });
+
+  it("released default: a referrer phone entry keeps the work-email code only (login rule D-030)", () => {
+    open("?intent=referrer", 320);
+    render(<GoalSignInPage />);
+    expect(screen.getByRole("heading", { level: 1, name: "Sign in with your work email." })).toBeTruthy();
+    expect(screen.getByTestId("referrer-work-email-otp")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Continue with|password|More ways|passkey/i })).toBeNull();
+  });
+
+  it("released default: desktop keeps the incumbent sign-in", () => {
+    open("?intent=seeker", 1280);
+    render(<GoalSignInPage />);
+    expect(screen.getByRole("heading", { level: 1, name: "Sign in to find or give a referral." })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "I am here to" })).toBeTruthy();
+  });
 });
 
 describe("D-414 mobile sign-in", () => {

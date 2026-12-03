@@ -9,6 +9,13 @@ import { jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
 const { go } = vi.hoisted(() => ({ go: vi.fn() }));
 vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
+// On a phone /jobs sits in the app shell (MOBILE_APP_SHELL, D-459); its signed-out account reads are stubbed as in jobsAppShell.test.tsx.
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false }), useUser: () => ({ user: null }) }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
+vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
+vi.mock("@/components/goal/GoalLanguagePicker", () => ({ GoalLanguagePicker: () => null }));
+vi.mock("@/components/goal/GoalLanguageConsent", () => ({ GoalLanguageConsent: () => null }));
 
 let client: QueryClient;
 let desktop = false;
@@ -20,7 +27,8 @@ function mount(long = false) {
 beforeEach(() => {
   desktop = false;
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: desktop, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  // Width queries answer like a real browser: "(min-width: 641px)" and the phone query "(max-width: 640px)" never both match.
+  vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: query.includes("max-width") ? !desktop : desktop, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
   window.history.replaceState(null, "", "/jobs"); localStorage.clear();
 });

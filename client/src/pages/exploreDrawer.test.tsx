@@ -91,7 +91,7 @@ const renderPage = () => render(<QueryClientProvider client={new QueryClient({ d
 const renderCompanyDoor = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ExploreCompany /></QueryClientProvider>);
 const openWipro = async () => {
   renderPage();
-  fireEvent.click(await screen.findByRole("link", { name: "Wipro" }));
+  fireEvent.click(await screen.findByRole("link", { name: /^Wipro / }));
   return screen.findByTestId("goal-drawer");
 };
 const fillLink = (drawer: HTMLElement, value = "https://careers.wipro.com/jobs/1234567-product-designer") => {
@@ -334,7 +334,7 @@ describe("ask drawer", () => {
     fillReasons(drawer);
     fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByTestId("goal-drawer")).toBeNull());
-    fireEvent.click(screen.getByRole("link", { name: "Merkle" }));
+    fireEvent.click(screen.getByRole("link", { name: /^Merkle / }));
     const next = await screen.findByTestId("goal-drawer");
     expect((within(next).getByLabelText("Job link") as HTMLInputElement).value).toBe("");
     expect((within(next).getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toBe("");
@@ -346,7 +346,7 @@ describe("ask drawer", () => {
   it("offers no alert on a company the directory marks closed, because that would reveal availability (D-176, D-174 door-neutral)", async () => {
     const fetchMock = stub({ directory: WIPRO_CLOSED });
     renderPage();
-    fireEvent.click(await screen.findByRole("link", { name: "Wipro" }));
+    fireEvent.click(await screen.findByRole("link", { name: /^Wipro / }));
     const drawer = await screen.findByTestId("goal-drawer");
     expect(within(drawer).queryByRole("button", { name: "Get told when a referrer joins" })).toBeNull();
     expect(within(drawer).queryByText(/No verified employee/i)).toBeNull();

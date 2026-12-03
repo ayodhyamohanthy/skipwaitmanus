@@ -9,6 +9,8 @@ import { fetch as undiciFetch } from "undici";
 import { pinnedDispatcher } from "../jobLinkPreview";
 
 export const JOB_SOURCE_TIMEOUT_MS = 20_000;
+/** Names SkipWait's crawler with a contact URL (D-452 (4)); robots.txt groups for "skipwait" or "skipwait.me" apply. */
+export const JOB_SOURCE_USER_AGENT = "skipwait.me job catalog (+https://skipwait.me/contact)";
 export const JOB_SOURCE_MAX_BYTES = 25 * 1024 * 1024;
 
 /** Allowlisted hosts for external job board APIs (D-174-job-catalog, D-174-job-sources-more). */
@@ -81,7 +83,7 @@ async function fetchGuardedBytes(
       dispatcher,
       redirect: "manual",
       signal: AbortSignal.timeout(JOB_SOURCE_TIMEOUT_MS),
-      headers: { accept: opts.accept, "user-agent": "skipwait.me job catalog" },
+      headers: { accept: opts.accept, "user-agent": JOB_SOURCE_USER_AGENT },
     });
   } catch {
     return { ok: false, reason: "network_error" };
