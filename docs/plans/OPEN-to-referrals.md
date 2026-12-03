@@ -189,7 +189,46 @@ CREATE TABLE IF NOT EXISTS openReferralOutbox (
 2. "Shortlisted" could read as the company shortlisting the seeker. Recommended label: "Accepted". Default: the owner's "Shortlisted".
 3. Pilot companies for the release row. Default: the owner names them at release.
 
+### OPEN-schema continuation receipt — December 3, 2026
+
+Current main `6b3afafee` and `instructions.md`, BRIEF/PRD/AGENTS, BUILD_CONTINUITY,
+COLLABORATION, delegation, gate, roadmap and decisions through D-466 were read.
+Official takeover `74f0eb2d5` assigned `Codex GPT-6 · 6f78` after two 25-second
+lock retries. The prior `7c5d` worktree's staged draft remains untouched; its
+six-model/test/manifest changes are recovered into an isolated worktree on the
+same published task history, with main's newer REACH and request-title fields
+preserved. D-460/D-461 govern the separate RSEARCH rows; this slice preserves
+D-425's already-applied, dormant schema without adding a flow or changing policy.
+
+10/10 precheck: models match immutable 0131 columns, nullability, defaults,
+ASCII binary keys, generated open-pair slot, indexes, named restrictive foreign
+keys and CHECK expressions. Inserts omit generated `openSlot` and retain UTC
+milliseconds. Readiness refuses missing storage, columns, indexes or foreign
+keys, recovers on a healthy retry, and executes SELECTs only. No new audience,
+device, language, entry or network path is introduced; feature journeys remain
+the later rows' acceptance. The switch stays false and the pilot list empty.
+
+Production prerequisite verified from actual normal Deploy API logs:
+[46817414463](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46817414463)
+applied 0131 at 2026-12-02 05:34:42Z and converged on `dbcb8a91a`;
+[46851985072](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46851985072)
+reported it already applied at 09:37:50Z and converged ready on `b60f64b55`.
+Source SHA-256 is `55ecfd8346fc43cbc68d6ac3c6f5ee749d31d1ec7254e511b085def36ff0c07f`;
+the runner checks the recorded hash before its skip. No separate privileged
+ledger read or database write is claimed. The red-first run on main's runtime
+with the recovered test produced 15 failures and 2 passes: missing models,
+missing manifests and readiness incorrectly accepting absent OPEN storage.
+
+Validation on main integrated at `6b3afafee`: six focused suites passed 250 tests,
+including all 142 OPEN schema/readiness cases; `pnpm check`, `pnpm build`, token
+audit, migration lint, deploy-trigger coverage, scope check and whitespace check
+passed. The broad local suite hit the unchanged picker verdict-integration test's
+20-second timeout; the same test timed out alone, and this session stopped its
+broad run without claiming a full pass. Exact-head required CI, real-MySQL journeys
+and canonical release readiness remain required. No test timeout or assertion was
+changed to hide that result.
+
 ## Status
 - OPEN-contracts: built — Cline GPT-6 · b421 — 2026-12-01 — `agent/queue/open-contracts`: strict shared contracts, 55 contract tests and six-table migration blueprint; 64 focused tests, typecheck and repository audits passed; full gate and protected PR CI pending, feature off.
 - OPEN-migration: make green — GPT-6.1 Sol · 1af9 — December 2, 2026 — [#1876](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1876): replay metadata and FK drift setup repaired without changing the six-table DDL; all 17 isolated real-MySQL 8.0.46 scenarios pass, including partial/replay, drift refusal, concurrent pair uniqueness and quota rollback. Required CI and production checksum acceptance pending; feature off.
-- OPEN-schema: in progress — GPT-6.1 Sol · 7c5d — 2026-12-02 — branch agent/queue/open-schema
+- OPEN-schema: built — Codex GPT-6 · 6f78 — 2026-12-03 — `agent/queue/open-schema`: recovered six 0131 models and read-only readiness declarations; red-first 15 failures, focused 250/250, typecheck/build/audits passed; full local suite hit an unchanged picker timeout, protected CI/MySQL journeys/live readiness pending; feature off.
