@@ -93,9 +93,14 @@ export function GoalSeekerForm({ returnTo, emailLinkEnabled = EMAIL_SIGN_IN_LINK
           : <GoalSeekerPasswordForm compact returnTo={returnTo} />}
         {!enteringCode ? <>
           <GoalButton variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(goalSeekerSocialUrl("google", returnTo))}>Continue with Google</GoalButton>
-          <GoalButton variant="ghost" className="w-full" onClick={() => { setMethod(emailLinkEnabled ? "email" : "password"); setMoreOpen(true); }}>More ways to sign in</GoalButton>
         </> : null}
-        <GoalSheet open={moreOpen} onOpenChange={setMoreOpen} title="More ways to sign in" description="Use the same account with another sign-in method.">
+        <GoalSheet
+          open={moreOpen}
+          onOpenChange={setMoreOpen}
+          title="More ways to sign in"
+          description="Use the same account with another sign-in method."
+          trigger={!enteringCode ? <GoalButton variant="ghost" className="w-full" onClick={() => setMethod(emailLinkEnabled ? "email" : "password")}>More ways to sign in</GoalButton> : undefined}
+        >
           <div className="max-h-[calc(100dvh-120px)] overflow-y-auto overscroll-contain">
             {emailLinkEnabled && method === "password"
               ? <GoalSeekerPasswordForm compact returnTo={returnTo} onUseEmail={() => setMoreOpen(false)} />

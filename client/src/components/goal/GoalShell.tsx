@@ -48,7 +48,7 @@ function CreditsPill({ credits, compact, linked }: { credits: GoalShellCredits; 
   if (credits.state === "error") {
     // Never show 0 when the balance failed to load.
     return (
-      <span data-testid="goal-credits-pill" className={cn("inline-flex whitespace-nowrap text-g-meta text-g-ink-2", compact ? "flex-col items-start gap-0" : "items-center gap-2")}>
+      <span data-testid="goal-credits-pill" className={cn("inline-flex text-g-meta text-g-ink-2", compact ? "max-w-24 flex-col items-start gap-0" : "items-center gap-2 whitespace-nowrap")}>
         Balance didn't load
         <GoalButton size="xs" variant="ghost" onClick={credits.onRetry}>Retry</GoalButton>
       </span>
@@ -124,13 +124,13 @@ export function GoalShell({ active, verifiedReferrer, pageTitle, credits, referr
       data-testid="goal-shell"
       data-mobile-app-shell={app.enabled ? "" : undefined}
       className={cn(
-        "g-scope grid min-h-screen",
+        "g-scope grid min-h-screen max-gdesk:grid-cols-[minmax(0,1fr)]",
         drawer ? "gdesk:grid-cols-[var(--g-rail-w)_minmax(0,1fr)_var(--g-drawer-w)]" : "gdesk:grid-cols-[var(--g-rail-w)_minmax(0,1fr)]",
         "gdesk:grid-rows-[var(--g-topbar-h)_minmax(0,1fr)]",
         balanceError
           ? hideBottomBar
-            ? "max-gdesk:grid-rows-[72px_minmax(calc(100vh-72px),auto)]"
-            : "max-gdesk:grid-rows-[72px_minmax(calc(100vh-72px-56px),auto)_56px]"
+            ? "max-gdesk:grid-rows-[88px_minmax(calc(100vh-88px),auto)]"
+            : "max-gdesk:grid-rows-[88px_minmax(calc(100vh-88px-56px),auto)_56px]"
           : hideBottomBar
             ? "max-gdesk:grid-rows-[56px_minmax(calc(100vh-56px),auto)]"
             : "max-gdesk:grid-rows-[56px_minmax(calc(100vh-56px-56px),auto)_56px]",
@@ -163,7 +163,7 @@ export function GoalShell({ active, verifiedReferrer, pageTitle, credits, referr
       </nav>
 
       {/* Top bar */}
-      <header className={cn("sticky top-0 z-20 self-start gdesk:col-start-2 gdesk:col-end-[-1] gdesk:row-start-1 flex h-14 items-center gap-2 border-b border-g-hairline bg-g-surface pr-3 pl-6", "max-gdesk:gap-1 max-gdesk:pr-1 max-gdesk:pl-2.5", balanceError && "max-gdesk:h-[72px]")}>
+      <header className={cn("sticky top-0 z-20 self-start gdesk:col-start-2 gdesk:col-end-[-1] gdesk:row-start-1 flex h-14 items-center gap-2 border-b border-g-hairline bg-g-surface pr-3 pl-6", "max-gdesk:gap-1 max-gdesk:pr-1 max-gdesk:pl-2.5", balanceError && "max-gdesk:h-[88px]")}>
         {/* phone: avatar left, no wordmark (BRIEF.md §149) */}
         <span className="gdesk:hidden mx-0.5 flex items-center gap-2">
           {app.backHref ? (
@@ -178,7 +178,7 @@ export function GoalShell({ active, verifiedReferrer, pageTitle, credits, referr
         <h1 className="max-gdesk:hidden text-g-meta text-g-ink-3">{pageTitle}</h1>
         <span className="ml-auto flex items-center gap-2">
           {languagePicker}
-          <BetaBadge tone="goal" />
+          <span className="inline-flex max-gdesk:hidden"><BetaBadge tone="goal" /></span>
           <span className="max-gdesk:hidden"><CreditsPill credits={credits} linked={referralCountLinked} /></span>
           <span className="gdesk:hidden"><CreditsPill credits={credits} compact linked={referralCountLinked} /></span>
           {showAlerts ? (
