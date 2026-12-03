@@ -260,7 +260,7 @@ describe("GoalCompanyRow", () => {
   it("is a 52px selectable row named by company, with no availability framing (D-176), never a fake link", async () => {
     const onSelect = vi.fn();
     render(<GoalCompanyRow name="Wipro" initials="W" functions={["Engineering", "Data"]} onSelect={onSelect} />);
-    const row = screen.getByRole("button", { name: "Wipro" });
+    const row = screen.getByRole("button", { name: /^Wipro / });
     expect(row.className).toContain("h-[52px]");
     expect(row.getAttribute("href")).toBeNull();
     expect(screen.queryByTestId("goal-availability")).toBeNull();
@@ -271,15 +271,26 @@ describe("GoalCompanyRow", () => {
   it("with href is a real anchor to the company page; a plain click is enhanced into the drawer", async () => {
     const onSelect = vi.fn();
     render(<GoalCompanyRow name="Wipro" initials="W" functions={["Engineering"]} href="/explore/wipro" onSelect={onSelect} />);
-    const row = screen.getByRole("link", { name: "Wipro" });
+    const row = screen.getByRole("link", { name: /^Wipro / });
     expect(row.getAttribute("href")).toBe("/explore/wipro");
     await userEvent.click(row);
     expect(onSelect).toHaveBeenCalled();
   });
 
+  // #1948 (axe label-content-name-mismatch, WCAG 2.5.3): an aria-label of the name alone hid the visible
+  // functions line from the accessible name, so the row's name is its visible text, company first.
+  it.each([
+    ["button", undefined],
+    ["link", "/explore/wipro"],
+  ] as const)("as a %s, is named by its visible text: company, then functions, with no aria-label", (role, href) => {
+    render(<GoalCompanyRow name="Wipro" initials="W" functions={["Engineering", "Data"]} href={href} onSelect={() => {}} />);
+    const row = screen.getByRole(role, { name: "Wipro Engineering · Data" });
+    expect(row.hasAttribute("aria-label")).toBe(false);
+  });
+
   it("marks the selected row with the ink bar and aria-current", () => {
     render(<GoalCompanyRow name="Merkle" initials="M" functions={["Design"]} selected />);
-    const row = screen.getByRole("button", { name: "Merkle" });
+    const row = screen.getByRole("button", { name: /^Merkle / });
     expect(row.getAttribute("aria-current")).toBe("true");
     expect(row.className).toContain("bg-g-surface-selected");
   });
