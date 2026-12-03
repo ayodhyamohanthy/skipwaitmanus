@@ -970,7 +970,7 @@
       "lane": "xp-request-role-title",
       "branch": "agent/queue/xp-request-role-title",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-449",
       "dependsOn": [
         "XP-request-role-title-migration"
       ],
@@ -997,6 +997,18 @@
         "server/jobExplorerRoutes.test.ts",
         "server/jobFunctionRoutes.test.ts",
         "server/askNoteProjection.test.ts",
+        "server/savedRoleState.test.ts",
+        "server/db.landedJourney.test.ts",
+        "server/db.referralPassReopen.test.ts",
+        "server/opportunityTargetUrl.test.ts",
+        "server/inMemoryDrizzle.testkit.ts",
+        "server/db.askCostStored.test.ts",
+        "server/db.askPinnedWork.test.ts",
+        "server/db.askOutOfCredits.test.ts",
+        "server/db.companyCap.test.ts",
+        "server/db.openAskSlots.test.ts",
+        "server/db.opportunityFirstLook.test.ts",
+        "server/privateReferralRoutes.requestInboxLink.test.ts",
         "server/privateReferralRoutes.integration.test.ts",
         "server/referrerOneClickReview.test.ts",
         "server/reviewDeliveryRetry.test.ts",
@@ -13775,8 +13787,31 @@
       "status": "in-review",
       "syncedTo": "D-449",
       "dependsOn": [],
-      "owns": ["client/index.html", "client/src/bootSnapshotReveal.test.ts", "docs/plans/assignments.json"],
+      "owns": [
+        "client/index.html",
+        "client/src/bootSnapshotReveal.test.ts",
+        "docs/plans/assignments.json"
+      ],
       "note": "Owner saw the old landing (logo and headline) before every other page on his phone. Cause: Pages serves the landing's prerendered HTML for routes without their own, and index.html revealed it after 2.5s while the app bundle was still downloading. Built by a Claude Code session (D-447).",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FIX-schema-bigint-default",
+      "title": "drizzle-kit crashes on companySeoSnapshots.refreshGeneration's BigInt default, so e2e journeys fail at database setup on every pull request; use sql`0` and pin it with a test",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "fix-schema-bigint-default",
+      "branch": "agent/queue/fix-schema-bigint-default",
+      "status": "in-review",
+      "syncedTo": "D-449",
+      "dependsOn": [],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/drizzleSchemaSerializable.test.ts",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Found Dec 3 while landing BOOT-no-wrong-snapshot: since 1256fa0f7 (SEO-company-backend, migration 0133) every runtime PR's e2e journeys job fails with 'drizzle-kit push of the head schema failed' (TypeError: Do not know how to serialize a BigInt). Exported DDL stays DEFAULT 0, matching 0133. Built by a Claude Code session (D-447).",
       "epic": "ROADMAP"
     },
     {
