@@ -16,10 +16,14 @@ import "./index.css";
 import { bootstrapSmoke, smokeFetch } from "./contexts/smokeRuntime";
 import { captureClientError, initClientSentry, testClientSentry } from "./lib/sentry";
 import { reportQueryCacheError } from "./lib/apiFetch";
+import { reloadOnceForStaleChunk } from "./lib/lazyWithReload";
 import { initClarity } from "./lib/clarity";
 import { applyAnalyticsConsent, readCookieConsent } from "./components/CookieConsent";
 
 const clientSentryActive = initClientSentry();
+// SENTRY-dec3: Vite reports a page file that failed to preload (gone after a deploy); reload once instead of
+// letting the import fail. A second failure inside a minute is left to the error screen (reloadOnceForStaleChunk).
+window.addEventListener("vite:preloadError", event => { if (reloadOnceForStaleChunk()) event.preventDefault(); });
 if (import.meta.env.DEV) {
   console.info(`[Sentry] client reporting ${clientSentryActive ? "ACTIVE" : "INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"}`);
   window.__sentryTest = testClientSentry;

@@ -152,6 +152,29 @@ function defaultHttpIntegrations() {
 /** Tests only: a capturing transport and a sample rate, so a privacy test sees every event and transaction. */
 export type ServerSentryTestOverrides = Pick<Sentry.NodeOptions, "transport" | "tracesSampleRate">;
 
+const SERVER_TRACES_SAMPLE_RATE = 0.1;
+const HEALTH_PATH = /^\/api\/health(?:[/?#]|$)/;
+
+function requestPath(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value) return undefined;
+  if (value.startsWith("/")) return value;
+  try { return new URL(value).pathname; } catch { return undefined; }
+}
+
+/**
+ * SENTRY-dec3: health probes (`/api/health` and below, hit by the watchdog every few minutes) are never traced, so
+ * their deliberate repeated database reads stop showing up as N+1 performance issues and stop using Sentry quota.
+ * Their errors are still reported. Every other request keeps the configured rate.
+ */
+/** The parts of Sentry's sampling context this reads (structurally the SDK's TracesSamplerSamplingContext). */
+export type TraceSamplingInput = { readonly name: string; readonly attributes?: Readonly<Record<string, unknown>>; readonly normalizedRequest?: { readonly url?: string } };
+
+export function serverTraceRate(context: TraceSamplingInput, configuredRate: number): number {
+  const attributes = context.attributes ?? {};
+  const candidates = [context.normalizedRequest?.url, attributes["url.path"], attributes["http.target"], attributes["http.route"], attributes["http.url"], attributes["url.full"], context.name.split(" ")[1]];
+  return candidates.some(candidate => HEALTH_PATH.test(requestPath(candidate) ?? "")) ? 0 : configuredRate;
+}
+
 export function initServerSentry(overrides: ServerSentryTestOverrides = {}): boolean {
   if (initialized) return true;
   const dsn = process.env.SENTRY_DSN;
@@ -160,7 +183,9 @@ export function initServerSentry(overrides: ServerSentryTestOverrides = {}): boo
     dsn,
     release: serverRelease(),
     environment: process.env.NODE_ENV === "production" ? "production" : "development",
-    tracesSampleRate: 0.1,
+    tracesSampleRate: SERVER_TRACES_SAMPLE_RATE,
+    // Reads the client's configured rate at sampling time, so a test that raises it still samples (see sentry.test.ts).
+    tracesSampler: context => serverTraceRate(context, Sentry.getClient()?.getOptions().tracesSampleRate ?? SERVER_TRACES_SAMPLE_RATE),
     sendDefaultPii: false,
     // The SDK attaches incoming request bodies (up to 10 KB) to every event and sampled transaction unless told
     // not to, whatever sendDefaultPii says. Bodies carry passwords, emails and reset tokens: never capture them.
