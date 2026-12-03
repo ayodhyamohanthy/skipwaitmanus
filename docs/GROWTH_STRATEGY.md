@@ -13,6 +13,8 @@ Not now: paid ads, a broad Product Hunt or Reddit launch, payouts or perks for r
 
 ### v3.3 board decision: focus until the go-live gate (Dec 3 2026, D-461)
 
+**Core journeys first (D-462):** warm referrer outreach starts once `JOURNEY-referrer-10` passes live on phone and desktop; wide seeker outreach waits for `JOURNEY-seeker-10`; one-to-one seeker replies for the five target companies go on meanwhile.
+
 Until 10 companies have a reachable verified referrer: the founder's outreach first (engine 1, 10 messages a day, agents draft), then switching on what is built, every careers-page job, the weekly reach number, and referring in a minute. New features (best bets, referrer candidate search) wait behind the gate. Reported every Monday: companies with a reachable referrer, weekly active seekers and referrers, 4-week retention and paid sends.
 
 ### v3.2 addendum: the reward flywheel (Dec 3 2026, D-450)
