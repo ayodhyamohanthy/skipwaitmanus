@@ -458,13 +458,15 @@ export const catalogJobs = mysqlTable("catalogJobs", {
 // The aggregate-free payload is parsed by server/companySeoSnapshot; refreshGeneration
 // is reserved durably so an older source read cannot overwrite newer content.
 export const companySeoSnapshots = mysqlTable("companySeoSnapshots", {
-  domain: varchar("domain", { length: 255 }).notNull(),
-  companyId: int("companyId").references(() => companies.id, { onDelete: "set null", onUpdate: "restrict" }),
+  // 0133 creates domain and digest as ascii_bin and names its foreign key; the schema matches exactly, so a
+  // drizzle-kit push builds the same table the migration validates (e2e journeys, GATE-migration-apply).
+  domain: continuityAsciiSubject("domain").notNull(),
+  companyId: int("companyId"),
   schemaVersion: tinyint("schemaVersion", { unsigned: true }).default(1).notNull(),
-  refreshGeneration: bigint("refreshGeneration", { mode: "bigint", unsigned: true }).default(BigInt(0)).notNull(),
+  refreshGeneration: bigint("refreshGeneration", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
   generation: bigint("generation", { mode: "bigint", unsigned: true }),
   payload: json("payload").$type<CompanySeoSnapshotPayload>(),
-  digest: char("digest", { length: 64 }),
+  digest: continuityAsciiChar("digest", { length: 64 }),
   checkedAt: datetime("checkedAt", { fsp: 3 }),
   expiresAt: datetime("expiresAt", { fsp: 3 }),
   generatedAt: datetime("generatedAt", { fsp: 3 }),
@@ -474,6 +476,7 @@ export const companySeoSnapshots = mysqlTable("companySeoSnapshots", {
   primaryKey({ columns: [table.domain] }),
   index("company_seo_snapshots_expiry_idx").on(table.expiresAt, table.domain),
   index("company_seo_snapshots_company_idx").on(table.companyId),
+  foreignKey({ name: "company_seo_snapshots_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("set null").onUpdate("restrict"),
 ]);
 
 // Scheduled job runs (0078). Contract: shared/scheduledJobs.ts. One row per job
@@ -602,6 +605,9 @@ export const assistantApprovals = mysqlTable("assistantApprovals", {
 export const jobs = mysqlTable("jobs", {
   id: int("id").autoincrement().primaryKey(),
   title: varchar("title", { length: 180 }).notNull(),
+  // Presentation and visibility only; the original fields remain the billing inputs.
+  referralRoleTitle: varchar("referralRoleTitle", { length: 180 }),
+  isPrivateReferral: boolean("isPrivateReferral").default(false).notNull(),
   company: varchar("company", { length: 160 }).notNull(),
   location: varchar("location", { length: 120 }).notNull(),
   compensation: text("compensation"), // human-readable pay range; free-text

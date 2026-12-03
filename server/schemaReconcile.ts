@@ -323,6 +323,9 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "safetyReports", column: "dueAt", definition: "TIMESTAMP NULL" },
   { table: "companyOpportunities", column: "compensation", definition: "TEXT NULL" },
   { table: "jobs", column: "compensation", definition: "TEXT NULL" },
+  // 0130: additive request display metadata and independent private-target visibility.
+  { table: "jobs", column: "referralRoleTitle", definition: "VARCHAR(180) NULL" },
+  { table: "jobs", column: "isPrivateReferral", definition: "BOOLEAN NOT NULL DEFAULT FALSE" },
   { table: "referralRequests", column: "savedAt", definition: "TIMESTAMP NULL" },
   { table: "notifications", column: "eventKey", definition: "VARCHAR(120) NULL" },
   { table: "notifications", column: "kind", definition: "VARCHAR(32) NULL" },
