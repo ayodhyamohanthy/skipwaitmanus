@@ -41,14 +41,14 @@ A company name that is also a word or product (Notion, Rippling, Square, Box) st
 Implementation scope: `server/companyDiscovery.ts`, `server/companyDiscoverySources.ts`, their focused tests, `server/search.test.ts`, this packet and this row's `assignments.json` scope. Keep the existing exported discovery/search contracts. After the normal Wikidata pass, one bounded company-class search may recover an exact name; only a typed, exact-name company's own English Wikipedia article may supply a missing website, and only one unambiguous matching registrable domain is accepted. Provider schemas, four-second request deadlines, existing budget/concurrency/breaker/cache limits, partial-result degradation and product/place rejection remain. No migration, dependency, config, activation or charging change. Verify the preserved red fixtures, discovery/search/route consumers, typecheck and build before the protected PR; canonical release acceptance stays separate.
 
 ### SEARCH-jobs-more-sources (Tier 2)
-Read more permitted, keyless careers sources with the D-424 (3) ownership proof (the board must prove it is the company's), the same caps, filters and level/function classifiers, and honest states. Robots and terms were checked Dec 1 2026; re-check each at build time and record it here:
+Read more permitted, keyless careers sources with the D-424 (3) ownership proof (the board must prove it is the company's), the same caps, filters and level/function classifiers, and honest states. Robots and terms were checked Dec 2, 2026; re-check each at build time and record it here:
 
 | Source | Status |
 |---|---|
 | Workable (`apply.workable.com`) | robots allows all |
 | Personio tenant feed (`<slug>.jobs.personio.de`) | `Allow: /` |
-| BambooHR (`<slug>.bamboohr.com`) | allows all |
-| Rippling ATS (`ats.rippling.com`) | disallows only `/internal/` |
+| BambooHR (`<slug>.bamboohr.com`) | Adapter disabled; Terms §4.2 restricts robots/spiders from monitoring or copying Service content except customer-data export under the docs. [Official terms](https://www.bamboohr.com/legal/terms-of-service) were checked Dec 2, 2026; last updated Sep 18, 2026. |
+| Rippling ATS (`ats.rippling.com`) | Adapter disabled; [Customer Terms §2.6](https://static-assets.ripplingcdn.com/legal/en-US/customer_terms_of_service.html) (last updated Nov 4, 2026) restrict automated systems and scraping (checked Dec 2 2026), although robots allows the public path; not read under D-424 (4)/D-423. |
 | Teamtailor career sites | disallows only app paths |
 | Recruitee tenant (`<slug>.recruitee.com`) | no robots; `api.recruitee.com` disallows all and is not used |
 | schema.org `JobPosting` on the company's own official careers page | only where that site's robots allow, e.g. `jobs.zalando.com` allows |
@@ -210,6 +210,22 @@ No price, money rule, login rule or legal text changes. Nothing is charged befor
 - Dec 3 2026: D-452 (owner) makes every careers-page job the top priority, read only from free, permitted sources and never by evading a block; it rules that Rippling's job API is not read (its terms restrict scraping) and moves SEARCH-workday-boards up beside this packet's rows (Claude Code · a746).
 - Dec 3 2026: D-453 rules the SEARCH-jobs-index block: build now from directory companies and company discovery; REACH-backend's company-resolution receipts and careers-site evidence improve the order when they land and do not hold the row (Claude Code · a746).
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
+- SEARCH-jobs-more-sources: done when its pull request merges (row set `done` in that pull request) — Claude Code · 4f98 (took over from GPT-6.1 Sol · 71b2) — 2026-12-03 — `7a218a255`; the Rippling terms question is answered by D-424 (4)/D-423 (a source whose terms forbid reading is not read): Rippling now answers absent before any request, robots.txt included, exactly like BambooHR (`TERMS_FORBID_READING` in `server/jobSources/careerBoards.ts`), with detection, parser and ownership-witness code kept fixture-tested. Verified locally after merging main `3370de476`: 49 career-source tests and 220 tests across the 17 focused jobs/search files pass, `pnpm check`, `pnpm build` and the scope check pass. Canonical release and 24-hour watch unverified.
+
+### December 2 takeover verification
+
+Read receipt: main `9170b102b660f45239cddb8af035e23a62581eba`; `instructions.md`, BRIEF/PRD/AGENTS, BUILD_CONTINUITY, COLLABORATION, BUGFREE_GATE, queue, this packet and D-426–D-431 checked. Prior carrier had source commit `8b8781a53` and no PR. The previous session's dirty worktree is preserved and untouched; official takeover uses a separate session worktree and pushes only to the assigned task carrier. Growth loop L1: more accurate company jobs support an honest next referral action.
+
+The takeover fixes early caching of partial structured lists, selected robots crawl-delay groups and public/private-suffix ownership using the existing `tldts` dependency. Exports and response shape remain compatible. No schema, dependency, configuration, price, sign-in or legal-copy change. Local fixtures are verification data only; provider admission and canonical exact-release acceptance remain separate.
+
+Teamtailor pagination follow-up: three tests failed on the preserved reader (100-job truncation, later-page failure, ignored offset), then passed with offset traversal and duplicate-page refusal; all 38 source/completeness/pagination tests passed together. [Official Teamtailor RSS documentation](https://support.teamtailor.com/en/articles/659553-job-feed-in-xml) documents the 100-job default and `offset` parameter; read December 2, 2026. The public `career.teamtailor.com/jobs.rss` returned HTTP 200 with 16 items during this session. No canonical deployment or 24-hour watch is claimed.
+- `SEARCH-jobs-more-sources` implements the bounded feed/structured-data readers and official-link ownership checks; `SEARCH-careers-site-detect` separately owns finding careers links from homepages/sitemaps, broader ATS detection and scheduled refresh. No duplicate discovery path is added here.
+
+### Crawler-selection precheck and repair
+
+Seeker moment: a company result must show genuine, complete jobs or an honest retry, never a missing list caused by applying another crawler's rules. For seekers/referrers on any device, language, entry path or network, this backend step preserves the existing accessible filters, referral actions and offline/error UI; it adds no new audience flow. Trust requires company proof, source permission, bounded reads, no partial-list caching and no data/charging change. These are this step's 10/10 conditions, not a claim that the global D-430 journey bar has passed.
+
+The robots selector incorrectly treated the descriptive `catalog` word in its HTTP User-Agent as crawler identity. It now selects using the crawler identifier rather than incidental description text. A behavioral regression covers both unwanted denial and a false permission from another crawler's Allow rule; matching SkipWait and default-group behavior stay covered. No provider policy, robots restriction, budget, cap or authentication boundary is relaxed.
 - SEARCH-worldwide-request-release: make green — Cline GPT-6 · 5111 — December 2, 2026 — takeover `6e6737b3a` on [#1895](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1895); prior CI passed MySQL journeys/build/typecheck but five switch-off assumptions failed; integrated validation, canonical captures and 24 h watch remain unverified.
 - SEARCH-find-every-company: in progress — GPT-6 · e0a4 — 2026-12-01 — takeover `d751d8a0f`, preserved red fixtures `b8fab3cab`; 113 focused tests/typecheck/build/static audits pass, real-source HTTP 200 returns Notion/Rippling/Box; full-suite and canonical release remain unverified.
 - Dec 1 2026: D-432 adds SEARCH-jobs-index and SEARCH-jobs-results-page and the always-there careers link to SEARCH-careers-site-detect (Claude Code · cb1d).

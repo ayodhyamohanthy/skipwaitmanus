@@ -520,7 +520,7 @@
       "tier": 2,
       "lane": "search-jobs-more-sources",
       "branch": "agent/queue/search-jobs-more-sources",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-452",
       "dependsOn": [],
       "owns": [
