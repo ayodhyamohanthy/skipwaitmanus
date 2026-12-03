@@ -32,9 +32,25 @@ beforeEach(() => { Object.assign(auth, { isLoaded: true, isSignedIn: false }); w
 afterEach(() => { cleanup(); setPhone(false); });
 
 describe("MOBILE_LANDING_V2 switch", () => {
-  it("stays off while physical-phone acceptance is outstanding", () => {
-    expect(MOBILE_LANDING_V2).toBe(false);
-    expect(PUBLIC_ROUTES.some(r => r.route === "/how-it-works")).toBe(false);
+  it("is on after the agent phone journeys (D-435 (4)); /how-it-works is listed with it", () => {
+    expect(MOBILE_LANDING_V2).toBe(true);
+    expect(PUBLIC_ROUTES.some(r => r.route === "/how-it-works")).toBe(true);
+  });
+
+  it("released default: a signed-out phone gets the one-screen landing, desktop the current one", () => {
+    setPhone(true);
+    const view = render(<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />);
+    expect(screen.getByTestId("goal-mobile-landing")).toBeTruthy();
+    view.unmount();
+    setPhone(false);
+    render(<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />);
+    expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
+    expect(screen.getByText("Verified referral matching")).toBeTruthy();
+  });
+
+  it("released default: the cold snapshot carries the phone entry", () => {
+    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+    expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')).toBeTruthy();
   });
 
   it("off: a phone visitor still gets the current landing", () => {
