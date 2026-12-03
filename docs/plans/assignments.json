@@ -406,7 +406,7 @@
       "tier": 2,
       "lane": "qa-a11y-precision",
       "branch": "agent/queue/qa-a11y-precision",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-466",
       "dependsOn": [],
       "epic": "ROADMAP",
