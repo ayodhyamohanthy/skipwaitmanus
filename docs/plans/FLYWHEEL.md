@@ -42,6 +42,26 @@ Each turn of the wheel brings the next side in.
 5. The `SHARE-*` chain, already registered.
 6. Measurement: the weekly reach report (`REACH-*`) gains two counts, verified referrers who arrived through an invite and seekers who arrived through one, so the wheel's speed is a number, not a feeling.
 
-## 5. Status
+## 5. What the giants did, and what transfers (owner, Dec 3: "have all viral strategies all trillion dollar startups used to grow their network, which works as moat", "we should increase our moat")
+
+Virality is distribution; a moat is what a copycat can't take. Features are copyable. What isn't: **who has verified at each company, and what happened to every request.** Every move below either feeds that or is rejected.
+
+| Playbook (who) | SkipWait version | Rating | Where |
+|---|---|---|---|
+| Win one dense network at a time (Facebook: Harvard, then campus by campus; Slack and Zoom: one team, then the company) | Company by company: 3 verified referrers at one company before the next; colleague invite inside the company | 9 | GROWTH engine 1, `FLYWHEEL-colleague-invite`, `REACH-*` |
+| Public pages that search indexes (LinkedIn profiles, Amazon product pages) | A public page per company with its jobs, readable without JavaScript and by AI assistants | 9 | Live (D-443, D-448) |
+| Every artifact carries the brand (Hotmail's signature line, Calendly's booking link) | A referrer's own request link ("request a referral from me"), the impact card and the share post, each honest and sent by the person | 8 | Live link, `SHARE-impact-card-release`, `SHARE-*` |
+| Two-sided invite bonus (PayPal, Dropbox) | 1 and 1 friend invite (live); a bigger reward for bringing a referrer (owner yes) | 7 | `FLYWHEEL-supply-reward` |
+| Data network effect (Google search, Amazon recommendations) | Private outcomes per request improve matching and show honest per-company response facts, aggregate only | 8 | OUTCOME-tracking (D-426) |
+| Switching cost the user owns (LinkedIn connections, Apple's ecosystem) | A referrer's private track record travels with them across employers (D-057); a seeker's profile and requests stay theirs | 7 | D-057 rows |
+| Be the platform others build on (Microsoft, Stripe) | Agent-ready APIs and the public MCP: AI assistants send people here | 8 | Live MCP (D-448), `AGENT-release` |
+| Trust as the brand (Amazon's returns, Airbnb's reviews) | Verified employees only, private, nobody paid to say yes; never break it | 9 | D-323, D-055 |
+| Supply subsidies (Uber's driver bonuses) | **Rejected:** paying referrers breaks employer rules and trust (D-055). Our version: make referring 10x easier than LinkedIn DMs | 2 as payment | GROWTH engine 1 pitch |
+| Address-book import and auto-invites (LinkedIn's "people you may know" emails) | **Rejected:** SkipWait never messages contacts a user didn't choose to send to (D-087) | 2 | n/a |
+| Cross-posting into other networks (Airbnb on Craigslist) | **Rejected as automation:** only the person shares, under each community's rules | 3 | GROWTH v3.1 |
+
+**What a smart critic says:** none of these turns until a few companies have referrers. Facebook didn't go viral on day one; it went dense at one campus first. Our first move stays founder seeding at 5 companies, and the loops above keep the wheel turning once seeded.
+
+## 6. Status
 
 - Dec 3 2026: registered by a Claude Code session (D-447); rows 3 and 4 added to the queue. No switch is turned on and no amount changes by this packet.
