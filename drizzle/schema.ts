@@ -605,6 +605,9 @@ export const assistantApprovals = mysqlTable("assistantApprovals", {
 export const jobs = mysqlTable("jobs", {
   id: int("id").autoincrement().primaryKey(),
   title: varchar("title", { length: 180 }).notNull(),
+  // Presentation and visibility only; the original fields remain the billing inputs.
+  referralRoleTitle: varchar("referralRoleTitle", { length: 180 }),
+  isPrivateReferral: boolean("isPrivateReferral").default(false).notNull(),
   company: varchar("company", { length: 160 }).notNull(),
   location: varchar("location", { length: 120 }).notNull(),
   compensation: text("compensation"), // human-readable pay range; free-text
