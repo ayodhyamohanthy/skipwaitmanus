@@ -100,6 +100,7 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     expect(container.querySelector('[data-skipwait-screen="sign-in"]')).not.toBeNull();
     expect(primary(container)?.textContent).toBe("Email me a sign-in link");
     expect(screen.queryByLabelText("Password")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(primary(container)?.textContent).toBe("Sign in");
     expect(screen.getByLabelText("Password")).toBeTruthy();
@@ -108,15 +109,33 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     expect(screen.getByRole("button", { name: /Give a referral/ }).getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("D-440: shows only email and Google up front; every other method is one toggle away", () => {
+    stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
+    stubLocation();
+    render(<SignIn />);
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
+    for (const hidden of ["Continue with Microsoft", "Continue with GitHub", "Continue with LinkedIn", "Continue with Slack", "Use a password instead"]) expect(screen.queryByRole("button", { name: hidden })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Manage saved passkeys" })).toBeNull();
+    const toggle = screen.getByRole("button", { name: "More ways to sign in" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "Fewer options" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("group", { name: "More ways to sign in" })).toBeTruthy();
+    for (const shown of ["Continue with Microsoft", "Continue with GitHub", "Continue with LinkedIn", "Continue with Slack", "Use a password instead"]) expect(screen.getByRole("button", { name: shown })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Continue with Google" })).toHaveLength(1);
+  });
+
   it("puts the email field first (no tap needed) and offers all five social providers straight to WorkOS", () => {
     stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
     const assign = stubLocation();
     render(<SignIn />);
     const form = screen.getByTestId("seeker-sign-in");
     expect(form.querySelectorAll<HTMLElement>("input, button")[0]).toBe(screen.getByLabelText("Email address"));
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     for (const provider of ["Google", "Microsoft", "GitHub", "LinkedIn", "Slack"]) expect(screen.getByRole("button", { name: `Continue with ${provider}` })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(document.querySelector("input[type=password]")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue with GitHub" }));
     expect(assign).toHaveBeenCalledWith("/api/auth/workos/sign-in?returnTo=%2Fexplore&provider=github");
     expect(assign).not.toHaveBeenCalledWith(expect.stringContaining("authkit.app"));
@@ -144,6 +163,7 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     });
     const assign = stubLocation();
     const { container } = render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: " Asha@Example.com " } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Secret!Pass123" } });
@@ -162,6 +182,7 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     });
     stubLocation();
     const { container } = render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "asha@example.com" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "WrongPassword" } });
@@ -193,6 +214,7 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     vi.stubGlobal("PublicKeyCredential", function PublicKeyCredential() { /* jsdom stand-in */ });
     stubLocation();
     const { container } = render(<SignIn />);
+    fireEvent.click(await screen.findByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     expect(await screen.findByRole("button", { name: "Use a saved passkey" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Manage saved passkeys" }).getAttribute("href")).toBe("/sign-in?passkeys=manage");
     expect(screen.getByLabelText("Email address").getAttribute("autocomplete")).toBe("username webauthn");

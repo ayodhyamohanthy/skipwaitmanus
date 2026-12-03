@@ -8,7 +8,7 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchResponseSchema } from "../shared/search";
-import { classifySearchInput, rankJobTitle, runUniversalSearch, searchCatalogJobs, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
+import { classifySearchInput, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobs, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
 import { registerSearchRoutes } from "./searchRoutes";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import type { DiscoveryOutcome } from "./companyDiscovery";
@@ -218,6 +218,59 @@ describe("runUniversalSearch", () => {
     expect(result.kind).toBe("job-link");
     expect(result.jobLink?.companySlug).toBeNull();
     expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+  });
+});
+
+
+describe("D-441 location ranking", () => {
+  const rows = [
+    job({ id: 1, title: "Engineer", locations: ["London, UK"], publishedAt: "2026-11-30T00:00:00.000Z" }),
+    job({ id: 2, title: "Engineer", locations: ["Bengaluru"], publishedAt: "2026-11-01T00:00:00.000Z" }),
+    job({ id: 3, title: "Senior Engineer", locations: ["Bangalore, India"] }),
+    job({ id: 4, title: "Engineer", locations: ["Remote"] }),
+  ];
+  const searchJobs = vi.fn(async (_q: string, _limit: number, location?: string) => (location ? rows.filter(row => row.locations.some(place => /bengaluru|bangalore/i.test(place))) : rows));
+
+  it("lists jobs in the location first, ranked as usual, then jobs elsewhere", async () => {
+    const ranked = await rankedSearchJobs({ searchJobs }, "engineer", "Bengaluru");
+    expect(ranked.map(row => row.id)).toEqual([2, 3, 1, 4]);
+    expect(searchJobs).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+  });
+
+  it("with no job there, answers with the other locations instead of nothing", async () => {
+    const ranked = await rankedSearchJobs({ searchJobs: async (_q, _l, location) => (location ? [] : rows) }, "engineer", "Tokyo");
+    expect(ranked.map(row => row.id)).toEqual([1, 4, 2, 3]);
+  });
+
+  it("without a location keeps the existing order and makes one read", async () => {
+    const reads = vi.fn(async () => rows);
+    expect((await rankedSearchJobs({ searchJobs: reads }, "engineer")).map(row => row.id)).toEqual([1, 4, 2, 3]);
+    expect(reads).toHaveBeenCalledTimes(1);
+  });
+
+  it("a phrase ending with a place searches the rest with that place first (\"engineer bengaluru\")", async () => {
+    const reads = vi.fn(searchJobs);
+    const result = await runUniversalSearch("engineer bengaluru", deps({ searchJobs: reads }));
+    expect(result.jobs.map(hit => hit.title)).toEqual(["Engineer", "Senior Engineer", "Engineer", "Engineer"]);
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "bengaluru");
+    expect(result.query).toBe("engineer bengaluru");
+  });
+
+  it("a company named with a place still finds the company, and the location box wins over the phrase", async () => {
+    expect((await runUniversalSearch("Google Bengaluru", deps())).companies.map(hit => hit.slug)).toEqual(["google"]);
+    const reads = vi.fn(searchJobs);
+    await runUniversalSearch("engineer london", deps({ searchJobs: reads }), undefined, "Bengaluru");
+    expect(reads).toHaveBeenCalledWith("engineer london", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+  });
+
+  it("the route passes loc through and refuses an over-long one", async () => {
+    const search = vi.fn(async (q: string, clientKey?: string, location?: string) => runUniversalSearch(q, deps(), clientKey, location));
+    const app = express();
+    registerSearchRoutes(app, { search });
+    expect((await request(app).get("/api/search?q=engineer&loc=Pune")).status).toBe(200);
+    expect(search).toHaveBeenLastCalledWith("engineer", expect.anything(), "Pune");
+    expect((await request(app).get(`/api/search?q=engineer&loc=${"x".repeat(81)}`)).status).toBe(400);
+    expect((await request(app).get("/api/search?q=engineer&city=Pune")).status).toBe(400);
   });
 });
 

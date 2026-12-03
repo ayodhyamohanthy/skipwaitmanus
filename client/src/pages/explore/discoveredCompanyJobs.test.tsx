@@ -87,7 +87,7 @@ describe("DiscoveredCompanyJobs", () => {
     expect(list.textContent).toContain("Berlin · Hybrid · Senior · Tech");
     expect(list.textContent).toContain("Location not stated · Remote · Early mid-level");
     expect(list.textContent).not.toContain("Remote · Remote");
-    expect(within(list).getAllByText("No referrers yet")).toHaveLength(3);
+    expect(within(list).getAllByText(/Request now · goes to .+ employees as they join/)).toHaveLength(3);
     expect(within(list).getByRole("link", { name: "Apply on the careers site for Data Analyst" }).getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando/jobs/2");
     expect(screen.getByTestId("discovered-jobs-count").textContent).toBe("Showing 3 of 3 jobs");
     expect(screen.getByText(/open jobs on Zalando’s public Greenhouse careers board/)).toBeTruthy();
@@ -103,6 +103,19 @@ describe("DiscoveredCompanyJobs", () => {
     expect(screen.getByRole('link', { name: /Open the careers board/ }).getAttribute('href')).toBe('https://zalando.de/careers');
   });
 
+  it("D-439: each job starts a waiting request for the company with its link filled in", async () => {
+    stub(() => json(200, listed([job(1), job(2, { title: "Data Analyst" })])));
+    wrap(<DiscoveredCompanyJobs company={zalando} />);
+    const list = await screen.findByRole("list", { name: "Jobs at Zalando" });
+    expect(within(list).getAllByText("Request now · goes to Zalando employees as they join")).toHaveLength(2);
+    const asks = within(list).queryAllByRole("button", { name: "Ask for a referral" });
+    if (!DISCOVERED_REQUEST_ENABLED) { expect(asks).toHaveLength(0); return; }
+    fireEvent.click(asks[1]);
+    const saved = JSON.parse(window.sessionStorage.getItem("skipwait-ask-prefill") ?? "null");
+    expect(saved).toMatchObject({ companySlug: null, targetRoleUrl: "https://job-boards.greenhouse.io/zalando/jobs/2", note: "", discoveredCompany: zalando });
+    expect(go).toHaveBeenCalledWith("/ask");
+    expect(events).toContain("journey_job_picked");
+  });
 
   it("loads every page with Load more jobs", async () => {
     const page1 = Array.from({ length: 50 }, (_, i) => job(i + 1));

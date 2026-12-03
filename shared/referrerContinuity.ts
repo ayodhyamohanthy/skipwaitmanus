@@ -40,7 +40,7 @@ export const personalPasswordConfirmSchema = z.strictObject({
 export const employmentChangeStartSchema = z.strictObject({
   operationId: continuityOperationIdSchema, email: workEmail, expectedEmploymentVersion: employmentVersion,
 });
-export const employmentChangeConfirmSchema = z.strictObject({ intentId: continuityIntentIdSchema, receipt: continuityChallengeSchema });
+export const employmentChangeConfirmSchema = z.strictObject({ intentId: continuityIntentIdSchema, email: workEmail, receipt: continuityChallengeSchema });
 export const employmentGapSchema = z.strictObject({ operationId: continuityOperationIdSchema, expectedEmploymentVersion: employmentVersion });
 export type PersonalLoginStart = z.infer<typeof personalLoginStartSchema>;
 export type ContinuityIntentAction = z.infer<typeof continuityIntentActionSchema>;
@@ -68,12 +68,19 @@ export const continuityStateSchema = z.strictObject({
   if (value.history.referredCount > value.history.acceptedCount) ctx.addIssue({ code: "custom", message: "Referred history must be a subset of accepted history" });
 });
 export type ContinuityState = z.infer<typeof continuityStateSchema>;
+export const employmentDispositionSchema = z.strictObject({
+  releasedUnaccepted: count, reopenedAccepted: count, retainedReferred: count,
+  revokedGrants: count, closedPosts: count, releasedAllocations: count, cancelledDispatches: count,
+});
+export type EmploymentDisposition = z.infer<typeof employmentDispositionSchema>;
 export const continuityResultSchema = z.strictObject({
   version: continuityVersionSchema, kind: z.enum(["personal_linked", "employment_verified", "employment_gap"]), state: continuityStateSchema,
+  disposition: employmentDispositionSchema.optional(), // Older v1 receipts remain readable; new employment writes include it.
 }).superRefine((value, ctx) => {
   if ((value.kind === "personal_linked" && value.state.personalLogin !== "linked")
     || (value.kind === "employment_verified" && value.state.employment !== "verified")
     || (value.kind === "employment_gap" && value.state.employment !== "gap")) ctx.addIssue({ code: "custom", message: "Result contradicts its state" });
+  if (value.kind === "personal_linked" && value.disposition !== undefined) ctx.addIssue({ code: "custom", message: "Personal linking has no employment disposition" });
 });
 export type ContinuityResult = z.infer<typeof continuityResultSchema>;
 const operationFields = {

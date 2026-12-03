@@ -1,0 +1,154 @@
+// AGENT-PUBLIC-mcp (D-448): the public, read-only MCP any AI assistant can call without an account.
+import express from "express";
+import request from "supertest";
+import { describe, expect, it, vi } from "vitest";
+import type { PublicCompany } from "../shared/companies";
+import type { SearchResponse } from "../shared/search";
+import { createPublicCompanyJobsReader, type StoredCatalogJob } from "./jobCatalogRoutes";
+import { PUBLIC_MCP_PATH, PUBLIC_MCP_RATE_LIMIT, PUBLIC_MCP_TOOLS, registerPublicMcpRoutes, type PublicMcpDeps } from "./publicMcp";
+
+vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
+
+const company: PublicCompany = { slug: "openai", name: "OpenAI", initials: "O", industry: "AI research", location: "Global", functions: ["Research"], blurb: "Find a warmer path into OpenAI.", domains: ["openai.com"], referrerPresence: "none" };
+const answer: SearchResponse = {
+  kind: "company-name", query: "openai",
+  companies: [{ ...company, referrerPresence: "none" }],
+  discovered: [{ name: "OpenAIRE", domain: "openaire.eu", source: "wikidata" }],
+  jobLink: null,
+  jobs: [{ id: 1, companySlug: "openai", companyName: "OpenAI", title: "Engineer", locations: ["Remote"], applyUrl: "https://jobs.ashbyhq.com/openai/1", publishedAt: null, level: 5, referrerPresence: "present" }],
+  catalogState: "ok",
+};
+
+function appWith(over: Partial<PublicMcpDeps> = {}) {
+  const deps: PublicMcpDeps = {
+    search: vi.fn(async () => answer),
+    getCompany: vi.fn(async (slug: string) => (slug === "openai" ? company : undefined)),
+    companyJobs: vi.fn(async () => ({ state: "listed" as const, jobs: [{ title: "Engineer", locations: ["Remote"], applyUrl: "https://jobs.ashbyhq.com/openai/1", publishedAt: "2026-12-01T00:00:00.000Z" }] })),
+    ...over,
+  };
+  const app = express();
+  registerPublicMcpRoutes(app, deps);
+  return { app, deps };
+}
+const rpc = (app: express.Express, method: string, params?: unknown) =>
+  request(app).post(PUBLIC_MCP_PATH).send({ jsonrpc: "2.0", id: 1, method, ...(params === undefined ? {} : { params }) });
+const call = async (app: express.Express, name: string, args?: unknown) => {
+  const response = await rpc(app, "tools/call", { name, ...(args === undefined ? {} : { arguments: args }) });
+  const result = response.body.result as { content: Array<{ text: string }>; isError?: boolean };
+  return { response, result, text: result.content[0].text };
+};
+
+describe("public MCP protocol", () => {
+  it("initializes without any token and lists exactly three read-only tools", async () => {
+    const { app } = appWith();
+    const init = await rpc(app, "initialize", { protocolVersion: "2025-03-26" });
+    expect(init.status).toBe(200);
+    expect(init.headers["cache-control"]).toBe("no-store");
+    expect(init.body.result).toMatchObject({ serverInfo: { name: "skipwait-public" }, capabilities: { tools: {} } });
+    expect(init.body.result.instructions).toContain("Nothing here sends, spends or signs anyone in");
+    const list = await rpc(app, "tools/list");
+    const tools = list.body.result.tools as Array<{ name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }>;
+    expect(tools.map(tool => tool.name)).toEqual(["search_referrals", "get_company", "how_it_works"]);
+    for (const tool of tools) expect(tool.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+    expect(PUBLIC_MCP_TOOLS).toHaveLength(3);
+  });
+
+  it("answers notifications with 202, refuses batches, unknown methods and non-POST", async () => {
+    const { app } = appWith();
+    expect((await request(app).post(PUBLIC_MCP_PATH).send({ jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
+    expect((await request(app).post(PUBLIC_MCP_PATH).send([{ jsonrpc: "2.0", id: 1, method: "ping" }])).status).toBe(400);
+    expect((await rpc(app, "resources/list")).body.error.code).toBe(-32601);
+    expect((await rpc(app, "ping")).body.result).toEqual({});
+    const get = await request(app).get(PUBLIC_MCP_PATH);
+    expect(get.status).toBe(405);
+    expect(get.headers.allow).toBe("POST");
+  });
+
+  it("rate-limits per client and says when to retry", async () => {
+    let at = 1_000_000;
+    const { app } = appWith({ now: () => at });
+    for (let i = 0; i < PUBLIC_MCP_RATE_LIMIT; i += 1) expect((await rpc(app, "ping")).status).toBe(200);
+    const refused = await rpc(app, "ping");
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers["retry-after"])).toBeGreaterThan(0);
+    at += 60_000;
+    expect((await rpc(app, "ping")).status).toBe(200);
+  });
+});
+
+describe("public MCP tools", () => {
+  it("search_referrals returns companies, worldwide companies and jobs with honest insider lines and request pages only", async () => {
+    const { app, deps } = appWith();
+    const { result, text } = await call(app, "search_referrals", { query: "openai", location: "Bengaluru" });
+    expect(result.isError).toBeUndefined();
+    expect(deps.search).toHaveBeenCalledWith("openai", expect.any(String), "Bengaluru");
+    const body = JSON.parse(text);
+    expect(body.companies[0]).toEqual({ name: "OpenAI", slug: "openai", industry: "AI research", insiders: "Request now · goes to OpenAI employees as they join", requestPage: "https://skipwait.me/explore/openai" });
+    expect(body.worldwideCompanies[0]).toEqual({ name: "OpenAIRE", domain: "openaire.eu", requestPage: "https://skipwait.me/explore?q=OpenAIRE" });
+    expect(body.jobs[0]).toMatchObject({ title: "Engineer", insiders: "Referrers here", applyOnCareersSite: "https://jobs.ashbyhq.com/openai/1", requestPage: "https://skipwait.me/explore/openai" });
+    expect(text).not.toMatch(/"id"|"level"|"initials"|"domains"/);
+  });
+
+  it("get_company returns facts, jobs, the request page and the independence line", async () => {
+    const { app } = appWith();
+    const body = JSON.parse((await call(app, "get_company", { slug: "openai" })).text);
+    expect(body).toMatchObject({ name: "OpenAI", website: "https://openai.com", insiders: "Request now · goes to OpenAI employees as they join", requestPage: "https://skipwait.me/explore/openai", independence: "skipwait.me is independent and not affiliated with OpenAI." });
+    expect(body.openJobs).toEqual([{ title: "Engineer", locations: ["Remote"], applyOnCareersSite: "https://jobs.ashbyhq.com/openai/1", posted: "2026-12-01T00:00:00.000Z" }]);
+  });
+
+  it("get_company says plainly when jobs are not listed, and errors for an unknown slug", async () => {
+    const { app } = appWith({ companyJobs: vi.fn(async () => ({ state: "unavailable" as const })) });
+    const body = JSON.parse((await call(app, "get_company", { slug: "openai" })).text);
+    expect(body.openJobs).toEqual([]);
+    expect(body.jobsNote).toContain("can still request a referral with a job link");
+    const unknown = await call(app, "get_company", { slug: "no-such" });
+    expect(unknown.result.isError).toBe(true);
+  });
+
+  it("refuses bad arguments and unknown tools without calling any data source", async () => {
+    const { app, deps } = appWith();
+    for (const [name, args] of [["search_referrals", {}], ["search_referrals", { query: "x".repeat(201) }], ["search_referrals", { query: "a", extra: 1 }], ["get_company", { slug: "../etc" }], ["how_it_works", { a: 1 }], ["send_request", {}]] as const) {
+      expect((await call(app, name, args)).result.isError).toBe(true);
+    }
+    expect(deps.search).not.toHaveBeenCalled();
+    expect(deps.getCompany).not.toHaveBeenCalled();
+  });
+
+  it("how_it_works states privacy, cost location and the agent limits, with no price", async () => {
+    const { app } = appWith();
+    const text = (await call(app, "how_it_works")).text;
+    expect(text).toContain("stay hidden until an employee accepts");
+    expect(text).toContain("https://skipwait.me/pricing");
+    expect(text).toContain("only inside that person's own signed-in account");
+    expect(text).not.toMatch(/₹|Rs\.?\s?\d|\$\s?\d/);
+  });
+
+  it("a failing data source becomes a plain tool error, never a stack trace", async () => {
+    const { app } = appWith({ search: vi.fn(async () => { throw new Error("db password=secret"); }) });
+    const { result, text } = await call(app, "search_referrals", { query: "openai" });
+    expect(result.isError).toBe(true);
+    expect(text).toBe("We could not complete that. Try again in a moment.");
+  });
+});
+
+describe("createPublicCompanyJobsReader", () => {
+  const row = (over: Partial<StoredCatalogJob>): StoredCatalogJob => ({ id: 1, companyId: 10, sourceId: 5, externalId: "1", title: "Role", rawLocation: null, locations: ["Remote"], workMode: "remote", department: null, jobFunction: null, level: 5, applyUrl: "https://jobs.example.com/1", snippet: "", publishedAt: "2026-11-01T00:00:00.000Z", closedAt: null, ...over });
+  const store = (status: "verified" | "unverified" | null, rows: StoredCatalogJob[] = []) => ({
+    findCompanyBySlug: vi.fn(async (slug: string) => (slug === "acme" ? { id: 10, slug } : null)),
+    getSourceForCompany: vi.fn(async () => (status ? { id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.com/careers", status, lastFetchedAt: null } : null)),
+    listCatalogJobs: vi.fn(async () => rows),
+  });
+
+  it("lists open jobs newest first with public fields only, capped", async () => {
+    const read = createPublicCompanyJobsReader({ enabled: true, store: store("verified", [row({ id: 1, title: "Old" }), row({ id: 2, title: "New", publishedAt: "2026-12-01T00:00:00.000Z" }), row({ id: 3, title: "Closed", closedAt: "2026-11-20T00:00:00.000Z" })]) as never });
+    const result = await read("acme", 1);
+    expect(result).toEqual({ state: "listed", jobs: [{ title: "New", locations: ["Remote"], applyUrl: "https://jobs.example.com/1", publishedAt: "2026-12-01T00:00:00.000Z" }] });
+  });
+
+  it("answers unknown_company, and unavailable when switched off, unverified or without a source", async () => {
+    expect(await createPublicCompanyJobsReader({ enabled: true, store: store("verified") as never })("nope", 5)).toEqual({ state: "unknown_company" });
+    expect(await createPublicCompanyJobsReader({ enabled: false, store: store("verified") as never })("acme", 5)).toEqual({ state: "unavailable" });
+    expect(await createPublicCompanyJobsReader({ enabled: true, store: store("unverified") as never })("acme", 5)).toEqual({ state: "unavailable" });
+    expect(await createPublicCompanyJobsReader({ enabled: true, store: store(null) as never })("acme", 5)).toEqual({ state: "unavailable" });
+  });
+});
