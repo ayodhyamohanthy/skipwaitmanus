@@ -1,6 +1,9 @@
-import { bigint, boolean, char, check, customType, index, int, json, mysqlEnum, mysqlTable, primaryKey, text, timestamp, uniqueIndex, varchar, foreignKey, ForeignKeyBuilder } from "drizzle-orm/mysql-core";
+import { bigint, boolean, char, check, customType, date, datetime, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, text, timestamp, tinyint, uniqueIndex, varchar, foreignKey, ForeignKeyBuilder } from "drizzle-orm/mysql-core";
 import { sql } from "drizzle-orm";
 import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
+import type { ContinuityProofReceipt, ContinuityResult } from "../shared/referrerContinuity";
+import type { CompanySeoSnapshotPayload } from "../server/companySeoSnapshot";
+
 
 export const canonicalPeople = mysqlTable("canonicalPeople", {
   id: int("id").autoincrement().primaryKey(),
@@ -56,6 +59,158 @@ export const passkeyChallenges = mysqlTable("passkeyChallenges", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [index("passkey_challenge_idx").on(table.challenge)]);
 
+// D-057 (0129): exact migrated binary text types, not collation-based normalization.
+const continuityAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 | 66 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const continuityAsciiSubject = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(255) CHARACTER SET ascii COLLATE ascii_bin",
+});
+const continuityUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 255 | 320 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+
+export const identityEmailOwners = mysqlTable("identityEmailOwners", {
+  normalizedVerifiedEmail: continuityUtf8Varchar("normalizedVerifiedEmail", { length: 320 }).notNull().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  canonicalUserId: int("canonicalUserId").notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  index("identity_email_owners_person_idx").on(table.canonicalPersonId),
+  index("identity_email_owners_user_idx").on(table.canonicalUserId),
+  foreignKey({ name: "identity_email_owners_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "identity_email_owners_user_fk", columns: [table.canonicalUserId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("identity_email_owners_ids_ck", sql`canonicalPersonId > 0 AND canonicalUserId > 0`),
+  check("identity_email_owners_email_ck", sql`normalizedVerifiedEmail = LOWER(normalizedVerifiedEmail)
+    AND CHAR_LENGTH(normalizedVerifiedEmail) = CHAR_LENGTH(TRIM(normalizedVerifiedEmail))
+    AND REGEXP_LIKE(normalizedVerifiedEmail, '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$', 'c')`),
+  check("identity_email_owners_time_ck", sql`createdAt >= '1000-01-01 00:00:00.000'`),
+]);
+
+export const referrerContinuityIntents = mysqlTable("referrerContinuityIntents", {
+  intentId: continuityAsciiChar("intentId", { length: 36 }).notNull().primaryKey(),
+  operationId: continuityAsciiChar("operationId", { length: 36 }).notNull(),
+  version: tinyint("version", { unsigned: true }).$type<1>().notNull(),
+  sourcePersonId: int("sourcePersonId").notNull(),
+  sourceUserId: int("sourceUserId").notNull(),
+  sessionKeyDigest: continuityAsciiChar("sessionKeyDigest", { length: 64 }).notNull(),
+  sourceRevocationEpoch: bigint("sourceRevocationEpoch", { mode: "bigint", unsigned: true }).notNull(),
+  expectedEmploymentVersion: int("expectedEmploymentVersion", { unsigned: true }).notNull(),
+  purpose: mysqlEnum("purpose", ["personal_login", "employment_change", "employment_gap"]).notNull(),
+  targetKind: mysqlEnum("targetKind", ["google", "password", "work_email_otp", "gap"]).notNull(),
+  targetEmail: continuityUtf8Varchar("targetEmail", { length: 320 }),
+  expectedWorkosUserId: continuityAsciiSubject("expectedWorkosUserId"),
+  resetTokenDigest: continuityAsciiChar("resetTokenDigest", { length: 64 }),
+  workEmailDomain: continuityUtf8Varchar("workEmailDomain", { length: 255 }),
+  workEmailFingerprint: continuityAsciiChar("workEmailFingerprint", { length: 66 }),
+  receiptDigest: continuityAsciiChar("receiptDigest", { length: 64 }),
+  stateDigest: continuityAsciiChar("stateDigest", { length: 64 }).notNull(),
+  state: mysqlEnum("state", ["pending", "proven", "committed", "cancelled", "expired"]).notNull(),
+  attempts: smallint("attempts", { unsigned: true }).notNull(),
+  // Structural typing only. Read/write boundaries must parse the complete shared receipt.
+  proof: json("proof").$type<ContinuityProofReceipt>(),
+  result: json("result").$type<ContinuityResult>(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+  consumedAt: datetime("consumedAt", { fsp: 3 }),
+  cancelledAt: datetime("cancelledAt", { fsp: 3 }),
+  expiredAt: datetime("expiredAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("continuity_intents_state_unique").on(table.stateDigest),
+  uniqueIndex("continuity_intents_operation_unique").on(table.sourceUserId, table.operationId),
+  uniqueIndex("continuity_intents_reset_unique").on(table.resetTokenDigest),
+  uniqueIndex("continuity_intents_receipt_unique").on(table.receiptDigest),
+  index("continuity_intents_owner_idx").on(table.sourcePersonId, table.sourceUserId, table.createdAt),
+  index("continuity_intents_due_idx").on(table.state, table.expiresAt),
+  foreignKey({ name: "continuity_intents_person_fk", columns: [table.sourcePersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "continuity_intents_user_fk", columns: [table.sourceUserId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("continuity_intents_scalars_ck", sql`version = 1 AND sourcePersonId > 0 AND sourceUserId > 0
+    AND sourceRevocationEpoch <= 9007199254740991`),
+  check("continuity_intents_uuid_ck", sql`REGEXP_LIKE(intentId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')
+    AND REGEXP_LIKE(operationId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')`),
+  check("continuity_intents_digest_ck", sql`REGEXP_LIKE(sessionKeyDigest, '^[a-f0-9]{64}$', 'c') AND REGEXP_LIKE(stateDigest, '^[a-f0-9]{64}$', 'c')
+    AND (resetTokenDigest IS NULL OR REGEXP_LIKE(resetTokenDigest, '^[a-f0-9]{64}$', 'c'))
+    AND (receiptDigest IS NULL OR REGEXP_LIKE(receiptDigest, '^[a-f0-9]{64}$', 'c'))
+    AND (workEmailFingerprint IS NULL OR REGEXP_LIKE(workEmailFingerprint, '^h:[a-f0-9]{64}$', 'c'))`),
+  check("continuity_intents_email_ck", sql`targetEmail IS NULL OR (
+    targetEmail = LOWER(targetEmail) AND CHAR_LENGTH(targetEmail) = CHAR_LENGTH(TRIM(targetEmail))
+    AND REGEXP_LIKE(targetEmail, '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$', 'c'))`),
+  check("continuity_intents_subject_ck", sql`expectedWorkosUserId IS NULL
+    OR REGEXP_LIKE(expectedWorkosUserId, '^[A-Za-z0-9_-]{1,255}$', 'c')`),
+  check("continuity_intents_domain_ck", sql`workEmailDomain IS NULL
+    OR REGEXP_LIKE(workEmailDomain, '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}$', 'c')`),
+  check("continuity_intents_target_ck", sql`(purpose = 'personal_login' AND targetKind = 'google' AND targetEmail IS NOT NULL
+      AND resetTokenDigest IS NULL AND workEmailDomain IS NULL AND workEmailFingerprint IS NULL AND receiptDigest IS NULL)
+    OR (purpose = 'personal_login' AND targetKind = 'password' AND targetEmail IS NOT NULL
+      AND (expectedWorkosUserId IS NULL) = (resetTokenDigest IS NULL)
+      AND workEmailDomain IS NULL AND workEmailFingerprint IS NULL AND receiptDigest IS NULL)
+    OR (purpose = 'employment_change' AND targetKind = 'work_email_otp' AND workEmailDomain IS NOT NULL
+      AND workEmailFingerprint IS NOT NULL AND targetEmail IS NULL AND expectedWorkosUserId IS NULL AND resetTokenDigest IS NULL)
+    OR (purpose = 'employment_gap' AND targetKind = 'gap' AND targetEmail IS NULL AND expectedWorkosUserId IS NULL
+      AND resetTokenDigest IS NULL AND workEmailDomain IS NULL AND workEmailFingerprint IS NULL AND receiptDigest IS NULL)`),
+  check("continuity_intents_json_ck", sql`(proof IS NULL OR JSON_TYPE(proof) = 'OBJECT')
+    AND (result IS NULL OR JSON_TYPE(result) = 'OBJECT')`),
+  check("continuity_intents_state_ck", sql`state IN ('pending','proven','committed','cancelled','expired')
+    AND (state <> 'pending' OR proof IS NULL)
+    AND (state NOT IN ('proven','committed') OR proof IS NOT NULL)
+    AND (state = 'committed') = (result IS NOT NULL)
+    AND (state = 'committed') = (consumedAt IS NOT NULL)
+    AND (state = 'cancelled') = (cancelledAt IS NOT NULL)
+    AND (state = 'expired') = (expiredAt IS NOT NULL)`),
+  check("continuity_intents_time_ck", sql`createdAt >= '1000-01-01 00:00:00.000'
+    AND COALESCE(TIMESTAMPDIFF(MICROSECOND, createdAt, expiresAt) = 600000000, FALSE)
+    AND sourceRevocationEpoch <= TIMESTAMPDIFF(MICROSECOND, '1970-01-01 00:00:00.000', createdAt) / 1000
+    AND (consumedAt IS NULL OR consumedAt >= createdAt AND consumedAt < expiresAt)
+    AND (cancelledAt IS NULL OR cancelledAt >= createdAt AND cancelledAt < expiresAt)
+    AND (expiredAt IS NULL OR expiredAt >= expiresAt)`),
+]);
+
+export const referrerEmploymentEvents = mysqlTable("referrerEmploymentEvents", {
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  canonicalUserId: int("canonicalUserId").notNull(),
+  employmentVersion: int("employmentVersion", { unsigned: true }).notNull(),
+  operationId: continuityAsciiChar("operationId", { length: 36 }).notNull(),
+  intentId: continuityAsciiChar("intentId", { length: 36 }).notNull(),
+  version: tinyint("version", { unsigned: true }).$type<1>().notNull(),
+  kind: mysqlEnum("kind", ["verified", "moved", "gap"]).notNull(),
+  previousCompanyDomain: continuityUtf8Varchar("previousCompanyDomain", { length: 255 }),
+  nextCompanyDomain: continuityUtf8Varchar("nextCompanyDomain", { length: 255 }),
+  previousWorkEmailFingerprint: continuityAsciiChar("previousWorkEmailFingerprint", { length: 66 }),
+  nextWorkEmailFingerprint: continuityAsciiChar("nextWorkEmailFingerprint", { length: 66 }),
+  previousVerifiedAt: datetime("previousVerifiedAt", { fsp: 3 }),
+  verifiedAt: datetime("verifiedAt", { fsp: 3 }),
+  endedAt: datetime("endedAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  primaryKey({ columns: [table.canonicalPersonId, table.employmentVersion] }),
+  uniqueIndex("employment_events_operation_unique").on(table.canonicalPersonId, table.operationId),
+  uniqueIndex("employment_events_intent_unique").on(table.intentId),
+  index("employment_events_user_idx").on(table.canonicalUserId, table.employmentVersion),
+  foreignKey({ name: "employment_events_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "employment_events_user_fk", columns: [table.canonicalUserId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "employment_events_intent_fk", columns: [table.intentId], foreignColumns: [referrerContinuityIntents.intentId] }).onDelete("restrict").onUpdate("restrict"),
+  check("employment_events_scalars_ck", sql`version = 1 AND employmentVersion >= 1
+    AND canonicalPersonId > 0 AND canonicalUserId > 0`),
+  check("employment_events_uuid_ck", sql`REGEXP_LIKE(intentId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')
+    AND REGEXP_LIKE(operationId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')`),
+  check("employment_events_fingerprints_ck", sql`(previousWorkEmailFingerprint IS NULL OR REGEXP_LIKE(previousWorkEmailFingerprint, '^h:[a-f0-9]{64}$', 'c'))
+    AND (nextWorkEmailFingerprint IS NULL OR REGEXP_LIKE(nextWorkEmailFingerprint, '^h:[a-f0-9]{64}$', 'c'))`),
+  check("employment_events_domains_ck", sql`(previousCompanyDomain IS NULL OR REGEXP_LIKE(previousCompanyDomain, '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}$', 'c'))
+    AND (nextCompanyDomain IS NULL OR REGEXP_LIKE(nextCompanyDomain, '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}$', 'c'))`),
+  check("employment_events_previous_ck", sql`(previousCompanyDomain IS NULL AND previousWorkEmailFingerprint IS NULL AND previousVerifiedAt IS NULL)
+    OR (previousCompanyDomain IS NOT NULL AND previousWorkEmailFingerprint IS NOT NULL AND previousVerifiedAt IS NOT NULL)`),
+  check("employment_events_next_ck", sql`(nextCompanyDomain IS NULL AND nextWorkEmailFingerprint IS NULL AND verifiedAt IS NULL)
+    OR (nextCompanyDomain IS NOT NULL AND nextWorkEmailFingerprint IS NOT NULL AND verifiedAt IS NOT NULL)`),
+  check("employment_events_kind_ck", sql`(kind = 'verified' AND previousCompanyDomain IS NULL AND nextCompanyDomain IS NOT NULL AND endedAt IS NULL)
+    OR (kind = 'moved' AND previousCompanyDomain IS NOT NULL AND nextCompanyDomain IS NOT NULL AND endedAt IS NOT NULL AND endedAt = createdAt)
+    OR (kind = 'gap' AND nextCompanyDomain IS NULL
+      AND ((previousCompanyDomain IS NULL AND endedAt IS NULL)
+        OR (previousCompanyDomain IS NOT NULL AND endedAt IS NOT NULL AND endedAt = createdAt)))`),
+  check("employment_events_time_ck", sql`createdAt >= '1000-01-01 00:00:00.000'
+    AND (previousVerifiedAt IS NULL OR previousVerifiedAt >= '1000-01-01 00:00:00.000' AND previousVerifiedAt <= createdAt)
+    AND (verifiedAt IS NULL OR verifiedAt >= '1000-01-01 00:00:00.000' AND verifiedAt <= createdAt)`),
+]);
+
 export const verifiedLoginAliases = mysqlTable("verifiedLoginAliases", {
   id: int("id").autoincrement().primaryKey(),
   provider: varchar("provider", { length: 32 }).notNull(),
@@ -66,7 +221,14 @@ export const verifiedLoginAliases = mysqlTable("verifiedLoginAliases", {
   normalizedVerifiedEmail: varchar("normalizedVerifiedEmail", { length: 320 }),
   verifiedAt: timestamp("verifiedAt").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-}, table => [uniqueIndex("verified_login_alias_provider_subject_unique").on(table.provider, table.subject), uniqueIndex("verified_login_alias_open_id_unique").on(table.openId), index("verified_login_alias_person_idx").on(table.canonicalPersonId)]);
+  retiredAt: datetime("retiredAt", { fsp: 3 }),
+  retiredEmploymentVersion: int("retiredEmploymentVersion", { unsigned: true }),
+  retirementReason: mysqlEnum("retirementReason", ["moved", "gap"]),
+}, table => [uniqueIndex("verified_login_alias_provider_subject_unique").on(table.provider, table.subject), uniqueIndex("verified_login_alias_open_id_unique").on(table.openId), index("verified_login_alias_person_idx").on(table.canonicalPersonId),
+  index("verified_login_alias_retired_event_idx").on(table.canonicalPersonId, table.retiredEmploymentVersion),
+  foreignKey({ name: "verified_login_alias_retired_event_fk", columns: [table.canonicalPersonId, table.retiredEmploymentVersion], foreignColumns: [referrerEmploymentEvents.canonicalPersonId, referrerEmploymentEvents.employmentVersion] }).onDelete("restrict").onUpdate("restrict"),
+  check("verified_login_alias_retirement_ck", sql`(retiredAt IS NULL AND retiredEmploymentVersion IS NULL AND retirementReason IS NULL) OR (retiredAt IS NOT NULL AND retiredAt >= '1000-01-01 00:00:00.000' AND retiredEmploymentVersion IS NOT NULL AND retiredEmploymentVersion >= 1 AND retirementReason IS NOT NULL AND retirementReason IN ('moved','gap'))`),
+]);
 
 export const identityLinkAudits = mysqlTable("identityLinkAudits", {
  id: int("id").autoincrement().primaryKey(), canonicalPersonId: int("canonicalPersonId"), canonicalUserId: int("canonicalUserId"), provider: varchar("provider", {length:32}), subject: varchar("subject", {length:255}), action: varchar("action", {length:80}).notNull(), evidence: text("evidence"), createdAt: timestamp("createdAt").defaultNow().notNull()
@@ -292,6 +454,79 @@ export const catalogJobs = mysqlTable("catalogJobs", {
   closedAt: timestamp("closedAt"),
 }, table => [uniqueIndex("catalog_jobs_source_external_unique").on(table.sourceId, table.externalId), index("catalog_jobs_company_closed_idx").on(table.companyId, table.closedAt), index("catalog_jobs_company_level_idx").on(table.companyId, table.level)]);
 
+// SEO-company-migration 0133: durable, public-only company snapshot inventory.
+// The aggregate-free payload is parsed by server/companySeoSnapshot; refreshGeneration
+// is reserved durably so an older source read cannot overwrite newer content.
+export const companySeoSnapshots = mysqlTable("companySeoSnapshots", {
+  // 0133 creates domain and digest as ascii_bin and names its foreign key; the schema matches exactly, so a
+  // drizzle-kit push builds the same table the migration validates (e2e journeys, GATE-migration-apply).
+  domain: continuityAsciiSubject("domain").notNull(),
+  companyId: int("companyId"),
+  schemaVersion: tinyint("schemaVersion", { unsigned: true }).default(1).notNull(),
+  refreshGeneration: bigint("refreshGeneration", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
+  generation: bigint("generation", { mode: "bigint", unsigned: true }),
+  payload: json("payload").$type<CompanySeoSnapshotPayload>(),
+  digest: continuityAsciiChar("digest", { length: 64 }),
+  checkedAt: datetime("checkedAt", { fsp: 3 }),
+  expiresAt: datetime("expiresAt", { fsp: 3 }),
+  generatedAt: datetime("generatedAt", { fsp: 3 }),
+  contentLastmod: datetime("contentLastmod", { fsp: 3 }),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  primaryKey({ columns: [table.domain] }),
+  index("company_seo_snapshots_expiry_idx").on(table.expiresAt, table.domain),
+  index("company_seo_snapshots_company_idx").on(table.companyId),
+  foreignKey({ name: "company_seo_snapshots_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("set null").onUpdate("restrict"),
+]);
+
+// REACH (0132, D-429): aggregate company-resolution telemetry. Contracts: shared/reach.ts. The column types,
+// collations, keys and checks match drizzle/deploy/0132_reach_telemetry.sql exactly, so a drizzle-kit push builds
+// the table the migration validates. No actor, person, account, query, IP or metadata column exists.
+const reachCompanyKey = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(266) CHARACTER SET ascii COLLATE ascii_bin",
+});
+export const reachCompanyDays = mysqlTable("reachCompanyDays", {
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  companyKey: reachCompanyKey("companyKey").notNull(),
+  resolvedSearches: bigint("resolvedSearches", { mode: "number", unsigned: true }).default(0).notNull(),
+  reachableSearches: bigint("reachableSearches", { mode: "number", unsigned: true }).default(0).notNull(),
+  presentUnavailableSearches: bigint("presentUnavailableSearches", { mode: "number", unsigned: true }).default(0).notNull(),
+  noReferrerSearches: bigint("noReferrerSearches", { mode: "number", unsigned: true }).default(0).notNull(),
+  unknownSearches: bigint("unknownSearches", { mode: "number", unsigned: true }).default(0).notNull(),
+}, table => [
+  primaryKey({ name: "reach_company_days_pk", columns: [table.dayUtc, table.companyKey] }),
+  index("reach_company_days_company_day_idx").on(table.companyKey, table.dayUtc),
+  check("reach_company_days_counts_safe_ck", sql`resolvedSearches <= 9007199254740991 AND reachableSearches <= 9007199254740991
+    AND presentUnavailableSearches <= 9007199254740991 AND noReferrerSearches <= 9007199254740991 AND unknownSearches <= 9007199254740991`),
+  check("reach_company_days_category_sum_ck", sql`CAST(reachableSearches AS DECIMAL(20, 0)) + CAST(presentUnavailableSearches AS DECIMAL(20, 0))
+    + CAST(noReferrerSearches AS DECIMAL(20, 0)) + CAST(unknownSearches AS DECIMAL(20, 0)) = CAST(resolvedSearches AS DECIMAL(20, 0))`),
+]);
+export const reachResolutionReceipts = mysqlTable("reachResolutionReceipts", {
+  actionId: continuityAsciiChar("actionId", { length: 36 }).notNull(),
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  companyKey: reachCompanyKey("companyKey").notNull(),
+  evidence: mysqlEnum("evidence", ["reachable", "present_unavailable", "none", "unknown"]).notNull(),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+}, table => [
+  primaryKey({ name: "reach_resolution_receipts_pk", columns: [table.actionId] }),
+  index("reach_resolution_receipts_expiry_action_idx").on(table.expiresAt, table.actionId),
+]);
+export const reachDailySearchers = mysqlTable("reachDailySearchers", {
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  companyKey: reachCompanyKey("companyKey").notNull(),
+  searcherHash: continuityAsciiChar("searcherHash", { length: 64 }).notNull(),
+  hashKeyEpoch: continuityAsciiChar("hashKeyEpoch", { length: 64 }).notNull(),
+}, table => [
+  primaryKey({ name: "reach_daily_searchers_pk", columns: [table.dayUtc, table.companyKey, table.searcherHash] }),
+  index("reach_daily_searchers_day_hash_idx").on(table.dayUtc, table.searcherHash),
+]);
+export const reachCollectionDays = mysqlTable("reachCollectionDays", {
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  hashKeyEpoch: continuityAsciiChar("hashKeyEpoch", { length: 64 }),
+  distinctState: mysqlEnum("distinctState", ["ok", "unavailable"]).notNull(),
+  startedAt: datetime("startedAt", { fsp: 3 }).notNull(),
+}, table => [primaryKey({ name: "reach_collection_days_pk", columns: [table.dayUtc] })]);
+
 // Scheduled job runs (0078). Contract: shared/scheduledJobs.ts. One row per job
 // per window: the unique (jobName, windowKey) key is the single-flight lock and
 // the row is the idempotent run record. The app writes every timestamp from
@@ -418,6 +653,9 @@ export const assistantApprovals = mysqlTable("assistantApprovals", {
 export const jobs = mysqlTable("jobs", {
   id: int("id").autoincrement().primaryKey(),
   title: varchar("title", { length: 180 }).notNull(),
+  // Presentation and visibility only; the original fields remain the billing inputs.
+  referralRoleTitle: varchar("referralRoleTitle", { length: 180 }),
+  isPrivateReferral: boolean("isPrivateReferral").default(false).notNull(),
   company: varchar("company", { length: 160 }).notNull(),
   location: varchar("location", { length: 120 }).notNull(),
   compensation: text("compensation"), // human-readable pay range; free-text

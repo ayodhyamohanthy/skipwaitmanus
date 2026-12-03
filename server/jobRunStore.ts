@@ -6,7 +6,8 @@
 // compare-and-set on its attempt number, so two runners can never both win.
 // Completion only lands while the completing runner still owns the row. All
 // times are JS times passed as parameters, never DB NOW() (invariant 5).
-import { and, desc, eq, lt, or } from "drizzle-orm";
+import { and, desc, eq, lt, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import { jobRuns } from "../drizzle/schema";
 import { getDb } from "./db";
 import { isDuplicateEntryError } from "./schemaReconcile";
@@ -42,6 +43,12 @@ export interface JobRunStore {
   complete(completion: JobRunCompletion): Promise<boolean>;
   /** The most recently started run of a job, optionally only a successful one. */
   latest(jobName: string, status?: "succeeded"): Promise<JobRunRecord | undefined>;
+  /**
+   * For each named job, when its most recently started successful run finished (its start when no finish is
+   * recorded); a job that never succeeded is absent. One statement for every job (SENTRY-dec3), so the public
+   * health probe holds one pool connection instead of one per job.
+   */
+  latestSucceededByName?(jobNames: readonly string[]): Promise<Map<string, Date>>;
 }
 
 export class JobRunStoreUnavailableError extends Error {
@@ -50,6 +57,14 @@ export class JobRunStoreUnavailableError extends Error {
     this.name = "JobRunStoreUnavailableError";
   }
 }
+
+// drizzle's MySQL driver reads TIMESTAMP columns as UTC "YYYY-MM-DD HH:MM:SS[.fff]" strings (its typeCast); a raw
+// execute keeps that, so parse them the way drizzle's timestamp column does. A Date (another driver) passes through.
+const utcTimestamp = z.union([
+  z.date(),
+  z.string().regex(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?$/).transform(value => new Date(`${value.replace(" ", "T")}Z`)),
+]);
+const latestSucceededRowsSchema = z.array(z.object({ jobName: z.string(), startedAt: utcTimestamp, finishedAt: utcTimestamp.nullable() }));
 
 async function requireDb() {
   const db = await getDb();
@@ -97,6 +112,19 @@ export function createMysqlJobRunStore(): JobRunStore {
       const db = await requireDb();
       const where = status ? and(eq(jobRuns.jobName, jobName), eq(jobRuns.status, status)) : eq(jobRuns.jobName, jobName);
       return (await db.select().from(jobRuns).where(where).orderBy(desc(jobRuns.startedAt), desc(jobRuns.id)).limit(1))[0];
+    },
+    async latestSucceededByName(jobNames) {
+      const result = new Map<string, Date>();
+      if (jobNames.length === 0) return result;
+      const db = await requireDb();
+      // Each branch is the same index-ordered LIMIT 1 read as latest(name, "succeeded"), joined flat with UNION ALL
+      // ("(a) union all (b) union all (c)"; drizzle's own unionAll nests the parentheses) and sent as one statement.
+      const branches = jobNames.map(jobName => sql`(${db.select({ jobName: jobRuns.jobName, startedAt: jobRuns.startedAt, finishedAt: jobRuns.finishedAt })
+        .from(jobRuns).where(and(eq(jobRuns.jobName, jobName), eq(jobRuns.status, "succeeded")))
+        .orderBy(desc(jobRuns.startedAt), desc(jobRuns.id)).limit(1).getSQL()})`);
+      const [rows] = await db.execute(sql.join(branches, sql` union all `));
+      for (const row of latestSucceededRowsSchema.parse(rows)) result.set(row.jobName, row.finishedAt ?? row.startedAt);
+      return result;
     },
   };
 }

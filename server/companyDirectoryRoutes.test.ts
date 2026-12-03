@@ -5,6 +5,7 @@ import { COMPANY_NOT_FOUND_ERROR, companyDetailResponseSchema, companyDirectoryR
 import { CompanyConflictError, CompanyNotFoundError } from "./companyDirectoryAdmin";
 import { registerCompanyDirectoryRoutes, type CompanyDirectoryRouteDeps } from "./companyDirectoryRoutes";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
+import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
 
 const wipro: PublicCompany = { slug: "wipro", name: "Wipro", initials: "W", industry: "Technology services", location: "Global", functions: ["Engineering", "Data", "Operations"], blurb: "Explore roles across technology, consulting, and business operations.", domains: ["wipro.com"], openToReferrals: true };
 const adminWipro: AdminCompany = { ...wipro, id: 2, status: "listed", sortOrder: 20, primaryDomain: "wipro.com", updatedAt: "2026-10-01T00:00:00.000Z" };
@@ -53,6 +54,20 @@ describe("GET /api/companies/search", () => {
     // A healthy discovery portion says so, and the answer is publicly cacheable.
     expect(r.body.discoveryState).toBe("ok");
     expect(r.headers["cache-control"]).toBe("public, max-age=60");
+  });
+
+  it("adds a discovery witness only while reach collection is on, leaving the answer byte-identical otherwise (D-429)", async () => {
+    const now = new Date("2026-12-03T10:00:00.000Z");
+    const discoverCompanies = async () => ({ companies: [{ name: "Google", domain: "google.com", source: "wikidata" as const }, { name: "Wipro", domain: "wipro.com", source: "wikidata" as const }], degraded: false });
+    const plain = await request(appWith({ listCompanyDirectory: list, discoverCompanies }).app).get("/api/companies/search?q=google");
+    const off = await request(appWith({ listCompanyDirectory: list, discoverCompanies, reachWitness: createReachWitnessIssuer({ enabled: () => false, root: () => "root", now: () => now }) }).app).get("/api/companies/search?q=google");
+    expect(off.text).toBe(plain.text);
+    expect(plain.text).not.toContain("reachWitness");
+    const on = await request(appWith({ listCompanyDirectory: list, discoverCompanies, reachWitness: createReachWitnessIssuer({ enabled: () => true, root: () => "root", now: () => now }) }).app).get("/api/companies/search?q=google");
+    expect(on.status).toBe(200);
+    expect(on.body.discovered).toHaveLength(1);
+    expect(createReachSigner("root").verifyWitness(on.body.discovered[0].reachWitness, "google.com", now)).toBe("valid");
+    expect(on.headers["cache-control"]).toBe(plain.headers["cache-control"]);
   });
 
   it("drops discovery candidates whose domain is a subdomain (or parent) of a directory domain", async () => {
@@ -247,13 +262,26 @@ describe("admin company routes", () => {
 });
 
 describe("GET /api/admin/companies/discovered", () => {
-  it("is absent by default and never reads the admission list while off", async () => {
+  it("switch-off rollback hides the route and never reads the admission list", async () => {
     const listDiscoveredCompanies = vi.fn(async () => [adminWipro]);
-    const { app } = appWith({ listDiscoveredCompanies });
+    const { app } = appWith({ discoveredRequestEnabled: () => false, listDiscoveredCompanies });
     const response = await request(app).get("/api/admin/companies/discovered").set("x-test-user", "admin");
     expect(response.status).toBe(404);
     expect(response.headers["cache-control"]).toContain("no-store");
     expect(listDiscoveredCompanies).not.toHaveBeenCalled();
+  });
+
+  it("released default exposes the additions only to administrators, uncached", async () => {
+    const listDiscoveredCompanies = vi.fn(async () => [adminWipro]);
+    const { app } = appWith({ listDiscoveredCompanies });
+    expect((await request(app).get("/api/admin/companies/discovered")).status).toBe(401);
+    expect((await request(app).get("/api/admin/companies/discovered").set("x-test-user", "member")).status).toBe(403);
+    expect(listDiscoveredCompanies).not.toHaveBeenCalled();
+    const response = await request(app).get("/api/admin/companies/discovered").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body).toEqual({ companies: [adminWipro] });
+    expect(listDiscoveredCompanies).toHaveBeenCalledTimes(1);
   });
 
   it("requires authentication and the existing administrator role before reading", async () => {

@@ -3,7 +3,7 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import GoalLandingV9 from "./GoalLandingV9";
-import { landingSnapshot } from "../../../scripts/prerender-public-pages";
+import { LANDING_HERO_MIRROR_SCRIPT, landingSnapshot } from "../../../scripts/prerender-public-pages";
 import { LANDING_REFERRAL_COST, REFERRING_FREE_LINE } from "@shared/moneyCopy";
 import {
   GOAL_LANDING_BAND_H2,
@@ -99,6 +99,25 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(landingSnapshot([])).toContain("__swLandingFocus");
   });
 
+  // BUG-1989: on a slow phone the live check found no usable primary action on "/" at all. The mounted page
+  // replaced the snapshot's search input (type="search") with an untyped one, and its one black commit carried
+  // no data-g-primary mark, so after mount the landing had no next step a person, a screen reader or an agent
+  // could identify. Both paints now carry the same marked commit and the same working GET form.
+  it("marks the hero's one black commit and search field the same way before and after mount", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+    for (const [source, scope] of [["mounted goal landing", container], ["crawler landing snapshot", doc.querySelector("main")]] as const) {
+      const primaries = Array.from(scope?.querySelectorAll('[data-g-primary="true"]') ?? []);
+      expect(primaries, source).toHaveLength(1);
+      expect(primaries[0]?.matches('button[type="submit"]'), source).toBe(true);
+      expect(flat(primaries[0]?.textContent ?? null), source).toContain("Findyourcompany");
+      const form = primaries[0]?.closest("form");
+      expect(form?.getAttribute("action"), source).toBe("/explore");
+      expect(form?.getAttribute("method"), source).toBe("get");
+      expect(form?.querySelector('input[type="search"][name="q"]'), source).not.toBeNull();
+    }
+  });
+
   it("mounting keeps the scroll position the visitor reached on the snapshot", () => {
     const w = window as { __swLandingScrollY?: number };
     w.__swLandingScrollY = 600;
@@ -114,10 +133,25 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(landingSnapshot([])).toContain("__swLandingScrollY");
   });
 
-  it("the snapshot prints no FAQ, no pre-goal landing copy, and exactly one H1", () => {
-    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+  // PR #2047 (CodeQL js/bad-code-sanitization): the hero's inline mirror script moved out of the hero markup
+  // template into LANDING_HERO_MIRROR_SCRIPT. The generated landing must be unchanged: the exact script, once,
+  // in the same place (right after the explore note, before the beta notice), in both layouts.
+  it("keeps the hero's mirror script exactly once and in place after it moved into its own constant", () => {
+    expect(LANDING_HERO_MIRROR_SCRIPT.startsWith("<script>")).toBe(true);
+    expect(LANDING_HERO_MIRROR_SCRIPT.endsWith("</script>")).toBe(true);
+    expect(LANDING_HERO_MIRROR_SCRIPT.match(/<\/script/g)).toHaveLength(1);
+    for (const html of [landingSnapshot([]), landingSnapshot([], true)]) {
+      expect(html.split(LANDING_HERO_MIRROR_SCRIPT)).toHaveLength(2);
+      expect(html).toMatch(/Explore before signing in\.<\/p><script>\(function\(\)\{var i=document\.querySelector\('\[data-skipwait-snapshot="landing"\] input\[name="q"\]'\)/);
+      expect(html).toContain(`${LANDING_HERO_MIRROR_SCRIPT}<div class="mt-3"><p class="mt-3 text-g-meta text-g-ink-3" data-testid="beta-notice-line">`);
+    }
+  });
+
+  it("prints no FAQ or pre-goal copy, with one H1 per responsive view", () => {
+    const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
     expect(doc.querySelector("dl")).toBeNull();
-    expect(doc.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelector('[data-testid="landing-desktop-snapshot"]')?.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.querySelectorAll("h1").length).toBe(1);
     expect(flat(doc.querySelector("main")?.textContent ?? null)).not.toContain("INTRODUCINGSKIPWAIT.ME");
   });
 

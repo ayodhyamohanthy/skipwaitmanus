@@ -22,6 +22,16 @@ Every enterprise role is a picker stage or a machine check, and a release counts
 
 **Edge kinds (D-223 (1)).** `dependsOn` names only the rows whose output is needed, so the shared-file edges above are labelled where they are read. GATE-e2e-journeys → CI-architect-real-checks (`.github/workflows/ci.yml`), REL-5xx-capture → D-090-BYOR and REL-heartbeats → D-090-BYOR (`server/_core/index.ts`, and BYOR owns `server/errorAlerting.ts` outright), and PICKER-fullstack-lights → PICKER-decision-sync and BRANCH-HYGIENE-2 (the same four picker files) are **serialization**, not output: both rows own the file, so `validateAssignments` and `filesBusy` (PICKER-owns-scope) refuse to run them together, which D-223 (1) itself mandates. REL-heartbeats → REL-watchdog is an **output** edge (this row reads the watchdog's probe contract). A serialization edge gives way only to a narrower `owns` plus a declared handoff point (D-200 (2)) that both packets name; BYOR's packet claims `server/errorAlerting.ts` outright today, so the two REL rows wait rather than run beside it, and the picker rows' edge clears the same way.
 
+## v1.1 private outcome reporting (December 1)
+
+[OUTCOME-tracking](OUTCOME-tracking.md) defines six file-owned contracts, migration,
+storage, API, UI and QA children before the retained v1.1 release parent. Reports
+are independent/private/correctable after proven referral; only seeker-consented
+company buckets meeting both three-person floors are public. Request lifecycle,
+ledger, documents, sign-in and notifications remain unchanged. Migration proof
+precedes schema code; the shared switch starts off. Registration is not runtime,
+activation or live acceptance. Unrelated FIFO order and holders are preserved.
+
 ## Rules for this page
 - A row may be delegated only when its packet below is **ready**. "Architect" means any agent writes or refreshes the packet first (D-109); Claude Code makes the rulings.
 - Nobody picks or claims a row by hand: every agent runs `node scripts/next-task.mjs --claim "<your model name>"` and does only what it prints (D-083, D-085). It walks [`assignments.json`](assignments.json) top down: red `main`, then your own unfinished work (pending work ranked above it with nobody on it first), then pending work nobody is on, then new work whose packet is ready, whose dependencies are done and whose lane is free. A red or blocked priority holds its own lane and the tasks that depend on it; red `main` holds everything (D-109).
@@ -184,4 +194,15 @@ Source-proven public jobs, current directory visibility and a shared eligibility
 predicate govern initial HTML, client metadata and both sitemap surfaces. No private
 target, employee count or raw demand is published. New collection/delivery starts off;
 planning supplies no migration, runtime, activation or feature-acceptance proof.
+
+## December 2 v1 optional browser-push execution
+
+[`PUSH-notifications.md`](PUSH-notifications.md) defines six file-owned contracts,
+migration, backend, lifecycle-integration, web and QA children before its retained
+release parent. Explicit device consent, rolling canonical-person caps, quiet
+hours and a safe authenticated preview use the existing worker; email remains
+unchanged. The separate per-device session output is a real integration dependency.
+New behaviour starts off; registration provides no runtime, SQL allocation,
+secret, legal approval, device-delivery proof or activation. Unrelated order and
+holders remain unchanged.
 

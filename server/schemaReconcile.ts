@@ -8,6 +8,166 @@ import { validateBandedSchema } from "./bandedSchemaValidation";
 // New tables are created idempotently (IF NOT EXISTS) so a drifted live DB
 // self-heals without manual migration runs. Keep in sync with drizzle/schema.ts.
 export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
+  // REACH (0132, D-429): declaration metadata copied from the deploy migration; reconcile only SELECTs.
+  { table: "reachCompanyDays", createSql: `CREATE TABLE IF NOT EXISTS \`reachCompanyDays\` ( \`dayUtc\` DATE NOT NULL, \`companyKey\` VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`resolvedSearches\` BIGINT UNSIGNED NOT NULL DEFAULT 0, \`reachableSearches\` BIGINT UNSIGNED NOT NULL DEFAULT 0, \`presentUnavailableSearches\` BIGINT UNSIGNED NOT NULL DEFAULT 0, \`noReferrerSearches\` BIGINT UNSIGNED NOT NULL DEFAULT 0, \`unknownSearches\` BIGINT UNSIGNED NOT NULL DEFAULT 0, CONSTRAINT \`reach_company_days_pk\` PRIMARY KEY (\`dayUtc\`, \`companyKey\`), KEY \`reach_company_days_company_day_idx\` (\`companyKey\`, \`dayUtc\`), CONSTRAINT \`reach_company_days_counts_safe_ck\` CHECK ( \`resolvedSearches\` <= 9007199254740991 AND \`reachableSearches\` <= 9007199254740991 AND \`presentUnavailableSearches\` <= 9007199254740991 AND \`noReferrerSearches\` <= 9007199254740991 AND \`unknownSearches\` <= 9007199254740991 ), CONSTRAINT \`reach_company_days_category_sum_ck\` CHECK ( CAST(\`reachableSearches\` AS DECIMAL(20, 0)) + CAST(\`presentUnavailableSearches\` AS DECIMAL(20, 0)) + CAST(\`noReferrerSearches\` AS DECIMAL(20, 0)) + CAST(\`unknownSearches\` AS DECIMAL(20, 0)) = CAST(\`resolvedSearches\` AS DECIMAL(20, 0)) ) ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  { table: "reachResolutionReceipts", createSql: `CREATE TABLE IF NOT EXISTS \`reachResolutionReceipts\` ( \`actionId\` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`dayUtc\` DATE NOT NULL, \`companyKey\` VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`evidence\` ENUM('reachable', 'present_unavailable', 'none', 'unknown') NOT NULL, \`expiresAt\` DATETIME(3) NOT NULL, CONSTRAINT \`reach_resolution_receipts_pk\` PRIMARY KEY (\`actionId\`), KEY \`reach_resolution_receipts_expiry_action_idx\` (\`expiresAt\`, \`actionId\`) ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  { table: "reachDailySearchers", createSql: `CREATE TABLE IF NOT EXISTS \`reachDailySearchers\` ( \`dayUtc\` DATE NOT NULL, \`companyKey\` VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`searcherHash\` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`hashKeyEpoch\` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, CONSTRAINT \`reach_daily_searchers_pk\` PRIMARY KEY (\`dayUtc\`, \`companyKey\`, \`searcherHash\`), KEY \`reach_daily_searchers_day_hash_idx\` (\`dayUtc\`, \`searcherHash\`) ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  { table: "reachCollectionDays", createSql: `CREATE TABLE IF NOT EXISTS \`reachCollectionDays\` ( \`dayUtc\` DATE NOT NULL, \`hashKeyEpoch\` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL, \`distinctState\` ENUM('ok', 'unavailable') NOT NULL, \`startedAt\` DATETIME(3) NOT NULL, CONSTRAINT \`reach_collection_days_pk\` PRIMARY KEY (\`dayUtc\`) ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  // D-057 (0129): declaration metadata only. reconcileSchema executes SELECTs, never these CREATEs.
+  { table: "identityEmailOwners", createSql: `CREATE TABLE IF NOT EXISTS identityEmailOwners (
+    normalizedVerifiedEmail varchar(320) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    canonicalPersonId int NOT NULL,
+    canonicalUserId int NOT NULL,
+    createdAt datetime(3) NOT NULL,
+    PRIMARY KEY (normalizedVerifiedEmail),
+    KEY identity_email_owners_person_idx (canonicalPersonId),
+    KEY identity_email_owners_user_idx (canonicalUserId),
+    CONSTRAINT identity_email_owners_person_fk FOREIGN KEY (canonicalPersonId)
+      REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT identity_email_owners_user_fk FOREIGN KEY (canonicalUserId)
+      REFERENCES users (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT identity_email_owners_ids_ck CHECK (canonicalPersonId > 0 AND canonicalUserId > 0),
+    CONSTRAINT identity_email_owners_email_ck CHECK (
+      normalizedVerifiedEmail = LOWER(normalizedVerifiedEmail)
+      AND CHAR_LENGTH(normalizedVerifiedEmail) = CHAR_LENGTH(TRIM(normalizedVerifiedEmail))
+      AND REGEXP_LIKE(normalizedVerifiedEmail, '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$', 'c')),
+    CONSTRAINT identity_email_owners_time_ck CHECK (createdAt >= '1000-01-01 00:00:00.000')
+  ) ENGINE=InnoDB` },
+  { table: "referrerContinuityIntents", createSql: `CREATE TABLE IF NOT EXISTS referrerContinuityIntents (
+    intentId char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    operationId char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    version tinyint unsigned NOT NULL,
+    sourcePersonId int NOT NULL,
+    sourceUserId int NOT NULL,
+    sessionKeyDigest char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    sourceRevocationEpoch bigint unsigned NOT NULL,
+    expectedEmploymentVersion int unsigned NOT NULL,
+    purpose enum('personal_login','employment_change','employment_gap') NOT NULL,
+    targetKind enum('google','password','work_email_otp','gap') NOT NULL,
+    targetEmail varchar(320) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+    expectedWorkosUserId varchar(255) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    resetTokenDigest char(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    workEmailDomain varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+    workEmailFingerprint char(66) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    receiptDigest char(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    stateDigest char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    state enum('pending','proven','committed','cancelled','expired') NOT NULL,
+    attempts smallint unsigned NOT NULL,
+    proof json NULL,
+    result json NULL,
+    createdAt datetime(3) NOT NULL,
+    expiresAt datetime(3) NOT NULL,
+    consumedAt datetime(3) NULL,
+    cancelledAt datetime(3) NULL,
+    expiredAt datetime(3) NULL,
+    PRIMARY KEY (intentId),
+    UNIQUE KEY continuity_intents_state_unique (stateDigest),
+    UNIQUE KEY continuity_intents_operation_unique (sourceUserId, operationId),
+    UNIQUE KEY continuity_intents_reset_unique (resetTokenDigest),
+    UNIQUE KEY continuity_intents_receipt_unique (receiptDigest),
+    KEY continuity_intents_owner_idx (sourcePersonId, sourceUserId, createdAt),
+    KEY continuity_intents_due_idx (state, expiresAt),
+    CONSTRAINT continuity_intents_person_fk FOREIGN KEY (sourcePersonId)
+      REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT continuity_intents_user_fk FOREIGN KEY (sourceUserId)
+      REFERENCES users (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT continuity_intents_scalars_ck CHECK (version = 1 AND sourcePersonId > 0 AND sourceUserId > 0
+      AND sourceRevocationEpoch <= 9007199254740991),
+    CONSTRAINT continuity_intents_uuid_ck CHECK (
+      REGEXP_LIKE(intentId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')
+      AND REGEXP_LIKE(operationId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')),
+    CONSTRAINT continuity_intents_digest_ck CHECK (
+      REGEXP_LIKE(sessionKeyDigest, '^[a-f0-9]{64}$', 'c') AND REGEXP_LIKE(stateDigest, '^[a-f0-9]{64}$', 'c')
+      AND (resetTokenDigest IS NULL OR REGEXP_LIKE(resetTokenDigest, '^[a-f0-9]{64}$', 'c'))
+      AND (receiptDigest IS NULL OR REGEXP_LIKE(receiptDigest, '^[a-f0-9]{64}$', 'c'))
+      AND (workEmailFingerprint IS NULL OR REGEXP_LIKE(workEmailFingerprint, '^h:[a-f0-9]{64}$', 'c'))),
+    CONSTRAINT continuity_intents_email_ck CHECK (targetEmail IS NULL OR (
+      targetEmail = LOWER(targetEmail) AND CHAR_LENGTH(targetEmail) = CHAR_LENGTH(TRIM(targetEmail))
+      AND REGEXP_LIKE(targetEmail, '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$', 'c'))),
+    CONSTRAINT continuity_intents_subject_ck CHECK (expectedWorkosUserId IS NULL
+      OR REGEXP_LIKE(expectedWorkosUserId, '^[A-Za-z0-9_-]{1,255}$', 'c')),
+    CONSTRAINT continuity_intents_domain_ck CHECK (workEmailDomain IS NULL
+      OR REGEXP_LIKE(workEmailDomain, '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}$', 'c')),
+    CONSTRAINT continuity_intents_target_ck CHECK (
+      (purpose = 'personal_login' AND targetKind = 'google' AND targetEmail IS NOT NULL
+        AND resetTokenDigest IS NULL AND workEmailDomain IS NULL AND workEmailFingerprint IS NULL AND receiptDigest IS NULL)
+      OR (purpose = 'personal_login' AND targetKind = 'password' AND targetEmail IS NOT NULL
+        AND (expectedWorkosUserId IS NULL) = (resetTokenDigest IS NULL)
+        AND workEmailDomain IS NULL AND workEmailFingerprint IS NULL AND receiptDigest IS NULL)
+      OR (purpose = 'employment_change' AND targetKind = 'work_email_otp' AND workEmailDomain IS NOT NULL
+        AND workEmailFingerprint IS NOT NULL AND targetEmail IS NULL AND expectedWorkosUserId IS NULL AND resetTokenDigest IS NULL)
+      OR (purpose = 'employment_gap' AND targetKind = 'gap' AND targetEmail IS NULL AND expectedWorkosUserId IS NULL
+        AND resetTokenDigest IS NULL AND workEmailDomain IS NULL AND workEmailFingerprint IS NULL AND receiptDigest IS NULL)),
+    CONSTRAINT continuity_intents_json_ck CHECK ((proof IS NULL OR JSON_TYPE(proof) = 'OBJECT')
+      AND (result IS NULL OR JSON_TYPE(result) = 'OBJECT')),
+    CONSTRAINT continuity_intents_state_ck CHECK (
+      state IN ('pending','proven','committed','cancelled','expired')
+      AND (state <> 'pending' OR proof IS NULL)
+      AND (state NOT IN ('proven','committed') OR proof IS NOT NULL)
+      AND (state = 'committed') = (result IS NOT NULL)
+      AND (state = 'committed') = (consumedAt IS NOT NULL)
+      AND (state = 'cancelled') = (cancelledAt IS NOT NULL)
+      AND (state = 'expired') = (expiredAt IS NOT NULL)),
+    CONSTRAINT continuity_intents_time_ck CHECK (createdAt >= '1000-01-01 00:00:00.000'
+      AND COALESCE(TIMESTAMPDIFF(MICROSECOND, createdAt, expiresAt) = 600000000, FALSE)
+      AND sourceRevocationEpoch <= TIMESTAMPDIFF(MICROSECOND, '1970-01-01 00:00:00.000', createdAt) / 1000
+      AND (consumedAt IS NULL OR consumedAt >= createdAt AND consumedAt < expiresAt)
+      AND (cancelledAt IS NULL OR cancelledAt >= createdAt AND cancelledAt < expiresAt)
+      AND (expiredAt IS NULL OR expiredAt >= expiresAt))
+  ) ENGINE=InnoDB` },
+  { table: "referrerEmploymentEvents", createSql: `CREATE TABLE IF NOT EXISTS referrerEmploymentEvents (
+    canonicalPersonId int NOT NULL,
+    canonicalUserId int NOT NULL,
+    employmentVersion int unsigned NOT NULL,
+    operationId char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    intentId char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    version tinyint unsigned NOT NULL,
+    kind enum('verified','moved','gap') NOT NULL,
+    previousCompanyDomain varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+    nextCompanyDomain varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+    previousWorkEmailFingerprint char(66) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    nextWorkEmailFingerprint char(66) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    previousVerifiedAt datetime(3) NULL,
+    verifiedAt datetime(3) NULL,
+    endedAt datetime(3) NULL,
+    createdAt datetime(3) NOT NULL,
+    PRIMARY KEY (canonicalPersonId, employmentVersion),
+    UNIQUE KEY employment_events_operation_unique (canonicalPersonId, operationId),
+    UNIQUE KEY employment_events_intent_unique (intentId),
+    KEY employment_events_user_idx (canonicalUserId, employmentVersion),
+    CONSTRAINT employment_events_person_fk FOREIGN KEY (canonicalPersonId)
+      REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT employment_events_user_fk FOREIGN KEY (canonicalUserId)
+      REFERENCES users (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT employment_events_intent_fk FOREIGN KEY (intentId)
+      REFERENCES referrerContinuityIntents (intentId) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT employment_events_scalars_ck CHECK (version = 1 AND employmentVersion >= 1
+      AND canonicalPersonId > 0 AND canonicalUserId > 0),
+    CONSTRAINT employment_events_uuid_ck CHECK (
+      REGEXP_LIKE(intentId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')
+      AND REGEXP_LIKE(operationId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')),
+    CONSTRAINT employment_events_fingerprints_ck CHECK (
+      (previousWorkEmailFingerprint IS NULL OR REGEXP_LIKE(previousWorkEmailFingerprint, '^h:[a-f0-9]{64}$', 'c'))
+      AND (nextWorkEmailFingerprint IS NULL OR REGEXP_LIKE(nextWorkEmailFingerprint, '^h:[a-f0-9]{64}$', 'c'))),
+    CONSTRAINT employment_events_domains_ck CHECK (
+      (previousCompanyDomain IS NULL OR REGEXP_LIKE(previousCompanyDomain, '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}$', 'c'))
+      AND (nextCompanyDomain IS NULL OR REGEXP_LIKE(nextCompanyDomain, '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}$', 'c'))),
+    CONSTRAINT employment_events_previous_ck CHECK (
+      (previousCompanyDomain IS NULL AND previousWorkEmailFingerprint IS NULL AND previousVerifiedAt IS NULL)
+      OR (previousCompanyDomain IS NOT NULL AND previousWorkEmailFingerprint IS NOT NULL AND previousVerifiedAt IS NOT NULL)),
+    CONSTRAINT employment_events_next_ck CHECK (
+      (nextCompanyDomain IS NULL AND nextWorkEmailFingerprint IS NULL AND verifiedAt IS NULL)
+      OR (nextCompanyDomain IS NOT NULL AND nextWorkEmailFingerprint IS NOT NULL AND verifiedAt IS NOT NULL)),
+    CONSTRAINT employment_events_kind_ck CHECK (
+      (kind = 'verified' AND previousCompanyDomain IS NULL AND nextCompanyDomain IS NOT NULL AND endedAt IS NULL)
+      OR (kind = 'moved' AND previousCompanyDomain IS NOT NULL AND nextCompanyDomain IS NOT NULL AND endedAt IS NOT NULL AND endedAt = createdAt)
+      OR (kind = 'gap' AND nextCompanyDomain IS NULL
+        AND ((previousCompanyDomain IS NULL AND endedAt IS NULL)
+          OR (previousCompanyDomain IS NOT NULL AND endedAt IS NOT NULL AND endedAt = createdAt)))),
+    CONSTRAINT employment_events_time_ck CHECK (createdAt >= '1000-01-01 00:00:00.000'
+      AND (previousVerifiedAt IS NULL OR previousVerifiedAt >= '1000-01-01 00:00:00.000' AND previousVerifiedAt <= createdAt)
+      AND (verifiedAt IS NULL OR verifiedAt >= '1000-01-01 00:00:00.000' AND verifiedAt <= createdAt))
+  ) ENGINE=InnoDB` },
   // D-099 slice A (D-374, 0127): one sourced referral-bonus figure per company and
   // the reports filed about it. Mirrors drizzle/deploy/0127_company_referral_bonuses.sql.
   { table: "companyReferralBonuses", createSql: `CREATE TABLE IF NOT EXISTS \`companyReferralBonuses\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`amountMinor\` bigint NOT NULL, \`currency\` char(3) NOT NULL, \`upTo\` boolean NOT NULL DEFAULT FALSE, \`scopeNote\` varchar(120) NULL, \`sourceUrl\` varchar(2048) NOT NULL, \`checkedAt\` datetime NOT NULL, \`status\` enum('published','withdrawn') NOT NULL DEFAULT 'published', \`updatedByUserId\` int NOT NULL, \`createdAt\` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT \`companyReferralBonuses_id\` PRIMARY KEY (\`id\`), UNIQUE INDEX \`company_referral_bonuses_company_unique\` (\`companyId\`), CONSTRAINT \`company_referral_bonuses_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE) ENGINE=InnoDB` },
@@ -93,9 +253,94 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   // false.
   { table: "companyJobSources", createSql: `CREATE TABLE IF NOT EXISTS \`companyJobSources\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`provider\` varchar(20) NOT NULL, \`boardToken\` varchar(120) NOT NULL, \`evidenceUrl\` varchar(2048) NOT NULL, \`verifiedAt\` timestamp NULL, \`lastFetchedAt\` timestamp NULL, \`lastCount\` int NULL, \`status\` enum('verified','unverified','failing') NOT NULL DEFAULT 'unverified', \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT \`companyJobSources_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`company_job_sources_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`company_job_sources_provider_token_unique\`(\`provider\`,\`boardToken\`), INDEX \`company_job_sources_company_idx\`(\`companyId\`))` },
   { table: "catalogJobs", createSql: `CREATE TABLE IF NOT EXISTS \`catalogJobs\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`sourceId\` int NOT NULL, \`externalId\` varchar(190) NOT NULL, \`title\` varchar(300) NOT NULL, \`rawLocation\` varchar(300) NULL, \`locations\` text NOT NULL, \`workMode\` enum('onsite','hybrid','remote','unknown') NOT NULL DEFAULT 'unknown', \`department\` varchar(200) NULL, \`jobFunction\` varchar(60) NULL, \`level\` int NOT NULL, \`applyUrl\` varchar(2048) NOT NULL, \`snippet\` varchar(400) NOT NULL DEFAULT '', \`publishedAt\` timestamp NULL, \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, \`firstSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`lastSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`closedAt\` timestamp NULL, CONSTRAINT \`catalogJobs_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`catalog_jobs_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, CONSTRAINT \`catalog_jobs_source_fk\` FOREIGN KEY (\`sourceId\`) REFERENCES \`companyJobSources\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`catalog_jobs_source_external_unique\`(\`sourceId\`,\`externalId\`), INDEX \`catalog_jobs_company_closed_idx\`(\`companyId\`,\`closedAt\`), INDEX \`catalog_jobs_company_level_idx\`(\`companyId\`,\`level\`))` },
+  { table: "companySeoSnapshots", createSql: `CREATE TABLE IF NOT EXISTS \`companySeoSnapshots\` (\`domain\` varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`companyId\` int NULL, \`schemaVersion\` tinyint unsigned NOT NULL DEFAULT 1, \`refreshGeneration\` bigint unsigned NOT NULL DEFAULT 0, \`generation\` bigint unsigned NULL, \`payload\` json NULL, \`digest\` char(64) CHARACTER SET ascii COLLATE ascii_bin NULL, \`checkedAt\` datetime(3) NULL, \`expiresAt\` datetime(3) NULL, \`generatedAt\` datetime(3) NULL, \`contentLastmod\` datetime(3) NULL, \`updatedAt\` datetime(3) NOT NULL, CONSTRAINT \`companySeoSnapshots_domain\` PRIMARY KEY (\`domain\`), CONSTRAINT \`company_seo_snapshots_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE SET NULL ON UPDATE RESTRICT, INDEX \`company_seo_snapshots_expiry_idx\` (\`expiresAt\`,\`domain\`), INDEX \`company_seo_snapshots_company_idx\` (\`companyId\`)) ENGINE=InnoDB` },
+
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
+  // REACH (0132): aggregate telemetry storage, no actor columns.
+  { table: "reachCompanyDays", column: "dayUtc", definition: "DATE NOT NULL" },
+  { table: "reachCompanyDays", column: "companyKey", definition: "VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachCompanyDays", column: "resolvedSearches", definition: "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+  { table: "reachCompanyDays", column: "reachableSearches", definition: "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+  { table: "reachCompanyDays", column: "presentUnavailableSearches", definition: "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+  { table: "reachCompanyDays", column: "noReferrerSearches", definition: "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+  { table: "reachCompanyDays", column: "unknownSearches", definition: "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+  { table: "reachResolutionReceipts", column: "actionId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachResolutionReceipts", column: "dayUtc", definition: "DATE NOT NULL" },
+  { table: "reachResolutionReceipts", column: "companyKey", definition: "VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachResolutionReceipts", column: "evidence", definition: "ENUM('reachable', 'present_unavailable', 'none', 'unknown') NOT NULL" },
+  { table: "reachResolutionReceipts", column: "expiresAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "reachDailySearchers", column: "dayUtc", definition: "DATE NOT NULL" },
+  { table: "reachDailySearchers", column: "companyKey", definition: "VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachDailySearchers", column: "searcherHash", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachDailySearchers", column: "hashKeyEpoch", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachCollectionDays", column: "dayUtc", definition: "DATE NOT NULL" },
+  { table: "reachCollectionDays", column: "hashKeyEpoch", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "reachCollectionDays", column: "distinctState", definition: "ENUM('ok', 'unavailable') NOT NULL" },
+  { table: "reachCollectionDays", column: "startedAt", definition: "DATETIME(3) NOT NULL" },
+  // SEO-company-migration (0133): SELECT-only readiness requires the complete storage tuple.
+  { table: "companySeoSnapshots", column: "domain", definition: "varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "companySeoSnapshots", column: "companyId", definition: "int NULL" },
+  { table: "companySeoSnapshots", column: "schemaVersion", definition: "tinyint unsigned NOT NULL DEFAULT 1" },
+  { table: "companySeoSnapshots", column: "refreshGeneration", definition: "bigint unsigned NOT NULL DEFAULT 0" },
+  { table: "companySeoSnapshots", column: "generation", definition: "bigint unsigned NULL" },
+  { table: "companySeoSnapshots", column: "payload", definition: "json NULL" },
+  { table: "companySeoSnapshots", column: "digest", definition: "char(64) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "companySeoSnapshots", column: "checkedAt", definition: "datetime(3) NULL" },
+  { table: "companySeoSnapshots", column: "expiresAt", definition: "datetime(3) NULL" },
+  { table: "companySeoSnapshots", column: "generatedAt", definition: "datetime(3) NULL" },
+  { table: "companySeoSnapshots", column: "contentLastmod", definition: "datetime(3) NULL" },
+  { table: "companySeoSnapshots", column: "updatedAt", definition: "datetime(3) NOT NULL" },
+  // D-057 (0129): explicit app-clock values; no default or update trigger.
+  { table: "identityEmailOwners", column: "normalizedVerifiedEmail", definition: "varchar(320) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "identityEmailOwners", column: "canonicalPersonId", definition: "int NOT NULL" },
+  { table: "identityEmailOwners", column: "canonicalUserId", definition: "int NOT NULL" },
+  { table: "identityEmailOwners", column: "createdAt", definition: "datetime(3) NOT NULL" },
+  { table: "referrerContinuityIntents", column: "intentId", definition: "char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referrerContinuityIntents", column: "operationId", definition: "char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referrerContinuityIntents", column: "version", definition: "tinyint unsigned NOT NULL" },
+  { table: "referrerContinuityIntents", column: "sourcePersonId", definition: "int NOT NULL" },
+  { table: "referrerContinuityIntents", column: "sourceUserId", definition: "int NOT NULL" },
+  { table: "referrerContinuityIntents", column: "sessionKeyDigest", definition: "char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referrerContinuityIntents", column: "sourceRevocationEpoch", definition: "bigint unsigned NOT NULL" },
+  { table: "referrerContinuityIntents", column: "expectedEmploymentVersion", definition: "int unsigned NOT NULL" },
+  { table: "referrerContinuityIntents", column: "purpose", definition: "enum('personal_login','employment_change','employment_gap') NOT NULL" },
+  { table: "referrerContinuityIntents", column: "targetKind", definition: "enum('google','password','work_email_otp','gap') NOT NULL" },
+  { table: "referrerContinuityIntents", column: "targetEmail", definition: "varchar(320) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "referrerContinuityIntents", column: "expectedWorkosUserId", definition: "varchar(255) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "referrerContinuityIntents", column: "resetTokenDigest", definition: "char(64) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "referrerContinuityIntents", column: "workEmailDomain", definition: "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "referrerContinuityIntents", column: "workEmailFingerprint", definition: "char(66) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "referrerContinuityIntents", column: "receiptDigest", definition: "char(64) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "referrerContinuityIntents", column: "stateDigest", definition: "char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referrerContinuityIntents", column: "state", definition: "enum('pending','proven','committed','cancelled','expired') NOT NULL" },
+  { table: "referrerContinuityIntents", column: "attempts", definition: "smallint unsigned NOT NULL" },
+  { table: "referrerContinuityIntents", column: "proof", definition: "json NULL" },
+  { table: "referrerContinuityIntents", column: "result", definition: "json NULL" },
+  { table: "referrerContinuityIntents", column: "createdAt", definition: "datetime(3) NOT NULL" },
+  { table: "referrerContinuityIntents", column: "expiresAt", definition: "datetime(3) NOT NULL" },
+  { table: "referrerContinuityIntents", column: "consumedAt", definition: "datetime(3) NULL" },
+  { table: "referrerContinuityIntents", column: "cancelledAt", definition: "datetime(3) NULL" },
+  { table: "referrerContinuityIntents", column: "expiredAt", definition: "datetime(3) NULL" },
+  { table: "referrerEmploymentEvents", column: "canonicalPersonId", definition: "int NOT NULL" },
+  { table: "referrerEmploymentEvents", column: "canonicalUserId", definition: "int NOT NULL" },
+  { table: "referrerEmploymentEvents", column: "employmentVersion", definition: "int unsigned NOT NULL" },
+  { table: "referrerEmploymentEvents", column: "operationId", definition: "char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referrerEmploymentEvents", column: "intentId", definition: "char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referrerEmploymentEvents", column: "version", definition: "tinyint unsigned NOT NULL" },
+  { table: "referrerEmploymentEvents", column: "kind", definition: "enum('verified','moved','gap') NOT NULL" },
+  { table: "referrerEmploymentEvents", column: "previousCompanyDomain", definition: "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "referrerEmploymentEvents", column: "nextCompanyDomain", definition: "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "referrerEmploymentEvents", column: "previousWorkEmailFingerprint", definition: "char(66) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "referrerEmploymentEvents", column: "nextWorkEmailFingerprint", definition: "char(66) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "referrerEmploymentEvents", column: "previousVerifiedAt", definition: "datetime(3) NULL" },
+  { table: "referrerEmploymentEvents", column: "verifiedAt", definition: "datetime(3) NULL" },
+  { table: "referrerEmploymentEvents", column: "endedAt", definition: "datetime(3) NULL" },
+  { table: "referrerEmploymentEvents", column: "createdAt", definition: "datetime(3) NOT NULL" },
+  { table: "verifiedLoginAliases", column: "retiredAt", definition: "datetime(3) NULL" },
+  { table: "verifiedLoginAliases", column: "retiredEmploymentVersion", definition: "int unsigned NULL" },
+  { table: "verifiedLoginAliases", column: "retirementReason", definition: "enum('moved','gap') NULL" },
   { table: "referralReviewDeliveries", column: "ownerAlertStatus", definition: "ENUM('pending','leased','sent') NULL" },
   { table: "referralReviewDeliveries", column: "ownerAlertLeaseOwner", definition: "VARCHAR(64) NULL" },
   { table: "referralReviewDeliveries", column: "ownerAlertLeaseExpiresAt", definition: "TIMESTAMP NULL" },
@@ -104,6 +349,9 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "safetyReports", column: "dueAt", definition: "TIMESTAMP NULL" },
   { table: "companyOpportunities", column: "compensation", definition: "TEXT NULL" },
   { table: "jobs", column: "compensation", definition: "TEXT NULL" },
+  // 0130: additive request display metadata and independent private-target visibility.
+  { table: "jobs", column: "referralRoleTitle", definition: "VARCHAR(180) NULL" },
+  { table: "jobs", column: "isPrivateReferral", definition: "BOOLEAN NOT NULL DEFAULT FALSE" },
   { table: "referralRequests", column: "savedAt", definition: "TIMESTAMP NULL" },
   { table: "notifications", column: "eventKey", definition: "VARCHAR(120) NULL" },
   { table: "notifications", column: "kind", definition: "VARCHAR(32) NULL" },
@@ -267,6 +515,30 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
 // skipped, and mismatched uniqueness is dropped and recreated.
 // Keep in sync with drizzle/schema.ts.
 export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: string; nonUnique?: boolean }> = [
+  // REACH (0132): primary keys and the composite readers.
+  { table: "reachCompanyDays", name: "PRIMARY", columns: "`dayUtc`,`companyKey`" },
+  { table: "reachCompanyDays", name: "reach_company_days_company_day_idx", columns: "`companyKey`,`dayUtc`", nonUnique: true },
+  { table: "reachResolutionReceipts", name: "PRIMARY", columns: "`actionId`" },
+  { table: "reachResolutionReceipts", name: "reach_resolution_receipts_expiry_action_idx", columns: "`expiresAt`,`actionId`", nonUnique: true },
+  { table: "reachDailySearchers", name: "PRIMARY", columns: "`dayUtc`,`companyKey`,`searcherHash`" },
+  { table: "reachDailySearchers", name: "reach_daily_searchers_day_hash_idx", columns: "`dayUtc`,`searcherHash`", nonUnique: true },
+  { table: "reachCollectionDays", name: "PRIMARY", columns: "`dayUtc`" },
+  // D-057 (0129): primary/unique ownership and operation keys plus scoped readers.
+  { table: "identityEmailOwners", name: "PRIMARY", columns: "`normalizedVerifiedEmail`" },
+  { table: "identityEmailOwners", name: "identity_email_owners_person_idx", columns: "`canonicalPersonId`", nonUnique: true },
+  { table: "identityEmailOwners", name: "identity_email_owners_user_idx", columns: "`canonicalUserId`", nonUnique: true },
+  { table: "referrerContinuityIntents", name: "PRIMARY", columns: "`intentId`" },
+  { table: "referrerContinuityIntents", name: "continuity_intents_state_unique", columns: "`stateDigest`" },
+  { table: "referrerContinuityIntents", name: "continuity_intents_operation_unique", columns: "`sourceUserId`,`operationId`" },
+  { table: "referrerContinuityIntents", name: "continuity_intents_reset_unique", columns: "`resetTokenDigest`" },
+  { table: "referrerContinuityIntents", name: "continuity_intents_receipt_unique", columns: "`receiptDigest`" },
+  { table: "referrerContinuityIntents", name: "continuity_intents_owner_idx", columns: "`sourcePersonId`,`sourceUserId`,`createdAt`", nonUnique: true },
+  { table: "referrerContinuityIntents", name: "continuity_intents_due_idx", columns: "`state`,`expiresAt`", nonUnique: true },
+  { table: "referrerEmploymentEvents", name: "PRIMARY", columns: "`canonicalPersonId`,`employmentVersion`" },
+  { table: "referrerEmploymentEvents", name: "employment_events_operation_unique", columns: "`canonicalPersonId`,`operationId`" },
+  { table: "referrerEmploymentEvents", name: "employment_events_intent_unique", columns: "`intentId`" },
+  { table: "referrerEmploymentEvents", name: "employment_events_user_idx", columns: "`canonicalUserId`,`employmentVersion`", nonUnique: true },
+  { table: "verifiedLoginAliases", name: "verified_login_alias_retired_event_idx", columns: "`canonicalPersonId`,`retiredEmploymentVersion`", nonUnique: true },
   // D-099 slice A (D-374, 0127).
   { table: "companyReferralBonuses", name: "company_referral_bonuses_company_unique", columns: "`companyId`" },
   { table: "companyBonusReports", name: "company_bonus_reports_status_idx", columns: "`status`, `createdAt`", nonUnique: true },
@@ -325,6 +597,10 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "companyDomains", name: "company_domains_company_idx", columns: "`companyId`", nonUnique: true },
   { table: "jobs", name: "jobs_company_function_idx", columns: "`company`,`jobFunction`", nonUnique: true },
   // Scheduled job runs (0078): the unique key is the single-flight lock.
+  { table: "companySeoSnapshots", name: "PRIMARY", columns: "`domain`" },
+  { table: "companySeoSnapshots", name: "company_seo_snapshots_expiry_idx", columns: "`expiresAt`,`domain`", nonUnique: true },
+  { table: "companySeoSnapshots", name: "company_seo_snapshots_company_idx", columns: "`companyId`", nonUnique: true },
+
   { table: "jobRuns", name: "job_runs_job_window_unique", columns: "`jobName`,`windowKey`" },
   { table: "jobRuns", name: "job_runs_job_started_idx", columns: "`jobName`,`startedAt`", nonUnique: true },
   // Kit credit ledger (0089): the grant key is the idempotency claim.
@@ -387,6 +663,16 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
 // pass and would sit at /api/health/ready 503 forever. Nothing reads the column.
 // The live table it implies is undocumented source/prod drift, not a requirement.
 export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; referencedTable: string; referencedColumn: string }> = [
+  // D-057 (0129): KEY_COLUMN_USAGE exposes one row per composite-key column.
+  { table: "identityEmailOwners", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "identityEmailOwners", column: "canonicalUserId", referencedTable: "users", referencedColumn: "id" },
+  { table: "referrerContinuityIntents", column: "sourcePersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "referrerContinuityIntents", column: "sourceUserId", referencedTable: "users", referencedColumn: "id" },
+  { table: "referrerEmploymentEvents", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "referrerEmploymentEvents", column: "canonicalUserId", referencedTable: "users", referencedColumn: "id" },
+  { table: "referrerEmploymentEvents", column: "intentId", referencedTable: "referrerContinuityIntents", referencedColumn: "intentId" },
+  { table: "verifiedLoginAliases", column: "canonicalPersonId", referencedTable: "referrerEmploymentEvents", referencedColumn: "canonicalPersonId" },
+  { table: "verifiedLoginAliases", column: "retiredEmploymentVersion", referencedTable: "referrerEmploymentEvents", referencedColumn: "employmentVersion" },
   // D-099 slice A (D-374, 0127).
   { table: "companyReferralBonuses", column: "companyId", referencedTable: "companies", referencedColumn: "id" },
   { table: "companyBonusReports", column: "companyId", referencedTable: "companies", referencedColumn: "id" },
@@ -443,6 +729,8 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   { table: "bandedReferralBalances", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "bandedFoundingMemberships", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "bandedCheckoutIntents", column: "userId", referencedTable: "users", referencedColumn: "id" },
+  { table: "companySeoSnapshots", column: "companyId", referencedTable: "companies", referencedColumn: "id" },
+
 ];
 
 // The only DDL this module ever runs: the fixed ALTER/CREATE statements derived

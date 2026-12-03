@@ -1,10 +1,10 @@
 # SkipWait brief — read this first (every AI model)
 
-Sources of truth: `docs/DECISIONS.md` (the register; it wins over every other doc where grounded in the owner's latest word, and frozen decisions hold until the owner reopens them, D-225), `AGENTS.md` (rules and the live system map) and `docs/KIT_V4_BUILD_PLAN.md` §3b (the queue). If this brief disagrees, they win; fix it in the same push (D-073). Read them in full first.
+Sources: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225), `AGENTS.md` (rules/map), `docs/KIT_V4_BUILD_PLAN.md` §3b (queue). Read them in full. If this brief disagrees, they win; fix it in the same push (D-073).
 
 ## What SkipWait is
 - skipwait.me: a job seeker sends one ask (an official careers-site or ATS job link, a resume, a short note); only that employer's work-email-verified employees can see, accept and refer.
-- Goal (D-010, D-026): the go-to global site for job referrals, getting people referred faster. Compass: referrals are the product; credits are the revenue engine; quality is the moat; never risk anyone's money.
+- Goal (D-010, D-026): the go-to global site for job referrals, getting people referred faster. Compass: referrals are the product; credits are the revenue engine; quality is the moat; never risk anyone's money. Gauges: `docs/MAGIC_GAUGE.md`, `docs/AGENT_READY.md` (D-442/3).
 
 ## Rules you must not break
 - **Frozen to Nov 17 (D-059; P0s, new data or the owner's newer word only, e.g. D-132):** D-004, D-005, D-006, D-010, D-012(3), D-019, D-023, D-026, D-030 with D-049/D-057, D-031, D-039, D-041, D-042, D-044, D-055.
@@ -35,8 +35,8 @@ Sources of truth: `docs/DECISIONS.md` (the register; it wins over every other do
 
 ## How to pick work
 - **`build`, `resume`, `continue`, `next` (D-225):** follow [the preflight](BUILD_CONTINUITY.md): fetch main, read current instructions/decisions and prior repo-only outcome, check goal/ownership; run `node scripts/next-task.mjs --claim "<your model name>"`, do only its task. Use its session-tagged name, never another's. Newer decisions beat packets: `--report blocked` with the ID; named work waits for packet `re-sync (D-nnn)` (D-202). `docs/plans/assignments.json` order: red main; own unfinished work (unowned pending above it first); unowned pending; new work. Red/blocked work holds lane/dependents; unmet dependencies hold landing only (D-315); red main holds landings (D-324). No push or `--heartbeat` for 2 hours frees a claim. `--report` to CEO on stop, landing, PR or blocker; `--status` shows the board. See `docs/DELEGATION.md` §4a.
-- D-427/D-430 [public-sharing packet](plans/SHARE-waiting-request.md): six children then release, default off; planning only.
-- [Coach](plans/REASONS-coach-release.md)
+- [Public sharing](plans/SHARE-waiting-request.md), D-427/D-430: six children then release; off, planning only.
+- [Erasure recovery](plans/PRIVACY-erasure-recovery.md) stays off; release gates remain. [Coach](plans/REASONS-coach-release.md)
 - D-074/D-235: follow the packet's paths, push each commit, then preflight/pick after handoff. D-370/D-373: protected PR auto-merge on green required CI, no review/model gate; QA passwords stay in Actions secrets.
 
 ## How to ship
@@ -46,10 +46,10 @@ Sources of truth: `docs/DECISIONS.md` (the register; it wins over every other do
 - **Green before `main` (D-082/D-370).** Integrate current main; land through protected PR auto-merge (merge commit) with exact required CI and main CI green. Only main's fix lands while it is red. No independent review, landing slot, direct main push or bypass. Docs-only changes use focused checks and required CI; moving main alone needs no full local re-gate. Never weaken a test or use `--no-verify`.
 - **Release proof.** Deploys are path-filtered and wait for target main CI before migrations/uploads. Red, missing, skipped or superseded evidence refuses release. Retry/recovery: [`docs/DEPLOY.md`](DEPLOY.md). Verify web/API against expected deployed SHA, readiness and active revision; inspect changed UI at 1280/390. Clean task branches after live check (`node scripts/branch-cleanup.mjs --apply --only <id>`). Mark done only with exact release evidence.
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
-- Owner actions: plan §6. System map: `AGENTS.md`.
+- Actions: §6. Map: `AGENTS.md`. [Outcomes off](plans/OUTCOME-tracking.md).
 
-## Group Plan (Oct 31)
+## Group Plan
 
-Group Plan: bulk referrals, later single seats, institution-only 10%, verified-payment activation/emails.
+Bulk referrals, later single seats, institution-only 10%, verified-payment activation/emails.
 [Slices](plans/GROUP-plan-split.md) preserve candidate approval; D-413 records commercial terms. Build disabled;
 registration is not shipment.

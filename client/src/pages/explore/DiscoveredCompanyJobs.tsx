@@ -2,11 +2,15 @@
 // style, under the find page's search once the seeker picks the company. Every job on the company's
 // own public board, 50 at a time ("Load more jobs"), with LinkedIn-style filters: keyword, date
 // posted, location, remote/hybrid/on-site, experience level and job function. Each job links to the
-// company's careers site; the presence label is honest (D-360 (5)). Mounted only while
+// company's careers site and, while DISCOVERED_REQUEST_ENABLED, can start a waiting request with its link (D-439);
+// the presence label is honest (D-360 (5), D-439). Mounted only while
 // DISCOVERED_JOBS_ENABLED is true. Never an invented job: no verified board says so plainly.
 import { useEffect, useId, useMemo, useState } from "react";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import type { DiscoveredCompany } from "@shared/companies";
+import { useLocation } from "wouter";
+import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
+import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
+import { saveAskPrefill } from "@/lib/askPrefill";
 import { discoveredJobsResponseSchema, DISCOVERED_JOBS_MAX, type DiscoveredJob, type DiscoveredJobsResponse } from "@shared/discoveredJobs";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
 import { GoalButton, GoalField, GoalNum, GoalSearchInput, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
@@ -18,7 +22,7 @@ export type DiscoveredJobsFilterState = { q: string; posted: string; location: s
 const NO_FILTERS: DiscoveredJobsFilterState = { q: "", posted: "", location: "", workMode: "", level: "", function: "" };
 const JOBS_ERROR = "We couldn’t load jobs from the careers board. Try again.";
 const KEYWORD_DEBOUNCE_MS = 300;
-const PROVIDER_LABELS = { greenhouse: "Greenhouse", ashby: "Ashby", lever: "Lever" } as const;
+const PROVIDER_LABELS = { greenhouse: "Greenhouse", ashby: "Ashby", lever: "Lever", workable: "Workable", personio: "Personio", bamboohr: "BambooHR", rippling: "Rippling", teamtailor: "Teamtailor", recruitee: "Recruitee", schema: "structured-data" } as const;
 const WORK_MODE_LABELS: Record<string, string> = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" };
 const POSTED_LABELS: [string, string][] = [["day", "Past 24 hours"], ["week", "Past week"], ["month", "Past month"]];
 const SELECT_CLASS = "h-(--g-control-h) w-full min-w-0 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12";
@@ -99,6 +103,13 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
   const change = (key: keyof DiscoveredJobsFilterState, value: string) => { setFilters(current => ({ ...current, [key]: value })); trackClarityEvent("journey_discovered_jobs_filtered"); };
   const clear = () => { setKeyword(""); setFilters(NO_FILTERS); trackClarityEvent("journey_discovered_jobs_filtered"); };
   const websiteUrl = `https://${company.domain}`;
+  const [, navigate] = useLocation();
+  // D-439: every listed job can start a waiting request for this company, with the job's link filled in.
+  const askForJob = (job: DiscoveredJob) => {
+    saveAskPrefill({ companySlug: null, targetRoleUrl: job.applyUrl, note: "", discoveredCompany: { name: company.name, domain: company.domain } });
+    trackClarityEvent("journey_job_picked");
+    navigate("/ask");
+  };
 
   let body;
   if (!online && !first) {
@@ -136,10 +147,11 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
           <div className="min-w-0 flex-1">
             <h3 className="break-words text-g-label text-g-ink">{job.title}</h3>
             <p className="mt-1 break-words text-g-meta text-g-ink-3">{jobMeta(job)}</p>
-            <p className="mt-2 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />No referrers yet</p>
+            <p className="mt-2 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel("none", company.name)}</p>
             {job.publishedAt ? <p className="mt-1 text-g-meta text-g-ink-3">Posted <GoalNum>{formatDay(job.publishedAt)}</GoalNum></p> : null}
           </div>
           <div className="flex shrink-0 flex-col items-start gap-1 gdesk:items-end">
+            {DISCOVERED_REQUEST_ENABLED ? <GoalButton variant="outline" onClick={() => askForJob(job)}>Ask for a referral</GoalButton> : null}
             <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" aria-label={`Apply on the careers site for ${job.title}`} className={`inline-flex min-h-11 items-center text-g-meta ${TEXT_LINK}`}>Apply on the careers site<span className="sr-only"> (opens in a new tab)</span></a>
           </div>
         </li>)}

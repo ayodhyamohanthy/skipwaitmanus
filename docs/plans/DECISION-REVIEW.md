@@ -129,6 +129,80 @@
 - **Owner questions:** none new.
 - **Cursor:** unchanged from the Oct 26 section.
 
+### 2026-11-28, GPT-6.1 Sol · 747d (D-206 review; read-only and provisional)
+- **Scope / basis:** main `5b1c0f5a9104fc6a524762ff70312e3fb0916f07`; exact-main [CI 46117090916](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46117090916) is green; official board snapshot: 488 tasks, 442 done. Reviewed all 39 extant entries D-376–D-416 (D-397/D-404 absent), the next 20 oldest active entries (D-003–D-031 below), and the current top-five rows: `PICKER-common-dir-lock` (current holder 8167), `PICKER-claim-cost`, `P0-goal-shell-sign-out` (PR #1701, merge `524b94435`), `P0-support-account-menu` (PR #1719, merge `8444f3f0`), `PICKER-speed-fixes` (PR #1702, merge `fb9f767e4`). Source PRs alone do not close the latter rows' assigned acceptance.
+- **D-376–D-416 ratings** (statuses are active, superseded or historical; below-10 gaps refer to existing packet acceptance/tests, not new authority):
+
+| Decision | Rating / status | Evidence gap or bounded action |
+|---|---|---|
+| D-376 | 9, active | Scoped picker regression: red release blocks auto-land except its registered fix. |
+| D-377 | 9, historical (resolved by D-388) | Secrets were handled later; no new secret request. Use existing runner evidence for remaining QA. |
+| D-378 | 9, active | Picker test for unblocker's own lock/report clearing its evidence-backed block without repeat handout. |
+| D-379 | 9, active | Existing status-help coverage must retain the 90-day close until D-174 removal is released. |
+| D-380 | 9, historical | PRs #1193/#1314 and live record reconcile support; preserve status-reconciliation coverage. |
+| D-381 | 9, active | PR #1468 / real-MySQL intent test is evidence; grant replay/idempotency remains the money-path bar. |
+| D-382 | 8, active | Existing step-up tests must cover stale/renewed cookie and Bearer sessions with no card mutation. |
+| D-383 | 8, active | D-392 addresses the TEST bot-check; retain provider artifact and exact-SHA release proof; sales stay off. |
+| D-384 | 9, active | Existing pool-email tests must pin grant, blocked-pair, one/day cap and retry idempotency. |
+| D-385 | 9, active | Paired expiry/reconfirm and copy tests; exact release proof before either switch changes. |
+| D-386 | 9, retired | D-370 removed the stale-review gate; do not revive unless that governing rule changes. |
+| D-387 | 9, active | Exact-release signed-in QA must fail visibly on skips/errors and keep credentials/PII out of artifacts. |
+| D-388 | 8, active | Verify the existing deploy/worktree fixes on their exact targets; no status or upload alone is release proof. |
+| D-389 | 8, active | Existing demo journeys still owe wallet, isolation, transitions and job-link evidence; no real payment. |
+| D-390 | 9, active | Keep launch acceptance waiting for the recorded journey run; picker dependency test guards landing. |
+| D-391 | 8, active | D-174 MySQL journey must cover reconfirm, expiry and copy before the coupled release. |
+| D-392 | 8, active | Owner TEST payment only; retain provider/refund/cancel/replay evidence, never real-money QA. |
+| D-393 | 8, active | Sandbox/auth tests must prove cross-user isolation and exclusion from real people/counts. |
+| D-394 | 9, active | Search release needs cited real job sources and domain mapping; no invented coverage. |
+| D-395 | 9, active (block cleared) | PR #1522's own-request tests satisfy the ruling; preserve owner scope and no SKIPPY-6 dependency. |
+| D-396 | 9, active | PR #1433 supplies the repair; current parent holder owns any registry reconciliation. |
+| D-398 | 8, active | Existing BYOR/name tests must prove recipient identity, replay safety and no handle recycling. |
+| D-399 | 8, active | Picker tests must build ahead on owner/blocked rows while refusing landing before gates. |
+| D-400 | 10, active / founder-locked | Pinned founder identity and suspension-refusal tests; no gap identified in this snapshot. |
+| D-401 | 8, active | Session-reuse tests must keep the exact holder while preventing takeover of an active session. |
+| D-402 | 8, active | Existing loop tests must cover stop/backoff and avoid an unbounded failure/restart cycle. |
+| D-403 | 7, active | Protocol-safe compaction tests: keep tool-call/result pairs, stream unchanged, retry once, never log auth. |
+| D-405 | 9, active | D-178 tests must reject revoked/expired grants and enforce locked caps plus replay safety. |
+| D-406 | 10, active / founder-locked | Pinned same-account email link/code behavior and one-time spend; no gap identified here. |
+| D-407 | 9, active | Scoped picker tests distinguish owner/external holds from work that remains build-ahead. |
+| D-408 | 8, active | Release only with owner present for real phone/laptop checks and 1280/390 evidence. |
+| D-409 | 8, active | Existing QA/issue tests need exact web/API SHAs, deduped recovery and no secrets/PII. |
+| D-410 | 8, active | D-178 journey must use only demo identities in D-393 sandbox, record exact SHAs and clean up. |
+| D-411 | 9, active | Approved wording stays unchanged; existing MySQL journey proves the 31-day reconfirm path. |
+| D-412 | 8, active | Existing speed-fix tests and linked P0 live runs, not read receipts/status churn, establish closure. |
+| D-413 | 8, active | Owner-reported settings are not machine-verified; confirm read-only when access exists; preserve approved text. |
+| D-414 | 8, active | Existing mobile acceptance must show the one-screen role choice at 390 without changing auth methods. |
+| D-415 | 8, active | Verify company-domain guard cases and bounded picker/supervision tests; passkey release still needs owner present. |
+| D-416 | 9, active owner hold | Owner provisions the repository secret; then the existing runner, signed-in 1280/390 captures and 24-hour Sentry proof remain. |
+
+- **Next 20 oldest active entries (D-003–D-031):**
+
+| Decision | Rating / status | Evidence gap or bounded action |
+|---|---|---|
+| D-003 | 9, active as amended | Exact candidate CI and protected PR/merge path remain the evidence, not a direct push. |
+| D-004 | 9, active / frozen | Keep Chargebee/provider boundaries; existing recovery and replay matrix guards any change. |
+| D-006 | 9, active / frozen | Fairness remains; existing tests must keep D-040/D-196 exceptions narrowly bounded. |
+| D-007 | 10, active / frozen | No GST until owner fact changes; source tax labels from the live configuration. |
+| D-008 | 8, sequencing superseded by D-068 | Docs still move in the same change; verify affected-doc sync, not a pre-code main commit. |
+| D-010 | 10, active / frozen | North-star remains; use observed seeker/referrer outcomes rather than a proxy claim. |
+| D-011 | 9, partly active | Company binding remains; auth-method wording is superseded; test company match before spend. |
+| D-015 | 6, historical / paused | Sprint evidence is stale; no outreach without current evidence and per-item owner approval. |
+| D-016 | 6, historical / attest first | Reconfirm the owner attestation before any public claim; do not imply employer approval. |
+| D-017 | 9, active | Existing personal-link tests must preserve referrer and job across sign-in and replay. |
+| D-018 | 9, active | Use current count-only production measures with source/date; no personal data or invented baseline. |
+| D-019 | 10, active | Basics remain non-negotiable; focused suites and exact-release live proof are the evidence. |
+| D-021 | 9, active as amended | Decline/reopen and ledger replay tests must preserve D-147 spend and D-066 reopen. |
+| D-022 | 9, active as amended by D-220 | Test the 24-hour poster first look; response-time evidence is still the limit. |
+| D-023 | 8, active | Numerical certainty needs source data; label uncertainty instead of promoting an unsupported score. |
+| D-024 | 8, partly active | Pin stable handles/no recycling; no paid-handle benefit is authorized by this entry. |
+| D-026 | 10, active | Vision and session sync remain; use current decisions and the prior repo-only outcome. |
+| D-028 | 7, partly active | Discovery remains, availability framing is superseded; use sourced job data only. |
+| D-030 | 10, active / founder-locked as amended | Preserve the D-406/D-408 methods; login-rule and account-binding pins remain decisive. |
+| D-031 | 10, active | Free/wired options only; never use a card or credits without an approved hard stop. |
+
+- **Top-five task bases:** D-019 is rated above; D-409/D-412/D-415 are covered above. D-085, 9/10 active: scoped lease tests must retain 2-hour idle takeover while honoring pushes/heartbeats. D-200, 9/10 active: scoped hold/scope tests must preserve isolated work and protected CI. D-202, 9/10 active: verify authoritative origin decision sync and stale-task refusal. D-225, 9/10 active: preflight must use actual current instructions and prior repo-only outcome, not a read receipt. D-309, 9/10 active: overlap is safe only with isolated writers and conflict-preserving integration. D-321, 8/10 active: supervision needs proof it clears only evidence-backed work through existing routes. D-324, 9/10 active: concurrent CLI tests must show single-flight/no dead ends without weakening holds. D-370, 9/10 active: exact green required CI remains the landing gate; no independent review. D-375, 8/10 active (re-rated from 9): a real Mac run must prove hook/timer continuity and recovery.
+- **Actions / owner questions:** no decision, task, queue, setting, price, legal text, login rule, money path or outreach authority changed. All sub-10 items point to existing packet tests or acceptance. No new owner question; preserve D-416's existing secret hold and D-408's owner-present device ceremony.
+- **Cursor:** D-032 onward; next 20 oldest active entries not yet rated.
 ### 2026-11-28, GPT-6.1 Sol · 2269 (D-206 session review; PICKER-claim-cost takeover)
 
 - **Scope:** 62 unique IDs individually rated below: all 39 register entries newer than D-375, the additional top-five-open-task foundations, and the next 20 oldest active entries (D-019 counts in both foundations and that oldest slice, once). This is not a completed full-register review: the legacy D-222–D-375 review debt remains except for entries individually rated here or in earlier sections.
@@ -1235,3 +1309,81 @@ D-420's employer-parity ruling (9/10) and D-421's bounded growth release (8/10) 
 - **D-431, active, 9/10:** company/job discovery plus an honest request action supports reach. It affects separate search rows and changes no coach provider, budget or activation requirement; do not smuggle its request-switch release into coaching.
 - **Action:** reconcile the roadmap's coach section and only this task's note/`syncedTo` with D-431, preserving `status: architect`, v1 order, owners and every unrelated task. Source confirms process-local caps and the configured-provider-to-Forge fall-through remain release gaps. No new decision, runtime, dependency, migration, provider call, setting, spend or switch change.
 - **Cursor:** unchanged. This is a bounded assigned-row re-sync, not the outstanding complete oldest-20/top-five D-206 audit.
+
+### 2026-12-01, Cline GPT-6 · ef30 (bounded OUTCOME-tracking packet)
+
+- **Read receipt:** main `04c2da37f95fb1351c4d3f00f80da9482710844e`; instructions, BRIEF/PRD/AGENTS, continuity/collaboration/gate, roadmap/queue, D-426–D-431 and relevant referral/status/privacy/consent sources read. No prior outcome implementation/PR; official architect claim `44d58c359` followed three lock waits at 25-second intervals. The fourth attempt claimed this row; a separate clean worktree carries the packet.
+- **D-426, active, 9/10:** staged trust work has a goal and reporting measure; self-report is useful but not verified hiring or a guaranteed outcome. Preserve v1.1 order and require real referred provenance, independent private reports and consented minimum-size company buckets.
+- **D-427, active, 9/10:** authorization permits building decided roadmap rows; it does not prove adoption or privacy. This is the existing outcome row, not a new speculative feature or rollout.
+- **D-428, active, 9/10:** build before a paid prerequisite; this packet uses existing/free tools and spends nothing.
+- **D-429, active as amended by D-430, 8/10:** L3 truthful progress supports return but is not measured causal growth. Count durable distinct reports privately, exclude demos and report missingness; no outreach or invented baseline.
+- **D-430, active, 9/10:** require functional audience journeys, both two-minute goals, every affected screen at 1280/390, sandbox-only demo admin, exact-release/seven-light proof and post-release watch. This planning PR claims none of those future runtime results.
+- **D-431, active, 9/10:** company discovery supports reach but changes no outcome consent, status, money or activation rules.
+- **Action:** six file-owned children plus retained release; operation/epoch-bound receipts, private defaults, explicit partner sharing and seeker-only public contribution. D-104's three-referrer floor is retained alongside three distinct seekers. Existing money/access/timers/email remain untouched. No owner question, new policy ID, source branch for a child, SQL reservation or switch activation.
+- **Cursor:** unchanged; bounded assigned-row review, not a claim to the outstanding full oldest-20/top-five D-206 audit.
+
+### 2026-12-02, Codex GPT-6 · 6e8f (XP-landing-mobile takeover)
+
+- **Read receipt:** main `a5a180c11`, instructions/BRIEF/PRD/AGENTS, continuity/collaboration/gate, DESIGN/doctrine, both mobile packets, queue, prior `3fcc43a13` implementation/captures, green CI `46595578732` and coordination question `7303166050`; official takeover `471ae84ae` after three 25-second lock retries.
+- **D-414/D-421, active, 9/10:** immediate search and both roles reduce visible effort; the counterargument is that viewport geometry cannot prove phone input or completed authentication. Retain the physical-phone and completed-sign-in comparison before activation.
+- **D-426/D-427, active, 9/10:** preserve Base order and build the already approved landing; a default-off merge alone cannot improve live reach. Keep release acceptance as an explicit dependent row at that same position.
+- **D-428, active, 9/10:** use installed/free tooling without a purchase; no spending step is needed for this preparation.
+- **D-429/D-430, active, 9/10:** functional audience journeys, both two-minute goals and canonical captures remain the pitch gate; no causal conversion gain or finished 10/10 experience is claimed from local evidence.
+- **D-431, active, 9/10:** preserve the existing company-search route and source behavior; this preparation adds no discovery, referral or charging contract.
+- **Action:** preserve/integrate prior repairs, validate the composition and publish preparation with the landing switch off; register `XP-landing-mobile-release` without changing unrelated order/holders or waiving any remaining acceptance.
+- **Cursor:** unchanged; bounded assigned-row review, not the full oldest-20/top-five audit.
+
+### 2026-12-02, Claude Code · 3b5b (bounded 10/10 gap review, D-438)
+
+- **Read receipt:** main `0410338f`; instructions, BRIEF, ROADMAP-versions, D-426–D-437 and the open queue (214 rows) read against the D-437 10/10 precheck.
+- **D-437, active, 10/10:** the precheck names screen-reader and keyboard users, every supported language and slow or offline networks; no row measured any of them. Action: D-438.
+- **D-438, adopted, 9/10:** four rows (`QA-a11y-gate`, `QA-slow-network`, `SEEKER-wait-expectation`, `I18N-hindi`). Strongest counterargument: none adds referrer supply, the go-live gate code cannot meet (D-426 gate 3); they make the product right, not useful. Hindi waits on a founder-batch human review (D-093 Q2).
+- **Cursor:** unchanged; bounded review, not the full oldest-20/top-five D-206 audit.
+
+
+### 2026-12-02, Cline GPT-6 · 33d0 (bounded SEEKER-wait-expectation packet)
+
+- **Read receipt:** main `b60f64b55e19a1d616b8da6957a017fa45733a5f`; instructions/BRIEF/PRD/AGENTS, continuity/collaboration/gate, roadmap/queue, D-426–D-438 and relevant D-104/D-176, signal/baseline/event/identity/seeker sources read. Prior clone task MOBILE-install merged as #1938; its captures remain untouched. Official architect claim `f0e553d75` succeeded first attempt; no lock retry was needed. No prior answer-time implementation/PR existed.
+- **D-438, active, 9/10:** answer-time context addresses a waiting seeker's uncertainty; strongest counterargument is selection bias from answered requests and no estimate of waiting for coverage. Action: explicit first-visibility wording, canonical deciding-person floors, historical median without a deadline, neutral sparse fallback and a separate matured admin fraction including unanswered requests.
+- **D-104/D-176, active, 9/10:** company-only aggregates preserve employee privacy when both floors hold. Keep the old monthly signal untouched; no new directory availability/count state, no ranking, per-person timing or activity signal.
+- **D-426/D-430, active, 9/10:** retain v1 order, separate default-off release, real audience desktop/phone journeys, both two-minute goals, canonical/seven-light proof and the scoped watch. A planning PR establishes none of that runtime acceptance.
+- **D-434/D-437, active, 10/10 as requirements:** named user moment and accessibility/language/device/network/error precheck precede build; verified live behavior remains future child/release work. No reserved owner decision is requested.
+- **Action:** three file-owned children plus retained release; read-only existing durable events/clocks, exact cohort/output/ownership contracts and regression controls. No new SQL reservation, environment key, dependency, live switch or money/notification change.
+- **Cursor:** unchanged; bounded assigned-row review, not the complete outstanding oldest-20/top-five D-206 audit.
+
+### 2026-12-02, Cline GPT-6 · 583d (bounded employer-talent unblock)
+
+- **Read receipt:** fetched main `34ce7b7cf`, then `07458e70e` and inspected `7dda4172c`; BRIEF/PRD/instructions/AGENTS, continuity/collaboration/delegation/gate, build-plan §§3–6, roadmap/registry, assigned split and D-416–D-438 read. Prior source #1210 is merged; draft acceptance #1814 retains earlier QA and unelapsed-watch receipts. Official unblock `f49e355e8`; isolated current-main integration `30a4ed539` preserved all history. Three lock waits were retried at 25 seconds; the fourth attempt claimed normally.
+- **D-416/D-422, active acceptance, 9/10:** the employer credential and elapsed route watch are now evidenced by fresh QA 46864441147 and four event-level zero-count filters. No new secret or founder action is needed. The strongest counterargument is that navigation success cannot prove settled contrast; the new menu screenshots remain visibly mid-fade.
+- **D-349/D-370, active, 9/10:** retain exact required CI, readiness and the 24-hour watch; retire neither evidence nor a required check when removing historical independent-review wording.
+- **D-430/D-434/D-437, active requirements, 10/10:** capture the actual employer state on desktop and phone and preserve keyboard/Escape behavior, honest empty/error states, privacy and no-payment scope. This bounded acceptance evidence does not prove complete audience journeys, offline support, every language or the overall first-experience bar.
+- **Action:** D-200 ruling adds only the Live QA script and its existing test to this release row's repair owns. Capture finite animations at completion, add an executable regression, then obtain and inspect fresh canonical 1280/390 captures. Status remains todo; no runtime, switch or completed contrast proof is supplied by this docs handoff.
+- **Cursor:** unchanged; assigned-row review only, not the outstanding full D-206 inventory.
+
+### 2026-12-02, Cline GPT-6 · f00f (bounded erasure-release unblock)
+
+- **Read receipt:** current main `a6e060f44`; instructions/BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate, roadmap, source and decisions through D-438. Official unblock `35fc9c990`. Prior implementation #1941 and draft acceptance #1954 at `722990cb4` inspected; exact-head CI 46876416113 is green. Two picker lock waits retried at 25 seconds; third attempt claimed normally.
+- **D-436, active, 9/10:** deletion completion is essential to trust, but the existing probe independently reproduces one premature notice and two notices after progress loss/retry. Register contracts, additive migration and durable repair before the retained release; no activation or legal waiver.
+- **D-034/D-038/D-147/D-400, active, 10/10 as constraints:** preserve existing money transitions, counterpart facts and founder refusal; new recovery may neither invent a refund nor erase the protected person.
+- **D-430/D-434/D-437, active, 10/10 as requirements:** named deletion/admin moment, all audience/device/entry/accessibility/language/network/failure states precede implementation; local synthetic probes do not prove full signed-in or live acceptance.
+- **D-200/D-223/D-370, active, 9/10:** file-owned repair children keep useful work moving in Base order, with normal claims, migration-before-runtime and exact required CI. Strongest counterargument: local atomicity cannot guarantee one external send; require explicit uncertain state/provider reconciliation and keep release gated.
+- **Action:** docs/registry ruling only, switch false, provider/continuity retention and founder-named disposable live-account gates retained. Original two probe contracts remain red until separately claimed source repair; no runtime/migration proof claimed.
+- **Cursor:** unchanged; bounded assigned-row review, not the outstanding full oldest-20/top-five D-206 inventory.
+
+
+### 2026-12-02, Cline GPT-6 · ca2e (bounded accessibility make-green)
+
+- **Read receipt:** main `a6e060f44`, then `2098f2dab`; instructions/BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate, roadmap/queue, QUALITY-ten-gaps and D-434–D-438 read. Official takeover `1b761c52a` after six 25-second live-lock retries. Prior #1952 implementation and canonical QA 46859167750 inspected; integrated main in `f9974e383` on an isolated worktree.
+- **D-438, active, 9/10:** automated serious/critical and keyboard failures reveal real user barriers, with seven separately filed defects. Strongest counterargument: absent pending demo requests leave decision controls unverified, and axe is not full screen-reader proof. Preserve explicit failure coverage and no production seeding.
+- **D-430/D-434/D-437, active requirements, 10/10:** visible focus, accessible action names, audience/device/entry/language/network/error checks and truthful evidence remain the acceptance bar. Existing 30 canonical captures prove only the recorded states; the desktop composer is mid-transition and the phone focus fails.
+- **D-370/D-212, active constraints, 10/10:** restore the removed journey-mode assertion that CI's test-integrity rejected, then update its mode expectation; retain no-send/no-decision guards and protected exact-green landing. No product, money, legal, login, schema, dependency or switch change.
+- **Cursor:** unchanged; assigned-row review only, not the outstanding full oldest-20/top-five D-206 inventory.
+
+### 2026-12-03, Codex GPT-6 · ccc4 (careers-site workspace unblock)
+
+- **Read receipt:** main `b7c7c8749`, then `392171773`; instructions, BRIEF/PRD/AGENTS, continuity/collaboration/delegation, gate, roadmap/queue and decisions through D-457 read. Six 25-second lock retries; the sixth ran. Resumed BUG-1948 had another dirty worktree, preserved; a fresh official claim assigned unblock `78e669939`.
+- **D-200/D-309/D-378, active, 9/10:** published carrier `413387a87` now contains implementation, so the old claims-only report is stale. Isolated continuation preserves local edits and published history; no second task claim. Counterargument: duplicate unpublished effort still needs reconciliation.
+- **D-431/D-432/D-452, active, 9/10:** an official careers link and complete permitted jobs help a seeker act with confidence. Source restrictions remain binding; the old Rippling example cannot authorize its prohibited API. Audit current route/contract/scheduler work and finish the existing-flow link before acceptance.
+- **D-430/D-434/D-437, active requirements, 10/10:** named seeker/referrer moment, desktop/phone/entry/accessibility/language/network and honest empty/error states precede the build. No runtime, provider-permission or live-journey proof is supplied by this ruling.
+- **Action:** docs-only continuation ruling, packet and one assignment note/stamp; preserve todo, branch, queue order and owns. No price, money, identity, legal, dependency, migration or activation change.
+- **Cursor:** unchanged; bounded assigned-row review, not the outstanding full oldest-20/top-five D-206 inventory.
