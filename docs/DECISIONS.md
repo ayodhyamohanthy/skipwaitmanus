@@ -1933,3 +1933,36 @@ legal wording, price, money/login rule, spending or production switch. New
 behaviour starts off. Runtime, secure-key/disclosure readiness, real-device
 delivery and activation remain unimplemented/unverified; protected exact-green
 required CI and the composed canonical/24-hour acceptance remain mandatory.
+
+## December 3 reasons-coach contracts worktree ruling (D-200/D-309)
+
+Official unblock `GPT-6.1 Sol · f2f7`, lock `15023fe52`, checked main
+`8d349aaf90b5d905f60a4719151b07c91239993f`, decisions through D-457 and
+blocked report `7ad70d98d`. The published contracts carrier `0d122e3da`
+contains claim/takeover markers and packet status `e66a16737`, not contract
+implementation. No pull request exists. The predecessor's separate worktree
+still has modified `shared/reasonsCoach.test.ts` and untracked
+`shared/reasonsCoachBudget.test.ts`; neither is published contract evidence.
+
+**Ruling:** the block is workspace isolation, not an unresolved product,
+funding or contract decision. The next official picker holder may continue
+the existing carrier from its current origin tip in a separate worktree,
+using a detached checkout if its branch is checked out elsewhere. Preserve
+the predecessor's files, index and branch untouched; never force-checkout,
+copy, discard, commit or push those unpublished changes as one's own. Keep
+the carrier's published status history. Coordinate on PR #811; any later
+publication must be reconciled against the holder's work before integration,
+not overwritten or force-pushed. A new workspace does not grant a second
+claim, duplicate row or permission to take another holder's active task.
+
+Recommendation 9/10: restores the already-authorized dark build without
+risking another writer's work. Strongest counterargument: independent tests
+can duplicate unpublished effort; preserve it and reconcile any eventual
+publication through the existing claim and protected integration route.
+The packet's sections 4–8 remain binding, including contract-first tests,
+zero calls without verified funding, conservative liability, required CI
+and the false switch. D-432–D-457 add no conflicting contracts requirement;
+advance only this child's `syncedTo` to D-457. Implementation, migration,
+provider terms, funding, activation and user-journey acceptance remain
+unverified. This is no new owner policy or runtime, spending or release
+authority. Affects tasks: REASONS-coach-contracts.
