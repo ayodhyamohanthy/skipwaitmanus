@@ -56,6 +56,7 @@ import { registerReferralBonusRoutes } from "../referralBonusRoutes";
 import { registerSearchRoutes } from "../searchRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
 import { registerDiscoveredJobsRoutes } from "../discoveredJobsRoutes";
+import { registerCareersSiteRoutes } from "../careersSiteRoutes";
 import { createUniversalSearch } from "../search";
 import { registerSitemapRoutes } from "../sitemapRoutes";
 import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
@@ -256,6 +257,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerPublicMcpRoutes(app, { search: universalSearch, getCompany: getCompanyDirectoryEntry, companyJobs: createPublicCompanyJobsReader() });
   // SEARCH-worldwide-company-jobs (D-423): a worldwide company's jobs from its public board; 404 while DISCOVERED_JOBS_ENABLED is false.
   registerDiscoveredJobsRoutes(app);
+  registerCareersSiteRoutes(app);
   registerCompanyClaimRoutes(app, { resolveIdentity });
   // skipwait.me/sitemap.xml routes to the Worker (wrangler routes), which
   // forwards it here: the sitemap's live reads come straight from the DB.
