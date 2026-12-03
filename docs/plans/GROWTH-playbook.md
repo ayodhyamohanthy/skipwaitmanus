@@ -30,7 +30,7 @@
 
 - [ ] **12. A fast "aha"** (Facebook's "7 friends in 10 days", Slack's 2,000 messages). Define our aha moments (a seeker's first request sent; a referrer's first decision), measure the time to each, and report them weekly with consent-respecting analytics. Row: `GROWTH-activation-metric`. Metric: median time to aha, and the share of visitors who reach it.
 - [ ] **13. Speed is the product** (Google and Amazon: every 100 ms costs users). A budget: the real page is visible within 2.5 s on a throttled 4G phone, checked in CI. Row: `GROWTH-perf-budget`. Metric: phone time to the real page, per route.
-- [ ] **14. A reason to come back** (WhatsApp and Facebook notifications, Duolingo's daily habit; the hook loop, D-455). Honest updates when something happens to your request, and job alerts for companies you watch or a saved title-plus-location search, as one opt-in daily digest; never streaks or false urgency. Rows: `HOOK-job-alerts`, the `PUSH-*` chain; email per D-060. Metric: share of seekers who return within 7 days.
+- [ ] **14. A reason to come back** (WhatsApp and Facebook notifications, Duolingo's daily habit; the hook loop, D-455). Honest updates when something happens to your request, and job alerts for companies you watch or a saved title-plus-location search, as one opt-in daily digest; never streaks or false urgency. Rows: `ALERTS-referrer-joins` (job alerts folded in, D-456), the `PUSH-*` chain; email per D-060. Metric: share of seekers who return within 7 days.
 - [x] **15. Free to start** (Dropbox, Zoom, Gmail). 3 free referrals every month (live, D-219).
 
 ## E. Moats that get deeper with every user
