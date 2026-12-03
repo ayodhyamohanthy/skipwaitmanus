@@ -1378,3 +1378,12 @@ D-420's employer-parity ruling (9/10) and D-421's bounded growth release (8/10) 
 - **D-430/D-434/D-437, active requirements, 10/10:** visible focus, accessible action names, audience/device/entry/language/network/error checks and truthful evidence remain the acceptance bar. Existing 30 canonical captures prove only the recorded states; the desktop composer is mid-transition and the phone focus fails.
 - **D-370/D-212, active constraints, 10/10:** restore the removed journey-mode assertion that CI's test-integrity rejected, then update its mode expectation; retain no-send/no-decision guards and protected exact-green landing. No product, money, legal, login, schema, dependency or switch change.
 - **Cursor:** unchanged; assigned-row review only, not the outstanding full oldest-20/top-five D-206 inventory.
+
+### 2026-12-03, Codex GPT-6 · ccc4 (careers-site workspace unblock)
+
+- **Read receipt:** main `b7c7c8749`, then `392171773`; instructions, BRIEF/PRD/AGENTS, continuity/collaboration/delegation, gate, roadmap/queue and decisions through D-457 read. Six 25-second lock retries; the sixth ran. Resumed BUG-1948 had another dirty worktree, preserved; a fresh official claim assigned unblock `78e669939`.
+- **D-200/D-309/D-378, active, 9/10:** published carrier `413387a87` now contains implementation, so the old claims-only report is stale. Isolated continuation preserves local edits and published history; no second task claim. Counterargument: duplicate unpublished effort still needs reconciliation.
+- **D-431/D-432/D-452, active, 9/10:** an official careers link and complete permitted jobs help a seeker act with confidence. Source restrictions remain binding; the old Rippling example cannot authorize its prohibited API. Audit current route/contract/scheduler work and finish the existing-flow link before acceptance.
+- **D-430/D-434/D-437, active requirements, 10/10:** named seeker/referrer moment, desktop/phone/entry/accessibility/language/network and honest empty/error states precede the build. No runtime, provider-permission or live-journey proof is supplied by this ruling.
+- **Action:** docs-only continuation ruling, packet and one assignment note/stamp; preserve todo, branch, queue order and owns. No price, money, identity, legal, dependency, migration or activation change.
+- **Cursor:** unchanged; bounded assigned-row review, not the outstanding full oldest-20/top-five D-206 inventory.
