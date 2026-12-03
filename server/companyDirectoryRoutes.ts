@@ -24,6 +24,7 @@ import { companyResponseSignalEnabled, loadCompanyResponseSignal } from "./compa
 import { registerCompanyDemandRoutes } from "./companyDemandRoutes";
 import { listCompanyOpportunityPosts } from "./db";
 import type { CompanyResponseSignal } from "../shared/companyResponseSignal";
+import { withReachWitnesses, type ReachWitnessIssuer } from "./reachTelemetry";
 
 type Identity = { account: { id: number; role?: "user" | "admin" } };
 type ActivityInput = { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number };
@@ -48,6 +49,8 @@ export type CompanyDirectoryRouteDeps = {
   listUnmatchedWorkDomains?: () => Promise<UnmatchedWorkDomain[]>;
   discoveredRequestEnabled?: () => boolean;
   listDiscoveredCompanies?: () => Promise<AdminCompany[]>;
+  /** REACH-backend (D-429): signs each server-returned discovered candidate while collection is on; absent or off, the answer is unchanged. */
+  reachWitness?: ReachWitnessIssuer;
 };
 
 const PUBLIC_CACHE = "public, max-age=60";
@@ -109,7 +112,7 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
           const held = companies.flatMap(company => company.domains);
           const outcome = await discover(parsed.data.q, req.ip);
           // Domain identity, subdomain-aware in both directions: careers.acme.com held means acme.com is not a discovery.
-          discovered = outcome.companies.filter(candidate => !held.some(heldDomain => heldDomain === candidate.domain || candidate.domain.endsWith(`.${heldDomain}`) || heldDomain.endsWith(`.${candidate.domain}`))).slice(0, COMPANY_DISCOVERY_LIMIT);
+          discovered = withReachWitnesses(outcome.companies.filter(candidate => !held.some(heldDomain => heldDomain === candidate.domain || candidate.domain.endsWith(`.${heldDomain}`) || heldDomain.endsWith(`.${candidate.domain}`))).slice(0, COMPANY_DISCOVERY_LIMIT), deps.reachWitness);
           discoveryState = outcome.degraded ? "degraded" : "ok";
           discoveryDegradedReason = outcome.reason === "rate_limited" ? "rate_limited" : outcome.reason === "budget" || outcome.reason === "saturated" ? "busy" : outcome.reason === "upstream" ? "unavailable" : undefined;
         } catch { discovered = []; discoveryState = "degraded"; discoveryDegradedReason = "unavailable"; }
