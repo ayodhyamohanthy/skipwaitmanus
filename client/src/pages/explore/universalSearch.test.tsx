@@ -116,9 +116,9 @@ describe("UniversalSearchResults", () => {
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1");
   });
 
-  it("says 'No referrers yet' when the company has none", () => {
+  it("says a request goes to the company's employees as they join when it has none (D-439)", () => {
     render(<UniversalSearchResults state={ready({ jobs: [job({ referrerPresence: "none" })] })} onOpenJobLink={vi.fn()} />);
-    expect(screen.getByText("No referrers yet")).toBeTruthy();
+    expect(screen.getByText(/Request now · goes to .+ employees as they join/)).toBeTruthy();
     expect(screen.queryByText("Referrers here")).toBeNull();
   });
 
@@ -202,5 +202,37 @@ describe("UniversalSearchResults", () => {
   it("renders nothing when the answer has no result of its own", () => {
     const { container } = render(<UniversalSearchResults state={ready()} onOpenJobLink={vi.fn()} />);
     expect(container.textContent).toBe("");
+  });
+});
+
+describe("D-441 location first", () => {
+  const readyState = (over: Partial<UniversalSearchState>): UniversalSearchState => ({
+    status: "ready", query: "designer", kind: "job-title", suggestions: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok", noMatch: false, retry: () => {}, ...over,
+  });
+
+  it("sends loc only when a location is set", async () => {
+    const fetchMock = stub(200, answer());
+    await fetchUniversalSearch("designer", " Pune ");
+    await fetchUniversalSearch("designer");
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/search?q=designer&loc=Pune", "/api/search?q=designer"]);
+  });
+
+  it("lists jobs in the location under their own heading, then other locations", () => {
+    const jobs = [job({ id: 1, title: "Designer London", locations: ["London"] }), job({ id: 2, title: "Designer Bengaluru", locations: ["Bangalore"] })];
+    render(<UniversalSearchResults state={readyState({ jobs, location: "Bengaluru" })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in Bengaluru" })).getByText("Designer Bengaluru")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Matching jobs in other locations" })).getByText("Designer London")).toBeTruthy();
+    expect(screen.queryByTestId("universal-search-no-location-jobs")).toBeNull();
+  });
+
+  it("says plainly when none is there and shows the other locations", () => {
+    render(<UniversalSearchResults state={readyState({ jobs: [job({ locations: ["London"] })], location: "Tokyo" })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByTestId("universal-search-no-location-jobs").textContent).toBe("No matching jobs in Tokyo right now. Here are jobs in other locations.");
+    expect(screen.getByRole("list", { name: "Matching jobs in other locations" })).toBeTruthy();
+  });
+
+  it("without a location keeps the one plain list", () => {
+    render(<UniversalSearchResults state={readyState({ jobs: [job()] })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("list", { name: "Jobs" })).toBeTruthy();
   });
 });

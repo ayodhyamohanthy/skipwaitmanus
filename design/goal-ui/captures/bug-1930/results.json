@@ -1,0 +1,59 @@
+{
+  "kind": "local-mounted-component-fixture",
+  "parser": "parseGreenhouseJobs",
+  "rawLocations": [
+    "Chicago or Remote",
+    "New York, NY or Remote",
+    "Dublin or Germany (Berlin or Remote)",
+    "South San Francisco, New York City, or Remote ",
+    "Seattle and Remote",
+    "New York City, Toronto, Chicago, EMEA, or Remote",
+    "Remote, US"
+  ],
+  "results": [
+    {
+      "width": 1280,
+      "places": [
+        "Chicago",
+        "Dublin",
+        "EMEA",
+        "Germany (Berlin)",
+        "New York",
+        "New York, NY",
+        "Seattle",
+        "South San Francisco",
+        "Toronto",
+        "US"
+      ],
+      "chicagoCount": 2,
+      "locationFocusable": true,
+      "selectedUS": true,
+      "groupedPlaceSelected": "Germany (Berlin)",
+      "resetJobs": 7,
+      "overflow": false,
+      "pageErrors": []
+    },
+    {
+      "width": 390,
+      "places": [
+        "Chicago",
+        "Dublin",
+        "EMEA",
+        "Germany (Berlin)",
+        "New York",
+        "New York, NY",
+        "Seattle",
+        "South San Francisco",
+        "Toronto",
+        "US"
+      ],
+      "chicagoCount": 2,
+      "locationFocusable": true,
+      "selectedUS": true,
+      "groupedPlaceSelected": "Germany (Berlin)",
+      "resetJobs": 7,
+      "overflow": false,
+      "pageErrors": []
+    }
+  ]
+}

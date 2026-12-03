@@ -106,7 +106,8 @@ function InvitePanel({ fetchToken, userId }: { fetchToken: TokenSource; userId: 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const link = invite.data ? `${origin}/verify?invite=${encodeURIComponent(invite.data)}` : "";
+  // A locked code (D-155) still leaves a working invitation: the plain /verify link, with no reward attached.
+  const link = invite.data ? `${origin}/verify?invite=${encodeURIComponent(invite.data)}` : invite.data === null ? `${origin}/verify` : "";
   const flash = () => { setCopied(true); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setCopied(false), 1500); };
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const shareOrCopy = async () => {

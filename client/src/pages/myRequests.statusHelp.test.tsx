@@ -94,7 +94,7 @@ describe("My asks status help (D-094 item 3)", () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Design Lead")).toBeTruthy());
     expect(screen.getByText("Your referrer submits it through Acme’s process, then marks it Referred.")).toBeTruthy();
-    expect(screen.getByText("The referrer declined this ask.")).toBeTruthy();
+    expect(screen.getByText("The referrer declined this request.")).toBeTruthy();
     expect(screen.getByText("Waiting for coverage")).toBeTruthy();
   });
 

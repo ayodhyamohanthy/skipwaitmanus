@@ -1,0 +1,45 @@
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import type { JobsResultsFilters } from "@shared/jobsResults";
+import { buildJobsResultsSearch, readJobsResultsUrl } from "./jobsResultsClient";
+
+const URL_EVENT = "jobs-results-url";
+const subscribe = (notify: () => void) => {
+  window.addEventListener("popstate", notify);
+  window.addEventListener(URL_EVENT, notify);
+  return () => { window.removeEventListener("popstate", notify); window.removeEventListener(URL_EVENT, notify); };
+};
+const snapshot = () => window.location.search;
+
+function writeUrl(search: string, replace = false) {
+  if (search === window.location.search) return;
+  if (replace) window.history.replaceState(null, "", `/jobs${search}`);
+  else window.history.pushState(null, "", `/jobs${search}`);
+  window.dispatchEvent(new Event(URL_EVENT));
+}
+
+export function focusJobResult(id: number) {
+  document.getElementById(`jobs-result-${id}`)?.closest("button")?.focus({ preventScroll: true });
+}
+
+/** URL is the single filter/selection source; Query's per-filter cache retains loaded pages. */
+export function useJobsResultsNavigation() {
+  const search = useSyncExternalStore(subscribe, snapshot, () => "");
+  const state = useMemo(() => readJobsResultsUrl(search), [search]);
+  const modalEntry = useRef<string | null>(null);
+  useEffect(() => {
+    if (!state.error) writeUrl(buildJobsResultsSearch(state.filters, state.selectedId), true);
+  }, [state]);
+  return {
+    ...state,
+    filter: (filters: JobsResultsFilters) => { modalEntry.current = null; writeUrl(buildJobsResultsSearch(filters)); },
+    select: (id: number, phone: boolean) => {
+      const next = buildJobsResultsSearch(state.filters, id);
+      if (phone && next !== search) modalEntry.current = next;
+      writeUrl(next);
+    },
+    close: () => {
+      if (modalEntry.current === search) window.history.back();
+      else writeUrl(buildJobsResultsSearch(state.filters), true);
+    },
+  };
+}

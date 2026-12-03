@@ -1,0 +1,87 @@
+# QUALITY-ten-gaps: the four 10/10 gaps no queued row was building (D-438)
+
+> Read `docs/BRIEF.md` first. Four rows, each claimed through the picker. Every new behaviour starts behind its own switch or in manual-dispatch QA, and changes no price, money rule, login method or legal text.
+
+## Why
+On Dec 2 2026 a session compared the 214 open queue rows with the D-437 10/10 precheck: any user (including screen-reader and keyboard users, in every supported language), any device, any location (slow or offline network), the empty, error and offline states, and trust. Search, mobile, share, push, outcomes and erasure all have rows. These four had none:
+
+| Gap | Evidence on main `0410338f` |
+|---|---|
+| No automated accessibility check | No axe or other accessibility scanner in `package.json`, CI, `e2e/` or the live-QA scripts. D-437 names screen-reader and keyboard users, so that part of the precheck is never measured. |
+| No slow-network or offline proof | `.github/workflows/live-qa.yml` and `scripts/live-qa-*.mjs` never throttle the network or go offline, and no page-speed budget exists. The offline and slow-connection notices (D-048-F-app-wrapper) are built but untested on the live site. |
+| A waiting seeker is never told what to expect | Every waiting status reads "Waiting for…". No client screen shows how long employees at a company usually take to answer, so the seeker's biggest worry ("will anyone look, and when?") has no answer. The v1 exit number (median time to a referrer's first answer under 72 h, D-426) also has no metric. |
+| The product is English-only | The D-093 language system is built (`shared/i18n/catalog.ts`), but `shared/i18n/locales/` holds only a README. No row ships a language (D-093 §6.3 left per-language rows unregistered until a reviewer exists, Q2). |
+
+Bug issues #1930 and #1931 found in the same review are already picker tasks (`BUG-1930`, `BUG-1931`, from their `bug` + `ai-tester` labels) and are not registered here.
+
+## Row 1: `QA-a11y-gate` (Tier 2, Base)
+**Who and what moment:** a screen-reader or keyboard-only seeker searching a company and sending a request, and a referrer deciding on one. They want to finish without a mouse; they fear a control they cannot reach or a button with no name.
+
+**Build:**
+1. Add `@axe-core/playwright` as a dev dependency (MPL-2.0 for both the pinned wrapper and axe-core; free; approved in D-438). Not shipped to users.
+2. A new live-QA mode `a11y` (`scripts/live-qa-a11y.mjs`, helpers in `scripts/liveQaA11y.mjs`), manual dispatch plus the existing schedule. It runs the signed-out pages (`/`, `/explore`, a company page, `/jobs`, `/sign-in`, `/pricing`, `/help`) and, with the demo seeker and referrer (D-373 secrets, never an administrator), the signed-in core screens (My requests, the composer, the referrer inbox and request view), at 1280 and 390.
+3. Each screen runs an axe scan with the WCAG 2.2 A and AA rules. The run fails on any `serious` or `critical` violation, naming the route, rule, selector and width. `moderate`/`minor` are listed in the summary only.
+4. A keyboard pass on the two core journeys: with only Tab, Shift+Tab, Enter, Space and Escape, reach and operate search → company → request composer's commit (stopping before send), and sign-in → inbox → a request's decision controls (stopping before deciding). Each step asserts visible focus (a non-zero outline or ring) and that focus never lands behind an open dialog or sheet. The composer walk starts once the composer's own finite entrance animation (the 200 ms drawer or sheet slide) has ended on its own, bounded at 3 s and recorded as a step; tabbing during the slide measured a sheet still off-screen (BUG-1948).
+5. Every primary commit has an accessible name equal to its visible text (D-153), checked on the same screens. A primary that an open modal sheet hides from assistive tech is compared by its own name, so a real mismatch still fails (BUG-1948).
+6. No mutation, no payment, no admin route; evidence is routes, rule ids, selectors and captures only.
+
+**Not in scope:** fixing the violations found. Each serious or critical failure is filed as a `bug` + `automated` issue through the existing live-QA filing path, so the picker hands it out (PICKER-bug-issues).
+
+**Acceptance:** red-first unit tests for the scan summariser (fails on serious/critical, passes on minor, names route and width) and for the keyboard-step helper on fixtures. One real dispatch against skipwait.me with its run link and the summary in the PR. Required CI.
+
+**Execution contract:** dispatch `live-qa.yml` with `mode=a11y`; the same read-only job also runs every six hours. A task-branch dispatch checks out that branch's runner but still reads only `https://skipwait.me`. The two demo passwords stay in Actions secrets. `live-qa/a11y/summary.json`, the Actions summary and its screenshot artifact carry the evidence; raw axe HTML, request bodies and credentials are never retained. Distinct `a11y-public`, `a11y-seeker` and `a11y-referrer` issue keys prevent a navigation-only pass from closing accessibility defects.
+
+Keyboard navigation uses the named keys above; text needed to operate search is typed through the keyboard, never filled by script. Reaching Send or a decision is the stopping point, not permission to activate it. A missing demo request, unavailable page, failed scan, unknown release or absent credential is a failed proof, never a substituted fixture or passing empty scan. Fixtures prove the scanner, not the site's accessibility. Axe and keyboard checks do not establish screen-reader compatibility or complete WCAG conformance.
+
+## Row 2: `QA-slow-network` (Tier 2, Base)
+**Who and what moment:** a seeker in a city with a weak mobile connection, or on a train that drops signal mid-request. They want the page to show something useful fast and to keep what they typed; they fear a blank screen or a lost request.
+
+**Build:** a new live-QA mode `network` (`scripts/live-qa-network.mjs`, helpers in `scripts/liveQaNetwork.mjs`), manual dispatch plus the existing schedule, phone width 390 only:
+1. **Slow 4G** (Chrome DevTools Protocol `Network.emulateNetworkConditions`: 150 ms latency, 1.6 Mbps down, 750 kbps up, 4x CPU slowdown) on `/`, `/explore`, a company page, `/jobs`, `/sign-in` and the signed-in My requests. Record Largest Contentful Paint and the time until the page's one commit is visible and enabled. **Budget:** LCP ≤ 4.0 s and commit usable ≤ 5.0 s on each page. Over budget fails the run with the numbers.
+2. **Offline mid-journey** with the demo seeker: open the composer, type a note, go offline (`context.setOffline(true)`), press the commit. Expect the offline notice in plain words, the typed note still there, and no request created. Back online, the retry sends exactly one request (checked by request id and ledger key, as `live-qa-journeys.mjs` does), which the run then withdraws.
+3. **Offline cold start:** with the service worker installed, a reload while offline shows the `/offline` page or the cached shell, never a browser error page.
+4. Evidence: the numbers per page, request ids, captures at 390.
+
+**Not in scope:** making slow pages fast. Each over-budget page or failed offline step is filed as a `bug` + `automated` issue for the picker.
+
+**Acceptance:** red-first tests for the budget evaluator and the offline step contract on fixtures; one real dispatch run link in the PR; required CI.
+
+## Row 3: `SEEKER-wait-expectation` (Tier 1, v1, architect first)
+**Who and what moment:** a seeker who has just sent a request, and the same seeker three days later with no answer. They want to know whether waiting is normal; they fear that nobody looked and they wasted a referral. The referrer must never feel watched or pressured (D-006, no pressure on referrers).
+
+**Executable packet:** [`SEEKER-wait-expectation.md`](SEEKER-wait-expectation.md) registers three file-owned contract/backend/UI children and the retained release parent at this v1 position. `COMPANY_RESPONSE_TIME_ENABLED` starts off. The following is the approved brief; the packet defines exact clocks, canonical deciding-person floors, sparse/error copy, admin cohorts and release proof. No runtime or activation is established by this planning split.
+1. **The number:** per company, the median time from a request's first visibility to a referrer (`coverageVisibleAt`) to its first referrer decision (accept or decline), over the last 90 days.
+2. **The privacy floor:** shown only when at least 3 answered requests and at least 3 distinct deciding referrers stand behind it (the D-086 and D-104 floors). Nothing per referrer, no "seen", "opened" or "viewed" signal, no ranking of referrers.
+3. **Where it shows:** the composer before send, and the waiting status in My requests. State the historical median and its first-visibility clock, never a promised “within” deadline. Below the floor use neutral insufficient-data wording; existing owner-authorized queue state retains the D-363 waiting explanation without adding directory availability fields. Never invent a figure (D-153).
+4. **The admin metric:** the platform-wide median time to first answer and the share answered within 72 h, admin-only and `private, no-store`. This is the v1 exit number (D-426).
+5. **The precheck:** the D-437 list for this surface, including screen-reader wording, every supported language and the offline state.
+6. **Rows:** the contract, read model and UI split into file-owned build rows plus a release row whose switch starts off. Name the migration if one is needed.
+
+## Row 4: `I18N-hindi` (Tier 2, v1)
+**Who and what moment:** a seeker in India who reads Hindi more easily than English, and who must trust the cost and privacy lines before sending a request.
+
+Hindi is first because it is first in the D-093 list and India is the INR market. The D-093 language funnel (`/api/admin/language-funnel`) may reorder later languages.
+
+**Build (D-093 §6.3):**
+1. `shared/i18n/locales/hi.json` covering every key in `design/goal-ui/content.json`. No visible language may fall back to English (D-093 §5.3 test 4).
+2. Register it in `shared/i18n/catalog.ts` `LOCALE_TREES`.
+3. Add `@fontsource/noto-sans-devanagari` (OFL, free), loaded by dynamic `import()` only while Hindi is active.
+4. Captures at 390 and 1280 of the landing, the composer, My requests and the referrer inbox in Hindi, including 30–100% string expansion with nothing clipped.
+5. Prices, amounts and counts stay data, never translated text.
+
+**The founder's step (D-093 Q2, D-434 (3) batch):** a fluent human reviews the money, credit, legal and trust keys, and the review is recorded in the PR before `reviewed: true` is set in `shared/languages.ts`. The founder, if he reads Hindi, or a native-speaker volunteer he names; a paid translator needs his yes (D-031).
+- Until then, the row builds and lands everything with `reviewed: false`, so Hindi stays hidden.
+- The flip to `reviewed: true` is the row's last commit.
+- Terms and Privacy stay in English: legal text is founder-reserved.
+
+**Depends on:** `D-093.picker` and `D-093.mount`. A language cannot be chosen until the picker is mounted.
+
+**Acceptance:** the catalogue tests pass with Hindi complete. The picker shows हिन्दी only after the review flip. Captures. Required CI.
+
+## Unchanged
+No price, plan, money, login-method, legal or Terms/Privacy change. No spending: every new dependency here is free. No production switch flips in these rows. Live QA uses the demo accounts only (D-373) and never an administrator.
+
+## Status
+- Dec 2 2026: registered by Claude Code · 3b5b (D-438).
+- QA-slow-network: in progress — Cline GPT-6 · c44b — 2026-12-02 — `agent/queue/qa-slow-network`; slow-4G budgets, guarded demo offline retry and cleanup, scheduled/manual workflow and deterministic evidence tests implemented; exact-head CI and real dispatch remain unverified.
+- QA-a11y-gate: make-green — Cline GPT-6 · ca2e — 2026-12-02 — [PR #1952](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1952), main `2098f2dab` integrated; restore the journey-mode assertion rejected by test-integrity; prior canonical [run 46859167750](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46859167750) verified both demo identities, 30 captures and seven filed defects; exact-head CI and referrer decision-view coverage remain unverified.

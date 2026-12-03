@@ -19,12 +19,13 @@ export const isUniversalSearchInvalid = (error: unknown): boolean => error insta
 /** The route's own contract, read client-side so a query it would refuse is never sent (no silent truncation). */
 const acceptedByRoute = (q: string) => searchQuerySchema.safeParse({ q }).success;
 
-/** One `q`, trimmed; the response is parsed with the route's own strict schema. */
-export async function fetchUniversalSearch(query: string): Promise<SearchResponse> {
+/** One `q`, trimmed, and the seeker's location when set (D-441); the response is parsed with the route's own strict schema. */
+export async function fetchUniversalSearch(query: string, location: string = ""): Promise<SearchResponse> {
   const q = query.trim();
+  const loc = location.trim();
   let response: Response;
   try {
-    response = await fetch(`/api/search?${new URLSearchParams({ q }).toString()}`, { credentials: "same-origin" });
+    response = await fetch(`/api/search?${new URLSearchParams(loc ? { q, loc } : { q }).toString()}`, { credentials: "same-origin" });
   } catch {
     throw new Error(SEARCH_ERROR);
   }
@@ -53,6 +54,8 @@ export interface UniversalSearchState {
   status: UniversalSearchStatus;
   /** The trimmed query the state answers (empty while idle). */
   query: string;
+  /** D-441: the location the answer ranked first ("" for none). */
+  location?: string;
   /** What the server decided the input is; null until an answer arrives. */
   kind: SearchResponse["kind"] | null;
   /** Directory companies (the typeahead's suggestions), presence included. */
@@ -76,18 +79,20 @@ export interface UniversalSearchState {
 }
 
 /** Debounced 250 ms, at least one non-space character; a failed request is the error state, never a fake empty answer. */
-export function useUniversalSearch(input: string, enabled: boolean): UniversalSearchState {
+export function useUniversalSearch(input: string, enabled: boolean, preferredLocation: string = ""): UniversalSearchState {
   const typed = input.trim();
   const query = useDebounced(typed, UNIVERSAL_SEARCH_DEBOUNCE_MS);
+  const location = preferredLocation.trim();
   const result = useQuery({
-    queryKey: ["universal-search", query] as const,
-    queryFn: () => fetchUniversalSearch(query),
+    queryKey: ["universal-search", query, location] as const,
+    queryFn: () => fetchUniversalSearch(query, location),
     enabled: enabled && query.length >= 1 && acceptedByRoute(query),
     staleTime: 60_000,
     retry: false,
   });
   const retry = () => { void result.refetch(); };
   const empty = {
+    location,
     kind: null, suggestions: [] as SearchResponse["companies"], discovered: [] as DiscoveredCompany[],
     jobLink: null, jobs: [] as SearchJobHit[], catalogState: "unavailable" as const, noMatch: false, retry,
   };
@@ -100,7 +105,7 @@ export function useUniversalSearch(input: string, enabled: boolean): UniversalSe
   // A degraded discovery answer is not a no-match: worldwide search was limited, so empty here says nothing.
   const noMatch = data.companies.length === 0 && data.discovered.length === 0 && data.jobs.length === 0 && data.jobLink === null && data.discoveryState !== "degraded";
   return {
-    status: "ready", query, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
+    status: "ready", query, location, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
     discoveryState: data.discoveryState, jobLink: data.jobLink, jobs: data.jobs, catalogState: data.catalogState, noMatch, retry,
   };
 }
