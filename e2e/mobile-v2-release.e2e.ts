@@ -209,7 +209,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       expect(previewBody.request.candidateMessage).toContain(marker);
       expect((await referrerPage.request.get(`/api/documents/${attachmentId}`)).status()).toBe(404);
       await referrerPage.goto(`/queue?request=${requestId}`);
-      const detail = referrerPage.getByRole("region", { name: "Ask detail" });
+      const detail = referrerPage.getByRole("region", { name: "Request detail" });
       await expect(detail.getByText(new RegExp(marker)).first()).toBeVisible();
       await expect(detail.getByText("Mobile E2E Seeker", { exact: true })).toHaveCount(0);
       await expect(detail.getByText(fileName, { exact: true })).toHaveCount(0);
@@ -224,7 +224,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       z.object({ status: z.literal("approved") }).parse(await answer.json());
       accepted = true;
       await expect(referrerPage).toHaveURL(`${ORIGIN}/conversation/${requestId}?from=inbox`);
-      await expect(referrerPage.getByRole("region", { name: "The ask" }).getByText("Mobile E2E Seeker", { exact: true })).toBeVisible();
+      await expect(referrerPage.getByRole("region", { name: "The referral request" }).getByText("Mobile E2E Seeker", { exact: true })).toBeVisible();
       await expect(referrerPage.getByRole("link", { name: fileName, exact: true })).toHaveAttribute("href", `/api/documents/${attachmentId}`);
       expect((await referrerPage.request.get(`/api/documents/${attachmentId}`)).status()).toBe(200);
       await capture(referrerPage, info, "referrer-accepted", [referrerPage.getByRole("link", { name: fileName, exact: true })]);
