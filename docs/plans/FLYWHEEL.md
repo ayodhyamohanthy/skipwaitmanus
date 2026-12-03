@@ -27,7 +27,8 @@ Each turn of the wheel brings the next side in.
 ## 3. Guardrails (each a test in its row)
 
 - **Nobody is paid to refer** (D-055, D-323). No referrer-side credit, discount, rank, badge race or leaderboard; employers such as Google and Goldman police "refer strangers for bonuses" (GROWTH_STRATEGY rejected list).
-- **A reward unlocks only on a real outcome:** a verified work email at a real company domain (not the seeker's own employer, D-414 own-employer guard), or a friend's first sent request. A sign-up alone never pays.
+- **A reward unlocks only on a real outcome:** for bringing a referrer, the invited employee's first decision on any request, after verifying a work email at a real company domain that isn't the seeker's own employer (D-414, D-457); for a friend, their first sent request. A sign-up alone never pays.
+- **No revenue leak (D-457):** reward requests carry no cash value, can't be refunded, transferred or converted, and expire 90 days after unlock; the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
 - **One reward per canonical person per company**, keyed in the ledger (`invite_reward_pending` then `granted`), so a retry or second account never pays twice. The joiner-email hash rule for personal invites stays.
 - **Caps**: at most 3 supply rewards a month per seeker; the BYOR weekly link cap (5) stays.
 - **Honest copy** (D-153): say what unlocks and when, in one sentence, before the person shares. No countdowns, no false urgency, no "guaranteed referral".
@@ -64,6 +65,6 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 
 ## 6. Status
 
-- Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`.
+- Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
 
 - Dec 3 2026: registered by a Claude Code session (D-447); rows 3 and 4 added to the queue. No switch is turned on and no amount changes by this packet.
