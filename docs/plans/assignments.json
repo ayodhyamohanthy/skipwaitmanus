@@ -398,6 +398,75 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "syncedTo": "D-464",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "LOC-gazetteer",
+      "tier": 2,
+      "dependsOn": [],
+      "title": "Every place in the world for search: a bundled GeoNames-derived gazetteer (cities over 15,000 people, regions, countries, common alternate names), server-side, with a reproducible build script and attribution (D-464)",
+      "lane": "loc-gazetteer",
+      "branch": "agent/queue/loc-gazetteer",
+      "owns": [
+        "scripts/build-gazetteer.mjs",
+        "scripts/buildGazetteer.test.ts",
+        "server/data/gazetteer.json",
+        "server/gazetteer.ts",
+        "server/gazetteer.test.ts",
+        "docs/plans/SEARCH-universal.md"
+      ],
+      "note": "Source: GeoNames cities15000, admin1CodesASCII, countryInfo and alternate names (CC BY 4.0, free; credit 'Place data: GeoNames' on /about). The build script downloads, trims to id, name, ascii name, alternate names, region, country and population, and writes a versioned JSON file; never a paid or rate-limited geocoding API (D-452). Server-only: no client bundle growth. Tests: Bangalore and Bengaluru resolve to one place; Karnataka is Bengaluru's region; India is its country; ambiguous names (Cambridge) rank by population and show the country."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "syncedTo": "D-464",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "LOC-typeahead",
+      "tier": 2,
+      "dependsOn": [
+        "LOC-gazetteer"
+      ],
+      "title": "LinkedIn-style location search: any city, region or country plus Remote in the location box and in one-box queries ('software engineer in austin'), replacing the 20-place list (D-464)",
+      "lane": "loc-typeahead",
+      "branch": "agent/queue/loc-typeahead",
+      "owns": [
+        "shared/jobLocation.ts",
+        "shared/jobLocation.test.ts",
+        "server/locationRoutes.ts",
+        "server/locationRoutes.test.ts",
+        "client/src/components/location/LocationPicker.tsx",
+        "client/src/components/location/locationPicker.test.tsx",
+        "docs/plans/SEARCH-universal.md"
+      ],
+      "note": "GET /api/locations?q= returns places labelled 'Bengaluru, Karnataka, India' with Remote and 'Remote in <country>'; splitTrailingLocation reads the gazetteer for any place of up to 3 words, with or without 'in'. The picker on /explore, /jobs and the landing box uses it. Public read endpoint for agents (D-443). Captures at 390, 320 and 1280; keyboard and screen reader."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "syncedTo": "D-464",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "LOC-job-places",
+      "tier": 1,
+      "dependsOn": [
+        "LOC-gazetteer"
+      ],
+      "title": "Match every job's location text to places so searches work up the hierarchy (India finds Bengaluru jobs, Karnataka finds Bengaluru, Remote matches remote roles), set at job sync (D-464)",
+      "lane": "loc-job-places",
+      "branch": "agent/queue/loc-job-places",
+      "owns": [
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "server/jobSources/sync.ts",
+        "docs/plans/SEARCH-universal.md"
+      ],
+      "note": "Parses board location strings ('Bengaluru, India', 'SF', 'Remote - EMEA', 'USA') into city/region/country/remote place ids at sync; search filters by any level. A stored column is a separate Tier 1 migration row registered first (next free SQL number); until then compute on read for the page served. An unparsed location stays shown as written and matches by text, never dropped."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
       "syncedTo": "D-462",
       "status": "todo",
@@ -855,14 +924,14 @@
       "lane": "mobile-near-me",
       "branch": "agent/queue/mobile-near-me",
       "status": "architect",
-      "syncedTo": "D-438",
+      "syncedTo": "D-464",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/MOBILE-app-experience.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Split from MOBILE-device-native: a location-to-job-location match needs a bundled open city list (e.g. GeoNames, CC-BY) or a server-side match that receives coordinates for the filter alone. Architect: choose one, its size and privacy cost, and the honest fallback; location only on tap, never stored, never sent to a third party.",
+      "note": "Split from MOBILE-device-native: a location-to-job-location match needs a bundled open city list (e.g. GeoNames, CC-BY) or a server-side match that receives coordinates for the filter alone. Architect: choose one, its size and privacy cost, and the honest fallback; location only on tap, never stored, never sent to a third party. D-464: LOC-gazetteer supplies the bundled city list this row was waiting for.",
       "epic": "ROADMAP"
     },
     {
