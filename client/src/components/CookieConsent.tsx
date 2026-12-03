@@ -116,8 +116,11 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     <>
       <div aria-hidden="true" style={{ height: bannerHeight }} data-testid="cookie-consent-spacer" />
       {/* Desktop keeps the floating card; phones use an edge-to-edge bar.
-          GoalShell's existing marker reserves its visible phone tab bar. */}
-      <div ref={bannerRef} role="dialog" aria-label="Cookie choices" className="g-scope fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] mx-auto max-w-xl rounded-g-popover border border-g-control-edge bg-g-surface p-5 shadow-g-popover max-gdesk:inset-x-0 max-gdesk:bottom-0 max-gdesk:max-w-none max-gdesk:rounded-none max-gdesk:border-x-0 max-gdesk:border-b-0 max-gdesk:border-g-hairline max-gdesk:px-4 max-gdesk:pt-2 max-gdesk:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-gdesk:shadow-none max-gdesk:[body:has([data-goal-bottom-bar])_&]:bottom-14 gdesk:bottom-[max(1.5rem,env(safe-area-inset-bottom))]">
+          GoalShell's existing marker reserves its visible phone tab bar.
+          BUG-1948: an open modal sheet hides the page (aria-hidden) and traps focus and taps, so the notice
+          steps aside until it closes instead of covering the sheet's cost lines and Send; a docked desktop
+          drawer is not modal, so the card stays answerable, centred in the column beside it. */}
+      <div ref={bannerRef} role="dialog" aria-label="Cookie choices" className="g-scope fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] mx-auto max-w-xl rounded-g-popover border border-g-control-edge bg-g-surface p-5 shadow-g-popover max-gdesk:inset-x-0 max-gdesk:bottom-0 max-gdesk:max-w-none max-gdesk:rounded-none max-gdesk:border-x-0 max-gdesk:border-b-0 max-gdesk:border-g-hairline max-gdesk:px-4 max-gdesk:pt-2 max-gdesk:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-gdesk:shadow-none max-gdesk:[body:has([data-goal-bottom-bar])_&]:bottom-14 gdesk:bottom-[max(1.5rem,env(safe-area-inset-bottom))] gdesk:[body:has([data-testid=goal-drawer][data-state=open])_&]:right-[calc(var(--g-drawer-w)+0.75rem)] [[aria-hidden=true]_&]:hidden">
         <CookieWords className="text-g-body text-g-ink max-gdesk:text-g-meta" />
         <div className="mt-4 flex flex-wrap justify-end gap-2 max-gdesk:mt-2">
           <button type="button" onClick={() => save("essential")} className={CHOICE_CLASS}>Essential only</button>

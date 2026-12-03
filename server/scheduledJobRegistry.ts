@@ -21,6 +21,7 @@ import { createReviewDeliveryRetry } from "./reviewDeliveryRetry";
 import { createAgentAutoSendDigest } from "./agentAutoSendDigest";
 import { createPoolReviewEmail } from "./poolReviewEmail";
 import { createCareersSiteRefresh } from "./careersSite";
+import { createReachRetention } from "./reachRetention";
 import type { ScheduledJobDefinition } from "./scheduledJobRunner";
 
 const MINUTE = 60_000;
@@ -165,8 +166,16 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createAuthActivityRetention(),
   },
   {
-    // SEARCH-careers-site-detect (D-432): keeps the per-company careers-site cache warm so a page view reads it
-    // instead of crawling. Read-only, robots-respecting, at most 10 companies a run.
+    // REACH-backend (D-429): receipts past their horizon, searcher witnesses past eight UTC days, counts past 90.
+    // Runs whether or not collection is on, so rows written while it was on are still minimized after switch-off.
+    name: "reach-telemetry-retention",
+    description: "Deletes reach receipts past their admission horizon, daily searcher witnesses older than 8 UTC days and reach counts older than 90 days, 500 rows a batch and 20 batches a run",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createReachRetention(),
+  },
+  {
+    // SEARCH-careers-site-detect (D-432): re-checks recently viewed careers sites.
     name: "careers-site-refresh",
     description: "Re-checks the careers page and job board of companies viewed in the last week before their cached check ages out, at most 10 a run; read-only, honours robots.txt",
     windowMs: 60 * MINUTE,

@@ -1,4 +1,6 @@
-import React, { lazy, Suspense } from "react";
+import React, { Suspense } from "react";
+// SENTRY-dec3: every lazy page reloads once on its own when its file is gone after a deploy.
+import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/_core/auth";
 import { useEffect } from "react";

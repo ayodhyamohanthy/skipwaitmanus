@@ -1,0 +1,31 @@
+# OPS-ai-model-on: turn on a real AI model on startup credits, behind a hard stop (D-466)
+
+> Owner, Dec 3 2026: "check if these can help we can use any products which gives acess to or credits to students with educational mail and xxx for startups programs".
+
+## Why
+
+`AI_MODEL` is empty in `wrangler.jsonc`, so `server/_core/modelRouter.ts` is unconfigured. Every AI feature in `server/ai.ts` returns its fixed fallback text: the career copilot, the referral pitch drafts, the fit summary, referrer matching and the proactive brief. D-443 asks AI to do the person's work wherever it can. This row turns a real model on without a card ever being charged.
+
+## Provider (D-466)
+
+1. **Primary: Azure OpenAI on the Microsoft for Startups credits.** Its endpoint is OpenAI-compatible, so this is configuration only. The credits live in a sponsorship subscription that stops instead of charging a card. Microsoft does not train on the data sent.
+2. **Fallback: Anthropic's API on the owner's Anthropic partner credits.** Its OpenAI-compatible endpoint also needs configuration only. Prepaid credits with auto-reload off and a monthly workspace spend limit are the hard stop. Anthropic does not train on API data by default.
+3. AWS Bedrock (Activate credits) stays a third option: its API isn't OpenAI-compatible, so it needs code.
+
+## Steps
+
+| # | Who | Step |
+|---|---|---|
+| 1 | Agent | Drafts one line for the Privacy page naming the chosen provider, what is sent (the text a person submits to an AI helper, such as a role, a note or résumé excerpts) and that it isn't used for training. |
+| 2 | Owner | Approves that line. Terms and Privacy text is reserved to him (D-434). Nothing turns on before it is live. |
+| 3 | Owner | Creates the model deployment on his account, with a budget alert, and sets the three values as Worker secrets: `AI_PROVIDER_BASE_URL`, `AI_PROVIDER_API_KEY`, `AI_MODEL`. Keys never go in chat or the repo (D-059). |
+| 4 | Agent | Before step 3 takes effect: confirms per-person daily caps exist and hold across restarts (D-138), and adds them if the existing caps are process-local only. |
+| 5 | Agent | Live check of each feature in `server/ai.ts` as the demo seeker and demo referrer, at 1280 and 390: real output, clearly labelled as a suggestion the person edits and approves, fallback still shown when the provider fails. Sentry watched for 24 hours. |
+
+**Rollback:** remove `AI_MODEL`; every feature returns to its fallback text at once.
+
+**Human (D-454):** a seeker staring at a blank note wants help to sound credible, and fears sounding generic. A draft they edit keeps them in control (self-determination). **Agent (D-443):** an agent acting for the person gets the same drafts under the person's grant.
+
+## Status
+
+- Dec 3 2026: registered by Claude Code · a746 (D-466). Parked at owner for steps 2 and 3. Nothing is switched on.

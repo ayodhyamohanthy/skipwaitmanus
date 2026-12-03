@@ -54,6 +54,7 @@ import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
 import { registerSearchRoutes } from "../searchRoutes";
+import { defaultReachWitnessIssuer, registerReachRoutes } from "../reachRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
 import { registerDiscoveredJobsRoutes } from "../discoveredJobsRoutes";
 import { registerCareersSiteRoutes } from "../careersSiteRoutes";
@@ -246,13 +247,17 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerJobCatalogRoutesWithDrizzle(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // Server-owned company directory: public /api/companies reads and the
   // admin-gated /api/admin/companies writes (server/companyDirectoryRoutes.ts).
-  registerCompanyDirectoryRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // REACH-backend (D-429): one witness issuer for both search answers; it signs nothing while REACH_TELEMETRY_ENABLED is false.
+  const reachWitness = defaultReachWitnessIssuer();
+  registerCompanyDirectoryRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, reachWitness });
   // D-099 slice A (D-374): referral-bonus data, admin entry and reports; 404 while BONUS_PAGES_ENABLED is off.
   registerReferralBonusRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // SEARCH-universal (D-394): one public box for a job title, a job link, a
   // company name or a company website (server/searchRoutes.ts).
   const universalSearch = createUniversalSearch(db.resolveEmployerDomainFromTargetUrl);
-  registerSearchRoutes(app, { search: universalSearch });
+  registerSearchRoutes(app, { search: universalSearch, reachWitness });
+  // REACH-backend (D-429): POST /api/search/company-resolution and GET /api/admin/reach; both 404 while collection is off.
+  registerReachRoutes(app, { resolveIdentity });
   // AGENT-PUBLIC-mcp (D-448): public, read-only MCP for any AI assistant; the same public answers, no account, no writes.
   registerPublicMcpRoutes(app, { search: universalSearch, getCompany: getCompanyDirectoryEntry, companyJobs: createPublicCompanyJobsReader() });
   // SEARCH-worldwide-company-jobs (D-423): a worldwide company's jobs from its public board; 404 while DISCOVERED_JOBS_ENABLED is false.
