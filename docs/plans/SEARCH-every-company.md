@@ -158,6 +158,7 @@ none is edited by this contract step. Keep the flag off until composed acceptanc
 No price, money rule, login rule or legal text changes. Nothing is charged before a referrer can see a request (D-034). Free and keyless sources only (D-031, D-204).
 
 ## Status
+- Dec 3 2026: D-452 (owner) makes every careers-page job the top priority, read only from free, permitted sources and never by evading a block; it rules that Rippling's job API is not read (its terms restrict scraping) and moves SEARCH-workday-boards up beside this packet's rows (Claude Code · a746).
 - Dec 3 2026: D-453 rules the SEARCH-jobs-index block: build now from directory companies and company discovery; REACH-backend's company-resolution receipts and careers-site evidence improve the order when they land and do not hold the row (Claude Code · a746).
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
 - SEARCH-worldwide-request-release: make green — Cline GPT-6 · 5111 — December 2, 2026 — takeover `6e6737b3a` on [#1895](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1895); prior CI passed MySQL journeys/build/typecheck but five switch-off assumptions failed; integrated validation, canonical captures and 24 h watch remain unverified.

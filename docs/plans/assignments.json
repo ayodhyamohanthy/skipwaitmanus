@@ -212,7 +212,7 @@
       "lane": "search-jobs-more-sources",
       "branch": "agent/queue/search-jobs-more-sources",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-452",
       "dependsOn": [],
       "owns": [
         "server/jobSources/",
@@ -236,7 +236,7 @@
       "lane": "search-careers-site-detect",
       "branch": "agent/queue/search-careers-site-detect",
       "status": "todo",
-      "syncedTo": "D-432",
+      "syncedTo": "D-452",
       "dependsOn": [],
       "owns": [
         "server/careersSite.ts",
@@ -281,6 +281,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner, Dec 1: 'linkedin like search ... should get all job links'. D-424 (3) proof or careers-site detection -> D-423 directory admission + verified companyJobSources -> existing catalog sync. <=200 companies/day, robots-respecting, JOBS_INDEX_ENABLED off. A needed column becomes a separate Tier 1 migration row first.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-workday-boards",
+      "title": "Public Workday job boards where a public JSON endpoint exists and terms allow (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "search-workday-boards",
+      "branch": "agent/queue/search-workday-boards",
+      "status": "architect",
+      "syncedTo": "D-452",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Architect first: D-424 ownership rule; robots and terms checked per site; evidence page per company.",
       "epic": "ROADMAP"
     },
     {
@@ -13673,25 +13692,6 @@
       "epic": "ROADMAP"
     },
     {
-      "id": "SEARCH-workday-boards",
-      "title": "Public Workday job boards where a public JSON endpoint exists and terms allow (v1.1, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
-      "tier": 2,
-      "lane": "search-workday-boards",
-      "branch": "agent/queue/search-workday-boards",
-      "status": "architect",
-      "syncedTo": "D-426",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Architect first: D-424 ownership rule; robots and terms checked per site; evidence page per company.",
-      "epic": "ROADMAP"
-    },
-    {
       "id": "SHARE-impact-card-release",
       "title": "Release the referrer impact card (built, off) (v1.1, D-426)",
       "row": "ROADMAP",
@@ -13774,6 +13774,111 @@
       "syncedTo": "D-438",
       "dependsOn": [],
       "note": "Being built by the Claude Code session that registered it (D-447). Proof: a plain curl of /explore/<slug> shows the company's facts in HTML; sitemap lists every company page.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FLYWHEEL-colleague-invite",
+      "title": "Referrer home: 'Bring a colleague at <Company>' card with the company referrer link and the count of requests waiting there; no reward (D-450, D-055)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 2,
+      "lane": "flywheel-colleague-invite",
+      "branch": "agent/queue/flywheel-colleague-invite",
+      "status": "todo",
+      "syncedTo": "D-450",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer-home/ColleagueInviteCard.tsx",
+        "client/src/components/referrer-home/ColleagueInviteCard.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "shared/colleagueInvite.ts",
+        "server/colleagueInviteRoutes.ts",
+        "server/colleagueInviteRoutes.test.ts",
+        "docs/plans/FLYWHEEL.md"
+      ],
+      "note": "Switch COLLEAGUE_INVITE_ENABLED starts off. Count only, never who is waiting; no ledger write, no credit, no badge (D-055). Proof: 1280/390 captures of the card on and off, a test that no reward row is written.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FLYWHEEL-supply-reward",
+      "title": "Bringing a verified employee earns 3 extra referral requests once per company (cap 3 a month) and a private 'people you brought in' line; behind SUPPLY_REWARD_V2_ENABLED, off (D-450)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 1,
+      "lane": "flywheel-supply-reward",
+      "branch": "agent/queue/flywheel-supply-reward",
+      "status": "owner",
+      "syncedTo": "D-450",
+      "dependsOn": [],
+      "owns": [
+        "shared/supplyReward.ts",
+        "shared/supplyReward.test.ts",
+        "server/supplyReward.ts",
+        "server/supplyReward.test.ts",
+        "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
+        "client/src/pages/goal/seeker-small/shareHubGoal.test.tsx",
+        "docs/plans/FLYWHEEL.md"
+      ],
+      "note": "Parked at owner for the amount only (free referrals are money, D-434): may be built ahead behind its switch (D-399); never turned on without his one-line yes. Keyed ledger rows, one per canonical person per company, own-employer guard (D-414), monthly cap; the live 1-credit path stays the rollback.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "GROWTH-activation-metric",
+      "title": "Measure the aha: time from first visit to a seeker's first sent request and a referrer's first decision, reported weekly, consent-respecting (D-451, playbook item 12)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "tier": 2,
+      "lane": "growth-activation-metric",
+      "branch": "agent/queue/growth-activation-metric",
+      "status": "todo",
+      "syncedTo": "D-451",
+      "dependsOn": [],
+      "owns": [
+        "shared/activationMetric.ts",
+        "shared/activationMetric.test.ts",
+        "server/activationMetric.ts",
+        "server/activationMetric.test.ts",
+        "docs/plans/GROWTH-playbook.md"
+      ],
+      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "GROWTH-perf-budget",
+      "title": "Phone speed budget: the real page visible within 2.5 s on throttled 4G at 390 px for the top public and signed-in routes, checked in CI (D-451, playbook item 13)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "tier": 2,
+      "lane": "growth-perf-budget",
+      "branch": "agent/queue/growth-perf-budget",
+      "status": "todo",
+      "syncedTo": "D-451",
+      "dependsOn": [],
+      "owns": [
+        "e2e/perfBudget.e2e.ts",
+        "scripts/perf-budget.mjs",
+        "scripts/perfBudget.test.ts",
+        "docs/plans/GROWTH-playbook.md"
+      ],
+      "note": "Measure first, then fix the worst route in its own row; never weaken the budget to pass. Starts as a report, becomes a failing check once every route meets it.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "GROWTH-assistant-listings",
+      "title": "Listings for AI assistant tool directories and MCP registries: agents draft the text and checks, the founder submits in the company's name (D-451, playbook item 10)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "tier": 3,
+      "lane": "growth-assistant-listings",
+      "branch": "agent/queue/growth-assistant-listings",
+      "status": "owner",
+      "syncedTo": "D-451",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/GROWTH-assistant-listings.md",
+        "docs/plans/GROWTH-playbook.md"
+      ],
+      "note": "Agents prepare each listing (name, description, endpoint, screenshots, the exact submit step) in the packet; nothing is submitted without the founder's per-item yes (D-089). Public, free listings only (D-031).",
       "epic": "ROADMAP"
     },
     {
