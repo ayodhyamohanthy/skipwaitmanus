@@ -48,7 +48,8 @@ export function isOfficialUrl(url: string, domain: string): boolean {
   } catch { return false; }
 }
 
-const decode = (value: string) => value.replace(/&amp;/gi, "&").replace(/&#x2F;|&#47;/gi, "/").replace(/\\\//g, "/");
+/** One pass, so an escaped entity ("&amp;#47;") is never unescaped twice. */
+const decode = (value: string) => value.replace(/&amp;|&#x2F;|&#47;|\\\//gi, match => (match.toLowerCase() === "&amp;" ? "&" : "/"));
 
 /** Every absolute or attribute URL a page names: links, iframes, scripts, styles, forms and JSON strings. */
 function urlsOf(html: string, pageUrl: string): URL[] {
