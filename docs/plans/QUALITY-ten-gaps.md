@@ -27,6 +27,8 @@ Bug issues #1930 and #1931 found in the same review are already picker tasks (`B
 
 **Not in scope:** fixing the violations found. Each serious or critical failure is filed as a `bug` + `automated` issue through the existing live-QA filing path, so the picker hands it out (PICKER-bug-issues).
 
+**Label-in-name findings (BUG-1950, Dec 3):** axe's `label-content-name-mismatch` counts `aria-hidden` text that is on screen. The notification bell's name now says the badge's own `9+` (fixed at its one component, which every shell renders), and the directory's company row drops its name-only `aria-label` so its name is its visible text, company first. `scripts/qa/bug-1950-label-names.mjs` replays both on fixtures at 1280 and 390 (`design/goal-ui/captures/bug-1950/`). The /inbox run stays failed until the demo referrer has a pending demo request: a missing request is a failed proof (above), never a fixture.
+
 **Acceptance:** red-first unit tests for the scan summariser (fails on serious/critical, passes on minor, names route and width) and for the keyboard-step helper on fixtures. One real dispatch against skipwait.me with its run link and the summary in the PR. Required CI.
 
 **Execution contract:** dispatch `live-qa.yml` with `mode=a11y`; the same read-only job also runs every six hours. A task-branch dispatch checks out that branch's runner but still reads only `https://skipwait.me`. The two demo passwords stay in Actions secrets. `live-qa/a11y/summary.json`, the Actions summary and its screenshot artifact carry the evidence; raw axe HTML, request bodies and credentials are never retained. Distinct `a11y-public`, `a11y-seeker` and `a11y-referrer` issue keys prevent a navigation-only pass from closing accessibility defects.

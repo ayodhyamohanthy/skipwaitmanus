@@ -131,7 +131,8 @@ describe("Find a referral directory", () => {
     expect(await screen.findByText("Get referred.")).toBeTruthy();
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^5 companies$/);
     const list = screen.getByRole("list", { name: "Companies" });
-    expect(within(list).getAllByRole("link").map(row => row.getAttribute("aria-label"))).toEqual(rowNames);
+    // Each row is named by its visible text, company first (#1948): the name line holds the company alone.
+    expect(within(list).getAllByRole("link").map(row => row.querySelector("[class*=\"grid-area:name\"]")?.textContent)).toEqual(rowNames);
     expect(screen.queryAllByTestId("goal-availability")).toHaveLength(0);
     // Never the comp's sample company, and no preview state.
     expect(screen.queryByText("Kestrel Pay")).toBeNull();
@@ -145,7 +146,7 @@ describe("Find a referral directory", () => {
     renderWithQuery(<Explore />);
     expect((await screen.findByTestId("goal-directory-summary")).textContent).toMatch(/^5 companies$/);
     expect(screen.queryAllByTestId("goal-availability")).toHaveLength(0);
-    fireEvent.click(screen.getByRole("link", { name: "Merkle" }));
+    fireEvent.click(screen.getByRole("link", { name: /^Merkle / }));
     const drawer = await screen.findByTestId("goal-drawer");
     // D-176: availability only routes the sent request, so the drawer names no
     // state and offers no alert; the cost line below it is §6.2's to neutralise.
@@ -162,7 +163,7 @@ describe("Find a referral directory", () => {
     const search = screen.getByRole("searchbox", { name: "Search companies" });
     fireEvent.change(search, { target: { value: "tcs" } });
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
-    expect(screen.queryByRole("link", { name: "Wipro" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Wipro / })).toBeNull();
     fireEvent.change(search, { target: { value: "" } });
     expect(screen.getAllByTestId("goal-filter-chip")).toHaveLength(11);
     const product = screen.getByRole("button", { name: "Product", pressed: false });
@@ -249,7 +250,7 @@ describe("Find a referral directory", () => {
     stubDirectory();
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
-    expect(screen.getByRole("link", { name: "Wipro" }).getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("link", { name: /^Wipro / }).getAttribute("aria-current")).toBe("true");
     const drawer = await screen.findByTestId("goal-drawer");
     expect(within(drawer).getByRole("heading", { name: "Request a referral" })).toBeTruthy();
     expect(within(drawer).getByText("Wipro")).toBeTruthy();
