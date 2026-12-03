@@ -20,6 +20,7 @@ import { createAuthActivityRetention } from "./authActivityRetention";
 import { createReviewDeliveryRetry } from "./reviewDeliveryRetry";
 import { createAgentAutoSendDigest } from "./agentAutoSendDigest";
 import { createPoolReviewEmail } from "./poolReviewEmail";
+import { createCareersSiteRefresh } from "./careersSite";
 import type { ScheduledJobDefinition } from "./scheduledJobRunner";
 
 const MINUTE = 60_000;
@@ -162,5 +163,14 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 24 * 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createAuthActivityRetention(),
+  },
+  {
+    // SEARCH-careers-site-detect (D-432): keeps the per-company careers-site cache warm so a page view reads it
+    // instead of crawling. Read-only, robots-respecting, at most 10 companies a run.
+    name: "careers-site-refresh",
+    description: "Re-checks the careers page and job board of companies viewed in the last week before their cached check ages out, at most 10 a run; read-only, honours robots.txt",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createCareersSiteRefresh(),
   },
 ];
