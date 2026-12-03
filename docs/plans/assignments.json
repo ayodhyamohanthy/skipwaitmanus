@@ -211,7 +211,7 @@
       "tier": 2,
       "lane": "sentry-dec3",
       "branch": "agent/queue/sentry-dec3",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-465",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -251,6 +251,28 @@
       ],
       "note": "Found in the owner's Dec 3 money-check capture. Request creation tops the sandbox seeker's monthlyCreditsRemaining up to FREE_MONTHLY_ALLOWANCE with no tokenTransactions row (server/db.ts, D-393 comment), breaking 'every move is a keyed row' and making getCreditLedgerAudit report a mismatch. Fix the generator, not the audit: write one keyed top-up row (sandbox only, idempotent per request) so the cycle bucket reconciles; never change real seekers' allowance. Red-first: a sandbox spend after a top-up leaves the audit with zero mismatches; a non-sandbox seeker gets no top-up. First confirm user 128 is the sandbox seeker via the admin users page (owner) or a read-only query; if it is not, stop and report: that would be a real leak.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "OPS-ai-model-on",
+      "title": "Turn on a real AI model on startup credits behind a hard stop: Azure OpenAI (or Anthropic) via the existing router, after the owner's Privacy line and key; durable caps and a live check of every AI feature (D-466)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-ai-model-on.md",
+      "tier": 1,
+      "lane": "ops-ai-model-on",
+      "branch": "agent/queue/ops-ai-model-on",
+      "status": "owner",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/ai.ts",
+        "server/ai.test.ts",
+        "server/_core/modelRouter.ts",
+        "server/_core/modelRouter.test.ts",
+        "docs/plans/OPS-ai-model-on.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "AI_MODEL is empty: every AI feature returns fallback text. Owner: approve the Privacy-page line naming the provider (D-434) and set the three Worker secrets from his credit account with a budget alert. Agent: durable per-person caps (D-138), live check at 1280/390, 24 h Sentry. Rollback: unset AI_MODEL."
     },
     {
       "row": "ROADMAP",
