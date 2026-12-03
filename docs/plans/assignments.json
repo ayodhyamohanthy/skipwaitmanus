@@ -368,6 +368,35 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "SEARCH-universal",
+      "title": "One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
+      "row": "D-174",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "tier": 2,
+      "lane": "search-universal",
+      "branch": "agent/queue/search-universal",
+      "status": "todo",
+      "syncedTo": "D-463",
+      "dependsOn": [
+        "D-174-seeker-journey-build"
+      ],
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/explore/**",
+        "client/src/pages/goalLandingV9.test.tsx",
+        "docs/plans/SEARCH-universal.md",
+        "docs/plans/assignments.json",
+        "server/search.test.ts",
+        "server/search.ts",
+        "server/searchRoutes.ts",
+        "shared/landingContent.ts",
+        "shared/search.ts"
+      ],
+      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work. D-463 (owner, Dec 3: 'universal job title and company search', 'users can search with job titiles comapnies and urls'): the engine already answers titles, title plus city, companies and job links (/api/search, checked live Dec 3). Acceptance now: (1) the landing box (GoalLandingV9 SearchCTA) and the /explore heading, next step and input say what works: placeholder 'Job title, company or job link', button 'Search', next step 'Search a job title, a company or paste a job link'; (2) a title-plus-city search with no jobs in that city says so above the list ('No product manager jobs in Bengaluru yet. Showing other cities.'), from an explicit API field, never inferred client-side (D-441); (3) a pasted job link opens that company with the role named; (4) captures at 390, 320 and 1280, keyboard and screen reader; Human and Gauge lines in the PR.",
+      "epic": "D-174"
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
       "syncedTo": "D-462",
@@ -3899,32 +3928,6 @@
         "docs/plans/D-174-seeker-journey-build.md",
         "docs/plans/assignments.json"
       ]
-    },
-    {
-      "id": "SEARCH-universal",
-      "title": "One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
-      "row": "D-174",
-      "packet": "docs/plans/SEARCH-universal.md",
-      "tier": 2,
-      "lane": "search-universal",
-      "branch": "agent/queue/search-universal",
-      "status": "todo",
-      "syncedTo": "D-394",
-      "dependsOn": [
-        "D-174-seeker-journey-build"
-      ],
-      "owns": [
-        "server/searchRoutes.ts",
-        "server/search.ts",
-        "server/search.test.ts",
-        "shared/search.ts",
-        "client/src/pages/Explore.tsx",
-        "client/src/pages/explore/**",
-        "docs/plans/SEARCH-universal.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work.",
-      "epic": "D-174"
     },
     {
       "id": "QA-sandbox-requests",
