@@ -451,6 +451,150 @@
       "note": "Switch BEST_BETS_ENABLED off. Deterministic matching, no paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-460",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-contracts",
+      "title": "Referrer candidate search: contracts for opt-in visibility, the anonymous card, the job-facts-only filter allow-list and the offer state machine (D-460)",
+      "tier": 1,
+      "lane": "rsearch-contracts",
+      "branch": "agent/queue/rsearch-contracts",
+      "dependsOn": [],
+      "owns": [
+        "shared/referrerSearch.ts",
+        "shared/referrerSearch.test.ts",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "Switch REFERRER_SEARCH_ENABLED (off) declared here with .env.example and config-contract tests. Red-first: no protected attribute or identity field can enter a card or filter; own-employer exclusion; acceptance only through the existing request creator."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-460",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-migration",
+      "title": "Referrer candidate search: additive seeker-visibility and referral-offer tables, verified apply-twice (D-460)",
+      "tier": 1,
+      "lane": "rsearch-migration",
+      "branch": "agent/queue/rsearch-migration",
+      "dependsOn": [
+        "RSEARCH-contracts"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "Next free SQL number at build time, pinned in this row; additive only; no seed visibility or offers."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-460",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-api",
+      "title": "Referrer candidate search: verified-referrer search with server-side exclusions, offer send and withdraw with limits, seeker accept and decline through the existing creator (D-460)",
+      "tier": 2,
+      "lane": "rsearch-api",
+      "branch": "agent/queue/rsearch-api",
+      "dependsOn": [
+        "RSEARCH-migration"
+      ],
+      "owns": [
+        "server/referrerSearch.ts",
+        "server/referrerSearch.test.ts",
+        "server/referrerSearchRoutes.ts",
+        "server/referrerSearchRoutes.test.ts",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "5 offers/day per referrer, one live offer per pair, 90-day quiet after decline, 7-day silent expiry. Accept spends a referral exactly like a request (quote first); referrers never pay (D-055). Agent path for the seeker's grant (D-443)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-460",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-seeker-ui",
+      "title": "Referrer candidate search: the seeker's opt-in toggle with exclusions and an Offers list with the quote before Accept (D-460)",
+      "tier": 2,
+      "lane": "rsearch-seeker-ui",
+      "branch": "agent/queue/rsearch-seeker-ui",
+      "dependsOn": [
+        "RSEARCH-api"
+      ],
+      "owns": [
+        "client/src/components/offers/",
+        "client/src/pages/goal/settings/FindMeToggle.tsx",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "Plain consent text, off by default; captures at 390, 320 and 1280; Human and Gauge lines in the PR."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-460",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-referrer-ui",
+      "title": "Referrer candidate search: Find candidates with job-fact filters, anonymous cards and Send offer (D-460)",
+      "tier": 2,
+      "lane": "rsearch-referrer-ui",
+      "branch": "agent/queue/rsearch-referrer-ui",
+      "dependsOn": [
+        "RSEARCH-api"
+      ],
+      "owns": [
+        "client/src/pages/goal/referrer/FindCandidates.tsx",
+        "client/src/pages/goal/referrer/findCandidates.test.tsx",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "Captures at 390, 320 and 1280; no identity until the seeker accepts."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-460",
+      "status": "owner",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-privacy-text",
+      "title": "Referrer candidate search: one Privacy Policy line for opt-in visibility, drafted by agents and approved by the owner (D-460)",
+      "tier": 3,
+      "lane": "rsearch-privacy-text",
+      "branch": "agent/queue/rsearch-privacy-text",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "Terms and Privacy text is the owner's (D-434). Agents draft the line in the packet; the owner approves the exact wording before release."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-460",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-release",
+      "title": "Turn on referrer candidate search after signed-in journeys on desktop and phone, the owner's Privacy line and a 24 h Sentry watch (D-460)",
+      "tier": 1,
+      "lane": "rsearch-release",
+      "branch": "agent/queue/rsearch-release",
+      "dependsOn": [
+        "RSEARCH-seeker-ui",
+        "RSEARCH-referrer-ui",
+        "RSEARCH-privacy-text"
+      ],
+      "owns": [
+        "shared/referrerSearch.ts",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "Rollback: the switch back to false; offers already accepted stay normal requests."
+    },
+    {
       "id": "SEARCH-jobs-results-page",
       "title": "LinkedIn-style /jobs results page: list, detail panel, filters with counts, Apply / Ask / Save per job (Base, D-432)",
       "row": "ROADMAP",
