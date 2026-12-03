@@ -25,8 +25,8 @@ import { GoalSeekerForm, SEEKER_EMAIL_FIELD_ID } from "./GoalSeekerForm";
 
 export const GOAL_PAGE = { goalLine: "Sign in to find or give a referral." } as const;
 
-/** D-414: comparison and real-phone acceptance precede activation. */
-export const MOBILE_SIGNIN_V2 = false;
+/** D-435 (4): on after agent journeys at 390 and 320 (MOBILE-v2-release); rollback is false. Desktop is unchanged. */
+export const MOBILE_SIGNIN_V2 = true;
 
 const PHONE_QUERY = "(max-width: 640px)";
 function subscribePhone(onChange: () => void) {
