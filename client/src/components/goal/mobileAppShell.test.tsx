@@ -74,7 +74,8 @@ describe("switch on", () => {
     cleanup();
     setScroll(0);
     renderAt("/explore", <GoalShell {...PROPS}><p>page again</p></GoalShell>);
-    expect(scrollTo).toHaveBeenLastCalledWith(0, 640);
+    // Instant, never the page's smooth scroll: a tab switch is a 100+ a day move, so it does not glide (animation rules).
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 640, left: 0, behavior: "instant" });
   });
 
   it("a detail screen gets a back arrow to its tab; a tab does not", () => {
