@@ -224,6 +224,66 @@
       "epic": "ROADMAP"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "syncedTo": "D-459",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "MOBILE-app-shell-release",
+      "title": "Turn on the phone app shell: MOBILE_APP_SHELL true after seeker and referrer phone journeys pass at 390 and 320 (bottom tabs, back arrows, no website footer) (D-459)",
+      "tier": 2,
+      "lane": "mobile-app-shell-release",
+      "branch": "agent/queue/mobile-app-shell-release",
+      "owns": [
+        "shared/mobileApp.ts",
+        "shared/mobileApp.test.ts",
+        "docs/plans/MOBILE-app-experience.md",
+        "design/goal-ui/captures/mobile-app-shell-release/**"
+      ],
+      "note": "The shell is built (MOBILE-app-shell done) but no release row existed, so phones still get the compressed desktop site. Acceptance: signed-in seeker and referrer journeys (OPS-live-qa-runner demo accounts, never a password in a session) at 390 and 320 across every tab, a detail screen and back, pull-to-refresh, offline retry; 1280 captures prove desktop unchanged; required CI; 24 h Sentry watch after the flip; rollback is setting the constant back to false. No device-only check needed: it is layout and navigation."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "syncedTo": "D-459",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "MOBILE-device-native-release",
+      "title": "Turn on phone features: MOBILE_DEVICE_NATIVE true (native share sheet, paste a job link, share a job into SkipWait, haptic on the one commit) after the phone journeys and one owner phone check (D-459)",
+      "tier": 2,
+      "lane": "mobile-device-native-release",
+      "branch": "agent/queue/mobile-device-native-release",
+      "owns": [
+        "client/src/lib/deviceNative.ts",
+        "client/src/lib/deviceNative.test.ts",
+        "docs/plans/MOBILE-app-experience.md",
+        "design/goal-ui/captures/mobile-device-native-release/**"
+      ],
+      "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "syncedTo": "D-459",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "MOBILE-install-release",
+      "title": "Turn on the install prompt: MOBILE_INSTALL_PROMPT true after the phone journeys and one owner install on a real phone (D-459)",
+      "tier": 2,
+      "lane": "mobile-install-release",
+      "branch": "agent/queue/mobile-install-release",
+      "owns": [
+        "client/src/components/install/InstallPrompt.tsx",
+        "client/src/components/install/installPrompt.test.tsx",
+        "docs/plans/MOBILE-app-experience.md",
+        "design/goal-ui/captures/mobile-install-release/**"
+      ],
+      "note": "Built behind the switch (MOBILE-install done): shows once after a first successful action, never on desktop, never over another dialog. Release check: the owner adds SkipWait to a real phone's home screen once (Android or iPhone). Rollback: the constant back to false."
+    },
+    {
       "id": "SEARCH-jobs-more-sources",
       "title": "More companies show their careers jobs: Workable, Personio, BambooHR, Rippling, Teamtailor, Recruitee and schema.org JobPosting, each proven the company's (Base, D-431)",
       "row": "ROADMAP",
