@@ -278,7 +278,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
       "syncedTo": "D-459",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "MOBILE-app-shell-release",
@@ -1066,7 +1066,7 @@
         "docs/plans/MOBILE-app-experience.md",
         "docs/plans/assignments.json"
       ],
-      "note": "MOBILE_APP_SHELL off. Desktop unchanged; reduced motion respected; animation rules (<300 ms).",
+      "note": "Built with MOBILE_APP_SHELL off; MOBILE-app-shell-release turned it on (D-459). Desktop unchanged; reduced motion respected; animation rules (<300 ms).",
       "epic": "ROADMAP"
     },
     {
