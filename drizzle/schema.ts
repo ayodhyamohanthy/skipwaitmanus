@@ -2,6 +2,8 @@ import { bigint, boolean, char, check, customType, datetime, index, int, json, m
 import { sql } from "drizzle-orm";
 import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import type { ContinuityProofReceipt, ContinuityResult } from "../shared/referrerContinuity";
+import type { CompanySeoSnapshotPayload } from "../server/companySeoSnapshot";
+
 
 export const canonicalPeople = mysqlTable("canonicalPeople", {
   id: int("id").autoincrement().primaryKey(),
@@ -452,6 +454,31 @@ export const catalogJobs = mysqlTable("catalogJobs", {
   closedAt: timestamp("closedAt"),
 }, table => [uniqueIndex("catalog_jobs_source_external_unique").on(table.sourceId, table.externalId), index("catalog_jobs_company_closed_idx").on(table.companyId, table.closedAt), index("catalog_jobs_company_level_idx").on(table.companyId, table.level)]);
 
+// SEO-company-migration 0133: durable, public-only company snapshot inventory.
+// The aggregate-free payload is parsed by server/companySeoSnapshot; refreshGeneration
+// is reserved durably so an older source read cannot overwrite newer content.
+export const companySeoSnapshots = mysqlTable("companySeoSnapshots", {
+  // 0133 creates domain and digest as ascii_bin and names its foreign key; the schema matches exactly, so a
+  // drizzle-kit push builds the same table the migration validates (e2e journeys, GATE-migration-apply).
+  domain: continuityAsciiSubject("domain").notNull(),
+  companyId: int("companyId"),
+  schemaVersion: tinyint("schemaVersion", { unsigned: true }).default(1).notNull(),
+  refreshGeneration: bigint("refreshGeneration", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
+  generation: bigint("generation", { mode: "bigint", unsigned: true }),
+  payload: json("payload").$type<CompanySeoSnapshotPayload>(),
+  digest: continuityAsciiChar("digest", { length: 64 }),
+  checkedAt: datetime("checkedAt", { fsp: 3 }),
+  expiresAt: datetime("expiresAt", { fsp: 3 }),
+  generatedAt: datetime("generatedAt", { fsp: 3 }),
+  contentLastmod: datetime("contentLastmod", { fsp: 3 }),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  primaryKey({ columns: [table.domain] }),
+  index("company_seo_snapshots_expiry_idx").on(table.expiresAt, table.domain),
+  index("company_seo_snapshots_company_idx").on(table.companyId),
+  foreignKey({ name: "company_seo_snapshots_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("set null").onUpdate("restrict"),
+]);
+
 // Scheduled job runs (0078). Contract: shared/scheduledJobs.ts. One row per job
 // per window: the unique (jobName, windowKey) key is the single-flight lock and
 // the row is the idempotent run record. The app writes every timestamp from
@@ -578,6 +605,9 @@ export const assistantApprovals = mysqlTable("assistantApprovals", {
 export const jobs = mysqlTable("jobs", {
   id: int("id").autoincrement().primaryKey(),
   title: varchar("title", { length: 180 }).notNull(),
+  // Presentation and visibility only; the original fields remain the billing inputs.
+  referralRoleTitle: varchar("referralRoleTitle", { length: 180 }),
+  isPrivateReferral: boolean("isPrivateReferral").default(false).notNull(),
   company: varchar("company", { length: 160 }).notNull(),
   location: varchar("location", { length: 120 }).notNull(),
   compensation: text("compensation"), // human-readable pay range; free-text

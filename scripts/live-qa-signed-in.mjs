@@ -216,7 +216,7 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
             if (!current.navigationError) {
               const menuFile = path.join(io.outDir, role, `${captureName(route, viewport.width).replace(/\.png$/, "")}-account-menu.png`);
               const menuError = await checkAccountMenu(page, async () => {
-                await page.screenshot({ path: menuFile, fullPage: true });
+                await page.screenshot({ path: menuFile, fullPage: true, animations: "disabled" });
                 current.accountMenuCapture = path.relative(io.outDir, menuFile);
               });
               if (menuError) current.accountMenuError = menuError;

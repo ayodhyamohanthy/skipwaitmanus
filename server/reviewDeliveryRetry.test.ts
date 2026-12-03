@@ -6,6 +6,8 @@ import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { claimReferralReviewDelivery, completeReferralReviewDelivery } from "./db";
 import { createReviewDeliveryRetry, REVIEW_DELIVERY_ALERT_LEASE_MS, REVIEW_DELIVERY_RETRY_BATCH, ReviewDeliveryOriginMissingError } from "./reviewDeliveryRetry";
 import type { TransactionalEmailResult } from "./emailDelivery";
+import { createReferrerReviewEmailSender, type ReferrerReviewEmailInput } from "./referrerReviewEmail";
+import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 
 /*
  * REL-review-email-retry (D-212): a referrer's review email that failed, never
@@ -78,7 +80,7 @@ function seed(options: { asks?: Row[]; grants?: Row[]; deliveries?: Row[] } = {}
   ]);
 }
 
-type SendInput = { to: string; companyDomain: string; reviewUrl: string };
+type SendInput = ReferrerReviewEmailInput;
 let sent: SendInput[];
 let alerts: Array<{ subject: string; text: string }>;
 let sendResult: () => Promise<TransactionalEmailResult>;
@@ -121,7 +123,7 @@ describe("review-delivery-retry: the three due kinds are each sent once", () => 
     seed({ deliveries: [delivery(61, REQUEST_ID, REFERRER, over), delivery(62, REQUEST_ID, COLLEAGUE, { status: "sent", attemptCount: 1, nextAttemptAt: null, sentAt: new Date(Date.now() - HOUR_MS) })] });
     const before = linksSnapshot();
     const output = await run(over.status === "leased" ? { claim: expiredLeaseClaim } : {});
-    expect(sent).toEqual([{ to: "riya@acme.com", companyDomain: "acme.com", reviewUrl: reviewUrl(REQUEST_ID, REFERRER) }]);
+    expect(sent).toEqual([{ to: "riya@acme.com", companyDomain: "acme.com", reviewUrl: reviewUrl(REQUEST_ID, REFERRER), roleTitle: "Role from shared job link" }]);
     expect(rowOf(61)).toMatchObject({ status: "sent", attemptCount: over.attemptCount + 1, leaseOwner: null, nextAttemptAt: null });
     expect(rowOf(62)).toMatchObject({ status: "sent", attemptCount: 1 });
     expect(output).toMatchObject({ processed: 1, failed: 0 });
@@ -166,7 +168,7 @@ describe("review-delivery-retry: a request the referrer can no longer review is 
     const before = { ...rowOf(61) };
     await run();
     expect(rowOf(61)).toEqual(before);
-    expect(sent).toEqual([{ to: "riya@acme.com", companyDomain: "acme.com", reviewUrl: reviewUrl(OTHER_REQUEST_ID, REFERRER) }]);
+    expect(sent).toEqual([{ to: "riya@acme.com", companyDomain: "acme.com", reviewUrl: reviewUrl(OTHER_REQUEST_ID, REFERRER), roleTitle: "Role from shared job link" }]);
   });
 
   it.each([
@@ -212,7 +214,7 @@ describe("review-delivery-retry: never twice, never another link, never a token"
     await run();
     expect(linksSnapshot()).toBe(before);
     expect(store.rows(referrerReviewEmailLinks)).toHaveLength(2);
-    expect(sent).toEqual([{ to: "riya@acme.com", companyDomain: "acme.com", reviewUrl: reviewUrl(REQUEST_ID, REFERRER) }]);
+    expect(sent).toEqual([{ to: "riya@acme.com", companyDomain: "acme.com", reviewUrl: reviewUrl(REQUEST_ID, REFERRER), roleTitle: "Role from shared job link" }]);
   });
 
   it("reads at most one batch, oldest first", async () => {
@@ -455,5 +457,58 @@ describe("review-delivery-retry: the give-up alert is durable", () => {
     seed({ deliveries: [delivery(61, REQUEST_ID, REFERRER, { channel: "slack", attemptCount: 4 }), delivery(62, REQUEST_ID, COLLEAGUE, { attemptCount: 5 })] });
     await run();
     expect(alerts).toEqual([]);
+  });
+});
+
+describe("review-delivery-retry: stored role reaches bodies only", () => {
+  it("uses the actual eligible preparation and transport, preserves the lease and sends once", async () => {
+    seed({ deliveries: [delivery(61, REQUEST_ID, REFERRER)] });
+    const roleTitle = "Staff Platform & \"Design\" 'Lead'";
+    await store.db.update(jobs).set({ referralRoleTitle: roleTitle }).where(eq(jobs.id, 11));
+    vi.stubEnv("ZEPTOMAIL_API_KEY", "");
+    vi.stubEnv("RESEND_API_KEY", "fixture-key");
+    vi.stubEnv("ERROR_ALERT_FROM_EMAIL", "mail@skipwait.me");
+    const envelopes: Array<{ subject: string; text: string; html: string; to: string[] }> = [];
+    const send = createReferrerReviewEmailSender({ fetchImpl: async (_url, init) => {
+      envelopes.push(JSON.parse(String(init?.body)));
+      return new Response("{}", { status: 200 });
+    } });
+    const retry = createReviewDeliveryRetry({ send, origin: () => ORIGIN });
+    const context = { nowMs: Date.now(), windowKey: "title-retry" };
+    expect(await retry(context)).toMatchObject({ processed: 1, failed: 0 });
+    expect(await retry(context)).toMatchObject({ processed: 0, failed: 0 });
+    expect(envelopes).toHaveLength(1);
+    expect(envelopes[0].to).toEqual(["riya@acme.com"]);
+    expect(envelopes[0].subject).toBe("Private referral review at acme.com");
+    expect(envelopes[0].text).toContain(`Role: ${roleTitle}`);
+    expect(envelopes[0].html).toContain("Role: Staff Platform &amp; &quot;Design&quot; &#39;Lead&#39;");
+    expect(envelopes[0].html.match(/href="[^"]*"/g)).toEqual([`href="${reviewUrl(REQUEST_ID, REFERRER)}"`]);
+    expect(rowOf(61)).toMatchObject({ status: "sent", attemptCount: 2, lastError: null });
+    expect(JSON.stringify([store.rows(referralReviewDeliveries), alerts, mocks.capture.mock.calls])).not.toContain(roleTitle);
+  });
+
+  it.each(["waiting", "sandbox", "opted_out", "paused"] as const)("a title never makes a %s recipient eligible", async mode => {
+    seed({ deliveries: [delivery(61, REQUEST_ID, REFERRER)] });
+    await store.db.update(jobs).set({ referralRoleTitle: "Staff Engineer" }).where(eq(jobs.id, 11));
+    if (mode === "waiting") await store.db.update(referralRequests).set({ waitingForCoverage: true }).where(eq(referralRequests.id, REQUEST_ID));
+    if (mode === "sandbox") await store.db.update(users).set({ email: SANDBOX_SEEKER_EMAIL }).where(eq(users.id, SEEKER));
+    if (mode === "opted_out") await store.db.update(profiles).set({ notifyNewAsk: false }).where(eq(profiles.userId, REFERRER));
+    if (mode === "paused") await store.db.update(profiles).set({ paused: true }).where(eq(profiles.userId, REFERRER));
+    await run();
+    expect(sent).toEqual([]);
+    expect(rowOf(61)).toMatchObject({ status: "failed", attemptCount: 1 });
+    expect(alerts).toEqual([]);
+  });
+
+  it("a provider refusal never copies the title into retry errors or owner alerts", async () => {
+    seed({ deliveries: [delivery(61, REQUEST_ID, REFERRER, { attemptCount: 4 })] });
+    const roleTitle = "Unique Private Role";
+    await store.db.update(jobs).set({ referralRoleTitle: roleTitle }).where(eq(jobs.id, 11));
+    sendResult = async () => ({ sent: false, reason: "delivery_failed", providerStatus: 503 });
+    const output = await run();
+    expect(sent[0].roleTitle).toBe(roleTitle);
+    expect(alerts).toHaveLength(1);
+    expect(rowOf(61)).toMatchObject({ attemptCount: 5, lastError: "delivery_failed:503" });
+    expect(JSON.stringify([store.rows(referralReviewDeliveries), output, alerts, mocks.capture.mock.calls])).not.toContain(roleTitle);
   });
 });
