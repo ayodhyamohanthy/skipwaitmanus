@@ -48,7 +48,7 @@ Read more permitted, keyless careers sources with the D-424 (3) ownership proof 
 | Workable (`apply.workable.com`) | robots allows all |
 | Personio tenant feed (`<slug>.jobs.personio.de`) | `Allow: /` |
 | BambooHR (`<slug>.bamboohr.com`) | Adapter disabled; Terms §4.2 restricts robots/spiders from monitoring or copying Service content except customer-data export under the docs. [Official terms](https://www.bamboohr.com/legal/terms-of-service) were checked Dec 2, 2026; last updated Sep 18, 2026. |
-| Rippling ATS (`ats.rippling.com`) | robots allows the public path, but the provider's [Customer Terms §2.6](https://static-assets.ripplingcdn.com/legal/en-US/customer_terms_of_service.html) (last updated Nov 4, 2026) restrict automated systems and scraping; adapter policy review pending |
+| Rippling ATS (`ats.rippling.com`) | Adapter disabled; [Customer Terms §2.6](https://static-assets.ripplingcdn.com/legal/en-US/customer_terms_of_service.html) (last updated Nov 4, 2026) restrict automated systems and scraping (checked Dec 2 2026), although robots allows the public path; not read under D-424 (4)/D-423. |
 | Teamtailor career sites | disallows only app paths |
 | Recruitee tenant (`<slug>.recruitee.com`) | no robots; `api.recruitee.com` disallows all and is not used |
 | schema.org `JobPosting` on the company's own official careers page | only where that site's robots allow, e.g. `jobs.zalando.com` allows |
@@ -159,7 +159,7 @@ No price, money rule, login rule or legal text changes. Nothing is charged befor
 
 ## Status
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
-- SEARCH-jobs-more-sources: in progress — GPT-6.1 Sol · 71b2 — 2026-12-02 — `f381c3fcb`; 42 focused tests, typecheck, build, token audit, migration lint and deploy-trigger checks pass; Rippling terms review, canonical release and 24-hour watch unverified.
+- SEARCH-jobs-more-sources: done when its pull request merges (row set `done` in that pull request) — Claude Code · 4f98 (took over from GPT-6.1 Sol · 71b2) — 2026-12-03 — `7a218a255`; the Rippling terms question is answered by D-424 (4)/D-423 (a source whose terms forbid reading is not read): Rippling now answers absent before any request, robots.txt included, exactly like BambooHR (`TERMS_FORBID_READING` in `server/jobSources/careerBoards.ts`), with detection, parser and ownership-witness code kept fixture-tested. Verified locally after merging main `3370de476`: 49 career-source tests and 220 tests across the 17 focused jobs/search files pass, `pnpm check`, `pnpm build` and the scope check pass. Canonical release and 24-hour watch unverified.
 
 ### December 2 takeover verification
 
