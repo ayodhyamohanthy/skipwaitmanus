@@ -124,9 +124,41 @@ adopted. Verify focused red/green tests, nearby flow regressions, typecheck,
 build, token audit and phone/desktop captures before publishing. No migration,
 environment key or manifest change; activation and canonical proof are separate.
 
+## MOBILE-v2-release repair precheck (D-437)
+
+Cline GPT-6 · cd50 continued PR #1932 from claim `53ef32d64`, checked
+main `a6e060f44`, instructions/BRIEF/PRD/AGENTS, continuity, collaboration,
+this packet, MOBILE-app-flow and D-426–D-438. Six live-lock retries waited
+25 seconds each; the final retry claimed normally. Prior candidate CI
+46823854398 passed 145 journeys and failed the 320px composer capture.
+Its retained PNG and layout receipt show the underlying signed-in shell
+expanding to 365px, rather than an oversized drawer.
+
+The returning seeker expects Account, Give a referral, their truthful balance
+and Alerts to remain reachable while composing on a narrow phone. A 10/10
+repair has no horizontal scrolling in ready/loading/error states at 320/390,
+keeps Retry and keyboard/screen-reader labels, preserves desktop pixels and
+existing English copy, and neither clips controls nor changes auth or charging.
+Slow/offline balance failures keep the existing honest error and retry action.
+No new language, physical-device, assistive-technology or live-release pass is
+claimed from viewport proof.
+
+Repair targets: `client/src/components/goal/GoalShell.tsx`, its existing
+`goalComposites.test.tsx`, `client/src/components/appShell.test.tsx`, the
+focused `design/goal-ui/captures/mobile-v2-release/shell-layout.mjs` runner,
+bounded before/after PNGs and receipts, and this packet/proof README. Public
+exports, APIs, data, migrations, dependencies and switches are unchanged.
+The phone grid is bounded to its viewport; decorative beta metadata stays on
+desktop, and the failed-balance text wraps above Retry within an 88px phone
+header. Existing mobile-shell main changes are preserved. Verify red-first
+component/browser evidence, unchanged desktop pixels, affected auth/shell
+suites, typecheck/build/full Vitest, and both existing real-API candidate
+journeys against an isolated local MySQL 8 instance before release acceptance.
+
 ## Status
 - MOBILE-install: built behind `MOBILE_INSTALL_PROMPT` (off) — Cline GPT-6 · e0bf and GPT-6.1 Sol · 875d built it; Claude Code · e451 took over 2026-12-02 on `agent/queue/mobile-install`, merged main, listed the sheet in the goal boundary and coverage catalogue, and captured it. Real Chromium with the switch on locally: after a confirmed success the sheet shows once on phones (Safari steps at 390/320, Android prompt at 390/320), never again after a dismissal, never on desktop (1280), and waits while another dialog (the cookie notice) is open. [Captures](../../design/goal-ui/captures/mobile-install/). Still unverified: a physical Android install and iOS Add to Home Screen, and the app badge on an installed app; those are the release check.
 - Dec 1 2026: registered by Claude Code · cb1d (D-435).
+- MOBILE-v2-release: Cline GPT-6 · cd50 — 2026-12-02 — MAKE GREEN takeover on PR #1932; retained keyboard and candidate evidence, integrating current main and repairing CI 46823854398's 320px shell overflow; both switches remain off and release acceptance is unverified.
 - MOBILE-app-shell: built behind `MOBILE_APP_SHELL` (off), phone-only — Claude Code · e451 took over 2026-12-02 (Cline GPT-6 · 0f91 and GPT-6.1 Sol · 8ad6 left a plan only) — branch agent/queue/mobile-app-shell. Bottom-bar tabs switch in place with `history.pushState` (no reload, so React Query lists survive) inside a 200 ms view transition (none for reduced motion); each tab restores its scroll; a back arrow on detail screens with no back link of their own (`/jobs`, `/alerts`, `/referrer/impact`; the company page, composer and conversations keep their own, so never two); pull to refresh re-reads a screen's active React Query data with a one-line status, and is off where nothing can be re-read (the Queue loads its own way); the bottom bar clears the home indicator; `/jobs` joins the shell with Find active. Real Chromium, switch on locally: no reload on a tab switch, scroll 200 → 200 on return, the other tab opens at the top, `/jobs` in the shell at 390/320, desktop 1280 unchanged. [Captures](../../design/goal-ui/captures/mobile-app-shell/). Not changed here: per-page skeletons (pages already use `GoalSkeletonRows`) and in-page state such as a typed search, which survives only where the page keeps it in the URL. Still unverified: a physical phone (touch pull, safe area, view transitions).
 
 - MOBILE-device-native: built behind `MOBILE_DEVICE_NATIVE` (off) — Claude Code · e451 — 2026-12-02 — branch agent/queue/mobile-device-native. Share: `GoalShareButton` on the company page (switch off is the same copy button word for word); BYOR already used the share sheet; SHARE rows reuse the control. Paste: `GoalPasteButton` on `/ask` and the company drawer while the link field is empty. Share target: `/share-target` (because `/share` is the share hub); the manifest gets `share_target` only with the switch (pinned). Haptic: Send in both composers, Accept and Mark referred in the thread, Accept in the email review. Code autofill: already on all seven code fields, now pinned. Resume: the existing pickers already open Files and Drive (`accept` PDF/DOC/DOCX). [Captures](../../design/goal-ui/captures/mobile-device-native/) at 390/320/1280 with the switch on locally and switch-off controls; real Chromium journey: share → `/ask` prefilled, Paste fills the field. **Not built: "near me"**: matching a location to job locations needs a third-party geocoder (forbidden here) or a bundled city list, so it moves to `MOBILE-near-me` (architect). Still unverified: a physical Android phone (share sheet, share target, vibrate); that is the release check.
