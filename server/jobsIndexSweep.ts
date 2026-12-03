@@ -26,7 +26,7 @@ import {
   type JobsIndexSweepResult,
 } from "../shared/jobsIndex";
 import { reachCompanyKeySchema } from "../shared/reach";
-import { domainFromOfficialUrl } from "./companyDiscovery";
+import { discoverCompanies, domainFromOfficialUrl } from "./companyDiscovery";
 import { registrableDomain } from "./discoveredCompanyJobs";
 import { guardedBoardIo, type BoardIo } from "./discoveredJobBoards";
 import { getDb } from "./db";
@@ -205,10 +205,33 @@ export type JobsIndexSweepStore = {
 };
 
 type IndexCandidate = (candidate: JobsIndexCandidate, now: Date, context: JobsIndexContext) => Promise<{ status: JobsIndexStatus }>;
+/** The company's own name for an official domain, from the D-423 source, or null when it cannot be told. */
+export type ResolveName = (candidate: SweepCandidate) => Promise<string | null>;
+
+/**
+ * A search pick (domain only) or a seeker's suggestion carries no trusted name. Look it up the way a seeker's
+ * D-423 admission proves one: company discovery (Wikidata) for the typed name or the domain's label, keeping a
+ * company only when its official domain is exactly this one. A degraded or empty answer leaves the name untrusted,
+ * so only an on-domain board can prove it.
+ */
+export const discoveryNameResolver: ResolveName = async candidate => {
+  const queries = Array.from(new Set([candidate.name, domainLabelName(candidate.domain)].map(query => query.trim()).filter(query => query.length >= 2)));
+  for (const query of queries) {
+    let outcome: Awaited<ReturnType<typeof discoverCompanies>>;
+    try { outcome = await discoverCompanies(query); } catch { return null; }
+    const match = outcome.companies.find(company => company.domain.trim().toLowerCase() === candidate.domain);
+    if (match) return match.name;
+    if (outcome.degraded) return null;
+  }
+  return null;
+};
+
 export type JobsIndexSweepDeps = {
   enabled?: () => boolean;
   store?: JobsIndexSweepStore;
   indexCandidate?: IndexCandidate;
+  /** Name lookups run one at a time, so the sweep never crowds out a seeker's own search. */
+  resolveName?: ResolveName;
   seed?: readonly JobsIndexCandidate[];
   checkLimit?: number;
   concurrency?: number;
@@ -226,6 +249,7 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
   const budgetMs = deps.budgetMs ?? JOBS_INDEX_RUN_BUDGET_MS;
   const clock = deps.clock ?? Date.now;
   const seed = deps.seed ?? JOBS_INDEX_SEED;
+  const resolveName = deps.resolveName ?? discoveryNameResolver;
   let lazyStore: JobsIndexSweepStore | undefined;
   let lazyIndex: IndexCandidate | undefined;
   const storeOf = () => (lazyStore ??= deps.store ?? createDrizzleSweepStore());
@@ -268,9 +292,20 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
     let added = 0;
     let failed = 0;
     let firstError: unknown;
-    const check = async (candidate: SweepCandidate) => {
+    let lookups: Promise<unknown> = Promise.resolve();
+    const trusted = (candidate: SweepCandidate): Promise<SweepCandidate> => {
+      if (candidate.nameTrusted) return Promise.resolve(candidate);
+      const next = lookups.then(() => resolveName(candidate)).then(
+        name => (name ? { ...candidate, name, nameTrusted: true } : candidate),
+        () => candidate,
+      );
+      lookups = next;
+      return next;
+    };
+    const check = async (picked: SweepCandidate) => {
       processed += 1;
       try {
+        const candidate = await trusted(picked);
         const { status } = await index({ name: candidate.name, domain: candidate.domain }, now, { origin: candidate.origin, nameTrusted: candidate.nameTrusted });
         if (status === "added") { added += 1; remaining -= 1; }
         if (status === "daily_cap") remaining = 0;
