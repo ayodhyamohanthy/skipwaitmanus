@@ -457,7 +457,7 @@
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-contracts",
-      "title": "Referrer candidate search: contracts for opt-in visibility, the anonymous card, the job-facts-only filter allow-list and the offer state machine (D-460)",
+      "title": "Referrer candidate search: contracts for opt-in visibility, the anonymous card, the job-facts-only filter allow-list and the interest state machine (D-460)",
       "tier": 1,
       "lane": "rsearch-contracts",
       "branch": "agent/queue/rsearch-contracts",
@@ -476,7 +476,7 @@
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-migration",
-      "title": "Referrer candidate search: additive seeker-visibility and referral-offer tables, verified apply-twice (D-460)",
+      "title": "Referrer candidate search: additive seeker-visibility and referral-interest tables, verified apply-twice (D-460)",
       "tier": 1,
       "lane": "rsearch-migration",
       "branch": "agent/queue/rsearch-migration",
@@ -488,7 +488,7 @@
         "server/schemaReconcile.ts",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Next free SQL number at build time, pinned in this row; additive only; no seed visibility or offers."
+      "note": "Next free SQL number at build time, pinned in this row; additive only; no seed visibility or interests."
     },
     {
       "row": "ROADMAP",
@@ -497,7 +497,7 @@
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-api",
-      "title": "Referrer candidate search: verified-referrer search with server-side exclusions, offer send and withdraw with limits, seeker accept and decline through the existing creator (D-460)",
+      "title": "Referrer candidate search: verified-referrer search with server-side exclusions, interest send and withdraw with limits, seeker accept and decline through the existing creator (D-460)",
       "tier": 2,
       "lane": "rsearch-api",
       "branch": "agent/queue/rsearch-api",
@@ -511,7 +511,7 @@
         "server/referrerSearchRoutes.test.ts",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "5 offers/day per referrer, one live offer per pair, 90-day quiet after decline, 7-day silent expiry. Accept spends a referral exactly like a request (quote first); referrers never pay (D-055). Agent path for the seeker's grant (D-443)."
+      "note": "5 interests/day per referrer, one live interest per pair, 90-day quiet after decline, 7-day silent expiry. Accept spends a referral exactly like a request (quote first); referrers never pay (D-055). Agent path for the seeker's grant (D-443). Searching writes nothing a seeker can see; an interest shows only the company and role, never the referrer's identity."
     },
     {
       "row": "ROADMAP",
@@ -520,7 +520,7 @@
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-seeker-ui",
-      "title": "Referrer candidate search: the seeker's opt-in toggle with exclusions and an Offers list with the quote before Accept (D-460)",
+      "title": "Referrer candidate search: the seeker's opt-in toggle with exclusions and an Interests list with the quote before Accept (D-460)",
       "tier": 2,
       "lane": "rsearch-seeker-ui",
       "branch": "agent/queue/rsearch-seeker-ui",
@@ -532,7 +532,7 @@
         "client/src/pages/goal/settings/FindMeToggle.tsx",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Plain consent text, off by default; captures at 390, 320 and 1280; Human and Gauge lines in the PR."
+      "note": "Plain consent text, off by default; captures at 390, 320 and 1280; Human and Gauge lines in the PR. The opt-in is offered where a seeker's target company has no referrer yet: 'Let verified employees find you', the demand hook (D-460 (4))."
     },
     {
       "row": "ROADMAP",
@@ -541,7 +541,7 @@
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-referrer-ui",
-      "title": "Referrer candidate search: Find candidates with job-fact filters, anonymous cards and Send offer (D-460)",
+      "title": "Referrer candidate search: Find candidates with job-fact filters, anonymous cards and Send interest (D-460)",
       "tier": 2,
       "lane": "rsearch-referrer-ui",
       "branch": "agent/queue/rsearch-referrer-ui",
@@ -553,7 +553,7 @@
         "client/src/pages/goal/referrer/findCandidates.test.tsx",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Captures at 390, 320 and 1280; no identity until the seeker accepts."
+      "note": "Captures at 390, 320 and 1280; no identity until the seeker accepts. Shows the company's matching opted-in seeker count (3 or more, counts only) on referrer home and in the verify flow, the supply hook (D-460 (4))."
     },
     {
       "row": "ROADMAP",
@@ -592,7 +592,7 @@
         "shared/referrerSearch.ts",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Rollback: the switch back to false; offers already accepted stay normal requests."
+      "note": "Rollback: the switch back to false; interests already accepted stay normal requests."
     },
     {
       "id": "SEARCH-jobs-results-page",
