@@ -248,6 +248,21 @@ describe("D-441 location ranking", () => {
     expect(reads).toHaveBeenCalledTimes(1);
   });
 
+  it("a phrase ending with a place searches the rest with that place first (\"engineer bengaluru\")", async () => {
+    const reads = vi.fn(searchJobs);
+    const result = await runUniversalSearch("engineer bengaluru", deps({ searchJobs: reads }));
+    expect(result.jobs.map(hit => hit.title)).toEqual(["Engineer", "Senior Engineer", "Engineer", "Engineer"]);
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "bengaluru");
+    expect(result.query).toBe("engineer bengaluru");
+  });
+
+  it("a company named with a place still finds the company, and the location box wins over the phrase", async () => {
+    expect((await runUniversalSearch("Google Bengaluru", deps())).companies.map(hit => hit.slug)).toEqual(["google"]);
+    const reads = vi.fn(searchJobs);
+    await runUniversalSearch("engineer london", deps({ searchJobs: reads }), undefined, "Bengaluru");
+    expect(reads).toHaveBeenCalledWith("engineer london", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+  });
+
   it("the route passes loc through and refuses an over-long one", async () => {
     const search = vi.fn(async (q: string, clientKey?: string, location?: string) => runUniversalSearch(q, deps(), clientKey, location));
     const app = express();
