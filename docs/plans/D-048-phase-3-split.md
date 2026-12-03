@@ -381,6 +381,25 @@ The D-048 rows share the plan row "D-048", so nobody edits that row: each task w
 - D-048-R-employer-talent: acceptance pending — GPT-6.1 Sol · 288c — 2026-12-01 — [fresh employer-only Live QA 46581750342](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46581750342), artifact `15455028112`, confirms sign-in 200 and `/employer/talent` 200 at 1280/390 on web/API `77aea2ef`, no recorded errors or sideways scroll; readiness independently ready on that SHA. Four talent route/menu PNGs inspected: ordinary pages readable, menu captures translucent, settled-state contrast not established. Prior proof/history and [PR #1814](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1814) retained. Fresh Sentry issue-group inventory is not event-level clearance; the recorded 24-hour watch ends about 2026-12-01 17:50 UTC and remains UNVERIFIED. No runtime, switch or completion change.
 - D-048-R-employer-talent: continuation — GPT-6.1 Sol · d744 — 2026-12-01 — current main `c6bd01d0` keeps `employer-talent` in `RELEASED` and its exact-list pin. Live QA [46618940886](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46618940886) passed on web/API `5004e6b3`, but its route set did not include `/employer/talent`; employer-specific QA [46581750342](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46581750342) remains the applicable route evidence. The 24-hour Sentry watch and settled-state contrast acceptance remain unverified; status stays `todo`.
 
+### Owner admin captures received (December 3, 2026)
+
+The owner shared signed-in administrator captures privately in a Claude Code session on Dec 3; they are not committed (they show account emails). Inspected by Claude Code · a746:
+
+| Route | 1280 | 390 | What the capture shows |
+|---|---|---|---|
+| `/admin/payments` | yes | yes | Goal page; "Queue clear"; "No completed payments yet" |
+| `/admin/catalog-sync` | yes | yes | Live site matches the catalog: 14 desired, 14 matching, 0 to create, 138 on the site but not for sale, 34 excluded; plan `75ea25593cdb…` |
+| `/admin/token-recovery` | yes | yes | Search, reasoned-grant form with the required confirmation; 0 recovery grants recorded |
+| `/admin/money-check` | yes | yes | Ran Dec 3 15:25 IST with 2 findings; owner alert delivered; 0 failed sends in 7 days |
+| `/admin/users` | yes | yes | Newest accounts first with role, company and verified marks; search; "Choose an account" next step |
+| `/admin/privacy-requests` | yes | yes | Empty queue; completion disabled as designed |
+
+Deployed identities read the same day: web `39217177393472c7d279d8db11cf436ec491000c` (`git-commit` meta on skipwait.me), API `465888991abcd3099f10fb25a0d5999131e83967` with `schemaReconcileState: ready` (`/api/health`).
+
+**Money-check findings (not caused by these pages):** (1) `wallet mismatch` for user 128, cycle 2026-12, expected 1, actual 3. The likely cause is the D-393 sandbox top-up in `server/db.ts` (request creation), which resets the sandbox seeker's free allowance to `FREE_MONTHLY_ALLOWANCE` without a ledger row, so the audit sees more free referrals than its rows explain; the sandbox seeker (`seeker@reviewer.skipwait.me`) is on the users list. Row `MONEY-sandbox-topup-ledger` confirms the account and records the top-up as a keyed row. (2) 1,267 aged-out checkout pages from 6 accounts (Sep 23 to Oct 25), none credited: abandoned test checkouts the money-check page can preview and close.
+
+**Still open for both release rows:** the 24-hour production Sentry release/route watch. No session here can read Sentry; the owner shares a Sentry Issues screenshot for these routes, or grants read access, and an agent records it and closes the rows.
+
 ### Admin-people remaining acceptance carrier (November 29, 2026)
 
 Technical routing under D-200 (2), BUILD_CONTINUITY checklist item 13 and D-373 (6),
