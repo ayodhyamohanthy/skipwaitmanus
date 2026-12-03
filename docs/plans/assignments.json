@@ -13765,6 +13765,52 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FLYWHEEL-colleague-invite",
+      "title": "Referrer home: 'Bring a colleague at <Company>' card with the company referrer link and the count of requests waiting there; no reward (D-450, D-055)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 2,
+      "lane": "flywheel-colleague-invite",
+      "branch": "agent/queue/flywheel-colleague-invite",
+      "status": "todo",
+      "syncedTo": "D-450",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer-home/ColleagueInviteCard.tsx",
+        "client/src/components/referrer-home/ColleagueInviteCard.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "shared/colleagueInvite.ts",
+        "server/colleagueInviteRoutes.ts",
+        "server/colleagueInviteRoutes.test.ts",
+        "docs/plans/FLYWHEEL.md"
+      ],
+      "note": "Switch COLLEAGUE_INVITE_ENABLED starts off. Count only, never who is waiting; no ledger write, no credit, no badge (D-055). Proof: 1280/390 captures of the card on and off, a test that no reward row is written.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FLYWHEEL-supply-reward",
+      "title": "Bringing a verified employee earns 3 extra referral requests once per company (cap 3 a month) and a private 'people you brought in' line; behind SUPPLY_REWARD_V2_ENABLED, off (D-450)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 1,
+      "lane": "flywheel-supply-reward",
+      "branch": "agent/queue/flywheel-supply-reward",
+      "status": "owner",
+      "syncedTo": "D-450",
+      "dependsOn": [],
+      "owns": [
+        "shared/supplyReward.ts",
+        "shared/supplyReward.test.ts",
+        "server/supplyReward.ts",
+        "server/supplyReward.test.ts",
+        "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
+        "client/src/pages/goal/seeker-small/shareHubGoal.test.tsx",
+        "docs/plans/FLYWHEEL.md"
+      ],
+      "note": "Parked at owner for the amount only (free referrals are money, D-434): may be built ahead behind its switch (D-399); never turned on without his one-line yes. Keyed ledger rows, one per canonical person per company, own-employer guard (D-414), monthly cap; the live 1-credit path stays the rollback.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "AGENT-READ-robots",
       "title": "robots.txt allows well-behaved agents to read public search and company endpoints while private /api paths stay disallowed (D-443)",
       "row": "ROADMAP",
