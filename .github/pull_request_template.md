@@ -6,6 +6,9 @@
 Gauge: intent n · win n · trust n · return n = n/8. One line of evidence each (capture, timing or test). Below 6 does not ship unless it fixes a P0.
 Agent: read n · act n = n/4 (D-443, docs/AGENT_READY.md). Evidence: a plain `curl` of the page showing its facts, and the action done through the agent API or by role-and-name in Playwright.
 
+## Human (D-454, docs/PSYCHOLOGY.md; anything a person sees or receives)
+Human: who and at what moment · what they want, fear and expect · the principle used (named, cited) · would they thank us if they saw how it works?
+
 ## Loop (D-087: L1-L6 or none)
 
 ## Docs touched (D-088: DECISIONS.md / PRD / AGENTS.md / BRIEF / content.json)

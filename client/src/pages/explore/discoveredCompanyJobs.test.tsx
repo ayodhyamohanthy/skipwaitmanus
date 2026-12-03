@@ -96,6 +96,13 @@ describe("DiscoveredCompanyJobs", () => {
     await waitFor(() => expect(events).toContain("journey_discovered_jobs_viewed"));
   });
 
+  it.each([['workable', 'Workable'], ['personio', 'Personio'], ['bamboohr', 'BambooHR'], ['rippling', 'Rippling'], ['teamtailor', 'Teamtailor'], ['recruitee', 'Recruitee'], ['schema', 'structured-data']] as const)("names the %s source in the existing jobs flow", async (provider, label) => {
+    stub(() => json(200, listed([job(1)], { source: { provider, boardUrl: 'https://zalando.de/careers' } })));
+    wrap(<DiscoveredCompanyJobs company={zalando} />);
+    await screen.findByText(new RegExp(`public ${label} careers board`));
+    expect(screen.getByRole('link', { name: /Open the careers board/ }).getAttribute('href')).toBe('https://zalando.de/careers');
+  });
+
   it("D-439: each job starts a waiting request for the company with its link filled in", async () => {
     stub(() => json(200, listed([job(1), job(2, { title: "Data Analyst" })])));
     wrap(<DiscoveredCompanyJobs company={zalando} />);

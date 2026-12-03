@@ -133,7 +133,7 @@
       "tier": 2,
       "lane": "search-worldwide-jobs-release",
       "branch": "agent/queue/search-worldwide-jobs-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-426",
       "dependsOn": [
         "SEARCH-worldwide-company-jobs"
@@ -146,7 +146,7 @@
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Switch and its pins only. Local run against real boards, captures, then the live check and a 24 h Sentry watch. Rollback: false.",
+      "note": "Switch and its pins only. Local run against real boards, captures, then the live check and a 24 h Sentry watch. Rollback: false. Dec 3: live on skipwait.me (DISCOVERED_JOBS_ENABLED true; GET /api/discovered-companies/jobs?domain=figma.com answers state listed from Figma's Greenhouse board); PR #1862 merged.",
       "epic": "ROADMAP"
     },
     {
@@ -204,6 +204,405 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "SENTRY-dec3",
+      "title": "Fix the recurring production errors in the Dec 3 Sentry list: a page that fails to load after a deploy reloads once, the health probes stop creating performance issues, and the scheduled-job health read uses one query",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SENTRY-dec3.md",
+      "tier": 2,
+      "lane": "sentry-dec3",
+      "branch": "agent/queue/sentry-dec3",
+      "status": "done",
+      "syncedTo": "D-465",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/lib/lazyWithReload.ts",
+        "client/src/lib/lazyWithReload.test.tsx",
+        "client/src/App.tsx",
+        "client/src/main.tsx",
+        "server/sentry.ts",
+        "server/sentry.test.ts",
+        "server/healthRoutes.ts",
+        "server/jobRunStore.ts",
+        "server/jobRunStore.test.ts",
+        "server/healthRoutes.jobs.test.ts",
+        "e2e/job-health-read.e2e.ts",
+        "docs/plans/SENTRY-dec3.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner's production Sentry screenshot, Dec 3. P1: 88 events of 'Failed to fetch dynamically imported module' on /referrer-home (old tab after a deploy). Behaviour-preserving; no switch."
+    },
+    {
+      "id": "MONEY-sandbox-topup-ledger",
+      "title": "The daily money check flags wallet 128 (cycle 2026-12 expected 1, actual 3): confirm it is the sandbox seeker and record the D-393 sandbox free top-up as a keyed ledger row (D-458)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/D-048-phase-3-split.md",
+      "tier": 1,
+      "lane": "money-sandbox-topup-ledger",
+      "branch": "agent/queue/money-sandbox-topup-ledger",
+      "status": "todo",
+      "syncedTo": "D-458",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/sandboxTopUp.test.ts",
+        "shared/sandboxRequests.ts",
+        "docs/plans/D-048-phase-3-split.md"
+      ],
+      "note": "Found in the owner's Dec 3 money-check capture. Request creation tops the sandbox seeker's monthlyCreditsRemaining up to FREE_MONTHLY_ALLOWANCE with no tokenTransactions row (server/db.ts, D-393 comment), breaking 'every move is a keyed row' and making getCreditLedgerAudit report a mismatch. Fix the generator, not the audit: write one keyed top-up row (sandbox only, idempotent per request) so the cycle bucket reconciles; never change real seekers' allowance. Red-first: a sandbox spend after a top-up leaves the audit with zero mismatches; a non-sandbox seeker gets no top-up. First confirm user 128 is the sandbox seeker via the admin users page (owner) or a read-only query; if it is not, stop and report: that would be a real leak.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OPS-ai-model-on",
+      "title": "Turn on a real AI model on startup credits behind a hard stop: Azure OpenAI (or Anthropic) via the existing router, after the owner's Privacy line and key; durable caps and a live check of every AI feature (D-466)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-ai-model-on.md",
+      "tier": 1,
+      "lane": "ops-ai-model-on",
+      "branch": "agent/queue/ops-ai-model-on",
+      "status": "owner",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/ai.ts",
+        "server/ai.test.ts",
+        "server/_core/modelRouter.ts",
+        "server/_core/modelRouter.test.ts",
+        "docs/plans/OPS-ai-model-on.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "AI_MODEL is empty: every AI feature returns fallback text. Owner: approve the Privacy-page line naming the provider (D-434) and set the three Worker secrets from his credit account with a budget alert. Agent: durable per-person caps (D-138), live check at 1280/390, 24 h Sentry. Rollback: unset AI_MODEL."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "syncedTo": "D-459",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "MOBILE-app-shell-release",
+      "title": "Turn on the phone app shell: MOBILE_APP_SHELL true after seeker and referrer phone journeys pass at 390 and 320 (bottom tabs, back arrows, no website footer) (D-459)",
+      "tier": 2,
+      "lane": "mobile-app-shell-release",
+      "branch": "agent/queue/mobile-app-shell-release",
+      "owns": [
+        "shared/mobileApp.ts",
+        "shared/mobileApp.test.ts",
+        "docs/plans/MOBILE-app-experience.md",
+        "design/goal-ui/captures/mobile-app-shell-release/**"
+      ],
+      "note": "The shell is built (MOBILE-app-shell done) but no release row existed, so phones still get the compressed desktop site. Acceptance: signed-in seeker and referrer journeys (OPS-live-qa-runner demo accounts, never a password in a session) at 390 and 320 across every tab, a detail screen and back, pull-to-refresh, offline retry; 1280 captures prove desktop unchanged; required CI; 24 h Sentry watch after the flip; rollback is setting the constant back to false. No device-only check needed: it is layout and navigation."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "syncedTo": "D-462",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "tier": 2,
+      "id": "JOURNEY-referrer-10",
+      "title": "Prove the referrer journey 10/10 live on phone and desktop before warm referrer outreach: message link, work-email code, first request, decide, refer (D-462)",
+      "lane": "journey-referrer-10",
+      "branch": "agent/queue/journey-referrer-10",
+      "owns": [
+        "docs/plans/GROWTH-playbook.md",
+        "design/goal-ui/captures/journey-referrer-10/**"
+      ],
+      "note": "Gate for warm referrer outreach (D-462). Signed in as the demo referrer through the existing live QA path (OPS-live-qa-runner once landed; never a password in a session): open https://skipwait.me/sign-in?intent=referrer from a message, verify by code, land on home, see a delivered request, accept and mark referred, pass privately, pause, use the own link. At 390, 320 and 1280, keyboard and screen reader, slow network. Pass = no dead end, no confusing screen, no untrue sentence (D-430). Every failure becomes its own fix row ahead of this one; re-run until clean, then report 'referrer journey 10/10' so the founder starts outreach."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "syncedTo": "D-459",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "MOBILE-device-native-release",
+      "title": "Turn on phone features: MOBILE_DEVICE_NATIVE true (native share sheet, paste a job link, share a job into SkipWait, haptic on the one commit) after the phone journeys and one owner phone check (D-459)",
+      "tier": 2,
+      "lane": "mobile-device-native-release",
+      "branch": "agent/queue/mobile-device-native-release",
+      "owns": [
+        "client/src/lib/deviceNative.ts",
+        "client/src/lib/deviceNative.test.ts",
+        "docs/plans/MOBILE-app-experience.md",
+        "design/goal-ui/captures/mobile-device-native-release/**"
+      ],
+      "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "syncedTo": "D-459",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "MOBILE-install-release",
+      "title": "Turn on the install prompt: MOBILE_INSTALL_PROMPT true after the phone journeys and one owner install on a real phone (D-459)",
+      "tier": 2,
+      "lane": "mobile-install-release",
+      "branch": "agent/queue/mobile-install-release",
+      "owns": [
+        "client/src/components/install/InstallPrompt.tsx",
+        "client/src/components/install/installPrompt.test.tsx",
+        "docs/plans/MOBILE-app-experience.md",
+        "design/goal-ui/captures/mobile-install-release/**"
+      ],
+      "note": "Built behind the switch (MOBILE-install done): shows once after a first successful action, never on desktop, never over another dialog. Release check: the owner adds SkipWait to a real phone's home screen once (Android or iPhone). Rollback: the constant back to false."
+    },
+    {
+      "row": "ROADMAP",
+      "tier": 2,
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "id": "SEARCH-jobs-results-release",
+      "title": "Turn on the built LinkedIn-style /jobs results page (JOBS_RESULTS_V2 true), with captures at 1280/390/320, a live search check and 24 h Sentry",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "lane": "search-jobs-results-release",
+      "branch": "agent/queue/search-jobs-results-release",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "client/src/pages/jobs/**",
+        "client/src/pages/JobExplorer.tsx",
+        "design/goal-ui/captures/jobs-results-release/**",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in SEARCH-jobs-results-page. Rollback: JOBS_RESULTS_V2 = false."
+    },
+    {
+      "row": "ROADMAP",
+      "tier": 2,
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "id": "MOBILE-both-prompt-release",
+      "title": "Turn on the built 'you can be both' sheet after a seeker's first request (BOTH_ROLES_PROMPT true), with captures, a live demo journey and 24 h Sentry",
+      "packet": "docs/plans/MOBILE-app-flow.md",
+      "lane": "mobile-both-prompt-release",
+      "branch": "agent/queue/mobile-both-prompt-release",
+      "owns": [
+        "shared/bothRolesPrompt.ts",
+        "server/bothRolesPrompt.test.ts",
+        "client/src/components/requests/bothRolesSheet.test.tsx",
+        "design/goal-ui/captures/mobile-both-prompt-release/**",
+        "docs/plans/MOBILE-app-flow.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in MOBILE-both-prompt. Rollback: BOTH_ROLES_PROMPT = false."
+    },
+    {
+      "id": "QA-a11y-precision",
+      "title": "Live accessibility check measures like a person: re-measure targets under the phone's bottom bar after scrolling, and make its own demo request for the referrer checks (cleaned up after)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten-gaps.md",
+      "tier": 2,
+      "lane": "qa-a11y-precision",
+      "branch": "agent/queue/qa-a11y-precision",
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/live-qa-a11y.mjs",
+        "scripts/liveQaA11y.mjs",
+        "scripts/liveQaA11y.test.ts",
+        "scripts/liveQaJourneyContracts.mjs",
+        "docs/plans/QUALITY-ten-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "From #2014 (44 px link measured as 3 px under the fixed bottom bar) and #1950 (no pending demo request for a11y-referrer). Never drops a real finding; demo accounts only."
+    },
+    {
+      "id": "SHARE-impact-card-release",
+      "title": "Release the referrer impact card (built, off) (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "share-impact-card-release",
+      "branch": "agent/queue/share-impact-card-release",
+      "status": "architect",
+      "syncedTo": "D-426",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Architect first: the release gates for SHARE_IMPACT_CARD_ENABLED and VITE_SHARE_IMPACT_CARD.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "BYOR-release",
+      "title": "Turn on the seeker's one-time invite link: BYOR_LINK_ENABLED and VITE_BYOR_LINK true (Base, D-090, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 1,
+      "lane": "byor-release",
+      "branch": "agent/queue/byor-release",
+      "status": "done",
+      "syncedTo": "D-426",
+      "dependsOn": [
+        "D-090-BYOR"
+      ],
+      "owns": [
+        "wrangler.jsonc",
+        ".github/workflows/deploy-pages.yml",
+        "design/goal-ui/captures/byor-release/",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Flags and the config-contract pin only. D-090-BYOR §7 scenarios on the D-393 sandbox with demo accounts, C5 captures at 1280 and 390, verify-live-release on the exact commit, 24 h Sentry watch. No charge until a referrer can see the request (D-034). Dec 3: live on skipwait.me (BYOR_LINK_ENABLED and VITE_BYOR_LINK true; GET /api/ask-invites/<unknown> answers 'This link is not available', not 404); PR #1927 merged.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MOBILE-v2-release",
+      "title": "Release the built one-screen phone landing and sign-in: MOBILE_LANDING_V2 and MOBILE_SIGNIN_V2 true after agent journeys at 390/320 (Base, D-435 (4))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 1,
+      "lane": "mobile-v2-flip",
+      "branch": "agent/queue/mobile-v2-flip",
+      "status": "todo",
+      "syncedTo": "D-435",
+      "dependsOn": [],
+      "owns": [
+        "shared/landingContent.ts (switch only)",
+        "client/src/pages/goal/sign-in/GoalSignInPage.tsx (switch only)",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "client/src/pages/goal/sign-in/mobileSignIn.test.tsx",
+        "design/goal-ui/captures/mobile-v2-release/**",
+        "docs/BUGFREE_GATE.md",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-435 (4): no pre-launch traffic to compare; agent-signed-in journeys (seeker, referrer, signed out) at 390x664 and 320x568 with captures, then flip both constants only. Post-launch comparison; roll back if search-start or sign-in completion drops. Dec 3: PR #1932 merged candidate proof on agent/queue/mobile-v2-release with both switches still false, so the picker read the row as done; the flip itself moves to branch agent/queue/mobile-v2-flip (owner: 'pusht o production whatever is built').",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-universal",
+      "title": "One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
+      "row": "D-174",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "tier": 2,
+      "lane": "search-universal",
+      "branch": "agent/queue/search-universal",
+      "status": "todo",
+      "syncedTo": "D-463",
+      "dependsOn": [
+        "D-174-seeker-journey-build"
+      ],
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/explore/**",
+        "client/src/pages/goalLandingV9.test.tsx",
+        "docs/plans/SEARCH-universal.md",
+        "docs/plans/assignments.json",
+        "server/search.test.ts",
+        "server/search.ts",
+        "server/searchRoutes.ts",
+        "shared/landingContent.ts",
+        "shared/search.ts"
+      ],
+      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work. D-463 (owner, Dec 3: 'universal job title and company search', 'users can search with job titiles comapnies and urls'): the engine already answers titles, title plus city, companies and job links (/api/search, checked live Dec 3). Acceptance now: (1) the landing box (GoalLandingV9 SearchCTA) and the /explore heading, next step and input say what works: placeholder 'Job title, company or job link', button 'Search', next step 'Search a job title, a company or paste a job link'; (2) a title-plus-city search with no jobs in that city says so above the list ('No product manager jobs in Bengaluru yet. Showing other cities.'), from an explicit API field, never inferred client-side (D-441); (3) a pasted job link opens that company with the role named; (4) captures at 390, 320 and 1280, keyboard and screen reader; Human and Gauge lines in the PR.",
+      "epic": "D-174"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "syncedTo": "D-464",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "LOC-gazetteer",
+      "tier": 2,
+      "dependsOn": [],
+      "title": "Every place in the world for search: a bundled GeoNames-derived gazetteer (cities over 15,000 people, regions, countries, common alternate names), server-side, with a reproducible build script and attribution (D-464)",
+      "lane": "loc-gazetteer",
+      "branch": "agent/queue/loc-gazetteer",
+      "owns": [
+        "scripts/build-gazetteer.mjs",
+        "scripts/buildGazetteer.test.ts",
+        "server/data/gazetteer.json",
+        "server/gazetteer.ts",
+        "server/gazetteer.test.ts",
+        "docs/plans/SEARCH-universal.md"
+      ],
+      "note": "Source: GeoNames cities15000, admin1CodesASCII, countryInfo and alternate names (CC BY 4.0, free; credit 'Place data: GeoNames' on /about). The build script downloads, trims to id, name, ascii name, alternate names, region, country and population, and writes a versioned JSON file; never a paid or rate-limited geocoding API (D-452). Server-only: no client bundle growth. Tests: Bangalore and Bengaluru resolve to one place; Karnataka is Bengaluru's region; India is its country; ambiguous names (Cambridge) rank by population and show the country."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "syncedTo": "D-464",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "LOC-typeahead",
+      "tier": 2,
+      "dependsOn": [
+        "LOC-gazetteer"
+      ],
+      "title": "LinkedIn-style location search: any city, region or country plus Remote in the location box and in one-box queries ('software engineer in austin'), replacing the 20-place list (D-464)",
+      "lane": "loc-typeahead",
+      "branch": "agent/queue/loc-typeahead",
+      "owns": [
+        "shared/jobLocation.ts",
+        "shared/jobLocation.test.ts",
+        "server/locationRoutes.ts",
+        "server/locationRoutes.test.ts",
+        "client/src/components/location/LocationPicker.tsx",
+        "client/src/components/location/locationPicker.test.tsx",
+        "docs/plans/SEARCH-universal.md"
+      ],
+      "note": "GET /api/locations?q= returns places labelled 'Bengaluru, Karnataka, India' with Remote and 'Remote in <country>'; splitTrailingLocation reads the gazetteer for any place of up to 3 words, with or without 'in'. The picker on /explore, /jobs and the landing box uses it. Public read endpoint for agents (D-443). Captures at 390, 320 and 1280; keyboard and screen reader."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "syncedTo": "D-464",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "LOC-job-places",
+      "tier": 1,
+      "dependsOn": [
+        "LOC-gazetteer"
+      ],
+      "title": "Match every job's location text to places so searches work up the hierarchy (India finds Bengaluru jobs, Karnataka finds Bengaluru, Remote matches remote roles), set at job sync (D-464)",
+      "lane": "loc-job-places",
+      "branch": "agent/queue/loc-job-places",
+      "owns": [
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "server/jobSources/sync.ts",
+        "docs/plans/SEARCH-universal.md"
+      ],
+      "note": "Parses board location strings ('Bengaluru, India', 'SF', 'Remote - EMEA', 'USA') into city/region/country/remote place ids at sync; search filters by any level. A stored column is a separate Tier 1 migration row registered first (next free SQL number); until then compute on read for the page served. An unparsed location stays shown as written and matches by text, never dropped."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "syncedTo": "D-462",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "tier": 2,
+      "id": "JOURNEY-seeker-10",
+      "title": "Prove the seeker journey 10/10 live on phone and desktop before wide seeker outreach: search, company, request, honest next step, referred (D-462)",
+      "lane": "journey-seeker-10",
+      "branch": "agent/queue/journey-seeker-10",
+      "owns": [
+        "docs/plans/GROWTH-playbook.md",
+        "design/goal-ui/captures/journey-seeker-10/**"
+      ],
+      "note": "Gate for wide seeker outreach (D-462); one-to-one replies for the five target companies may go on meanwhile. Signed in as the demo seeker: land, search a company and a title with a city, open a company with and without a referrer, send a request (quote first), see the sent screen and My Requests, withdraw, get the referred outcome. At 390, 320 and 1280, keyboard and screen reader, slow network. Same pass rule and fix-row loop as JOURNEY-referrer-10."
+    },
+    {
       "id": "SEARCH-jobs-more-sources",
       "title": "More companies show their careers jobs: Workable, Personio, BambooHR, Rippling, Teamtailor, Recruitee and schema.org JobPosting, each proven the company's (Base, D-431)",
       "row": "ROADMAP",
@@ -211,8 +610,8 @@
       "tier": 2,
       "lane": "search-jobs-more-sources",
       "branch": "agent/queue/search-jobs-more-sources",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-452",
       "dependsOn": [],
       "owns": [
         "server/jobSources/",
@@ -236,7 +635,7 @@
       "lane": "search-careers-site-detect",
       "branch": "agent/queue/search-careers-site-detect",
       "status": "todo",
-      "syncedTo": "D-432",
+      "syncedTo": "D-457",
       "dependsOn": [],
       "owns": [
         "server/careersSite.ts",
@@ -253,7 +652,7 @@
         "client/src/pages/explore/CareersPageLink.tsx",
         "client/src/pages/explore/careersPageLink.test.tsx"
       ],
-      "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting. D-432 (1): the company page always shows \"Open <company>'s careers page\" once found.",
+      "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting. D-432 (1): the company page always shows \"Open <company>'s careers page\" once found. Dec 3 unblock: continue published carrier 413387a87 in an isolated worktree; preserve predecessor's unpublished files, finish the careers link/integration, and audit D-452 source restrictions before runtime acceptance.",
       "epic": "ROADMAP"
     },
     {
@@ -265,7 +664,7 @@
       "lane": "search-jobs-index",
       "branch": "agent/queue/search-jobs-index",
       "status": "todo",
-      "syncedTo": "D-432",
+      "syncedTo": "D-465",
       "dependsOn": [],
       "owns": [
         "server/jobsIndex.ts",
@@ -280,8 +679,278 @@
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner, Dec 1: 'linkedin like search ... should get all job links'. D-424 (3) proof or careers-site detection -> D-423 directory admission + verified companyJobSources -> existing catalog sync. <=200 companies/day, robots-respecting, JOBS_INDEX_ENABLED off. A needed column becomes a separate Tier 1 migration row first.",
+      "note": "Owner, Dec 1: 'linkedin like search ... should get all job links'. D-424 (3) proof or careers-site detection -> D-423 directory admission + verified companyJobSources -> existing catalog sync. <=200 companies/day rising to 1,000 then 5,000 on the D-465 (5) ladder, robots-respecting, JOBS_INDEX_ENABLED off. A needed column becomes a separate Tier 1 migration row first.",
       "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "status": "todo",
+      "syncedTo": "D-465",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "id": "SEARCH-board-discovery",
+      "lane": "search-board-discovery",
+      "branch": "agent/queue/search-board-discovery",
+      "title": "Find the world's public careers boards ahead of searches: a monthly free read of the Common Crawl URL index for permitted board hosts plus Wikidata companies, queued as candidates that join only after the ownership proof (D-465)",
+      "owns": [
+        "server/boardDiscovery.ts",
+        "server/boardDiscovery.test.ts",
+        "server/boardDiscoveryStore.ts",
+        "server/boardDiscoveryStore.test.ts",
+        "shared/boardDiscovery.ts",
+        "shared/boardDiscovery.test.ts",
+        "drizzle/schema.ts",
+        "drizzle/meta/_journal.json",
+        "server/schemaReconcile.ts",
+        "server/scheduledJobRegistry.ts",
+        ".env.example",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md"
+      ],
+      "note": "Owner, Dec 3: 'we should get universal global companies job links'. Candidate table migration in this row (next free SQL number). Permitted hosts only (D-452): never SmartRecruiters, Rippling or BambooHR. Record Common Crawl terms and rate limits before the first run. BOARD_DISCOVERY_ENABLED off."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "status": "todo",
+      "syncedTo": "D-465",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "id": "SEARCH-full-description",
+      "lane": "search-full-description",
+      "branch": "agent/queue/search-full-description",
+      "title": "The job detail panel shows the full job description from the company's own posting, fetched on open and cached 15 minutes, reduced to safe headings, paragraphs and lists, with the summary as fallback (D-465)",
+      "owns": [
+        "server/jobDescription.ts",
+        "server/jobDescription.test.ts",
+        "server/jobDescriptionRoutes.ts",
+        "server/jobDescriptionRoutes.test.ts",
+        "shared/jobDescription.ts",
+        "shared/jobDescription.test.ts",
+        "client/src/pages/jobs/JobDescription.tsx",
+        "client/src/pages/jobs/jobDescription.test.tsx",
+        ".env.example",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md"
+      ],
+      "note": "Owner, Dec 3: 'check how job boards get the jd's'. Our readers already receive the full text and keep 400 characters; this shows it without storing it. JOB_FULL_DESCRIPTION_ENABLED off."
+    },
+    {
+      "id": "SEARCH-workday-boards",
+      "title": "Public Workday job boards where a public JSON endpoint exists and terms allow (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "search-workday-boards",
+      "branch": "agent/queue/search-workday-boards",
+      "status": "architect",
+      "syncedTo": "D-452",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Architect first: D-424 ownership rule; robots and terms checked per site; evidence page per company.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "REACH-backend",
+      "title": "Admit replay-safe company resolutions and serve the private weekly supply report (Base)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REACH-dashboard.md",
+      "tier": 1,
+      "lane": "reach-backend",
+      "branch": "agent/queue/reach-backend",
+      "status": "done",
+      "syncedTo": "D-466",
+      "dependsOn": [
+        "REACH-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/reachStore.ts",
+        "server/reachEvidence.ts",
+        "server/reachTelemetry.ts",
+        "server/reachRoutes.ts",
+        "server/reachRetention.ts",
+        "server/reach*.test.ts",
+        "e2e/reach-store.e2e.ts",
+        "server/searchRoutes.ts",
+        "server/companyDirectoryRoutes.ts",
+        "server/_core/index.ts",
+        "server/scheduledJobRegistry.ts",
+        "shared/scheduledJobs.ts",
+        "server/search.test.ts",
+        "server/companyDirectoryRoutes.test.ts",
+        "server/scheduledJobsContract.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/REACH-dashboard.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "One integration owner: models/readiness after verified migration, atomic receipt/counters/witness, authoritative real supply vs unknown, optional discovered proof, no-store admin API and bounded retention. Collection stays off. No counts on suggestion GETs, identity/query logs, provider calls or directory/referral writes.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "REACH-ui",
+      "title": "Connect explicit search selections and the existing admin flow-health reach panel (Base)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REACH-dashboard.md",
+      "tier": 2,
+      "lane": "reach-ui",
+      "branch": "agent/queue/reach-ui",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "REACH-backend"
+      ],
+      "owns": [
+        "client/src/pages/explore/reachTelemetry.ts",
+        "client/src/pages/explore/reachTelemetry.test.ts",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/goal/discovery/JobsCatalogAnswer.tsx",
+        "client/src/pages/goal/discovery/GoalJobs.tsx",
+        "client/src/pages/explore/companySearch.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/goal/discovery/discovery.goal.test.tsx",
+        "client/src/pages/goal/admin-ops/GoalReachPanel.tsx",
+        "client/src/pages/goal/admin-ops/GoalReachPanel.test.tsx",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "design/goal-ui/captures/reach/**",
+        "docs/plans/REACH-dashboard.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Explicit nonempty-search company picks on Explore and Jobs only; one action ID across callbacks/retry, existing consent respected, no persistent anonymous ID. Independent strict admin query, honest empty/unknown/error/offline states and 1280/390 captures. Hidden while collection is off; preserve all search/navigation behavior.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "REACH-dashboard",
+      "title": "Weekly reach and the most-searched companies with no referrer, for the founder's outreach list (Base, D-429)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REACH-dashboard.md",
+      "tier": 2,
+      "lane": "reach-dashboard",
+      "branch": "agent/queue/reach-dashboard",
+      "status": "todo",
+      "syncedTo": "D-430",
+      "dependsOn": [
+        "REACH-backend",
+        "REACH-ui"
+      ],
+      "owns": [
+        "shared/reach.ts (switch only)",
+        "shared/reach.test.ts",
+        "e2e/reach.e2e.ts",
+        "design/goal-ui/captures/reach/**",
+        "docs/qa/reach-dashboard.md",
+        "docs/plans/REACH-dashboard.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/GROWTH_STRATEGY.md",
+        "docs/PRD.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion.",
+      "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "syncedTo": "D-456",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "REFER-packet",
+      "title": "Referral packet: after accepting, the referrer gets every field their company's referral form asks for, each with a copy button, the resume and a two-line why, beside Mark as referred (D-456)",
+      "tier": 2,
+      "lane": "refer-packet",
+      "branch": "agent/queue/refer-packet",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer/ReferralPacket.tsx",
+        "client/src/components/referrer/ReferralPacket.test.tsx",
+        "shared/referralPacket.ts",
+        "shared/referralPacket.test.ts",
+        "docs/plans/TOP-features.md"
+      ],
+      "note": "Switch REFERRAL_PACKET_ENABLED off. Reads only the existing accepted-view allow-list (shared/referrerAskView.ts); a new field is a Tier 1 privacy row first. Metric: median accept-to-Referred time."
+    },
+    {
+      "id": "FLYWHEEL-colleague-invite",
+      "title": "Referrer home: 'Bring a colleague at <Company>' card with the company referrer link and the count of requests waiting there; no reward (D-450, D-055)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 2,
+      "lane": "flywheel-colleague-invite",
+      "branch": "agent/queue/flywheel-colleague-invite",
+      "status": "todo",
+      "syncedTo": "D-450",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer-home/ColleagueInviteCard.tsx",
+        "client/src/components/referrer-home/ColleagueInviteCard.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "shared/colleagueInvite.ts",
+        "server/colleagueInviteRoutes.ts",
+        "server/colleagueInviteRoutes.test.ts",
+        "docs/plans/FLYWHEEL.md"
+      ],
+      "note": "Switch COLLEAGUE_INVITE_ENABLED starts off. Count only, never who is waiting; no ledger write, no credit, no badge (D-055). Proof: 1280/390 captures of the card on and off, a test that no reward row is written.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FLYWHEEL-supply-reward",
+      "title": "Bringing a verified employee earns 3 extra referral requests once per company (cap 3 a month) and a private 'people you brought in' line; behind SUPPLY_REWARD_V2_ENABLED, off (D-450)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 1,
+      "lane": "flywheel-supply-reward",
+      "branch": "agent/queue/flywheel-supply-reward",
+      "status": "todo",
+      "syncedTo": "D-457",
+      "dependsOn": [],
+      "owns": [
+        "shared/supplyReward.ts",
+        "shared/supplyReward.test.ts",
+        "server/supplyReward.ts",
+        "server/supplyReward.test.ts",
+        "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
+        "client/src/pages/goal/seeker-small/shareHubGoal.test.tsx",
+        "docs/plans/FLYWHEEL.md"
+      ],
+      "note": "Amount approved by the owner (D-457): 3 extra referral requests once per company per canonical person, at most 3 companies a month. Monetization guardrails (D-457 (3)): unlock on the invited employee's first decision on any request, not verification alone; reward requests carry no cash value, can't be refunded, transferred or converted, and expire 90 days after unlock; review the switch if reward sends exceed 10% of paid extra-referral sends in a month. Built behind SUPPLY_REWARD_V2_ENABLED (off); its release turns it on after acceptance proof (ledger keyed per person and company, own-employer guard D-414, monthly cap, replay adds nothing, the live 1-credit path stays the rollback). No other price or plan changes.",
+      "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "syncedTo": "D-456",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "SEEKER-meanwhile",
+      "title": "At a company with no referrer yet, show up to 3 similar companies where a verified employee can see requests today, with matching open jobs (D-456)",
+      "tier": 2,
+      "lane": "seeker-meanwhile",
+      "branch": "agent/queue/seeker-meanwhile",
+      "dependsOn": [],
+      "owns": [
+        "server/similarCompanies.ts",
+        "server/similarCompanies.test.ts",
+        "shared/similarCompanies.ts",
+        "client/src/pages/explore/MeanwhileCompanies.tsx",
+        "client/src/pages/explore/meanwhileCompanies.test.tsx",
+        "docs/plans/TOP-features.md"
+      ],
+      "note": "Switch MEANWHILE_ENABLED off. Same industry plus a shared function; only real current coverage; hidden when none qualifies. Metric: no-referrer company visits that end in a request somewhere."
     },
     {
       "id": "SEARCH-jobs-results-page",
@@ -313,30 +982,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner, Dec 1, D-432 (4); checked D-433–D-437, catalog behavior unchanged. Full-catalog disjunctive filters/counts, detail panel (sheet on phones), honest presence; Save omitted (savedRoles references jobs, not catalogJobs). JOBS_RESULTS_V2 off; captures 1280/390. server/_core/index.ts import/register only; mobile-shell row owns chrome. AGENTS/PRD/BRIEF updates only when runtime is added.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "MOBILE-v2-release",
-      "title": "Release the built one-screen phone landing and sign-in: MOBILE_LANDING_V2 and MOBILE_SIGNIN_V2 true after agent journeys at 390/320 (Base, D-435 (4))",
-      "row": "ROADMAP",
-      "packet": "docs/plans/MOBILE-app-experience.md",
-      "tier": 1,
-      "lane": "mobile-v2-release",
-      "branch": "agent/queue/mobile-v2-release",
-      "status": "todo",
-      "syncedTo": "D-435",
-      "dependsOn": [],
-      "owns": [
-        "shared/landingContent.ts (switch only)",
-        "client/src/pages/goal/sign-in/GoalSignInPage.tsx (switch only)",
-        "client/src/pages/landingMobileChoice.test.tsx",
-        "client/src/pages/goal/sign-in/mobileSignIn.test.tsx",
-        "design/goal-ui/captures/mobile-v2-release/**",
-        "docs/BUGFREE_GATE.md",
-        "docs/plans/MOBILE-app-experience.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-435 (4): no pre-launch traffic to compare; agent-signed-in journeys (seeker, referrer, signed out) at 390x664 and 320x568 with captures, then flip both constants only. Post-launch comparison; roll back if search-start or sign-in completion drops.",
       "epic": "ROADMAP"
     },
     {
@@ -456,14 +1101,14 @@
       "lane": "mobile-near-me",
       "branch": "agent/queue/mobile-near-me",
       "status": "architect",
-      "syncedTo": "D-438",
+      "syncedTo": "D-464",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/MOBILE-app-experience.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Split from MOBILE-device-native: a location-to-job-location match needs a bundled open city list (e.g. GeoNames, CC-BY) or a server-side match that receives coordinates for the filter alone. Architect: choose one, its size and privacy cost, and the honest fallback; location only on tap, never stored, never sent to a third party.",
+      "note": "Split from MOBILE-device-native: a location-to-job-location match needs a bundled open city list (e.g. GeoNames, CC-BY) or a server-side match that receives coordinates for the filter alone. Architect: choose one, its size and privacy cost, and the honest fallback; location only on tap, never stored, never sent to a third party. D-464: LOC-gazetteer supplies the bundled city list this row was waiting for.",
       "epic": "ROADMAP"
     },
     {
@@ -669,29 +1314,6 @@
       "epic": "ROADMAP"
     },
     {
-      "id": "BYOR-release",
-      "title": "Turn on the seeker's one-time invite link: BYOR_LINK_ENABLED and VITE_BYOR_LINK true (Base, D-090, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
-      "tier": 1,
-      "lane": "byor-release",
-      "branch": "agent/queue/byor-release",
-      "status": "in-review",
-      "syncedTo": "D-426",
-      "dependsOn": [
-        "D-090-BYOR"
-      ],
-      "owns": [
-        "wrangler.jsonc",
-        ".github/workflows/deploy-pages.yml",
-        "design/goal-ui/captures/byor-release/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Flags and the config-contract pin only. D-090-BYOR §7 scenarios on the D-393 sandbox with demo accounts, C5 captures at 1280 and 390, verify-live-release on the exact commit, 24 h Sentry watch. No charge until a referrer can see the request (D-034).",
-      "epic": "ROADMAP"
-    },
-    {
       "id": "REACH-contracts",
       "title": "Lock privacy-safe resolved-search counts, company proof and weekly reach contracts (Base, D-429/D-430)",
       "row": "ROADMAP",
@@ -735,110 +1357,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "Merged PR #1882 as e3818548; exact-head CI 46680529517 and production Deploy API 46681873995 passed. Source/PR/main SQL SHA-256 matches d573048f9cd9f663ceecba910861f96c774dc39bb325073a5172815e7421accc. Migration only; no runtime or collection activation.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "REACH-backend",
-      "title": "Admit replay-safe company resolutions and serve the private weekly supply report (Base)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/REACH-dashboard.md",
-      "tier": 1,
-      "lane": "reach-backend",
-      "branch": "agent/queue/reach-backend",
-      "status": "todo",
-      "syncedTo": "D-430",
-      "dependsOn": [
-        "REACH-migration"
-      ],
-      "owns": [
-        "drizzle/schema.ts",
-        "server/schemaReconcile.ts",
-        "server/reachStore.ts",
-        "server/reachEvidence.ts",
-        "server/reachTelemetry.ts",
-        "server/reachRoutes.ts",
-        "server/reachRetention.ts",
-        "server/reach*.test.ts",
-        "e2e/reach-store.e2e.ts",
-        "server/searchRoutes.ts",
-        "server/companyDirectoryRoutes.ts",
-        "server/_core/index.ts",
-        "server/scheduledJobRegistry.ts",
-        "shared/scheduledJobs.ts",
-        "server/search.test.ts",
-        "server/companyDirectoryRoutes.test.ts",
-        "server/scheduledJobsContract.test.ts",
-        "AGENTS.md",
-        "docs/PRD.md",
-        "docs/plans/REACH-dashboard.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "One integration owner: models/readiness after verified migration, atomic receipt/counters/witness, authoritative real supply vs unknown, optional discovered proof, no-store admin API and bounded retention. Collection stays off. No counts on suggestion GETs, identity/query logs, provider calls or directory/referral writes.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "REACH-ui",
-      "title": "Connect explicit search selections and the existing admin flow-health reach panel (Base)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/REACH-dashboard.md",
-      "tier": 2,
-      "lane": "reach-ui",
-      "branch": "agent/queue/reach-ui",
-      "status": "todo",
-      "syncedTo": "D-430",
-      "dependsOn": [
-        "REACH-backend"
-      ],
-      "owns": [
-        "client/src/pages/explore/reachTelemetry.ts",
-        "client/src/pages/explore/reachTelemetry.test.ts",
-        "client/src/pages/explore/universalSearch.ts",
-        "client/src/pages/Explore.tsx",
-        "client/src/pages/explore/UniversalSearchResults.tsx",
-        "client/src/pages/goal/discovery/JobsCatalogAnswer.tsx",
-        "client/src/pages/goal/discovery/GoalJobs.tsx",
-        "client/src/pages/explore/companySearch.test.tsx",
-        "client/src/pages/explore/universalSearch.test.tsx",
-        "client/src/pages/goal/discovery/discovery.goal.test.tsx",
-        "client/src/pages/goal/admin-ops/GoalReachPanel.tsx",
-        "client/src/pages/goal/admin-ops/GoalReachPanel.test.tsx",
-        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
-        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
-        "design/goal-ui/captures/reach/**",
-        "docs/plans/REACH-dashboard.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Explicit nonempty-search company picks on Explore and Jobs only; one action ID across callbacks/retry, existing consent respected, no persistent anonymous ID. Independent strict admin query, honest empty/unknown/error/offline states and 1280/390 captures. Hidden while collection is off; preserve all search/navigation behavior.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "REACH-dashboard",
-      "title": "Weekly reach and the most-searched companies with no referrer, for the founder's outreach list (Base, D-429)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/REACH-dashboard.md",
-      "tier": 2,
-      "lane": "reach-dashboard",
-      "branch": "agent/queue/reach-dashboard",
-      "status": "todo",
-      "syncedTo": "D-430",
-      "dependsOn": [
-        "REACH-backend",
-        "REACH-ui"
-      ],
-      "owns": [
-        "shared/reach.ts (switch only)",
-        "shared/reach.test.ts",
-        "e2e/reach.e2e.ts",
-        "design/goal-ui/captures/reach/**",
-        "docs/qa/reach-dashboard.md",
-        "docs/plans/REACH-dashboard.md",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/GROWTH_STRATEGY.md",
-        "docs/PRD.md",
-        "docs/BUGFREE_GATE.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion.",
       "epic": "ROADMAP"
     },
     {
@@ -924,9 +1442,10 @@
       "lane": "xp-landing-mobile-release",
       "branch": "agent/queue/xp-landing-mobile-release",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-449",
       "dependsOn": [
-        "XP-landing-mobile"
+        "XP-landing-mobile",
+        "MOBILE-v2-release"
       ],
       "owns": [
         "shared/landingContent.ts",
@@ -970,7 +1489,7 @@
       "lane": "xp-request-role-title",
       "branch": "agent/queue/xp-request-role-title",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-449",
       "dependsOn": [
         "XP-request-role-title-migration"
       ],
@@ -997,6 +1516,18 @@
         "server/jobExplorerRoutes.test.ts",
         "server/jobFunctionRoutes.test.ts",
         "server/askNoteProjection.test.ts",
+        "server/savedRoleState.test.ts",
+        "server/db.landedJourney.test.ts",
+        "server/db.referralPassReopen.test.ts",
+        "server/opportunityTargetUrl.test.ts",
+        "server/inMemoryDrizzle.testkit.ts",
+        "server/db.askCostStored.test.ts",
+        "server/db.askPinnedWork.test.ts",
+        "server/db.askOutOfCredits.test.ts",
+        "server/db.companyCap.test.ts",
+        "server/db.openAskSlots.test.ts",
+        "server/db.opportunityFirstLook.test.ts",
+        "server/privateReferralRoutes.requestInboxLink.test.ts",
         "server/privateReferralRoutes.integration.test.ts",
         "server/referrerOneClickReview.test.ts",
         "server/reviewDeliveryRetry.test.ts",
@@ -1213,7 +1744,7 @@
       "lane": "open-schema",
       "branch": "agent/queue/open-schema",
       "status": "todo",
-      "syncedTo": "D-425",
+      "syncedTo": "D-466",
       "dependsOn": [
         "OPEN-migration"
       ],
@@ -1808,8 +2339,8 @@
       "tier": 1,
       "lane": "reasons-coach-contracts",
       "branch": "agent/queue/reasons-coach-contracts",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-466",
       "dependsOn": [],
       "owns": [
         "shared/reasonsCoach.ts",
@@ -2023,8 +2554,8 @@
       "tier": 1,
       "lane": "d048-release-employer-talent",
       "branch": "agent/queue/d048-r-employer-talent",
-      "status": "todo",
-      "syncedTo": "D-438",
+      "status": "done",
+      "syncedTo": "D-457",
       "dependsOn": [
         "D-048-p3-employer-talent"
       ],
@@ -2039,7 +2570,7 @@
         "scripts/live-qa-signed-in.mjs",
         "scripts/liveQaSignedIn.test.ts"
       ],
-      "note": "Per-surface release row (D-317), directly after its build under D-332/FIFO. Add employer-talent to RELEASED and its exact-list pin. D-342 bounds the two added client paths to PR #1210 review 6912897217 F1-F3: invalidate opened and late profiles on list refresh/current access loss; allow only the latest list request to commit data/error/loading across initial load and searches; reconcile a confirmed unlock with a concurrently displayed row without restoring a filtered-out row. Write deterministic red-first tests, including stale failures, pending searches and initial-load ordering. Amendment must land before runtime repair. Preserve the original build/release contributions, findings and official fix/review markers; no manual claim or Fixed verdict here. Existing unmerged instinct/qualify-employer-talent-nov9 candidate remains uncertified, with actual provenance retained if reused. Endpoint shapes, prices, billing/debits, consent/access, auth, providers, schema and sales switches unchanged. Gates before landing: current-main composition; kit-drift check; flag-on behavior/failure/race tests; captures at 1280 and 390; fresh independent Tier 1 review by a model that built/fixed neither page nor release; exact required CI and protected merge. Report captures to owner; no real-money QA. Later release landers merge main and keep every released id. D-342 changes only bounded repair owns, syncedTo and this note; branch, status, tier, dependencies and queue position stay unchanged. D-344 (2) (Nov 16): fix-in-place. This row also owns its page's files from D-048-p3-employer-talent, so an independent-review finding on the page is fixed on this row's own pull request, with no separate register ruling. A finding in a file outside these owns (for example the shared shell) is still routed to that file's row, as D-338 did. The tier, the switch, the gates and the independent review are unchanged. D-346 (2) (Nov 16): the employer surfaces follow the launch set (owner: \"employers model can pushed a bit later\"). Work already in progress, such as PR #1210, continues; new employer builds come after the launch set. D-416 (Nov 28): parked at owner until the repository secret REVIEWER_EMPLOYER_PASSWORD exists; then extend the reviewer reset and Live QA runner to the employer role and take the signed-in 1280/390 captures plus the 24 h Sentry check. Unparked Nov 30 (Claude Code · c9d4, D-200): D-422 (3) records the owner added REVIEWER_EMPLOYER_PASSWORD and Live QA signs in as the employer, which is D-416's only park condition. Captures: signed-in Live QA run 46478522328 on live web 00eb6acb5 / API e22ee274d, every employer route 200 at 1280 and 390, no sideways scroll, no page, console or request errors, account menu present (the earlier red, run 46470759368, was BUG-1798, fixed by #1805; the runner closed issues #1798-#1800); the 12 captures are the run's artifact live-qa-00eb6acb5f94d4dba933c7c726c10b7334ac7296 (employer/employer-{talent,billing}-{1280,390}[-account-menu].png). December 2 D-200 unblock: the full recorded 24 h route watch elapsed and four event-level web/API URL/transaction queries returned zero; fresh employer QA 46864441147 passes six route/viewport checks. Both menu PNGs are captured during fade-in, so settled contrast remains unverified. After the docs ruling lands, this row owns the two Live QA script/test paths only to add animations: disabled to the open-menu screenshot and its regression. Preserve every visibility, Escape and error check, product animation and draft #1814 history. Run required CI and fresh employer QA with inspected settled 1280/390 captures before done; no time, credential or owner block remains. D-370 supersedes historical independent-review wording.",
+      "note": "Done December 3, 2026 under the December 2 D-200 acceptance ruling, checked through D-457. Capture-only source repair PR #1814 (https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1814) merged as 55d1d58f9e808acb3de252960e553f2477f20b0c; exact-head CI 47055830332 and main CI 47056600738 succeeded. Employer navigate QA 47056702018 (https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47056702018) succeeded with that runner checkout; canonical web 39217177393472c7d279d8db11cf436ec491000c and API 465888991abcd3099f10fb25a0d5999131e83967 are separate identities, matched by HTTP 200 / API ready readback around 2026-12-03T07:23:50Z. Six employer route/width results returned 200 without recorded errors or overflow. Primary GPT-6.1 Sol · 4e60 personally inspected all four talent page/menu PNGs at 1280/390: settled opaque readable menus, readable search/balance/cost/honest empty state, no overflow. Retained exact artifact copies, original summary and canonical proof: design/goal-ui/captures/employer-talent/acceptance-20261203/README.md; QA artifact 15694388548, live-qa-39217177393472c7d279d8db11cf436ec491000c. The historical 24 h route watch remains separately retained in acceptance-20261202 under the December 2 ruling; no new Sentry query is claimed. Relevant contract history retained: D-317/D-332 per-surface release; PR #1210 and D-342 F1-F3 require invalidating opened/late profiles on refresh or access loss, latest-list-only data/error/loading commits across initial load/searches, and confirmed-unlock reconciliation without restoring filtered-out rows, with stale-failure/race regressions. D-344 (2) permits fix-in-place; D-370 supersedes historical independent-review wording. D-416's employer-sign-in prerequisite was satisfied under D-422 (3). The settled-menu repair adds only animations: disabled to the capture and its regression, preserving visibility, Escape and error assertions and production animation. Preserve all prior build/release contributions, findings, fix/review markers and receipts; the unmerged instinct/qualify-employer-talent-nov9 candidate is not certified by this closeout. Endpoint shapes, prices, billing/debits, consent/access, auth, providers, schema and sales switches are unchanged. No payment, talent unlock or introduction occurred. This is bounded empty-state/menu navigation acceptance, not populated-profile, offline, all-language, accessibility-compliance or whole-site proof. Every other row, queue order, branch, owns and dependency is unchanged.",
       "epic": "D-048-p3"
     },
     {
@@ -2095,7 +2626,7 @@
       "tier": 1,
       "lane": "auth-device",
       "branch": "agent/queue/device-signin-seeker-release",
-      "status": "owner",
+      "status": "done",
       "syncedTo": "D-437",
       "dependsOn": [],
       "owns": [
@@ -2115,7 +2646,7 @@
         ".github/workflows/live-qa.yml",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner D-408. Build is on main (PR #697). Real-device proof required before the flip. D-415 (4)(d), (5), owner Nov 28: parked at owner until the owner's real-device session; then flip in production with the owner present (migration 0115 confirmed first), rollback.yml on any failure. D-437 (3): add 'Add a passkey on this device' for any signed-in seeker and a one-time offer after any sign-in method; prove with a CI virtual-authenticator journey and the same journey live as the demo seeker before the owner's real-device check.",
+      "note": "Owner D-408. Build is on main (PR #697). Real-device proof required before the flip. D-415 (4)(d), (5), owner Nov 28: parked at owner until the owner's real-device session; then flip in production with the owner present (migration 0115 confirmed first), rollback.yml on any failure. D-437 (3): add 'Add a passkey on this device' for any signed-in seeker and a one-time offer after any sign-in method; prove with a CI virtual-authenticator journey and the same journey live as the demo seeker before the owner's real-device check. Dec 3 (owner): real-device check passed (\"passkey works\"); closed with the receipt in DEVICE-SIGNIN-referrer.md.",
       "epic": "D-172"
     },
     {
@@ -3643,32 +4174,6 @@
         "docs/plans/D-174-seeker-journey-build.md",
         "docs/plans/assignments.json"
       ]
-    },
-    {
-      "id": "SEARCH-universal",
-      "title": "One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
-      "row": "D-174",
-      "packet": "docs/plans/SEARCH-universal.md",
-      "tier": 2,
-      "lane": "search-universal",
-      "branch": "agent/queue/search-universal",
-      "status": "todo",
-      "syncedTo": "D-394",
-      "dependsOn": [
-        "D-174-seeker-journey-build"
-      ],
-      "owns": [
-        "server/searchRoutes.ts",
-        "server/search.ts",
-        "server/search.test.ts",
-        "shared/search.ts",
-        "client/src/pages/Explore.tsx",
-        "client/src/pages/explore/**",
-        "docs/plans/SEARCH-universal.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work.",
-      "epic": "D-174"
     },
     {
       "id": "QA-sandbox-requests",
@@ -6320,8 +6825,8 @@
       "tier": 1,
       "lane": "d048-release-admin-money",
       "branch": "agent/queue/d048-r-admin-money-live-acceptance",
-      "status": "owner",
-      "syncedTo": "D-419",
+      "status": "done",
+      "syncedTo": "D-458",
       "dependsOn": [
         "D-048-p3-admin-money"
       ],
@@ -6339,7 +6844,7 @@
         "design/goal-ui/captures/admin-money/**",
         "client/src/test/goalPagesBoundary.test.ts"
       ],
-      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): original release #1204/df6559ce3 merged November 17; the previous acceptance carrier merged as #1365/3d1656f13 on November 22, without closing canonical acceptance. Preserve #1204/#1315/#1365, old refs/reports, synthetic proof and all history; inherit no PASS. admin-money stays RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/payments, /admin/catalog-sync, /admin/token-recovery and /admin/money-check at 1280 and 390 are inspected and linked, exact deployed web/API identities and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve the four-route parity and assertion contract in D-048-retire.md section 3b, current-head required CI and protected landing; synthetic proof is not live acceptance. D-370 removes independent review, not acceptance; D-349 waives only the conditional seven-day soak. K retains its existing R dependency: land this docs-only correction separately before K source publication, then integrate authoritative main; K must not land to establish its prerequisite. A draft alone is no durable hold against auto-land. Registration creates no branch or source assignment; only a later legitimate picker claim authorizes successor work. This ancillary TAKE OVER routing is not an UNBLOCK; local admin/Sentry gaps are not global blocks and D-407 (1)(c)/(d) forbids blocked reports for unfinished dependency/acceptance. No live apply, credits, refunds, money-check action, new auth/credential/setting or product change is authorized; no acceptance or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row.",
+      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): original release #1204/df6559ce3 merged November 17; the previous acceptance carrier merged as #1365/3d1656f13 on November 22, without closing canonical acceptance. Preserve #1204/#1315/#1365, old refs/reports, synthetic proof and all history; inherit no PASS. admin-money stays RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/payments, /admin/catalog-sync, /admin/token-recovery and /admin/money-check at 1280 and 390 are inspected and linked, exact deployed web/API identities and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve the four-route parity and assertion contract in D-048-retire.md section 3b, current-head required CI and protected landing; synthetic proof is not live acceptance. D-370 removes independent review, not acceptance; D-349 waives only the conditional seven-day soak. K retains its existing R dependency: land this docs-only correction separately before K source publication, then integrate authoritative main; K must not land to establish its prerequisite. A draft alone is no durable hold against auto-land. Registration creates no branch or source assignment; only a later legitimate picker claim authorizes successor work. This ancillary TAKE OVER routing is not an UNBLOCK; local admin/Sentry gaps are not global blocks and D-407 (1)(c)/(d) forbids blocked reports for unfinished dependency/acceptance. No live apply, credits, refunds, money-check action, new auth/credential/setting or product change is authorized; no acceptance or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row. Dec 3 (D-458): the owner's signed-in captures at 1280 and 390 were received and inspected (receipt in D-048-phase-3-split.md, images not committed) and deployed web/API identities recorded; only the 24-hour Sentry watch remains. Dec 3: the 24-hour Sentry watch is recorded in D-048-phase-3-split.md (no admin-route issue); closed.",
       "epic": "D-048-p3"
     },
     {
@@ -6350,8 +6855,8 @@
       "tier": 1,
       "lane": "d048-release-admin-people",
       "branch": "agent/queue/d048-r-admin-people-acceptance",
-      "status": "owner",
-      "syncedTo": "D-419",
+      "status": "done",
+      "syncedTo": "D-458",
       "dependsOn": [
         "D-048-p3-admin-people"
       ],
@@ -6363,7 +6868,7 @@
         "client/src/pages/goal/admin-people/**",
         "design/goal-ui/captures/admin-people/**"
       ],
-      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): PR #1205 merged as 276c0fea1da3722b919e6859b4d742238a4fdabb on November 16, but canonical acceptance remains unverified. Preserve old PR/refs/reports/history; inherit no PASS. admin-people is already RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/users and /admin/privacy-requests at 1280 and 390 are inspected and linked, exact deployed web/API identity and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve existing behavior/parity and current-head required CI/protected landing. D-370 removes independent review, not acceptance; D-349 waives the conditional seven-day soak, not the 24-hour watch. K retains its existing R dependency. This ancillary MAKEGREEN routing is not an UNBLOCK; D-407 (1)(c)/(d) forbids blocked reports for unfinished dependencies/acceptance. Registration creates no branch or source assignment: only a later legitimate picker claim authorizes successor work. No auth, payout, product, price, schema, live effect or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row.",
+      "note": "Remaining release acceptance only (November 29; D-200 (2), BUILD_CONTINUITY checklist item 13, D-373 (6)): PR #1205 merged as 276c0fea1da3722b919e6859b4d742238a4fdabb on November 16, but canonical acceptance remains unverified. Preserve old PR/refs/reports/history; inherit no PASS. admin-people is already RELEASED: never replay the switch. Keep todo until current canonical signed-in administrator captures of /admin/users and /admin/privacy-requests at 1280 and 390 are inspected and linked, exact deployed web/API identity and readiness are verified, and the 24-hour production Sentry release/route watch is recorded. Preserve existing behavior/parity and current-head required CI/protected landing. D-370 removes independent review, not acceptance; D-349 waives the conditional seven-day soak, not the 24-hour watch. K retains its existing R dependency. This ancillary MAKEGREEN routing is not an UNBLOCK; D-407 (1)(c)/(d) forbids blocked reports for unfinished dependencies/acceptance. Registration creates no branch or source assignment: only a later legitimate picker claim authorizes successor work. No auth, payout, product, price, schema, live effect or completion is claimed. See the November 29 receipts in D-048-phase-3-split.md and DECISIONS.md. D-419 (Nov 30): parked at owner; the remaining acceptance is the owner's own signed-in admin captures (shared privately, never committed) and the 24 h Sentry result, then an agent records the receipt and closes the row. Dec 3 (D-458): the owner's signed-in captures at 1280 and 390 were received and inspected (receipt in D-048-phase-3-split.md, images not committed) and deployed web/API identities recorded; only the 24-hour Sentry watch remains. Dec 3: the 24-hour Sentry watch is recorded in D-048-phase-3-split.md (no admin-route issue); closed.",
       "epic": "D-048-p3"
     },
     {
@@ -13650,52 +14155,14 @@
       "lane": "alerts-referrer-joins",
       "branch": "agent/queue/alerts-referrer-joins",
       "status": "architect",
-      "syncedTo": "D-426",
+      "syncedTo": "D-456",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: one email a day at most (D-060), preferences respected, one-tap unsubscribe.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "SEARCH-workday-boards",
-      "title": "Public Workday job boards where a public JSON endpoint exists and terms allow (v1.1, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
-      "tier": 2,
-      "lane": "search-workday-boards",
-      "branch": "agent/queue/search-workday-boards",
-      "status": "architect",
-      "syncedTo": "D-426",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Architect first: D-424 ownership rule; robots and terms checked per site; evidence page per company.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "SHARE-impact-card-release",
-      "title": "Release the referrer impact card (built, off) (v1.1, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
-      "tier": 2,
-      "lane": "share-impact-card-release",
-      "branch": "agent/queue/share-impact-card-release",
-      "status": "architect",
-      "syncedTo": "D-426",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Architect first: the release gates for SHARE_IMPACT_CARD_ENABLED and VITE_SHARE_IMPACT_CARD.",
+      "note": "Architect first: one email a day at most (D-060), preferences respected, one-tap unsubscribe. D-455/D-456: also new jobs for a saved title-plus-location search once SEARCH-jobs-index lands; real events only, nothing sent when nothing is new, one-click off.",
       "epic": "ROADMAP"
     },
     {
@@ -13765,6 +14232,65 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "GROWTH-activation-metric",
+      "title": "Measure the aha: time from first visit to a seeker's first sent request and a referrer's first decision, reported weekly, consent-respecting (D-451, playbook item 12)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "tier": 2,
+      "lane": "growth-activation-metric",
+      "branch": "agent/queue/growth-activation-metric",
+      "status": "todo",
+      "syncedTo": "D-451",
+      "dependsOn": [],
+      "owns": [
+        "shared/activationMetric.ts",
+        "shared/activationMetric.test.ts",
+        "server/activationMetric.ts",
+        "server/activationMetric.test.ts",
+        "docs/plans/GROWTH-playbook.md"
+      ],
+      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "GROWTH-perf-budget",
+      "title": "Phone speed budget: the real page visible within 2.5 s on throttled 4G at 390 px for the top public and signed-in routes, checked in CI (D-451, playbook item 13)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "tier": 2,
+      "lane": "growth-perf-budget",
+      "branch": "agent/queue/growth-perf-budget",
+      "status": "todo",
+      "syncedTo": "D-451",
+      "dependsOn": [],
+      "owns": [
+        "e2e/perfBudget.e2e.ts",
+        "scripts/perf-budget.mjs",
+        "scripts/perfBudget.test.ts",
+        "docs/plans/GROWTH-playbook.md"
+      ],
+      "note": "Measure first, then fix the worst route in its own row; never weaken the budget to pass. Starts as a report, becomes a failing check once every route meets it.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "GROWTH-assistant-listings",
+      "title": "Listings for AI assistant tool directories and MCP registries: agents draft the text and checks, the founder submits in the company's name (D-451, playbook item 10)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "tier": 3,
+      "lane": "growth-assistant-listings",
+      "branch": "agent/queue/growth-assistant-listings",
+      "status": "owner",
+      "syncedTo": "D-451",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/GROWTH-assistant-listings.md",
+        "docs/plans/GROWTH-playbook.md"
+      ],
+      "note": "Agents prepare each listing (name, description, endpoint, screenshots, the exact submit step) in the packet; nothing is submitted without the founder's per-item yes (D-089). Public, free listings only (D-031).",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "BOOT-no-wrong-snapshot",
       "title": "No landing-page flash on slow phones: the 2.5s boot failsafe reveals the static snapshot only when it is this page's own snapshot (owner report, Dec 3)",
       "row": "ROADMAP",
@@ -13800,6 +14326,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "Found Dec 3 while landing BOOT-no-wrong-snapshot: since 1256fa0f7 (SEO-company-backend, migration 0133) every runtime PR's e2e journeys job fails with 'drizzle-kit push of the head schema failed' (TypeError: Do not know how to serialize a BigInt). Exported DDL stays DEFAULT 0, matching 0133. Built by a Claude Code session (D-447).",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FIX-invite-locked-link",
+      "title": "/invite shows a false 'temporarily unavailable' when the personal code is locked (D-155); give the plain /verify invitation instead",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 2,
+      "lane": "fix-invite-locked-link",
+      "branch": "agent/queue/fix-invite-locked-link",
+      "status": "in-review",
+      "syncedTo": "D-449",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer-home/referrerData.ts",
+        "client/src/pages/goal/invite/GoalInvite.tsx",
+        "client/src/pages/goal/invite/goalInvite.test.tsx"
+      ],
+      "note": "Owner report Dec 3. Server answers 200 { invite: null, locked: true } until a first paid invoice; referrers can never pay (D-055), so it was a permanent dead end for them. Built by a Claude Code session (D-447).",
       "epic": "ROADMAP"
     },
     {
@@ -13857,6 +14402,175 @@
       "dependsOn": [],
       "note": "Direction in docs/VISION.md (D-448). Public data only (the same answers as /api/search and /api/companies), rate-limited per IP, no writes, no sign-in, no personal or request data; the authenticated MCP and agent API stay behind their switch (D-444). Proof: an MCP client lists the tools and gets a real answer from skipwait.me.",
       "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "syncedTo": "D-461",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "MATCH-best-bets",
+      "title": "Your best referral bets: up to 10 open jobs you fit, ranked by fit then by a verified employee who can see a request now, from the profile you keep (D-456)",
+      "tier": 2,
+      "lane": "match-best-bets",
+      "branch": "agent/queue/match-best-bets",
+      "dependsOn": [
+        "SEARCH-jobs-index"
+      ],
+      "owns": [
+        "server/bestBets.ts",
+        "server/bestBets.test.ts",
+        "shared/bestBets.ts",
+        "shared/bestBets.test.ts",
+        "client/src/components/home/BestBets.tsx",
+        "client/src/components/home/BestBets.test.tsx",
+        "docs/plans/TOP-features.md"
+      ],
+      "note": "Switch BEST_BETS_ENABLED off. Deterministic matching, no paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-461",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-contracts",
+      "title": "Referrer candidate search: contracts for opt-in visibility, the anonymous card, the job-facts-only filter allow-list and the interest state machine (D-460)",
+      "tier": 1,
+      "lane": "rsearch-contracts",
+      "branch": "agent/queue/rsearch-contracts",
+      "dependsOn": [],
+      "owns": [
+        "shared/referrerSearch.ts",
+        "shared/referrerSearch.test.ts",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "Switch REFERRER_SEARCH_ENABLED (off) declared here with .env.example and config-contract tests. Red-first: no protected attribute or identity field can enter a card or filter; own-employer exclusion; acceptance only through the existing request creator. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-461",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-migration",
+      "title": "Referrer candidate search: additive seeker-visibility and referral-interest tables, verified apply-twice (D-460)",
+      "tier": 1,
+      "lane": "rsearch-migration",
+      "branch": "agent/queue/rsearch-migration",
+      "dependsOn": [
+        "RSEARCH-contracts"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "Next free SQL number at build time, pinned in this row; additive only; no seed visibility or interests. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-461",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-api",
+      "title": "Referrer candidate search: verified-referrer search with server-side exclusions, interest send and withdraw with limits, seeker accept and decline through the existing creator (D-460)",
+      "tier": 2,
+      "lane": "rsearch-api",
+      "branch": "agent/queue/rsearch-api",
+      "dependsOn": [
+        "RSEARCH-migration"
+      ],
+      "owns": [
+        "server/referrerSearch.ts",
+        "server/referrerSearch.test.ts",
+        "server/referrerSearchRoutes.ts",
+        "server/referrerSearchRoutes.test.ts",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "5 interests/day per referrer, one live interest per pair, 90-day quiet after decline, 7-day silent expiry. Accept spends a referral exactly like a request (quote first); referrers never pay (D-055). Agent path for the seeker's grant (D-443). Searching writes nothing a seeker can see; an interest shows only the company and role, never the referrer's identity. Includes the opt-in weekly referrer note job (counts of new matching opted-in seekers, at most weekly, D-060 caps, one-click off), registered in scheduledJobRegistry with the existing lease pattern. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-461",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-seeker-ui",
+      "title": "Referrer candidate search: the seeker's opt-in toggle with exclusions and an Interests list with the quote before Accept (D-460)",
+      "tier": 2,
+      "lane": "rsearch-seeker-ui",
+      "branch": "agent/queue/rsearch-seeker-ui",
+      "dependsOn": [
+        "RSEARCH-api"
+      ],
+      "owns": [
+        "client/src/components/offers/",
+        "client/src/pages/goal/settings/FindMeToggle.tsx",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "Plain consent text, off by default; captures at 390, 320 and 1280; Human and Gauge lines in the PR. The opt-in is offered where a seeker's target company has no referrer yet: 'Let verified employees find you', the demand hook (D-460 (4)). D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-461",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-referrer-ui",
+      "title": "Referrer candidate search: Find candidates with job-fact filters, anonymous cards and Send interest (D-460)",
+      "tier": 2,
+      "lane": "rsearch-referrer-ui",
+      "branch": "agent/queue/rsearch-referrer-ui",
+      "dependsOn": [
+        "RSEARCH-api"
+      ],
+      "owns": [
+        "client/src/pages/goal/referrer/FindCandidates.tsx",
+        "client/src/pages/goal/referrer/findCandidates.test.tsx",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "Captures at 390, 320 and 1280; no identity until the seeker accepts. Shows the company's matching opted-in seeker count (3 or more, counts only) on referrer home and in the verify flow, the supply hook (D-460 (4)). D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-461",
+      "status": "owner",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-privacy-text",
+      "title": "Referrer candidate search: one Privacy Policy line for opt-in visibility, drafted by agents and approved by the owner (D-460)",
+      "tier": 3,
+      "lane": "rsearch-privacy-text",
+      "branch": "agent/queue/rsearch-privacy-text",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "Terms and Privacy text is the owner's (D-434). Agents draft the line in the packet; the owner approves the exact wording before release. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-461",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RSEARCH-release",
+      "title": "Turn on referrer candidate search after signed-in journeys on desktop and phone, the owner's Privacy line and a 24 h Sentry watch (D-460)",
+      "tier": 1,
+      "lane": "rsearch-release",
+      "branch": "agent/queue/rsearch-release",
+      "dependsOn": [
+        "RSEARCH-seeker-ui",
+        "RSEARCH-referrer-ui",
+        "RSEARCH-privacy-text"
+      ],
+      "owns": [
+        "shared/referrerSearch.ts",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
     }
   ]
 }

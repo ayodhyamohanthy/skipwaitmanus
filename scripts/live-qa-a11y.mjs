@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { ACCOUNTS, ORIGIN, VIEWPORTS, redactor, signInMessage } from "./live-qa-signed-in.mjs";
 import { identityProblem, trpcJson } from "./liveQaJourneyContracts.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
-import { WCAG_TAGS, keyboardStep, primaryNameProblems, summarizeScan } from "./liveQaA11y.mjs";
+import { WCAG_TAGS, keyboardStep, primaryNameProblems, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 
 const TIMEOUT = 30_000;
 const PUBLIC = ["/", "/explore", "/explore/wipro", "/jobs", "/sign-in", "/pricing", "/help"];
@@ -145,6 +145,8 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
       if (locationOf(page)?.searchParams.get("company") !== "wipro") { entry.fails.push("search did not open the reviewed company composer"); return; }
       const send = `${COMPOSER} button[data-g-primary="true"]`;
       if (!await page.getByRole("button", { name: "Send referral request", exact: true }).isVisible()) { entry.fails.push("signed-in composer did not offer Send referral request"); return; }
+      // The composer slides in over 200 ms: tabbing during the slide measured focus on a sheet still off-screen.
+      entry.steps.push(`Composer finished opening: ${await settleAnimations(page.locator(COMPOSER)) ? "yes" : "no (still animating after 3 s)"}`);
       await walk(page, entry, "Reach Send referral request without sending", send);
     } catch { entry.fails.push("company search to referral composer journey could not complete"); }
     finally { await scan(page, role, entry, "/explore", "composer"); }
