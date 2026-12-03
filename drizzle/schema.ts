@@ -1801,3 +1801,138 @@ export const bandedCheckoutIntents = mysqlTable("bandedCheckoutIntents", {
   index("banded_intents_recovery_idx").on(table.userId, table.site, table.createdAt),
   check("banded_intents_expected_total_positive", sql`${table.expectedTotal} > 0`),
 ]);
+
+// OPEN-schema (0131, D-425): declarations only; explicit consent and UTC app times.
+const openReferralAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const openReferralEventKey = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(190) CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const openReferralConsents = mysqlTable("openReferralConsents", {
+  id: int("id").autoincrement().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  actorUserId: int("actorUserId").notNull(),
+  idempotencyKey: openReferralAsciiChar("idempotencyKey", { length: 36 }).notNull(),
+  bodyHash: openReferralAsciiChar("bodyHash", { length: 64 }).notNull(),
+  policyVersion: varchar("policyVersion", { length: 32 }).notNull(),
+  consent: boolean("consent").notNull(),
+  source: mysqlEnum("source", ["after_request", "settings"]).notNull(),
+  jobFunction: varchar("jobFunction", { length: 60 }),
+  levelBand: mysqlEnum("levelBand", ["early", "mid", "senior", "executive"]),
+  preferenceKind: mysqlEnum("preferenceKind", ["remote", "region"]),
+  countryCode: char("countryCode", { length: 2 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  index("open_consent_person_id").on(table.canonicalPersonId, table.id),
+  uniqueIndex("open_consent_replay").on(table.canonicalPersonId, table.idempotencyKey),
+  foreignKey({ name: "open_consent_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "open_consent_actor_fk", columns: [table.actorUserId], foreignColumns: [users.id] }).onDelete("restrict"),
+  check("open_consent_fields_ck", sql`(consent = 0 AND jobFunction IS NULL AND levelBand IS NULL AND preferenceKind IS NULL AND countryCode IS NULL)
+    OR (consent = 1 AND jobFunction IS NOT NULL AND levelBand IS NOT NULL AND preferenceKind IS NOT NULL AND
+      ((preferenceKind = 'remote' AND countryCode IS NULL) OR (preferenceKind = 'region' AND countryCode IS NOT NULL)))`),
+]);
+
+export const openReferralTargets = mysqlTable("openReferralTargets", {
+  consentId: int("consentId").notNull(),
+  companyId: int("companyId").notNull(),
+  catalogJobId: int("catalogJobId").notNull(),
+}, table => [
+  primaryKey({ columns: [table.consentId, table.companyId, table.catalogJobId] }),
+  index("open_target_company").on(table.companyId, table.consentId),
+  foreignKey({ name: "open_target_consent_fk", columns: [table.consentId], foreignColumns: [openReferralConsents.id] }).onDelete("restrict"),
+  foreignKey({ name: "open_target_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("restrict"),
+  foreignKey({ name: "open_target_job_fk", columns: [table.catalogJobId], foreignColumns: [catalogJobs.id] }).onDelete("restrict"),
+]);
+
+export const openReferralWeekCounters = mysqlTable("openReferralWeekCounters", {
+  referrerPersonId: int("referrerPersonId").notNull(),
+  weekStart: date("weekStart", { mode: "string" }).notNull(),
+  used: int("used").notNull().default(0),
+}, table => [
+  primaryKey({ columns: [table.referrerPersonId, table.weekStart] }),
+  foreignKey({ name: "open_week_person_fk", columns: [table.referrerPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  check("open_week_used_ck", sql`used >= 0 AND used <= 5`),
+]);
+
+export const openReferralCardGrants = mysqlTable("openReferralCardGrants", {
+  tokenHash: openReferralAsciiChar("tokenHash", { length: 64 }).notNull().primaryKey(),
+  referrerPersonId: int("referrerPersonId").notNull(),
+  seekerPersonId: int("seekerPersonId").notNull(),
+  consentId: int("consentId").notNull(),
+  companyId: int("companyId").notNull(),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  index("open_card_expiry").on(table.expiresAt),
+  foreignKey({ name: "open_card_referrer_fk", columns: [table.referrerPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "open_card_seeker_fk", columns: [table.seekerPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "open_card_consent_fk", columns: [table.consentId], foreignColumns: [openReferralConsents.id] }).onDelete("restrict"),
+  foreignKey({ name: "open_card_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("restrict"),
+]);
+
+export const openReferralInterests = mysqlTable("openReferralInterests", {
+  id: int("id").autoincrement().primaryKey(),
+  publicRef: openReferralAsciiChar("publicRef", { length: 36 }).notNull(),
+  referrerPersonId: int("referrerPersonId").notNull(),
+  seekerPersonId: int("seekerPersonId").notNull(),
+  consentId: int("consentId").notNull(),
+  companyId: int("companyId").notNull(),
+  catalogJobId: int("catalogJobId").notNull(),
+  cardTokenHash: openReferralAsciiChar("cardTokenHash", { length: 64 }).notNull(),
+  idempotencyKey: openReferralAsciiChar("idempotencyKey", { length: 36 }).notNull(),
+  state: mysqlEnum("state", ["open", "accepted", "closed"]).notNull().default("open"),
+  openSlot: tinyint("openSlot").generatedAlwaysAs(sql`CASE WHEN state = 'open' THEN 1 ELSE NULL END`, { mode: "stored" }),
+  referralRequestId: int("referralRequestId"),
+  closedReason: mysqlEnum("closedReason", ["declined", "expired", "revoked", "role_closed", "access_lost"]),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+  decidedAt: datetime("decidedAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("open_interest_public_ref").on(table.publicRef),
+  uniqueIndex("open_interest_replay").on(table.referrerPersonId, table.idempotencyKey),
+  uniqueIndex("open_interest_pair").on(table.referrerPersonId, table.seekerPersonId, table.openSlot),
+  uniqueIndex("open_interest_request").on(table.referralRequestId),
+  index("open_interest_seeker").on(table.seekerPersonId, table.state, table.id),
+  index("open_interest_expiry").on(table.state, table.expiresAt, table.id),
+  foreignKey({ name: "open_interest_referrer_fk", columns: [table.referrerPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "open_interest_seeker_fk", columns: [table.seekerPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "open_interest_consent_fk", columns: [table.consentId], foreignColumns: [openReferralConsents.id] }).onDelete("restrict"),
+  foreignKey({ name: "open_interest_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("restrict"),
+  foreignKey({ name: "open_interest_job_fk", columns: [table.catalogJobId], foreignColumns: [catalogJobs.id] }).onDelete("restrict"),
+  foreignKey({ name: "open_interest_request_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("restrict"),
+  check("open_interest_self_ck", sql`referrerPersonId <> seekerPersonId`),
+  check("open_interest_window_ck", sql`expiresAt = DATE_ADD(createdAt, INTERVAL 14 DAY)`),
+  check("open_interest_state_ck", sql`(state = 'open' AND referralRequestId IS NULL AND decidedAt IS NULL AND closedReason IS NULL)
+    OR (state = 'accepted' AND referralRequestId IS NOT NULL AND decidedAt IS NOT NULL AND closedReason IS NULL)
+    OR (state = 'closed' AND referralRequestId IS NULL AND decidedAt IS NOT NULL AND closedReason IS NOT NULL)`),
+]);
+
+export const openReferralOutbox = mysqlTable("openReferralOutbox", {
+  id: int("id").autoincrement().primaryKey(),
+  eventKey: openReferralEventKey("eventKey").notNull(),
+  eventName: mysqlEnum("eventName", ["consent_granted", "consent_revoked", "cards_viewed", "interest_created", "interest_accepted", "interest_closed", "request_created"]).notNull(),
+  consentId: int("consentId").notNull(),
+  interestId: int("interestId"),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  deliveredAt: datetime("deliveredAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("open_outbox_event").on(table.eventKey),
+  index("open_outbox_pending").on(table.deliveredAt, table.id),
+  foreignKey({ name: "open_outbox_consent_fk", columns: [table.consentId], foreignColumns: [openReferralConsents.id] }).onDelete("restrict"),
+  foreignKey({ name: "open_outbox_interest_fk", columns: [table.interestId], foreignColumns: [openReferralInterests.id] }).onDelete("restrict"),
+]);
+
+export type OpenReferralConsent = typeof openReferralConsents.$inferSelect;
+export type InsertOpenReferralConsent = typeof openReferralConsents.$inferInsert;
+export type OpenReferralTarget = typeof openReferralTargets.$inferSelect;
+export type InsertOpenReferralTarget = typeof openReferralTargets.$inferInsert;
+export type OpenReferralWeekCounter = typeof openReferralWeekCounters.$inferSelect;
+export type InsertOpenReferralWeekCounter = typeof openReferralWeekCounters.$inferInsert;
+export type OpenReferralCardGrant = typeof openReferralCardGrants.$inferSelect;
+export type InsertOpenReferralCardGrant = typeof openReferralCardGrants.$inferInsert;
+export type OpenReferralInterest = typeof openReferralInterests.$inferSelect;
+export type InsertOpenReferralInterest = typeof openReferralInterests.$inferInsert;
+export type OpenReferralOutbox = typeof openReferralOutbox.$inferSelect;
+export type InsertOpenReferralOutbox = typeof openReferralOutbox.$inferInsert;

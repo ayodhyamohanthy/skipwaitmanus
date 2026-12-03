@@ -223,11 +223,44 @@ describe("shared composer quote (D-132 item 3)", () => {
     stub({ quote: { status: 500, body: { error: "We could not price this ask" } } });
     renderPage(<Ask />);
     await typeLink();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("We could not price this ask"));
+    // BUG-2030: a 5xx is retried twice (500 ms, then 1 s) before the error shows.
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("We could not price this ask"), { timeout: 5_000 });
     expect(screen.getByTestId("goal-ask-cost").textContent).not.toContain("Uses 1 from your balance");
     expect(screen.queryByRole("link", { name: "Add credits" })).toBeNull();
     const sendButton = screen.getByRole("button", { name: /send referral request/i });
     expect(sendButton.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  // BUG-2030 (#2030): a failed price check must never leave Send disabled with no way out.
+  it("flag on, a server error on a typed link: Try again re-prices and unblocks Send, with no false 'edit the link' advice", async () => {
+    vi.stubEnv("VITE_ASK_LEVEL_COST", "true");
+    let reply: { status: number; body: QuoteBody | { error: string } } = { status: 503, body: { error: "We could not load the referral cost. Try again." } };
+    const fetchMock = stub({ quote: () => Promise.resolve(json(reply.status, reply.body)) });
+    renderPage(<Ask />);
+    await typeLink();
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("We could not price this ask"), { timeout: 5_000 });
+    expect(quoteCalls(fetchMock)).toHaveLength(3);
+    expect(document.body.textContent).not.toContain("Edit the job link");
+    expect(document.body.textContent).toContain("The price check did not go through. Try again. What you wrote stays here.");
+    expect(document.body.textContent).not.toContain("Your balance is too low");
+    expect(screen.getByRole("button", { name: /send referral request/i }).getAttribute("aria-disabled")).toBe("true");
+    reply = { status: 200, body: { level: 2, cost: 2, totalAvailable: 3, shortfall: 0 } };
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 2 from your balance when a verified employee can see it"));
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.getByRole("button", { name: /send referral request/i }).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("flag on, a refusal on a typed link: says to edit the link, offers Try again and makes no automatic retries", async () => {
+    vi.stubEnv("VITE_ASK_LEVEL_COST", "true");
+    const fetchMock = stub({ quote: { status: 400, body: { error: "Paste the official job link" } } });
+    renderPage(<Ask />);
+    await typeLink();
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("We could not price this ask"));
+    expect(document.body.textContent).toContain("Edit the job link, or try again.");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(quoteCalls(fetchMock)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /send referral request/i }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("flag on, pending quote: Send waits instead of sending against an unknown price", async () => {

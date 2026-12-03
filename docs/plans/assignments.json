@@ -1744,7 +1744,7 @@
       "lane": "open-schema",
       "branch": "agent/queue/open-schema",
       "status": "todo",
-      "syncedTo": "D-425",
+      "syncedTo": "D-466",
       "dependsOn": [
         "OPEN-migration"
       ],
@@ -2339,8 +2339,8 @@
       "tier": 1,
       "lane": "reasons-coach-contracts",
       "branch": "agent/queue/reasons-coach-contracts",
-      "status": "todo",
-      "syncedTo": "D-457",
+      "status": "done",
+      "syncedTo": "D-466",
       "dependsOn": [],
       "owns": [
         "shared/reasonsCoach.ts",
