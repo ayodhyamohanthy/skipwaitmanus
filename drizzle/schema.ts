@@ -461,7 +461,7 @@ export const companySeoSnapshots = mysqlTable("companySeoSnapshots", {
   domain: varchar("domain", { length: 255 }).notNull(),
   companyId: int("companyId").references(() => companies.id, { onDelete: "set null", onUpdate: "restrict" }),
   schemaVersion: tinyint("schemaVersion", { unsigned: true }).default(1).notNull(),
-  refreshGeneration: bigint("refreshGeneration", { mode: "bigint", unsigned: true }).default(BigInt(0)).notNull(),
+  refreshGeneration: bigint("refreshGeneration", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
   generation: bigint("generation", { mode: "bigint", unsigned: true }),
   payload: json("payload").$type<CompanySeoSnapshotPayload>(),
   digest: char("digest", { length: 64 }),
