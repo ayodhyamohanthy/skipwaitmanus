@@ -265,7 +265,7 @@
       "lane": "search-jobs-index",
       "branch": "agent/queue/search-jobs-index",
       "status": "todo",
-      "syncedTo": "D-432",
+      "syncedTo": "D-453",
       "dependsOn": [],
       "owns": [
         "server/jobsIndex.ts",
