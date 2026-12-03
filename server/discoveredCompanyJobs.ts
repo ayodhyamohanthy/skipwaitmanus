@@ -22,8 +22,9 @@ import {
   type DiscoveredJobsResponse,
 } from "../shared/discoveredJobs";
 import { BOARD_TOKEN, guardedBoardIo, probeBoard, type BoardEvidence, type BoardIo, type BoardProbe, type BoardTarget } from "./discoveredJobBoards";
-import { careerTargets, probeCareerBoard } from "./jobSources/careerBoards";
+import { careerBoardFound, careerTargets, probeCareerBoard, MORE_CAREER_PROVIDERS, TERMS_FORBID_READING, type CareerTarget, type MoreCareerProvider } from "./jobSources/careerBoards";
 import { probeOfficialCareers } from "./jobSources/officialCareers";
+import { careersSiteFor, memoIo, resetCareersSiteCache, type CareersSite } from "./careersSite";
 
 export const DISCOVERED_JOBS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 // Bounded memory: at most this many companies, each at most DISCOVERED_JOBS_MAX jobs.
@@ -125,6 +126,7 @@ export function resetDiscoveredJobsCache(): void {
   cache.clear();
   inflight.clear();
   active = 0;
+  resetCareersSiteCache();
 }
 
 const answer = (company: DiscoveredCompanyRef, at: number, rest: Pick<HeldBoard, "state" | "source" | "jobs" | "total">): HeldBoard =>
@@ -154,7 +156,8 @@ async function readBoards(company: DiscoveredCompanyRef, at: number, deps: Disco
   const settled: (BoardProbe | undefined)[] = targets.map(() => undefined);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<void>(resolve => { timer = setTimeout(resolve, deps.deadlineMs ?? DISCOVERED_JOBS_DEADLINE_MS); });
-  const rawExtraIo = io.careerIo ?? io;
+  // One request per URL for this lookup, shared by the official-careers probe and the careers-site check.
+  const rawExtraIo = memoIo(io.careerIo ?? io);
   const end = Date.now() + (deps.deadlineMs ?? DISCOVERED_JOBS_DEADLINE_MS);
   let stopped = false;
   const canRead = () => !stopped && Date.now() < end;
@@ -175,21 +178,33 @@ async function readBoards(company: DiscoveredCompanyRef, at: number, deps: Disco
       if (boardBelongsTo(probe.evidence, token, company)) resolve();
     };
   });
+  // SEARCH-careers-site-detect: the board the company's own careers page links is proven its own (D-424 (3)).
+  const official: BoardProbe[] = [];
+  const officialKeys = new Set<string>();
+  let site: CareersSite | null = null;
+  let siteSettled = false;
   const all = Promise.all([
     ...targets.map((target, index) => probeBoard(io, target).then(probe => { settled[index] = probe; foundBoard(probe); })),
     ...extraTargets.map(target => probeCareerBoard(extraIo, target, company).then(probe => { extra.push(probe); foundBoard(probe); })),
     probeOfficialCareers(extraIo, company, probe => { extra.push(probe); foundBoard(probe); }).then(() => { officialSettled = true; }),
+    careersSiteFor(company, { io: rawExtraIo, now: deps.now }).then(async found => {
+      site = found;
+      const probe = await probeDetectedBoard({ io, extraIo, site: found, company, targets, extraTargets, officialKeys });
+      if (probe) { official.push(probe); foundBoard(probe); }
+    }).catch(() => undefined).finally(() => { siteSettled = true; }),
   ]);
   await Promise.race([all, deadline, firstBoard]);
   stopped = true;
   clearTimeout(timer);
   // Preserve legacy provider order, but an empty older tenant never hides a populated verified board.
+  // A board the official careers page links comes first: it is the company's current board.
   const candidates = [
-    ...settled.flatMap((probe, index) => probe?.status === "found" && boardBelongsTo(probe.evidence, targets[index].token, company) ? [probe] : []),
+    ...official.flatMap(probe => probe.status === "found" ? [probe] : []),
+    ...settled.flatMap((probe, index) => probe?.status === "found" && (boardBelongsTo(probe.evidence, targets[index].token, company) || officialKeys.has(guessKey(targets[index]))) ? [probe] : []),
     ...extra.flatMap(probe => {
       if (probe.status !== "found") return [];
       const token = extraTargets.find(target => target.provider === probe.provider && target.boardUrl === probe.boardUrl)?.token ?? "";
-      return boardBelongsTo(probe.evidence, token, company) ? [probe] : [];
+      return boardBelongsTo(probe.evidence, token, company) || officialKeys.has(`${probe.provider}|${probe.boardUrl}`) ? [probe] : [];
     }),
   ];
   const selected = candidates.find(probe => probe.jobs.length > 0) ?? candidates[0];
@@ -197,8 +212,39 @@ async function readBoards(company: DiscoveredCompanyRef, at: number, deps: Disco
     const { jobs, total } = holdJobs(selected.provider, selected.jobs);
     return answer(company, at, { state: "listed", source: { provider: selected.provider, boardUrl: selected.boardUrl }, jobs, total });
   }
-  const unsure = settled.some(probe => probe === undefined || probe.status === "failed") || extra.some(probe => probe.status === "failed") || extra.length < extraTargets.length || !officialSettled;
+  const checked = site as CareersSite | null;
+  const unsure = settled.some(probe => probe === undefined || probe.status === "failed") || extra.some(probe => probe.status === "failed") || extra.length < extraTargets.length || !officialSettled
+    || !siteSettled || checked?.state === "degraded" || official.some(probe => probe.status === "failed");
   return answer(company, at, { state: unsure ? "degraded" : "none", source: null, jobs: [], total: 0 });
+}
+
+const guessKey = (target: BoardTarget) => `${target.provider}|${target.token}|${target.region ?? ""}`;
+const isMoreProvider = (provider: string): provider is MoreCareerProvider => (MORE_CAREER_PROVIDERS as readonly string[]).includes(provider);
+
+/**
+ * Read the board the careers-site check found on the company's own official page, or its JobPosting jobs. A board
+ * the guesses already read is not read twice: it is marked official instead. Never-read providers stay unread.
+ */
+async function probeDetectedBoard(input: {
+  io: BoardIo; extraIo: BoardIo; site: CareersSite; company: DiscoveredCompanyRef; targets: BoardTarget[]; extraTargets: CareerTarget[]; officialKeys: Set<string>;
+}): Promise<BoardProbe | null> {
+  const { io, extraIo, site, company, targets, extraTargets, officialKeys } = input;
+  const board = site.board;
+  if (board?.readable && board.slug && (board.provider === "greenhouse" || board.provider === "ashby" || board.provider === "lever")) {
+    const target: BoardTarget = { provider: board.provider, token: board.slug, ...(board.region ? { region: board.region } : {}) };
+    officialKeys.add(guessKey(target));
+    if (targets.some(guess => guessKey(guess) === guessKey(target))) return null;
+    const probe = await probeBoard(io, target);
+    return probe.status === "found" ? { ...probe, evidence: { ...probe.evidence, website: `https://${company.domain}` } } : probe;
+  }
+  if (board?.readable && isMoreProvider(board.provider) && !TERMS_FORBID_READING.has(board.provider)) {
+    const target: CareerTarget = { provider: board.provider, token: board.slug ?? domainLabel(company.domain), boardUrl: board.boardUrl, officialLink: true };
+    officialKeys.add(`${target.provider}|${target.boardUrl}`);
+    if (extraTargets.some(guess => guess.provider === target.provider && guess.boardUrl === target.boardUrl)) return null;
+    return probeCareerBoard(extraIo, target, company);
+  }
+  if (site.schemaJobs?.length && site.careersUrl) return careerBoardFound({ provider: "schema", boardUrl: site.careersUrl }, { jobs: site.schemaJobs }, company);
+  return null;
 }
 
 function remember(key: string, at: number, result: HeldBoard): void {
