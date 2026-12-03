@@ -41,6 +41,18 @@ it("group flags default off; only server keys reach the container", () => {
   }
 });
 
+it("keeps the referrer passkey test override out of deployment configuration", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED=false$/m);
+  expect(example).not.toMatch(/^REFERRER_PASSKEY_SIGNIN_ENABLED=/m);
+  for (const key of ["VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED", "REFERRER_PASSKEY_SIGNIN_ENABLED"]) {
+    expect(workerPassthroughKeys()).not.toContain(key);
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).not.toContain(key);
+    }
+  }
+});
+
 // Ambient toolchain keys that are never application config.
 const AMBIENT = /^(CI|GITHUB_|NPM_|PATH|HOME|PWD|SHELL|TERM|LANG|TZ|VITEST_|NODE_OPTIONS|DOTENV_)/;
 
