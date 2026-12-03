@@ -1,4 +1,5 @@
-// Candidate-only browser proof against the shared, disposable MySQL E2E server.
+// MOBILE-v2-release (D-435 (4)): the released phone landing and sign-in, journeyed against the
+// shared, disposable MySQL E2E server with both switches really on (no in-memory transform).
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,9 +9,10 @@ import type { BrowserContext } from "playwright/test";
 import { createServer, type ViteDevServer } from "vite";
 import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
+import { GOAL_LANDING_H1, MOBILE_LANDING } from "../shared/landingContent";
 import { lockedAskAttachmentSchema } from "../shared/referrerAskView";
 import { referrerAccessResponseSchema } from "../shared/referrerAccess";
-import { devSignIn, expect, expectCreated, REASONS, sendAsk, test } from "./fixtures";
+import { devSignIn, expect, expectCreated, REASONS, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
 const ORIGIN = "http://127.0.0.1:4312";
@@ -20,40 +22,27 @@ let preview: ViteDevServer | undefined;
 let envDir: string | undefined;
 let slug = "";
 let companyName = "";
-const transforms = [
-  { file: "client/src/pages/Home.tsx", from: "<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />", to: "<HomeView mobileLandingEnabled={true} />" },
-  { file: "client/src/pages/goal/sign-in/GoalSignInPage.tsx", from: "mobileSignInEnabled = MOBILE_SIGNIN_V2", to: "mobileSignInEnabled = true" },
-].map(target => ({ ...target, sourceSHA256: "", matches: 0 }));
-const flagFiles = ["shared/landingContent.ts", "client/src/pages/goal/sign-in/GoalSignInPage.tsx"];
+let referrerCookie = "";
+// The released source itself: both switches must read true on disk, and the defaults must use them.
+const flags = [
+  { file: "shared/landingContent.ts", declaration: "export const MOBILE_LANDING_V2 = true;" },
+  { file: "client/src/pages/Home.tsx", declaration: "<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />" },
+  { file: "client/src/pages/goal/sign-in/GoalSignInPage.tsx", declaration: "export const MOBILE_SIGNIN_V2 = true;" },
+  { file: "client/src/pages/goal/sign-in/GoalSignInPage.tsx", declaration: "mobileSignInEnabled = MOBILE_SIGNIN_V2" },
+];
 let originals: { file: string; sourceSHA256: string; declaration: string }[] = [];
 test.use({ baseURL: ORIGIN, contextOptions: { baseURL: ORIGIN }, serviceWorkers: "block", trace: "off" });
 
 test.beforeAll(async ({ request }) => {
-  originals = flagFiles.map((file, index) => {
+  originals = flags.map(({ file, declaration }) => {
     const source = readFileSync(join(root, file), "utf8");
-    const declaration = source.match(index === 0 ? /export const MOBILE_LANDING_V2 = (?:false|true);/ : /export const MOBILE_SIGNIN_V2 = (?:false|true);/)?.[0];
-    if (!declaration) throw new Error(`Mobile switch declaration missing: ${file}`);
+    expect(source.split(declaration).length - 1, `Released switch in ${file}: ${declaration}`).toBe(1);
     return { file, sourceSHA256: hash(source), declaration };
   });
-  for (const target of transforms) {
-    const source = readFileSync(join(root, target.file), "utf8");
-    expect(source.split(target.from).length - 1).toBe(1);
-    target.sourceSHA256 = hash(source);
-  }
   envDir = mkdtempSync(join(tmpdir(), "mobile-v2-e2e-"));
   preview = await createServer({
     configFile: join(root, "vite.config.ts"), mode: "production", envDir,
     define: { "import.meta.env.VITE_WORKOS_CLIENT_ID": JSON.stringify("") },
-    plugins: [{ name: "mobile-v2-real-api-candidate", enforce: "pre", load(id) {
-      const target = transforms.find(item => join(root, item.file) === id.split("?")[0]);
-      if (!target) return;
-      // Playwright can transform Vite's loaded TSX before transform hooks. Verify raw disk bytes here instead.
-      const source = readFileSync(join(root, target.file), "utf8");
-      expect(hash(source), `Unchanged disk source: ${target.file}`).toBe(target.sourceSHA256);
-      target.matches = source.split(target.from).length - 1;
-      expect(target.matches).toBe(1);
-      return { code: source.replace(target.from, target.to), map: null };
-    } }],
     server: { host: "127.0.0.1", port: 4312, strictPort: true, open: false,
       proxy: { "/api": { target: `http://127.0.0.1:${process.env.E2E_PORT || 3100}`, changeOrigin: false } } },
   });
@@ -61,6 +50,8 @@ test.beforeAll(async ({ request }) => {
   const seed = z.object({ accounts: z.record(z.string(), z.string()) }).parse(JSON.parse(readFileSync(join(root, "e2e/.auth/seed.json"), "utf8")));
   const cookie = seed.accounts["qa.admin@example.com"];
   if (!cookie) throw new Error("Seeded administrator session is required");
+  referrerCookie = seed.accounts[SEEDED_REFERRER_EMAIL] ?? "";
+  if (!referrerCookie) throw new Error("Seeded referrer session is required");
   const headers = { Cookie: `app_session_id=${cookie}` };
   const listed = await request.get("/api/admin/companies?q=acme", { headers });
   expect(listed.status()).toBe(200);
@@ -79,7 +70,7 @@ test.beforeAll(async ({ request }) => {
 });
 test.afterAll(async () => {
   try {
-    for (const target of [...originals, ...transforms]) expect(hash(readFileSync(join(root, target.file), "utf8"))).toBe(target.sourceSHA256);
+    for (const target of originals) expect(hash(readFileSync(join(root, target.file), "utf8"))).toBe(target.sourceSHA256);
   } finally {
     await preview?.close();
     if (envDir) rmSync(envDir, { recursive: true });
@@ -105,7 +96,7 @@ async function isolate(context: BrowserContext) {
 }
 
 for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }]) {
-  test(`mobile candidate real-api journey ${viewport.width}x${viewport.height}`, async ({ context, page, referrerPage }, info) => {
+  test(`mobile released real-api journey ${viewport.width}x${viewport.height}`, async ({ context, page, referrerPage, newContext }, info) => {
     test.setTimeout(180_000);
     context.setDefaultNavigationTimeout(60_000);
     await page.setViewportSize(viewport);
@@ -118,6 +109,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
     let ownRequestSelected = false;
     let accepted = false;
     let steppedBack = false;
+    let referrerSignedIn = false;
     let attachmentId: number | undefined;
     const marker = `mobile-v2-${viewport.width}-${Date.now()}`;
     const jobLink = `https://careers.acme.example/jobs/${marker}-product-designer`;
@@ -148,6 +140,33 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await capture(page, info, "referrer-initial", [page.getByLabel("Work email", { exact: true }), page.getByRole("button", { name: "Send my code", exact: true })], true);
       await expect(page.getByRole("button", { name: /Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/ })).toHaveCount(0);
       await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+      // Referrer sign-in, completed in its own signed-out context. Only the work-email code send/verify
+      // provider boundary is simulated; verify lands the seeded verified referrer's genuine local session.
+      const referrerContext = await newContext();
+      await isolate(referrerContext);
+      await referrerContext.route("**/api/auth/otp/send", route => route.fulfill({ json: { sent: true } }));
+      await referrerContext.route("**/api/auth/otp/verify", async route => {
+        await referrerContext.addCookies([{ name: "app_session_id", value: referrerCookie, url: ORIGIN }]);
+        await route.fulfill({ json: { signedIn: true } });
+      });
+      const referrerSignIn = await referrerContext.newPage();
+      await referrerSignIn.setViewportSize(viewport);
+      await referrerSignIn.goto("/");
+      await referrerSignIn.getByTestId("mobile-landing-referrer").click();
+      await referrerSignIn.getByLabel("Work email", { exact: true }).fill(SEEDED_REFERRER_EMAIL);
+      await referrerSignIn.getByRole("button", { name: "Send my code", exact: true }).click();
+      const verifyCode = referrerSignIn.getByRole("button", { name: "Verify & sign in", exact: true });
+      await capture(referrerSignIn, info, "referrer-code", [referrerSignIn.getByLabel("Six-digit code", { exact: true }), verifyCode], true);
+      await referrerSignIn.getByLabel("Six-digit code", { exact: true }).fill("123456");
+      await verifyCode.click();
+      await expect(referrerSignIn).toHaveURL(`${ORIGIN}/referrer-setup`);
+      await expect(referrerSignIn.getByRole("heading", { level: 1, name: "Help people get referred at your company.", exact: true })).toBeVisible();
+      referrerSignedIn = true;
+      await capture(referrerSignIn, info, "referrer-signed-in");
+      // An unqualified phone entry asks for the role first, with both roles on one screen.
+      await page.goto("/sign-in");
+      await expect(page.getByRole("heading", { level: 1, name: "What brings you here?", exact: true })).toBeVisible();
+      await capture(page, info, "sign-in-role", [page.getByRole("button", { name: /I want a referral/ }), page.getByRole("button", { name: /I can refer someone/ })], true);
       await page.goto("/");
       await search.fill("acme.example");
       await page.getByRole("button", { name: "Search", exact: true }).click();
@@ -228,7 +247,6 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await expect(referrerPage.getByRole("link", { name: fileName, exact: true })).toHaveAttribute("href", `/api/documents/${attachmentId}`);
       expect((await referrerPage.request.get(`/api/documents/${attachmentId}`)).status()).toBe(200);
       await capture(referrerPage, info, "referrer-accepted", [referrerPage.getByRole("link", { name: fileName, exact: true })]);
-      for (const target of transforms) expect(target.matches).toBe(1);
     } finally {
       try {
         if (requestId !== undefined) {
@@ -250,14 +268,14 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
           withdrawn = true;
         }
       } finally {
-        const diskSourceUnchanged = [...originals, ...transforms].every(target => hash(readFileSync(join(root, target.file), "utf8")) === target.sourceSHA256);
+        const diskSourceUnchanged = originals.every(target => hash(readFileSync(join(root, target.file), "utf8")) === target.sourceSHA256);
         const receipt = info.outputPath("mobile-v2-receipt.json");
         writeFileSync(receipt, JSON.stringify({
-          viewport, mode: "production", candidate: "in-memory defaults only", originalFlags: originals,
-          transforms, diskSourceUnchanged, sessionVerified, requestCreated: requestId !== undefined, withdrawn, ownRequestSelected, accepted, steppedBack,
+          viewport, mode: "production", source: "released switches on disk, no transform", releasedFlags: originals,
+          diskSourceUnchanged, sessionVerified, referrerSignedIn, requestCreated: requestId !== undefined, withdrawn, ownRequestSelected, accepted, steppedBack,
           realBoundaries: ["local dev-auth session", "directory", "access", "quote", "resume upload", "request creation", "locked preview/document denial", "acceptance/document access", "referrer step-back", "owner withdrawal", "MySQL E2E harness"],
           realAllowedAuthPosts: ["/api/auth/passkey/login/options"],
-          simulated: ["seeker email-code send", "seeker email-code verify provider boundary", "job-link preview"],
+          simulated: ["seeker email-code send", "seeker email-code verify provider boundary", "referrer work-email code send", "referrer work-email code verify provider boundary", "job-link preview"],
           gaps: ["real email/provider login", "desktop", "physical device/AT/languages", "offline/slow network", "canonical-live release"],
           activationProof: false,
         }, null, 2) + "\n");
@@ -267,3 +285,24 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
     }
   });
 }
+
+test("desktop 1280x800 keeps the incumbent landing and sign-in with both switches on", async ({ context, page }, info) => {
+  test.setTimeout(120_000);
+  context.setDefaultNavigationTimeout(60_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await isolate(context);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: GOAL_LANDING_H1, exact: true })).toBeVisible();
+  await expect(page.getByTestId("goal-mobile-landing")).toHaveCount(0);
+  await expect(page.getByText(MOBILE_LANDING.h1, { exact: true })).toHaveCount(0);
+  await capture(page, info, "desktop-landing", [page.getByRole("button", { name: /Find your company/ }).first()], true);
+  await page.goto("/sign-in");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in to find or give a referral.", exact: true })).toBeVisible();
+  await expect(page.getByRole("group", { name: "I am here to" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "What brings you here?" })).toHaveCount(0);
+  await capture(page, info, "desktop-sign-in", [page.getByRole("button", { name: /Find a referral/ })], true);
+  await page.goto("/sign-in?intent=referrer");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in to find or give a referral.", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/ })).toHaveCount(0);
+  await capture(page, info, "desktop-sign-in-referrer", [page.getByLabel("Company email", { exact: true })], true);
+});

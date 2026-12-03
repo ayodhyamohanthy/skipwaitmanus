@@ -5,6 +5,7 @@ import { httpBatchLink, TRPCClientError } from "@trpc/client";
 import { createRoot } from "react-dom/client";
 import { AuthProvider } from "./_core/auth";
 import { DisplayPrefsSync } from "./components/DisplayPrefsSync";
+import { SignedInHintSync } from "./components/SignedInHintSync";
 import { InstallPrompt, MOBILE_INSTALL_PROMPT } from "./components/install/InstallPrompt";
 import { InstalledAppBadge } from "./components/PwaStatus";
 import superjson from "superjson";
@@ -147,6 +148,7 @@ const mount=()=>createRoot(document.getElementById("root")!).render(
           AuthKit and work-email OTP planes), so it must sit INSIDE tRPC. */}
       <AuthProvider>
         <DisplayPrefsSync />
+        <SignedInHintSync />
         <App />
         <InstallPrompt />
         {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}

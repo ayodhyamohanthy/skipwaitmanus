@@ -1,5 +1,6 @@
 import { runBillingReviewOutbox } from "./billingReviewOutbox";
 import { createJobCatalogSync } from "./jobSources/sync";
+import { createJobsIndexSweep } from "./jobsIndexSweep";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
 // Each window runs at most once (server/scheduledJobRunner.ts); a job's window
 // is a whole number of cron periods so every period lands in exactly one.
@@ -20,6 +21,7 @@ import { createAuthActivityRetention } from "./authActivityRetention";
 import { createReviewDeliveryRetry } from "./reviewDeliveryRetry";
 import { createAgentAutoSendDigest } from "./agentAutoSendDigest";
 import { createPoolReviewEmail } from "./poolReviewEmail";
+import { createReachRetention } from "./reachRetention";
 import type { ScheduledJobDefinition } from "./scheduledJobRunner";
 
 const MINUTE = 60_000;
@@ -121,11 +123,13 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   { name: "billing-review-retry", description: "Retries durable billing review notifications; expired ambiguous submissions need operator reconciliation", windowMs: 60 * MINUTE, leaseMs: 5 * MINUTE, run: () => runBillingReviewOutbox() },
   {
-    // D-174-job-catalog (packet section 5.5): daily refresh of catalog rows
-    // from verified boards. Does nothing while JOB_CATALOG_ENABLED is false.
+    // D-174-job-catalog (packet section 5.5): refresh of catalog rows from
+    // verified boards. Hourly since SEARCH-jobs-index: each run reads only due
+    // boards (every proven board hourly, D-452 (8)), oldest first, within two minutes. Does nothing
+    // while JOB_CATALOG_ENABLED is false.
     name: "job-catalog-sync",
-    description: "Refreshes catalog jobs from verified company boards: upserts the full fetch, closes jobs missing from it, marks a failed source failing without touching jobs",
-    windowMs: 24 * 60 * MINUTE,
+    description: "Refreshes due verified company boards (each hourly, a failing one after 20 hours; oldest first, two minutes a run): upserts the full fetch, closes missing jobs, marks a failed source failing",
+    windowMs: 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createJobCatalogSync(),
   },
@@ -162,5 +166,23 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 24 * 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createAuthActivityRetention(),
+  },
+  {
+    // REACH-backend (D-429): receipts past their horizon, searcher witnesses past eight UTC days, counts past 90.
+    // Runs whether or not collection is on, so rows written while it was on are still minimized after switch-off.
+    name: "reach-telemetry-retention",
+    description: "Deletes reach receipts past their admission horizon, daily searcher witnesses older than 8 UTC days and reach counts older than 90 days, 500 rows a batch and 20 batches a run",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createReachRetention(),
+  },
+  {
+    // SEARCH-jobs-index (D-432 (3)): grows the job catalog worldwide in the background, last in the tick so it
+    // never delays another job. Does nothing while JOBS_INDEX_ENABLED is false.
+    name: "jobs-index-sweep",
+    description: "Checks companies for a careers board that proves it is theirs, one request at a time per host; adds each with a verified job source, up to 200, then 1,000, then 5,000 a day as clean runs earn it",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createJobsIndexSweep(),
   },
 ];

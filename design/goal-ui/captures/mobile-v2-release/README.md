@@ -1,4 +1,39 @@
-# Mobile v2 local proof — not activation acceptance
+# Mobile v2 proof
+
+## Released (Dec 3 2026, MOBILE-v2-release, D-435 (4))
+
+Both switches are now true on disk (`MOBILE_LANDING_V2` in `shared/landingContent.ts`,
+`MOBILE_SIGNIN_V2` in `client/src/pages/goal/sign-in/GoalSignInPage.tsx`). The journeys
+run in `e2e/mobile-v2-release.e2e.ts` against the local real API and a throwaway MySQL 8
+(the CI `e2e journeys` job), with no in-memory transform: the test refuses to start unless
+both declarations read `true` on disk. `released/` holds the local run's PNGs, layout
+receipts and journey receipts; CI uploads the same files on every run.
+
+| Audience | Journey (390x664 and 320x568) | Captures in `released/` |
+|---|---|---|
+| Signed out | `/` one-screen landing -> search "acme.example" -> company drawer; unqualified `/sign-in` asks for the role first | `landing`, `signed-out-company`, `sign-in-role` |
+| Seeker | landing -> `/sign-in?intent=seeker` -> email link + code (send/verify provider boundary simulated, real local session) -> `/explore` -> company -> composer with resume -> request sent -> Track | `seeker-initial`, `seeker-code`, `composer-company`, `request-success` |
+| Referrer | landing "I can refer someone" -> work-email code only (no social, password or personal email) -> code (send/verify boundary simulated, seeded verified referrer session) -> `/referrer-setup`; signed-in referrer `/` -> `/referrer-home` -> queue -> Accept -> conversation with the seeker's name and file | `referrer-initial`, `referrer-code`, `referrer-signed-in`, `referrer-home`, `referrer-queue`, `referrer-accepted` |
+| Desktop 1280x800 | `/`, `/sign-in`, `/sign-in?intent=referrer` keep the incumbent pages | `desktop-landing`, `desktop-sign-in`, `desktop-sign-in-referrer` |
+
+Every capture asserts `document.documentElement.scrollWidth` and `body.scrollWidth` are no
+wider than the viewport, and that each named control sits fully inside it: all 26 phone
+layout receipts read 0 px overflow and 0 offenders, including the 320 composer that
+read 45 px before the #1932 shell repair. `desktop-unchanged-1280.json` records an exact
+PNG `Buffer.equals` of `/`, `/sign-in`, `/sign-in?intent=referrer` and `/sign-in?intent=seeker`
+at 1280x800 with the switches on (disk) and off (in-memory only): all four identical.
+The local comparison spec is kept as `released/desktop-compare.e2e.ts.txt`.
+
+Not covered here (stays with the founder or post-launch, D-434/D-435): a physical phone,
+real screen readers, every language, a slow or offline network, real email delivery,
+and the canonical live release. The landing-to-search and sign-in-completion comparison
+runs after launch on real traffic; rollback is both constants back to false.
+
+The sections below are the earlier candidate proof (PR #1932). Its `serve.mjs`,
+`capture.mjs` and `keyboard.mjs` required both switches false on disk, so they now refuse
+to start; they are kept as history.
+
+## Candidate proof (PR #1932) — not activation acceptance
 
 These scripts render the existing app through the existing production-mode Vite
 configuration. An `enforce: pre` plugin checks an exact, unique source match in
