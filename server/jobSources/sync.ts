@@ -4,10 +4,11 @@
 // failing; an unverified source stays unverified (a 404 board never reads as
 // "0 jobs"). While JOB_CATALOG_ENABLED is false the job does nothing (D-097).
 //
-// SEARCH-jobs-index (D-432 (3)) adds up to 200 verified boards a day, so one run can no longer read every
-// board. The job runs hourly and reads only boards that are due (never fetched, or last fetched or failed
-// 20 hours ago), oldest first, within a two-minute budget; each board is still refreshed about daily. The
-// board's evidence URL travels with it, so a Lever board on jobs.eu.lever.co is read from the EU API.
+// SEARCH-jobs-index (D-432 (3), D-452 (8)) adds verified boards every day, and every proven board is re-read
+// hourly so a closed job leaves search on the next read. The job runs hourly and reads boards that are due
+// (never fetched, or last fetched 50 minutes ago; a failing board 20 hours after its failure), oldest first,
+// within a two-minute budget, so boards left over are read first in the next run. The board's evidence URL
+// travels with it, so a Lever board on jobs.eu.lever.co is read from the EU API.
 //
 // The store operations are injectable so the refresh semantics are testable
 // without a database; the drizzle wiring lives at the bottom of the file.
@@ -34,8 +35,10 @@ export type CatalogSourceRow = {
   lastFetchedAt?: Date | null;
 };
 
-/** A board is read again this long after its last fetch or failure: about daily, whatever hour it last ran. */
-export const JOB_CATALOG_REFRESH_MS = 20 * 60 * 60_000;
+/** A verified board is due again this long after its last fetch, so every hourly run reads it (D-452 (8)). */
+export const JOB_CATALOG_REFRESH_MS = 50 * 60_000;
+/** A failing board waits this long after its failure before it is read again, so a broken board is not hammered. */
+export const JOB_CATALOG_FAILING_RETRY_MS = 20 * 60 * 60_000;
 /** One hourly run starts no new board after this long, so it never delays the jobs after it. */
 export const JOB_CATALOG_SYNC_BUDGET_MS = 2 * 60_000;
 /** Due boards one run loads, oldest first. */
@@ -159,6 +162,7 @@ export async function createDrizzleCatalogSyncStore(): Promise<CatalogSyncStore>
         captureServerError(error, { lane: "job-catalog-seed" });
       }
       const dueBefore = new Date(now.getTime() - JOB_CATALOG_REFRESH_MS);
+      const failingDueBefore = new Date(now.getTime() - JOB_CATALOG_FAILING_RETRY_MS);
       const rows = await db
         .select({
           id: companyJobSources.id,
@@ -173,12 +177,12 @@ export async function createDrizzleCatalogSyncStore(): Promise<CatalogSyncStore>
         // Verified boards plus ones that failed once, so a single timeout is
         // not permanent; an unverified source still waits for a human (a 404
         // board never reads as "0 jobs"). Only due boards: never fetched, or
-        // last fetched 20 h ago; a failing board waits 20 h after its failure.
+        // last fetched 50 min ago; a failing board waits 20 h after its failure.
         .from(companyJobSources)
         .where(and(
           inArray(companyJobSources.status, [...SYNCABLE_SOURCE_STATUSES]),
           or(isNull(companyJobSources.lastFetchedAt), lt(companyJobSources.lastFetchedAt, dueBefore)),
-          or(eq(companyJobSources.status, "verified"), lt(companyJobSources.updatedAt, dueBefore)),
+          or(eq(companyJobSources.status, "verified"), lt(companyJobSources.updatedAt, failingDueBefore)),
         ))
         .orderBy(sql`${companyJobSources.lastFetchedAt} IS NULL DESC`, asc(companyJobSources.lastFetchedAt), asc(companyJobSources.id))
         .limit(JOB_CATALOG_SYNC_BATCH);

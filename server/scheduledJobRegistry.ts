@@ -125,10 +125,10 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   {
     // D-174-job-catalog (packet section 5.5): refresh of catalog rows from
     // verified boards. Hourly since SEARCH-jobs-index: each run reads only due
-    // boards (about daily each), oldest first, within two minutes. Does nothing
+    // boards (every proven board hourly, D-452 (8)), oldest first, within two minutes. Does nothing
     // while JOB_CATALOG_ENABLED is false.
     name: "job-catalog-sync",
-    description: "Refreshes due verified company boards (about daily each, oldest first, two minutes a run): upserts the full fetch, closes missing jobs, marks a failed source failing",
+    description: "Refreshes due verified company boards (each hourly, a failing one after 20 hours; oldest first, two minutes a run): upserts the full fetch, closes missing jobs, marks a failed source failing",
     windowMs: 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createJobCatalogSync(),
@@ -180,7 +180,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     // SEARCH-jobs-index (D-432 (3)): grows the job catalog worldwide in the background, last in the tick so it
     // never delays another job. Does nothing while JOBS_INDEX_ENABLED is false.
     name: "jobs-index-sweep",
-    description: "Checks up to 20 companies an hour for a public careers board that proves it is theirs; adds at most 200 a day to the directory with a verified job source",
+    description: "Checks companies for a public careers board that proves it is theirs, one request at a time per host; adds them to the directory with a verified job source, at most 200, then 1,000, then 5,000 a day as recorded runs earn each step (D-465)",
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createJobsIndexSweep(),

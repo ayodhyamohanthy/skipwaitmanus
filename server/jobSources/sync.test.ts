@@ -4,6 +4,7 @@ import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
 import { createInMemoryDrizzle, type Row } from "../inMemoryDrizzle.testkit";
 import { assignJobLevel } from "../../shared/jobLevel";
 import {
+  JOB_CATALOG_FAILING_RETRY_MS,
   JOB_CATALOG_REFRESH_MS,
   SYNCABLE_SOURCE_STATUSES,
   createDrizzleCatalogSyncStore,
@@ -159,7 +160,7 @@ describe("catalog refresh at index scale (SEARCH-jobs-index)", () => {
     expect(failedIds).toEqual([1, 2]);
   });
 
-  it("loads only due boards, never-fetched first then oldest, and a failure waits a refresh interval", async () => {
+  it("loads every verified board read an hour ago (D-452 (8)), never-fetched first then oldest, and a failure waits 20 hours", async () => {
     const source = (id: number, status: string, lastFetchedAgo: number | null, updatedAgo = 48 * HOUR): Row => ({
       id, companyId: id, provider: "greenhouse", boardToken: `board-${id}`, evidenceUrl: `https://job-boards.greenhouse.io/board-${id}`, status,
       lastFetchedAt: lastFetchedAgo === null ? null : new Date(T.getTime() - lastFetchedAgo), lastCount: null, verifiedAt: T,
@@ -168,11 +169,14 @@ describe("catalog refresh at index scale (SEARCH-jobs-index)", () => {
     const fixture = createInMemoryDrizzle([[companyJobSources, [
       source(1, "verified", 30 * HOUR), source(2, "verified", 2 * HOUR), source(3, "verified", null, 0),
       source(4, "failing", 40 * HOUR, 2 * HOUR), source(5, "failing", 40 * HOUR, 30 * HOUR), source(6, "unverified", null), source(7, "verified", 21 * HOUR),
+      source(8, "verified", 55 * 60_000), source(9, "verified", 10 * 60_000),
     ]]]);
     database.getDb.mockResolvedValue(fixture.db);
     const store = await createDrizzleCatalogSyncStore();
     const due = await store.loadSources(T);
-    expect(due.map(row => row.id)).toEqual([3, 5, 1, 7]);
+    // Board 9 was read 10 minutes ago and waits for the next hour; board 4 failed 2 hours ago and waits 20.
+    expect(due.map(row => row.id)).toEqual([3, 5, 1, 7, 2, 8]);
+    expect(JOB_CATALOG_REFRESH_MS).toBeLessThan(HOUR);
     expect(due[0]).toMatchObject({ evidenceUrl: "https://job-boards.greenhouse.io/board-3" });
     expect(due[0]).not.toHaveProperty("updatedAt");
 
@@ -182,7 +186,8 @@ describe("catalog refresh at index scale (SEARCH-jobs-index)", () => {
     expect(rows.find(row => row.id === 3)).toMatchObject({ status: "failing", updatedAt: T });
     expect(rows.find(row => row.id === 6)).toMatchObject({ status: "unverified" });
     expect((await store.loadSources(new Date(T.getTime() + HOUR))).map(row => row.id)).not.toContain(3);
-    expect((await store.loadSources(new Date(T.getTime() + JOB_CATALOG_REFRESH_MS + 1))).map(row => row.id)).toContain(3);
+    expect((await store.loadSources(new Date(T.getTime() + JOB_CATALOG_FAILING_RETRY_MS - 1))).map(row => row.id)).not.toContain(3);
+    expect((await store.loadSources(new Date(T.getTime() + JOB_CATALOG_FAILING_RETRY_MS + 1))).map(row => row.id)).toContain(3);
   });
 
   it("orders never-fetched boards before the longest-unfetched", () => {
