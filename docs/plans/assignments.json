@@ -245,6 +245,24 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "syncedTo": "D-462",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "tier": 2,
+      "id": "JOURNEY-referrer-10",
+      "title": "Prove the referrer journey 10/10 live on phone and desktop before warm referrer outreach: message link, work-email code, first request, decide, refer (D-462)",
+      "lane": "journey-referrer-10",
+      "branch": "agent/queue/journey-referrer-10",
+      "owns": [
+        "docs/plans/GROWTH-playbook.md",
+        "design/goal-ui/captures/journey-referrer-10/**"
+      ],
+      "note": "Gate for warm referrer outreach (D-462). Signed in as the demo referrer through the existing live QA path (OPS-live-qa-runner once landed; never a password in a session): open https://skipwait.me/sign-in?intent=referrer from a message, verify by code, land on home, see a delivered request, accept and mark referred, pass privately, pause, use the own link. At 390, 320 and 1280, keyboard and screen reader, slow network. Pass = no dead end, no confusing screen, no untrue sentence (D-430). Every failure becomes its own fix row ahead of this one; re-run until clean, then report 'referrer journey 10/10' so the founder starts outreach."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
       "syncedTo": "D-459",
       "status": "todo",
@@ -348,6 +366,122 @@
       ],
       "note": "D-435 (4): no pre-launch traffic to compare; agent-signed-in journeys (seeker, referrer, signed out) at 390x664 and 320x568 with captures, then flip both constants only. Post-launch comparison; roll back if search-start or sign-in completion drops.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-universal",
+      "title": "One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
+      "row": "D-174",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "tier": 2,
+      "lane": "search-universal",
+      "branch": "agent/queue/search-universal",
+      "status": "todo",
+      "syncedTo": "D-463",
+      "dependsOn": [
+        "D-174-seeker-journey-build"
+      ],
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/explore/**",
+        "client/src/pages/goalLandingV9.test.tsx",
+        "docs/plans/SEARCH-universal.md",
+        "docs/plans/assignments.json",
+        "server/search.test.ts",
+        "server/search.ts",
+        "server/searchRoutes.ts",
+        "shared/landingContent.ts",
+        "shared/search.ts"
+      ],
+      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work. D-463 (owner, Dec 3: 'universal job title and company search', 'users can search with job titiles comapnies and urls'): the engine already answers titles, title plus city, companies and job links (/api/search, checked live Dec 3). Acceptance now: (1) the landing box (GoalLandingV9 SearchCTA) and the /explore heading, next step and input say what works: placeholder 'Job title, company or job link', button 'Search', next step 'Search a job title, a company or paste a job link'; (2) a title-plus-city search with no jobs in that city says so above the list ('No product manager jobs in Bengaluru yet. Showing other cities.'), from an explicit API field, never inferred client-side (D-441); (3) a pasted job link opens that company with the role named; (4) captures at 390, 320 and 1280, keyboard and screen reader; Human and Gauge lines in the PR.",
+      "epic": "D-174"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "syncedTo": "D-464",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "LOC-gazetteer",
+      "tier": 2,
+      "dependsOn": [],
+      "title": "Every place in the world for search: a bundled GeoNames-derived gazetteer (cities over 15,000 people, regions, countries, common alternate names), server-side, with a reproducible build script and attribution (D-464)",
+      "lane": "loc-gazetteer",
+      "branch": "agent/queue/loc-gazetteer",
+      "owns": [
+        "scripts/build-gazetteer.mjs",
+        "scripts/buildGazetteer.test.ts",
+        "server/data/gazetteer.json",
+        "server/gazetteer.ts",
+        "server/gazetteer.test.ts",
+        "docs/plans/SEARCH-universal.md"
+      ],
+      "note": "Source: GeoNames cities15000, admin1CodesASCII, countryInfo and alternate names (CC BY 4.0, free; credit 'Place data: GeoNames' on /about). The build script downloads, trims to id, name, ascii name, alternate names, region, country and population, and writes a versioned JSON file; never a paid or rate-limited geocoding API (D-452). Server-only: no client bundle growth. Tests: Bangalore and Bengaluru resolve to one place; Karnataka is Bengaluru's region; India is its country; ambiguous names (Cambridge) rank by population and show the country."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "syncedTo": "D-464",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "LOC-typeahead",
+      "tier": 2,
+      "dependsOn": [
+        "LOC-gazetteer"
+      ],
+      "title": "LinkedIn-style location search: any city, region or country plus Remote in the location box and in one-box queries ('software engineer in austin'), replacing the 20-place list (D-464)",
+      "lane": "loc-typeahead",
+      "branch": "agent/queue/loc-typeahead",
+      "owns": [
+        "shared/jobLocation.ts",
+        "shared/jobLocation.test.ts",
+        "server/locationRoutes.ts",
+        "server/locationRoutes.test.ts",
+        "client/src/components/location/LocationPicker.tsx",
+        "client/src/components/location/locationPicker.test.tsx",
+        "docs/plans/SEARCH-universal.md"
+      ],
+      "note": "GET /api/locations?q= returns places labelled 'Bengaluru, Karnataka, India' with Remote and 'Remote in <country>'; splitTrailingLocation reads the gazetteer for any place of up to 3 words, with or without 'in'. The picker on /explore, /jobs and the landing box uses it. Public read endpoint for agents (D-443). Captures at 390, 320 and 1280; keyboard and screen reader."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "syncedTo": "D-464",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "LOC-job-places",
+      "tier": 1,
+      "dependsOn": [
+        "LOC-gazetteer"
+      ],
+      "title": "Match every job's location text to places so searches work up the hierarchy (India finds Bengaluru jobs, Karnataka finds Bengaluru, Remote matches remote roles), set at job sync (D-464)",
+      "lane": "loc-job-places",
+      "branch": "agent/queue/loc-job-places",
+      "owns": [
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "server/jobSources/sync.ts",
+        "docs/plans/SEARCH-universal.md"
+      ],
+      "note": "Parses board location strings ('Bengaluru, India', 'SF', 'Remote - EMEA', 'USA') into city/region/country/remote place ids at sync; search filters by any level. A stored column is a separate Tier 1 migration row registered first (next free SQL number); until then compute on read for the page served. An unparsed location stays shown as written and matches by text, never dropped."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "syncedTo": "D-462",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "tier": 2,
+      "id": "JOURNEY-seeker-10",
+      "title": "Prove the seeker journey 10/10 live on phone and desktop before wide seeker outreach: search, company, request, honest next step, referred (D-462)",
+      "lane": "journey-seeker-10",
+      "branch": "agent/queue/journey-seeker-10",
+      "owns": [
+        "docs/plans/GROWTH-playbook.md",
+        "design/goal-ui/captures/journey-seeker-10/**"
+      ],
+      "note": "Gate for wide seeker outreach (D-462); one-to-one replies for the five target companies may go on meanwhile. Signed in as the demo seeker: land, search a company and a title with a city, open a company with and without a referrer, send a request (quote first), see the sent screen and My Requests, withdraw, get the referred outcome. At 390, 320 and 1280, keyboard and screen reader, slow network. Same pass rule and fix-row loop as JOURNEY-referrer-10."
     },
     {
       "id": "SEARCH-jobs-more-sources",
@@ -790,14 +924,14 @@
       "lane": "mobile-near-me",
       "branch": "agent/queue/mobile-near-me",
       "status": "architect",
-      "syncedTo": "D-438",
+      "syncedTo": "D-464",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/MOBILE-app-experience.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Split from MOBILE-device-native: a location-to-job-location match needs a bundled open city list (e.g. GeoNames, CC-BY) or a server-side match that receives coordinates for the filter alone. Architect: choose one, its size and privacy cost, and the honest fallback; location only on tap, never stored, never sent to a third party.",
+      "note": "Split from MOBILE-device-native: a location-to-job-location match needs a bundled open city list (e.g. GeoNames, CC-BY) or a server-side match that receives coordinates for the filter alone. Architect: choose one, its size and privacy cost, and the honest fallback; location only on tap, never stored, never sent to a third party. D-464: LOC-gazetteer supplies the bundled city list this row was waiting for.",
       "epic": "ROADMAP"
     },
     {
@@ -3863,32 +3997,6 @@
         "docs/plans/D-174-seeker-journey-build.md",
         "docs/plans/assignments.json"
       ]
-    },
-    {
-      "id": "SEARCH-universal",
-      "title": "One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
-      "row": "D-174",
-      "packet": "docs/plans/SEARCH-universal.md",
-      "tier": 2,
-      "lane": "search-universal",
-      "branch": "agent/queue/search-universal",
-      "status": "todo",
-      "syncedTo": "D-394",
-      "dependsOn": [
-        "D-174-seeker-journey-build"
-      ],
-      "owns": [
-        "server/searchRoutes.ts",
-        "server/search.ts",
-        "server/search.test.ts",
-        "shared/search.ts",
-        "client/src/pages/Explore.tsx",
-        "client/src/pages/explore/**",
-        "docs/plans/SEARCH-universal.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work.",
-      "epic": "D-174"
     },
     {
       "id": "QA-sandbox-requests",
