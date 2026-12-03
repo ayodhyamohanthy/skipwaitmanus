@@ -353,6 +353,52 @@
       "note": "Built behind the switch (MOBILE-install done): shows once after a first successful action, never on desktop, never over another dialog. Release check: the owner adds SkipWait to a real phone's home screen once (Android or iPhone). Rollback: the constant back to false."
     },
     {
+      "row": "ROADMAP",
+      "tier": 2,
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "id": "SEARCH-jobs-results-release",
+      "title": "Turn on the built LinkedIn-style /jobs results page (JOBS_RESULTS_V2 true), with captures at 1280/390/320, a live search check and 24 h Sentry",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "lane": "search-jobs-results-release",
+      "branch": "agent/queue/search-jobs-results-release",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "client/src/pages/jobs/**",
+        "client/src/pages/JobExplorer.tsx",
+        "design/goal-ui/captures/jobs-results-release/**",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in SEARCH-jobs-results-page. Rollback: JOBS_RESULTS_V2 = false."
+    },
+    {
+      "row": "ROADMAP",
+      "tier": 2,
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "id": "MOBILE-both-prompt-release",
+      "title": "Turn on the built 'you can be both' sheet after a seeker's first request (BOTH_ROLES_PROMPT true), with captures, a live demo journey and 24 h Sentry",
+      "packet": "docs/plans/MOBILE-app-flow.md",
+      "lane": "mobile-both-prompt-release",
+      "branch": "agent/queue/mobile-both-prompt-release",
+      "owns": [
+        "shared/bothRolesPrompt.ts",
+        "server/bothRolesPrompt.test.ts",
+        "client/src/components/requests/bothRolesSheet.test.tsx",
+        "design/goal-ui/captures/mobile-both-prompt-release/**",
+        "docs/plans/MOBILE-app-flow.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in MOBILE-both-prompt. Rollback: BOTH_ROLES_PROMPT = false."
+    },
+    {
       "id": "SHARE-impact-card-release",
       "title": "Release the referrer impact card (built, off) (v1.1, D-426)",
       "row": "ROADMAP",

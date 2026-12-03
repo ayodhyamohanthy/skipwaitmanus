@@ -204,6 +204,10 @@ none is edited by this contract step. Keep the flag off until composed acceptanc
 ## Unchanged
 No price, money rule, login rule or legal text changes. Nothing is charged before a referrer can see a request (D-034). Free and keyless sources only (D-031, D-204).
 
+### SEARCH-jobs-results-release (Tier 2, owner Dec 3: "pusht o production whatever is built")
+Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` in `shared/jobsResults.ts`, keeping `false` as the one-line rollback. Before the flip: the existing results-page tests pass with the switch on (update only tests that pin the off state, keeping an explicit rollback test that the off value still serves the old page and 404s the API); `pnpm check`, focused tests and `pnpm build`; captures of a real title search (for example "software engineer") at 1280, 390 and 320 against local data, plus empty, error and detail-sheet states. After deploy: the same search on skipwait.me at 1280 and 390, `GET /api/jobs/results?q=engineer` answers 200 with jobs and counts, and 24 hours of Sentry with no new issue from `/jobs`. Human: a seeker who types a job title wants a list they can scan and filter in seconds, like LinkedIn; the summary is labelled as a summary and Apply goes to the company's site.
+
+
 ## Status
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: unblock — Codex GPT-6 · ccc4 — December 3, 2026 — lock `78e669939`, published carrier `413387a87`; isolated continuation preserves prior local edits; runtime, source permission, full gate and canonical acceptance remain unverified.
