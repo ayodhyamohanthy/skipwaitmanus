@@ -26,5 +26,5 @@ Behaviour-preserving; no switch, migration, dependency or setting. **Human (D-45
 
 ## Status
 
-- SENTRY-dec3: in progress — Claude Code · a746 — 2026-12-03 — branch agent/queue/sentry-dec3
+- SENTRY-dec3: done — 9a5b33bcc — Claude Code · a746 — 2026-12-03 — PR #2027. Live: skipwait.me web `git-commit` and API `/api/health` both `9a5b33bcc`; `/api/health/jobs` answers `ok: true` for every job through the one-statement read on production MySQL; the live bundle carries the one-time reload (`vite:preloadError` handler and its session key). Main CI, API and Pages deploys green. Remaining acceptance: 7 days of Sentry with no new dynamic-import or health-route issues from this release.
 - Dec 3 2026: registered by Claude Code · a746 from the owner's Sentry screenshot.
