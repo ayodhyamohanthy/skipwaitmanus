@@ -236,7 +236,7 @@
       "lane": "search-careers-site-detect",
       "branch": "agent/queue/search-careers-site-detect",
       "status": "todo",
-      "syncedTo": "D-452",
+      "syncedTo": "D-457",
       "dependsOn": [],
       "owns": [
         "server/careersSite.ts",
@@ -253,7 +253,7 @@
         "client/src/pages/explore/CareersPageLink.tsx",
         "client/src/pages/explore/careersPageLink.test.tsx"
       ],
-      "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting. D-432 (1): the company page always shows \"Open <company>'s careers page\" once found.",
+      "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting. D-432 (1): the company page always shows \"Open <company>'s careers page\" once found. Dec 3 unblock: continue published carrier 413387a87 in an isolated worktree; preserve predecessor's unpublished files, finish the careers link/integration, and audit D-452 source restrictions before runtime acceptance.",
       "epic": "ROADMAP"
     },
     {

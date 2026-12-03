@@ -77,6 +77,34 @@ Pushed feeds and paid partnerships are not available to SkipWait (D-031). The fr
 4. **Always show the careers link (D-432 (1)):** once the official careers page is found, the company page shows "Open <company>'s careers page", with or without readable jobs (`client/src/pages/explore/CareersPageLink.tsx`).
 5. **Cache what was found** per company (provider, slug or careers page, and when it was checked), so a page view never crawls. Refresh with the existing scheduled-job pattern.
 
+#### December 3 continuation ruling (D-200/D-309/D-378; D-457 checked)
+
+The workspace-only block is cleared by the official unblock ruling in
+`docs/DECISIONS.md`, "December 3 careers-site published-carrier ruling".
+Continue from the current origin tip of `agent/queue/search-careers-site-detect`:
+`413387a87` already publishes discovery, JobPosting, cache/refresh and route
+implementation. Preserve those commits and inspect their tests; do not restart
+from the older claims-only report. The predecessor's unpublished local files
+remain untouched. If its branch is occupied, the next official picker holder
+uses a detached separate worktree and reconciles remote changes before a normal
+push to the same carrier. No second claim or duplicate task follows.
+
+Finish and prove the official careers link in the existing company flow, then
+run focused contracts/route/scheduler and job-reader tests, required CI and
+signed-in canonical desktop/phone acceptance. Existing owned paths are not an
+excuse to omit the published `shared/careersSite.ts`, route registration and
+scheduled-job contracts from inspection. D-452 supersedes the older source
+examples above: detection never authorizes reading Rippling's prohibited API,
+SmartRecruiters or another restricted source. Keep hourly/freshness rules,
+robots/crawl delays, keyless bounded reads and complete results or an honest
+retry; do not cache partial lists as complete.
+
+10/10 precheck: seekers and referrers on desktop and phone, direct/company-search
+entry, keyboard/screen reader, supported languages and slow/offline networks
+get a usable official careers link and honest jobs/empty/error states without
+invented records or a new charge. This ruling supplies no runtime, permission,
+complete-list or live-journey acceptance; only actually tested states count.
+
 ### SEARCH-jobs-index (Tier 2, D-432 (3), switch `JOBS_INDEX_ENABLED`, off)
 Title search today reads only `catalogJobs` for the listed companies ("software engineer" returned 20 jobs from 2 companies on Nov 30). Grow that catalog worldwide:
 1. A company whose Greenhouse, Ashby or Lever board passes the D-424 (3) proof (`server/discoveredJobBoards.ts`), or whose board `SEARCH-careers-site-detect` finds from its own official careers page, joins the directory from that verified official domain (the D-423 admission transaction) and gets a `companyJobSources` row with `status: verified`, the proof URL as `evidenceUrl` and a machine marker in the evidence. Never a namesake board, never SmartRecruiters.
@@ -158,6 +186,7 @@ none is edited by this contract step. Keep the flag off until composed acceptanc
 No price, money rule, login rule or legal text changes. Nothing is charged before a referrer can see a request (D-034). Free and keyless sources only (D-031, D-204).
 
 ## Status
+- SEARCH-careers-site-detect: unblock — Codex GPT-6 · ccc4 — December 3, 2026 — lock `78e669939`, published carrier `413387a87`; isolated continuation preserves prior local edits; runtime, source permission, full gate and canonical acceptance remain unverified.
 - Dec 3 2026: D-452 (owner) makes every careers-page job the top priority, read only from free, permitted sources and never by evading a block; it rules that Rippling's job API is not read (its terms restrict scraping) and moves SEARCH-workday-boards up beside this packet's rows (Claude Code · a746).
 - Dec 3 2026: D-453 rules the SEARCH-jobs-index block: build now from directory companies and company discovery; REACH-backend's company-resolution receipts and careers-site evidence improve the order when they land and do not hold the row (Claude Code · a746).
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).

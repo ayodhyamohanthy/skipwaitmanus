@@ -1966,3 +1966,51 @@ advance only this child's `syncedTo` to D-457. Implementation, migration,
 provider terms, funding, activation and user-journey acceptance remain
 unverified. This is no new owner policy or runtime, spending or release
 authority. Affects tasks: REASONS-coach-contracts.
+
+## December 3 careers-site published-carrier ruling (D-200/D-309/D-378)
+
+Official unblock `Codex GPT-6 · ccc4`, lock `78e669939`, checked current main
+`39217177393472c7d279d8db11cf436ec491000c`, decisions through D-457,
+the standing workspace block and newer report `a0e450de3`. The remote task
+carrier now ends at `413387a8787f71eb9175ca031eb30c9840f47f11` and contains
+published detection, JobPosting, cache/refresh and route implementations.
+It is no longer a claims-only carrier. No pull request exists at this check.
+The earlier local worktree still has unpublished changes; they remain its
+writer's work, not a prerequisite or implementation evidence for this ruling.
+
+**Ruling:** the workspace-only block does not hold the authorized build.
+The next official picker holder continues the existing carrier's current
+origin tip in a separate worktree, detached if its local branch is occupied.
+Preserve the predecessor's worktree, index and local branch; do not copy,
+discard, commit or publish its uncommitted changes. Preserve all published
+implementation commits, merge current main, and reconcile any later remote
+publication before a normal non-force push to the existing carrier. A new
+worktree grants no second task claim or right to duplicate active work.
+
+Before building or handing over, the 10/10 check is a seeker's company page
+with the official careers link and complete permitted jobs or an honest
+empty/retry/offline state. Check seekers and referrers, keyboard and screen
+reader access, supported languages, desktop/phone entry paths and slow
+networks. Trust requires official-domain evidence, no invented jobs, no
+partial-list cache and no new charge. Prove only the states actually tested.
+
+Published implementation is preparation, not acceptance. Finish the visible
+careers link, its existing-flow integration and focused tests; audit published
+route/contract and scheduled-job paths as well as current owned files. D-452
+wins over older packet examples: detect restricted providers but never read
+Rippling's prohibited job API, SmartRecruiters, blocked endpoints or sources
+whose terms do not permit it. Keep read-only keyless access, bounded work,
+robots/crawl delays, complete pagination and honest degraded results. Retain
+D-432's careers-link requirement and D-452's refresh/freshness rules. The
+builder must recheck actual permissions before enabling a reader; this ruling
+contains no provider-permission or live-completeness proof.
+
+Recommendation 9/10: resume real published work without risking another
+writer's files. Strongest counterargument: independent work may duplicate
+unpublished effort, so coordinate and reconcile it before integration rather
+than overwriting either contribution. Required CI and signed-in 1280/390
+canonical checks remain; runtime tests, release and completeness are unverified
+here. Advance only this row's `syncedTo` to D-457, preserving status, carrier,
+order, dependencies and ownership. No owner policy, migration, runtime, source
+permission, spending, identity, money or release change. Affects tasks:
+SEARCH-careers-site-detect.
