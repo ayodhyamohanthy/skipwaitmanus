@@ -245,6 +245,24 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "syncedTo": "D-462",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "tier": 2,
+      "id": "JOURNEY-referrer-10",
+      "title": "Prove the referrer journey 10/10 live on phone and desktop before warm referrer outreach: message link, work-email code, first request, decide, refer (D-462)",
+      "lane": "journey-referrer-10",
+      "branch": "agent/queue/journey-referrer-10",
+      "owns": [
+        "docs/plans/GROWTH-playbook.md",
+        "design/goal-ui/captures/journey-referrer-10/**"
+      ],
+      "note": "Gate for warm referrer outreach (D-462). Signed in as the demo referrer through the existing live QA path (OPS-live-qa-runner once landed; never a password in a session): open https://skipwait.me/sign-in?intent=referrer from a message, verify by code, land on home, see a delivered request, accept and mark referred, pass privately, pause, use the own link. At 390, 320 and 1280, keyboard and screen reader, slow network. Pass = no dead end, no confusing screen, no untrue sentence (D-430). Every failure becomes its own fix row ahead of this one; re-run until clean, then report 'referrer journey 10/10' so the founder starts outreach."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
       "syncedTo": "D-459",
       "status": "todo",
@@ -348,6 +366,24 @@
       ],
       "note": "D-435 (4): no pre-launch traffic to compare; agent-signed-in journeys (seeker, referrer, signed out) at 390x664 and 320x568 with captures, then flip both constants only. Post-launch comparison; roll back if search-start or sign-in completion drops.",
       "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "syncedTo": "D-462",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "tier": 2,
+      "id": "JOURNEY-seeker-10",
+      "title": "Prove the seeker journey 10/10 live on phone and desktop before wide seeker outreach: search, company, request, honest next step, referred (D-462)",
+      "lane": "journey-seeker-10",
+      "branch": "agent/queue/journey-seeker-10",
+      "owns": [
+        "docs/plans/GROWTH-playbook.md",
+        "design/goal-ui/captures/journey-seeker-10/**"
+      ],
+      "note": "Gate for wide seeker outreach (D-462); one-to-one replies for the five target companies may go on meanwhile. Signed in as the demo seeker: land, search a company and a title with a city, open a company with and without a referrer, send a request (quote first), see the sent screen and My Requests, withdraw, get the referred outcome. At 390, 320 and 1280, keyboard and screen reader, slow network. Same pass rule and fix-row loop as JOURNEY-referrer-10."
     },
     {
       "id": "SEARCH-jobs-more-sources",
