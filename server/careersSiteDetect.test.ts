@@ -10,6 +10,7 @@ import {
   isJobPageUrl,
   isOfficialUrl,
   pickDetection,
+  readsAsCareersPage,
   robotsSitemaps,
   sitemapLocs,
   sitemapCareersPage,
@@ -18,6 +19,13 @@ import {
 const page = "https://example.com/careers";
 
 describe("finding the careers page on the official site", () => {
+  it("reads a page as a careers page only from its title, main heading or og:title", () => {
+    expect(readsAsCareersPage("<title>Careers | Example</title>")).toBe(true);
+    expect(readsAsCareersPage("<h1 class=\"x\">Join <em>our team</em></h1>")).toBe(true);
+    expect(readsAsCareersPage(`<meta property="og:title" content="Karriere bei Example">`)).toBe(true);
+    expect(readsAsCareersPage("<title>Example</title><h1>Page not found</h1><nav><a href=\"/careers\">Careers</a></nav>")).toBe(false);
+    expect(readsAsCareersPage("<p>Careers</p>")).toBe(false);
+  });
   it("finds the homepage's Careers link and ranks it before a footer Jobs link", () => {
     const html = `<nav><a href="/about">About</a><a href="/company/careers">Careers</a></nav>
       <footer><a class="x" href="https://www.example.com/jobs?ref=footer">Jobs</a><a href="mailto:jobs@example.com">Email</a></footer>`;

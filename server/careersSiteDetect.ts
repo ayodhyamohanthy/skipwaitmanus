@@ -187,6 +187,20 @@ function careersRootSegments(parts: string[]): number {
   return parts[start] && CAREERS_SEGMENT.test(parts[start]) ? start + 1 : -1;
 }
 
+/**
+ * Whether a page names itself a careers page in its title, main heading or og:title. A guessed path (/careers,
+ * careers.<domain>) must, because some servers answer any path with their homepage or a soft "not found" page.
+ */
+export function readsAsCareersPage(html: string): boolean {
+  const head = html.slice(0, MAX_HTML);
+  const named = [
+    /<title\b[^>]*>([\s\S]{0,500}?)<\/title\s*>/i.exec(head)?.[1],
+    /<h1\b[^>]*>([\s\S]{0,500}?)<\/h1\s*>/i.exec(head)?.[1],
+    /<meta\b[^>]*\bproperty\s*=\s*["']og:title["'][^>]*\bcontent\s*=\s*["']([^"']{1,500})["']/i.exec(head)?.[1],
+  ];
+  return named.some(value => value !== undefined && CAREERS_TEXT.test(decode(value.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ")));
+}
+
 /** The homepage's links to a careers page on the company's own site, the strongest first (at most 3). */
 export function careersLinksOf(html: string, pageUrl: string, domain: string): string[] {
   const scored: { url: string; score: number; index: number }[] = [];

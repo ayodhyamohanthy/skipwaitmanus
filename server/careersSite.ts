@@ -4,21 +4,25 @@
 //
 // Read-only and keyless. Every read goes through the shared career reader (server/jobSources/careerRead.ts):
 // robots.txt honoured (crawl delays over one second refused), one request per second per host, the named
-// "skipwait.me job catalog" user agent, no redirects, byte caps. At most DETECT_PAGE_READS pages plus
-// JOB_PAGES_MAX job pages per company, inside CAREERS_SITE_DEADLINE_MS.
+// "skipwait.me job catalog" user agent with its contact URL, no redirects, byte caps, and a host that answers
+// 429 or 403 is left alone for an hour (D-452 (4)). At most DETECT_PAGE_READS pages plus JOB_PAGES_MAX job
+// pages per company, inside CAREERS_SITE_DEADLINE_MS. Detected SmartRecruiters, BambooHR, Rippling, Workday,
+// iCIMS, JazzHR and Breezy boards are only linked, never read (D-452 (5), careersSiteDetect.ts ATS_NOT_READ).
 //
 // Cached per company domain (careers page, provider, slug, when checked), so a later page view reads the
 // cache instead of crawling; the hourly "careers-site-refresh" job re-checks recently viewed companies
-// before their entry ages out. The cache is bounded process memory (no table, no migration): a container
-// restart or another instance starts empty and the next lookup checks again. A degraded check is never cached.
+// before their entry ages out (a JobPosting list hourly). The cache is bounded process memory (no table, no
+// migration): a container restart or another instance starts empty and the next lookup checks again. A
+// degraded check is never cached. Nothing here runs while CAREERS_SITE_ENABLED is false (its callers check).
+import { CAREERS_SITE_ENABLED } from "../shared/careersSite";
 import type { DiscoveredCompanyRef } from "../shared/discoveredJobs";
 import type { BoardIo } from "./discoveredJobBoards";
-import type { GuardedFetchResult, GuardedTextResult } from "./jobSources/fetch";
+import type { GuardedFetchFailure, GuardedFetchResult, GuardedTextResult } from "./jobSources/fetch";
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 import { careerIo, permittedCareerRead } from "./jobSources/careerRead";
 import {
-  careersLinksOf, careersPathCandidates, detectAts, pickDetection, registrable, robotsSitemaps,
+  careersLinksOf, careersPathCandidates, detectAts, pickDetection, readsAsCareersPage, registrable, robotsSitemaps,
   sitemapCareersPage, sitemapLocs, type AtsDetection, type PickedBoard,
 } from "./careersSiteDetect";
 import { jobPageCandidates, readJsonLdJobs } from "./careersSiteJsonLd";
@@ -33,6 +37,8 @@ export const CAREERS_SITE_MAX_CONCURRENT = 4;
 /** The refresh re-checks entries this old, at most CAREERS_SITE_REFRESH_BATCH a run, viewed in the last week. */
 export const CAREERS_SITE_REFRESH_AFTER_MS = 18 * 60 * 60 * 1000;
 export const CAREERS_SITE_REFRESH_BATCH = 10;
+/** A list read from the company's own job pages is re-read after an hour, like every proven board (D-452 (8)). */
+export const CAREERS_SITE_SCHEMA_REFRESH_AFTER_MS = 60 * 60 * 1000;
 export const CAREERS_SITE_KEEP_VIEWED_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
@@ -51,6 +57,42 @@ export type CareersSite = {
   checkedAt: number;
 };
 export type CareersSiteDeps = { io?: BoardIo; now?: () => number; deadlineMs?: number };
+
+/** D-452 (4): a host that answers 429 or 403 is left alone this long. */
+export const CAREERS_SITE_HOST_BACKOFF_MS = 60 * 60 * 1000;
+const HOST_BACKOFF_MAX = 5_000;
+const backedOff = new Map<string, { until: number; status: number }>();
+
+/**
+ * Backs off a host that throttles (429) or refuses (403) us: for CAREERS_SITE_HOST_BACKOFF_MS its reads answer
+ * that same refusal with no request, across lookups. We never retry around a block (D-452 (4)).
+ */
+export function backoffIo(io: BoardIo, now: () => number = Date.now): BoardIo {
+  const refusedNow = (host: string): GuardedFetchFailure | null => {
+    const held = backedOff.get(host.toLowerCase());
+    if (!held) return null;
+    if (held.until > now()) return { ok: false, reason: "http_error", status: held.status };
+    backedOff.delete(host.toLowerCase());
+    return null;
+  };
+  const note = <T extends GuardedFetchResult | GuardedTextResult>(host: string, result: T): T => {
+    if (!result.ok && result.reason === "http_error" && (result.status === 429 || result.status === 403)) {
+      backedOff.delete(host.toLowerCase());
+      backedOff.set(host.toLowerCase(), { until: now() + CAREERS_SITE_HOST_BACKOFF_MS, status: result.status });
+      while (backedOff.size > HOST_BACKOFF_MAX) {
+        const oldest = backedOff.keys().next().value;
+        if (oldest === undefined) break;
+        backedOff.delete(oldest);
+      }
+    }
+    return result;
+  };
+  return {
+    text: async (url, host) => refusedNow(host) ?? note(host, await io.text(url, host)),
+    json: async (url, host) => refusedNow(host) ?? note(host, await io.json(url, host)),
+    leverPace: io.leverPace,
+  };
+}
 
 /** One request per URL for one lookup: the careers-site check and the official-careers probe share reads. */
 export function memoIo(io: BoardIo): BoardIo {
@@ -82,7 +124,7 @@ function mergeDetections(found: AtsDetection[]): AtsDetection[] {
 
 /** One check of a company's official site. Never throws. */
 export async function detectCareersSite(company: DiscoveredCompanyRef, deps: CareersSiteDeps = {}): Promise<CareersSite> {
-  const io = memoIo(deps.io ?? careerIo);
+  const io = memoIo(backoffIo(deps.io ?? careerIo, deps.now ?? Date.now));
   const nowMs = (deps.now ?? Date.now)();
   const deadlineAt = Date.now() + (deps.deadlineMs ?? CAREERS_SITE_DEADLINE_MS);
   const domain = registrable(company.domain) || company.domain;
@@ -112,11 +154,14 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
 
   // 2. The first careers page that answers: the homepage's link first, then the common paths; one level deeper
   //    (its own "open roles" page) when it names no readable board.
+  //    A guessed path counts only when it names a board or reads as a careers page (no soft "not found" page).
   let careersUrl: string | null = null;
   const take = (html: string, url: string) => { detections.push(...detectAts(html, url)); };
-  for (const url of unique([...(home && homeUrl ? careersLinksOf(home, homeUrl, domain) : []), ...careersPathCandidates(company.domain.replace(/^www\./, ""))])) {
+  const linked = home && homeUrl ? careersLinksOf(home, homeUrl, domain) : [];
+  for (const url of unique([...linked, ...careersPathCandidates(company.domain.replace(/^www\./, ""))])) {
     const html = await read(url);
     if (html === null) continue;
+    if (!linked.includes(url) && !detectAts(html, url).length && !readsAsCareersPage(html)) continue;
     careersUrl = url;
     take(html, url);
     if (!board()?.readable) {
@@ -185,7 +230,7 @@ const inflight = new Map<string, Promise<CareersSite>>();
 let active = 0;
 
 /** Test hook: forget every cached check. */
-export function resetCareersSiteCache(): void { cache.clear(); inflight.clear(); active = 0; }
+export function resetCareersSiteCache(): void { cache.clear(); inflight.clear(); active = 0; backedOff.clear(); }
 
 const keyOf = (company: DiscoveredCompanyRef) => registrable(company.domain) || company.domain.toLowerCase();
 function remember(company: DiscoveredCompanyRef, site: CareersSite, viewedAt: number): void {
@@ -235,14 +280,22 @@ export function careersSiteFor(company: DiscoveredCompanyRef, deps: CareersSiteD
   return run;
 }
 
-/** The hourly refresh: re-check recently viewed companies before their entry ages out; forget the rest. */
-export function createCareersSiteRefresh(deps: CareersSiteDeps = {}): (context: JobRunContext) => Promise<JobRunOutput> {
+/** How old an entry gets before the refresh re-checks it; a JobPosting list is re-read hourly (D-452 (8)). */
+const refreshAfter = (site: CareersSite) => (site.schemaJobs ? CAREERS_SITE_SCHEMA_REFRESH_AFTER_MS : CAREERS_SITE_REFRESH_AFTER_MS);
+
+/**
+ * The hourly refresh: re-check recently viewed companies before their entry ages out; forget the rest.
+ * Nothing runs while CAREERS_SITE_ENABLED is false.
+ */
+export function createCareersSiteRefresh(deps: CareersSiteDeps & { enabled?: () => boolean } = {}): (context: JobRunContext) => Promise<JobRunOutput> {
+  const enabled = deps.enabled ?? (() => CAREERS_SITE_ENABLED);
   return async ({ nowMs }) => {
+    if (!enabled()) return { processed: 0, failed: 0, skipped: "flag_off" };
     for (const [key, entry] of Array.from(cache)) {
       if (nowMs - entry.viewedAt > CAREERS_SITE_KEEP_VIEWED_MS && nowMs - entry.site.checkedAt >= CAREERS_SITE_TTL_MS) cache.delete(key);
     }
     const due = Array.from(cache.values())
-      .filter(entry => nowMs - entry.site.checkedAt >= CAREERS_SITE_REFRESH_AFTER_MS && nowMs - entry.viewedAt <= CAREERS_SITE_KEEP_VIEWED_MS)
+      .filter(entry => nowMs - entry.site.checkedAt >= refreshAfter(entry.site) && nowMs - entry.viewedAt <= CAREERS_SITE_KEEP_VIEWED_MS)
       .sort((a, b) => a.site.checkedAt - b.site.checkedAt)
       .slice(0, CAREERS_SITE_REFRESH_BATCH);
     let processed = 0;

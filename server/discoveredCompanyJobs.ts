@@ -21,6 +21,7 @@ import {
   type DiscoveredJobProvider,
   type DiscoveredJobsResponse,
 } from "../shared/discoveredJobs";
+import { CAREERS_SITE_ENABLED } from "../shared/careersSite";
 import { BOARD_TOKEN, guardedBoardIo, probeBoard, type BoardEvidence, type BoardIo, type BoardProbe, type BoardTarget } from "./discoveredJobBoards";
 import { careerBoardFound, careerTargets, probeCareerBoard, MORE_CAREER_PROVIDERS, TERMS_FORBID_READING, type CareerTarget, type MoreCareerProvider } from "./jobSources/careerBoards";
 import { probeOfficialCareers } from "./jobSources/officialCareers";
@@ -112,7 +113,8 @@ export function holdJobs(provider: DiscoveredJobProvider, jobs: NormalizedCatalo
   return { jobs: valid.slice(0, DISCOVERED_JOBS_MAX), total: valid.length };
 }
 
-export type DiscoveredJobsDeps = { io?: BoardIo; now?: () => number; deadlineMs?: number };
+/** `careersSite` overrides CAREERS_SITE_ENABLED (tests): whether the lookup also checks the company's own site. */
+export type DiscoveredJobsDeps = { io?: BoardIo; now?: () => number; deadlineMs?: number; careersSite?: boolean };
 
 /** What a lookup holds for a company: its board and every job on it (the route serves pages of it). */
 export type HeldBoard = Pick<DiscoveredJobsResponse, "state" | "company" | "source" | "total" | "checkedAt"> & { jobs: DiscoveredJob[] };
@@ -182,16 +184,18 @@ async function readBoards(company: DiscoveredCompanyRef, at: number, deps: Disco
   const official: BoardProbe[] = [];
   const officialKeys = new Set<string>();
   let site: CareersSite | null = null;
-  let siteSettled = false;
+  // Off (CAREERS_SITE_ENABLED false): the company's own site is not checked and the lookup is unchanged.
+  const checkSite = deps.careersSite ?? CAREERS_SITE_ENABLED;
+  let siteSettled = !checkSite;
   const all = Promise.all([
     ...targets.map((target, index) => probeBoard(io, target).then(probe => { settled[index] = probe; foundBoard(probe); })),
     ...extraTargets.map(target => probeCareerBoard(extraIo, target, company).then(probe => { extra.push(probe); foundBoard(probe); })),
     probeOfficialCareers(extraIo, company, probe => { extra.push(probe); foundBoard(probe); }).then(() => { officialSettled = true; }),
-    careersSiteFor(company, { io: rawExtraIo, now: deps.now }).then(async found => {
+    ...(checkSite ? [careersSiteFor(company, { io: rawExtraIo, now: deps.now }).then(async found => {
       site = found;
       const probe = await probeDetectedBoard({ io, extraIo, site: found, company, targets, extraTargets, officialKeys });
       if (probe) { official.push(probe); foundBoard(probe); }
-    }).catch(() => undefined).finally(() => { siteSettled = true; }),
+    }).catch(() => undefined).finally(() => { siteSettled = true; })] : []),
   ]);
   await Promise.race([all, deadline, firstBoard]);
   stopped = true;
@@ -208,11 +212,13 @@ async function readBoards(company: DiscoveredCompanyRef, at: number, deps: Disco
     }),
   ];
   const selected = candidates.find(probe => probe.jobs.length > 0) ?? candidates[0];
+  const checked = site as CareersSite | null;
   if (selected) {
     const { jobs, total } = holdJobs(selected.provider, selected.jobs);
-    return answer(company, at, { state: "listed", source: { provider: selected.provider, boardUrl: selected.boardUrl }, jobs, total });
+    // A list read from the company's own job pages is as old as the check that read it, never newer (D-452 (8)).
+    const readAt = selected.provider === "schema" && checked?.schemaJobs && selected.boardUrl === checked.careersUrl ? Math.min(at, checked.checkedAt) : at;
+    return answer(company, readAt, { state: "listed", source: { provider: selected.provider, boardUrl: selected.boardUrl }, jobs, total });
   }
-  const checked = site as CareersSite | null;
   const unsure = settled.some(probe => probe === undefined || probe.status === "failed") || extra.some(probe => probe.status === "failed") || extra.length < extraTargets.length || !officialSettled
     || !siteSettled || checked?.state === "degraded" || official.some(probe => probe.status === "failed");
   return answer(company, at, { state: unsure ? "degraded" : "none", source: null, jobs: [], total: 0 });

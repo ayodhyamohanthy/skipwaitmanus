@@ -3,7 +3,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoardIo } from "./discoveredJobBoards";
 import {
+  CAREERS_SITE_HOST_BACKOFF_MS,
   CAREERS_SITE_MAX_CONCURRENT,
+  CAREERS_SITE_SCHEMA_REFRESH_AFTER_MS,
   CAREERS_SITE_REFRESH_AFTER_MS,
   CAREERS_SITE_KEEP_VIEWED_MS,
   DETECT_PAGE_READS,
@@ -124,7 +126,7 @@ describe("JobPosting data where no board is readable", () => {
   });
   it("never treats a careers page's links as the whole list", async () => {
     const { io } = world({
-      "https://example.com/careers": `<a href="/careers/jobs/7-engineer">Engineer</a><a href="/careers?page=2">Next</a>`,
+      "https://example.com/careers": `<h1>Careers</h1><a href="/careers/jobs/7-engineer">Engineer</a><a href="/careers?page=2">Next</a>`,
       "https://example.com/careers/jobs/7-engineer": ld(posting("Engineer")),
     });
     expect(await detectCareersSite(example, { io })).toMatchObject({ state: "found", careersUrl: "https://example.com/careers", schemaJobs: null });
@@ -162,7 +164,7 @@ describe("the cache, the deadline and the refresh", () => {
   it("answers degraded at the deadline even when a read never settles, and frees its slot", async () => {
     const io: BoardIo = { text: () => new Promise(() => undefined), json: () => new Promise(() => undefined), leverPace: async () => undefined };
     expect((await careersSiteFor(example, { io, deadlineMs: 5 })).state).toBe("degraded");
-    const { io: live } = world({ "https://example.com/careers": "<p>Join us</p>" });
+    const { io: live } = world({ "https://example.com/careers": "<title>Join us</title>" });
     expect((await careersSiteFor(example, { io: live })).state).toBe("found");
   });
   it("checks at most a few companies at once; more answer degraded without a read", async () => {
@@ -173,12 +175,12 @@ describe("the cache, the deadline and the refresh", () => {
     expect(calls).toEqual([]);
   });
   it("refreshes recently viewed entries before they age out and forgets ones nobody viewed for a week", async () => {
-    const { io, calls } = world({ "https://example.com/careers": "<p>Careers</p>", "https://other.com/careers": "<p>Careers</p>" });
+    const { io, calls } = world({ "https://example.com/careers": "<h1>Careers</h1>", "https://other.com/careers": "<h1>Careers</h1>" });
     await careersSiteFor(example, { io, now: () => T0 });
     await careersSiteFor({ name: "Other", domain: "other.com" }, { io, now: () => T0 - CAREERS_SITE_KEEP_VIEWED_MS });
     const later = T0 + CAREERS_SITE_REFRESH_AFTER_MS;
     calls.length = 0;
-    expect(await createCareersSiteRefresh({ io })({ nowMs: later, windowKey: "2026-12-04T04:00Z" })).toEqual({ processed: 1, failed: 0 });
+    expect(await createCareersSiteRefresh({ io, enabled: () => true })({ nowMs: later, windowKey: "2026-12-04T04:00Z" })).toEqual({ processed: 1, failed: 0 });
     expect(calls.every(url => new URL(url).hostname.endsWith("example.com"))).toBe(true);
     expect(cachedCareersSite(example, later)?.checkedAt).toBe(later);
     expect(cachedCareersSite({ name: "Other", domain: "other.com" }, later)).toBeNull();
@@ -194,13 +196,13 @@ describe("the worldwide jobs lookup reads the board the official page proves", (
       "https://boards-api.greenhouse.io/v1/boards/exhiring": ghBoard,
       "https://boards-api.greenhouse.io/v1/boards/exhiring/jobs": ghJobs,
     });
-    expect(await lookupDiscoveredCompanyJobs(example, { io, now: () => T0 })).toMatchObject({
+    expect(await lookupDiscoveredCompanyJobs(example, { io, now: () => T0, careersSite: true })).toMatchObject({
       state: "listed", total: 1, source: { provider: "greenhouse", boardUrl: "https://job-boards.greenhouse.io/exhiring" }, jobs: [{ title: "Platform Engineer" }],
     });
   });
   it("never shows that same board when no official page links it", async () => {
     const { io } = world({ "https://boards-api.greenhouse.io/v1/boards/exhiring": ghBoard, "https://boards-api.greenhouse.io/v1/boards/exhiring/jobs": ghJobs });
-    expect((await lookupDiscoveredCompanyJobs(example, { io, now: () => T0 })).state).toBe("none");
+    expect((await lookupDiscoveredCompanyJobs(example, { io, now: () => T0, careersSite: true })).state).toBe("none");
   });
   it("lists the JobPosting jobs from the company's own job pages", async () => {
     const { io } = world({
@@ -208,11 +210,103 @@ describe("the worldwide jobs lookup reads the board the official page proves", (
       "https://example.com/sitemap.xml": `<urlset><url><loc>https://example.com/careers/jobs/55-site-reliability-engineer</loc></url></urlset>`,
       "https://example.com/careers/jobs/55-site-reliability-engineer": ld(posting("Site Reliability Engineer")),
     });
-    expect(await lookupDiscoveredCompanyJobs(example, { io, now: () => T0 })).toMatchObject({ state: "listed", source: { provider: "schema" }, jobs: [{ title: "Site Reliability Engineer" }] });
+    expect(await lookupDiscoveredCompanyJobs(example, { io, now: () => T0, careersSite: true })).toMatchObject({ state: "listed", source: { provider: "schema" }, jobs: [{ title: "Site Reliability Engineer" }] });
   });
   it("does not read a detected SmartRecruiters board and still answers honestly", async () => {
     const { io, calls } = world({ "https://example.com/careers": `<a href="https://jobs.smartrecruiters.com/Example/1">Jobs</a>` });
-    expect((await lookupDiscoveredCompanyJobs(example, { io, now: () => T0 })).state).toBe("none");
+    expect((await lookupDiscoveredCompanyJobs(example, { io, now: () => T0, careersSite: true })).state).toBe("none");
     expect(calls.some(url => url.includes("smartrecruiters"))).toBe(false);
+  });
+});
+
+describe("the switch (CAREERS_SITE_ENABLED, off until SEARCH-careers-site-release)", () => {
+  it("leaves the worldwide jobs lookup unchanged while off: no homepage, sitemap or job-page read", async () => {
+    const { io, calls } = world({
+      "https://example.com/": `<a href="/careers">Careers</a>`,
+      "https://example.com/careers": `<script src="https://boards.greenhouse.io/embed/job_board/js?for=exhiring"></script>`,
+      "https://boards-api.greenhouse.io/v1/boards/exhiring": { name: "Hiring at EX" },
+      "https://boards-api.greenhouse.io/v1/boards/exhiring/jobs": { jobs: [] },
+    });
+    expect((await lookupDiscoveredCompanyJobs(example, { io, now: () => T0, careersSite: false })).state).toBe("none");
+    expect(calls).not.toContain("https://example.com/");
+    expect(calls).not.toContain("https://example.com/sitemap.xml");
+    expect(calls.some(url => url.includes("exhiring"))).toBe(false);
+    expect(cachedCareersSite(example, T0)).toBeNull();
+  });
+  it("runs no refresh while off", async () => {
+    const { io, calls } = world({ "https://example.com/careers": "<h1>Careers</h1>" });
+    await careersSiteFor(example, { io, now: () => T0 });
+    calls.length = 0;
+    expect(await createCareersSiteRefresh({ io, enabled: () => false })({ nowMs: T0 + CAREERS_SITE_KEEP_VIEWED_MS / 7, windowKey: "w" })).toEqual({ processed: 0, failed: 0, skipped: "flag_off" });
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("D-452 sources: free, permitted and never around a block", () => {
+  const unread = [
+    ["SmartRecruiters", "https://jobs.smartrecruiters.com/Example/1-engineer"],
+    ["BambooHR", "https://example.bamboohr.com/careers/12"],
+    ["Rippling", "https://ats.rippling.com/example/jobs/abc"],
+    ["Workday", "https://example.wd5.myworkdayjobs.com/External/job/Pune/Engineer_R1"],
+    ["iCIMS", "https://careers-example.icims.com/jobs/1/engineer/job"],
+    ["JazzHR", "https://example.applytojob.com/apply/abc/Engineer"],
+    ["Breezy", "https://example.breezy.hr/p/abc-engineer"],
+  ] as const;
+  it.each(unread)("links but never requests a %s board the careers page names", async (_provider, link) => {
+    const { io, calls } = world({ "https://example.com/careers": `<h1>Careers</h1><a href="${link}">Engineer</a>` });
+    expect((await lookupDiscoveredCompanyJobs(example, { io, now: () => T0, careersSite: true })).state).toBe("none");
+    const host = new URL(link).hostname;
+    expect(calls.filter(url => new URL(url).hostname === host || (host.endsWith("bamboohr.com") && url.includes("bamboohr")) || (host === "ats.rippling.com" && url.includes("rippling")))).toEqual([]);
+    expect(cachedCareersSite(example, T0)).toMatchObject({ careersUrl: "https://example.com/careers", board: { readable: false } });
+  });
+  it("reads no job page robots.txt disallows, and lists no partial set", async () => {
+    const { io, calls } = world({
+      "https://example.com/robots.txt": "User-agent: *\nDisallow: /careers/jobs/",
+      "https://example.com/careers": "<h1>Careers</h1>",
+      "https://example.com/sitemap.xml": `<urlset><url><loc>https://example.com/careers/jobs/7-engineer</loc></url></urlset>`,
+      "https://example.com/careers/jobs/7-engineer": ld(posting("Engineer")),
+    });
+    expect(await detectCareersSite(example, { io })).toMatchObject({ state: "found", careersUrl: "https://example.com/careers", schemaJobs: null });
+    expect(calls).not.toContain("https://example.com/careers/jobs/7-engineer");
+  });
+  it.each([429, 403])("leaves a host that answers %i alone for an hour, then asks again", async status => {
+    const { io, calls } = world({ "https://example.com/": { status } });
+    await detectCareersSite(example, { io, now: () => T0 });
+    expect(calls).toContain("https://example.com/");
+    const onExample = () => calls.filter(url => new URL(url).hostname === "example.com");
+    calls.length = 0;
+    await detectCareersSite(example, { io, now: () => T0 + 60_000 });
+    expect(onExample()).toEqual([]);
+    await detectCareersSite(example, { io, now: () => T0 + CAREERS_SITE_HOST_BACKOFF_MS + 1 });
+    expect(onExample()).toContain("https://example.com/");
+  });
+  it("links no guessed path that is a soft not-found page, but trusts the page the homepage links", async () => {
+    const soft = world({ "https://example.com/": "<title>Example</title>", "https://example.com/careers": "<title>Example</title><h1>Page not found</h1>" });
+    expect(await detectCareersSite(example, { io: soft.io })).toMatchObject({ state: "none", careersUrl: null });
+    const linked = world({ "https://example.com/": `<a href="/about/team-up">Careers</a>`, "https://example.com/about/team-up": "<p>Hello</p>" });
+    expect(await detectCareersSite(example, { io: linked.io })).toMatchObject({ state: "found", careersUrl: "https://example.com/about/team-up" });
+  });
+});
+
+describe("JobPosting freshness (D-452 (8))", () => {
+  const site = {
+    "https://example.com/careers": "<h1>Careers</h1>",
+    "https://example.com/sitemap.xml": `<urlset><url><loc>https://example.com/careers/jobs/55-site-reliability-engineer</loc></url></urlset>`,
+    "https://example.com/careers/jobs/55-site-reliability-engineer": ld(posting("Site Reliability Engineer")),
+  };
+  it("dates a JobPosting list by when its pages were read, never by the later view", async () => {
+    const { io } = world(site);
+    await careersSiteFor(example, { io, now: () => T0 });
+    const later = T0 + 30 * 60_000;
+    expect(await lookupDiscoveredCompanyJobs(example, { io, now: () => later, careersSite: true })).toMatchObject({ state: "listed", source: { provider: "schema" }, checkedAt: new Date(T0).toISOString() });
+  });
+  it("re-reads a JobPosting list hourly and a plain careers page only before it ages out", async () => {
+    const { io } = world({ ...site, "https://other.com/careers": "<h1>Careers</h1>" });
+    await careersSiteFor(example, { io, now: () => T0 });
+    await careersSiteFor({ name: "Other", domain: "other.com" }, { io, now: () => T0 });
+    const hourLater = T0 + CAREERS_SITE_SCHEMA_REFRESH_AFTER_MS;
+    expect(await createCareersSiteRefresh({ io, enabled: () => true })({ nowMs: hourLater, windowKey: "w" })).toEqual({ processed: 1, failed: 0 });
+    expect(cachedCareersSite(example, hourLater)?.checkedAt).toBe(hourLater);
+    expect(cachedCareersSite({ name: "Other", domain: "other.com" }, hourLater)?.checkedAt).toBe(T0);
   });
 });

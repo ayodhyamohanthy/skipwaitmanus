@@ -2,9 +2,9 @@
 // careers page once found. Public and signed-out like the search it follows; the query is Zod-validated and
 // one client is rate limited. A cached check answers at once; otherwise the route joins (or starts) one
 // bounded check (server/careersSite.ts), waits at most CAREERS_SITE_ROUTE_WAIT_MS and answers null while it
-// is still looking. Only a settled answer is publicly cached.
+// is still looking. Only a settled answer is publicly cached. Off (CAREERS_SITE_ENABLED false): 404, nothing read.
 import type { Express } from "express";
-import { CAREERS_SITE_RATE_LIMIT, careersSiteQuerySchema, type CareersSiteResponse } from "../shared/careersSite";
+import { CAREERS_SITE_ENABLED, CAREERS_SITE_RATE_LIMIT, careersSiteQuerySchema, type CareersSiteResponse } from "../shared/careersSite";
 import type { DiscoveredCompanyRef } from "../shared/discoveredJobs";
 import { careersSiteFor, type CareersSite } from "./careersSite";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
@@ -15,6 +15,7 @@ const WINDOW_MS = 60_000;
 const MAX_CLIENTS = 5_000;
 
 export type CareersSiteRouteDeps = {
+  enabled?: boolean;
   find?: (company: DiscoveredCompanyRef) => Promise<CareersSite>;
   now?: () => number;
   waitMs?: number;
@@ -22,11 +23,13 @@ export type CareersSiteRouteDeps = {
 
 export function registerCareersSiteRoutes(app: Express, deps: CareersSiteRouteDeps = {}) {
   const hits = new Map<string, { start: number; count: number }>();
+  const enabled = deps.enabled ?? CAREERS_SITE_ENABLED;
   const now = deps.now ?? (() => Date.now());
   const find = deps.find ?? (company => careersSiteFor(company));
   let calls = 0;
 
   app.get("/api/careers-site", async (req, res) => {
+    if (!enabled) return res.status(404).set("Cache-Control", "no-store").json({ error: "Not found" });
     const parsed = careersSiteQuerySchema.safeParse(req.query);
     if (!parsed.success) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid company" });
 

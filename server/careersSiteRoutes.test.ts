@@ -2,7 +2,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { CAREERS_SITE_RATE_LIMIT, careersSiteResponseSchema } from "@shared/careersSite";
+import { CAREERS_SITE_ENABLED, CAREERS_SITE_RATE_LIMIT, careersSiteResponseSchema } from "@shared/careersSite";
 import type { CareersSite } from "./careersSite";
 import { registerCareersSiteRoutes, type CareersSiteRouteDeps } from "./careersSiteRoutes";
 
@@ -10,10 +10,20 @@ vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
 
 const T0 = Date.parse("2026-12-03T10:00:00.000Z");
 const site = (over: Partial<CareersSite> = {}): CareersSite => ({ domain: "example.com", state: "found", careersUrl: "https://example.com/careers", board: null, schemaJobs: null, checkedAt: T0, ...over });
-const appWith = (deps: CareersSiteRouteDeps) => { const app = express(); registerCareersSiteRoutes(app, { now: () => T0, ...deps }); return app; };
+const appWith = (deps: CareersSiteRouteDeps) => { const app = express(); registerCareersSiteRoutes(app, { enabled: true, now: () => T0, ...deps }); return app; };
 const get = (app: express.Express, query: Record<string, string> = { name: "Example", domain: "example.com" }) => request(app).get("/api/careers-site").query(query);
 
 describe("GET /api/careers-site", () => {
+  it("is off until SEARCH-careers-site-release: 404, nothing checked", async () => {
+    expect(CAREERS_SITE_ENABLED).toBe(false);
+    const find = vi.fn(async () => site());
+    const app = express();
+    registerCareersSiteRoutes(app, { find });
+    const res = await get(app);
+    expect(res.status).toBe(404);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(find).not.toHaveBeenCalled();
+  });
   it("answers the found careers page, publicly cached, in the shared contract", async () => {
     const find = vi.fn(async () => site());
     const res = await get(appWith({ find }));
