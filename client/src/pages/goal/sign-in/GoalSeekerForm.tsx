@@ -5,7 +5,7 @@
 // is an emailed sign-in link + code (GoalSeekerEmailCode); password stays one tap away.
 // New accounts are link-based (Option B, D-078 ruling 2). Referrers never render this.
 import { CircleAlert, Eye, EyeOff, MailCheck } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Link } from "wouter";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
@@ -43,19 +43,38 @@ export function GoalPasskeyManageLink() {
   return <a href="/sign-in?passkeys=manage" className="inline-flex min-h-11 items-center text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Manage saved passkeys</a>;
 }
 
-/** Passkey and social sign-in, shown under either seeker method. */
-function SeekerAlternatives({ returnTo, enabled }: { returnTo: string; enabled: boolean }) {
+/**
+ * D-440: under either seeker method, Google is the one alternative shown up front; the saved-passkey
+ * button, the other providers, the password switch and passkey management sit behind one
+ * "More ways to sign in" toggle. Every method stays one tap away (D-030/D-049/D-406/D-408 unchanged);
+ * a saved passkey is still offered by the email field's autofill without opening the toggle.
+ */
+function SeekerAlternatives({ returnTo, enabled, onUsePassword }: { returnTo: string; enabled: boolean; onUsePassword?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
   return (
     <>
       <div className="flex items-center gap-3 text-g-meta text-g-ink-3" aria-hidden="true"><span className="h-px flex-1 bg-g-hairline" />or<span className="h-px flex-1 bg-g-hairline" /></div>
-      <PasskeySignInButton enabled={enabled} returnTo={returnTo} />
-      <div className="grid gap-2 gdesk:grid-cols-2">
-        {GOAL_SEEKER_SOCIAL.map((item, index) => (
-          <GoalButton key={item.id} type="button" variant="outline" className={`w-full border-g-control-edge${index === 0 ? " gdesk:col-span-2" : ""}`} onClick={() => window.location.assign(goalSeekerSocialUrl(item.id, returnTo))}>
-            Continue with {item.label}
-          </GoalButton>
-        ))}
-      </div>
+      <GoalButton type="button" variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(goalSeekerSocialUrl("google", returnTo))}>
+        Continue with Google
+      </GoalButton>
+      <GoalButton type="button" variant="ghost" className="w-full" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
+        {open ? "Fewer options" : "More ways to sign in"}
+      </GoalButton>
+      {open ? (
+        <div id={panelId} role="group" aria-label="More ways to sign in" className="grid gap-2">
+          <PasskeySignInButton enabled={enabled} returnTo={returnTo} />
+          <div className="grid gap-2 gdesk:grid-cols-2">
+            {GOAL_SEEKER_SOCIAL.filter(item => item.id !== "google").map(item => (
+              <GoalButton key={item.id} type="button" variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(goalSeekerSocialUrl(item.id, returnTo))}>
+                Continue with {item.label}
+              </GoalButton>
+            ))}
+          </div>
+          {onUsePassword ? <GoalButton type="button" variant="outline" className="w-full border-g-control-edge" onClick={onUsePassword}>Use a password instead</GoalButton> : null}
+          <div className="text-center"><GoalPasskeyManageLink /></div>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -74,9 +93,14 @@ export function GoalSeekerForm({ returnTo, emailLinkEnabled = EMAIL_SIGN_IN_LINK
           : <GoalSeekerPasswordForm compact returnTo={returnTo} />}
         {!enteringCode ? <>
           <GoalButton variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(goalSeekerSocialUrl("google", returnTo))}>Continue with Google</GoalButton>
-          <GoalButton variant="ghost" className="w-full" onClick={() => { setMethod(emailLinkEnabled ? "email" : "password"); setMoreOpen(true); }}>More ways to sign in</GoalButton>
         </> : null}
-        <GoalSheet open={moreOpen} onOpenChange={setMoreOpen} title="More ways to sign in" description="Use the same account with another sign-in method.">
+        <GoalSheet
+          open={moreOpen}
+          onOpenChange={setMoreOpen}
+          title="More ways to sign in"
+          description="Use the same account with another sign-in method."
+          trigger={!enteringCode ? <GoalButton variant="ghost" className="w-full" onClick={() => setMethod(emailLinkEnabled ? "email" : "password")}>More ways to sign in</GoalButton> : undefined}
+        >
           <div className="max-h-[calc(100dvh-120px)] overflow-y-auto overscroll-contain">
             {emailLinkEnabled && method === "password"
               ? <GoalSeekerPasswordForm compact returnTo={returnTo} onUseEmail={() => setMoreOpen(false)} />
@@ -97,8 +121,8 @@ export function GoalSeekerForm({ returnTo, emailLinkEnabled = EMAIL_SIGN_IN_LINK
   if (emailLinkEnabled && method === "email") {
     return (
       <div className="grid gap-3">
-        <GoalSeekerEmailCode returnTo={returnTo} emailFieldId={SEEKER_EMAIL_FIELD_ID} passkeysEnabled={passkeys.enabled} onUsePassword={() => setMethod("password")} />
-        <SeekerAlternatives returnTo={returnTo} enabled={passkeys.enabled} />
+        <GoalSeekerEmailCode returnTo={returnTo} emailFieldId={SEEKER_EMAIL_FIELD_ID} passkeysEnabled={passkeys.enabled} onUsePassword={() => setMethod("password")} passwordLinkInline={false} />
+        <SeekerAlternatives returnTo={returnTo} enabled={passkeys.enabled} onUsePassword={() => setMethod("password")} />
       </div>
     );
   }

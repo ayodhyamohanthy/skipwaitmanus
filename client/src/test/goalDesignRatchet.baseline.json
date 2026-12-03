@@ -196,12 +196,6 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/pages/EmployerBilling.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/pages/Plans.tsx",
       "kitImport": true,
       "surfaceSwitch": false,

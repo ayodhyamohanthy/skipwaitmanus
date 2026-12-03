@@ -35,6 +35,8 @@ const DRY_RUN = {
   toCreate: [], correct: [], mismatched: [], blocked: [], extras: [], excluded: [],
   counts: { desired: 0, correct: 0, mismatched: 0, blocked: 0, toCreate: 0, itemPricesToCreate: 2, extras: 0, excluded: 0 },
 };
+const PRICE_ACTION = { kind: "item_price", params: { id: "early-mid-inr-monthly", name: "early-mid-inr-monthly", itemId: "early-mid", itemType: "plan", pricingModel: "flat_fee", price: 22900, currencyCode: "INR", externalName: "Early to Mid", period: 1, periodUnit: "month", billingCycles: null } };
+const DRY_RUN_TO_APPLY = { ...DRY_RUN, toCreate: [PRICE_ACTION], counts: { ...DRY_RUN.counts, toCreate: 1, itemPricesToCreate: 1 } };
 const EMPTY_PAYMENTS = { payments: [] };
 const PAYMENT = { id: 7, provider: "chargebee", providerHostedPageId: "hosted-7", checkoutIntentId: null, userId: 3, role: "job_seeker", tokenCount: 3, amount: 499, currency: "INR", reconciliationReason: "Held", createdAt: "2026-11-04T00:00:00.000Z", userEmail: null, reviewKind: "awaiting_credit" };
 
@@ -255,6 +257,15 @@ describe("goal /admin/payments row confirm lifecycle", () => {
   });
 });
 
+describe("goal /admin/payments empty state", () => {
+  it("never tells the admin that money is refunded from this page", async () => {
+    render(<GoalAdminPayments />);
+    expect(await screen.findByText("No completed payments yet.")).toBeTruthy();
+    expect(screen.getByText(/Money is refunded in the Chargebee dashboard, never on this page/)).toBeTruthy();
+    expect(screen.queryByText(/appear here for refunds/)).toBeNull();
+  });
+});
+
 describe("goal /admin/catalog-sync", () => {
   it("reads the dry run and shows its site and plan", async () => {
     const { container } = render(<GoalAdminCatalogSync />);
@@ -315,9 +326,46 @@ describe("goal /admin/catalog-sync", () => {
     expect(container.querySelectorAll("button button, a button, button a").length).toBe(0);
   });
 
-  it("applies only after the site is typed, with the exact plan hash and confirm site", async () => {
+  it("marks only counts that need attention, so a healthy match never shows a warning dot", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ ...DRY_RUN, counts: { desired: 14, correct: 14, mismatched: 0, blocked: 0, toCreate: 0, itemPricesToCreate: 0, extras: 138, excluded: 34 } })));
     render(<GoalAdminCatalogSync />);
     await screen.findByRole("heading", { name: "skipwait-test" });
+    for (const label of ["Desired in the catalog", "Matching the sold catalog", "On the site but not for sale", "Excluded from the sync"]) {
+      const status = screen.getByText(label).closest("li")?.querySelector('[data-testid="goal-status"]');
+      expect(status?.className).toContain("text-g-ink");
+      expect(status?.className).not.toContain("text-g-amber");
+    }
+  });
+
+  it("still marks a count that needs attention when it is above zero", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply(DRY_RUN_TO_APPLY)));
+    render(<GoalAdminCatalogSync />);
+    await screen.findByRole("heading", { name: "skipwait-test" });
+    const status = screen.getByText("Item prices to create").closest("li")?.querySelector('[data-testid="goal-status"]');
+    expect(status?.className).toContain("text-g-amber");
+  });
+
+  it("offers no apply when the live site already matches the catalog (nothing to create)", async () => {
+    render(<GoalAdminCatalogSync />);
+    await screen.findByRole("heading", { name: "skipwait-test" });
+    expect(screen.getByText(/already matches the catalog, so there is nothing to apply/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Apply the catalog plan" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Type the site to confirm" })).toBeNull();
+    expect(screen.queryByText(/listed above/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Run the dry run again" }));
+    await waitFor(() => expect(calls.filter(call => call.url === "/api/admin/billing/catalog-sync").length).toBe(2));
+    expect(calls.some(call => call.url.includes("/catalog-sync/apply"))).toBe(false);
+  });
+
+  it("applies only after the site is typed, with the exact plan hash and confirm site", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (url.includes("/catalog-sync/apply")) return reply({ outcome: "applied", site: "skipwait-test", environment: "test", planHash: HASH, created: [], failed: null, notAttempted: [], stoppedReason: null });
+      return reply(DRY_RUN_TO_APPLY);
+    }));
+    render(<GoalAdminCatalogSync />);
+    await screen.findByRole("heading", { name: "skipwait-test" });
+    expect(screen.getByText(/Apply the 1 object listed below on the test site/)).toBeTruthy();
     const apply = screen.getByRole("button", { name: "Apply the catalog plan" });
     expect(apply.getAttribute("aria-disabled")).toBe("true");
     fireEvent.change(screen.getByRole("textbox", { name: "Type the site to confirm" }), { target: { value: "skipwait-test" } });

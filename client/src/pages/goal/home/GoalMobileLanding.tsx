@@ -4,7 +4,7 @@
 // opens the work-email sign-in with the role carried (login rule D-030: referrer surfaces offer only
 // the work-email code, via referrerSignInHref). The long proof sections live on /how-it-works.
 // Shown only on phones while MOBILE_LANDING_V2 is on (Home.tsx); desktop keeps GoalLandingV9.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import CookieConsent from "@/components/CookieConsent";
@@ -17,7 +17,15 @@ import { FREE_ASKS_PER_MONTH } from "@shared/moneyCopy";
 
 export default function GoalMobileLanding() {
   const [, setLocation] = useLocation();
-  const [q, setQ] = useState("");
+  const boot = () => (typeof window === "undefined" ? {} : window) as { __swLandingQuery?: string; __swLandingFocus?: boolean };
+  const [q, setQ] = useState(() => boot().__swLandingQuery ?? "");
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (boot().__swLandingFocus) {
+      inputRef.current?.focus();
+      boot().__swLandingFocus = false;
+    }
+  }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const term = q.trim();
@@ -35,12 +43,11 @@ export default function GoalMobileLanding() {
         <p className="text-g-small leading-[1.45] text-g-ink-2 max-[360px]:text-g-meta">{MOBILE_LANDING.lead}</p>
         <p className="text-g-label font-semibold text-g-ink">{MOBILE_LANDING.question}</p>
 
-        <section aria-labelledby={GOAL_NEXT_STEP_HEADING_ID} className="rounded-g-popover border-2 border-g-ink p-3 max-[360px]:p-2.5">
+        <section aria-labelledby={GOAL_NEXT_STEP_HEADING_ID} className="rounded-g-popover border-2 border-g-ink p-3 max-[360px]:p-2">
           <h2 id={GOAL_NEXT_STEP_HEADING_ID} className="text-[17px] font-semibold">{MOBILE_LANDING.seekerTitle}</h2>
-          {/* Stacked so the whole hint shows; side by side below 375px wide, where height runs out. */}
-          <form onSubmit={submit} className="mt-2 flex flex-col gap-1.5 max-[374px]:flex-row max-[374px]:items-center max-[374px]:gap-2" role="search">
-            <div className="min-w-0 flex-1"><GoalSearchInput label={MOBILE_LANDING.seekerPlaceholder} value={q} onChange={setQ} placeholder={MOBILE_LANDING.seekerPlaceholder} /></div>
-            <GoalButton type="submit" variant="primary" touch="large" className="w-full max-[374px]:w-auto max-[374px]:shrink-0">{MOBILE_LANDING.seekerSubmit}</GoalButton>
+          <form action="/explore" method="get" onSubmit={submit} className="mt-2 flex flex-col gap-1.5" role="search">
+            <div className="min-w-0 max-[360px]:[&_input]:pl-9 max-[360px]:[&_input]:pr-2 max-[360px]:[&_svg]:left-2 max-[360px]:[&_svg]:size-4"><GoalSearchInput inputRef={inputRef} name="q" label={MOBILE_LANDING.seekerPlaceholder} value={q} onChange={setQ} placeholder={MOBILE_LANDING.seekerPlaceholder} /></div>
+            <GoalButton type="submit" variant="primary" touch="large" className="w-full">{MOBILE_LANDING.seekerSubmit}</GoalButton>
           </form>
           <p className="mt-1 text-g-meta text-g-ink-2">{mobileLandingFreeNote(FREE_ASKS_PER_MONTH)}</p>
         </section>

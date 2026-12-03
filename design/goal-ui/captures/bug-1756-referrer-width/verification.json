@@ -1,0 +1,68 @@
+{
+  "session": "Cline GPT-6 · cd20",
+  "date": "2026-12-01",
+  "main": "3963363b47206bab6ea98eec49c76803fba607ea",
+  "claim": "73f400efdcb76efcca2986456def246787d2e235",
+  "environment": "local Vite, synthetic signed-out authentication",
+  "viewports": [
+    {
+      "width": 320,
+      "height": 568,
+      "rootScrollWidth": 320,
+      "bodyScrollWidth": 320,
+      "buttonWidth": 246,
+      "buttonHeight": 58,
+      "labelLines": 2,
+      "iconWidth": 16,
+      "iconHeight": 16,
+      "errors": [],
+      "unexpected": []
+    },
+    {
+      "width": 360,
+      "height": 640,
+      "rootScrollWidth": 360,
+      "bodyScrollWidth": 360,
+      "buttonWidth": 286,
+      "buttonHeight": 58,
+      "labelLines": 2,
+      "iconWidth": 16,
+      "iconHeight": 16,
+      "errors": [],
+      "unexpected": []
+    },
+    {
+      "width": 390,
+      "height": 664,
+      "rootScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "buttonWidth": 287.703125,
+      "buttonHeight": 44,
+      "labelLines": 1,
+      "iconWidth": 16,
+      "iconHeight": 16,
+      "errors": [],
+      "unexpected": []
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "rootScrollWidth": 1280,
+      "bodyScrollWidth": 1280,
+      "buttonWidth": 287.703125,
+      "buttonHeight": 40,
+      "labelLines": 1,
+      "iconWidth": 16,
+      "iconHeight": 16,
+      "errors": [],
+      "unexpected": []
+    }
+  ],
+  "checks": {
+    "browser-green": "passed",
+    "focused": "passed",
+    "check": "passed",
+    "build": "passed",
+    "audits": "passed"
+  }
+}

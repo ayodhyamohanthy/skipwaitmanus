@@ -18,7 +18,8 @@ const EMPLOYER_PW = "employer-fixture-password-03";
 const API_SHA = "a".repeat(40);
 const WEB_SHA = "b".repeat(40);
 
-type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; signOutVisible?: boolean; throws?: string };
+type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; signOutVisible?: boolean; throws?: string };
+type ScreenshotOptions = { path: string; fullPage: boolean; animations?: "disabled" | "allow" };
 
 /** A fake Playwright: records every call so the tests can prove what was (and was not) requested. */
 function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Record<string, number>, pages = {} as Record<string, PageScript>, echoPasswordInError = false } = {}) {
@@ -27,6 +28,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
   const lines: string[] = [];
   const summaries: string[] = [];
   const outputs: string[] = [];
+  const screenshots: ScreenshotOptions[] = [];
   const launch = async () => ({
     newContext: async () => {
       let role = "";
@@ -41,6 +43,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
         newPage: async () => {
           const handlers: Record<string, (arg: unknown) => void> = {};
           let width = 0, current = "", menuOpen = false;
+          const appeared = new Set<string>(); // QA-account-menu-wait: a late button shows once waited for
           const pageScript = () => pages[`${role}${current}@${width}`] ?? pages[`${role}${current}`] ?? {};
           return {
             setViewportSize: async (v: { width: number }) => { width = v.width; },
@@ -66,9 +69,16 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
               calls.push(`LOCATOR ${roleName} ${options.name} ${key}`);
               if (roleName === "button" && options.name === "Account menu" && options.exact === true) {
                 return {
+                  waitFor: async (opts: { state: string; timeout: number }) => {
+                    calls.push(`WAIT Account menu ${key} ${opts.state} ${opts.timeout}`);
+                    if (pageScript().accountMenuButtonVisible === false) throw new Error("button not visible");
+                    appeared.add(key);
+                  },
                   isVisible: async () => {
                     calls.push(`VISIBLE Account menu ${key}`);
-                    return pageScript().accountMenuButtonVisible !== false;
+                    const s = pageScript();
+                    if (s.accountMenuButtonVisible === false) return false;
+                    return s.accountMenuButtonLate ? appeared.has(key) : true;
                   },
                   click: async () => { calls.push(`CLICK Account menu ${key}`); menuOpen = true; },
                 };
@@ -84,7 +94,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
               throw new Error("unexpected role locator");
             },
             keyboard: { press: async (key: string) => { calls.push(`KEY ${key} ${role}${current}@${width}`); menuOpen = false; } },
-            screenshot: async (o: { path: string }) => { calls.push(`SCREENSHOT ${o.path}`); files.set(o.path, "png"); },
+            screenshot: async (o: ScreenshotOptions) => { screenshots.push({ ...o }); calls.push(`SCREENSHOT ${o.path}`); files.set(o.path, "png"); },
             close: async () => {},
           };
         },
@@ -108,7 +118,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
     log: (line: string) => { lines.push(line); },
     outDir: "live-qa",
   };
-  return { io, calls, files, lines, summaries, outputs };
+  return { io, calls, files, lines, summaries, outputs, screenshots };
 }
 const run = (h: ReturnType<typeof harness>, extra: object = {}) =>
   runLiveQa({ roles: ["seeker", "referrer"], passwords: { seeker: SEEKER_PW, referrer: REFERRER_PW }, trigger: "workflow_dispatch", ...h.io, ...extra });
@@ -132,7 +142,7 @@ describe("constants", () => {
     });
   });
   it("captures the packet's routes at 1280 and 390 and never /admin", () => {
-    expect(ROUTES.seeker).toEqual(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support"]);
+    expect(ROUTES.seeker).toEqual(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]);
     expect(ROUTES.referrer).toEqual(["/referrer-home", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]);
     expect(ROUTES.employer).toEqual(["/employer", "/employer/talent", "/employer/billing"]);
     expect(VIEWPORTS).toEqual([{ width: 1280, height: 900 }, { width: 390, height: 844 }]);
@@ -208,6 +218,36 @@ describe("runLiveQa", () => {
     expect(h.summaries.join("")).toContain("| seeker | /plans | 1280 | 200 |");
   });
 
+  it("captures all four assistant routes in a seeker-only run without assistant actions", async () => {
+    const assistantRoutes = ["/assistants", "/approve", "/connect-assistant", "/agents"];
+    const h = harness();
+    const { code, summary } = await run(h, { roles: ["seeker"], passwords: { seeker: SEEKER_PW, referrer: "" } });
+    expect(code).toBe(0);
+    expect(summary.roles).toHaveLength(1);
+    expect(summary.roles[0]).toMatchObject({ role: "seeker", signIn: { ok: true, status: 200 } });
+    expect(h.calls.filter(c => /^(POST|PUT|PATCH|DELETE) /.test(c))).toEqual([
+      `POST ${ORIGIN}/api/auth/reviewer/sign-in seeker@reviewer.skipwait.me`,
+    ]);
+    for (const route of assistantRoutes) {
+      expect(summary.roles[0].routes.filter((r: { route: string }) => r.route === route)).toMatchObject(VIEWPORTS.map(({ width }) => ({
+        route, width, status: 200, title: `Title ${route}`, finalPath: route,
+        capture: `seeker/${route.slice(1)}-${width}.png`,
+        accountMenuCapture: `seeker/${route.slice(1)}-${width}-account-menu.png`,
+        fails: [], findings: [],
+      })));
+      for (const { width } of VIEWPORTS) {
+        expect(h.calls).toContain(`GOTO ${ORIGIN}${route} ${width}`);
+        expect(h.files.get(path.join("live-qa", "seeker", `${route.slice(1)}-${width}.png`))).toBe("png");
+        expect(h.files.get(path.join("live-qa", "seeker", `${route.slice(1)}-${width}-account-menu.png`))).toBe("png");
+        expect(h.summaries.join("")).toContain(`| seeker | ${route} | ${width} | 200 | Title ${route} | ok |`);
+      }
+    }
+    const visited = summary.roles[0].routes.map((r: { route: string; width: number }) => `seeker${r.route}@${r.width}`);
+    expect(h.calls.filter(c => c.startsWith("CLICK "))).toEqual(visited.map((key: string) => `CLICK Account menu ${key}`));
+    expect(h.calls.filter(c => c.startsWith("KEY "))).toEqual(visited.map((key: string) => `KEY Escape ${key}`));
+    expect(JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}")).toEqual(summary);
+  });
+
   it("opens the account menu on every signed-in route and viewport, captures it, then only presses Escape", async () => {
     const h = harness();
     const { code, summary } = await run(h);
@@ -222,9 +262,10 @@ describe("runLiveQa", () => {
         for (const viewport of VIEWPORTS) expect(h.calls).toContain(`CLICK Account menu ${role}${route}@${viewport.width}`);
       }
     }
-    const first = h.calls.filter(c => /^(LOCATOR|VISIBLE|CLICK|WAIT|KEY) /.test(c)).slice(0, 4);
+    const first = h.calls.filter(c => /^(LOCATOR|VISIBLE|CLICK|WAIT|KEY) /.test(c)).slice(0, 5);
     expect(first).toEqual([
       "LOCATOR button Account menu seeker/plans@1280",
+      "WAIT Account menu seeker/plans@1280 visible 5000",
       "VISIBLE Account menu seeker/plans@1280",
       "CLICK Account menu seeker/plans@1280",
       "LOCATOR menuitem Sign out seeker/plans@1280",
@@ -232,6 +273,35 @@ describe("runLiveQa", () => {
     expect(h.files.has(path.join("live-qa", "seeker", "plans-1280-account-menu.png"))).toBe(true);
     const saved = JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}");
     expect(saved.roles[0].routes[0].accountMenuCapture).toBe("seeker/plans-1280-account-menu.png");
+  });
+
+  it("fast-forwards only open-menu capture animations on every role, route and viewport", async () => {
+    const h = harness();
+    const roles = parseRoles("all");
+    const { code } = await run(h, { roles, passwords: { seeker: SEEKER_PW, referrer: REFERRER_PW, employer: EMPLOYER_PW } });
+    expect(code).toBe(0);
+    expect(h.screenshots).toEqual(roles.flatMap(role => VIEWPORTS.flatMap(({ width }) => ROUTES[role].flatMap(route => {
+      const file = captureName(route, width);
+      return [
+        { path: path.join("live-qa", role, file), fullPage: true },
+        { path: path.join("live-qa", role, file.replace(/\.png$/, "-account-menu.png")), fullPage: true, animations: "disabled" },
+      ];
+    }))));
+  });
+
+  it("QA-account-menu-wait: waits for an account button that renders late instead of failing the page (#1771, #1794, #1830, #1866)", async () => {
+    const h = harness({ pages: { "seeker/plans@390": { accountMenuButtonLate: true } } });
+    const { code, summary } = await run(h);
+    const late = summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/plans" && r.width === 390);
+    expect(late.fails).toEqual([]);
+    expect(code).toBe(0);
+    const order = h.calls.filter(c => c.endsWith("Account menu seeker/plans@390") || c.startsWith("WAIT Account menu seeker/plans@390"));
+    expect(order).toEqual([
+      "LOCATOR button Account menu seeker/plans@390",
+      "WAIT Account menu seeker/plans@390 visible 5000",
+      "VISIBLE Account menu seeker/plans@390",
+      "CLICK Account menu seeker/plans@390",
+    ]);
   });
 
   it("records a missing account button as stable route-and-width failures for one deduplicated automated issue", async () => {
@@ -301,6 +371,24 @@ describe("runLiveQa", () => {
     expect(findingsOnly.summaries.join("")).toContain("scrolls sideways at 390");
     const fivexx = harness({ pages: { "referrer/queue": { status: 502 } } });
     expect((await run(fivexx)).code).toBe(1);
+  });
+
+  it("propagates assistant page errors and mobile overflow through the existing failure and bug rules", async () => {
+    const h = harness({ pages: {
+      "seeker/approve@1280": { pageError: "approval render failed" },
+      "seeker/agents@390": { sideways: true },
+    } });
+    const { code, summary } = await run(h, { roles: ["seeker"], passwords: { seeker: SEEKER_PW, referrer: "" } });
+    expect(code).toBe(1);
+    expect(summary.roles[0].routes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ route: "/approve", width: 1280, fails: ["uncaught error: approval render failed"], findings: [] }),
+      expect.objectContaining({ route: "/agents", width: 390, fails: [], findings: ["scrolls sideways at 390"] }),
+    ]));
+    const saved = JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}");
+    expect(saved).toEqual(summary);
+    expect(bugsFromSummary(saved).map(bug => bug.key)).toEqual(["seeker:/approve", "seeker:/agents"]);
+    expect(h.summaries.join("")).toContain("| seeker | /approve | 1280 | 200 | Title /approve | FAIL: uncaught error: approval render failed |");
+    expect(h.summaries.join("")).toContain("| seeker | /agents | 390 | 200 | Title /agents | scrolls sideways at 390 |");
   });
 
   it("records every 4xx request with its method and path, never its query string, and does not fail the run for it", async () => {

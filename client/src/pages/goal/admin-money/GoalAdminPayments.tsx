@@ -158,7 +158,7 @@ export default function GoalAdminPayments() {
             </li>
           ))}</ul>
         ) : null}
-        {queueLoaded && !loading && !error && !recent.length ? <GoalEmptyState title="No completed payments yet." body="Credited credit-pack payments appear here for refunds." /> : null}
+        {queueLoaded && !loading && !error && !recent.length ? <GoalEmptyState title="No completed payments yet." body="Credited credit-pack payments appear here. Money is refunded in the Chargebee dashboard, never on this page." /> : null}
       </section>
       {refundTarget ? (
         <div role="dialog" aria-modal="true" aria-label="Confirm credit revocation" className="fixed inset-0 z-50 grid place-items-center bg-g-canvas/80 p-4">

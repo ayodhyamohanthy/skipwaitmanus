@@ -1,0 +1,43 @@
+# Three features that make SkipWait the first place people go for a referral (D-456)
+
+> Owner, Dec 3 2026: "you have full freedom to iplement 10/10 features which helps us be #1 job referral platform", then "push to repo agents will build".
+
+Chosen by a Claude Code session after reading the open queue so none duplicates a registered row (alerts, thank-yous, WhatsApp share, request status help, answer-time expectations and the reasons coach already exist or are queued). Each row below is file-owned and built behind a switch that starts off (D-223), lands on green required CI, and carries a `Human:` line (D-454) and the 30-second gauge (D-442).
+
+## 1. `REFER-packet`: the referral packet (referrer, Tier 2)
+
+**Human:** a referrer who just said yes. They want to finish the referral in their company's own portal in a minute. They fear retyping details wrong and looking careless. They expect everything in one place. **Principle:** effort is the enemy (Fogg, B = MAP); peak-end (the last step should feel easy and good).
+
+**What it does:** right after the referrer accepts (D-019(e): the candidate's name and files are visible only then), the request opens a "Referral packet". It lists each field employer referral forms usually ask for, each with its own copy button: full name, email, phone if the seeker shared it, LinkedIn URL, the job link and the job ID when the posting has one, and a two-line summary of why they fit, taken from the seeker's own reasons. It also offers one résumé download. Under the fields sit "Open <Company>'s careers page" (D-432 (1)) and the existing "Mark as referred" action, so finishing happens in the same place.
+
+**10/10 precheck (D-437):** keyboard and screen-reader copy buttons announce "Copied"; it works at 390 px, where long names and emails wrap; missing fields are left out, never shown blank or invented; a failed copy leaves the text selectable; and nothing appears before acceptance or after access ends (D-038 lapse, block, withdrawal). Copy events are counted, consent-respecting; the metric is the median time from accept to "Referred".
+
+**Owns:** `client/src/components/referrer/ReferralPacket.tsx`, `client/src/components/referrer/ReferralPacket.test.tsx`, `shared/referralPacket.ts`, `shared/referralPacket.test.ts` and the request detail page that mounts it. Switch `REFERRAL_PACKET_ENABLED`, off. Reads only fields the existing accepted-view allow-list already returns (`shared/referrerAskView.ts`); if a needed field isn't there, adding it is a Tier 1 privacy change registered first.
+
+## 2. `SEEKER-meanwhile`: never a dead end at a company with no referrer yet (seeker, Tier 2)
+
+**Human:** a seeker who searched a company where no employee has verified yet. They want to make progress today. They fear wasting time waiting on nothing. They expect a clear next step. **Principle:** uncertainty reduction; autonomy (they choose); the 30-second win (D-442).
+
+**What it does:** under "Request now · goes to <Company> employees as they join" (D-439), a short "Meanwhile" block lists up to 3 similar companies where a verified employee can see requests today. Similar means the same directory industry and at least one shared job function. Each shows its open jobs that match the seeker's search title and location. Every company shown has real current coverage; when none qualifies, the block isn't shown at all. Their original request still goes out as before.
+
+**10/10 precheck:** coverage read from the same server verdict as the company page (no stale "available" claim); company names only, no employee data; works signed out; it loads after the main page so it never slows it; and empty, error and offline states hide the block quietly. The metric is the share of no-referrer company visits that end in a request somewhere.
+
+**Owns:** `server/similarCompanies.ts`, `server/similarCompanies.test.ts`, `shared/similarCompanies.ts`, `client/src/pages/explore/MeanwhileCompanies.tsx`, `client/src/pages/explore/meanwhileCompanies.test.tsx`. Switch `MEANWHILE_ENABLED`, off. A public read route (D-443) lets agents see the same suggestions.
+
+## 3. `MATCH-best-bets`: your best referral bets, before you type (seeker, Tier 2, after `SEARCH-jobs-index`)
+
+**Human:** a seeker with a résumé but no clear list of where to aim. They want to know where they'd be a strong candidate and where someone can actually refer them. They fear spraying requests and being ignored. They expect the product to know them after one upload. **Principle:** intent before they type (D-442 gauge 1); endowed progress; the IKEA effect (they pick, we suggest).
+
+**What it does:** from the profile the seeker already keeps (title, level, functions and preferred locations, read from the résumé they uploaded), the home and `/jobs` pages show "Your best bets": up to 10 open jobs from the job index. Jobs are ranked first by fit (title, function, level within one band, location) and then by whether a verified employee at the company can see a request now. Each has "Ask for a referral". Matching is deterministic, with no paid AI call (D-031); an AI suggestion may add a reason later, labelled and optional (D-443).
+
+**10/10 precheck:** explain every bet in one line ("Matches your title and city · a verified employee can see requests"); never imply a referral is likely; a seeker with no profile sees one prompt to add their title and city instead; nothing leaves the seeker's own account; and it works at 390 px with keyboard and screen reader. The metric is requests sent from best bets, and their referral rate compared with search.
+
+**Owns:** `server/bestBets.ts`, `server/bestBets.test.ts`, `shared/bestBets.ts`, `shared/bestBets.test.ts`, `client/src/components/home/BestBets.tsx`, `client/src/components/home/BestBets.test.tsx`. Switch `BEST_BETS_ENABLED`, off. Depends on `SEARCH-jobs-index`, because bets are only good when most careers pages are read.
+
+## Folded
+
+`HOOK-job-alerts` (D-455) duplicated `ALERTS-referrer-joins`, which already covers "a matching job appears". The row is removed, and `ALERTS-referrer-joins` carries the D-455 rules: real events only, one email a day at most (D-060), one-click off.
+
+## Status
+
+- Dec 3 2026: registered by Claude Code · a746 (D-456). No switch is turned on by this packet.

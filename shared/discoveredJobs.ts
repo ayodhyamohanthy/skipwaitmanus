@@ -14,7 +14,7 @@ import { workModeSchema } from "./jobCatalog";
  * One in-code switch (the D-193 pattern): both sides read this binding. While false the route answers
  * 404 and the find page renders exactly as before. Only the release flips it.
  */
-export const DISCOVERED_JOBS_ENABLED = false;
+export const DISCOVERED_JOBS_ENABLED = true;
 
 /** Jobs per page, newest first; "Load more jobs" reads the next page until every match is shown. */
 export const DISCOVERED_JOBS_PAGE_SIZE = 50;
@@ -26,7 +26,7 @@ export const DISCOVERED_JOBS_RATE_LIMIT = 30;
 export const DISCOVERED_JOBS_FACET_MAX = 100;
 
 // SmartRecruiters is not read: its API's robots.txt disallows every crawler but one (Nov 30 2026).
-export const DISCOVERED_JOB_PROVIDERS = ["greenhouse", "ashby", "lever"] as const;
+export const DISCOVERED_JOB_PROVIDERS = ["greenhouse", "ashby", "lever", "workable", "personio", "bamboohr", "rippling", "teamtailor", "recruitee", "schema"] as const;
 export type DiscoveredJobProvider = (typeof DISCOVERED_JOB_PROVIDERS)[number];
 
 /** LinkedIn's "Date posted" choices, in days. */

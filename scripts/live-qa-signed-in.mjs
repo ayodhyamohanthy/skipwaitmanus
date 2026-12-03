@@ -26,7 +26,7 @@ export const ACCOUNTS = Object.freeze({
 
 /** Signed-in routes per role, each checked against client/src/App.tsx by the tests. */
 export const ROUTES = Object.freeze({
-  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support"]),
+  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]),
   referrer: Object.freeze(["/referrer-home", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]),
   employer: Object.freeze(["/employer", "/employer/talent", "/employer/billing"]),
 });
@@ -59,6 +59,10 @@ export async function checkAccountMenu(page, captureMenu) {
   let button;
   try {
     button = page.getByRole("button", { name: "Account menu", exact: true });
+    // QA-account-menu-wait: the signed-in header can render just after network idle, and an immediate check filed bugs
+    // that closed themselves minutes later (#1771, #1794, #1830, #1866). Wait up to the same limit; a button that never
+    // appears still fails below.
+    await button.waitFor({ state: "visible", timeout: ACCOUNT_MENU_TIMEOUT_MS }).catch(() => {});
     if (!(await button.isVisible())) return "button Account menu is not visible";
     await button.click({ timeout: ACCOUNT_MENU_TIMEOUT_MS });
   } catch {
@@ -212,7 +216,7 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
             if (!current.navigationError) {
               const menuFile = path.join(io.outDir, role, `${captureName(route, viewport.width).replace(/\.png$/, "")}-account-menu.png`);
               const menuError = await checkAccountMenu(page, async () => {
-                await page.screenshot({ path: menuFile, fullPage: true });
+                await page.screenshot({ path: menuFile, fullPage: true, animations: "disabled" });
                 current.accountMenuCapture = path.relative(io.outDir, menuFile);
               });
               if (menuError) current.accountMenuError = menuError;
