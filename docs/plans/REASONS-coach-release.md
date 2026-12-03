@@ -3,6 +3,9 @@
 > Execution under D-200/D-223; no new owner decision, funding or activation.
 ## 0. Status and baseline
 Status: GPT-6.1 Sol · 7ba1 — December 1, 2026 — packet and five-child v1 split on `agent/architect/reasons-coach-release`, [claim bee3d1731](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/bee3d1731a59ae4dc262992c212b3def217fa6e2); runtime, migration, funding, activation and live acceptance remain unverified.
+
+### Child status
+- `REASONS-coach-contracts`: implemented — GPT-6.1 Sol · 6051 — 2026-12-03 — [takeover 7d3fe3fa2](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/7d3fe3fa20f5fb840771ac6fa4d7cf2b70585f71); strict contracts, integer liability and five-table manifest pass focused local proof; required CI, migration, durable enforcement and activation remain unverified.
 - Source baseline: main `e3818548e61c99c898bf8dce2d5c90fb3caf8434`, integrated at
   `264cdf89d105f1b0ada56ad2375f6bff0f6e6b38`; fetched main
   `04c2da37f95fb1351c4d3f00f80da9482710844e`, with no cited runtime delta.
@@ -206,6 +209,43 @@ press, edit/remount discards late output. No reasons/question persistence added.
 Dismiss and fallback retain reasons, focus and the normal help. Slow, empty,
 429, 503 and offline responses never add a send requirement; genuine offline
 Send still follows the existing connection rule. Never rewrite composer logic.
+
+### 4.5 Contracts child handoff
+`shared/reasonsCoach.ts` preserves the public body/response and false switch.
+The request-key parser distinguishes help-only legacy requests from validated,
+lowercased UUID-v4 keys; it does not change the existing route. The provider/route
+child must consume it before admission. Canonical input/replay serializers fix
+the v1 HMAC messages independently of day, pool, model and policy. Persist only
+their HMAC-SHA256 digests under the retained root, never serialized text/keys.
+Strict funding/control/day/receipt/admission schemas carry private references
+only. A parsed `admitted` object is not a capability or provider authorization.
+
+`shared/reasonsCoachBudget.ts` locks unsigned BIGINT decimal **micro-USD** strings,
+safe token counts, upward-rounded maximum liability and overflow-safe remaining
+ceiling checks. Zero liability still needs an entitlement evidence reference.
+Policy evidence/expiry and one pinned credential-free HTTPS endpoint/model are
+structural requirements, not proof of provider terms, token accounting or cash
+stops. Azure's sole optional dated `api-version` query is permitted; credentials,
+other query parameters and automatic model selection are refused.
+
+`REASONS_COACH_STORAGE` is the exact five-table column/index/check/FK manifest,
+not executable SQL or a seed. Create the funding pool before the control FK,
+then global day, user day and receipts. Seed only the disabled/uninitialized
+singleton. Receipt uniqueness is `(principal, keyDigest)` across every day/pool;
+day counters omit policy/pool. The account/principal index supports historical
+binding checks; it does not perform identity reconciliation. Restricted FKs
+preserve replay history, not a privacy-retention exemption; incompatible erasure
+requirements continue to hold release. Migration/store children must prove
+these definitions and control-first admission on real MySQL before runtime lands.
+
+Local proof, December 3: new schema tests first failed eight cases on missing
+exports and the budget suite on its missing module. Final shared suites pass
+19 tests; the earlier shared/unchanged route/component smoke passed 32 tests.
+`pnpm check`, `pnpm build`, design-token audit, migration lint and deploy-trigger
+coverage pass. A throwaway manifest consumer verified all five primary keys,
+index columns and restricted foreign-key targets without SQL/database/provider
+calls. No changed UI, live journey, funded call, migration or activation is claimed.
+
 
 ## 5. In scope, ownership and dependencies
 Exact `owns` are in `assignments.json`; every child has its own `agent/queue/`
