@@ -264,7 +264,7 @@ function pageStub(prompt: (requestId: number) => Reply) {
 
 async function sendFirstRequest() {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Explore /></QueryClientProvider>);
-  fireEvent.click(await screen.findByRole("link", { name: "Wipro" }));
+  fireEvent.click(await screen.findByRole("link", { name: /^Wipro / }));
   await sendFromDrawer();
 }
 async function sendFromDrawer() {
@@ -312,7 +312,7 @@ describe("the mount (the composer's sent state)", () => {
     // (it is no longer the person's first request), so nothing needs a stored dismissal to stay closed.
     const active = await screen.findByTestId("goal-drawer");
     fireEvent.click(within(active).getByRole("button", { name: "New request" }));
-    fireEvent.click(await screen.findByRole("link", { name: "Wipro" }));
+    fireEvent.click(await screen.findByRole("link", { name: /^Wipro / }));
     await sendFromDrawer();
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(callsTo(fetchMock, BOTH_ROLES_PROMPT_PATH)).toHaveLength(1);

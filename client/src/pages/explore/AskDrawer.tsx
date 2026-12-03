@@ -31,6 +31,18 @@ import { ReasonsCoach } from "./ReasonsCoach";
 
 export type AskResume = { name: string } | null;
 export type AskSentView = { company: string; detail: string; slots: string | null; trackHref: string };
+/** BUG-2030: the price check failed; the seeker can ask again in place instead of reloading and losing their reasons. */
+export type AskCostRetry = { retrying: boolean; offline: boolean; onRetry(): void };
+
+/** BUG-2030: the one "Try again" for a failed price check, shared by the drawer and the /ask page. Never the primary action. */
+export function AskCostRetryButton({ retry, className }: { retry: AskCostRetry | null | undefined; className?: string }) {
+  if (!retry) return null;
+  return (
+    <GoalButton variant="ghost" size="sm" flush className={className} busy={retry.retrying} busyLabel="Trying again…" disabledReason={retry.offline ? "Go online to try again" : undefined} onClick={retry.onRetry}>
+      Try again
+    </GoalButton>
+  );
+}
 
 const PLACEHOLDERS = [
   "One result that proves you can do this job…",
@@ -58,6 +70,8 @@ export type AskDrawerProps = {
   work: PinnedWorkState;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
   cost: AskCostLine;
+  /** BUG-2030: set while the price check has failed; renders "Try again" beside the cost line. */
+  costRetry?: AskCostRetry | null;
   /** D-174: whether a posted role is selected, showing read-only link and Change role */
   isPostSelected?: boolean;
   postSelection?: { opportunityId?: number | null } | null;
@@ -130,8 +144,10 @@ export function AskDrawer(props: AskDrawerProps) {
     </div>
   ) : (
     <>
-      <p data-testid="goal-ask-cost" className="text-g-label text-g-ink">{props.cost.line}</p>
+      {/* Polite live line: a screen reader hears the price arrive, or that it could not be priced (BUG-2030). */}
+      <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{props.cost.line}</p>
       <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>
+      <AskCostRetryButton retry={props.costRetry} className="mt-1" />
       <p data-testid="goal-money-sentence" className="text-pretty text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
       {/* One line per message: after a press the send error repeats a missing-field reason, so it is shown once. */}
       {props.sendGuidance && props.sendGuidance !== props.error ? (

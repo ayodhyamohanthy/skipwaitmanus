@@ -179,11 +179,11 @@ export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, stri
 
 /**
  * MOBILE-landing-choice (D-414): the one-screen phone landing and the /how-it-works page.
- * The compared phone entry now has a matching responsive snapshot. The switch stays off
- * until the remaining D-414 real-phone/sign-in-completion acceptance is supplied.
+ * The phone entry has a matching responsive snapshot. On under D-435 (4) after agent journeys
+ * at 390 and 320 (MOBILE-v2-release); the comparison runs after launch and rollback is false.
  * Desktop keeps GoalLandingV9 either way.
  */
-export const MOBILE_LANDING_V2 = false;
+export const MOBILE_LANDING_V2 = true;
 
 /** The owner-approved phone landing words (D-414, packet docs/plans/MOBILE-app-flow.md). */
 export const MOBILE_LANDING = {

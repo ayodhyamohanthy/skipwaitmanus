@@ -1,14 +1,24 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { companyJobSources } from "../../drizzle/schema";
 import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
+import { createInMemoryDrizzle, type Row } from "../inMemoryDrizzle.testkit";
 import { assignJobLevel } from "../../shared/jobLevel";
 import {
+  JOB_CATALOG_FAILING_RETRY_MS,
+  JOB_CATALOG_REFRESH_MS,
   SYNCABLE_SOURCE_STATUSES,
+  createDrizzleCatalogSyncStore,
   createJobCatalogSync,
+  dueOldestFirst,
   statusAfterSuccessfulFetch,
   syncOneSource,
   type CatalogSourceRow,
   type CatalogSyncStore,
 } from "./sync";
+
+const database = vi.hoisted(() => ({ getDb: vi.fn() }));
+vi.mock("../db", () => ({ getDb: database.getDb }));
+beforeEach(() => database.getDb.mockReset());
 
 const verified: CatalogSourceRow = { id: 7, companyId: 3, provider: "greenhouse", boardToken: "stripe", status: "verified" };
 const unverified: CatalogSourceRow = { id: 8, companyId: 4, provider: "greenhouse", boardToken: "missing", status: "unverified" };
@@ -114,5 +124,74 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     expect(store.calls.upsertJobs).toHaveLength(0);
     expect(store.calls.markFetchFailed).toHaveLength(1);
     expect(store.calls.markFetchFailed[0][0]).toMatchObject({ id: 8, status: "unverified" });
+  });
+});
+
+describe("catalog refresh at index scale (SEARCH-jobs-index)", () => {
+  const T = new Date("2026-12-02T12:00:00.000Z");
+  const HOUR = 3_600_000;
+  const capture = () => {
+    const urls: string[] = [];
+    const fetchImpl = async (url: string | URL | Request) => { urls.push(String(url)); return new Response(JSON.stringify([]), { status: 200 }); };
+    return { urls, fetchImpl };
+  };
+
+  it("reads a Lever board proven on jobs.eu.lever.co from the EU API, and an Ashby board from Ashby's", async () => {
+    const eu = capture();
+    const lever: CatalogSourceRow = { id: 11, companyId: 5, provider: "lever", boardToken: "acme", status: "verified", evidenceUrl: "https://jobs.eu.lever.co/acme#skipwait-jobs-index-proof-v1" };
+    await expect(syncOneSource(lever, fakeStore(), T, eu.fetchImpl as never)).resolves.toMatchObject({ ok: true });
+    expect(eu.urls).toEqual(["https://api.eu.lever.co/v0/postings/acme?mode=json"]);
+
+    const ashby = capture();
+    const ashbyFetch = async (url: string | URL | Request) => { ashby.urls.push(String(url)); return new Response(JSON.stringify({ jobs: [] }), { status: 200 }); };
+    const board: CatalogSourceRow = { id: 12, companyId: 6, provider: "ashby", boardToken: "notion", status: "verified", evidenceUrl: "https://jobs.ashbyhq.com/notion#skipwait-jobs-index-proof-v1" };
+    await expect(syncOneSource(board, fakeStore(), T, ashbyFetch as never)).resolves.toMatchObject({ ok: true });
+    expect(ashby.urls).toEqual(["https://api.ashbyhq.com/posting-api/job-board/notion"]);
+  });
+
+  it("starts no board after the run's budget; the rest wait for the next hour", async () => {
+    let now = 0;
+    const failedIds: number[] = [];
+    // Malformed tokens fail before any request, so no network is touched.
+    const rows: CatalogSourceRow[] = [1, 2, 3].map(id => ({ id, companyId: id, provider: "greenhouse", boardToken: "not a token", status: "verified" }));
+    const store: CatalogSyncStore = { ...fakeStore(), async loadSources() { return rows; }, async markFetchFailed(source) { failedIds.push(source.id); now += 600; } };
+    const out = await createJobCatalogSync(store, () => true, { budgetMs: 1_000, clock: () => now })({ nowMs: T.getTime(), windowKey: "2026-12-02T12:00Z" });
+    expect(out).toEqual({ processed: 2, failed: 2 });
+    expect(failedIds).toEqual([1, 2]);
+  });
+
+  it("loads every verified board read an hour ago (D-452 (8)), never-fetched first then oldest, and a failure waits 20 hours", async () => {
+    const source = (id: number, status: string, lastFetchedAgo: number | null, updatedAgo = 48 * HOUR): Row => ({
+      id, companyId: id, provider: "greenhouse", boardToken: `board-${id}`, evidenceUrl: `https://job-boards.greenhouse.io/board-${id}`, status,
+      lastFetchedAt: lastFetchedAgo === null ? null : new Date(T.getTime() - lastFetchedAgo), lastCount: null, verifiedAt: T,
+      createdAt: T, updatedAt: new Date(T.getTime() - updatedAgo),
+    });
+    const fixture = createInMemoryDrizzle([[companyJobSources, [
+      source(1, "verified", 30 * HOUR), source(2, "verified", 2 * HOUR), source(3, "verified", null, 0),
+      source(4, "failing", 40 * HOUR, 2 * HOUR), source(5, "failing", 40 * HOUR, 30 * HOUR), source(6, "unverified", null), source(7, "verified", 21 * HOUR),
+      source(8, "verified", 55 * 60_000), source(9, "verified", 10 * 60_000),
+    ]]]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    const due = await store.loadSources(T);
+    // Board 9 was read 10 minutes ago and waits for the next hour; board 4 failed 2 hours ago and waits 20.
+    expect(due.map(row => row.id)).toEqual([3, 5, 1, 7, 2, 8]);
+    expect(JOB_CATALOG_REFRESH_MS).toBeLessThan(HOUR);
+    expect(due[0]).toMatchObject({ evidenceUrl: "https://job-boards.greenhouse.io/board-3" });
+    expect(due[0]).not.toHaveProperty("updatedAt");
+
+    await store.markFetchFailed(due[0], T);
+    await store.markFetchFailed({ id: 6, companyId: 6, provider: "greenhouse", boardToken: "board-6", status: "unverified" }, T);
+    const rows = fixture.rows(companyJobSources);
+    expect(rows.find(row => row.id === 3)).toMatchObject({ status: "failing", updatedAt: T });
+    expect(rows.find(row => row.id === 6)).toMatchObject({ status: "unverified" });
+    expect((await store.loadSources(new Date(T.getTime() + HOUR))).map(row => row.id)).not.toContain(3);
+    expect((await store.loadSources(new Date(T.getTime() + JOB_CATALOG_FAILING_RETRY_MS - 1))).map(row => row.id)).not.toContain(3);
+    expect((await store.loadSources(new Date(T.getTime() + JOB_CATALOG_FAILING_RETRY_MS + 1))).map(row => row.id)).toContain(3);
+  });
+
+  it("orders never-fetched boards before the longest-unfetched", () => {
+    const at = (iso: string) => new Date(iso);
+    expect(dueOldestFirst([{ id: 2, lastFetchedAt: at("2026-12-01T00:00:00Z") }, { id: 3, lastFetchedAt: null }, { id: 1, lastFetchedAt: at("2026-11-30T00:00:00Z") }]).map(row => row.id)).toEqual([3, 1, 2]);
   });
 });

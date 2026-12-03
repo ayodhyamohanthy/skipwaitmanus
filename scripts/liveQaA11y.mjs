@@ -26,6 +26,81 @@ function safeRoute(route) {
   }).join("/");
 }
 
+/** The phone's bottom navigation (client/src/components/goal/GoalShell.tsx), pinned to the bottom of the screen. */
+export const BOTTOM_BAR = "[data-goal-bottom-bar]";
+
+// Runs in the page. Scrolls the window only (no focus, click, style change or synthetic event) so the target sits
+// in the space above the bottom bar, as a person scrolling to it would, and says whether the page let it get clear.
+function scrollClearOfBar({ target, related, bar }) {
+  const element = document.querySelector(target);
+  const nav = document.querySelector(bar);
+  const inBar = selector => { const other = document.querySelector(selector); return Boolean(other && nav?.contains(other)); };
+  if (!element || !nav || nav.contains(element) || !related.length || !related.every(inBar)) return { barOnly: false };
+  const scrollY = window.scrollY;
+  const rect = element.getBoundingClientRect();
+  window.scrollTo({ top: scrollY + rect.top + rect.height / 2 - nav.getBoundingClientRect().top / 2, behavior: "instant" });
+  const after = element.getBoundingClientRect();
+  return { barOnly: true, clear: after.top >= 0 && after.bottom <= nav.getBoundingClientRect().top, scrollY };
+}
+
+function restoreScroll(scrollY) {
+  window.scrollTo({ top: scrollY, behavior: "instant" });
+  return null;
+}
+
+const oneSelector = target => Array.isArray(target) && target.length === 1 && typeof target[0] === "string" ? target[0] : null;
+const labelOf = selector => { try { return safeSelector(selector); } catch { return "[target]"; } };
+
+// axe's target-size check names the elements obscuring a target as its related nodes; crowding neighbours belong to
+// target-offset, and a target that is simply too small has none.
+function obscuringSelectors(node) {
+  const checks = ["any", "all", "none"].flatMap(kind => Array.isArray(node?.[kind]) ? node[kind] : []);
+  return checks.filter(check => check?.id === "target-size")
+    .flatMap(check => Array.isArray(check.relatedNodes) ? check.relatedNodes.map(related => oneSelector(related?.target)) : []);
+}
+
+async function remeasure(page, target, related, Builder) {
+  let measured;
+  try { measured = await page.evaluate(scrollClearOfBar, { target, related, bar: BOTTOM_BAR }); } catch { return "could not be re-measured clear of the phone bottom bar"; }
+  if (measured?.barOnly !== true) return null;
+  try {
+    if (measured.clear !== true) return "cannot be scrolled clear of the phone bottom bar";
+    const report = await new Builder({ page }).withRules(["target-size"]).analyze();
+    const key = JSON.stringify([target]);
+    const fails = report.violations.some(violation => violation.id === "target-size" && violation.nodes.some(node => JSON.stringify(node.target) === key));
+    return fails ? "still fails once scrolled clear of the phone bottom bar" : "clear";
+  } catch { return "could not be re-measured clear of the phone bottom bar"; }
+  finally { if (Number.isFinite(measured.scrollY)) await page.evaluate(restoreScroll, measured.scrollY).catch(() => {}); }
+}
+
+/**
+ * QA-a11y-precision (#2014): axe counts the phone's bottom bar as covering a target that happens to sit at the fold,
+ * yet a person scrolls. A target-size node whose only obscuring elements are in that bar is scrolled clear of it and
+ * measured again; it is dropped only when axe then passes it. It stays when it still fails, when the page cannot
+ * scroll it clear of the bar (missing bottom padding is a real defect) or when anything goes wrong. Every other node,
+ * finding and rule is returned untouched, and the window scroll is put back after each measurement.
+ */
+export async function remeasureBottomBarTargets(page, violations, Builder) {
+  const result = { violations: [], cleared: [], kept: [] };
+  if (!Array.isArray(violations)) return { ...result, violations };
+  for (const violation of violations) {
+    if (violation?.id !== "target-size" || !Array.isArray(violation.nodes)) { result.violations.push(violation); continue; }
+    const nodes = [];
+    for (const node of violation.nodes) {
+      const target = oneSelector(node?.target);
+      const related = obscuringSelectors(node);
+      if (!target || !related.length || related.includes(null)) { nodes.push(node); continue; }
+      const verdict = await remeasure(page, target, related, Builder);
+      if (verdict === "clear") { result.cleared.push(labelOf(target)); continue; }
+      nodes.push(node);
+      if (verdict) result.kept.push(`${labelOf(target)}: ${verdict}`);
+    }
+    if (nodes.length === violation.nodes.length) result.violations.push(violation);
+    else if (nodes.length) result.violations.push({ ...violation, nodes });
+  }
+  return result;
+}
+
 export function summarizeScan({ route, width, violations } = {}) {
   const pathname = safeRoute(route);
   if (!Number.isSafeInteger(width) || width <= 0 || !Array.isArray(violations)) throw invalidScan();

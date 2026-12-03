@@ -173,7 +173,8 @@ export function GoalShell({ active, verifiedReferrer, pageTitle, credits, referr
           ) : null}
           {/* The top bar already has its own alerts control; keep one bell on phones. */}
           <span className="[&_[data-skipwait-notification-bell]]:hidden"><AccountSlot account={account} /></span>
-          {!verifiedReferrer ? <GiveReferralLink href={giveReferralHref} variant="bar" /> : null}
+          {/* A detail screen's back arrow takes this door's place, so the bar fits a 320 px phone; every tab keeps it. */}
+          {!verifiedReferrer && !app.backHref ? <GiveReferralLink href={giveReferralHref} variant="bar" /> : null}
         </span>
         <h1 className="max-gdesk:hidden text-g-meta text-g-ink-3">{pageTitle}</h1>
         <span className="ml-auto flex items-center gap-2">

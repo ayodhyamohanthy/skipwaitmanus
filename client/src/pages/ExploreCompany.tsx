@@ -35,6 +35,7 @@ import { AskDrawer } from "./explore/AskDrawer";
 import { useAskComposer } from "./explore/useAskComposer";
 import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
 import { CompanyJobs } from "./explore/CompanyJobs";
+import { CareersPageLink } from "./explore/CareersPageLink";
 import { CompanyBonusLine } from "./explore/CompanyBonusLine";
 
 const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.14em] text-g-ink-3";
@@ -169,6 +170,7 @@ function CompanyPage({ company }: { company: PublicCompany }) {
           work={composer.work}
           watch={composer.watch}
           cost={composer.cost}
+          costRetry={composer.costRetry}
           topUp={composer.topUp}
           onTopUp={composer.onTopUp}
           sendLabel={composer.sendLabel}
@@ -232,6 +234,8 @@ function CompanyPage({ company }: { company: PublicCompany }) {
           }}
         />
         {COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} onPasteJobLink={openHeroAsk} onPickJob={composer.selectJob ? job => { composer.selectJob(job); setDrawerOpen(true); } : undefined} /> : null}
+        {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
+        {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
         <p className="mt-4 text-g-meta text-g-ink-3"><Link href="/post-opportunity" className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Share a role`}</Link></p>
 
         <section className="mt-10" aria-label="Before you ask">
