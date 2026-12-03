@@ -180,7 +180,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     // SEARCH-jobs-index (D-432 (3)): grows the job catalog worldwide in the background, last in the tick so it
     // never delays another job. Does nothing while JOBS_INDEX_ENABLED is false.
     name: "jobs-index-sweep",
-    description: "Checks companies for a public careers board that proves it is theirs, one request at a time per host; adds them to the directory with a verified job source, at most 200, then 1,000, then 5,000 a day as recorded runs earn each step (D-465)",
+    description: "Checks companies for a careers board that proves it is theirs, one request at a time per host; adds each with a verified job source, up to 200, then 1,000, then 5,000 a day as clean runs earn it",
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createJobsIndexSweep(),
