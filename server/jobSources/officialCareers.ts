@@ -10,6 +10,9 @@ export async function probeOfficialCareers(io: BoardIo, company: DiscoveredCompa
   const visited = new Set<string>();
   const queue = [`https://${company.domain}/careers`, `https://www.${company.domain}/careers`, `https://jobs.${company.domain}/`, `https://careers.${company.domain}/`];
   const targets = new Map<string, CareerTarget>();
+  const structured = new Map<string, ReturnType<typeof parseCareerPage>["jobs"][number]>();
+  let structuredUrl: string | undefined;
+  let incomplete = false;
   while (queue.length && visited.size < 7) {
     const batch = queue.splice(0, Math.min(4, 7 - visited.size)).filter(url => !visited.has(url));
     batch.forEach(url => visited.add(url));
@@ -17,7 +20,10 @@ export async function probeOfficialCareers(io: BoardIo, company: DiscoveredCompa
     try {
       const page = await permittedCareerRead(io, url, "text");
       if (!page.ok) {
-        if (page.reason !== "refused_host" && !(page.reason === "http_error" && page.status === 404) && page.reason !== "unsafe_destination" && page.reason !== "redirect_refused") emit({ status: "failed", reason: page.reason });
+        if (page.reason !== "refused_host" && !(page.reason === "http_error" && page.status === 404) && page.reason !== "unsafe_destination" && page.reason !== "redirect_refused") {
+          incomplete = true;
+          emit({ status: "failed", reason: page.reason });
+        }
         return;
       }
       if (!("text" in page)) return;
@@ -26,15 +32,27 @@ export async function probeOfficialCareers(io: BoardIo, company: DiscoveredCompa
       const token = company.domain.split(".")[0] ?? "";
       if (/https:\/\/[^/"'\s]+\.recruiteecdn\.com\//i.test(page.text)) targets.set(origin, { provider: "recruitee", token, boardUrl: origin, officialLink: true });
       if (/https:\/\/[^/"'\s]+\.teamtailor-cdn\.com\//i.test(page.text)) targets.set(origin, { provider: "teamtailor", token, boardUrl: origin, officialLink: true });
-      if (board.jobs.length) emit(careerBoardFound({ provider: "schema", boardUrl: url }, board, company));
+      if (board.jobs.length) {
+        structuredUrl ??= url;
+        for (const job of board.jobs) structured.set(job.applyUrl, job);
+      }
       for (const link of pageLinks(page.text, url)) {
         const target = careerTargetOf(link);
         if (target) { targets.set(target.boardUrl, { ...target, officialLink: true }); continue; }
         const parsed = new URL(link);
-        if ((parsed.hostname === company.domain || parsed.hostname.endsWith(`.${company.domain}`)) && /\/(?:careers?|jobs|open-roles)(?:\/|$)/i.test(parsed.pathname) && !parsed.search && queue.length < 7 && !visited.has(link)) queue.push(link);
+        if ((parsed.hostname === company.domain || parsed.hostname.endsWith(`.${company.domain}`)) && /\/(?:careers?|jobs|open-roles)(?:\/|$)/i.test(parsed.pathname) && !parsed.search && !visited.has(link) && !queue.includes(link)) {
+          if (queue.length < 7) queue.push(link);
+          else incomplete = true;
+        }
       }
-    } catch { emit({ status: "failed", reason: "invalid_payload" }); }
+    } catch { incomplete = true; emit({ status: "failed", reason: "invalid_payload" }); }
     }));
+  }
+  // Emit one complete structured board; a first page must never win the lookup race.
+  if (queue.some(url => !visited.has(url))) incomplete = true;
+  if (structuredUrl) {
+    if (incomplete) emit({ status: "failed", reason: "incomplete_career_pages" });
+    else emit(careerBoardFound({ provider: "schema", boardUrl: structuredUrl }, { jobs: Array.from(structured.values()) }, company));
   }
   const boards = await Promise.all(Array.from(targets.values()).slice(0, 4).map(async target => { const probe = await probeCareerBoard(io, target, company); onProbe(probe); return probe; }));
   return [...results, ...boards];

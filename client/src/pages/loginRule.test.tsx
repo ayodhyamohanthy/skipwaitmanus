@@ -25,6 +25,7 @@ describe("login rule: job seeker", () => {
     vi.stubGlobal("location", { ...window.location, assign, search: "" });
     render(<SignIn />);
     expect(screen.getByRole("button", { name: /Find a referral/ }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     for (const provider of ["Google", "Microsoft", "LinkedIn", "Slack", "GitHub"]) expect(screen.getByRole("button", { name: new RegExp(`Continue with ${provider}`) })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Continue with email/ })).toBeTruthy();
     expect(screen.queryByLabelText("Company email")).toBeNull();
@@ -67,6 +68,7 @@ describe("login rule: job seeker", () => {
     render(<SignIn />);
     fireEvent.click(screen.getByRole("button", { name: /Continue with email/ }));
     expect(screen.getByRole("button", { name: "Email me a sign-in link" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(screen.queryByRole("button", { name: /Send sign-in code/ })).toBeNull();
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: " Asha@Gmail.com " } });

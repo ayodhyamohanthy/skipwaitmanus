@@ -8,6 +8,13 @@ import { permittedCareerRead } from "./careerRead";
 
 export const MORE_CAREER_PROVIDERS = ["workable", "personio", "bamboohr", "rippling", "teamtailor", "recruitee"] as const;
 export type MoreCareerProvider = typeof MORE_CAREER_PROVIDERS[number];
+/**
+ * Providers whose terms forbid automated reading: still detected, parsers kept fixture-tested, never requested
+ * (D-423; D-424 (4) keeps SmartRecruiters unread on the same ground).
+ * BambooHR Terms §4.2 restricts robot/spider monitoring or copying of Service content.
+ * Rippling Customer Terms §2.6 restrict automated systems and scraping (checked Dec 2 2026), whatever its robots.txt allows.
+ */
+export const TERMS_FORBID_READING: ReadonlySet<MoreCareerProvider> = new Set<MoreCareerProvider>(["bamboohr", "rippling"]);
 export type CareerTarget = { provider: MoreCareerProvider; token: string; boardUrl: string; officialLink?: boolean };
 const tokenPattern = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export function careerTargets(token: string): CareerTarget[] {
@@ -42,9 +49,8 @@ export const careerBoardFound = (target: { provider: DiscoveredJobProvider; boar
 export async function probeCareerBoard(io: BoardIo, target: CareerTarget, company: DiscoveredCompanyRef): Promise<BoardProbe> {
   const { provider, token, boardUrl } = target;
   if (!tokenPattern.test(token)) return { status: "failed", reason: "invalid_input" };
-  // https://www.bamboohr.com/legal/terms-of-service (2026-12-01) forbids automated copying.
-  // Keep its tested adapter available for a later permitted feed; never read a tenant meanwhile.
-  if (provider === "bamboohr") return { status: "absent" };
+  // BambooHR and Rippling terms forbid automated reading (TERMS_FORBID_READING): no request, not even robots.txt.
+  if (TERMS_FORBID_READING.has(provider)) return { status: "absent" };
   try {
     const origin = new URL(boardUrl).origin;
     const feed = provider === "workable" ? `https://apply.workable.com/api/v1/widget/accounts/${token}`
@@ -66,6 +72,21 @@ export async function probeCareerBoard(io: BoardIo, target: CareerTarget, compan
         : provider === "recruitee" ? parseRecruiteeBoard(response.payload)
         : { jobs: parseBambooJobs(response.payload, origin) };
     } else return { status: "failed", reason: "invalid_payload" };
+    if (provider === "teamtailor") {
+      let pageSize = board.jobs.length;
+      const seen = new Set(board.jobs.map(job => job.applyUrl));
+      while (pageSize === 100) {
+        if (board.jobs.length >= 10_000) return { status: "failed", reason: "over_cap" };
+        const next = await permittedCareerRead(io, `${feed}?offset=${board.jobs.length}`, "text");
+        if (!next.ok) return { status: "failed", reason: next.reason };
+        if (!("text" in next)) return { status: "failed", reason: "invalid_payload" };
+        const page = parseTeamtailorBoard(next.text);
+        if (page.name !== board.name || page.jobs.some(job => seen.has(job.applyUrl))) return { status: "failed", reason: "incomplete_career_feed" };
+        for (const job of page.jobs) seen.add(job.applyUrl);
+        board.jobs.push(...page.jobs);
+        pageSize = page.jobs.length;
+      }
+    }
     if (!board.name && !target.officialLink) {
       const page = await permittedCareerRead(io, boardUrl, "text");
       if (!page.ok || !("text" in page)) return { status: "failed", reason: "evidence_unavailable" };

@@ -10,7 +10,7 @@
  * Nothing here may state an outcome, count, or identity that the product does
  * not produce itself.
  */
-import { CREDIT_RULE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
+import { CREDIT_RULE, FREE_ASKS_CHIP, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
 
 /** The first-pack claim, from the catalog the server sells (POSTMERGE-oct22 #534). */
@@ -108,8 +108,9 @@ export const LANDING_FAQ: readonly { question: string; answer: string }[] = [
  * landing (D-048-fix-landing-load-flash): on a slow or blocked bundle the
  * reveal failsafe paints the snapshot, and painting the old design is the bug.
  */
-export const GOAL_LANDING_H1 = "Nobody reads the pile.";
-export const GOAL_LANDING_HERO_LEAD = "Mass applications meet software, not people. skipwait.me matches your referral request to verified employees at the company you want to join. They read it privately and decide for themselves. Nobody is paid to say yes.";
+/** D-449 (owner, Dec 2 2026): the headline says what a person gets, in their words, not a riddle. */
+export const GOAL_LANDING_H1 = "Get referred by people who work there.";
+export const GOAL_LANDING_HERO_LEAD = `Ask verified employees at any company, privately. They read your request and decide for themselves, and nobody is paid to say yes. ${FREE_ASKS_CHIP}.`;
 export const GOAL_LANDING_QUOTE_LEAD = "A referral is an introduction,";
 export const GOAL_LANDING_QUOTE_REST = "never a promise of an interview or a job.";
 export const GOAL_LANDING_QUOTE = `${GOAL_LANDING_QUOTE_LEAD} ${GOAL_LANDING_QUOTE_REST}`;
@@ -178,9 +179,8 @@ export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, stri
 
 /**
  * MOBILE-landing-choice (D-414): the one-screen phone landing and the /how-it-works page.
- * Off until the release row compares landing -> search-start and sign-in completion with the
- * current landing (D-414 rule 6). While off, `/`, the prerendered pages and the sitemap are
- * exactly as before, and /how-it-works is routed but linked, prerendered and listed nowhere.
+ * The compared phone entry now has a matching responsive snapshot. The switch stays off
+ * until the remaining D-414 real-phone/sign-in-completion acceptance is supplied.
  * Desktop keeps GoalLandingV9 either way.
  */
 export const MOBILE_LANDING_V2 = false;
@@ -207,7 +207,7 @@ export function mobileLandingFreeNote(freePerMonth: number): string {
 /** /how-it-works: the landing's proof content on one indexable page (D-414 rule 5). */
 export const HOW_IT_WORKS = {
   title: "How SkipWait works",
-  description: "Why a referral beats mass applying, with sourced hiring-time figures; how a private referral request goes; why you can trust it; and the fair rules both sides keep.",
+  description: "How a private referral request works, with sourced hiring-time figures, verified employees and the fair rules both sides keep.",
   h1: "How a referral request works.",
   lead: "Verified employees at the company see your request privately and decide. Here is what that changes, with the figures and their source.",
   nextStepReason: "Search a company, job title or job link to see who can refer you.",
