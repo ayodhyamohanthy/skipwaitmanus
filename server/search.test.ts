@@ -10,6 +10,7 @@ import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchResponseSchema } from "../shared/search";
 import { classifySearchInput, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobs, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
 import { registerSearchRoutes } from "./searchRoutes";
+import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import type { DiscoveryOutcome } from "./companyDiscovery";
 import type { JobLinkPreview } from "./jobLinkPreview";
@@ -248,6 +249,21 @@ describe("D-441 location ranking", () => {
     expect(reads).toHaveBeenCalledTimes(1);
   });
 
+  it("a phrase ending with a place searches the rest with that place first (\"engineer bengaluru\")", async () => {
+    const reads = vi.fn(searchJobs);
+    const result = await runUniversalSearch("engineer bengaluru", deps({ searchJobs: reads }));
+    expect(result.jobs.map(hit => hit.title)).toEqual(["Engineer", "Senior Engineer", "Engineer", "Engineer"]);
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "bengaluru");
+    expect(result.query).toBe("engineer bengaluru");
+  });
+
+  it("a company named with a place still finds the company, and the location box wins over the phrase", async () => {
+    expect((await runUniversalSearch("Google Bengaluru", deps())).companies.map(hit => hit.slug)).toEqual(["google"]);
+    const reads = vi.fn(searchJobs);
+    await runUniversalSearch("engineer london", deps({ searchJobs: reads }), undefined, "Bengaluru");
+    expect(reads).toHaveBeenCalledWith("engineer london", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+  });
+
   it("the route passes loc through and refuses an over-long one", async () => {
     const search = vi.fn(async (q: string, clientKey?: string, location?: string) => runUniversalSearch(q, deps(), clientKey, location));
     const app = express();
@@ -298,5 +314,27 @@ describe("GET /api/search", () => {
     const response = await request(app).get("/api/search?q=acme");
     expect(response.status).toBe(503);
     expect(response.headers["cache-control"]).toBe("no-store");
+  });
+
+  describe("REACH-backend discovery witnesses (D-429)", () => {
+    const now = new Date("2026-12-03T10:00:00.000Z");
+    const candidate: DiscoveredCompany = { name: "Zeta", domain: "zeta.com", source: "wikidata" };
+    const search = (q: string, clientKey?: string) => runUniversalSearch(q, deps({ discover: async () => ({ companies: [candidate], degraded: false }) }), clientKey);
+
+    it("leaves the answer byte-identical while collection is off or no issuer is wired", async () => {
+      const plain = await request(appWith({ search })).get("/api/search?q=zeta");
+      const off = await request(appWith({ search, reachWitness: createReachWitnessIssuer({ enabled: () => false, root: () => "root", now: () => now }) })).get("/api/search?q=zeta");
+      expect(plain.status).toBe(200);
+      expect(off.text).toBe(plain.text);
+      expect(searchResponseSchema.parse(plain.body).discovered).toEqual([candidate]);
+    });
+
+    it("signs each server-returned discovered candidate, and only those, while collection is on", async () => {
+      const on = await request(appWith({ search, reachWitness: createReachWitnessIssuer({ enabled: () => true, root: () => "root", now: () => now }) })).get("/api/search?q=zeta");
+      const body = searchResponseSchema.parse(on.body);
+      expect(body.discovered).toHaveLength(1);
+      expect(createReachSigner("root").verifyWitness(body.discovered[0]?.reachWitness ?? "", "zeta.com", now)).toBe("valid");
+      expect(JSON.stringify(body.companies)).not.toContain("reachWitness");
+    });
   });
 });

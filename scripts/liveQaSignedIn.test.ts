@@ -19,6 +19,7 @@ const API_SHA = "a".repeat(40);
 const WEB_SHA = "b".repeat(40);
 
 type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; signOutVisible?: boolean; throws?: string };
+type ScreenshotOptions = { path: string; fullPage: boolean; animations?: "disabled" | "allow" };
 
 /** A fake Playwright: records every call so the tests can prove what was (and was not) requested. */
 function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Record<string, number>, pages = {} as Record<string, PageScript>, echoPasswordInError = false } = {}) {
@@ -27,6 +28,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
   const lines: string[] = [];
   const summaries: string[] = [];
   const outputs: string[] = [];
+  const screenshots: ScreenshotOptions[] = [];
   const launch = async () => ({
     newContext: async () => {
       let role = "";
@@ -92,7 +94,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
               throw new Error("unexpected role locator");
             },
             keyboard: { press: async (key: string) => { calls.push(`KEY ${key} ${role}${current}@${width}`); menuOpen = false; } },
-            screenshot: async (o: { path: string }) => { calls.push(`SCREENSHOT ${o.path}`); files.set(o.path, "png"); },
+            screenshot: async (o: ScreenshotOptions) => { screenshots.push({ ...o }); calls.push(`SCREENSHOT ${o.path}`); files.set(o.path, "png"); },
             close: async () => {},
           };
         },
@@ -116,7 +118,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
     log: (line: string) => { lines.push(line); },
     outDir: "live-qa",
   };
-  return { io, calls, files, lines, summaries, outputs };
+  return { io, calls, files, lines, summaries, outputs, screenshots };
 }
 const run = (h: ReturnType<typeof harness>, extra: object = {}) =>
   runLiveQa({ roles: ["seeker", "referrer"], passwords: { seeker: SEEKER_PW, referrer: REFERRER_PW }, trigger: "workflow_dispatch", ...h.io, ...extra });
@@ -271,6 +273,20 @@ describe("runLiveQa", () => {
     expect(h.files.has(path.join("live-qa", "seeker", "plans-1280-account-menu.png"))).toBe(true);
     const saved = JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}");
     expect(saved.roles[0].routes[0].accountMenuCapture).toBe("seeker/plans-1280-account-menu.png");
+  });
+
+  it("fast-forwards only open-menu capture animations on every role, route and viewport", async () => {
+    const h = harness();
+    const roles = parseRoles("all");
+    const { code } = await run(h, { roles, passwords: { seeker: SEEKER_PW, referrer: REFERRER_PW, employer: EMPLOYER_PW } });
+    expect(code).toBe(0);
+    expect(h.screenshots).toEqual(roles.flatMap(role => VIEWPORTS.flatMap(({ width }) => ROUTES[role].flatMap(route => {
+      const file = captureName(route, width);
+      return [
+        { path: path.join("live-qa", role, file), fullPage: true },
+        { path: path.join("live-qa", role, file.replace(/\.png$/, "-account-menu.png")), fullPage: true, animations: "disabled" },
+      ];
+    }))));
   });
 
   it("QA-account-menu-wait: waits for an account button that renders late instead of failing the page (#1771, #1794, #1830, #1866)", async () => {

@@ -16,6 +16,8 @@ on:
       - "package.json"
       - "pnpm-lock.yaml"
       - ".github/workflows/deploy-pages.yml"
+      # The Pages Functions' bindings (the API service binding for company pages).
+      - "wrangler.toml"
   workflow_dispatch:
 
 concurrency:

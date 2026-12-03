@@ -51,3 +51,30 @@ export const LOCATION_SUGGESTIONS: readonly string[] = [
   "Bengaluru", "Hyderabad", "Mumbai", "Delhi", "Pune", "Chennai", "Gurugram", "Noida", "India",
   "Remote", "San Francisco", "New York", "Seattle", "London", "Dublin", "Berlin", "Singapore", "Tokyo", "Sydney", "Toronto",
 ];
+
+// Places a search phrase may end with ("software engineer bengaluru", "designer in london"): the alias names
+// and the suggestions only, so an ordinary word is never taken for a place. Two-letter names ("us", "uk",
+// "sf") count only after "in", never bare.
+const KNOWN_PLACES: ReadonlySet<string> = new Set([...ALIAS_GROUPS.flat(), ...LOCATION_SUGGESTIONS.map(foldLocation)]);
+const MAX_PLACE_WORDS = 3;
+
+/**
+ * D-441 for one-box searches: a phrase that ends with a known place is split into what to search (the
+ * person's own words) and where, so "software engineer bengaluru" finds engineers in Bengaluru instead of
+ * nothing. Null when the phrase does not end with a known place or nothing would be left to search.
+ */
+export function splitTrailingLocation(phrase: string): { query: string; location: string } | null {
+  const tokens = phrase.trim().split(/\s+/).filter(Boolean);
+  for (let size = Math.min(MAX_PLACE_WORDS, tokens.length - 1); size >= 1; size -= 1) {
+    const place = foldLocation(tokens.slice(-size).join(" "));
+    if (!KNOWN_PLACES.has(place)) continue;
+    let rest = tokens.slice(0, -size);
+    const afterIn = foldLocation(rest[rest.length - 1] ?? "") === "in";
+    if (afterIn) rest = rest.slice(0, -1);
+    if (place.length <= 2 && !afterIn) continue;
+    const query = rest.join(" ").replace(/[,\s]+$/, "");
+    if (!foldLocation(query)) return null;
+    return { query, location: place };
+  }
+  return null;
+}

@@ -17,7 +17,7 @@ on:
         description: "navigate, journeys (demo only, no money), passkey (demo seeker), or a11y (read-only axe and keyboard journeys)"
         required: false
         type: choice
-        options: [navigate, journeys, passkey, a11y]
+        options: [navigate, journeys, passkey, a11y, network]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   live-qa:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     # QA-auto-issues (D-409): each QA job may update only its own keyed bug issues.
     permissions:
@@ -170,4 +170,55 @@ jobs:
         with:
           name: live-qa-a11y-${{ steps.a11y.outputs.web_sha || github.run_id }}
           path: live-qa/a11y/
+          retention-days: 14
+
+
+  # QA-slow-network: phone budgets and a cleaned-up demo-seeker offline retry.
+  network:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'network')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo password
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+      - name: Measure slow-network and offline journeys
+        id: network
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+        run: node scripts/live-qa-network.mjs
+      - name: File network bugs
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/qa-file-bugs.mjs live-qa/network/summary.json
+      - name: Upload network evidence
+        if: ${{ always() && hashFiles('live-qa/network/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-network-${{ steps.network.outputs.web_sha || github.run_id }}
+          path: live-qa/network/
           retention-days: 14
