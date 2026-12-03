@@ -156,7 +156,7 @@ suites, typecheck/build/full Vitest, and both existing real-API candidate
 journeys against an isolated local MySQL 8 instance before release acceptance.
 
 ## Status
-- MOBILE-app-shell-release: in progress — Claude Code · fd49 — 2026-12-03 — branch agent/queue/mobile-app-shell-release
+- MOBILE-app-shell-release: in progress — Claude Code · 331c took over 2026-12-03 (after Claude Code · fd49 and Cline · 885a), merged main with the released v2 landing and sign-in — branch agent/queue/mobile-app-shell-release
 - Dec 3 2026: the owner repeated "the mobile site design should be like a mobile app not a desktop compressed version". D-459 registers `MOBILE-app-shell-release`, `MOBILE-device-native-release` and `MOBILE-install-release` ahead of other new work: the shell had no release row and every switch is still off (Claude Code · a746).
 - MOBILE-install: built behind `MOBILE_INSTALL_PROMPT` (off) — Cline GPT-6 · e0bf and GPT-6.1 Sol · 875d built it; Claude Code · e451 took over 2026-12-02 on `agent/queue/mobile-install`, merged main, listed the sheet in the goal boundary and coverage catalogue, and captured it. Real Chromium with the switch on locally: after a confirmed success the sheet shows once on phones (Safari steps at 390/320, Android prompt at 390/320), never again after a dismissal, never on desktop (1280), and waits while another dialog (the cookie notice) is open. [Captures](../../design/goal-ui/captures/mobile-install/). Still unverified: a physical Android install and iOS Add to Home Screen, and the app badge on an installed app; those are the release check.
 - Dec 1 2026: registered by Claude Code · cb1d (D-435).
