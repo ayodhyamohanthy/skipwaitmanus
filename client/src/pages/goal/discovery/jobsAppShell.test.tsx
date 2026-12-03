@@ -44,6 +44,18 @@ describe("/jobs on a phone", () => {
     expect(screen.getByRole("link", { name: "Openings" }).getAttribute("href")).toBe("/wall");
   });
 
+  it("switch on: a signed-out visitor keeps the page's Sign in, beside Roles and Openings", () => {
+    setMobileAppShellForTests(true);
+    render(
+      <DiscoveryFrame screen="job-explorer" page="discovery-jobs" current="/jobs" account={<button type="button">Sign in</button>}>
+        <p>Job list</p>
+      </DiscoveryFrame>,
+    );
+    const discover = screen.getByRole("navigation", { name: "Discover" });
+    expect(discover.parentElement?.contains(screen.getByRole("button", { name: "Sign in" }))).toBe(true);
+    expect(screen.getAllByRole("button", { name: "Sign in" })).toHaveLength(1);
+  });
+
   it("switch on, desktop width: the discovery frame stays", () => {
     setMobileAppShellForTests(true);
     phone(false);

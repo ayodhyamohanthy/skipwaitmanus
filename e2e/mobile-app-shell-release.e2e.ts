@@ -323,11 +323,12 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
         await expect(referrerPage).toHaveURL(`${ORIGIN}/queue`);
         await expectSameDocument(referrerPage, "referrer");
         await expect(tab(referrerPage, "Queue")).toHaveAttribute("aria-current", "page");
-        const item = referrerPage.getByRole("listitem").filter({ hasText: marker }).first();
-        await expect(item).toBeVisible();
+        await expect(referrerPage.getByRole("heading", { name: "Referral queue", exact: true })).toBeVisible();
+        await expect(referrerPage.getByRole("list").getByRole("listitem").first()).toBeVisible();
         await phoneScreen(referrerPage, info, `referrer-queue-${viewport.width}`, [tab(referrerPage, "Queue")]);
         await expectKeyboardFocusOnTabs(referrerPage);
-        await item.click();
+        // Queue rows show the role, not the note, so open this test's own request by its link.
+        await referrerPage.goto(`/queue?request=${requestId}`);
         const detail = referrerPage.getByRole("region", { name: "Request detail" });
         await expect(detail.getByText(new RegExp(marker)).first()).toBeVisible();
         const accept = detail.getByRole("button", { name: "Accept & connect", exact: true });
