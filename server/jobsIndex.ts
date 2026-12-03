@@ -1,0 +1,191 @@
+// SEARCH-jobs-index (D-432 (3), ruling Dec 3): one company's check. Read its likely Greenhouse, Ashby and
+// Lever boards one at a time, keep the first that passes the D-424 (3) ownership proof, then admit the
+// company from its official domain (the D-423 writes, system actor) with one verified companyJobSources
+// row whose evidence URL is the proving board page plus the machine marker. The existing catalog sync
+// fills catalogJobs from it. Background only (the sweep); nothing here runs on a page view.
+//
+// Name trust. A directory or curated seed name is the company's own, so the full D-424 (3) rule applies.
+// A search-pick domain or a seeker's suggestion carries no trusted name, so only a board whose own website
+// or job links sit on the official domain may prove it, and the directory takes the board's own name.
+import { and, count, eq, gte, inArray, lt } from "drizzle-orm";
+import { companies, companyDomains, companyJobSources, operationalActivityLogs } from "../drizzle/schema";
+import {
+  JOBS_INDEX_CANDIDATE_DEADLINE_MS,
+  JOBS_INDEX_DAILY_ADDITION_LIMIT,
+  JOBS_INDEX_SOURCE_ADDED_ACTION,
+  boardSourceFromUrl,
+  jobsIndexCandidateSchema,
+  utcDayBounds,
+  type JobsIndexBoardSource,
+  type JobsIndexCandidate,
+  type JobsIndexOrigin,
+  type JobsIndexProvider,
+  type JobsIndexStatus,
+} from "../shared/jobsIndex";
+import { isDuplicateKeyError } from "./dbErrors";
+import { admittedCompanyRecord, insertAdmittedCompany } from "./discoveredCompanyAdd";
+import { boardBelongsTo, boardTargets, registrableDomain } from "./discoveredCompanyJobs";
+import { guardedBoardIo, probeBoard, type BoardEvidence, type BoardIo } from "./discoveredJobBoards";
+import { getDb } from "./db";
+
+/** How a board proved it is the company's: its website or job links on the official domain, or its name under the domain label. */
+export type JobsIndexProof = "domain" | "name";
+export type JobsIndexLookupResult =
+  | { state: "listed"; source: { provider: JobsIndexProvider; boardUrl: string }; name?: string; proof: JobsIndexProof }
+  | { state: "none" | "degraded"; source: null };
+export type JobsIndexLookup = (candidate: JobsIndexCandidate, options: { nameTrusted: boolean }) => Promise<JobsIndexLookupResult>;
+
+const hostOf = (url: string | undefined): string | undefined => {
+  if (!url) return undefined;
+  try { return new URL(url).hostname; } catch { return undefined; }
+};
+
+/** The D-424 (3) rule (boardBelongsTo) and which of its arms held. */
+export function boardProof(evidence: BoardEvidence, token: string, candidate: JobsIndexCandidate): JobsIndexProof | null {
+  if (!boardBelongsTo(evidence, token, candidate)) return null;
+  const official = registrableDomain(candidate.domain);
+  const website = hostOf(evidence.website);
+  const onDomain = (website !== undefined && registrableDomain(website) === official) || evidence.jobHosts.some(host => registrableDomain(host) === official);
+  return onDomain ? "domain" : "name";
+}
+
+/**
+ * The production lookup: boards in the D-424 order (slug, then Greenhouse, Ashby, Lever, Lever EU), one
+ * request at a time, stopping at the first proven board. A board that failed, or a deadline hit before an
+ * answer, makes the result "degraded" (tried again later), never "none".
+ */
+export function createBoardProof(deps: { io?: BoardIo; deadlineMs?: number } = {}): JobsIndexLookup {
+  const io = deps.io ?? guardedBoardIo;
+  return async (candidate, { nameTrusted }) => {
+    let timedOut = false;
+    let unsure = false;
+    const read = async (): Promise<JobsIndexLookupResult> => {
+      for (const target of boardTargets(candidate)) {
+        if (timedOut) break;
+        const probe = await probeBoard(io, target);
+        if (probe.status === "failed") { unsure = true; continue; }
+        if (probe.status !== "found") continue;
+        const proof = boardProof(probe.evidence, target.token, candidate);
+        if (proof === "domain" || (proof === "name" && nameTrusted)) {
+          return { state: "listed", source: { provider: probe.provider, boardUrl: probe.boardUrl }, name: probe.evidence.name, proof };
+        }
+      }
+      return { state: unsure || timedOut ? "degraded" : "none", source: null };
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<JobsIndexLookupResult>(resolve => {
+      timer = setTimeout(() => { timedOut = true; resolve({ state: "degraded", source: null }); }, deps.deadlineMs ?? JOBS_INDEX_CANDIDATE_DEADLINE_MS);
+    });
+    try { return await Promise.race([read(), deadline]); } finally { clearTimeout(timer); }
+  };
+}
+
+/** A board's own name, as the directory may show it: one line, 1-160 characters. */
+function boardName(name: string | undefined): string | null {
+  const value = name?.replace(/\s+/g, " ").trim();
+  return value && value.length <= 160 && !/[<>\u0000-\u001f]/.test(value) ? value : null;
+}
+
+export type JobsIndexRegistration = { company: JobsIndexCandidate; source: JobsIndexBoardSource; origin: JobsIndexOrigin; now: Date };
+export type JobsIndexRegisterOutcome = Extract<JobsIndexStatus, "added" | "already_indexed" | "conflict" | "hidden" | "daily_cap">;
+export type JobsIndexStore = { registerSource(input: JobsIndexRegistration): Promise<JobsIndexRegisterOutcome> };
+export type JobsIndexContext = { origin?: JobsIndexOrigin; nameTrusted?: boolean };
+
+export function createJobsIndex(deps: { store: JobsIndexStore; lookup: JobsIndexLookup }) {
+  return {
+    /** Check one company and register its proven board once. Malformed identity never reaches a board or the store. */
+    async indexCandidate(input: unknown, now: Date, context: JobsIndexContext = {}): Promise<{ status: JobsIndexStatus }> {
+      const parsed = jobsIndexCandidateSchema.safeParse(input);
+      if (!parsed.success) return { status: "not_proven" };
+      const candidate = parsed.data;
+      const nameTrusted = context.nameTrusted ?? false;
+      const found = await deps.lookup(candidate, { nameTrusted });
+      if (found.state === "degraded") return { status: "unavailable" };
+      if (found.state !== "listed") return { status: "not_proven" };
+      if (!nameTrusted && found.proof !== "domain") return { status: "not_proven" };
+      const source = boardSourceFromUrl(found.source.provider, found.source.boardUrl);
+      if (!source) return { status: "not_proven" };
+      const name = nameTrusted ? candidate.name : boardName(found.name);
+      if (!name) return { status: "not_proven" };
+      const status = await deps.store.registerSource({ company: { name, domain: candidate.domain }, source, origin: context.origin ?? "seed", now });
+      return { status };
+    },
+  };
+}
+
+type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+type Reader = Pick<Db, "select">;
+type Writer = Pick<Db, "select" | "insert">;
+
+/** Verified sources the index added on the UTC day of `nowMs` (durable, so the cap holds across runs and retries). */
+export async function countIndexAdditions(reader: Reader, nowMs: number): Promise<number> {
+  const { start, end } = utcDayBounds(nowMs);
+  const [row] = await reader.select({ added: count() }).from(operationalActivityLogs).where(and(
+    eq(operationalActivityLogs.action, JOBS_INDEX_SOURCE_ADDED_ACTION), eq(operationalActivityLogs.outcome, "success"),
+    gte(operationalActivityLogs.createdAt, start), lt(operationalActivityLogs.createdAt, end)));
+  return Number(row?.added ?? 0);
+}
+
+async function domainsOf(reader: Reader, companyId: number): Promise<string[]> {
+  const rows = await reader.select({ domain: companyDomains.domain }).from(companyDomains).where(eq(companyDomains.companyId, companyId));
+  return rows.map(row => row.domain);
+}
+
+/** The whole admission in one transaction: replay check, durable daily cap, domain owner, D-423 writes, source, audit. */
+export async function admitIndexedSource(tx: Writer, input: JobsIndexRegistration, now: Date, dailyLimit: number): Promise<JobsIndexRegisterOutcome> {
+  const { company, source } = input;
+  const [registered] = await tx.select({ companyId: companyJobSources.companyId }).from(companyJobSources)
+    .where(and(eq(companyJobSources.provider, source.provider), eq(companyJobSources.boardToken, source.boardToken))).limit(1);
+  if (registered) return (await domainsOf(tx, registered.companyId)).includes(company.domain) ? "already_indexed" : "conflict";
+  if ((await countIndexAdditions(tx, now.getTime())) >= dailyLimit) return "daily_cap";
+
+  let companyId: number;
+  const [owned] = await tx.select({ companyId: companyDomains.companyId }).from(companyDomains).where(eq(companyDomains.domain, company.domain)).limit(1);
+  if (owned) {
+    const [record] = await tx.select({ id: companies.id, status: companies.status }).from(companies).where(eq(companies.id, owned.companyId)).limit(1).for("update");
+    if (!record) throw new Error("jobs index: a company domain has no company");
+    if (record.status === "hidden") return "hidden";
+    const active = await tx.select({ id: companyJobSources.id }).from(companyJobSources)
+      .where(and(eq(companyJobSources.companyId, record.id), inArray(companyJobSources.status, ["verified", "failing"]))).limit(1);
+    if (active.length > 0) return "already_indexed";
+    companyId = record.id;
+  } else {
+    const record = admittedCompanyRecord(company);
+    if (!record) return "conflict";
+    companyId = await insertAdmittedCompany(tx, record, { actorUserId: null, source: "jobs-index" }, now);
+  }
+  const inserted = await tx.insert(companyJobSources).values({
+    companyId, provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl,
+    verifiedAt: now, status: "verified", createdAt: now, updatedAt: now,
+  });
+  await tx.insert(operationalActivityLogs).values({
+    actorUserId: null, action: JOBS_INDEX_SOURCE_ADDED_ACTION, outcome: "success", resourceType: "company_job_source",
+    resourceId: String(Number(inserted[0].insertId)), companyDomain: company.domain,
+    metadata: JSON.stringify({ provider: source.provider, boardToken: source.boardToken, origin: input.origin }), createdAt: now,
+  });
+  return "added";
+}
+
+/**
+ * MySQL store. A concurrent admission of the same board or domain loses on a unique key and rolls back whole;
+ * one retry then reads the committed winner, so a replay adds nothing and never leaves half a company.
+ */
+export function createDrizzleJobsIndexStore(deps: { db?: () => Promise<Db | null>; dailyLimit?: number } = {}): JobsIndexStore {
+  const resolveDb = deps.db ?? getDb;
+  const dailyLimit = deps.dailyLimit ?? JOBS_INDEX_DAILY_ADDITION_LIMIT;
+  return {
+    async registerSource(input) {
+      const db = await resolveDb();
+      if (!db) throw new Error("jobs index: database unavailable");
+      // These columns are TIMESTAMP(0): keep the audit from rounding into the next second (or the next day).
+      const now = new Date(Math.floor(input.now.getTime() / 1000) * 1000);
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          return await db.transaction(tx => admitIndexedSource(tx, input, now, dailyLimit));
+        } catch (error) {
+          if (!isDuplicateKeyError(error) || attempt >= 1) throw error;
+        }
+      }
+    },
+  };
+}
