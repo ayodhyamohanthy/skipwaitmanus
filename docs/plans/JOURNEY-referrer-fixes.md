@@ -50,7 +50,7 @@ Decision by a Claude Code session under D-434/D-447, rated 8/10. Hiding the pill
 
 Each step is captured at 320, 390 and 1280, with an ARIA snapshot of each decision screen. The mode also measures `/referrer-home` and `/inbox` as the referrer on the network mode's slow-4G profile, against `NETWORK_BUDGET`. Failures file bugs through `scripts/qa-file-bugs.mjs`.
 
-**Mark referred.** A referred request cannot be withdrawn, and its credit stays spent. Marking one live would permanently use one of the demo seeker's three free monthly referrals, and the journeys mode needs that allowance (`MIN_CREDITS`). So the mode proves Mark as referred up to its confirmation step without confirming, as a11y does for Accept. The transition itself stays proved by the existing CI tests. A fully confirmed live Referred is the founder's first real outreach outcome. The row may choose otherwise only if it shows the allowance cannot be starved.
+**Mark referred.** The mode proves Mark as referred up to its confirmation step without confirming, as a11y does for Accept; the transition itself stays proved by the existing CI tests. Built Dec 4: the demo seeker's allowance cannot be starved (sandbox requests top the free allowance up at creation, `server/db.ts`, D-393), so the allowance is not the reason. The reason is that a referred request cannot be withdrawn or stepped back: every run would leave one more permanent referred request in the demo seeker's list and the demo referrer's private record. The page guard therefore refuses `/progress`, and a referred run request fails the run. A fully confirmed live Referred is the founder's first real outreach outcome.
 
 **Proof.**
 - Unit tests for the new step helpers.

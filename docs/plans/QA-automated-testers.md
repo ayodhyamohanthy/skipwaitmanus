@@ -113,6 +113,20 @@ UX-GAP ADDENDUM (D-414 (6))
 - The primary session's read-only Claude CLI check found version `2.1.325`, authenticated via API key (`apiProvider: firstParty`), with no subscription login reported. No inference or schedule commands were run and no credential values were read. Authenticated subscription-scheduler access was unavailable in this session.
 - **UNVERIFIED:** duplicate-task check, enabled daily schedule, the `skipwaitmanus` environment and network access, subscription-only usage, and the first completed run with its report and evidence. This session will use `--avoid QA-ai-explorer` under D-407 for its authentication limit; the task remains unfinished without a task-wide block.
 
+## Referrer journey mode (QA-referrer-journey-live, D-462 G1-G6)
+- `live-qa.yml` mode `referrer-journey`, dispatch only (each run decides demo requests, so it never runs on a schedule
+  or after a deploy): `scripts/live-qa-referrer-journey.mjs`, pure helpers in `scripts/liveQaReferrerJourney.mjs`.
+- The demo seeker makes two sandbox requests carrying the mode's note; the demo referrer, through the UI only, opens one
+  from the inbox, accepts it, opens Mark as referred without confirming it, steps back, and passes the other with
+  "Prefer not to say". It then pauses and resumes referral requests, pauses and turns back on the own link, copies the
+  link and opens it signed out, which must name the referrer by screen name only. `/referrer-home` and `/inbox` are
+  measured on slow 4G against `NETWORK_BUDGET`. Every step is captured at 320, 390 and 1280, with ARIA snapshots of
+  the decision screens.
+- The referrer's page may write only accept/pass, step back, the pause preference and the own-link pause/resume; Mark
+  as referred, messages, screen names, payments and the administrator are refused. A leftover from a crashed run is
+  stepped back or withdrawn first; the run's own requests are withdrawn and the referrer's settings restored at the end.
+- Failures file keyed bugs per step and width through `scripts/qa-file-bugs.mjs`.
+
 ## Matched issue repair evidence
 
 - BUG1756, Refs [#1756](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1756) — GPT-6.1 Sol · 76c7, 2026-12-01: explicit overview grid and preview-only wrapping in `client/src/pages/goal/referrer/GoalReferrer.tsx`; existing local browser run green at four widths (4/4), prior focused suites 46 passed. Sanitized synthetic signed-out captures: [before 320](../../design/goal-ui/captures/bug-1756-referrer-width/before-320x568.png), after [320](../../design/goal-ui/captures/bug-1756-referrer-width/after-320x568.png)/[390](../../design/goal-ui/captures/bug-1756-referrer-width/after-390x664.png)/[1280](../../design/goal-ui/captures/bug-1756-referrer-width/after-1280x800.png); [all eight captures, measurements and reproduction](../../design/goal-ui/captures/bug-1756-referrer-width/README.md). Copy/auth/sign-in unchanged; no API writes. Required CI and canonical post-merge QA remain pending; issue left open under existing D-409.
