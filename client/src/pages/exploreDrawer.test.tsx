@@ -8,6 +8,12 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../../../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
@@ -15,6 +21,7 @@ import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS } from "@shared/referral";
 import { OPPORTUNITY_FIRST_LOOK_HOURS } from "@shared/companyOpportunities";
 import { CREDIT_ENDED_CAVEAT, MONEY_SENTENCE } from "@shared/moneyCopy";
 import { COMPANY_CAP_REACHED, companyCapCopy, SLOT_CAP_REACHED } from "@shared/openAskSlots";
+import { OWN_EMPLOYER, OWN_EMPLOYER_ACTION, ownEmployerMessage } from "@shared/ownEmployer";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
 import { ASK_NETWORK_ERROR } from "@/components/ask/askApi";
 import Explore from "./Explore";
@@ -84,7 +91,7 @@ const renderPage = () => render(<QueryClientProvider client={new QueryClient({ d
 const renderCompanyDoor = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ExploreCompany /></QueryClientProvider>);
 const openWipro = async () => {
   renderPage();
-  fireEvent.click(await screen.findByRole("link", { name: "Wipro" }));
+  fireEvent.click(await screen.findByRole("link", { name: /^Wipro / }));
   return screen.findByTestId("goal-drawer");
 };
 const fillLink = (drawer: HTMLElement, value = "https://careers.wipro.com/jobs/1234567-product-designer") => {
@@ -169,7 +176,7 @@ describe("ask drawer", () => {
     });
     expect((init as RequestInit).headers).toMatchObject({ "Idempotency-Key": expect.stringMatching(/^[0-9a-f-]{36}$/) });
     const active = await screen.findByTestId("goal-drawer");
-    expect(within(active).getByText(`It reached verified wipro.com employees. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and the credit comes back, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, the credit stays spent.`)).toBeTruthy();
+    expect(within(active).getByText(`It reached verified wipro.com employees. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used. You'll see every update in My referrals and in your notifications.`)).toBeTruthy();
     expect(within(active).getByText("Open referral requests 1 of 3")).toBeTruthy();
     expect(within(active).getByRole("link", { name: "Track this request" }).getAttribute("href")).toBe("/conversation/501");
     await waitFor(() => expect(fetchMock.mock.calls.some(([path, init2]) => String(path) === "/api/ask-drafts" && (init2 as RequestInit | undefined)?.method === "DELETE")).toBe(true));
@@ -186,7 +193,7 @@ describe("ask drawer", () => {
     await within(drawer).findByText("ada-resume.pdf");
     fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
     const active = await screen.findByTestId("goal-drawer");
-    expect(within(active).getByText(`The employee who posted this role sees your ask first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified wipro.com employees can see it. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and the credit comes back, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, the credit stays spent.`)).toBeTruthy();
+    expect(within(active).getByText(`The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified wipro.com employees can see it. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used. You'll see every update in My referrals and in your notifications.`)).toBeTruthy();
     expect(within(active).queryByText(/^It reached verified wipro.com employees\./)).toBeNull();
   });
 
@@ -198,7 +205,7 @@ describe("ask drawer", () => {
     await within(drawer).findByText("ada-resume.pdf");
     fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
     const active = await screen.findByTestId("goal-drawer");
-    expect(within(active).getByText(`It's waiting in Wipro's pool for verified employees who join, so nothing was spent. It waits for free up to ${COVERAGE_WAIT_DAYS} days: when one can see it, 1 is deducted from your balance and it goes live; if you have no credit then, we hold it until you add one.`)).toBeTruthy();
+    expect(within(active).getByText(`It's waiting in Wipro's pool for verified employees who join, so nothing was spent. It waits for free up to ${COVERAGE_WAIT_DAYS} days: when one can see it, 1 is deducted from your balance and it goes live; if your balance is empty then, we hold it until you add a referral. We'll notify you the moment one can see it. You'll see every update in My referrals and in your notifications.`)).toBeTruthy();
     expect(within(active).getByRole("link", { name: "Track this request" }).getAttribute("href")).toBe("/conversation/501");
   });
 
@@ -251,6 +258,20 @@ describe("ask drawer", () => {
     fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
     const alert = await within(drawer).findByRole("alert");
     expect(alert.textContent).toBe(companyCapCopy("wipro.com"));
+  });
+
+  it("refuses a request to the seeker's own employer in plain words, with a way to another company (D-414 (3))", async () => {
+    stub({ send: () => ({ status: 409, body: { code: OWN_EMPLOYER, error: ownEmployerMessage("Wipro"), companyDomain: "wipro.com", companyName: "Wipro" } }) });
+    const drawer = await openWipro();
+    fillLink(drawer);
+    fillReasons(drawer);
+    await within(drawer).findByText("ada-resume.pdf");
+    fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
+    const alert = await within(drawer).findByRole("alert");
+    expect(alert.textContent).toContain(ownEmployerMessage("Wipro"));
+    expect(within(alert).getByRole("link", { name: OWN_EMPLOYER_ACTION }).getAttribute("href")).toBe("/explore");
+    expect(screen.queryByText(/Referral request sent to/)).toBeNull();
+    expect((within(drawer).getByLabelText("Job link") as HTMLInputElement).value).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
   });
 
   it("keeps the form when the network drops, with the plain network copy", async () => {
@@ -313,7 +334,7 @@ describe("ask drawer", () => {
     fillReasons(drawer);
     fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByTestId("goal-drawer")).toBeNull());
-    fireEvent.click(screen.getByRole("link", { name: "Merkle" }));
+    fireEvent.click(screen.getByRole("link", { name: /^Merkle / }));
     const next = await screen.findByTestId("goal-drawer");
     expect((within(next).getByLabelText("Job link") as HTMLInputElement).value).toBe("");
     expect((within(next).getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toBe("");
@@ -325,7 +346,7 @@ describe("ask drawer", () => {
   it("offers no alert on a company the directory marks closed, because that would reveal availability (D-176, D-174 door-neutral)", async () => {
     const fetchMock = stub({ directory: WIPRO_CLOSED });
     renderPage();
-    fireEvent.click(await screen.findByRole("link", { name: "Wipro" }));
+    fireEvent.click(await screen.findByRole("link", { name: /^Wipro / }));
     const drawer = await screen.findByTestId("goal-drawer");
     expect(within(drawer).queryByRole("button", { name: "Get told when a referrer joins" })).toBeNull();
     expect(within(drawer).queryByText(/No verified employee/i)).toBeNull();

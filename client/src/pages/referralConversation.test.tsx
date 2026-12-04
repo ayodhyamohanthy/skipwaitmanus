@@ -2,9 +2,16 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../../../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { DECLINED_LINE, WITHDRAW_CONFIRM_AWAITING, WITHDRAW_CONFIRM_VISIBLE, seekerTerminalLine, withdrawConfirmLine } from "@shared/conversationCopy";
+import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import ReferralConversation from "./ReferralConversation";
 import { GOAL_PAGE as CONVERSATION_GOAL } from "./conversation/ReferrerConversation";
 import { assertGoalPage } from "@/test/goalPageContract";
@@ -61,6 +68,14 @@ const ok = (json: unknown) => ({ ok: true, json: async () => json });
 const fail = (status: number, error: string) => ({ ok: false, status, json: async () => ({ error }) });
 
 describe("ReferralConversation thread", () => {
+  it("uses referral-request wording throughout the visible referrer conversation (D-180)", async () => {
+    stubFetch(url => url.endsWith("/mine") ? ok({ requests: [] }) : url.endsWith("/601/preview") ? ok({ request: referrerPreview }) : ok({ messages: [] }));
+    const { container } = renderPage();
+    await screen.findByRole("heading", { name: "Would you refer this person?" });
+    expect((container.textContent ?? "").replace(REFERRER_MONEY_SENTENCE, "")).not.toMatch(/\basks?\b/i);
+    expect(screen.getByRole("region", { name: "The referral request" })).toBeTruthy();
+  });
+
   it("keeps the thread behind sign-in", () => {
     authState.isSignedIn = false;
     const fetchMock = vi.fn();
@@ -124,7 +139,7 @@ describe("ReferralConversation thread", () => {
     expect(await screen.findByText(/Product Designer/)).toBeTruthy();
     expect(screen.getByText(/I have led two end-to-end redesigns/)).toBeTruthy();
     expect(screen.getByText(/Waiting for a verified acme.com referrer/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Withdraw ask/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Withdraw request/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/601/withdraw", expect.objectContaining({ method: "POST" })));
   });
@@ -340,7 +355,7 @@ describe("ReferralConversation thread", () => {
     stubFetch(async (url: string) => (url.endsWith("/mine") ? ok({ requests: [{ ...seekerPending, referrerId: 77 }] }) : fail(404, "gone")));
     renderPage();
     expect(await screen.findByText(/is reviewing your request/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Withdraw ask/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Withdraw request/ })).toBeNull();
   });
 
   it("denies a pending seeker the message box at the page level, not just the component's prop (packet item 3)", async () => {
@@ -368,7 +383,7 @@ describe("ReferralConversation thread", () => {
     expect(await screen.findByText(/Sent privately/)).toBeTruthy();
     expect(screen.getByText(/Sent privately to the acme\.com employee whose link you used\. Expires in 5 days if they don't respond/)).toBeTruthy();
     expect(screen.queryByText(/is reviewing your request/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Withdraw ask/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Withdraw request/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/601/withdraw", expect.objectContaining({ method: "POST" })));
   });
@@ -381,7 +396,7 @@ describe("ReferralConversation thread", () => {
     stubFetch(fetchMock);
     renderPage();
     expect(await screen.findByText(/is reviewing your request/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Withdraw ask/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Withdraw request/ }));
     expect(await screen.findByText(WITHDRAW_CONFIRM_VISIBLE)).toBeTruthy();
     expect(WITHDRAW_CONFIRM_VISIBLE).toBe(withdrawConfirmLine("available_for_review"));
     expect(screen.queryByText(WITHDRAW_CONFIRM_AWAITING)).toBeNull();

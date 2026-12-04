@@ -45,7 +45,20 @@ for file in $(printf '%s\n' "$dir"/*.sql | sort); do
     exit 3
   fi
   cat "/tmp/$name.out"
+  # The SQL creates empty additive storage. Ownership needs the application's
+  # NFKC normalizer and a complete writer-fenced transaction before its receipt.
+  if [[ "$name" == "0129_referrer_continuity.sql" ]]; then
+    if ! pnpm exec tsx scripts/import-referrer-continuity-owners.ts; then
+      echo "::error title=Ownership import refused::Continuity ownership was not completed; migration remains pending for safe replay."
+      echo "### Migration gate FAILED: continuity ownership import" >> "$summary"
+      exit 3
+    fi
+  fi
   "${mysql_cmd[@]}" -e "INSERT INTO schemaDeployMigrations (filename, sha256, commitSha) VALUES ('${name//\'/}', '$sum', '${GITHUB_SHA:-local}')"
+  if [[ "$name" == "0129_referrer_continuity.sql" ]]; then
+    "${mysql_cmd[@]}" -e "SELECT CONCAT('continuity receipt: ', filename, ' sha256=', sha256, ' commit=', commitSha) FROM schemaDeployMigrations WHERE filename='$name' AND sha256='$sum'"
+    "${mysql_cmd[@]}" -e "SELECT CONCAT('continuity schema: tables=', (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('identityEmailOwners','referrerContinuityIntents','referrerEmploymentEvents')), ' retirement_columns=', (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='verifiedLoginAliases' AND COLUMN_NAME IN ('retiredAt','retiredEmploymentVersion','retirementReason')))"
+  fi
   echo "- applied \`$name\`" >> "$summary"
   applied=$((applied + 1))
 done

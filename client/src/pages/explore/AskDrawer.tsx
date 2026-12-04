@@ -16,6 +16,8 @@ import {
   GoalVerifiedMark,
   GoalTextInput,
 } from "@/components/goal";
+import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
+import { hapticTick } from "@/lib/deviceNative";
 import type { PublicCompany } from "@shared/companies";
 import type { CatalogJob } from "@shared/jobCatalog";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
@@ -29,6 +31,18 @@ import { ReasonsCoach } from "./ReasonsCoach";
 
 export type AskResume = { name: string } | null;
 export type AskSentView = { company: string; detail: string; slots: string | null; trackHref: string };
+/** BUG-2030: the price check failed; the seeker can ask again in place instead of reloading and losing their reasons. */
+export type AskCostRetry = { retrying: boolean; offline: boolean; onRetry(): void };
+
+/** BUG-2030: the one "Try again" for a failed price check, shared by the drawer and the /ask page. Never the primary action. */
+export function AskCostRetryButton({ retry, className }: { retry: AskCostRetry | null | undefined; className?: string }) {
+  if (!retry) return null;
+  return (
+    <GoalButton variant="ghost" size="sm" flush className={className} busy={retry.retrying} busyLabel="Trying again…" disabledReason={retry.offline ? "Go online to try again" : undefined} onClick={retry.onRetry}>
+      Try again
+    </GoalButton>
+  );
+}
 
 const PLACEHOLDERS = [
   "One result that proves you can do this job…",
@@ -56,6 +70,8 @@ export type AskDrawerProps = {
   work: PinnedWorkState;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
   cost: AskCostLine;
+  /** BUG-2030: set while the price check has failed; renders "Try again" beside the cost line. */
+  costRetry?: AskCostRetry | null;
   /** D-174: whether a posted role is selected, showing read-only link and Change role */
   isPostSelected?: boolean;
   postSelection?: { opportunityId?: number | null } | null;
@@ -85,6 +101,9 @@ export type AskDrawerProps = {
   draftState: "idle" | "saving" | "saved";
   error: ReactNode;
   sent: AskSentView | null;
+  /** MOBILE-both-prompt (switch off): the composer's sent-state sheet. Rendered inside the drawer's React tree so the
+   * desktop drawer (non-modal) reads the sheet's focus as its own and stays open under it. */
+  bothRolesPrompt?: ReactNode;
   onAnother(): void;
 };
 
@@ -109,7 +128,7 @@ export function AskDrawer(props: AskDrawerProps) {
     target.scrollIntoView?.({ block: "center" });
     target.focus({ preventScroll: true });
   };
-  const pressSend = () => { if (props.sendProblemField) focusProblem(); props.onSend(); };
+  const pressSend = () => { if (props.sendProblemField) focusProblem(); hapticTick(); props.onSend(); };
   const pressBlockedSend = () => { props.onBlockedSend?.(); focusProblem(); };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !props.sending) {
@@ -125,8 +144,10 @@ export function AskDrawer(props: AskDrawerProps) {
     </div>
   ) : (
     <>
-      <p data-testid="goal-ask-cost" className="text-g-label text-g-ink">{props.cost.line}</p>
+      {/* Polite live line: a screen reader hears the price arrive, or that it could not be priced (BUG-2030). */}
+      <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{props.cost.line}</p>
       <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>
+      <AskCostRetryButton retry={props.costRetry} className="mt-1" />
       <p data-testid="goal-money-sentence" className="text-pretty text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
       {/* One line per message: after a press the send error repeats a missing-field reason, so it is shown once. */}
       {props.sendGuidance && props.sendGuidance !== props.error ? (
@@ -165,6 +186,7 @@ export function AskDrawer(props: AskDrawerProps) {
           <p className="text-g-heading text-g-ink">Referral request sent to {sent.company}.</p>
           <p className="text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
           {sent.slots ? <p className="text-g-meta text-g-ink-2">{sent.slots}</p> : null}
+          {props.bothRolesPrompt}
         </div>
       ) : (
         <div className="contents" onKeyDown={onKeyDown}>
@@ -234,7 +256,7 @@ export function AskDrawer(props: AskDrawerProps) {
                     </GoalButton>
                   ) : null}
                 </div>
-              ) : (
+              ) : (<>
                 <GoalTextInput
                   id={linkId}
                   autoFocus
@@ -249,7 +271,9 @@ export function AskDrawer(props: AskDrawerProps) {
                   onChange={event => props.onUrlChange(event.target.value, (event.nativeEvent as InputEvent).inputType === "insertFromPaste")}
                   onBlur={props.onUrlBlur}
                 />
-              )}
+                {/* MOBILE-device-native (switch off): paste a job link in one tap while the field is empty. */}
+                {!props.url.trim() ? <GoalPasteButton label="Paste job link" className="mt-2" onPaste={text => props.onUrlChange(text, true)} /> : null}
+              </>)}
             </GoalField>
           )}
 
