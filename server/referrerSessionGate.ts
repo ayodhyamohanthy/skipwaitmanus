@@ -17,7 +17,8 @@ import * as db from "./db";
 import type { SessionPayload } from "./_core/sdk";
 import { isFreshReferrerPasskeyAccount, referrerPasskeySignInOn, type ReferrerPasskeyAccount, type ReferrerPasskeyProfile } from "./_core/passkeyReferrerPolicy";
 
-export type GateIdentity = { account: { id: number; openId: string }; sessionAmr?: SessionPayload["amr"]; sessionOpenId?: string; sessionKey?: string };
+/** `authTime`: D-140 / D-382 interactive sign-in time from the verified cookie (devAuth's identity projection), never minted here. */
+export type GateIdentity = { account: { id: number; openId: string }; sessionAmr?: SessionPayload["amr"]; sessionOpenId?: string; sessionKey?: string; authTime?: number };
 export type ReferrerSessionGateDeps = {
   store: ReferrerStepUpStore;
   now?: () => number;
