@@ -124,6 +124,24 @@ Turn on what `SEARCH-careers-site-detect` built: `CAREERS_SITE_ENABLED = true` i
 
 After deploy: captures at 1280 and 390 on skipwait.me of a company page with its careers link, `GET /api/careers-site?name=&domain=` answering 200, and 24 hours of Sentry with no new issue from `/api/careers-site` or the worldwide lookup.
 
+#### December 4 takeover plan and 10/10 precheck
+
+Human moment: a seeker opening a company's jobs wants the real employer careers
+link, not a careers-page product or tracking destination; uncertainty must never
+be presented or cached as "none". First and repeat visits, desktop/phone,
+keyboard/screen reader, supported languages, any country and slow/offline states
+must preserve that trust and the existing referral path, without invented jobs.
+Under D-153/D-432/D-452 and D-370 full-edit scope, the activation-only plan above
+also requires narrowly scoped source repairs in `@server/careersSiteDetect.ts`
+and `@server/careersSite.ts`, red-first cases in `@server/careersSiteDetect.test.ts`
+and new focused `@server/careersSite.release.test.ts`; no unrelated refactor.
+Typed exports/API, schema/migrations, money, UI and dependencies remain unchanged;
+robots, source permissions and host backoff are not relaxed. The switch stays off.
+Plan: prove destination selection and uncached uncertainty, then the real-provider
+sandbox matrix, full gate/build, required CI and canonical/24 h acceptance.
+[Local proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)
+records only completed checks, not a release-ready or live-journey claim.
+
 ### SEARCH-jobs-index (Tier 2, D-432 (3), switch `JOBS_INDEX_ENABLED`, off)
 Title search today reads only `catalogJobs` for the listed companies ("software engineer" returned 20 jobs from 2 companies on Nov 30). Grow that catalog worldwide:
 1. A company whose Greenhouse, Ashby or Lever board passes the D-424 (3) proof (`server/discoveredJobBoards.ts`), or whose board `SEARCH-careers-site-detect` finds from its own official careers page, joins the directory from that verified official domain (the D-423 admission transaction) and gets a `companyJobSources` row with `status: verified`, the proof URL as `evidenceUrl` and a machine marker in the evidence. Never a namesake board, never SmartRecruiters.
@@ -307,6 +325,7 @@ Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` 
 
 
 ## Status
+- SEARCH-careers-site-release: takeover/local repair proof — GPT-6.1 Sol · c794 — 2026-12-04 — integrated baseline `e267564bd`; product/tracking/static-asset misdetection and cached uncertainty repaired, three suites 117/117 and `pnpm check` pass ([proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)); switch off, not release-ready: sandbox provider matrix, full gate/build, required CI, canonical captures and 24 h acceptance remain unverified.
 - SEARCH-board-validator-migration: local proof — GPT-6.1 Sol · 74ce — 2026-12-04 — reservation `7bca5a47c`, 0136 MySQL 8/8, focused Vitest 102/102 and both typechecks pass; full suite/build, exact CI and production apply/checksum/readiness unverified.
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: done — Claude Code · abf4 — 2026-12-03 — merged main `2efd886b0` (kept `jobs-index-sweep` last); `CAREERS_SITE_ENABLED` (false) gates the site check, refresh, route and link; 429/403 host back-off, soft-404 guard and honest JobPosting dates added; D-452 source tests (seven providers linked but never requested, robots-disallowed job pages unread); careers link ported from `3ab83cadf` and verified with captures at 1280/390; `SEARCH-careers-site-release` registered. Unverified: real sites, signed-in journeys and canonical acceptance (the release row's sandbox run and live check).
