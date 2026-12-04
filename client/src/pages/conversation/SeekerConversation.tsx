@@ -15,9 +15,8 @@ import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { seekerTerminalLine, withdrawConfirmLine } from "@shared/conversationCopy";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { askView } from "@/components/requests/askView";
-import { SEEKER_MILESTONES } from "@/components/thread/ThreadDecisionPanels";
 import { isUnknownCompany } from "@shared/companies";
-import { companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
+import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import type { ThreadMessage, ThreadRequest } from "@/lib/threadApi";
 

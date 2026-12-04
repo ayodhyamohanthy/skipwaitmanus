@@ -1,0 +1,38 @@
+{
+ "task": "D-048-K-kit",
+ "session": "Claude Code · 1239",
+ "date": "2026-12-04",
+ "method": "Vite production builds served locally as static files; every /api call fulfilled by the committed fixtures in design/goal-ui/captures/d048-k-kit/fixtures via scripts/kit-screens/capture.mjs --goal conversation --route /conversation/601 (1280x900 @1x, 390x844 @2x, reduced motion, en-US, Asia/Kolkata). No real backend, sign-in or referral action.",
+ "why": "The released goal conversation page (ReferralConversation -> SeekerConversation / ReferrerConversation) is the one live surface whose import graph changed: SEEKER_MILESTONES moved from the deleted kit ThreadDecisionPanels.tsx into components/thread/threadModel.ts. Every other deletion was unreachable from client/src/main.tsx.",
+ "before": {
+  "source": "abfe9e6f9 (origin/main ad7d42dc0 plus a docs-only owns change)"
+ },
+ "after": {
+  "source": "agent/queue/d048-k-kit at f73ae69f5 (later commits d23bc6868 and dcfcbdbea change docs and the task registry only)"
+ },
+ "bundle": {
+  "assets": "314 before, 314 after; 308 file names identical once content hashes are normalised",
+  "differences": "index.css drops 7 utility rules no remaining source uses (accent-primary, border-destructive/40, hover:bg-foreground/90, sm:grid-cols-3, divide-border, max-md:max-h-[calc(100dvh-105px)] and its color-mix variants); the ReferralConversation chunk drops the dead kit panel code and its kit side-effect imports while keeping the same SEEKER_MILESTONES literal; the entry chunk's preload list for that route is shorter"
+ },
+ "result": {
+  "pairs": 4,
+  "byteIdentical": 4,
+  "zeroPixelDiff": 4,
+  "horizontalOverflowPx": 0,
+  "consoleErrorsSameBothSides": true,
+  "unmatchedApiSameBothSides": true
+ },
+ "committed": [
+  "seeker-referred-1280.png",
+  "seeker-referred-390.png",
+  "referrer-accepted-1280.png",
+  "referrer-accepted-390.png"
+ ],
+ "pairs": [
+  { "file": "seeker-referred-1280.png", "size": "1280x900", "sameSize": true, "differingPixels": 0, "sha256Before": "4c2825a7b4fe9bfc", "sha256After": "4c2825a7b4fe9bfc" },
+  { "file": "seeker-referred-390.png", "size": "780x2008", "sameSize": true, "differingPixels": 0, "sha256Before": "4d1624700fd041e3", "sha256After": "4d1624700fd041e3" },
+  { "file": "referrer-accepted-1280.png", "size": "1280x900", "sameSize": true, "differingPixels": 0, "sha256Before": "fdba4071071a1e3a", "sha256After": "fdba4071071a1e3a" },
+  { "file": "referrer-accepted-390.png", "size": "780x2132", "sameSize": true, "differingPixels": 0, "sha256Before": "cef75f1ac89acc78", "sha256After": "cef75f1ac89acc78" }
+ ],
+ "notVerified": "Signed-in live check on canonical skipwait.me after the release; the captures use fixtures, not production data."
+}

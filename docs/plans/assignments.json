@@ -10229,6 +10229,138 @@
       "epic": "D-048-p3"
     },
     {
+      "id": "D-048-K-kit-saved-alerts",
+      "title": "Move the Saved alerts tab of the released /alerts page off the kit Button, Panel and field (D-332, D-048-K-kit follow-up)",
+      "row": "D-048",
+      "packet": "docs/plans/D-048-retire.md",
+      "tier": 2,
+      "lane": "d048-kit-saved-alerts",
+      "branch": "agent/queue/d048-k-kit-saved-alerts",
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/alerts/SavedAlerts.tsx",
+        "client/src/components/alerts/savedAlerts.test.tsx",
+        "client/src/pages/alertsGoal.test.tsx",
+        "client/src/test/goalDesignRatchet.baseline.json"
+      ],
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalAlerts (released `alerts`) renders <SavedAlerts> on its Saved view; the list rows, empty card, new-alert form and its buttons are kit Panel/Button/field, so the tab looks Kit v4 inside a goal page. Design call: the goal list-row, empty and inline-form treatment for saved alerts.",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "D-048-K-kit-request-states",
+      "title": "Move the /landed loading and error states off the kit Panel and Button (D-332, D-048-K-kit follow-up)",
+      "row": "D-048",
+      "packet": "docs/plans/D-048-retire.md",
+      "tier": 2,
+      "lane": "d048-kit-request-states",
+      "branch": "agent/queue/d048-k-kit-request-states",
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/requests/RequestStates.tsx",
+        "client/src/components/requests/inplaceRetirement.test.ts",
+        "client/src/pages/goal/seeker-small/GoalLanded.tsx",
+        "client/src/test/goalDesignRatchet.baseline.json"
+      ],
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalLanded (released `landed`) imports RequestsLoading (kit Panel skeleton) and RequestsAlert (kit Buttons). The goal kit already has GoalErrorState and loading patterns; choosing them changes the look of both states, so it is a design call. K-kit deleted the unused RequestsEmpty.",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "D-048-K-kit-claimed-review",
+      "title": "Move the referrer's claimed-request review and decision-recorded panels off the kit Button (D-332, D-048-K-kit follow-up)",
+      "row": "D-048",
+      "packet": "docs/plans/D-048-retire.md",
+      "tier": 1,
+      "lane": "d048-kit-claimed-review",
+      "branch": "agent/queue/d048-k-kit-claimed-review",
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "client/src/components/referrer/claimedReview.test.tsx",
+        "client/src/test/goalDesignRatchet.baseline.json"
+      ],
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalReferrer (released `referrer`) renders ClaimedReview, DecisionRecorded and ReviewFrame for a claimed request; their actions are kit Buttons. Tier 1 because the panel is privacy-pinned (D-019(e): name and files only after the referrer's own acceptance) and carries the accept/pass decision; the swap must keep every privacy and decision contract and its tests.",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "D-048-K-kit-privacy-link",
+      "title": "Move the /privacy page's 'Open privacy controls' link off the kit Button (D-332, D-048-K-kit follow-up)",
+      "row": "D-048",
+      "packet": "docs/plans/D-048-retire.md",
+      "tier": 2,
+      "lane": "d048-kit-privacy-link",
+      "branch": "agent/queue/d048-k-kit-privacy-link",
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx",
+        "client/src/pages/goal/policy/policyText.goal.test.tsx",
+        "client/src/test/goalDesignRatchet.baseline.json"
+      ],
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: /privacy renders TrustPrivacy inside the released goal policy frame; section 09's 'Open privacy controls' link is a kit outline Button. Only that control's primitive may change: the Privacy text is owner-controlled legal text and stays byte-identical (policyText.goal.test.tsx pins it).",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "D-048-K-kit-plans-legacy",
+      "title": "Retire the kit /plans body still served for hosted-checkout returns and the plan-family rollback (D-332, D-048-K-kit follow-up)",
+      "row": "D-048",
+      "packet": "docs/plans/D-048-retire.md",
+      "tier": 1,
+      "lane": "d048-kit-plans-legacy",
+      "branch": "agent/queue/d048-k-kit-plans-legacy",
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/Plans.tsx",
+        "client/src/components/plans/PendingCheckoutReturn.tsx",
+        "client/src/components/plans/PendingCheckoutReturn.test.tsx",
+        "client/src/components/plans/PlanCards.tsx",
+        "client/src/components/plans/PlansCredits.tsx",
+        "client/src/components/plans/PlansKitSections.tsx",
+        "client/src/components/plans/PlansReference.tsx",
+        "client/src/components/plans/coverageBlock.test.tsx",
+        "client/src/pages/PlansV2Connected.tsx",
+        "client/src/pages/plans.paymentRecovery.test.tsx",
+        "client/src/pages/plans.kit.test.tsx",
+        "client/src/pages/plans.goLive.test.tsx",
+        "client/src/pages/plans.paymentRoute.test.tsx",
+        "client/src/pages/creditPacksOnSale.test.tsx",
+        "client/src/test/goalDesignRatchet.baseline.json"
+      ],
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live paths: (1) PlansV2Connected renders the kit Plans page for every `/plans?payment=pending` hosted-checkout return (PendingCheckoutReturn), and (2) App.tsx renders the whole kit Plans page when VITE_PLAN_FAMILY_V2=false (the plan-family rollback). Money path, Tier 1: the pending-return recovery (readPendingCheckout/clearPendingCheckout, also used by bandedSales.ts) must keep working byte-for-byte in behaviour. Design and money calls: a goal pending-checkout return screen, and whether the VITE_PLAN_FAMILY_V2=false rollback keeps a kit body or is retired. No price, catalog, checkout or refund change; no real payment in QA.",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "D-048-K-kit-company-claim-signin",
+      "title": "Move the flag-off company-claim page's kit seeker sign-in (SeekerSignIn, PasswordForm, CheckEmailStep) to goal primitives (D-332, D-048-K-kit follow-up)",
+      "row": "D-048",
+      "packet": "docs/plans/D-048-retire.md",
+      "tier": 1,
+      "lane": "d048-kit-company-signin",
+      "branch": "agent/queue/d048-k-kit-company-claim-signin",
+      "status": "todo",
+      "syncedTo": "D-466",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/SeekerSignIn.tsx",
+        "client/src/components/seeker-sign-in/**",
+        "client/src/components/seekerSignIn.test.tsx",
+        "client/src/pages/CompanyClaim.tsx",
+        "client/src/pages/CompanyClaim.test.tsx",
+        "client/src/test/goalDesignRatchet.baseline.json"
+      ],
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Path: CompanyClaim (D-107 draft, VITE_COMPANY_CLAIM off, so production shows 'Page not available') renders the kit SeekerSignIn password flow for a signed-out visitor; GoalSeekerSignIn and GoalSeekerForm also import SEEKER_SOCIAL, seekerSocialUrl, PasswordMode and LOCKED_SIGN_IN_HINT from these files, so those exports must move to a non-kit module first. Sign-in surface under the FOUNDER-LOCKED login rule (D-030/D-049/D-406/D-440): the choice between rendering GoalSeekerSignIn here (a different seeker flow) and re-skinning the password flow is a sign-in design call; loginRule.test.tsx and signIn.test.tsx pins must keep passing unchanged.",
+      "epic": "D-048-p3"
+    },
+    {
       "id": "D-048-K-kit",
       "title": "Delete the kit layer once nothing imports it: components/kit, styles/kit.css, the Kit v4 block of index.css and the flag module (D-332)",
       "row": "D-048",
@@ -10237,7 +10369,7 @@
       "lane": "design-core",
       "branch": "agent/queue/d048-k-kit",
       "status": "todo",
-      "syncedTo": "D-416",
+      "syncedTo": "D-466",
       "dependsOn": [
         "D-048-K-home",
         "D-048-K-sign-in",
@@ -10277,7 +10409,13 @@
         "D-048-K-links",
         "D-048-K-discovery",
         "D-048-K-public-profile",
-        "D-048-K-inplace"
+        "D-048-K-inplace",
+        "D-048-K-kit-saved-alerts",
+        "D-048-K-kit-request-states",
+        "D-048-K-kit-claimed-review",
+        "D-048-K-kit-privacy-link",
+        "D-048-K-kit-plans-legacy",
+        "D-048-K-kit-company-claim-signin"
       ],
       "owns": [
         "client/src/components/kit/**",
@@ -10316,7 +10454,7 @@
         "client/src/pages/sessionsPanel.test.tsx",
         "server/talentConsent.test.ts"
       ],
-      "note": "Last retirement row (D-332; the split's D-048-K-kit, registered at last). Lands only when every D-048-K row is done and a repository search shows no import of client/src/components/kit and no goalSurfaceOn call outside the flag module. Then the kit folder, kit.css, the Kit v4 token block above the phase-2 marker in index.css and the flag module go, and the token audit's legacy rules with them. Shell parts (AccountMenu, NotificationBell, BetaNotice, CookieConsent) belong to D-048-F-shell-parts, which waits for the owner; this row cannot finish before that row does if those parts still import the kit. The flags-on CI build step keeps working with the module gone (an unused env value); removing that step is a workflow edit this row does not make. D-346 (2) (Nov 16): this row depends on the employer retirement rows, so it follows them after the launch set. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition.",
+      "note": "Last retirement row (D-332; the split's D-048-K-kit, registered at last). Lands only when every D-048-K row is done and a repository search shows no import of client/src/components/kit and no goalSurfaceOn call outside the flag module. Then the kit folder, kit.css, the Kit v4 token block above the phase-2 marker in index.css and the flag module go, and the token audit's legacy rules with them. Shell parts (AccountMenu, NotificationBell, BetaNotice, CookieConsent) belong to D-048-F-shell-parts, which waits for the owner; this row cannot finish before that row does if those parts still import the kit. The flags-on CI build step keeps working with the module gone (an unused env value); removing that step is a workflow edit this row does not make. D-346 (2) (Nov 16): this row depends on the employer retirement rows, so it follows them after the launch set. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition. Dec 4 2026 (Claude Code · 1239): the importer inventory in the packet (section 'D-048-K-kit: importer inventory') deleted the dead importers and unreachable kit bodies, and registered one follow-up row per remaining live importer (D-048-K-kit-saved-alerts, -request-states, -claimed-review, -privacy-link, -plans-legacy, -company-claim-signin), now dependencies of this row; decisions D-417 to D-466 were checked and none changes this row's scope. The layer deletion itself still owes: index.css's kit.css import and Kit v4 token block (consumed by components/ui and the legacy wrapper variants), client/src/test/goalPageContract.ts's kit.css class check, kitCssOverrides.test.ts, and the flag module with routeSurface.ts (ErrorBoundary/PwaStatus pick their legacy variant on routes whose surface is not in RELEASED, including the in-place queue/ask/company routes).",
       "epic": "D-048-p3"
     },
     {
