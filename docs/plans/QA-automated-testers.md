@@ -191,7 +191,7 @@ UX-GAP ADDENDUM (D-414 (6))
   through a history-preserving merge on the newly claimed eligible carrier, keeping both prior issue receipts.
   Company-only static preloads and an escaped, exact-slug public placeholder remove the loading waterfall;
   detail refresh, final 404, auth, money, layout and the 4,000/5,000 ms budgets stay unchanged.
-  Integrated focused checks pass 6 files / 62 tests, typecheck, token audit, migration lint and deploy-trigger coverage; production-bundle browser proof, required CI and matching post-release QA remain unverified.
+  Integrated checks pass 6 files / 62 tests, typecheck, production build, token audit, migration lint and deploy-trigger coverage. Fresh production-bundle Chromium proof passes at 390/1280 with the detail GET held, then an authoritative 404, no overflow/uncaught errors/storage writes; this is fixture proof, not live timing. [PR #2120](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2120), exact CI, canonical release and matching post-release QA remain pending.
 
 ## Status
 - QA-auto-issues: in progress — Claude Code · 530c — 2026-11-26 — branch agent/queue/qa-auto-issues. `scripts/qa-file-bugs.mjs` + `scripts/qaFileBugs.test.ts` (10 cases, red first); `live-qa.yml` gains the 6-hour schedule, job-only `issues: write` and the filing step; 20 workflow-scanning suites (481 tests) pass. Live proof is the first scheduled run after landing.

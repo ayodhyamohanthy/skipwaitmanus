@@ -77,8 +77,15 @@ cover the uncertain data/graph edges; no duplicate test is added.
 
 Integrated validation passes six focused files / 62 tests (including the preserved
 snapshot/preload/edge regressions and adjacent company-post binding), `pnpm check`,
-design-token audit, migration lint and deploy-trigger coverage. Fresh production
-build/browser proof, required CI and canonical matching network acceptance remain
-unverified at this checkpoint. Only later matching QA may close #2117. Original
-baseline and fixture results above remain historical observations, not this
-continuation's performance proof.
+design-token audit, migration lint, deploy-trigger coverage and production build.
+The unchanged portable Chromium harness then passes on this integrated bundle at
+390/1280: one held detail GET each, company/action rendered before completion,
+then an authoritative 404 removes both; no overflow, uncaught page errors,
+blocked requests or storage writes/state. Fresh screenshots were inspected.
+The graph contains 39 static modules and 38 company-only preloads, none on the
+landing page; public JSON validates. Expected missing-local-WorkOS and deliberate
+404 console messages remain disclosed, not suppressed. This signed-out local
+fictional-company check claims neither a live timing budget nor a signed-in
+journey. [PR #2120](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2120)
+retains exact required CI, canonical release and matching network QA acceptance.
+Only that later QA may close #2117; original results above remain historical.
