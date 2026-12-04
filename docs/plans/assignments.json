@@ -815,19 +815,18 @@
       "lane": "search-board-validator-migration",
       "branch": "agent/queue/search-board-validator-migration",
       "status": "todo",
-      "syncedTo": "D-466",
+      "syncedTo": "D-468",
       "dependsOn": [
         "SEARCH-jobs-index"
       ],
       "owns": [
         "drizzle/deploy/*_company_job_source_validator.sql",
-        "drizzle/schema.ts",
-        "server/schemaReconcile.ts",
         "e2e/company-job-source-validator-schema.e2e.ts",
         "docs/plans/SEARCH-every-company.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Registered by SEARCH-jobs-index (Claude Code · 4e76, Dec 3): Greenhouse, Lever and Ashby board APIs send ETag and answer If-None-Match with 304 (checked Dec 3). Additive nullable companyJobSources.etag varchar(255), next free SQL number at build after checking main and open PRs; apply twice, no backfill, no reader. Production migration proof before SEARCH-board-conditional-reads lands.",
+      "note": "0136_company_job_source_validator.sql reserved by GPT-6.1 Sol · 74ce, Dec 4: guarded nullable companyJobSources.etag VARCHAR(255), apply twice, unchanged existing rows, no backfill or reader. SQL-only migration-first handoff follows SESSION-per-device; matching model/readiness belongs to SEARCH-board-conditional-reads after recorded production apply/checksum/schema proof. No runtime activation.",
       "epic": "ROADMAP"
     },
     {
@@ -835,15 +834,17 @@
       "title": "Hourly board re-reads send If-None-Match, so an unchanged board costs a 304 and no download (Base, D-452 (8))",
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-every-company.md",
-      "tier": 2,
+      "tier": 1,
       "lane": "search-board-conditional-reads",
       "branch": "agent/queue/search-board-conditional-reads",
       "status": "todo",
-      "syncedTo": "D-466",
+      "syncedTo": "D-468",
       "dependsOn": [
         "SEARCH-board-validator-migration"
       ],
       "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
         "server/jobSources/fetch.ts",
         "server/jobSources/fetch.test.ts",
         "server/jobSources/greenhouse.ts",
@@ -857,7 +858,7 @@
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
-      "note": "304 is a successful read (lastFetchedAt moves, no job changes); a 200 replaces the stored validator only after its jobs are upserted and missing ones closed. Only If-None-Match is added, to the existing allowlisted hosts. Sandbox proof: an unchanged board's second hourly read gets 304.",
+      "note": "After recorded 0136 production apply/checksum/schema proof, add companyJobSources.etag to Drizzle and SELECT-only readiness, then its first consumer. A 304 is successful (lastFetchedAt moves, no job changes); a 200 replaces the validator only after jobs are upserted and missing ones closed. Only If-None-Match on existing allowlisted hosts. Sandbox proof: unchanged board's second hourly read gets 304.",
       "epic": "ROADMAP"
     },
     {
