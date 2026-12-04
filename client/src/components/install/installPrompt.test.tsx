@@ -27,9 +27,15 @@ beforeEach(() => { localStorage.clear(); device(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("install after a successful referral action", () => {
-  it("starts off and does not suppress the browser while off", () => {
-    expect(MOBILE_INSTALL_PROMPT).toBe(false);
+  it("is released on (MOBILE-install-release, D-459); the default mount offers it after a success", () => {
+    expect(MOBILE_INSTALL_PROMPT).toBe(true);
     render(<InstallPrompt />);
+    const { event } = installEvent(); success();
+    expect(event.defaultPrevented).toBe(true);
+    expect(screen.getByRole("dialog", { name: "Keep SkipWait one tap away" })).toBeTruthy();
+  });
+  it("switched back off (the rollback), does not suppress the browser or offer anything", () => {
+    render(<InstallPrompt enabled={false} />);
     const { event } = installEvent(); success();
     expect(event.defaultPrevented).toBe(false);
     expect(screen.queryByRole("dialog")).toBeNull();
