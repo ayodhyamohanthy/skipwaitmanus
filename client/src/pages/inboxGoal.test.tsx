@@ -50,6 +50,13 @@ const referringRow = (id: number, extra: Record<string, unknown> = {}) => ({ id,
 
 function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    // BUG-2077: the referring side's one call, answered from the same handler as the two separate lists; a list the
+    // handler fails is missing from it, so the page reads that list separately.
+    if (String(url).includes("/api/referrer/home-bundle")) {
+      const list = (scope: string) => { const body = handler(`/api/company-referrals/inbox?scope=${scope}`, init); return body && typeof body === "object" && "__status" in body ? null : body ?? null; };
+      const verified = accessState.status === "verified";
+      return { ok: true, status: 200, json: async () => ({ access: { verifiedCompanyAccess: verified, workEmailDomain: verified ? "quillmint.com" : null }, inboxNew: verified ? list("new") : null, inboxCompleted: verified ? list("completed") : null, failed: [] }) };
+    }
     const body = handler(String(url), init) as { __status?: number } | undefined;
     if (body && typeof body === "object" && "__status" in body) return { ok: false, status: body.__status, json: async () => ({ error: (body as { error?: string }).error }) };
     return { ok: true, json: async () => body ?? {} };
