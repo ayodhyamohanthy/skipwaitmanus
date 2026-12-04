@@ -295,4 +295,4 @@ Record source counts/limits and unavailable sources in `docs/qa/board-discovery.
 captures and exact run links; watch source failures, budget, duplicate admissions
 and Sentry for 24 hours. Roll back to false on policy/budget/proof drift, preserving
 candidates, monthly cursors, consumed budget and cooldown; never blind-retry sends.
-Status: docs/registry ruling — GPT-6.1 Sol · 9af1 — December 4, 2026 — 90 focused tests and registry/invariant validation pass; runtime, migration and release unverified; switch off.
+Status: docs/registry ruling takeover — GPT-6.1 Sol · cc84 — December 5, 2026 — [PR #2116](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2116), main `4ab03d536` integrated in `d4846699b`, source-policy disposition independently checked; exact-head CI/landing, runtime, migration and release remain unverified; switch off.

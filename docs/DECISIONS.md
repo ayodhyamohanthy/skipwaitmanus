@@ -2174,3 +2174,16 @@ spending or activation change. All five rows sync through D-468; no new D-ID
 or owner-authored decision is asserted. Affects tasks: SEARCH-board-discovery,
 SEARCH-board-discovery-migration, SEARCH-board-discovery-providers,
 SEARCH-board-discovery-integration, SEARCH-board-discovery-release.
+
+Continuation, December 5, 2026: official unblock takeover `GPT-6.1 Sol · cc84`
+(`829f1822e`) preserves the prior ruling and [PR #2116](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2116),
+integrating current main `4ab03d53676158498eff1e73c71575d093b85c01` in
+`d4846699b`. Current BRIEF/AGENTS/PRD, continuity/collaboration, queue, prior
+#2112/#2116 outcomes and decisions through D-468 were inspected. Independent
+reads of the linked policy/robots/API sources above confirm the same bounded
+disposition: CDX clients have an explicit exception; Wikidata enumeration has
+no established robots exception. No SPARQL query or content harvest was made.
+The three-provider catalog/proof dispatch and seven-provider candidate schemas
+were inspected directly; the added SQL/provider/integration/release carriers
+remain necessary. Finish this docs-only ruling through required CI and the
+unblock report; no source, migration, activation or full-coverage proof follows.
