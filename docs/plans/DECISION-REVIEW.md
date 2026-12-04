@@ -1387,3 +1387,12 @@ D-420's employer-parity ruling (9/10) and D-421's bounded growth release (8/10) 
 - **D-430/D-434/D-437, active requirements, 10/10:** named seeker/referrer moment, desktop/phone/entry/accessibility/language/network and honest empty/error states precede the build. No runtime, provider-permission or live-journey proof is supplied by this ruling.
 - **Action:** docs-only continuation ruling, packet and one assignment note/stamp; preserve todo, branch, queue order and owns. No price, money, identity, legal, dependency, migration or activation change.
 - **Cursor:** unchanged; bounded assigned-row review, not the outstanding full oldest-20/top-five D-206 inventory.
+
+
+### 2026-12-04, Codex GPT-6 · 7a69 (BUG-2092 offline cold-start repair)
+
+- **Read receipt:** current main `b8d22adba71ab2c6e52a83128259b28c18094524`; instructions, BRIEF/PRD/AGENTS, continuity/collaboration/delegation, build plan/gate, roadmap/queue, QA-automated-testers and decisions through D-468 read. No prior BUG-2092 source/PR existed; official claim `127f9eaa8` followed six 25-second live-lock retries. The existing locked checkout was preserved; source work uses a separate task worktree.
+- **D-019/D-409/D-430/D-437, active, 10/10 as requirements:** a seeker or referrer losing connectivity needs the existing honest offline recovery and accessible retry. Two canonical failures and built 390/1280 recovery are measured evidence; signed-in/live post-merge acceptance stays separate.
+- **D-454, active, 9/10:** uncertainty reduction (Hirsh, Mar & Peterson 2012, PSYCHOLOGY) supports an explicit offline state with recovery. Counterargument: generic error handling cannot substitute for proving the complete lazy dependency graph; use a minified Vite fixture and the real built service worker.
+- **D-200/D-370, active, 10/10 as constraints:** repair only the build generator, preserve normal protected CI and non-closing issue linkage. No new product rule, price, identity, privacy, migration, package or switch change.
+- **Cursor:** unchanged; bounded bug work, not the outstanding full D-206 inventory.

@@ -6,6 +6,7 @@ import path from "node:path";
 import { execSync } from "node:child_process";
 import { defineConfig, type Plugin, type ViteDevServer } from "vite";
 import { resolveCompanyTypeaheadFlag } from "./vite.typeahead-flag";
+import { collectOfflinePrecache } from "./scripts/offlinePrecache";
 import { vitePluginManusRuntime } from "vite-plugin-manus-runtime";
 
 // =============================================================================
@@ -190,27 +191,13 @@ function swBuildStampPlugin(): Plugin {
   return {
     name: "skipwait-sw-build-stamp",
     apply: "build",
-    closeBundle() {
+    writeBundle(_options, bundle) {
       const file = path.resolve(PROJECT_ROOT, "dist/public/sw.js");
-      if (!fs.existsSync(file)) return;
-      // Precache what the offline screen needs to render: the entry assets plus the lazy
-      // Offline chunk and the chunks it imports, so a first visit followed by no signal still works.
-      const root = path.resolve(PROJECT_ROOT, "dist/public");
-      const assetsDir = path.join(root, "assets");
-      const html = fs.existsSync(path.join(root, "index.html")) ? fs.readFileSync(path.join(root, "index.html"), "utf8") : "";
-      const urls = new Set<string>(Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g), m => m[1]));
-      const queue = fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir).filter(f => /^Offline-.*\.js$/.test(f)) : [];
-      for (const url of Array.from(urls)) if (url.endsWith(".js")) queue.push(path.basename(url));
-      const seen = new Set<string>();
-      while (queue.length) {
-        const name = queue.pop()!;
-        if (seen.has(name) || !fs.existsSync(path.join(assetsDir, name))) continue;
-        seen.add(name);
-        urls.add(`/assets/${name}`);
-        const code = fs.readFileSync(path.join(assetsDir, name), "utf8");
-        for (const m of Array.from(code.matchAll(/\bfrom\s*["']\.\/([^"']+\.js)["']/g))) queue.push(m[1]);
-      }
-      fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("__SW_BUILD__", stamp).replace("[]/*__SW_ASSETS__*/", JSON.stringify(Array.from(urls))));
+      if (!fs.existsSync(file)) throw Error("Service worker is missing from the browser build");
+      const html = bundle["index.html"];
+      if (!html || html.type !== "asset" || typeof html.source !== "string") throw Error("Browser entry HTML is missing");
+      const assets = collectOfflinePrecache(bundle, html.source);
+      fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("__SW_BUILD__", stamp).replace("[]/*__SW_ASSETS__*/", JSON.stringify(assets)));
     },
   };
 }
