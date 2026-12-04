@@ -344,7 +344,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOURNEY-referrer-fixes.md",
       "syncedTo": "D-467",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "JOURNEY-ref-label-spacing",
       "title": "Conversation section labels use the mono kicker style, not the numeral style that squeezes 'Referral request' to one word at 390 (D-462 proof F3)",
