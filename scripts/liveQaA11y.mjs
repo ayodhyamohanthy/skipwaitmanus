@@ -242,32 +242,46 @@ export async function settleAnimations(locator, { timeout = 3000 } = {}) {
   }, timeout);
 }
 
+/**
+ * Whether a primary's accessible name is its visible words. Playwright's includeHidden also reads aria-hidden
+ * descendants (a decorative arrow) into the name, which a screen reader never hears (#2064), so a control in the
+ * accessibility tree is compared by its plain name. Only a control an open modal hid from the tree (aria-hidden on
+ * the page behind a sheet, BUG-1948) needs includeHidden, and then its name may carry those on-screen decorations.
+ */
+async function nameMatches(page, control, role, text, shownText) {
+  const named = async options => await control.and(page.getByRole(role, { ...options, exact: true })).count() > 0;
+  if (await control.and(page.getByRole(role, {})).count() > 0) return named({ name: text });
+  return await named({ name: text, includeHidden: true }) || shownText !== text && await named({ name: shownText, includeHidden: true });
+}
+
 export async function primaryNameProblems(page) {
   const controls = page.locator("[data-g-primary]");
   const problems = [];
   for (let index = 0, count = await controls.count(); index < count; index++) {
     const control = controls.nth(index);
     if (!await control.isVisible()) continue;
-    const { text, role } = await control.evaluate(element => {
-      const hidden = node => {
+    const { text, shownText, role } = await control.evaluate(element => {
+      // ariaToo: an aria-hidden part (a decorative arrow) is on screen but outside the name a screen reader hears.
+      const hidden = (node, ariaToo) => {
         for (let current = node; current && current !== element; current = current.parentElement) {
           const style = getComputedStyle(current);
           const rect = current.getBoundingClientRect();
-          if (current.getAttribute("aria-hidden") === "true" || current.matches("svg, [hidden], .sr-only, .not-sr-only[hidden]") || style.display === "none" || style.visibility !== "visible" || Number(style.opacity) === 0 || style.clip !== "auto" && style.clip !== "none" || style.clipPath !== "none" || rect.width === 0 || rect.height === 0) return true;
+          if (ariaToo && current.getAttribute("aria-hidden") === "true" || current.matches("svg, [hidden], .sr-only, .not-sr-only[hidden]") || style.display === "none" || style.visibility !== "visible" || Number(style.opacity) === 0 || style.clip !== "auto" && style.clip !== "none" || style.clipPath !== "none" || rect.width === 0 || rect.height === 0) return true;
         }
         return false;
       };
-      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      const words = [];
-      while (walker.nextNode()) if (!hidden(walker.currentNode.parentElement)) words.push(walker.currentNode.textContent);
-      const text = element instanceof HTMLInputElement ? element.value : words.join("");
+      const read = ariaToo => {
+        if (element instanceof HTMLInputElement) return element.value.replace(/\s+/g, " ").trim();
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        const words = [];
+        while (walker.nextNode()) if (!hidden(walker.currentNode.parentElement, ariaToo)) words.push(walker.currentNode.textContent);
+        return words.join("").replace(/\s+/g, " ").trim();
+      };
       const explicitRole = element.getAttribute("role")?.split(/\s+/)[0];
-      return { text: text.replace(/\s+/g, " ").trim(), role: explicitRole ?? (element.matches("a[href]") ? "link" : element.matches('button, input[type="submit"], input[type="button"], input[type="reset"]') ? "button" : null) };
+      return { text: read(true), shownText: read(false), role: explicitRole ?? (element.matches("a[href]") ? "link" : element.matches('button, input[type="submit"], input[type="button"], input[type="reset"]') ? "button" : null) };
     });
     const selector = `[data-g-primary] >> nth=${index}`;
-    // An open modal hides the page behind it from assistive tech (aria-hidden), but the control keeps its own
-    // name: includeHidden still compares that name with the visible text instead of reporting no name at all.
-    if (!text || !role || !await control.and(page.getByRole(role, { name: text, exact: true, includeHidden: true })).count()) problems.push(`${selector}: primary accessible name differs from visible action text`);
+    if (!text || !role || !await nameMatches(page, control, role, text, shownText)) problems.push(`${selector}: primary accessible name differs from visible action text`);
   }
   return problems;
 }
