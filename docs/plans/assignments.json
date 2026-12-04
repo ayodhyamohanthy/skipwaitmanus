@@ -614,7 +614,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-universal.md",
-      "syncedTo": "D-464",
+      "syncedTo": "D-468",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "LOC-gazetteer",
@@ -631,7 +631,7 @@
         "server/gazetteer.test.ts",
         "docs/plans/SEARCH-universal.md"
       ],
-      "note": "Source: GeoNames cities15000, admin1CodesASCII, countryInfo and alternate names (CC BY 4.0, free; credit 'Place data: GeoNames' on /about). The build script downloads, trims to id, name, ascii name, alternate names, region, country and population, and writes a versioned JSON file; never a paid or rate-limited geocoding API (D-452). Server-only: no client bundle growth. Tests: Bangalore and Bengaluru resolve to one place; Karnataka is Bengaluru's region; India is its country; ambiguous names (Cambridge) rank by population and show the country."
+      "note": "Source: GeoNames cities15000, admin1CodesASCII, countryInfo and alternate names (CC BY 4.0, free; credit 'Place data: GeoNames' on /about). The build script downloads, trims to id, name, ascii name, alternate names, region, country and population, and writes a versioned JSON file; never a paid or rate-limited geocoding API (D-452). Server-only: no client bundle growth. Tests: Bangalore and Bengaluru resolve to one place; Karnataka is Bengaluru's region; India is its country; ambiguous names (Cambridge) rank by population and show the country. D-468: keep each city's latitude and longitude (2 decimals) and its GeoNames feature code, and drop neighbourhood entries (PPLX), so MOBILE-near-me can pick the nearest city on the server; about 0.4 MB more, server-only."
     },
     {
       "row": "ROADMAP",
@@ -1269,21 +1269,55 @@
     },
     {
       "id": "MOBILE-near-me",
-      "title": "'Near me' on job location filters: match the person's location to job locations only on tap, with no third-party geocoder and nothing stored (Base, D-435 (3))",
+      "title": "'Use my location' on the location box: the nearest city from the bundled gazetteer, position rounded on the phone and never stored, behind NEAR_ME_ENABLED (off) (Base, D-435 (3), D-468)",
       "row": "ROADMAP",
-      "packet": "docs/plans/MOBILE-app-experience.md",
+      "packet": "docs/plans/MOBILE-near-me.md",
       "tier": 2,
       "lane": "mobile-near-me",
       "branch": "agent/queue/mobile-near-me",
-      "status": "architect",
-      "syncedTo": "D-464",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/",
-        "docs/plans/MOBILE-app-experience.md",
-        "docs/plans/assignments.json"
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "LOC-gazetteer",
+        "LOC-typeahead"
       ],
-      "note": "Split from MOBILE-device-native: a location-to-job-location match needs a bundled open city list (e.g. GeoNames, CC-BY) or a server-side match that receives coordinates for the filter alone. Architect: choose one, its size and privacy cost, and the honest fallback; location only on tap, never stored, never sent to a third party. D-464: LOC-gazetteer supplies the bundled city list this row was waiting for.",
+      "owns": [
+        "shared/nearMe.ts",
+        "shared/nearMe.test.ts",
+        "server/nearestPlace.ts",
+        "server/nearestPlace.test.ts",
+        "server/nearMeRoutes.ts",
+        "server/nearMeRoutes.test.ts",
+        "client/src/components/location/NearMeButton.tsx",
+        "client/src/components/location/nearMeButton.test.tsx",
+        "client/src/components/location/LocationPicker.tsx",
+        "client/public/llms.txt",
+        "design/goal-ui/captures/mobile-near-me/**",
+        "docs/plans/MOBILE-near-me.md"
+      ],
+      "note": "Packet D-468 (Claude Code · db76, Dec 4): POST /api/locations/near takes lat/lng rounded to 1 decimal on the device and again on the server; returns the nearest place of 100,000+ people within 30 km, otherwise the nearest within 50 km, otherwise none. Never stored, logged or sent to a third party; the accepted place is saved like a typed one (D-441). Phones only (D-435 (6)); honest fallbacks for denied, unavailable, none and error. NEAR_ME_ENABLED off; LocationPicker.tsx is shared with LOC-typeahead, so the second lander merges (D-314).",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "MOBILE-near-me-release",
+      "title": "Turn on 'Use my location': NEAR_ME_ENABLED true after the phone-emulation journey, the owner's yes on one Privacy sentence and his real-phone tap (D-468)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-near-me.md",
+      "tier": 2,
+      "lane": "mobile-near-me-release",
+      "branch": "agent/queue/mobile-near-me-release",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "MOBILE-near-me"
+      ],
+      "owns": [
+        "shared/nearMe.ts",
+        "shared/nearMe.test.ts",
+        "design/goal-ui/captures/mobile-near-me-release/**",
+        "docs/plans/MOBILE-near-me.md"
+      ],
+      "note": "Owner-reserved: the Privacy page's 'What we collect' does not mention device location; the packet's ruling 10 gives the proposed sentence for his one-line yes in the release batch. The switch stays off until he answers. Agents prove the journey with Playwright geolocation emulation at 390 and 320; the real-phone tap folds into the D-459 phone check. Rollback: the constant back to false.",
       "epic": "ROADMAP"
     },
     {
