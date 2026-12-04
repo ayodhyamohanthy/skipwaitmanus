@@ -106,4 +106,34 @@ describe("GET /api/plans/catalog", () => {
     expect(partial.body.plans.find((plan: { id: string }) => plan.id === "start").terms[0].available).toBe(true);
     expect(partial.body.plans.find((plan: { id: string }) => plan.id === "momentum").terms[0].available).toBe(false);
   });
+
+  it("serves the last resolved availability - not a 503 - when a later probe round fails entirely", async () => {
+    const configured = { credentials: () => ({ environment: "test" as const, site: "fixture-stale", apiKey: "fixture-key" }) };
+    let lookupImpl: (credentials: unknown, itemPriceId: string) => Promise<unknown> = async (_credentials, itemPriceId) => {
+      if (itemPriceId === "skipwait_start_30d-INR") return { id: itemPriceId, status: "active", currency_code: "INR", price: 29_900, period_unit: "month", period: 1, item_type: "plan" };
+      return null;
+    };
+    const app = appFor({ availableFor: undefined, ...configured, lookup: (c, id) => lookupImpl(c, id) as never });
+
+    const resolved = await request(app).get("/api/plans/catalog").set(EDGE_COUNTRY_HEADER, "IN");
+    expect(resolved.status).toBe(200);
+    expect(resolved.body.plans.find((plan: { id: string }) => plan.id === "start").terms[0].available).toBe(true);
+    expect(resolved.headers["cache-control"]).toBe("public, max-age=60");
+
+    // The provider stops answering for every price: the route keeps rendering the
+    // last round it could resolve, uncached, instead of erroring the Prices page.
+    clearPriceAvailabilityCache();
+    lookupImpl = async () => { throw new Error("Chargebee down"); };
+    const stale = await request(app).get("/api/plans/catalog").set(EDGE_COUNTRY_HEADER, "IN");
+    expect(stale.status).toBe(200);
+    expect(stale.body.plans.find((plan: { id: string }) => plan.id === "start").terms[0].available).toBe(true);
+    expect(stale.headers["cache-control"]).toBe("no-store");
+
+    // A server that has never resolved a round still says so instead of inventing availability.
+    clearPriceAvailabilityCache();
+    const neverResolved = await request(appFor({ availableFor: undefined, ...configured, lookup: async () => { throw new Error("Chargebee down"); } }))
+      .get("/api/plans/catalog").set(EDGE_COUNTRY_HEADER, "IN");
+    expect(neverResolved.status).toBe(503);
+    expect(neverResolved.body).toEqual({ error: "Prices are unavailable right now. Try again in a moment." });
+  });
 });
