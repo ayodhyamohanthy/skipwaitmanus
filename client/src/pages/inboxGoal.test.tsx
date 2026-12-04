@@ -87,7 +87,7 @@ describe("goal inbox", () => {
     expect(screen.getByRole("heading", { name: /Waiting on them/ })).toBeTruthy();
     expect(screen.getByText("Accepted")).toBeTruthy();
     expect(screen.getByText("Waiting")).toBeTruthy();
-    expect(screen.getByLabelText(/2 unread/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /2 unread/ })).toBeTruthy();
   });
 
   it("shows the loading skeleton while the lists are still in flight, never an empty inbox", async () => {
@@ -264,8 +264,10 @@ describe("goal inbox", () => {
   it("renders the released inbox without a surface override", async () => {
     stubFetch((url) => (url.includes("/api/company-referrals/mine") ? { requests: [askingRow(5)] } : { requests: [] }));
     render(<Page />);
-    const row = await screen.findByRole("link", { name: /Your referrer · Quillmint, Product Designer 5, Accepted/ });
+    const row = await screen.findByRole("link", { name: /^Your referrer · Quillmint\s*Accepted\s*Product Designer 5/ });
     expect(row.getAttribute("href")).toBe("/conversation/5");
+    // WCAG 2.5.3 label in name (#1950, #2065): the row is named by the text a person sees, never a different aria-label.
+    expect(row.hasAttribute("aria-label")).toBe(false);
     expect(screen.getByRole("heading", { level: 1, name: GOAL_LINE })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Your next step" })).toBeTruthy();
   });
@@ -276,5 +278,12 @@ describe("goal inbox", () => {
     expect(await screen.findByText(GOAL_LINE)).toBeTruthy();
     expect(screen.getByTestId("app-shell")).toBeTruthy();
     expect(await screen.findByRole("link", { name: "Reply" })).toBeTruthy();
+  });
+
+  it("says a row's unread count to screen readers inside the row's own name (#1950)", async () => {
+    stubFetch((url) => (url.includes("/api/company-referrals/mine") ? { requests: [askingRow(5, { unreadMessageCount: 2 })] } : { requests: [] }));
+    render(<Page />);
+    const row = await screen.findByRole("link", { name: /^Your referrer · Quillmint.*2 unread$/ });
+    expect(row.hasAttribute("aria-label")).toBe(false);
   });
 });

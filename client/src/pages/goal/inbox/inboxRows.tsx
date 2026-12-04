@@ -35,14 +35,16 @@ export function goalNote(thread: InboxThread): string {
   return thread.note.replace(/\bNew ask for you to review\b/, "New referral request to review");
 }
 
-/** One conversation: mark, who, dot+text status, role and note. The whole row is the link. */
+/**
+ * One conversation: mark, who, dot+text status, role and note. The whole row is the link, named by the text a person
+ * sees (WCAG 2.5.3, issues 1950 and 2065); only the unread count is added, for screen readers.
+ */
 export function ThreadRow({ thread }: { thread: InboxThread }) {
   const view = threadView(thread);
   return (
     <li data-testid="goal-list-row">
       <Link
         href={thread.href}
-        aria-label={`${thread.who}, ${thread.role}, ${view.label}${thread.unread ? `, ${thread.unread} unread` : ""}`}
         className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 rounded-g-tile px-3 py-3 text-left hover:bg-g-surface-hover"
       >
         <span className="row-span-2"><GoalCompanyMark initials={thread.mark} /></span>
@@ -50,6 +52,7 @@ export function ThreadRow({ thread }: { thread: InboxThread }) {
         <span className="justify-self-end"><GoalStatus status={view.status} label={view.label} /></span>
         <span className="min-w-0 truncate text-g-meta text-g-ink-2">{thread.role} · {goalNote(thread)}</span>
         <span className="justify-self-end whitespace-nowrap text-g-meta text-g-ink-3"><GoalNum>{timeAgo(thread.updatedAt)}</GoalNum></span>
+        {thread.unread ? <span className="sr-only">, {thread.unread} unread</span> : null}
       </Link>
     </li>
   );
