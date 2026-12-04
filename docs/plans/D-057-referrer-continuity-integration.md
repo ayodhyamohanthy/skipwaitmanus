@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Task / tier | `D-057-referrer-continuity.integration` / 1 |
-| Lane / branch | `d057-continuity-integration` / `agent/queue/d057-continuity-integration` |
-| Depends on | `D-057-referrer-continuity.linking`, `D-057-referrer-continuity.employment` |
+| Lane / branch | `d057-continuity-integration` / `agent/queue/d057-continuity-compose` (fresh since the Dec 4 split; the old branch landed the session-provenance child) |
+| Depends on | `D-057-referrer-continuity.linking`, `D-057-referrer-continuity.employment` and the eight child rows below |
 | Checked | `origin/main` `e0822aa93e3331cc34d9b39d2d154db45e2a4a8b`; decisions through D-448 |
 
 ## Goal and authority
@@ -96,6 +96,31 @@ Inspect current PR #1754 (`DEVICE-SIGNIN-referrer-passkeys`, published takeover 
 
 Do not publish unfixed private security detail. Preserve positive D-400 invariants with isolated tests and the private advisory route for sensitive evidence. An unavailable source or real owner policy holds only its affected action; it does not justify disabling a guard, changing money/document rules or marking the whole feature done.
 
+## Split into child rows (Dec 4 2026, D-223)
+
+From Dec 1 to Dec 4 this row was claimed or taken over eight times and produced two commits. It touched a dozen hot sign-in and identity files, more than one session can finish. Each cutover step below is now its own Tier 1 row, with its own branch and owned files. Each lands on green required CI, behaviour-preserving or behind the switches that stay off. This row becomes the composed acceptance: the red-first controls below across all children, plus the `AGENTS.md` map. It lives on a fresh branch so a child's landing never reads it as done. Shared files (`server/db.ts`, `server/referrerStepUp.ts`, `server/referrerSessionGate.ts`) need no dependency edge (D-309/D-314); the second lander merges main and keeps both changes.
+
+| Child row | Cutover step | Depends on | Owns (plus this packet and the registry) |
+|---|---|---|---|
+| `.session-provenance` (done in the pull request that registers this split) | Session tokens carry the signed-in credential; step-up renewal keeps sign-in time, session chain and credential | linking, employment | `server/_core/sdk.ts`, `server/referrerStepUpRoutes.ts`, `server/referrerSessionGate.ts` (type only) and their tests |
+| `.resolver` | 1 | linking, employment | `server/db.ts` resolver, `db.loginIdentityLinking`/`FastPath`/`referrerContinuity` tests |
+| `.routes` | 2 and 8 | session-provenance | `server/referrerContinuityRoutes.ts`, `referrerContinuityAuth.ts`, `referrerContinuitySource.ts`, `server/_core/index.ts` registration |
+| `.google-callback` | 3 | routes | `server/_core/workosAuth.ts`, `workosSession.ts` and their tests |
+| `.otp-canonical` | 5 | session-provenance, resolver | `server/_core/otpLogin.ts`, `server/_core/devAuth.ts` and their tests |
+| `.employment-access` | 6 and the D-433 hand-back | session-provenance | `server/referrerSessionGate.ts`, `referrerStepUp.ts`, `_core/passkeyLogin.ts`, `coverageDelivery.ts`, `referralReviewDispatch.ts`, `referrerDocumentAccess.ts`, new `referrerEmploymentAccess.ts`/`referrerEmploymentHandBack.ts`, the D-038 lapse transitions in `server/db.ts` |
+| `.enrollment-cutover` | 4 | resolver, employment-access | `server/privateReferralRoutes.ts`, new `server/referrerContinuityEnrollment.test.ts` |
+| `.revocation` | 7 | routes | `server/accountSessions.ts`, `server/routers.ts`, `referrerStepUp.ts` (`revokeForSession`) and their tests |
+
+Unchanged by the split: every rule in this packet, D-245/D-398/D-400/D-406/D-408/D-414/D-415, the off switches, and no money, legal, login-rule or founder change. A child that finds the packet wrong stops and reports; it does not widen its scope.
+
 ## Status
 
-D-057-referrer-continuity.integration: in progress — GPT-6.1 Sol · d212 — checked `origin/main` `e0822aa93e3331cc34d9b39d2d154db45e2a4a8b`; commits `1e3a11d9d` (43 focused SDK/security tests passed) and `a86b55013` (31 focused step-up/fixture tests passed); `pnpm check` exited 0 after four compile fixes; initial combined dirty-WIP run remains 255 passed/24 failed across 8 failed files. Resolver, logout/revocation, D-433 hand-back and access routes remain incomplete; required CI, current-main merge, real-MySQL, browser and live acceptance are unverified.
+- D-057-referrer-continuity.session-provenance: done in this pull request — Claude Code · db76, 2026-12-04, from GPT-6.1 Sol · d212's commits `1e3a11d9d` and `a86b55013` on `agent/queue/d057-continuity-integration`. Session tokens carry `credential_open_id`; a legacy token reads its account as the credential, and a malformed claim signs out. Step-up renewal keeps `auth_time`, the session chain and the credential. Before, it minted a fresh sign-in time, so an old session looked freshly authenticated. Merged with main and fixed against it: `GateIdentity` gains the `authTime` devAuth already projects, and the renewed cookie keeps a passkey or work-code `amr`. The session-scoped logout test and a current-employment gate stub were unfinished work for `.revocation` and `.employment-access`, so main's logout test is back. `pnpm check` is clean, and the 15 session-related server test files pass (348 tests).
+- D-057-referrer-continuity.resolver: todo
+- D-057-referrer-continuity.routes: todo
+- D-057-referrer-continuity.google-callback: todo
+- D-057-referrer-continuity.otp-canonical: todo
+- D-057-referrer-continuity.employment-access: todo
+- D-057-referrer-continuity.enrollment-cutover: todo
+- D-057-referrer-continuity.revocation: todo
+- D-057-referrer-continuity.integration: composed acceptance, waiting on the eight child rows; fresh branch `agent/queue/d057-continuity-compose` (Claude Code · db76, 2026-12-04). Before the split: GPT-6.1 Sol · d212 checked `e0822aa93`; an early combined run of uncommitted work was 255 passed and 24 failed. That work was never pushed and is not counted here.

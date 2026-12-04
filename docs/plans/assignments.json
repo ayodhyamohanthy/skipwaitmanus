@@ -14146,18 +14146,235 @@
       "note": "Parent section 4, employment packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
     },
     {
+      "id": "D-057-referrer-continuity.session-provenance",
+      "title": "Carry the signed-in credential in the session token, and keep the sign-in time and session chain when step-up renews the cookie",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-session-provenance",
+      "branch": "agent/queue/d057-continuity-integration",
+      "status": "done",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.linking",
+        "D-057-referrer-continuity.employment"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/_core/sdk.ts",
+        "server/_core/sdk.session.test.ts",
+        "server/referrerStepUpRoutes.ts",
+        "server/referrerStepUp.test.ts",
+        "server/referrerSessionGate.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Split from the integration row (Dec 4 2026, D-223); lands from the branch its work was built on, so the composed row moved to a fresh branch. Behaviour-preserving: legacy tokens read their account as the credential; no new login method, switch or table."
+    },
+    {
+      "id": "D-057-referrer-continuity.resolver",
+      "title": "One email-owner resolver: a later personal email code, password or Google sign-in returns the same canonical person (cutover step 1)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-resolver",
+      "branch": "agent/queue/d057-continuity-resolver",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.linking",
+        "D-057-referrer-continuity.employment"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/db.ts",
+        "server/db.loginIdentityLinking.test.ts",
+        "server/db.loginIdentityFastPath.test.ts",
+        "server/db.referrerContinuity.test.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change."
+    },
+    {
+      "id": "D-057-referrer-continuity.routes",
+      "title": "Continuity account routes under /api/account/referrer-continuity that refuse before any effect while switched off (cutover steps 2 and 8)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-routes",
+      "branch": "agent/queue/d057-continuity-routes",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.linking",
+        "D-057-referrer-continuity.employment",
+        "D-057-referrer-continuity.session-provenance"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/referrerContinuityRoutes.ts",
+        "server/referrerContinuityRoutes.test.ts",
+        "server/referrerContinuityAuth.ts",
+        "server/referrerContinuitySource.ts",
+        "server/_core/index.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet steps 2 and 8: authenticated private no-store routes from the shared contract, server-selected source session, trusted-origin JSON and durable limits before mail or provider work; switches off refuse first. Registration in index.ts only."
+    },
+    {
+      "id": "D-057-referrer-continuity.google-callback",
+      "title": "Google linking callback dispatched on the existing redirect before ordinary sign-in (cutover step 3)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-google-callback",
+      "branch": "agent/queue/d057-continuity-google-callback",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.routes"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/_core/workosAuth.ts",
+        "server/_core/workosAuth.test.ts",
+        "server/_core/workosSession.ts",
+        "server/_core/workosIdentity.test.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet step 3: purpose-discriminated branch on the registered URI; purpose confusion, another source or missing proof refuses; ordinary login and admin callbacks unchanged; the password fragment goes to personal/password/confirm, never the reset finalizer."
+    },
+    {
+      "id": "D-057-referrer-continuity.otp-canonical",
+      "title": "Work-email code signs into the canonical person and refuses ended work credentials (cutover step 5)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-otp-canonical",
+      "branch": "agent/queue/d057-continuity-otp-canonical",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.session-provenance",
+        "D-057-referrer-continuity.resolver"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/_core/otpLogin.ts",
+        "server/_core/otpLogin.test.ts",
+        "server/_core/otpLogin.amr.test.ts",
+        "server/_core/devAuth.ts",
+        "server/_core/devAuth.session.test.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet step 5: a proved work alias attaches to the existing canonical user and the code session is minted for that account with the alias as its credential; retired credentials and recycled inboxes refuse neutrally; seeker entry still refuses work-email credentials."
+    },
+    {
+      "id": "D-057-referrer-continuity.employment-access",
+      "title": "Current employment gates step-up, code sessions, passkeys, delivery, dispatch and documents, with the D-433 hand-back wired (cutover step 6)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-employment-access",
+      "branch": "agent/queue/d057-continuity-employment-access",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.session-provenance"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/referrerSessionGate.ts",
+        "server/referrerSessionGate.test.ts",
+        "server/referrerSessionGate.requestId.test.ts",
+        "server/referrerStepUp.ts",
+        "server/referrerStepUp.test.ts",
+        "server/_core/passkeyLogin.ts",
+        "server/coverageDelivery.ts",
+        "server/referralReviewDispatch.ts",
+        "server/referrerDocumentAccess.ts",
+        "server/referrerEmploymentAccess.ts",
+        "server/referrerEmploymentHandBack.ts",
+        "server/db.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet step 6 and the D-433 hand-back: assertCurrentEmploymentTx before request locks; old proofs, code sessions and work-email passkeys cannot act for a new employer; gap has no referrer powers; hand-back runs inside the employment transaction; notices after commit. Uses the actual D-408 passkey code, never a second one."
+    },
+    {
+      "id": "D-057-referrer-continuity.enrollment-cutover",
+      "title": "The existing in-portal work-email enrollment goes through the versioned employment move (cutover step 4)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-enrollment-cutover",
+      "branch": "agent/queue/d057-continuity-enrollment-cutover",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.resolver",
+        "D-057-referrer-continuity.employment-access"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/privateReferralRoutes.ts",
+        "server/referrerContinuityEnrollment.test.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet step 4: while the employment switch is off, creation behaves as today; after activation the old endpoint cannot sidestep old-work refusal, retirement, idempotency or source binding. Rechecking the same employer stays the existing operation."
+    },
+    {
+      "id": "D-057-referrer-continuity.revocation",
+      "title": "Logout, session revoke and suspension cancel pending continuity proof and that session's step-up (cutover step 7)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-revocation",
+      "branch": "agent/queue/d057-continuity-revocation",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.routes"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/accountSessions.ts",
+        "server/accountSessions.test.ts",
+        "server/routers.ts",
+        "server/referrerContinuityRevocation.test.ts",
+        "server/referrerStepUp.ts",
+        "server/referrerStepUp.test.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet step 7: this-device logout cancels that session's intents and step-up proof (revokeForSession); global logout and suspension use durable revocation epochs; revoking another session leaves this device signed in; partial external revoke failures are reported, never shown as full revocation."
+    },
+    {
       "id": "D-057-referrer-continuity.integration",
       "title": "Integrate continuity into the existing resolver, auth, employment and access boundaries",
       "row": "D-057-referrer-continuity",
       "packet": "docs/plans/D-057-referrer-continuity-integration.md",
       "tier": 1,
       "lane": "d057-continuity-integration",
-      "branch": "agent/queue/d057-continuity-integration",
+      "branch": "agent/queue/d057-continuity-compose",
       "status": "todo",
-      "syncedTo": "D-448",
+      "syncedTo": "D-468",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
-        "D-057-referrer-continuity.employment"
+        "D-057-referrer-continuity.employment",
+        "D-057-referrer-continuity.session-provenance",
+        "D-057-referrer-continuity.resolver",
+        "D-057-referrer-continuity.routes",
+        "D-057-referrer-continuity.google-callback",
+        "D-057-referrer-continuity.otp-canonical",
+        "D-057-referrer-continuity.employment-access",
+        "D-057-referrer-continuity.enrollment-cutover",
+        "D-057-referrer-continuity.revocation"
       ],
       "epic": "D-057",
       "owns": [
@@ -14205,7 +14422,7 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Parent section 4, integration packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+      "note": "Parent section 4, integration packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change. Split Dec 4 2026 (D-223): after eight takeovers with two commits, cutover steps 1-8 are file-owned child rows and this row is the composed acceptance on a fresh branch (the old branch landed the session-provenance slice)."
     },
     {
       "id": "D-057-referrer-continuity.ui",
