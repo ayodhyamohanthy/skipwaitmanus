@@ -2,6 +2,8 @@
 // to today's response on every failure.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { onRequest } from "../functions/explore/[slug]";
+import { companyDetailResponseSchema } from "../shared/companies";
+import { companyPageCompanySchema, renderCompanyPage } from "../shared/companyPageHtml";
 
 const SHELL = `<!doctype html><html><head><title>t</title></head><body><div id="root"></div></body></html>`;
 const LANDING = `<!doctype html><html><head><title>landing</title></head><body><div id="root"><main>landing</main></div></body></html>`;
@@ -41,6 +43,41 @@ describe("functions/explore/[slug]", () => {
     expect(html).toContain("Engineer");
     expect(String(assets.mock.calls[0][0])).toBe("https://skipwait.me/app-shell");
     expect(next).not.toHaveBeenCalled();
+  });
+
+  it("embeds only complete public company data and escapes script-breaking content", async () => {
+    const name = "A </script><script>alert(1)</script> & company";
+    api(new Response(JSON.stringify({ company: { ...COMPANY.company, name, privateEmail: "never@example.test" }, session: "private-session" })));
+    const html = await (await run(context("openai").ctx)).text();
+    const match = /<script type="application\/json" id="skipwait-company-data">(.*?)<\/script>/.exec(html);
+    expect(match).not.toBeNull();
+    expect(match?.[1]).not.toContain("<");
+    expect(JSON.parse(match?.[1] ?? "null")).toEqual({ company: { ...COMPANY.company, name } });
+    expect(html).not.toContain("never@example.test");
+    expect(html).not.toContain("private-session");
+  });
+
+  it("keeps readable metadata for an incomplete public detail but omits the client snapshot", async () => {
+    api(new Response(JSON.stringify({ company: { slug: "openai", name: "OpenAI" } })));
+    const html = await (await run(context("openai").ctx)).text();
+    expect(html).toContain("Get referred at OpenAI.");
+    expect(html).not.toContain('id="skipwait-company-data"');
+  });
+
+  it("never serves or embeds another slug's response as the requested company", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    api(new Response(JSON.stringify({ company: { ...COMPANY.company, slug: "other" } })));
+    const { ctx, next } = context("openai");
+    expect(await (await run(ctx)).text()).toBe(LANDING);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the three-argument renderer compatible and accepts only matching optional detail", () => {
+    const company = companyPageCompanySchema.parse(COMPANY.company);
+    const detail = companyDetailResponseSchema.parse(COMPANY);
+    expect(renderCompanyPage(SHELL, company, [])).not.toContain('id="skipwait-company-data"');
+    expect(renderCompanyPage(SHELL, company, [], detail)).toContain('id="skipwait-company-data"');
+    expect(renderCompanyPage(SHELL, company, [], { company: { ...detail.company, slug: "other" } })).not.toContain('id="skipwait-company-data"');
   });
 
   it("reads the API through the service binding with the canonical URL, never a same-zone fetch", async () => {
