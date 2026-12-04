@@ -513,6 +513,27 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     return ok({ request: { ...referrerPreview, status, referrerId: 9, candidateName: "Asha R.", attachments: [{ id: 31, fileName: "Asha_R_Resume.pdf", url: "/api/documents/31" }] } });
   });
 
+  // D-467 F3: g-num's negative word spacing squeezed "Referral request" to one word at 390.
+  const expectWordLabel = (label: HTMLElement) => {
+    expect(label.classList.contains("g-num")).toBe(false);
+    expect(label.classList.contains("font-g-mono")).toBe(true);
+  };
+
+  it("labels the Referral request section in the mono kicker, not the numeral style (D-467 F3)", async () => {
+    stubFetch(pendingFetch());
+    renderPage();
+    const page = await screen.findByTestId("goal-referrer-conversation");
+    expectWordLabel(within(page).getByRole("heading", { level: 2, name: "Referral request" }));
+  });
+
+  it("labels the accepted Conversation section in the mono kicker too (D-467 F3)", async () => {
+    stubFetch(acceptedFetch("approved"));
+    renderPage();
+    const page = await screen.findByTestId("goal-referrer-conversation");
+    expectWordLabel(await within(page).findByRole("heading", { level: 2, name: "Conversation" }));
+    expectWordLabel(within(page).getByRole("heading", { level: 2, name: "Referral request" }));
+  });
+
   it("renders the released goal referrer page by default without a surface override", async () => {
     stubFetch(pendingFetch());
     renderPage();
@@ -617,6 +638,34 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText("We could not send this private message")).toBeTruthy();
     expect((screen.getByLabelText("Message") as HTMLInputElement).value).toBe("Submitted today.");
+  });
+
+  // #2078 (live QA, Dec 4): after a successful step back the request is no longer this referrer's, so the reload
+  // was refused and the page kept the stale Accepted controls under that refusal.
+  it.runIf(REFERRED_DEADLINE_ENABLED)("closes the page kindly after Step back instead of reloading a request that is no longer theirs", async () => {
+    let steppedBack = false;
+    stubFetch(acceptedFetch("approved", (url, init) => {
+      if (init?.method === "POST" && url.endsWith("/step-back")) { steppedBack = true; return ok({ steppedBack: true }); }
+      if (steppedBack && !url.endsWith("/mine")) return fail(403, "This private request is not assigned to your verified employee account");
+      return undefined;
+    }));
+    renderPage();
+    const page = await screen.findByTestId("goal-referrer-conversation");
+    fireEvent.click(await within(page).findByRole("button", { name: "I can’t refer this after all" }));
+    const group = await screen.findByRole("group", { name: "Step back from this referral" });
+    fireEvent.click(within(group).getByRole("button", { name: "Step back" }));
+    expect(await within(page).findByRole("heading", { level: 1, name: "You stepped back." })).toBeTruthy();
+    expect(within(page).getByText(/told kindly, and the request is open to your colleagues/)).toBeTruthy();
+    expect(within(page).queryByRole("alert")).toBeNull();
+    expect(within(page).queryByText(/not assigned to your verified employee account/)).toBeNull();
+    expect(within(page).queryByRole("button", { name: /Mark as referred/ })).toBeNull();
+    expect(within(page).queryByRole("button", { name: "I can’t refer this after all" })).toBeNull();
+    expect(within(page).queryByLabelText("Message")).toBeNull();
+    expect(within(page).queryByRole("link", { name: /Asha_R_Resume\.pdf/ })).toBeNull();
+    expect(within(page).queryByText("Asha R.")).toBeNull();
+    const primaries = page.querySelectorAll("[data-g-primary]");
+    expect(primaries).toHaveLength(1);
+    expect(primaries[0].textContent).toBe("All requests");
   });
 
   it("states the referred outcome without promising a hire", async () => {

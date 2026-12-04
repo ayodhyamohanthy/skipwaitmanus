@@ -41,6 +41,15 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     }
   });
 
+  it("the snapshot's band photo loads lazily, like the page's, so every route served this shell skips it on phones (BUG-2077)", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+    const attributes = (image: Element | null) => ["src", "alt", "width", "height", "loading", "decoding"].map(name => image?.getAttribute(name) ?? null);
+    const snapshot = attributes(doc.querySelector('[data-testid="goal-v9-banner"]'));
+    expect(snapshot).toEqual(attributes(container.querySelector('[data-testid="goal-v9-banner"]')));
+    expect(snapshot.slice(4)).toEqual(["lazy", "async"]);
+  });
+
   it("shows the current cost and allowance restrictions before JavaScript mounts", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
     const step = doc.querySelector("#how li:nth-child(2)")?.textContent ?? "";

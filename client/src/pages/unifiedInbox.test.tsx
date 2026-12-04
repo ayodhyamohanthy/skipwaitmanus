@@ -33,9 +33,18 @@ const UNVERIFIED_ACCESS = { body: { verifiedCompanyAccess: false, workEmailDomai
 
 type Reply = { status?: number; body: unknown } | "network";
 let replies: { access: Reply; mine: Reply; fresh: Reply; done: Reply };
+// BUG-2077: the referring side's one call (/api/referrer/home-bundle?parts=inbox), answered from the same replies: the
+// verdict, and both lists only for a verified account (an errored list is missing, so the page reads it separately).
+function bundleReply(): Reply {
+  const { access, fresh, done } = replies;
+  if (access === "network" || (access.status ?? 200) >= 400) return access;
+  const verified = (access.body as { verifiedCompanyAccess?: boolean }).verifiedCompanyAccess === true;
+  const list = (reply: Reply) => (verified && reply !== "network" && (reply.status ?? 200) < 400 ? reply.body : null);
+  return { body: { access: access.body, inboxNew: list(fresh), inboxCompleted: list(done), failed: [] } };
+}
 const fetchMock = vi.fn(async (url: string) => {
-  const key = String(url).endsWith("/access") ? "access" : String(url).endsWith("/mine") ? "mine" : String(url).includes("scope=new") ? "fresh" : String(url).includes("scope=completed") ? "done" : null;
-  const reply: Reply = key ? replies[key] : { body: {} };
+  const key = String(url).endsWith("/access") ? "access" : String(url).endsWith("/mine") ? "mine" : String(url).includes("home-bundle") ? "bundle" : String(url).includes("scope=new") ? "fresh" : String(url).includes("scope=completed") ? "done" : null;
+  const reply: Reply = key === "bundle" ? bundleReply() : key ? replies[key] : { body: {} };
   if (reply === "network") throw new TypeError("Failed to fetch");
   const status = reply.status ?? 200;
   return { ok: status < 400, status, url: String(url), json: async () => reply.body };
@@ -125,9 +134,31 @@ describe("UnifiedInbox", () => {
     renderInbox();
     await screen.findByRole("link", { name: /^Your referrer · Wipro/ });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/access", expect.anything()));
-    expect(fetchMock.mock.calls.map(([url]) => String(url)).sort()).toEqual(["/api/company-referrals/access", "/api/company-referrals/mine"]);
+    // The referring side's one call asks alongside the check (BUG-2077); the server reads no inbox for this account.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/referrer/home-bundle?parts=inbox", expect.anything()));
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).sort()).toEqual(["/api/company-referrals/access", "/api/company-referrals/mine", "/api/referrer/home-bundle?parts=inbox"]);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/inbox?scope="))).toBe(false);
     expect(screen.queryByText(/Review queue/)).toBeNull();
     expect(screen.queryByText("Seeker · identity hidden")).toBeNull();
+  });
+
+  it("asks for the referring side alongside the access check, and shows its rows only once the verdict is in (BUG-2077)", async () => {
+    userState.user = PERSONAL_USER;
+    stubAll([], REFERRING_NEW, []);
+    let release = () => {};
+    const verdictHeld = new Promise<void>(resolve => { release = resolve; });
+    const plain = fetchMock.getMockImplementation();
+    if (!plain) throw new Error("fetch mock has no implementation");
+    fetchMock.mockImplementation(async (url: string) => { if (String(url).endsWith("/access")) await verdictHeld; return plain(url); });
+    try {
+      renderInbox();
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/referrer/home-bundle?parts=inbox", expect.anything()));
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(screen.queryByRole("link", { name: /^Seeker · identity hidden/ })).toBeNull();
+      release();
+      expect(await screen.findByRole("link", { name: /^Seeker · identity hidden/ })).toBeTruthy();
+      expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/inbox?scope="))).toBe(false);
+    } finally { fetchMock.mockImplementation(plain); }
   });
 
   it("does not trust a company address on the sign-in account when the server says not verified", async () => {

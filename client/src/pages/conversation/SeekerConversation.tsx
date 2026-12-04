@@ -181,7 +181,7 @@ export function SeekerConversation(props: Props) {
         {actionError ? <p role="alert" className="mt-2 text-g-meta text-g-ink font-semibold">{actionError}</p> : null}
 
         <div className="mt-6 border-t border-g-hairline pt-4">
-          <h2 className="g-num text-g-ink-3 uppercase">Conversation</h2>
+          <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Conversation</h2>
           {request.pitch ? (
             <div data-testid="conversation-ask" className={`py-3 ${props.messages.length > 0 ? "border-b border-g-hairline" : ""}`}>
               <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">You</span>{sent ? <GoalNum className="text-g-ink-3">{`Request · ${sent}`}</GoalNum> : null}</p>

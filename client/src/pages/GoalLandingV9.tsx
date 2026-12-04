@@ -28,6 +28,13 @@ const BAND_ALT: Record<string, string> = {
   d: "A new joiner shaking hands across a table",
   e: "Two colleagues walking into a bright office together",
 };
+// BUG-2077: the photo sits below the fold, and in the desktop half of the prerendered snapshot that every route is served
+// with, so it loads lazily: phones and deep-linked pages no longer download it ahead of the app. Its size keeps the
+// space reserved, so nothing moves when it arrives.
+const BAND_SIZE: Record<string, { width: number; height: number }> = {
+  d: { width: 1600, height: 1067 },
+  e: { width: 1600, height: 1200 },
+};
 
 function SearchCTA() {
   const [, setLocation] = useLocation();
@@ -114,7 +121,7 @@ export default function GoalLandingV9() {
             <p className="mt-4 max-w-[440px] text-g-body leading-[1.6] opacity-70">{GOAL_LANDING_BAND_LEAD}</p>
           </Reveal>
           <Reveal className="justify-self-center">
-            <img src={`/brand/banner-take-${V9_BAND_PHOTO}.jpg`} alt={BAND_ALT[V9_BAND_PHOTO]} className="w-full max-w-[520px] rounded-[16px] object-cover" data-testid="goal-v9-banner" />
+            <img src={`/brand/banner-take-${V9_BAND_PHOTO}.jpg`} alt={BAND_ALT[V9_BAND_PHOTO]} width={BAND_SIZE[V9_BAND_PHOTO].width} height={BAND_SIZE[V9_BAND_PHOTO].height} loading="lazy" decoding="async" className="w-full max-w-[520px] rounded-[16px] object-cover" data-testid="goal-v9-banner" />
           </Reveal>
         </div>
       </section>

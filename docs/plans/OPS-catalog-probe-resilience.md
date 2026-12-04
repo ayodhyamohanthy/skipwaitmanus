@@ -19,3 +19,4 @@ No price, plan content or availability rule. Checkout re-checks availability bef
 
 ## Status
 - Dec 4 2026, Instinct: built on `agent/instinct/catalog-probe-resilience` (PR #2072), touched suites green locally; exact-head CI and live probe after landing.
+- Dec 4 2026, Instinct: done. PR #2072 merged as `33c96375` after an independent final-head pass; live `/api/health` commitSha `33c96375`, `/api/plans/catalog` 200 on 4 of 4 probes at 12:27 IST (one cold 2.7 s, then about 0.2 s), every plan term and pack still `available: false`.

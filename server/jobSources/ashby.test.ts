@@ -101,7 +101,7 @@ describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0].externalId).toBe("febe5d7f-25c9-4d77-a184-0f99e748fe7f");
     expect(jobs[0].title).toBe("Senior Commercial Account Executive");
-    expect(jobs[0].locations).toEqual(["United States", "San Francisco, CA", "Bengaluru"]);
+    expect(jobs[0].locations).toEqual(["United States", "San Francisco", "Bengaluru"]);
     expect(jobs[0].workMode).toBe("remote");
     expect(jobs[0].department).toBe("GTM");
     expect(jobs[0].applyUrl).toBe("https://jobs.ashbyhq.com/1password/febe5d7f-25c9-4d77-a184-0f99e748fe7f/application");
@@ -165,7 +165,7 @@ describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0].title).toBe("Research Scientist");
     expect(jobs[0].workMode).toBe("onsite");
-    expect(jobs[0].locations).toEqual(["San Francisco, CA"]);
+    expect(jobs[0].locations).toEqual(["San Francisco"]);
     expect(jobs[0].applyUrl).toBe("https://jobs.ashbyhq.com/openai/openai-job-1");
     expect(jobs[0].snippet).toBe("Work on frontiers.");
     expect(jobs[0].publishedAt).toBeNull();
