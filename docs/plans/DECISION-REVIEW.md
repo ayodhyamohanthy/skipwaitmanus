@@ -1396,3 +1396,11 @@ D-420's employer-parity ruling (9/10) and D-421's bounded growth release (8/10) 
 - **D-450/D-461/D-467, active, 9/10:** preserve the current release position and warm-outreach journey gate; only insert the two file-owned children the release requires. No new outreach or switch authority is inferred.
 - **D-370/D-373, active, 9/10:** protected exact-green PR/auto-merge, without a review/model gate. Evidence: 4 existing suites / 59 tests passed; client schema canary confirms unknown-key stripping, not strict rejection. Runtime/captures/canonical/watch remain unverified.
 - **Cursor:** unchanged; bounded assigned-row review, not the outstanding full oldest-20/top-five D-206 inventory.
+
+### 2026-12-05, Cline · 34d0 (LOC-gazetteer continuation)
+
+- Read receipt: main `4ab03d536`, instructions/BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate, queue/packet and D-464–D-468. Official takeover `d9ebc90a8` followed one 25-second lock retry; the prior unpublished draft was copied into an isolated worktree, leaving its source untouched.
+- D-464, active, 9/10: free bundled places preserve query privacy and resolve aliases with country/region context. Fresh downloads match all three source checksums; the rebuilt 35,833-place artifact is byte-identical. Small places outside the source selection still require consumers' text fallback.
+- D-468, active, 8/10: rounded public-city coordinates and neighbourhood exclusion satisfy the downstream server matcher contract; no user position, new route, consent or release is introduced.
+- D-430/D-437, active requirements, 10/10: the foundation must reject malformed sources without overwriting good output, retain Unicode/ambiguity and work offline. Red-first missing-module/attribution failures were reproduced; four focused suites now pass all 36 tests. Build, full suite, typecheck and fresh visual proof remain pending at this checkpoint.
+- D-370/D-452/D-457, active constraints, 10/10: existing dependencies only, no paid service, money/auth/schema/legal/switch change; protected exact-head CI remains required. Cursor unchanged: this bounded continuation does not claim the outstanding full oldest-20/top-five inventory.
