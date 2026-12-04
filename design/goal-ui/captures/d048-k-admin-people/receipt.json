@@ -1,0 +1,242 @@
+{
+ "task": "D-048-K-admin-people",
+ "session": "Claude Code · a618",
+ "date": "2026-12-03",
+ "method": "Vite production builds served locally; every /api call fulfilled by the committed fixtures in design/goal-ui/captures/admin-people/fixtures via scripts/kit-screens/capture.mjs --goal admin-people (1280x900 @1x, 390x844 @2x, reduced motion, en-US, Asia/Kolkata). No real backend, sign-in, suspension or privacy action.",
+ "before": {
+  "source": "origin/main 08cca1340bd9bdebd0a6bb0d5e6603247df8e1f0 (AdminUsers.tsx and AdminPrivacyRequests.tsx as on main: kit body behind goalSurfaceOn)",
+  "chunks": {
+   "AdminUsers": "10.38 kB",
+   "AdminPrivacyRequests": "6.10 kB"
+  }
+ },
+ "after": {
+  "source": "merge 0405a2386416291dd4a0068332f26491039074b6 (goal page only, no switch)",
+  "chunks": {
+   "AdminUsers": "0.55 kB",
+   "AdminPrivacyRequests": "0.60 kB"
+  }
+ },
+ "result": {
+  "pairs": 26,
+  "byteIdentical": 26,
+  "zeroPixelDiff": 26,
+  "horizontalOverflowPx": 0
+ },
+ "committed": [
+  "users-default-1280.png",
+  "users-default-390.png",
+  "privacy-default-1280.png",
+  "privacy-default-390.png"
+ ],
+ "pairs": [
+  {
+   "file": "privacy-default-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "0b6b78e2e2cf6d41",
+   "sha256After": "0b6b78e2e2cf6d41"
+  },
+  {
+   "file": "privacy-default-390.png",
+   "size": "780x2628",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "4b6a946bb6b7b370",
+   "sha256After": "4b6a946bb6b7b370"
+  },
+  {
+   "file": "privacy-empty-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "14658f775f5e3ba9",
+   "sha256After": "14658f775f5e3ba9"
+  },
+  {
+   "file": "privacy-empty-390.png",
+   "size": "780x1688",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "6fdeea7a5dfd1d30",
+   "sha256After": "6fdeea7a5dfd1d30"
+  },
+  {
+   "file": "privacy-error-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "fec583aca644b10d",
+   "sha256After": "fec583aca644b10d"
+  },
+  {
+   "file": "privacy-error-390.png",
+   "size": "780x1688",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "3d022ed35a5d00a7",
+   "sha256After": "3d022ed35a5d00a7"
+  },
+  {
+   "file": "privacy-loading-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "ffedc29bbfc8a300",
+   "sha256After": "ffedc29bbfc8a300"
+  },
+  {
+   "file": "privacy-loading-390.png",
+   "size": "780x1688",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "416dd0f4e7bce43b",
+   "sha256After": "416dd0f4e7bce43b"
+  },
+  {
+   "file": "privacy-refused-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "7c1aa3b9e6f112b6",
+   "sha256After": "7c1aa3b9e6f112b6"
+  },
+  {
+   "file": "privacy-refused-390.png",
+   "size": "780x2400",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "82eb7d42121a2049",
+   "sha256After": "82eb7d42121a2049"
+  },
+  {
+   "file": "privacy-signed-out-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "39d172fe6e22edd9",
+   "sha256After": "39d172fe6e22edd9"
+  },
+  {
+   "file": "privacy-signed-out-390.png",
+   "size": "780x1688",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "4955acf77a694976",
+   "sha256After": "4955acf77a694976"
+  },
+  {
+   "file": "users-confirm-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "e392a122da77cc5d",
+   "sha256After": "e392a122da77cc5d"
+  },
+  {
+   "file": "users-confirm-390.png",
+   "size": "780x2606",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "e727e3aa0b8de79f",
+   "sha256After": "e727e3aa0b8de79f"
+  },
+  {
+   "file": "users-default-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "8aa809c615bb1b84",
+   "sha256After": "8aa809c615bb1b84"
+  },
+  {
+   "file": "users-default-390.png",
+   "size": "780x2606",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "d07f97864a3b55c6",
+   "sha256After": "d07f97864a3b55c6"
+  },
+  {
+   "file": "users-empty-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "357229f1ad8fd5d3",
+   "sha256After": "357229f1ad8fd5d3"
+  },
+  {
+   "file": "users-empty-390.png",
+   "size": "780x1688",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "f2bbf99f2d799212",
+   "sha256After": "f2bbf99f2d799212"
+  },
+  {
+   "file": "users-error-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "941da8286cbaa59e",
+   "sha256After": "941da8286cbaa59e"
+  },
+  {
+   "file": "users-error-390.png",
+   "size": "780x1688",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "b42c6be1bd644b62",
+   "sha256After": "b42c6be1bd644b62"
+  },
+  {
+   "file": "users-failure-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "f2d4762538adb145",
+   "sha256After": "f2d4762538adb145"
+  },
+  {
+   "file": "users-failure-390.png",
+   "size": "780x2550",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "8038532fbeba00d1",
+   "sha256After": "8038532fbeba00d1"
+  },
+  {
+   "file": "users-loading-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "e8dc14b67b311ca6",
+   "sha256After": "e8dc14b67b311ca6"
+  },
+  {
+   "file": "users-loading-390.png",
+   "size": "780x1704",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "10c9f1e453ae02ca",
+   "sha256After": "10c9f1e453ae02ca"
+  },
+  {
+   "file": "users-signed-out-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "0222905bc994c9cf",
+   "sha256After": "0222905bc994c9cf"
+  },
+  {
+   "file": "users-signed-out-390.png",
+   "size": "780x1688",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "479602376da10796",
+   "sha256After": "479602376da10796"
+  }
+ ]
+}
