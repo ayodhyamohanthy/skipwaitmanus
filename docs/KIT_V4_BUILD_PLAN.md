@@ -306,7 +306,9 @@ preserves rows and validators, incompatible definitions refuse without repair.
 The [packet](plans/SEARCH-every-company.md#0136-contract-precheck-and-execution-scope)
 hands matching declarations/readiness to the existing conditional-reader row
 after production apply/checksum/schema proof. Rollback retains the column/data.
-No application, runtime activation or live proof is claimed by reservation.
+Local MySQL 8.0.46 passes all eight isolated apply/replay/preservation/drift cases;
+SQL SHA-256 `76ed300a69e438715b83e2fcb4ba9945f7a97001e653c57cbc0bfb9e45e65424`.
+Production apply/checksum/schema/readiness and reader activation remain unverified.
 
 ## 6. Owner actions outstanding
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).

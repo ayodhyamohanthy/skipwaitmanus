@@ -177,6 +177,31 @@ The existing conditional-reader carrier has no published branch or PR.
   proof, `SEARCH-board-conditional-reads` adds `etag` to `companyJobSources` and
   SELECT-only readiness metadata before using it. Boot must never run DDL.
 
+#### Local migration proof (December 4, 2026)
+
+SQL SHA-256: `76ed300a69e438715b83e2fcb4ba9945f7a97001e653c57cbc0bfb9e45e65424`.
+The regression loads SQL during collection: before implementation it exited 1
+with ENOENT at line 6. The DB-only temporary Playwright config then ran
+`company-job-source-validator-schema.e2e.ts` against isolated localhost MySQL
+Community 8.0.46 on port 33174: **8 passed (15.3s)**. Each test creates and drops
+only its random database in nested finally cleanup; no application DB is used.
+The official x86_64 archive's published MD5 matched before local execution;
+no system service or existing database was changed.
+
+Proof covers empty and populated apply twice, all legacy source/job rows,
+timestamps, columns and indexes unchanged, no validator backfill, old-writer
+inserts still defaulting NULL, byte-exact strong/weak/255-character tags surviving
+replay, 256-character rejection, and five drift refusals (type, length,
+nullability, default, generated expression) without changing rows or DDL.
+Four focused Vitest files (`schemaDeployGuard`, `schemaReconcile`, `registerShape`,
+`briefContract`) pass **102 tests**; migration lint, design-token audit,
+deploy-trigger checks and the 660-row assignment validation pass.
+
+`NODE_OPTIONS=--max-old-space-size=6144 pnpm check` and the separate strict
+ES2022 typecheck of the e2e file pass. These are local results, not production
+application or conditional-reader proof. Full suite/build, required CI, guarded
+production checksum/schema evidence and canonical readiness remain unverified.
+
 
 ### SEARCH-board-conditional-reads (Tier 1, D-452 (8))
 After the migration is live: the hourly catalog sync sends the stored validator; a 304 counts as a successful read (`lastFetchedAt` moves, no job changes, the source stays verified); a 200 replaces the validator only after its jobs are upserted and missing ones closed, so a failed write never hides a change. The guarded fetch forwards `If-None-Match` and reports the new `ETag`; no other header and no other host. Tests: 304 keeps every job and closes none; 200 updates jobs then the validator; a failed upsert keeps the old validator; a provider without an `ETag` reads in full as today. Acceptance: required CI; then in a sandbox, a second hourly run of an unchanged board sends `If-None-Match` and gets 304.
@@ -282,7 +307,7 @@ Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` 
 
 
 ## Status
-- SEARCH-board-validator-migration: in progress — GPT-6.1 Sol · 74ce — 2026-12-04 — branch `agent/queue/search-board-validator-migration`, claim `64ca6ea3c`; 0136 reserved; SQL, MySQL proof, required CI and production application unverified.
+- SEARCH-board-validator-migration: local proof — GPT-6.1 Sol · 74ce — 2026-12-04 — reservation `7bca5a47c`, 0136 MySQL 8/8, focused Vitest 102/102 and both typechecks pass; full suite/build, exact CI and production apply/checksum/readiness unverified.
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: done — Claude Code · abf4 — 2026-12-03 — merged main `2efd886b0` (kept `jobs-index-sweep` last); `CAREERS_SITE_ENABLED` (false) gates the site check, refresh, route and link; 429/403 host back-off, soft-404 guard and honest JobPosting dates added; D-452 source tests (seven providers linked but never requested, robots-disallowed job pages unread); careers link ported from `3ab83cadf` and verified with captures at 1280/390; `SEARCH-careers-site-release` registered. Unverified: real sites, signed-in journeys and canonical acceptance (the release row's sandbox run and live check).
 - SEARCH-careers-site-detect: unblock — Codex GPT-6 · ccc4 — December 3, 2026 — lock `78e669939`, published carrier `413387a87`; isolated continuation preserves prior local edits; runtime, source permission, full gate and canonical acceptance remain unverified.
