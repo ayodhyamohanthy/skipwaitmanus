@@ -4,6 +4,7 @@
 // (functions/explore/[slug].ts) supplies the shell and the live API answers, and tests call it directly.
 import { z } from "zod";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "./referrerPresenceCopy";
+import { companyDetailResponseSchema, type CompanyDetailResponse } from "./companies";
 
 export const COMPANY_PAGE_SLUG = /^[a-z0-9-]{1,48}$/;
 /** At most this many job links in the HTML; the page itself loads the rest. */
@@ -108,8 +109,11 @@ export function companyPageJsonLd(company: CompanyPageCompany, jobs: readonly Co
  * readable body. Replacements use functions so a `$` in a company name is never a substitution pattern.
  * Returns null when the shell is not the expected template, so the caller serves the page unchanged.
  */
-export function renderCompanyPage(shell: string, company: CompanyPageCompany, jobs: readonly CompanyPageJob[] | null): string | null {
+export function renderCompanyPage(shell: string, company: CompanyPageCompany, jobs: readonly CompanyPageJob[] | null, detail?: CompanyDetailResponse): string | null {
   if (!/<div id="root">\s*<\/div>/.test(shell) || !/<title>[^<]*<\/title>/.test(shell)) return null;
+  const parsed = companyDetailResponseSchema.safeParse(detail);
+  const snapshot = parsed.success && parsed.data.company.slug === company.slug
+    ? `<script type="application/json" id="skipwait-company-data">${safeJson(parsed.data)}</script>` : "";
   const url = `${SITE}/explore/${encodeURIComponent(company.slug)}`;
   const title = escapeHtml(`${companyPageTitle(company)} — skipwait.me`);
   const description = escapeHtml(companyPageDescription(company));
@@ -123,5 +127,5 @@ export function renderCompanyPage(shell: string, company: CompanyPageCompany, jo
     .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:title" content="${title}" />`)
     .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${description}" />`)
     .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${companyPageMarkup(company, jobs)}</div>`)
-    .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="prerender">${safeJson(companyPageJsonLd(company, jobs))}</script></head>`);
+    .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="prerender">${safeJson(companyPageJsonLd(company, jobs))}</script>${snapshot}</head>`);
 }

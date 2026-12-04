@@ -179,6 +179,20 @@ UX-GAP ADDENDUM (D-414 (6))
   required CI, exact release and matching later Live QA remain unverified; the issue stays open.
   [Scoped evidence](../../design/goal-ui/captures/bug-2089/README.md).
 
+- BUG2088, Refs #2088 — GPT-6.1 Sol · eb98, 2026-12-04: bounded company-only manifest preloads and exact-slug public HTML placeholders;
+  red first, 60 focused/adjacent tests, typecheck, build and artifact-isolation checks pass ([receipt](../qa/bug-2088-company-load.md));
+  original local synthetic browser checks pass at 390/1280 ([captures, results and harness](../../design/goal-ui/captures/bug-2088/README.md)), not live speed/sign-in proof.
+  The earlier issue closed after QA run 47329308441 before this unmerged repair could land; the renewed matching failure is tracked by BUG2117 below, not a reopened BUG2088 or a claimed production improvement.
+
+- BUG2117, Refs [#2117](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2117) — GPT-6.1 Sol · cc84, 2026-12-05:
+  the current [network QA run 47423735938](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47423735938)
+  records Wipro LCP 6,396 ms and usable action 6,394 ms at 390px on web/API `4ab03d536`.
+  Preserve the published `3adee227d` repair from [draft #2107](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2107)
+  through a history-preserving merge on the newly claimed eligible carrier, keeping both prior issue receipts.
+  Company-only static preloads and an escaped, exact-slug public placeholder remove the loading waterfall;
+  detail refresh, final 404, auth, money, layout and the 4,000/5,000 ms budgets stay unchanged.
+  Integrated checks pass 6 files / 62 tests, typecheck, production build, token audit, migration lint and deploy-trigger coverage. Fresh production-bundle Chromium proof passes at 390/1280 with the detail GET held, then an authoritative 404, no overflow/uncaught errors/storage writes; this is fixture proof, not live timing. [PR #2120](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2120), exact CI, canonical release and matching post-release QA remain pending.
+
 ## Status
 - QA-auto-issues: in progress — Claude Code · 530c — 2026-11-26 — branch agent/queue/qa-auto-issues. `scripts/qa-file-bugs.mjs` + `scripts/qaFileBugs.test.ts` (10 cases, red first); `live-qa.yml` gains the 6-hour schedule, job-only `issues: write` and the filing step; 20 workflow-scanning suites (481 tests) pass. Live proof is the first scheduled run after landing.
 - PICKER-bug-issues: in progress — GPT-6.1 Sol · 751a — 2026-11-30 — dynamic issue hydration, synthetic branch lifecycle, non-closing queue gate and focused tests; exact required CI and post-fix QA proof remain unverified.

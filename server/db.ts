@@ -79,7 +79,7 @@ import { askInviteActiveRequestKey } from "../shared/askInvites";
 // Re-exported for every existing caller (tests and companyDirectory.ts import
 // these from ./db); the definitions live in server/referrerAvailability.ts.
 export { DEFAULT_REFERRAL_CAPACITY, isOpenReferrer, isVerifiedEmployeeOfCompany, referralCapacityRemaining } from "./referrerAvailability";
-import { CreditSpendConflictError, InsufficientCreditsError, creditsLedgerTx, freshWalletCycle, isDuplicateKey, readGrantsTx, spendAlreadyRecordedTx, spendCreditsTx, type CyclePatch, type GrantRow, type LedgerTx, type PromoHolding } from "./creditLedger";
+import { CreditSpendConflictError, InsufficientCreditsError, creditsLedgerTx, freshWalletCycle, isDuplicateKey, readGrantsTx, spendAlreadyRecordedTx, spendCreditsTx, writeLedgerRow, type CyclePatch, type GrantRow, type LedgerTx, type PromoHolding } from "./creditLedger";
 import { assignJobLevel, creditsForLevel } from "../shared/jobLevel";
 import { MCP_GRANT_PROVIDER } from "../shared/seekerAgents";
 import { freeCreditsRequireCardValidation } from "./billingSettings";
@@ -2430,12 +2430,12 @@ export async function createCompanyReferralRequest(userId: number, input: Create
     if(isWaiting){
       remaining=await creditSummaryTx(tx,{wallet:reconciled.wallet,grants:reconciled.grants,promo:promoState,now:summaryNow});
     }else{
-      // D-393 (a): a sandbox request's free referrals still move through the normal ledger with keyed rows, so
-      // free/withdraw/refund behaviour is exercised; the free allowance simply never runs out. The top-up is a
-      // wallet reconciliation, not a grant: the spend below still writes its own keyed debit row.
+      // D-393/D-458: replenish only the sandbox seeker's free bucket. Record the exact addition separately
+      // from the cycle-opening grant and request debit so the unchanged money audit can reconcile it.
       let spendWallet=reconciled.wallet;
       const askCost=sandbox?1:bandedSalesEnabled()?1:askCreditCost({title:jobRow.title,description:jobRow.description,url:jobRow.targetRoleUrl});
       if(sandbox&&(spendWallet.monthlyCreditsRemaining??0)<FREE_MONTHLY_ALLOWANCE){
+        await writeLedgerRow(tx,{userId,role:"job_seeker",tokenCount:FREE_MONTHLY_ALLOWANCE-spendWallet.monthlyCreditsRemaining,kind:"admin_adjustment",source:BUCKET_SOURCES.cycle,sourceCycleKey:spendWallet.monthlyCycleKey,referenceType:"sandbox_topup",referenceId:String(requestId),idempotencyKey:`sandbox-topup:${requestId}`,balanceAfter:spendWallet.balance,monthlyCreditsAfter:FREE_MONTHLY_ALLOWANCE,createdAt:summaryNow});
         await tx.update(tokenBalances).set({monthlyCreditsRemaining:FREE_MONTHLY_ALLOWANCE}).where(and(eq(tokenBalances.userId,userId),eq(tokenBalances.role,"job_seeker")));
         spendWallet={...spendWallet,monthlyCreditsRemaining:FREE_MONTHLY_ALLOWANCE};
       }

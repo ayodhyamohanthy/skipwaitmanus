@@ -2099,3 +2099,91 @@ maintenance, addressed by reusing the existing workflow/contracts. Wide seeker
 outreach stays gated. This is execution of decided D-462 work, not a new owner
 policy, runtime repair, QA implementation, release or 10/10 claim.
 Affects tasks: QA-seeker-journey-live, JOURNEY-seeker-10.
+
+## December 4 board-discovery source and migration ruling (D-200/D-223)
+
+Official independent unblock `GPT-6.1 Sol · 9af1`, lock `ed90405ee`, checked
+main `4599c22e06813e189537a74f67b97b30b9a513ed` through D-468. Builder
+`GPT-6.1 Sol · a23a` retains `SEARCH-board-discovery` and
+`agent/queue/search-board-discovery`; published head
+`d76164ac5f23f3b593831368993be362936c4525` on [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112)
+contains pure candidate/extraction and Common Crawl collection/page parsing,
+not storage, SQL, transport or scheduling. Its [exact CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47369607582)
+passes typecheck, tests, build and e2e; green preparation is not runtime proof.
+The [source question](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#issuecomment-7413587478)
+and [unblock acknowledgment](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112#issuecomment-7417661063)
+are evidence, not a provider reply or owner grant.
+
+**Source disposition under existing D-452, not a policy change:** primary and
+independent source reads on December 4, 2026 checked [Common Crawl index robots](https://index.commoncrawl.org/robots.txt),
+whose comment explicitly allows talking to the CDX API despite the crawler
+disallow, [Terms of Use](https://commoncrawl.org/terms-of-use) (updated March 7,
+2024, sections 1–3) and [index-access FAQ](https://commoncrawl.org/faq).
+Proceed only with bounded HTTPS metadata/URL-index requests, sequentially,
+identified and cached; no archived content/WARC or PII harvesting. Underlying
+rights and each ATS's own permission still apply. No numeric permitted QPS was
+found. Adopt application ceilings, not provider promises: one deployment-wide
+request, at least 5 seconds between dispatches, 100 total Common Crawl requests
+per UTC month (metadata/counts/retries included), ten data-page dispatches per
+scope/month, and existing 4 MiB/page, 3,000-line, 8 KiB/line bounds. Persist
+budget, pinned cursor, fencing and source-wide cooldown: 403/429 stops for at
+least 24 hours; 503 stops for at least one hour; longer Retry-After wins.
+Uncertain requests consume budget; failures never advance a page. Capped or
+unparsed traversal is not complete. No paid Athena, compute or credit spend.
+
+[Both](https://query.wikidata.org/robots.txt) [Wikidata query hosts](https://query-next.wikidata.org/robots.txt)
+disallow `/sparql`. Wikimedia's [Robot policy](https://wikitech.wikimedia.org/wiki/Robot_policy)
+rule 4 says to honor every directive; the [API Usage Guidelines](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines)
+require that policy for large-scale automatic use. The [SPARQL API page](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/API),
+including its query-next endpoint, supplies no endpoint-specific exception.
+Wikidata company enumeration therefore remains fail-closed:
+`source_unavailable` / `policy_disallowed`, zero query requests, until
+authoritative endpoint-specific permission or a separately evidence-checked
+free permissible dump/API path exists. CC0, another host/User-Agent or the
+existing one-company lookup confers no enumeration permission. Pure Wikidata
+fixtures/schema can proceed; Common Crawl and SQL work do not wait for it.
+The unavailable source stays explicit and unverified; no global/full D-465
+completion claim, founder inquiry or legal-text amendment is authorized.
+
+**Execution:** the [packet](plans/SEARCH-board-discovery.md) preserves the
+original ID, carrier, source scope and every existing owned path (D-223 (5));
+it is neither contracts-only, done nor converted into release. Add one SQL/e2e
+prerequisite before it, with no migration number reserved here, then additional-
+provider catalog, scheduler/index integration and release rows immediately
+after it. Original contracts/parser/transport/durable store/Drizzle/readiness/
+orchestration stay with its builder. Production SQL apply/checksum/schema proof
+precedes schema-dependent landing; building ahead is not landing authority.
+Seven candidate providers are not seven catalog providers: four need typed
+proof/catalog dispatch using the existing readers before admission. Shared
+registry mounting is coordinated under D-314, not taken from the builder.
+Unrelated rows/order/holders remain unchanged. `BOARD_DISCOVERY_ENABLED` stays
+false; independent index/careers switches retain their own release gates.
+
+Recommendation **9/10**: removes the permission/migration dead end without
+stealing published work or weakening source rules. Strongest counterargument:
+a small CDX subset is not global coverage; report capped/incomplete scopes,
+source unavailability, actual proven boards/indexed jobs and read failures,
+never an invented baseline. Human: seekers want real jobs without repeated
+search effort; referrers fear namesake employer claims. Effort reduction and
+uncertainty reduction (`docs/PSYCHOLOGY.md`, Fogg; Hirsh, Mar & Peterson 2012)
+help only with independent identity proof and honest limits. The packet's
+all-audience/language/device/entry/accessibility/network 10/10 precheck and
+signed-in release evidence remain requirements, not scores achieved here.
+No money, price, login, legal, runtime, settings, migration application,
+spending or activation change. All five rows sync through D-468; no new D-ID
+or owner-authored decision is asserted. Affects tasks: SEARCH-board-discovery,
+SEARCH-board-discovery-migration, SEARCH-board-discovery-providers,
+SEARCH-board-discovery-integration, SEARCH-board-discovery-release.
+
+Continuation, December 5, 2026: official unblock takeover `GPT-6.1 Sol · cc84`
+(`829f1822e`) preserves the prior ruling and [PR #2116](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2116),
+integrating current main `4ab03d53676158498eff1e73c71575d093b85c01` in
+`d4846699b`. Current BRIEF/AGENTS/PRD, continuity/collaboration, queue, prior
+#2112/#2116 outcomes and decisions through D-468 were inspected. Independent
+reads of the linked policy/robots/API sources above confirm the same bounded
+disposition: CDX clients have an explicit exception; Wikidata enumeration has
+no established robots exception. No SPARQL query or content harvest was made.
+The three-provider catalog/proof dispatch and seven-provider candidate schemas
+were inspected directly; the added SQL/provider/integration/release carriers
+remain necessary. Finish this docs-only ruling through required CI and the
+unblock report; no source, migration, activation or full-coverage proof follows.
