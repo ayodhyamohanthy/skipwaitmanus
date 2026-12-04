@@ -23,6 +23,9 @@ import type { ThreadMessage, ThreadRequest, ThreadRole } from "@/lib/threadApi";
 import { functionEyebrow } from "@shared/jobFunctions";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
+import { buildReferralPacket, REFERRAL_PACKET_ENABLED } from "@shared/referralPacket";
+import { ReferralPacket } from "@/components/referrer/ReferralPacket";
+import { CareersPageLink } from "@/pages/explore/CareersPageLink";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 
 export const GOAL_PAGE = { goalLine: "Would you refer this person?" } as const;
@@ -156,6 +159,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
   // An accepted referrer's file without a link: their document access has ended (D-019(e)).
   const accessEnded = role === "referrer-claimed" && accepted && request.attachments.some(file => !file.url);
   const offline = online ? undefined : "You’re offline";
+  const packet = REFERRAL_PACKET_ENABLED && online && !loading && !failure && !props.messageError && !passed && !steppedBack && role === "referrer-claimed"
+    ? buildReferralPacket(request, viewerId) : null;
 
   const heading = steppedBack
     ? "You stepped back."
@@ -205,6 +210,10 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
 
         <div className="relative mt-4">
           <GoalNextStep reason={reason}>
+            {packet ? <>
+              <ReferralPacket key={request.id} packet={packet} />
+              <CareersPageLink company={{ name: company, domain: request.companyDomain }} className="mt-1" />
+            </> : null}
             {passed || steppedBack || colleagueHolds || (!deciding && (stage === "Declined" || stage === "Expired" || stage === "Withdrawn")) ? (
               <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>All requests</Link></GoalButton>
             ) : null}

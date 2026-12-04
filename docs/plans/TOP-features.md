@@ -12,7 +12,18 @@ Chosen by a Claude Code session after reading the open queue so none duplicates 
 
 **10/10 precheck (D-437):** keyboard and screen-reader copy buttons announce "Copied"; it works at 390 px, where long names and emails wrap; missing fields are left out, never shown blank or invented; a failed copy leaves the text selectable; and nothing appears before acceptance or after access ends (D-038 lapse, block, withdrawal). Copy events are counted, consent-respecting; the metric is the median time from accept to "Referred".
 
-**Owns:** `client/src/components/referrer/ReferralPacket.tsx`, `client/src/components/referrer/ReferralPacket.test.tsx`, `shared/referralPacket.ts`, `shared/referralPacket.test.ts` and the request detail page that mounts it. Switch `REFERRAL_PACKET_ENABLED`, off. Reads only fields the existing accepted-view allow-list already returns (`shared/referrerAskView.ts`); if a needed field isn't there, adding it is a Tier 1 privacy change registered first.
+**Owns:** `client/src/components/referrer/ReferralPacket.tsx`, `client/src/components/referrer/ReferralPacket.test.tsx`, `shared/referralPacket.ts`, `shared/referralPacket.test.ts`, `client/src/pages/conversation/ReferrerConversation.tsx`, `client/src/pages/conversation/ReferrerConversation.packet.test.tsx` and `design/goal-ui/captures/refer-packet/**`. Switch `REFERRAL_PACKET_ENABLED`, off. Reads only fields the existing accepted-view allow-list already returns (`shared/referrerAskView.ts`); if a needed field isn't there, adding it is a Tier 1 privacy change registered first. Documentation/configuration targets: `.env.example`, `AGENTS.md`, `docs/BRIEF.md`, `docs/PRD.md`, `docs/DECISIONS.md`, `docs/plans/DECISION-REVIEW.md`, this packet and its `assignments.json` row.
+
+### Accepted-view implementation boundary (December 5)
+
+The existing authorized thread supplies name, job URL, the seeker's note and named file links. It supplies no email, phone, LinkedIn or job ID; this Tier 2 build omits those fields. It copies the first two non-empty lines of the seeker's own note without rewriting or generating text. One PDF/Word/RTF/ODT file link is offered as the résumé; other file types remain in the existing attachment list. A company careers link reuses the existing contract-checked `CareersPageLink`, including its independent default-off switch and honest unknown/error behavior.
+
+The packet requires the current accepting account, a post-acceptance/non-closed status and matching same-origin `/api/documents/<id>` links on every attachment. Without attachments the existing payload cannot prove active document access, so the packet is omitted. Pending, passed, stepped-back, loading, failed, message-access-error and offline views suppress it even with cached data. This is a presentation guard over existing server authorization, never a new permission. Clipboard feedback is live-announced, values remain selectable, private values are masked from replay, and success events carry only a fixed event name through existing consent gating. The single Mark as referred commit stays in the same next-step block.
+
+**10/10 proof checklist:** default-off parity; success/missing/Unicode/long-value and invalid-boundary contracts; pre-acceptance, other-viewer, revoked-file, offline and failed-refresh suppression; repeated copies, clipboard denial/missing API and keyboard/live-region feedback; 1280/390/320 captures with no overflow or second primary action. Supported language remains English; seeker text is preserved in any script. Slow or failed optional careers lookup cannot block the packet. Production enablement, canonical signed-in acceptance and accept-to-Referred metric comparison remain separate release work.
+
+**Community input:** searched https://21st.dev/community/components/s/copy-button.md and inspected https://21st.dev/@ncdai/components/copy-button.md on December 5. Its MIT clipboard pattern requires motion and adds audio/haptic behavior; no source or dependency was imported. Existing `GoalButton`, Lucide and native clipboard meet the contract with less runtime cost.
+
 
 ## 2. `SEEKER-meanwhile`: never a dead end at a company with no referrer yet (seeker, Tier 2)
 
@@ -40,4 +51,5 @@ Chosen by a Claude Code session after reading the open queue so none duplicates 
 
 ## Status
 
+- REFER-packet: in progress — Codex GPT-6 Cline1 · abbb — 2026-12-05 — branch `agent/queue/refer-packet`; 7 focused suites/126 tests and typecheck pass; browser/full-gate/canonical acceptance unverified, switch off.
 - Dec 3 2026: registered by Claude Code · a746 (D-456). No switch is turned on by this packet.
