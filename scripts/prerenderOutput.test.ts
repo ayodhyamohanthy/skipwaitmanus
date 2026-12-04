@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -39,9 +39,18 @@ const fileFor = (routePath: string): string => (routePath === "/" ? "index.html"
 
 let dist: string;
 
+/** A small build manifest: the Explore page chunk and the chunks it imports (BUG-2087). */
+const MANIFEST = {
+  "index.html": { file: "assets/index-main.js", src: "index.html", isEntry: true, dynamicImports: ["src/pages/Explore.tsx"] },
+  "src/pages/Explore.tsx": { file: "assets/Explore-page.js", src: "src/pages/Explore.tsx", isDynamicEntry: true, imports: ["index.html", "_useAskComposer.js"] },
+  "_useAskComposer.js": { file: "assets/useAskComposer-shared.js", imports: ["index.html"] },
+};
+
 beforeAll(async () => {
   dist = mkdtempSync(path.join(tmpdir(), "skipwait-prerender-"));
   writeFileSync(path.join(dist, "index.html"), SHELL);
+  mkdirSync(path.join(dist, ".vite"));
+  writeFileSync(path.join(dist, ".vite", "manifest.json"), JSON.stringify(MANIFEST));
   await main(dist);
 }, 60_000);
 
@@ -70,6 +79,18 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
 
   it("keeps the untouched shell as app-shell.html for functions/explore/[slug].ts (D-443)", () => {
     expect(readFileSync(path.join(dist, APP_SHELL_FILE), "utf8")).toBe(SHELL);
+  });
+
+  it("has /explore ask for its own page code while the main bundle downloads (BUG-2087)", () => {
+    const explore = readFileSync(path.join(dist, "explore.html"), "utf8");
+    expect(explore).toContain('<link rel="modulepreload" crossorigin href="/assets/Explore-page.js"><link rel="modulepreload" crossorigin href="/assets/useAskComposer-shared.js"></head>');
+    expect(explore).not.toContain('href="/assets/index-main.js"');
+    // Only /explore is listed in ROUTE_PAGE_MODULES: other pages and the untouched shell preload nothing extra.
+    for (const name of ["index.html", "jobs.html", APP_SHELL_FILE]) expect(readFileSync(path.join(dist, name), "utf8")).not.toContain("modulepreload");
+  });
+
+  it("does not publish the build manifest, which names source files (BUG-2087)", () => {
+    expect(existsSync(path.join(dist, ".vite"))).toBe(false);
   });
 
   it("replaces the empty shell placeholder in every route file", () => {

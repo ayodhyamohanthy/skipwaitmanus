@@ -12,6 +12,8 @@ on:
       # moves. Without them a copy or metadata-only edit merges and never ships.
       - "scripts/prerender-public-pages.tsx"
       - "scripts/prerenderSeo.ts"
+      # BUG-2087: the prerender step adds each lazy page's modulepreload links through this file.
+      - "scripts/routePreload.ts"
       - "vite.config.ts"
       - "package.json"
       - "pnpm-lock.yaml"

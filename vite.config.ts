@@ -236,6 +236,9 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    // BUG-2087: scripts/prerender-public-pages.tsx reads each lazy page's chunk graph from this manifest to add
+    // modulepreload links to that page's HTML, then deletes it so Pages never publishes it.
+    manifest: true,
   },
   server: {
     host: true,

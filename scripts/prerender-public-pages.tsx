@@ -15,7 +15,7 @@
  * description. This file owns page *content*; @scripts/prerenderSeo owns the
  * head and body rewriting.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -27,6 +27,7 @@ import { publicRoute } from "../shared/publicRoutes";
 import { GUIDES } from "../client/src/content/guides";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } from "./prerenderSeo";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, shellAssetFiles, VITE_MANIFEST_PATH, withModulePreloads } from "./routePreload";
 import { BETA_BADGE_LABEL, BETA_NOTICE_LINE, BETA_NOTICE_LINK } from "../client/src/lib/betaNotice";
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
@@ -249,6 +250,19 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // AGENT-READ-company-pages (D-443): keep the untouched shell, because index.html is rewritten into the landing
   // page below. functions/explore/[slug].ts fills it with a company's live facts for agents and crawlers.
   writeFileSync(path.join(dist, "app-shell.html"), template);
+  // BUG-2087: a page listed in ROUTE_PAGE_MODULES asks for its own lazy chunks from its HTML, beside the main
+  // bundle, instead of after it has run. The manifest is a build input, not a page: it names source files, so it
+  // is read here and then removed from what Pages publishes.
+  const manifestFile = path.join(dist, VITE_MANIFEST_PATH);
+  let manifestText: string;
+  try { manifestText = readFileSync(manifestFile, "utf8"); } catch { throw new Error(`prerender: ${VITE_MANIFEST_PATH} is missing; build.manifest must stay on in vite.config.ts`); }
+  const manifest = parseViteManifest(manifestText);
+  const shellFiles = shellAssetFiles(template);
+  const preloadsFor = (routePath: string): string[] => {
+    const pageModule = ROUTE_PAGE_MODULES[routePath];
+    return pageModule ? pagePreloadFiles(manifest, pageModule, shellFiles) : [];
+  };
+  rmSync(path.dirname(manifestFile), { recursive: true, force: true });
 
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.
@@ -273,7 +287,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
 
   for (const snapshot of publicSnapshots()) {
     const route = require(snapshot.route);
-    write(snapshot.route, renderPublicPage(template, route, snapshot.markup, { prependBody: breadcrumbsHtml(route) }), snapshot.markup.length);
+    write(snapshot.route, withModulePreloads(renderPublicPage(template, route, snapshot.markup, { prependBody: breadcrumbsHtml(route) }), preloadsFor(snapshot.route)), snapshot.markup.length);
   }
 
   const policyLinks = PUBLIC_PAGES.map(page => ({ route: page.route, title: require(page.route).title }));
