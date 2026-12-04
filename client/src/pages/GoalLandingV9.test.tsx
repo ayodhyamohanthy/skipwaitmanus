@@ -12,6 +12,14 @@ describe("GoalLandingV9", () => {
     expect(screen.getByRole("dialog", { name: /cookie choices/i })).toBeTruthy();
   });
 
+  it("loads the band photo lazily with its size reserved, so phones and deep-linked pages never download it up front (BUG-2077)", () => {
+    render(<GoalLandingV9 />);
+    const banner = screen.getByTestId("goal-v9-banner");
+    expect(banner.getAttribute("loading")).toBe("lazy");
+    expect(banner.getAttribute("decoding")).toBe("async");
+    expect([banner.getAttribute("width"), banner.getAttribute("height")]).toEqual(["1600", "1067"]);
+  });
+
   it("renders the kicker, both new fair rules and the new employee lead (D-323)", () => {
     render(<GoalLandingV9 />);
     expect(screen.getByText("Verified referral matching")).toBeTruthy();

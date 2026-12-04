@@ -63,6 +63,32 @@ describe("GET /api/referrer/home-bundle", () => {
     expect(thankYous).not.toHaveBeenCalled();
   });
 
+  it("with ?parts=inbox reads only the access verdict and both inbox lists (#2077: the inbox loads its referring side in one call)", async () => {
+    const preferences = vi.fn(async () => ({ paused: false }));
+    const profile = vi.fn(async () => ({ profile: { referralCapacity: 5 } }));
+    const impact = vi.fn(async () => ({ reviewed: 1 }));
+    const { app, thankYous } = appFor({ getReferrerPreferences: preferences, getMyProfile: profile, getPrivateReferrerImpactSummary: impact });
+    const res = await request(app).get("/api/referrer/home-bundle?parts=inbox").set("x-test-user", "u");
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toContain("no-store");
+    expect(res.body.access.verifiedCompanyAccess).toBe(true);
+    expect(res.body.inboxNew.requests.map((r: { id: number }) => r.id)).toEqual([1, 2]);
+    expect(res.body.inboxCompleted.requests.map((r: { id: number }) => r.id)).toEqual([3]);
+    expect([res.body.preferences, res.body.profile, res.body.impact, res.body.thankYous]).toEqual([null, null, null, null]);
+    expect(res.body.failed).toEqual([]);
+    for (const read of [preferences, profile, impact, thankYous]) expect(read).not.toHaveBeenCalled();
+  });
+
+  it("with ?parts=inbox gives an unverified account its verdict only and never reads an inbox", async () => {
+    const inbox = vi.fn(async () => [{ id: 1 }]);
+    const { app } = appFor({ getVerifiedWorkEmailAccess: async () => null, listCompanyReferralInboxByState: inbox });
+    const res = await request(app).get("/api/referrer/home-bundle?parts=inbox").set("x-test-user", "u");
+    expect(res.status).toBe(200);
+    expect(res.body.access.verifiedCompanyAccess).toBe(false);
+    expect([res.body.inboxNew, res.body.inboxCompleted]).toEqual([null, null]);
+    expect(inbox).not.toHaveBeenCalled();
+  });
+
   it("keeps blocked asks out of both inbox lists", async () => {
     const { app } = appFor({}, new Set([2, 3]));
     const res = await request(app).get("/api/referrer/home-bundle").set("x-test-user", "u");

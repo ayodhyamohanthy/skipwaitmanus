@@ -21,7 +21,7 @@ import {
 import {
   buildInboxThreads,
   fetchAskingRows,
-  fetchReferringRows,
+  fetchReferringRowsWithVerdict,
   filterInboxThreads,
   type InboxSide,
   type InboxThread,
@@ -96,9 +96,11 @@ export default function GoalInbox() {
   const isReferrer = access.status === "verified";
 
   const asking = useQuery({ queryKey: ["inbox", "asking", user?.id ?? null], queryFn: () => fetchAskingRows(fetchToken), enabled: Boolean(isSignedIn), retry: 1, refetchOnWindowFocus: false });
-  const referring = useQuery({ queryKey: ["inbox", "referring", user?.id ?? null], queryFn: () => fetchReferringRows(fetchToken), enabled: Boolean(isSignedIn) && isReferrer, retry: 1, refetchOnWindowFocus: false });
+  // BUG-2077: the referring side is asked for alongside the access check, not after it. Its one call carries the server's
+  // own verdict and reads no inbox for an unverified account; its rows still show only once the shared verdict says verified.
+  const referring = useQuery({ queryKey: ["inbox", "referring", user?.id ?? null], queryFn: () => fetchReferringRowsWithVerdict(fetchToken), enabled: Boolean(isSignedIn) && (isReferrer || access.status === "checking"), retry: 1, refetchOnWindowFocus: false });
 
-  const threads = useMemo(() => buildInboxThreads(asking.data ?? [], referring.data ? [...referring.data.fresh, ...referring.data.completed] : []), [asking.data, referring.data]);
+  const threads = useMemo(() => buildInboxThreads(asking.data ?? [], isReferrer && referring.data ? [...referring.data.fresh, ...referring.data.completed] : []), [asking.data, isReferrer, referring.data]);
   const visible = useMemo(() => filterInboxThreads(threads, side, query), [threads, side, query]);
 
   // Every hook runs before the early returns, so the hook order never changes between renders.
