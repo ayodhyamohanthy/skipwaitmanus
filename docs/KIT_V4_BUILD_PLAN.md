@@ -310,6 +310,16 @@ Local MySQL 8.0.46 passes all eight isolated apply/replay/preservation/drift cas
 SQL SHA-256 `76ed300a69e438715b83e2fcb4ba9945f7a97001e653c57cbc0bfb9e45e65424`.
 Production apply/checksum/schema/readiness and reader activation remain unverified.
 
+**Reserved December 5, 2026:** `0137_board_discovery.sql` for
+`SEARCH-board-discovery-migration`, carrier `agent/queue/search-board-discovery-migration`,
+GPT-6.1 Sol · 51d5. Checked main `c5b761ecc` and every published origin deploy path;
+the highest reserved migration is 0136. Four empty additive InnoDB tables follow
+the [discovery packet](plans/SEARCH-board-discovery.md#5-additive-sql-blueprint-freeze-constraints-before-ddl):
+source-discriminated candidates, monthly budgets/cursors and source-wide fenced
+backoff. No backfill, old-table change, source request or activation. Local MySQL,
+production apply/checksum/schema and readiness remain unverified. Rollback retains
+all tables, candidates, consumed budgets and source cooldowns.
+
 ## 6. Owner actions outstanding
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
 - **Paid-product state:** banded seeker sales are enabled by #1664 under D-370; no further activation word is requested for that existing release. Legacy packs remain paused and archived (`CREDIT_PACKS_ON_SALE=false`), and passes stay unsold (`PASS_SALES_ENABLED=false`). `docs/PRICING.md` distinguishes the current `onSale:true` readback from remaining checkout/payment acceptance. Recovery, crediting and refunds of payments already started stay available (D-042). Real payment/refund QA remains owner-only (D-065); agents never pay, change provider settings or enable another product. Legal wording remains owner-controlled.

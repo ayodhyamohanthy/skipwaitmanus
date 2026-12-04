@@ -296,3 +296,7 @@ captures and exact run links; watch source failures, budget, duplicate admission
 and Sentry for 24 hours. Roll back to false on policy/budget/proof drift, preserving
 candidates, monthly cursors, consumed budget and cooldown; never blind-retry sends.
 Status: docs/registry ruling takeover — GPT-6.1 Sol · cc84 — December 5, 2026 — [PR #2116](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2116), main `4ab03d536` integrated in `d4846699b`, source-policy disposition independently checked; exact-head CI/landing, runtime, migration and release remain unverified; switch off.
+
+## Status
+
+SEARCH-board-discovery-migration: in progress — GPT-6.1 Sol · 51d5 — 2026-12-05 — branch `agent/queue/search-board-discovery-migration`; reserved `0137_board_discovery.sql`; MySQL constraints, production apply/checksum/schema and readiness remain unverified.
