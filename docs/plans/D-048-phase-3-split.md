@@ -402,14 +402,15 @@ Deployed identities read the same day: web `39217177393472c7d279d8db11cf436ec491
 
 ### MONEY-sandbox-topup-ledger verification (December 4, 2026)
 
-- MONEY-sandbox-topup-ledger: in progress — GPT-6.1 Sol · 1213 — 2026-12-04 — takeover `5abb3c64b` preserves published identity-check preparation `94c0f17cd`; current main `284246b60` integrated; read-only production identity receipt, runtime repair and live acceptance remain unverified.
+- MONEY-sandbox-topup-ledger: implemented — GPT-6.1 Sol · b396 — 2026-12-04 — takeover `7861c8b25`; [identity receipt 47351874770](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47351874770); exact-delta request-keyed writer, 61 focused tests, typecheck/build and static gates pass; protected CI and canonical journey acceptance pending; historical delta remains visible.
 
-Read receipt: instructions.md in the prior checkout; current BRIEF/PRD/AGENTS,
-BUILD_CONTINUITY/COLLABORATION/DELEGATION, the payment runbook and decisions through
-D-468, main `dd05a1d4a` integrated with the task claim. The earlier local title
-draft is preserved; title PR #1984 already merged and is unrelated to this row.
-D-458's account verification is required before changing the sandbox writer.
-Both available local DATABASE_URL examples are blank; no secret was retrieved.
+Read receipt: main `4599c22e06813e189537a74f67b97b30b9a513ed`; BRIEF, PRD,
+AGENTS, BUILD_CONTINUITY, COLLABORATION, DELEGATION, BUGFREE_GATE, this packet,
+the payment runbook and decisions through D-468. Prior published preparation
+`94c0f17cd` and resume `f760d5231` are preserved in a separate detached worktree;
+the predecessor's checkout stays untouched. Run 47351874770 confirms the reported
+account is the fixed sandbox seeker; cycle 2026-12 actual 2, expected -4, delta 6.
+No production write or rerun was used to establish that prerequisite.
 
 Precheck: the demo seeker can repeat send/withdraw/retry journeys without losing
 allowance or hiding a money-check discrepancy. Every added cycle unit has one
@@ -427,6 +428,32 @@ prints only a match verdict plus cycle/actual/expected/delta. Scope addition:
 `scripts/sandboxLedgerIdentity.test.ts`. This changes no DB value or runtime
 behavior. The receipt must pass before the runtime implementation; a mismatch
 is reported as a potential real leak, never waived or repaired as sandbox.
+
+Runtime contract: add exactly `FREE_MONTHLY_ALLOWANCE - monthlyCreditsRemaining`
+as `admin_adjustment`, source `monthly_allowance`, the wallet's current cycle,
+reference `sandbox_topup:<requestId>` and unique key `sandbox-topup:<requestId>`.
+The existing wallet lock, duplicate-request return and enclosing transaction
+cover the addition, debit and later request writes. Do not create another
+`plan_grant`: the existing audit uses the one cycle-opening grant as its witness.
+The audit is unchanged. An inherited unexplained difference stays visible;
+this writer fix does not invent receipts or silently backfill the historical 6.
+Additional test-only scope: `server/inMemoryDrizzle.testkit.ts` gains only
+`CAST(... AS CHAR)` operand support for the existing orphan-debit audit join,
+so the new create-and-audit regressions execute the real audit rather than a mock.
+
+Focused proof: `pnpm vitest run server/sandboxTopUp.test.ts
+server/db.sandboxIsolation.test.ts server/db.creditLedger.test.ts
+server/db.creditLedgerGuards.test.ts server/db.discoveredRequest.test.ts
+scripts/sandboxLedgerIdentity.test.ts --maxWorkers=1` passed 6 files / 61 tests.
+The eight new regressions execute the actual request creator and unchanged
+ledger audit: exact delta/one opening grant, replay/next request, full bucket,
+ordinary-seeker shortfall, carryover ordering, atomic rollback/retry, true versus
+false orphan reports and preservation of a pre-existing mismatch. This fixture
+does not prove multi-connection MySQL lock scheduling or canonical deployment.
+`pnpm check`, `pnpm build`, design-token audit, deploy-migration lint,
+deploy-trigger coverage and `bash -n scripts/db-copy.sh` passed. Build warnings:
+unconfigured local Vite substitutions, mixed JSON import attributes, third-party
+pure annotations and large chunks. No migration or production balance repair.
 
 
 
