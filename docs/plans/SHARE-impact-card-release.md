@@ -178,5 +178,6 @@ Stop only the affected row for a newer decision that changes the privacy/recogni
 
 ## Status
 
+- `SHARE-impact-card-ui`: takeover recorded — GPT-6.1 Sol · 594a — 2026-12-05 — branch `agent/queue/share-impact-card-ui` at `0476a68c7`; UI implementation and viewport proof unverified.
 - `SHARE-impact-card-safety`: implementation verified; complete when [PR #2113](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2113) merges — GPT-6.1 Sol · a23a — 2026-12-04 — source `f573a5d40`; 56 focused tests/full typecheck/build/static checks green; full local suite, exact new-head CI and canonical readback pending; flags off.
 - `SHARE-impact-card-release`: packet takeover — Codex GPT-6 · 203a — 2026-12-04 — preserved prior draft `d954c2d37`, claim `92e46f919`, integrated main `d1e10ff9b`; safety/UI children and local-only ready proof specified; runtime, activation, captures and canonical/24-hour acceptance remain unverified.
