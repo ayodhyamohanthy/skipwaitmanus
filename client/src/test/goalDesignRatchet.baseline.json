@@ -112,18 +112,6 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/components/thread/ThreadDecisionPanels.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/thread/ThreadModal.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/lib/goalSurfaces.test.ts",
       "kitImport": false,
       "surfaceSwitch": true,
