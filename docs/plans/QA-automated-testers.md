@@ -165,6 +165,11 @@ UX-GAP ADDENDUM (D-414 (6))
   Original public source: [Actions run 47293705341](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47293705341) and [artifact 15821156984](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47293705341/artifacts/15821156984).
   Required CI and matching post-merge QA remain unverified; the issue stays open.
 
+- BUG2088, Refs #2088 — GPT-6.1 Sol · eb98, 2026-12-04: bounded company-only manifest preloads and exact-slug public HTML placeholders;
+  red first, 60 focused/adjacent tests, typecheck, build and artifact-isolation checks pass ([receipt](../qa/bug-2088-company-load.md));
+  original local synthetic browser checks pass at 390/1280 ([captures, results and harness](../../design/goal-ui/captures/bug-2088/README.md)), not live speed/sign-in proof.
+  Portable harness adaptation is not browser-rerun; fullgate, required CI and canonical matching performance/journey QA remain unverified, issue stays open.
+
 ## Status
 - QA-auto-issues: in progress — Claude Code · 530c — 2026-11-26 — branch agent/queue/qa-auto-issues. `scripts/qa-file-bugs.mjs` + `scripts/qaFileBugs.test.ts` (10 cases, red first); `live-qa.yml` gains the 6-hour schedule, job-only `issues: write` and the filing step; 20 workflow-scanning suites (481 tests) pass. Live proof is the first scheduled run after landing.
 - PICKER-bug-issues: in progress — GPT-6.1 Sol · 751a — 2026-11-30 — dynamic issue hydration, synthetic branch lifecycle, non-closing queue gate and focused tests; exact required CI and post-fix QA proof remain unverified.

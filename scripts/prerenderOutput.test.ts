@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -70,6 +70,40 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
 
   it("keeps the untouched shell as app-shell.html for functions/explore/[slug].ts (D-443)", () => {
     expect(readFileSync(path.join(dist, APP_SHELL_FILE), "utf8")).toBe(SHELL);
+  });
+
+  it("adds the company static graph only to app-shell, never landing or other public routes", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-preloads-"));
+    try {
+      writeFileSync(path.join(scratch, "index.html"), SHELL);
+      mkdirSync(path.join(scratch, ".vite"));
+      writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
+        "src/pages/ExploreCompany.tsx": { file: "assets/ExploreCompany-123.js", imports: ["shared"], dynamicImports: ["admin"] },
+        shared: { file: "assets/shared-123.js" },
+        admin: { file: "assets/Admin-123.js" },
+      }));
+      await main(scratch);
+      const companyShell = readFileSync(path.join(scratch, APP_SHELL_FILE), "utf8");
+      expect(companyShell).toContain('rel="modulepreload" crossorigin href="/assets/ExploreCompany-123.js"');
+      expect(companyShell).toContain('rel="modulepreload" crossorigin href="/assets/shared-123.js"');
+      expect(companyShell).not.toContain("Admin-123.js");
+      for (const route of PUBLIC_ROUTES) {
+        const html = readFileSync(path.join(scratch, fileFor(route.route)), "utf8");
+        expect(html).not.toContain("ExploreCompany-123.js");
+        expect(html).not.toContain("shared-123.js");
+      }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
+  it.each(["{", "{}", '{"src/pages/ExploreCompany.tsx":{"file":"https://other.example/x.js"}}'])("fails loudly for a malformed manifest (%#)", async contents => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-bad-manifest-"));
+    try {
+      writeFileSync(path.join(scratch, "index.html"), SHELL);
+      mkdirSync(path.join(scratch, ".vite"));
+      writeFileSync(path.join(scratch, ".vite/manifest.json"), contents);
+      await expect(main(scratch)).rejects.toThrow();
+      expect(existsSync(path.join(scratch, APP_SHELL_FILE))).toBe(false);
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
   });
 
   it("replaces the empty shell placeholder in every route file", () => {
