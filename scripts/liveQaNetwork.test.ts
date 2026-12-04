@@ -70,13 +70,13 @@ describe("offline journey recovery", () => {
   it("restores connectivity and cleans up when an offline assertion fails", async () => {
     const f = fixture("offline");
     const result = await runOfflineJourney(f.io);
-    expect(result.fails).toEqual(["Offline journey could not complete"]);
+    expect(result.fails).toEqual(["Offline journey could not complete (offline-attempt)"]);
     expect(f.calls).toEqual(["prepare", "disconnect", "offline", "reconnect", "cleanup"]);
     expect(JSON.stringify(result)).not.toContain("private failure");
   });
   it("does not blindly retry a lost creation response", async () => {
     const f = fixture("retry");
-    expect((await runOfflineJourney(f.io)).fails).toContain("Offline journey could not complete");
+    expect((await runOfflineJourney(f.io)).fails).toContain("Offline journey could not complete (online-retry)");
     expect(f.calls.filter(call => call === "retry")).toHaveLength(1);
     expect(f.calls.at(-1)).toBe("cleanup");
   });

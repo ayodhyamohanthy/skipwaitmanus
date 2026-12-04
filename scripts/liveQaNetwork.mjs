@@ -40,15 +40,20 @@ export function offlineProblems(proof) {
 /** A failed response never triggers an extra create; recovery belongs to the same run's cleanup. */
 export async function runOfflineJourney(io) {
   const result = { fails: [], cleanedUp: false, requestId: null };
+  let phase = "prepare";
   try {
     const prepared = await io.prepare();
+    phase = "disconnect";
     await io.disconnect();
+    phase = "offline-attempt";
     const offline = await io.attemptOffline(prepared);
+    phase = "reconnect";
     await io.reconnect();
+    phase = "online-retry";
     const proof = await io.retry(prepared, offline);
     result.requestId = Number.isSafeInteger(proof?.requestId) && proof.requestId > 0 ? proof.requestId : null;
     result.fails.push(...offlineProblems(proof));
-  } catch { result.fails.push("Offline journey could not complete"); }
+  } catch { result.fails.push(`Offline journey could not complete (${phase})`); }
   finally {
     try { await io.reconnect(); } catch { result.fails.push("Connectivity could not be restored"); }
     try { result.cleanedUp = await io.cleanup() === true; } catch { result.cleanedUp = false; }

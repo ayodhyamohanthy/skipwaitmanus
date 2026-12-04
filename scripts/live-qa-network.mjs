@@ -172,6 +172,7 @@ async function offline(context) {
       return owned.every(row => after.some(item => item.id === row.id && item.status === "withdrawn") && moneyProblems({ requestId: row.id, entries, expect: { spend: true, refund: true } }).length === 0);
     },
   });
+  if (result.fails.length) await capture(page, entry, "offline-recovery-failed");
   entry.fails.push(...result.fails);
   entry.requestId = result.requestId ?? requestId;
   entry.cleanedUp = result.cleanedUp;
