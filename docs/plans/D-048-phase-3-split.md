@@ -400,6 +400,36 @@ Deployed identities read the same day: web `39217177393472c7d279d8db11cf436ec491
 
 **Money-check findings (not caused by these pages):** (1) `wallet mismatch` for user 128, cycle 2026-12, expected 1, actual 3. The likely cause is the D-393 sandbox top-up in `server/db.ts` (request creation), which resets the sandbox seeker's free allowance to `FREE_MONTHLY_ALLOWANCE` without a ledger row, so the audit sees more free referrals than its rows explain; the sandbox seeker (`seeker@reviewer.skipwait.me`) is on the users list. Row `MONEY-sandbox-topup-ledger` confirms the account and records the top-up as a keyed row. (2) 1,267 aged-out checkout pages from 6 accounts (Sep 23 to Oct 25), none credited: abandoned test checkouts the money-check page can preview and close.
 
+### MONEY-sandbox-topup-ledger verification (December 4, 2026)
+
+- MONEY-sandbox-topup-ledger: in progress — Cline GPT-6 · cb5a — 2026-12-04 — branch `agent/queue/money-sandbox-topup-ledger`, claim `01ac7ffe1`; read-only receipt tests 7/7 pass after 6 red failures; runtime repair and live acceptance unverified.
+
+Read receipt: instructions.md in the prior checkout; current BRIEF/PRD/AGENTS,
+BUILD_CONTINUITY/COLLABORATION/DELEGATION, the payment runbook and decisions through
+D-468, main `dd05a1d4a` integrated with the task claim. The earlier local title
+draft is preserved; title PR #1984 already merged and is unrelated to this row.
+D-458's account verification is required before changing the sandbox writer.
+Both available local DATABASE_URL examples are blank; no secret was retrieved.
+
+Precheck: the demo seeker can repeat send/withdraw/retry journeys without losing
+allowance or hiding a money-check discrepancy. Every added cycle unit has one
+request-keyed ledger row in the same transaction; replay, concurrent calls and a
+later failure add nothing twice. Real seekers and purchased/carryover balances
+stay unchanged, and the existing audit must still detect a real mismatch.
+No UI, price, login, schema or migration changes are planned. The existing
+1280/390 signed-in demo journey remains the composed acceptance after repair.
+
+The existing manual DB workflow gains a fixed `sandbox-ledger-check` mode, using
+only its current secret transport and `START TRANSACTION READ ONLY`/`ROLLBACK`.
+It refuses a missing/non-sandbox reported account before the bucket read and
+prints only a match verdict plus cycle/actual/expected/delta. Scope addition:
+`scripts/db-copy.sh`, `.github/workflows/db-rehearsal.yml` and
+`scripts/sandboxLedgerIdentity.test.ts`. This changes no DB value or runtime
+behavior. The receipt must pass before the runtime implementation; a mismatch
+is reported as a potential real leak, never waived or repaired as sandbox.
+
+
+
 **Still open for both release rows:** the 24-hour production Sentry release/route watch. No session here can read Sentry; the owner shares a Sentry Issues screenshot for these routes, or grants read access, and an agent records it and closes the rows.
 
 ### Admin-people remaining acceptance carrier (November 29, 2026)
