@@ -80,7 +80,7 @@ describe("Goal /referrer-home", () => {
     expect(screen.getByText(HOME_GOAL.goalLine)).toBeTruthy();
     expect(screen.getByText("Referral requests waiting for your review")).toBeTruthy();
     expect(screen.getByText("Expiring soon")).toBeTruthy();
-    expect((await screen.findByRole("link", { name: /Private referral request · Ref-1031/ })).getAttribute("href")).toBe("/queue?request=31");
+    expect((await screen.findByRole("link", { name: /^Private referral request\s*Ref-1031/ })).getAttribute("href")).toBe("/queue?request=31");
     expect(screen.getByText("Your private record")).toBeTruthy();
     expect(screen.getByText("Never ranked. Never public.")).toBeTruthy();
     expect(screen.getByTestId("goal-verified-mark")).toBeTruthy();
@@ -209,8 +209,10 @@ describe("Goal /referrer-home", () => {
     const now = Date.now();
     stubHome({ fresh: [ask(31, now - 2 * DAY, { jobTitle: "Senior Product Designer", jobFunction: "design" })] });
     renderWithQuery(<ReferrerHome />);
-    const link = await screen.findByRole("link", { name: /Private referral request · Ref-1031/ });
+    const link = await screen.findByRole("link", { name: /^Senior Product Designer\s*Ref-1031/ });
     expect(link.textContent).toContain("Senior Product Designer");
+    // WCAG 2.5.3 label in name (#2065): the row is named by the text a person sees, never a different aria-label.
+    expect(link.hasAttribute("aria-label")).toBe(false);
     const meta = link.querySelector('[data-testid="goal-referrer-row-meta"]') as HTMLElement | null;
     expect(meta).toBeTruthy();
     expect((meta?.textContent ?? "").startsWith("Ref-1031")).toBe(true);
@@ -230,8 +232,9 @@ describe("Goal /referrer-home", () => {
     const now = Date.now();
     stubHome({ fresh: [ask(31, now - 2 * DAY)] });
     renderWithQuery(<ReferrerHome />);
-    const link = await screen.findByRole("link", { name: /Private referral request · Ref-1031/ });
+    const link = await screen.findByRole("link", { name: /^Private referral request\s*Ref-1031/ });
     expect(link.querySelector("strong")?.textContent).toBe("Private referral request");
+    expect(link.hasAttribute("aria-label")).toBe(false);
     const meta = link.querySelector('[data-testid="goal-referrer-row-meta"]') as HTMLElement | null;
     expect((meta?.textContent ?? "").startsWith("Ref-1031")).toBe(true);
     expect((link.textContent ?? "").match(/Ref-1031/g)?.length).toBe(1);

@@ -1,8 +1,7 @@
-// Kit v4 loading, error and empty states for the seeker Requests screen.
-// Empty copy and layout follow app/src/routes/requests.tsx; loading and error
-// keep the live screen's honest copy on kit Panel / Button surfaces.
-import { Send } from "lucide-react";
-import { Link } from "wouter";
+// Kit v4 loading and error states, still rendered by the released /landed page
+// (GoalLanded). Their honest copy sits on kit Panel / Button surfaces until the
+// D-048-K-kit follow-up row moves them to goal primitives; the unused kit empty
+// state was deleted by D-048-K-kit.
 import { Button } from "@/components/kit/button";
 import { Panel } from "@/components/kit/preview-kit";
 
@@ -35,27 +34,5 @@ export function RequestsAlert({ title, detail, reassurance, retryLabel, onRetry,
         <Button type="button" variant="outline" onClick={onDismiss}>{dismissLabel}</Button>
       </div>
     </div>
-  );
-}
-
-type EmptyProps = { tab: "active" | "closed"; firstTime: boolean };
-
-export function RequestsEmpty({ tab, firstTime }: EmptyProps) {
-  const active = tab === "active";
-  const heading = !active ? "Nothing closed yet." : firstTime ? "No asks yet." : "No open asks.";
-  return (
-    <Panel tone="muted" className="mt-4 text-center">
-      <section aria-label={firstTime ? "No referral requests" : undefined}>
-        <Send className="mx-auto mb-3 size-8" aria-hidden="true" />
-        <h2 className="text-lg font-semibold">{heading}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Pick a company, find a verified referrer, and write one great ask.</p>
-        {active ? (
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Button variant="outline" asChild><Link href="/onboarding">Finish setup</Link></Button>
-            <Button asChild><Link href="/explore">Explore companies</Link></Button>
-          </div>
-        ) : null}
-      </section>
-    </Panel>
   );
 }

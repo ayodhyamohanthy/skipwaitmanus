@@ -4,7 +4,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { emailSignInLink } from "@shared/emailSignIn";
-import GoalSignInPage from "./GoalSignInPage";
+import GoalSignInPage, { MOBILE_SIGNIN_V2 } from "./GoalSignInPage";
 
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
@@ -41,6 +41,35 @@ afterEach(() => {
   Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
 });
 
+describe("MOBILE_SIGNIN_V2 switch (D-435 (4))", () => {
+  it("is on after the agent phone journeys", () => {
+    expect(MOBILE_SIGNIN_V2).toBe(true);
+  });
+
+  it.each([390, 320])("released default: an unqualified phone entry at %ipx gets the one-screen sign-in", width => {
+    open("", width);
+    render(<GoalSignInPage />);
+    expect(screen.getByRole("heading", { level: 1, name: "What brings you here?" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "I am here to" })).toBeTruthy();
+    expect(screen.queryByLabelText("Email address")).toBeNull();
+  });
+
+  it("released default: a referrer phone entry keeps the work-email code only (login rule D-030)", () => {
+    open("?intent=referrer", 320);
+    render(<GoalSignInPage />);
+    expect(screen.getByRole("heading", { level: 1, name: "Sign in with your work email." })).toBeTruthy();
+    expect(screen.getByTestId("referrer-work-email-otp")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Continue with|password|More ways|passkey/i })).toBeNull();
+  });
+
+  it("released default: desktop keeps the incumbent sign-in", () => {
+    open("?intent=seeker", 1280);
+    render(<GoalSignInPage />);
+    expect(screen.getByRole("heading", { level: 1, name: "Sign in to find or give a referral." })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "I am here to" })).toBeTruthy();
+  });
+});
+
 describe("D-414 mobile sign-in", () => {
   it("asks for the role first on an unqualified entry, then opens the chosen method", () => {
     open();
@@ -68,6 +97,42 @@ describe("D-414 mobile sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: /I want a referral/ }));
     expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
     expect(screen.queryByLabelText("Work email")).toBeNull();
+  });
+
+  it.each([390, 320])("returns focus to More ways to sign in after Escape at %ipx", async width => {
+    open("?intent=seeker", width);
+    render(<GoalSignInPage mobileSignInEnabled />);
+    const trigger = screen.getByRole("button", { name: "More ways to sign in" });
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    const sheet = screen.getByRole("dialog");
+    expect(sheet.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(sheet, { key: "Escape", code: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  it.each([390, 320])("returns focus from the password sheet's Back button and resets methods on reopening at %ipx", async width => {
+    open("?intent=seeker", width);
+    const { container } = render(<GoalSignInPage mobileSignInEnabled />);
+    const trigger = screen.getByRole("button", { name: "More ways to sign in" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const sheet = screen.getByRole("dialog");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Use a password instead" }));
+    expect(within(sheet).getByLabelText("Email address")).toBeTruthy();
+    expect(within(sheet).getByLabelText("Password")).toBeTruthy();
+    expect(sheet.querySelectorAll("form")).toHaveLength(1);
+    expect(container.querySelector("form form")).toBeNull();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Back to email sign-in" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    fireEvent.click(trigger);
+    const reopened = screen.getByRole("dialog");
+    expect(within(reopened).getByRole("button", { name: "Continue with Microsoft" })).toBeTruthy();
+    expect(within(reopened).queryByLabelText("Password")).toBeNull();
+    expect(document.querySelectorAll('input[type="email"]')).toHaveLength(1);
   });
 
   it("discloses the remaining seeker methods and signs in with the existing password endpoint", async () => {
@@ -105,7 +170,9 @@ describe("D-414 mobile sign-in", () => {
     expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Email me a sign-in link/ })).toBeNull();
     for (const provider of ["Microsoft", "GitHub", "LinkedIn", "Slack"]) expect(screen.queryByRole("button", { name: `Continue with ${provider}` })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" }));
+    const trigger = screen.getByRole("button", { name: "More ways to sign in" });
+    trigger.focus();
+    fireEvent.click(trigger);
     const sheet = screen.getByRole("dialog");
     for (const provider of ["Microsoft", "GitHub", "LinkedIn", "Slack"]) {
       const button = within(sheet).getByRole("button", { name: `Continue with ${provider}` });
@@ -119,6 +186,7 @@ describe("D-414 mobile sign-in", () => {
     expect(container.querySelector("form form")).toBeNull();
     fireEvent.click(within(sheet).getByRole("button", { name: "Back to password sign-in" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
     fireEvent.change(within(form).getByLabelText("Email address"), { target: { value: "candidate@example.com" } });
     fireEvent.change(within(form).getByLabelText("Password"), { target: { value: "fictional-password" } });
     fireEvent.click(within(form).getByRole("button", { name: "Sign in" }));

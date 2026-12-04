@@ -1,7 +1,5 @@
-// Goal /admin/catalog-sync (D-048-p3-admin-money). Load and apply are copied
-// verbatim from AdminCatalogSync.tsx, including the stale_plan reload and the
-// typed-site confirmation. The ~40 inline hex colours of the legacy page do
-// not survive here: status is dot+text with goal tokens (packet §4.2).
+// Catalog dry runs and confirmed create-only applies share the reviewed plan
+// hash. A stale plan reloads; an unconfirmed apply requires a fresh dry run.
 import { useEffect, useState } from "react";
 import { useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
@@ -69,7 +67,6 @@ export default function GoalAdminCatalogSync() {
   }, [isSignedIn]);
 
   const apply = async () => {
-    // Same typed-site condition as AdminCatalogSync.tsx:289 (disabled button).
     if (!dryRun || typedSite !== dryRun.site || applying || applyAttempted) return;
     setApplyAttempted(true);
     setApplying(true);

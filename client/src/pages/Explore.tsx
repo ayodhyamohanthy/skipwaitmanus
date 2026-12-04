@@ -254,6 +254,7 @@ export default function Explore() {
           work={composer.work}
           watch={composer.watch}
           cost={composer.cost}
+          costRetry={composer.costRetry}
           topUp={composer.topUp}
           onTopUp={composer.onTopUp}
           sendLabel={composer.sendLabel}

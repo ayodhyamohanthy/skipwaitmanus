@@ -26,6 +26,81 @@ function safeRoute(route) {
   }).join("/");
 }
 
+/** The phone's bottom navigation (client/src/components/goal/GoalShell.tsx), pinned to the bottom of the screen. */
+export const BOTTOM_BAR = "[data-goal-bottom-bar]";
+
+// Runs in the page. Scrolls the window only (no focus, click, style change or synthetic event) so the target sits
+// in the space above the bottom bar, as a person scrolling to it would, and says whether the page let it get clear.
+function scrollClearOfBar({ target, related, bar }) {
+  const element = document.querySelector(target);
+  const nav = document.querySelector(bar);
+  const inBar = selector => { const other = document.querySelector(selector); return Boolean(other && nav?.contains(other)); };
+  if (!element || !nav || nav.contains(element) || !related.length || !related.every(inBar)) return { barOnly: false };
+  const scrollY = window.scrollY;
+  const rect = element.getBoundingClientRect();
+  window.scrollTo({ top: scrollY + rect.top + rect.height / 2 - nav.getBoundingClientRect().top / 2, behavior: "instant" });
+  const after = element.getBoundingClientRect();
+  return { barOnly: true, clear: after.top >= 0 && after.bottom <= nav.getBoundingClientRect().top, scrollY };
+}
+
+function restoreScroll(scrollY) {
+  window.scrollTo({ top: scrollY, behavior: "instant" });
+  return null;
+}
+
+const oneSelector = target => Array.isArray(target) && target.length === 1 && typeof target[0] === "string" ? target[0] : null;
+const labelOf = selector => { try { return safeSelector(selector); } catch { return "[target]"; } };
+
+// axe's target-size check names the elements obscuring a target as its related nodes; crowding neighbours belong to
+// target-offset, and a target that is simply too small has none.
+function obscuringSelectors(node) {
+  const checks = ["any", "all", "none"].flatMap(kind => Array.isArray(node?.[kind]) ? node[kind] : []);
+  return checks.filter(check => check?.id === "target-size")
+    .flatMap(check => Array.isArray(check.relatedNodes) ? check.relatedNodes.map(related => oneSelector(related?.target)) : []);
+}
+
+async function remeasure(page, target, related, Builder) {
+  let measured;
+  try { measured = await page.evaluate(scrollClearOfBar, { target, related, bar: BOTTOM_BAR }); } catch { return "could not be re-measured clear of the phone bottom bar"; }
+  if (measured?.barOnly !== true) return null;
+  try {
+    if (measured.clear !== true) return "cannot be scrolled clear of the phone bottom bar";
+    const report = await new Builder({ page }).withRules(["target-size"]).analyze();
+    const key = JSON.stringify([target]);
+    const fails = report.violations.some(violation => violation.id === "target-size" && violation.nodes.some(node => JSON.stringify(node.target) === key));
+    return fails ? "still fails once scrolled clear of the phone bottom bar" : "clear";
+  } catch { return "could not be re-measured clear of the phone bottom bar"; }
+  finally { if (Number.isFinite(measured.scrollY)) await page.evaluate(restoreScroll, measured.scrollY).catch(() => {}); }
+}
+
+/**
+ * QA-a11y-precision (#2014): axe counts the phone's bottom bar as covering a target that happens to sit at the fold,
+ * yet a person scrolls. A target-size node whose only obscuring elements are in that bar is scrolled clear of it and
+ * measured again; it is dropped only when axe then passes it. It stays when it still fails, when the page cannot
+ * scroll it clear of the bar (missing bottom padding is a real defect) or when anything goes wrong. Every other node,
+ * finding and rule is returned untouched, and the window scroll is put back after each measurement.
+ */
+export async function remeasureBottomBarTargets(page, violations, Builder) {
+  const result = { violations: [], cleared: [], kept: [] };
+  if (!Array.isArray(violations)) return { ...result, violations };
+  for (const violation of violations) {
+    if (violation?.id !== "target-size" || !Array.isArray(violation.nodes)) { result.violations.push(violation); continue; }
+    const nodes = [];
+    for (const node of violation.nodes) {
+      const target = oneSelector(node?.target);
+      const related = obscuringSelectors(node);
+      if (!target || !related.length || related.includes(null)) { nodes.push(node); continue; }
+      const verdict = await remeasure(page, target, related, Builder);
+      if (verdict === "clear") { result.cleared.push(labelOf(target)); continue; }
+      nodes.push(node);
+      if (verdict) result.kept.push(`${labelOf(target)}: ${verdict}`);
+    }
+    if (nodes.length === violation.nodes.length) result.violations.push(violation);
+    else if (nodes.length) result.violations.push({ ...violation, nodes });
+  }
+  return result;
+}
+
 export function summarizeScan({ route, width, violations } = {}) {
   const pathname = safeRoute(route);
   if (!Number.isSafeInteger(width) || width <= 0 || !Array.isArray(violations)) throw invalidScan();
@@ -152,30 +227,61 @@ export async function keyboardStep(page, { selector, activate, maxTabs = 120, di
   return { ok: false, reason: "target not reached within tab limit", tabs: maxTabs };
 }
 
+// Runs in the page. Read-only: waits for the element's finite entrance animations (a sliding drawer or sheet)
+// to end on their own, never finishing, cancelling or restyling them. Bounded, so a stalled one cannot hang a run.
+export async function settleAnimations(locator, { timeout = 3000 } = {}) {
+  if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 30_000) throw new Error("a11y settle: invalid timeout");
+  return locator.evaluate((element, limit) => {
+    const finite = element.getAnimations({ subtree: true }).filter(animation => {
+      const end = animation.effect?.getComputedTiming().endTime;
+      return typeof end === "number" && Number.isFinite(end) && animation.playState !== "finished";
+    });
+    if (!finite.length) return true;
+    const done = Promise.all(finite.map(animation => animation.finished.then(() => true, () => true))).then(() => true);
+    return Promise.race([done, new Promise(resolve => setTimeout(() => resolve(false), limit))]);
+  }, timeout);
+}
+
+/**
+ * Whether a primary's accessible name is its visible words. Playwright's includeHidden also reads aria-hidden
+ * descendants (a decorative arrow) into the name, which a screen reader never hears (#2064), so a control in the
+ * accessibility tree is compared by its plain name. Only a control an open modal hid from the tree (aria-hidden on
+ * the page behind a sheet, BUG-1948) needs includeHidden, and then its name may carry those on-screen decorations.
+ */
+async function nameMatches(page, control, role, text, shownText) {
+  const named = async options => await control.and(page.getByRole(role, { ...options, exact: true })).count() > 0;
+  if (await control.and(page.getByRole(role, {})).count() > 0) return named({ name: text });
+  return await named({ name: text, includeHidden: true }) || shownText !== text && await named({ name: shownText, includeHidden: true });
+}
+
 export async function primaryNameProblems(page) {
   const controls = page.locator("[data-g-primary]");
   const problems = [];
   for (let index = 0, count = await controls.count(); index < count; index++) {
     const control = controls.nth(index);
     if (!await control.isVisible()) continue;
-    const { text, role } = await control.evaluate(element => {
-      const hidden = node => {
+    const { text, shownText, role } = await control.evaluate(element => {
+      // ariaToo: an aria-hidden part (a decorative arrow) is on screen but outside the name a screen reader hears.
+      const hidden = (node, ariaToo) => {
         for (let current = node; current && current !== element; current = current.parentElement) {
           const style = getComputedStyle(current);
           const rect = current.getBoundingClientRect();
-          if (current.getAttribute("aria-hidden") === "true" || current.matches("svg, [hidden], .sr-only, .not-sr-only[hidden]") || style.display === "none" || style.visibility !== "visible" || Number(style.opacity) === 0 || style.clip !== "auto" && style.clip !== "none" || style.clipPath !== "none" || rect.width === 0 || rect.height === 0) return true;
+          if (ariaToo && current.getAttribute("aria-hidden") === "true" || current.matches("svg, [hidden], .sr-only, .not-sr-only[hidden]") || style.display === "none" || style.visibility !== "visible" || Number(style.opacity) === 0 || style.clip !== "auto" && style.clip !== "none" || style.clipPath !== "none" || rect.width === 0 || rect.height === 0) return true;
         }
         return false;
       };
-      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      const words = [];
-      while (walker.nextNode()) if (!hidden(walker.currentNode.parentElement)) words.push(walker.currentNode.textContent);
-      const text = element instanceof HTMLInputElement ? element.value : words.join("");
+      const read = ariaToo => {
+        if (element instanceof HTMLInputElement) return element.value.replace(/\s+/g, " ").trim();
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        const words = [];
+        while (walker.nextNode()) if (!hidden(walker.currentNode.parentElement, ariaToo)) words.push(walker.currentNode.textContent);
+        return words.join("").replace(/\s+/g, " ").trim();
+      };
       const explicitRole = element.getAttribute("role")?.split(/\s+/)[0];
-      return { text: text.replace(/\s+/g, " ").trim(), role: explicitRole ?? (element.matches("a[href]") ? "link" : element.matches('button, input[type="submit"], input[type="button"], input[type="reset"]') ? "button" : null) };
+      return { text: read(true), shownText: read(false), role: explicitRole ?? (element.matches("a[href]") ? "link" : element.matches('button, input[type="submit"], input[type="button"], input[type="reset"]') ? "button" : null) };
     });
     const selector = `[data-g-primary] >> nth=${index}`;
-    if (!text || !role || !await control.and(page.getByRole(role, { name: text, exact: true })).count()) problems.push(`${selector}: primary accessible name differs from visible action text`);
+    if (!text || !role || !await nameMatches(page, control, role, text, shownText)) problems.push(`${selector}: primary accessible name differs from visible action text`);
   }
   return problems;
 }

@@ -1,0 +1,2856 @@
+{
+  "phase": "signed-out UI; auth/config and OTP transport simulated",
+  "authenticated": false,
+  "realEmailsSent": 0,
+  "referralCreationMocked": false,
+  "activationProof": false,
+  "source": {
+    "gitSHA": "52d4e66daae3dccb7acc341d309051f3911c65c1",
+    "candidate": true,
+    "mode": "production",
+    "origin": "http://127.0.0.1:4311",
+    "authentication": "signed-out; controlled transport simulations only",
+    "diskSwitchesFalse": true,
+    "transforms": [
+      {
+        "file": "client/src/pages/Home.tsx",
+        "from": "<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />",
+        "to": "<HomeView mobileLandingEnabled={true} />",
+        "sourceSHA256": "948c70eacbe8d3e58e95b10fc2e4170231f679386200ecaab31bd262bc7e9d69",
+        "matches": 1,
+        "transformed": true
+      },
+      {
+        "file": "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+        "from": "mobileSignInEnabled = MOBILE_SIGNIN_V2",
+        "to": "mobileSignInEnabled = true",
+        "sourceSHA256": "98cf5a7b20f28b3bf5b17551dd91b0449e546883781d8443b6cc3859c3368281",
+        "matches": 1,
+        "transformed": true
+      }
+    ]
+  },
+  "artifactWritesAfterBrowserClosed": true,
+  "screenshotMode": "viewport-only; exact requested dimensions",
+  "scenarios": [
+    {
+      "name": "home",
+      "label": "signed-out",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "file": "home-390x664.png",
+      "sha256": "3b70fbe30b587052d1a1eb705e3b210eb78ea93e6aeda146f6ffdfd7598c6fb6",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 390,
+          "height": 664
+        },
+        "documentWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Sign in",
+          "x": 323.703125,
+          "y": 11.5,
+          "width": 50.296875,
+          "height": 24,
+          "initialBox": {
+            "x": 323.703125,
+            "y": 11.5,
+            "width": 50.296875,
+            "height": 24
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Search",
+          "x": 30,
+          "y": 266.46875,
+          "width": 330,
+          "height": 48,
+          "initialBox": {
+            "x": 30,
+            "y": 266.46875,
+            "width": 330,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "afterViewport": {
+        "width": 390,
+        "height": 664
+      }
+    },
+    {
+      "name": "direct-role-choice",
+      "label": "signed-out",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "file": "direct-role-choice-390x664.png",
+      "sha256": "1f3468533006908ea6cef85d4f02cfb8b0de35200bdf2329c0038d16bb18a803",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 390,
+          "height": 664
+        },
+        "documentWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Seeker",
+          "x": 16,
+          "y": 133,
+          "width": 358,
+          "height": 80,
+          "initialBox": {
+            "x": 16,
+            "y": 133,
+            "width": 358,
+            "height": 80
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Referrer",
+          "x": 16,
+          "y": 225,
+          "width": 358,
+          "height": 80,
+          "initialBox": {
+            "x": 16,
+            "y": 225,
+            "width": 358,
+            "height": 80
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [],
+      "afterScreenshot": [],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "afterViewport": {
+        "width": 390,
+        "height": 664
+      }
+    },
+    {
+      "name": "seeker-initial",
+      "label": "signed-out",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "file": "seeker-initial-390x664.png",
+      "sha256": "6dabd6a47664cc8b417745cba951f5173ed25983e09aaf17f7a02ee52b1fb5a1",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 390,
+          "height": 664
+        },
+        "documentWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Email",
+          "x": 16,
+          "y": 201,
+          "width": 358,
+          "height": 48,
+          "initialBox": {
+            "x": 16,
+            "y": 201,
+            "width": 358,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Send link",
+          "x": 16,
+          "y": 261,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 261,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Google",
+          "x": 16,
+          "y": 317,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 317,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "afterViewport": {
+        "width": 390,
+        "height": 664
+      }
+    },
+    {
+      "name": "more-methods",
+      "label": "signed-out",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "file": "more-methods-390x664.png",
+      "sha256": "0aa462f2eb79da773490c6210c917bf7cb2d52cac6e00355173dbe86f6e81c4b",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 390,
+          "height": 664
+        },
+        "documentWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Sheet",
+          "x": 0,
+          "y": 252,
+          "width": 390,
+          "height": 412,
+          "initialBox": {
+            "x": 0,
+            "y": 252,
+            "width": 390,
+            "height": 412
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Microsoft",
+          "x": 16,
+          "y": 340,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 340,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "GitHub",
+          "x": 16,
+          "y": 392,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 392,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "LinkedIn",
+          "x": 16,
+          "y": 444,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 444,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Slack",
+          "x": 16,
+          "y": 496,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 496,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Password",
+          "x": 16,
+          "y": 548,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 548,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Back",
+          "x": 16,
+          "y": 600,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 600,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "afterViewport": {
+        "width": 390,
+        "height": 664
+      }
+    },
+    {
+      "name": "referrer-initial",
+      "label": "signed-out",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "file": "referrer-initial-390x664.png",
+      "sha256": "6c017eb73d9a33a2b203aba017edf1a460132377177134f56f62111bffa3e11e",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 390,
+          "height": 664
+        },
+        "documentWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Work email",
+          "x": 16,
+          "y": 293,
+          "width": 358,
+          "height": 48,
+          "initialBox": {
+            "x": 16,
+            "y": 293,
+            "width": 358,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Send code",
+          "x": 16,
+          "y": 357,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 357,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "goal-otp-referrer-email",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "goal-otp-referrer-email",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "afterViewport": {
+        "width": 390,
+        "height": 664
+      }
+    },
+    {
+      "name": "referrer-code",
+      "label": "signed-out; OTP send UI simulated; no email sent",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "file": "referrer-code-390x664.png",
+      "sha256": "96f4b20b9d0da090323aef2cb1c81f7b556a88e14fe328a342ab0b06d7fb38e2",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 390,
+          "height": 664
+        },
+        "documentWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Code",
+          "x": 33,
+          "y": 314,
+          "width": 324,
+          "height": 48,
+          "initialBox": {
+            "x": 33,
+            "y": 314,
+            "width": 324,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Verify",
+          "x": 33,
+          "y": 378,
+          "width": 129.984375,
+          "height": 44,
+          "initialBox": {
+            "x": 33,
+            "y": 378,
+            "width": 129.984375,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Change email",
+          "x": 170.984375,
+          "y": 378,
+          "width": 122.25,
+          "height": 44,
+          "initialBox": {
+            "x": 170.984375,
+            "y": 378,
+            "width": 122.25,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "goal-otp-referrer-code",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "goal-otp-referrer-code",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "afterViewport": {
+        "width": 390,
+        "height": 664
+      }
+    },
+    {
+      "name": "referrer-code-rejected",
+      "label": "signed-out; OTP verify rejection simulated",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "file": "referrer-code-rejected-390x664.png",
+      "sha256": "3381781ff88ea20d30e3c2f7d1508c40cc9da8e2e7e70d4938736722e62e0cd8",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 390,
+          "height": 664
+        },
+        "documentWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Recovery",
+          "x": 170.984375,
+          "y": 464,
+          "width": 122.25,
+          "height": 44,
+          "initialBox": {
+            "x": 170.984375,
+            "y": 464,
+            "width": 122.25,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "goal-otp-referrer-code",
+          "hasValue": true
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "goal-otp-referrer-code",
+          "hasValue": true
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "afterViewport": {
+        "width": 390,
+        "height": 664
+      }
+    },
+    {
+      "name": "invalid-link",
+      "label": "signed-out",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "file": "invalid-link-390x664.png",
+      "sha256": "ee91eae2ea3922d7f83098f136abc4fd3e69c33d5bf220e4d3bed38a43ad6ad0",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 390,
+          "height": 664
+        },
+        "documentWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Restart",
+          "x": 16,
+          "y": 169,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 169,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [],
+      "afterScreenshot": [],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "afterViewport": {
+        "width": 390,
+        "height": 664
+      }
+    },
+    {
+      "name": "invalid-link-recovery",
+      "label": "signed-out",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "file": "invalid-link-recovery-390x664.png",
+      "sha256": "309723ba905bef931faf50981ad6225af1865f85d453cacd38d710a731fbeb69",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 390,
+          "height": 664
+        },
+        "documentWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Email",
+          "x": 16,
+          "y": 201,
+          "width": 358,
+          "height": 48,
+          "initialBox": {
+            "x": 16,
+            "y": 201,
+            "width": 358,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Send",
+          "x": 16,
+          "y": 261,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 261,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "afterViewport": {
+        "width": 390,
+        "height": 664
+      }
+    },
+    {
+      "name": "send-error",
+      "label": "signed-out; send HTTP 503 simulated",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "file": "send-error-390x664.png",
+      "sha256": "0181754bbb164975046f5c3f374e63af1066fba9d568e64ebcea05769c5aaebc",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 390,
+          "height": 664
+        },
+        "documentWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Retry",
+          "x": 16,
+          "y": 293,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 293,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "afterViewport": {
+        "width": 390,
+        "height": 664
+      }
+    },
+    {
+      "name": "send-network-failure",
+      "label": "signed-out; dropped send transport simulated",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "file": "send-network-failure-390x664.png",
+      "sha256": "039beb230da66694e52db54a79153458a41b2fb69d7928f99fba91edff7ddd65",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 390,
+          "height": 664
+        },
+        "documentWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Retry",
+          "x": 16,
+          "y": 313,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 313,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "afterViewport": {
+        "width": 390,
+        "height": 664
+      }
+    },
+    {
+      "name": "offline",
+      "label": "signed-out; browser offline",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "file": "offline-390x664.png",
+      "sha256": "de10ae97ba3a09059295577f08c7568b1b7ee9bd2d272875971b976828b83188",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 390,
+          "height": 664
+        },
+        "documentWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Email",
+          "x": 16,
+          "y": 201,
+          "width": 358,
+          "height": 48,
+          "initialBox": {
+            "x": 16,
+            "y": 201,
+            "width": 358,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Disabled send",
+          "x": 16,
+          "y": 345,
+          "width": 358,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 345,
+            "width": 358,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "afterViewport": {
+        "width": 390,
+        "height": 664
+      }
+    },
+    {
+      "name": "seeker-code-reconnected",
+      "label": "signed-out; reconnected; OTP send UI simulated",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "file": "seeker-code-reconnected-390x664.png",
+      "sha256": "a15219bc4f6b9fae16f11745837e9549ca85422f9f187b3a070506ccb32857f6",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 390,
+          "height": 664
+        },
+        "documentWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Code",
+          "x": 16,
+          "y": 324.375,
+          "width": 358,
+          "height": 48,
+          "initialBox": {
+            "x": 16,
+            "y": 324.375,
+            "width": 358,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Change email",
+          "x": 206.625,
+          "y": 440.375,
+          "width": 167.375,
+          "height": 44,
+          "initialBox": {
+            "x": 206.625,
+            "y": 440.375,
+            "width": 167.375,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email-code-input",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email-code-input",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "afterViewport": {
+        "width": 390,
+        "height": 664
+      }
+    },
+    {
+      "name": "home",
+      "label": "signed-out",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "file": "home-320x568.png",
+      "sha256": "d46747eba4450db04e9d715fbf2a3f2a3a4874c12422204dc9959efb24918f99",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 320,
+          "height": 568
+        },
+        "documentWidth": 320,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Sign in",
+          "x": 253.703125,
+          "y": 9.5,
+          "width": 50.296875,
+          "height": 24,
+          "initialBox": {
+            "x": 253.703125,
+            "y": 9.5,
+            "width": 50.296875,
+            "height": 24
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Search",
+          "x": 26,
+          "y": 229.46875,
+          "width": 268,
+          "height": 48,
+          "initialBox": {
+            "x": 26,
+            "y": 229.46875,
+            "width": 268,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "afterViewport": {
+        "width": 320,
+        "height": 568
+      }
+    },
+    {
+      "name": "direct-role-choice",
+      "label": "signed-out",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "file": "direct-role-choice-320x568.png",
+      "sha256": "ecf0809bc53e162e1ecabf58484ea7e649afe4e4d5ca1342f163a58f85994853",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 320,
+          "height": 568
+        },
+        "documentWidth": 320,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Seeker",
+          "x": 16,
+          "y": 133,
+          "width": 288,
+          "height": 80,
+          "initialBox": {
+            "x": 16,
+            "y": 133,
+            "width": 288,
+            "height": 80
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Referrer",
+          "x": 16,
+          "y": 225,
+          "width": 288,
+          "height": 98,
+          "initialBox": {
+            "x": 16,
+            "y": 225,
+            "width": 288,
+            "height": 98
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [],
+      "afterScreenshot": [],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "afterViewport": {
+        "width": 320,
+        "height": 568
+      }
+    },
+    {
+      "name": "seeker-initial",
+      "label": "signed-out",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "file": "seeker-initial-320x568.png",
+      "sha256": "406e4b406849b467dd0ff8b4ce15639e9a0d3b84fd96f8cfa0e0b986e1fbdfaa",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 320,
+          "height": 568
+        },
+        "documentWidth": 320,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Email",
+          "x": 16,
+          "y": 201,
+          "width": 288,
+          "height": 48,
+          "initialBox": {
+            "x": 16,
+            "y": 201,
+            "width": 288,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Send link",
+          "x": 16,
+          "y": 261,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 261,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Google",
+          "x": 16,
+          "y": 317,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 317,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "afterViewport": {
+        "width": 320,
+        "height": 568
+      }
+    },
+    {
+      "name": "more-methods",
+      "label": "signed-out",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "file": "more-methods-320x568.png",
+      "sha256": "20c14adf735cc61377a10631f19ad24960051d5792b17b2c2c008f1ef93ffc75",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 320,
+          "height": 568
+        },
+        "documentWidth": 320,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Sheet",
+          "x": 0,
+          "y": 136,
+          "width": 320,
+          "height": 432,
+          "initialBox": {
+            "x": 0,
+            "y": 136,
+            "width": 320,
+            "height": 432
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Microsoft",
+          "x": 16,
+          "y": 244,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 244,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "GitHub",
+          "x": 16,
+          "y": 296,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 296,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "LinkedIn",
+          "x": 16,
+          "y": 348,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 348,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Slack",
+          "x": 16,
+          "y": 400,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 400,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Password",
+          "x": 16,
+          "y": 452,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 452,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Back",
+          "x": 16,
+          "y": 504,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 504,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "afterViewport": {
+        "width": 320,
+        "height": 568
+      }
+    },
+    {
+      "name": "referrer-initial",
+      "label": "signed-out",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "file": "referrer-initial-320x568.png",
+      "sha256": "408eb72db27620710a3e4046c202a483dd4ee3d6619a9884fdb4cc28277c3fed",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 320,
+          "height": 568
+        },
+        "documentWidth": 320,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Work email",
+          "x": 16,
+          "y": 293,
+          "width": 288,
+          "height": 48,
+          "initialBox": {
+            "x": 16,
+            "y": 293,
+            "width": 288,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Send code",
+          "x": 16,
+          "y": 357,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 357,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "goal-otp-referrer-email",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "goal-otp-referrer-email",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "afterViewport": {
+        "width": 320,
+        "height": 568
+      }
+    },
+    {
+      "name": "referrer-code",
+      "label": "signed-out; OTP send UI simulated; no email sent",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "file": "referrer-code-320x568.png",
+      "sha256": "68e21e2ca8a5d9bff6043bfaa2dd2013081813e4e0efb3ca9c8d1eb825caa42b",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 320,
+          "height": 568
+        },
+        "documentWidth": 320,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Code",
+          "x": 33,
+          "y": 338,
+          "width": 254,
+          "height": 48,
+          "initialBox": {
+            "x": 33,
+            "y": 338,
+            "width": 254,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Verify",
+          "x": 33,
+          "y": 402,
+          "width": 129.984375,
+          "height": 44,
+          "initialBox": {
+            "x": 33,
+            "y": 402,
+            "width": 129.984375,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Change email",
+          "x": 33,
+          "y": 454,
+          "width": 122.25,
+          "height": 44,
+          "initialBox": {
+            "x": 33,
+            "y": 454,
+            "width": 122.25,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "goal-otp-referrer-code",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "goal-otp-referrer-code",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "afterViewport": {
+        "width": 320,
+        "height": 568
+      }
+    },
+    {
+      "name": "referrer-code-rejected",
+      "label": "signed-out; OTP verify rejection simulated",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "file": "referrer-code-rejected-320x568.png",
+      "sha256": "cb8174975803221ff1ae074b41595de21e5c58ec56852ab101c439afc485b66a",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 320,
+          "height": 568
+        },
+        "documentWidth": 320,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Recovery",
+          "x": 33,
+          "y": 524,
+          "width": 122.25,
+          "height": 44,
+          "initialBox": {
+            "x": 33,
+            "y": 564,
+            "width": 122.25,
+            "height": 44
+          },
+          "initiallyInViewport": false
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "goal-otp-referrer-code",
+          "hasValue": true
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "goal-otp-referrer-code",
+          "hasValue": true
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "afterViewport": {
+        "width": 320,
+        "height": 568
+      }
+    },
+    {
+      "name": "invalid-link",
+      "label": "signed-out",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "file": "invalid-link-320x568.png",
+      "sha256": "a936f5ec8d2818c03e33a213d61cd6b32a37a7cb0563cbe5a232992739b1bad4",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 320,
+          "height": 568
+        },
+        "documentWidth": 320,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Restart",
+          "x": 16,
+          "y": 189,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 189,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [],
+      "afterScreenshot": [],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "afterViewport": {
+        "width": 320,
+        "height": 568
+      }
+    },
+    {
+      "name": "invalid-link-recovery",
+      "label": "signed-out",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "file": "invalid-link-recovery-320x568.png",
+      "sha256": "8c822591dd3088f685d62d9f81e22a3e905f8727a6124a7d8b8084ad7d958ba7",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 320,
+          "height": 568
+        },
+        "documentWidth": 320,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Email",
+          "x": 16,
+          "y": 201,
+          "width": 288,
+          "height": 48,
+          "initialBox": {
+            "x": 16,
+            "y": 201,
+            "width": 288,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Send",
+          "x": 16,
+          "y": 261,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 261,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "afterViewport": {
+        "width": 320,
+        "height": 568
+      }
+    },
+    {
+      "name": "send-error",
+      "label": "signed-out; send HTTP 503 simulated",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "file": "send-error-320x568.png",
+      "sha256": "16e32836a112e9c3ba5e2f8a8eb71176ccee80134daf5818f956fee08c7183e7",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 320,
+          "height": 568
+        },
+        "documentWidth": 320,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Retry",
+          "x": 16,
+          "y": 313,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 313,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "afterViewport": {
+        "width": 320,
+        "height": 568
+      }
+    },
+    {
+      "name": "send-network-failure",
+      "label": "signed-out; dropped send transport simulated",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "file": "send-network-failure-320x568.png",
+      "sha256": "f41b9826249bf64cbfca7ae1825bcdba19b983225017eba83ca0a120db00d5aa",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 320,
+          "height": 568
+        },
+        "documentWidth": 320,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Retry",
+          "x": 16,
+          "y": 313,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 313,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "afterViewport": {
+        "width": 320,
+        "height": 568
+      }
+    },
+    {
+      "name": "offline",
+      "label": "signed-out; browser offline",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "file": "offline-320x568.png",
+      "sha256": "d2aec6db354c1d9f188967abff3796f658090cfbb18c9c208cc46c2112c772bd",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 320,
+          "height": 568
+        },
+        "documentWidth": 320,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Email",
+          "x": 16,
+          "y": 201,
+          "width": 288,
+          "height": 48,
+          "initialBox": {
+            "x": 16,
+            "y": 201,
+            "width": 288,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Disabled send",
+          "x": 16,
+          "y": 345,
+          "width": 288,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 345,
+            "width": 288,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "afterViewport": {
+        "width": 320,
+        "height": 568
+      }
+    },
+    {
+      "name": "seeker-code-reconnected",
+      "label": "signed-out; reconnected; OTP send UI simulated",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "file": "seeker-code-reconnected-320x568.png",
+      "sha256": "0c3d3977331192173110edd49a14aa2ea7d97e10605e1ba02c6ed2ff9cfd785d",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "phoneMedia": true,
+        "visibleVisualViewport": {
+          "width": 320,
+          "height": 568
+        },
+        "documentWidth": 320,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Code",
+          "x": 16,
+          "y": 345.5,
+          "width": 288,
+          "height": 48,
+          "initialBox": {
+            "x": 16,
+            "y": 345.5,
+            "width": 288,
+            "height": 48
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Change email",
+          "x": 16,
+          "y": 513.5,
+          "width": 167.375,
+          "height": 44,
+          "initialBox": {
+            "x": 16,
+            "y": 513.5,
+            "width": 167.375,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email-code-input",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email-code-input",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "afterViewport": {
+        "width": 320,
+        "height": 568
+      }
+    },
+    {
+      "name": "home",
+      "label": "signed-out",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "file": "home-1280x800.png",
+      "sha256": "86ca7f440f871b29320a12baa371dfdd08e5e29119b0313d3e715f078580806c",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "phoneMedia": false,
+        "visibleVisualViewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "documentWidth": 1280,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Sign in",
+          "x": 1117.703125,
+          "y": 20,
+          "width": 50.296875,
+          "height": 24,
+          "initialBox": {
+            "x": 1117.703125,
+            "y": 20,
+            "width": 50.296875,
+            "height": 24
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Search",
+          "x": 159,
+          "y": 462.953125,
+          "width": 280.875,
+          "height": 24,
+          "initialBox": {
+            "x": 159,
+            "y": 462.953125,
+            "width": 280.875,
+            "height": 24
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "afterViewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "direct-role-choice",
+      "label": "signed-out",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "file": "direct-role-choice-1280x800.png",
+      "sha256": "f16f9e048b26a34e8bae0f9b81c0bfc25f8850a0257d630151a90d986b2a98bd",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "phoneMedia": false,
+        "visibleVisualViewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "documentWidth": 1280,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Seeker",
+          "x": 416,
+          "y": 285,
+          "width": 218,
+          "height": 100,
+          "initialBox": {
+            "x": 416,
+            "y": 285,
+            "width": 218,
+            "height": 100
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Referrer",
+          "x": 646,
+          "y": 285,
+          "width": 218,
+          "height": 100,
+          "initialBox": {
+            "x": 646,
+            "y": 285,
+            "width": 218,
+            "height": 100
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "afterViewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "seeker-initial",
+      "label": "signed-out",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "file": "seeker-initial-1280x800.png",
+      "sha256": "f16f9e048b26a34e8bae0f9b81c0bfc25f8850a0257d630151a90d986b2a98bd",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "phoneMedia": false,
+        "visibleVisualViewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "documentWidth": 1280,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Email",
+          "x": 437,
+          "y": 574,
+          "width": 406,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 574,
+            "width": 406,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Send link",
+          "x": 437,
+          "y": 626,
+          "width": 406,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 626,
+            "width": 406,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Google",
+          "x": 437,
+          "y": 760,
+          "width": 406,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 766,
+            "width": 406,
+            "height": 40
+          },
+          "initiallyInViewport": false
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "afterViewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "more-methods-inline-desktop",
+      "label": "signed-out",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "file": "more-methods-inline-desktop-1280x800.png",
+      "sha256": "f16f9e048b26a34e8bae0f9b81c0bfc25f8850a0257d630151a90d986b2a98bd",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "phoneMedia": false,
+        "visibleVisualViewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "documentWidth": 1280,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Microsoft",
+          "x": 437,
+          "y": 502,
+          "width": 199,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 814,
+            "width": 199,
+            "height": 40
+          },
+          "initiallyInViewport": false
+        },
+        {
+          "label": "Password",
+          "x": 437,
+          "y": 366,
+          "width": 406,
+          "height": 44,
+          "initialBox": {
+            "x": 437,
+            "y": 678,
+            "width": 406,
+            "height": 44
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "afterViewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "referrer-initial",
+      "label": "signed-out",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "file": "referrer-initial-1280x800.png",
+      "sha256": "9bf87df060d2ad7e73f63f8997c86eeb552688719f31d64bbefc3a22cb68bbe0",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "phoneMedia": false,
+        "visibleVisualViewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "documentWidth": 1280,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Work email",
+          "x": 437,
+          "y": 721.96875,
+          "width": 406,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 721.96875,
+            "width": 406,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Send code",
+          "x": 437,
+          "y": 759.96875,
+          "width": 150.53125,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 777.96875,
+            "width": 150.53125,
+            "height": 40
+          },
+          "initiallyInViewport": false
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "goal-otp-referrer-email",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "goal-otp-referrer-email",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "afterViewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "referrer-code",
+      "label": "signed-out; OTP send UI simulated; no email sent",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "file": "referrer-code-1280x800.png",
+      "sha256": "f8844e10283a1b876557a469b204944045bb1f03fae0770af96f9b6f312f4646",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "phoneMedia": false,
+        "visibleVisualViewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "documentWidth": 1280,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Code",
+          "x": 454,
+          "y": 609,
+          "width": 372,
+          "height": 40,
+          "initialBox": {
+            "x": 454,
+            "y": 609,
+            "width": 372,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Verify",
+          "x": 454,
+          "y": 665,
+          "width": 129.984375,
+          "height": 40,
+          "initialBox": {
+            "x": 454,
+            "y": 665,
+            "width": 129.984375,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Change email",
+          "x": 591.984375,
+          "y": 665,
+          "width": 122.25,
+          "height": 40,
+          "initialBox": {
+            "x": 591.984375,
+            "y": 665,
+            "width": 122.25,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "goal-otp-referrer-code",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "goal-otp-referrer-code",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "afterViewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "referrer-code-rejected",
+      "label": "signed-out; OTP verify rejection simulated",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "file": "referrer-code-rejected-1280x800.png",
+      "sha256": "f1a8cf58c7448e457880d6d62a91f330723d72323b23fa6877aa9fa9b5e5eec3",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "phoneMedia": false,
+        "visibleVisualViewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "documentWidth": 1280,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Recovery",
+          "x": 591.984375,
+          "y": 760,
+          "width": 122.25,
+          "height": 40,
+          "initialBox": {
+            "x": 591.984375,
+            "y": 769,
+            "width": 122.25,
+            "height": 40
+          },
+          "initiallyInViewport": false
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "goal-otp-referrer-code",
+          "hasValue": true
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "goal-otp-referrer-code",
+          "hasValue": true
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "afterViewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "invalid-link",
+      "label": "signed-out",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "file": "invalid-link-1280x800.png",
+      "sha256": "536b440870274230a594fd76a80e25950a865fbcb0c54dfc926392bcb51c18f5",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "phoneMedia": false,
+        "visibleVisualViewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "documentWidth": 1280,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Restart",
+          "x": 437,
+          "y": 534,
+          "width": 406,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 534,
+            "width": 406,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [],
+      "afterScreenshot": [],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "afterViewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "invalid-link-recovery",
+      "label": "signed-out",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "file": "invalid-link-recovery-1280x800.png",
+      "sha256": "f16f9e048b26a34e8bae0f9b81c0bfc25f8850a0257d630151a90d986b2a98bd",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "phoneMedia": false,
+        "visibleVisualViewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "documentWidth": 1280,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Email",
+          "x": 437,
+          "y": 574,
+          "width": 406,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 574,
+            "width": 406,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Send",
+          "x": 437,
+          "y": 626,
+          "width": 406,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 626,
+            "width": 406,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "afterViewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "send-error",
+      "label": "signed-out; send HTTP 503 simulated",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "file": "send-error-1280x800.png",
+      "sha256": "84d50f4e56c26ed56c20c483078bd3ea014e49de18e2d18672d4db424a58a663",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "phoneMedia": false,
+        "visibleVisualViewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "documentWidth": 1280,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Retry",
+          "x": 437,
+          "y": 658,
+          "width": 406,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 658,
+            "width": 406,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "afterViewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "send-network-failure",
+      "label": "signed-out; dropped send transport simulated",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "file": "send-network-failure-1280x800.png",
+      "sha256": "e285c15c41ba7e6919937258055e685a712392bc1f1ae3e8909264f9b36c1457",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "phoneMedia": false,
+        "visibleVisualViewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "documentWidth": 1280,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Retry",
+          "x": 437,
+          "y": 678,
+          "width": 406,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 678,
+            "width": 406,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "afterViewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "offline",
+      "label": "signed-out; browser offline",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "file": "offline-1280x800.png",
+      "sha256": "062cf320e0798aa9c3e8cedcd3b836c4c272d355a556269d9004a8ff16050478",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "phoneMedia": false,
+        "visibleVisualViewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "documentWidth": 1280,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Email",
+          "x": 437,
+          "y": 574,
+          "width": 406,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 574,
+            "width": 406,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Disabled send",
+          "x": 437,
+          "y": 710,
+          "width": 406,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 710,
+            "width": 406,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email",
+          "hasValue": true
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "afterViewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "seeker-code-reconnected",
+      "label": "signed-out; reconnected; OTP send UI simulated",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "file": "seeker-code-reconnected-1280x800.png",
+      "sha256": "83fd81c9e67d2a4f5ab3963661faaf01fba69c4d8abe5f383e669e3d3dd7be80",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "phoneMedia": false,
+        "visibleVisualViewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "documentWidth": 1280,
+        "horizontalOverflow": 0
+      },
+      "controls": [
+        {
+          "label": "Code",
+          "x": 437,
+          "y": 637.375,
+          "width": 406,
+          "height": 40,
+          "initialBox": {
+            "x": 437,
+            "y": 637.375,
+            "width": 406,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        },
+        {
+          "label": "Change email",
+          "x": 675.625,
+          "y": 741.375,
+          "width": 167.375,
+          "height": 40,
+          "initialBox": {
+            "x": 675.625,
+            "y": 741.375,
+            "width": 167.375,
+            "height": 40
+          },
+          "initiallyInViewport": true
+        }
+      ],
+      "beforeScreenshot": [
+        {
+          "id": "seeker-email-code-input",
+          "hasValue": false
+        }
+      ],
+      "afterScreenshot": [
+        {
+          "id": "seeker-email-code-input",
+          "hasValue": false
+        }
+      ],
+      "sameInputNodes": true,
+      "screenshotDimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "afterViewport": {
+        "width": 1280,
+        "height": 800
+      }
+    }
+  ],
+  "failures": [],
+  "blockedExternalRequests": 0,
+  "unexpectedAPI": [],
+  "pageErrors": 0,
+  "passed": true
+}

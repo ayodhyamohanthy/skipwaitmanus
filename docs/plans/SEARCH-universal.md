@@ -38,5 +38,8 @@ Focused tests, `pnpm check`, required CI, captures; on the deployed exact SHA, t
 Greenhouse job link, `stripe.com` and "Neutrinos" each lead to a careers job link or the company's jobs.
 
 ## Status
+- Dec 3 2026: D-464 adds worldwide locations like LinkedIn: LOC-gazetteer (bundled GeoNames-derived places, free, server-side), LOC-typeahead (any place in the box and in queries) and LOC-job-places (jobs matched up the city, region and country hierarchy), ahead of JOURNEY-seeker-10 (Claude Code · a746).
+- Dec 4 2026: D-468 asks LOC-gazetteer to keep each city's latitude and longitude (2 decimals) and feature code, and drop neighbourhood entries (PPLX), so MOBILE-near-me can pick the nearest city on the server (`docs/plans/MOBILE-near-me.md`) (Claude Code · db76).
+- Dec 3 2026: D-463 sharpens acceptance (the box and explore page say 'Job title, company or job link'; a city with no matches says so; a pasted link names the role) and moves this row ahead of JOURNEY-seeker-10 (Claude Code · a746).
 
 - SEARCH-universal: in progress — DeepSeek V4.1 Flash · 5aa3 — 2026-11-24 — branch agent/queue/search-universal — draft PR #1583, head `45a1679f0`, every required check green (typecheck, unit shards 1-3, production build, e2e journeys, unit + component + route tests, CodeQL). Built ahead of `D-174-seeker-journey-build` (D-315): do not land or mark done until every dependency is done and the live release recovers (D-212). Local evidence: `server/search.test.ts` + `client/src/pages/explore/universalSearch.test.tsx` + `companySearch.test.tsx` = 80 passed on the merged tree; `pnpm check` exit 0. Unverified: 1280/390 captures and the deployed-SHA acceptance (need a running app with catalog data and a landed release).

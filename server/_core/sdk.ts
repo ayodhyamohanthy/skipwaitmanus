@@ -10,11 +10,11 @@ const RENEW_AFTER_MS = 24 * 60 * 60_000;
 const ISSUER = "https://skipwait.me";
 const AUDIENCE = "skipwait-web";
 const isNonEmptyString = (value: unknown): value is string => typeof value === "string" && value.length > 0;
-export type SessionPayload = { openId: string; appId: string; name: string; sid?: string; amr?: "work_email_otp"; ssid?: string; authTime?: number; credentialOpenId?: string };
+export type SessionPayload = { openId: string; appId: string; name: string; sid?: string; amr?: "work_email_otp" | "passkey"; ssid?: string; authTime?: number; credentialOpenId?: string };
 /** Only a WorkOS hosted-session id is ever carried in the app token. */
 const hostedSid = (value: unknown): string | undefined => typeof value === "string" && /^session_[A-Za-z0-9]+$/.test(value) ? value : undefined;
-/** D-057: the work-email-code claim is read and written only in this exact form; the subject never implies it. */
-const workEmailAmr = (value: unknown): "work_email_otp" | undefined => value === "work_email_otp" ? "work_email_otp" : undefined;
+/** D-057 / D-408: only these exact authentication methods survive; the subject never implies one. */
+const sessionAmr = (value: unknown): SessionPayload["amr"] => value === "work_email_otp" || value === "passkey" ? value : undefined;
 /** D-057 §0b.2: one app-session chain. A random UUID; renewal keeps it, the jti never is it. */
 const sessionChainId = (value: unknown): string | undefined => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value) ? value : undefined;
 /** D-140 / D-382: Unix epoch seconds of interactive authentication; positive safe integer. */
@@ -22,14 +22,17 @@ const safeAuthTime = (value: unknown): number | undefined => typeof value === "n
 const credentialIdentity = (value: unknown): string | undefined => typeof value === "string" && value.length > 0 && value.length <= 64 && !/\s/.test(value) ? value : undefined;
 class SDKServer {
   private getSessionSecret(){return new TextEncoder().encode(ENV.cookieSecret)}
-  async createSessionToken(openId:string,options:{expiresInMs?:number;name?:string;sid?:string;amr?:"work_email_otp";ssid?:string;authTime?:number;credentialOpenId?:string}={}){
+  async createSessionToken(openId:string,options:{expiresInMs?:number;name?:string;sid?:string;amr?:SessionPayload["amr"];ssid?:string;authTime?:number;credentialOpenId?:string}={}){
+    // All app-session issuance goes through an active-account gate. Re-read
+    // after signing so a concurrent suspension cannot leave the login endpoint
+    // reporting success with a token minted from stale account state.
     const before=await db.getUserByOpenId(openId);
     if(!before||before.suspended)throw new Error("ACCOUNT_NOT_ACTIVE");
     const hasCredentialOpenId = Object.prototype.hasOwnProperty.call(options, "credentialOpenId");
     const credentialOpenId = credentialIdentity(hasCredentialOpenId ? options.credentialOpenId : openId);
     if (!credentialOpenId) throw new Error("Invalid credential identity");
     const authTime = "authTime" in options ? safeAuthTime(options.authTime) : Math.floor(Date.now() / 1000);
-    const token=await this.signSession({openId,appId:ENV.appId,name:options.name||"",sid:hostedSid(options.sid),amr:workEmailAmr(options.amr),ssid:sessionChainId(options.ssid)??randomUUID(),...(authTime?{authTime}:{}),credentialOpenId},options);
+    const token=await this.signSession({openId,appId:ENV.appId,name:options.name||"",sid:hostedSid(options.sid),amr:sessionAmr(options.amr),ssid:sessionChainId(options.ssid)??randomUUID(),...(authTime?{authTime}:{}),credentialOpenId},options);
     const after=await db.getUserByOpenId(openId);
     if(!after||after.suspended||after.sessionsValidAfter.getTime()!==before.sessionsValidAfter.getTime())throw new Error("ACCOUNT_NOT_ACTIVE");
     return token;
@@ -40,7 +43,7 @@ class SDKServer {
     const credentialOpenId = hasCredentialOpenId ? credentialIdentity(payload.credentialOpenId) : undefined;
     if (!isNonEmptyString(payload.openId) || (hasCredentialOpenId && !credentialOpenId)) throw new Error("Invalid session identity");
     const issuedAt=Math.floor(Date.now()/1000), expiresInMs=Math.min(options.expiresInMs??ACCESS_TTL_MS,ACCESS_TTL_MS);
-    return new SignJWT({openId:payload.openId,appId:ENV.appId,name:payload.name,...(hostedSid(payload.sid)?{sid:hostedSid(payload.sid)}:{}),...(workEmailAmr(payload.amr)?{amr:"work_email_otp"}:{}),...(sessionChainId(payload.ssid)?{ssid:sessionChainId(payload.ssid)}:{}),...(safeAuthTime(payload.authTime)?{auth_time:safeAuthTime(payload.authTime)}:{}),...(credentialOpenId?{credential_open_id:credentialOpenId}:{})}).setProtectedHeader({alg:"HS256",typ:"JWT"}).setIssuer(ISSUER).setAudience(AUDIENCE).setSubject(payload.openId).setIssuedAt(issuedAt).setJti(randomUUID()).setExpirationTime(issuedAt+Math.floor(expiresInMs/1000)).sign(this.getSessionSecret());
+    return new SignJWT({openId:payload.openId,appId:payload.appId,name:payload.name,...(hostedSid(payload.sid)?{sid:hostedSid(payload.sid)}:{}),...(sessionAmr(payload.amr)?{amr:sessionAmr(payload.amr)}:{}),...(sessionChainId(payload.ssid)?{ssid:sessionChainId(payload.ssid)}:{}),...(safeAuthTime(payload.authTime)?{auth_time:safeAuthTime(payload.authTime)}:{}),...(credentialOpenId?{credential_open_id:credentialOpenId}:{})}).setProtectedHeader({alg:"HS256",typ:"JWT"}).setIssuer(ISSUER).setAudience(AUDIENCE).setSubject(payload.openId).setIssuedAt(issuedAt).setJti(randomUUID()).setExpirationTime(issuedAt+Math.floor(expiresInMs/1000)).sign(this.getSessionSecret());
   }
   async verifySession(cookieValue:string|undefined|null){
     if(!cookieValue)return null;
@@ -56,7 +59,7 @@ class SDKServer {
       const rawCredential = (payload as Record<string,unknown>).credential_open_id;
       const credentialOpenId = credentialIdentity(rawCredential);
       if (rawCredential !== undefined && !credentialOpenId) return null;
-      const amr = workEmailAmr((payload as Record<string,unknown>).amr);
+      const amr = sessionAmr((payload as Record<string,unknown>).amr);
       return {openId,appId,name:typeof name==="string"?name:"",sid:hostedSid((payload as Record<string,unknown>).sid),amr,ssid:sessionChainId((payload as Record<string,unknown>).ssid),authTime:safeAuthTime((payload as Record<string,unknown>).auth_time),credentialOpenId:credentialOpenId ?? openId};
     }catch{return null}
   }
