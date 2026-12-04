@@ -165,6 +165,20 @@ UX-GAP ADDENDUM (D-414 (6))
   Original public source: [Actions run 47293705341](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47293705341) and [artifact 15821156984](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47293705341/artifacts/15821156984).
   Required CI and matching post-merge QA remain unverified; the issue stays open.
 
+- BUG2089, Refs [#2089](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2089) — GPT-6.1 Sol · 2684, 2026-12-04:
+  preserve published reproduction `1bfb42158` and the original session's synthetic before captures.
+  `GoalInbox.tsx` now waits for the server's verified, code-current access verdict before requesting
+  the protected referrer bundle; retry also respects that verdict. Own conversations remain independent.
+  Existing inbox tests now require ordered admission rather than the premature parallel fetch; regression
+  coverage includes unverified/code-required/failed-access retries and loss of verified access.
+  The server gate, layout, prices, money, schema and sign-in methods are unchanged. Both inbox suites
+  pass 35 tests; the unchanged bundle/server-session suites pass 67. The local browser probe passes
+  18/18 scenarios at 1280/390/320: non-verified sessions issue zero protected calls, verified sessions
+  read once after access, retry/offline/keyboard/privacy checks pass, with no overflow or page errors.
+  Typecheck, production build, token audit, migration lint and deploy-trigger checks pass. Full-suite
+  required CI, exact release and matching later Live QA remain unverified; the issue stays open.
+  [Scoped evidence](../../design/goal-ui/captures/bug-2089/README.md).
+
 ## Status
 - QA-auto-issues: in progress — Claude Code · 530c — 2026-11-26 — branch agent/queue/qa-auto-issues. `scripts/qa-file-bugs.mjs` + `scripts/qaFileBugs.test.ts` (10 cases, red first); `live-qa.yml` gains the 6-hour schedule, job-only `issues: write` and the filing step; 20 workflow-scanning suites (481 tests) pass. Live proof is the first scheduled run after landing.
 - PICKER-bug-issues: in progress — GPT-6.1 Sol · 751a — 2026-11-30 — dynamic issue hydration, synthetic branch lifecycle, non-closing queue gate and focused tests; exact required CI and post-fix QA proof remain unverified.

@@ -2067,3 +2067,35 @@ loader/route/shared/home checks passed 4 files / 59 tests in this session.
 Affects tasks: SHARE-impact-card-safety, SHARE-impact-card-ui,
 SHARE-impact-card-release. All three sync through D-468; unrelated order,
 status and holders remain unchanged.
+
+## December 4 seeker-journey evidence and execution repair (D-200/D-223/D-462)
+
+Official takeover `GPT-6.1 Sol · 0c45`, claim `afc606fa2`, preserved published
+precheck `184d4650b` and integrated main `284246b60`. The [audit proof](../design/goal-ui/captures/journey-seeker-10/PROOF.md)
+records inspected navigation 47348582770, API journeys 47330552045,
+accessibility 47330076062 and network 47329308441, with exact distinct API/web
+identities and real captures. Current navigation remains affected by #2089;
+#2030 already records the quote-recovery dead end. Both keep their existing
+owners. Existing `SEARCH-universal` owns company-only search wording.
+
+The current runners do not prove the seeker's complete UI send/quoted charge,
+sent state, My Requests and withdrawal at 320/390/1280. API creation is not UI
+proof, keyboard reaching Send is not submitting, and `/landed` explicitly has
+no hires. Register one file-owned `QA-seeker-journey-live` child immediately
+before retained acceptance in the [existing GROWTH packet](plans/GROWTH-playbook.md).
+It reuses the existing secret-backed workflow and D-393 identities/guards;
+no credentials leave Actions, no real payment/provider/admin access, no new
+dependency or flag, and only run-owned sandbox cleanup. Canonical irreversible
+outcome actions remain unpressed; local fictional terminal-state proof is
+labelled separately and cannot satisfy the final live-outcome requirement.
+
+The existing parent retains its ID, scope and `todo` status but uses fresh
+carrier `agent/queue/journey-seeker-10-acceptance` after the QA child and
+`SEARCH-universal` outputs (D-373 (6)). This docs-only audit must not be counted
+as completed acceptance. Preserve every other row/order/holder. Both rows are
+checked through D-468. Rating 9/10: exposes the missing user proof without
+inventing production outcomes; strongest counterargument is extra runner
+maintenance, addressed by reusing the existing workflow/contracts. Wide seeker
+outreach stays gated. This is execution of decided D-462 work, not a new owner
+policy, runtime repair, QA implementation, release or 10/10 claim.
+Affects tasks: QA-seeker-journey-live, JOURNEY-seeker-10.
