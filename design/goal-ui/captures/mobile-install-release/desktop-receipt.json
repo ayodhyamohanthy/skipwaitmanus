@@ -1,0 +1,13 @@
+{
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "released": "export const MOBILE_INSTALL_PROMPT = true;",
+  "checked": [
+    "request sent through the real composer",
+    "no install sheet",
+    "beforeinstallprompt not prevented",
+    "no remembered offer"
+  ]
+}
