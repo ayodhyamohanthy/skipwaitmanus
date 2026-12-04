@@ -1,0 +1,85 @@
+{
+  "helperSourceSHA256": "a644fc630bb64ff94e61ab7a194a702dc66ef8dbbefee95987abf40bc51b602f",
+  "requestedViewport": {
+    "width": 320,
+    "height": 568
+  },
+  "pngDimensions": {
+    "width": 320,
+    "height": 568
+  },
+  "afterViewport": {
+    "width": 320,
+    "height": 568
+  },
+  "firstScreen": false,
+  "initialScroll": {
+    "x": 0,
+    "y": 0
+  },
+  "controls": [
+    {
+      "index": 0,
+      "prepared": true,
+      "box": {
+        "x": 160,
+        "y": 513,
+        "width": 80,
+        "height": 55
+      }
+    }
+  ],
+  "viewport": {
+    "width": 320,
+    "height": 568
+  },
+  "document": {
+    "clientWidth": 320,
+    "scrollWidth": 320,
+    "width": 320
+  },
+  "body": {
+    "clientWidth": 320,
+    "scrollWidth": 320,
+    "width": 320
+  },
+  "horizontalOverflow": 0,
+  "offenders": [
+    {
+      "tag": "p",
+      "role": null,
+      "testId": null,
+      "class": "sr-only",
+      "box": {
+        "x": -1,
+        "y": 223,
+        "width": 1,
+        "height": 1,
+        "right": 0,
+        "bottom": 224
+      },
+      "horizontalExcess": 1,
+      "clientWidth": 1,
+      "scrollWidth": 213,
+      "computed": {
+        "position": "absolute",
+        "display": "block",
+        "visibility": "visible",
+        "width": "1px",
+        "minWidth": "0px",
+        "maxWidth": "none",
+        "boxSizing": "border-box",
+        "overflowX": "hidden",
+        "overflowY": "hidden",
+        "gridTemplateColumns": "none",
+        "gridTemplateRows": "none",
+        "gridAutoColumns": "auto",
+        "columnGap": "normal",
+        "flexDirection": "row",
+        "flexShrink": "1",
+        "whiteSpace": "nowrap",
+        "transform": "none"
+      }
+    }
+  ]
+}

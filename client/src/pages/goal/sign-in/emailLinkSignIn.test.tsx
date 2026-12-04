@@ -238,6 +238,7 @@ describe("D-406 seeker email sign-in", () => {
     openAt();
     stubFetch(() => ({ status: 200, body: {} }));
     render(<GoalSignInPage emailLinkEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(screen.getByLabelText("Password")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Email me a sign-in link instead" }));

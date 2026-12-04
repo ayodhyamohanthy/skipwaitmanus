@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+import React from "react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { assertGoalPage } from "@/test/goalPageContract";
+import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
+import JobsResultsPage, { GOAL_PAGE } from "./JobsResultsPage";
+import { fixtureJobs, jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
+
+const { go } = vi.hoisted(() => ({ go: vi.fn() }));
+vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
+// On a phone /jobs sits in the app shell (MOBILE_APP_SHELL, D-459); its signed-out account reads are stubbed as in jobsAppShell.test.tsx.
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false }), useUser: () => ({ user: null }) }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
+vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
+vi.mock("@/components/goal/GoalLanguagePicker", () => ({ GoalLanguagePicker: () => null }));
+vi.mock("@/components/goal/GoalLanguageConsent", () => ({ GoalLanguageConsent: () => null }));
+
+let client: QueryClient;
+let desktop = true;
+const respond = (page = resultPage()) => {
+  const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => jsonResponse(page));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+};
+function mount() { return render(<QueryClientProvider client={client}><JobsResultsPage /></QueryClientProvider>); }
+
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  desktop = true;
+  // Width queries answer like a real browser: "(min-width: 641px)" and the phone query "(max-width: 640px)" never both match.
+  vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: query.includes("max-width") ? !desktop : desktop, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+  onlineManager.setOnline(true);
+  window.history.replaceState(null, "", "/jobs");
+  localStorage.clear();
+});
+afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); });
+
+describe("catalog jobs goal page", () => {
+  it("keeps one goal/commit, a semantic selected list and safe real careers/company links, with no Save or auth reads", async () => {
+    const fetchMock = respond();
+    const { container } = mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    assertGoalPage(container, GOAL_PAGE);
+    const list = screen.getByRole("list", { name: "Job results" });
+    expect(within(list).getAllByRole("button")).toHaveLength(2);
+    expect(within(list).getByRole("button", { name: /^Platform Engineer/ }).getAttribute("aria-current")).toBe("true");
+    expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
+    const apply = screen.getByRole("link", { name: "Apply on the careers site" });
+    expect(apply.getAttribute("href")).toBe(resultJob().applyUrl);
+    expect(apply.getAttribute("target")).toBe("_blank");
+    expect(apply.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.getByRole("link", { name: "Synthetic Co" }).getAttribute("href")).toBe("/explore/synthetic");
+    expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith("/api/jobs/results"))).toBe(true);
+    expect(screen.getByRole("heading", { name: "Summary" })).toBeTruthy();
+    expect(screen.getAllByText(/Request now · goes to .+ employees as they join/).length).toBeGreaterThan(0);
+    expect(container.textContent).not.toMatch(/\d+ referrers|guaranteed referral|free referral/i);
+  });
+
+  it("shows server disjunctive counts and preserves a selected zero-count option", async () => {
+    window.history.replaceState(null, "", "/jobs?location=Paris&workMode=remote&level=2&function=Design&posted=day");
+    respond(); mount();
+    await screen.findByRole("heading", { name: "Summary" });
+    const location = screen.getByRole("combobox", { name: /^Location/ });
+    expect(within(location).getByRole("option", { name: "London (14)" })).toBeTruthy();
+    expect(within(location).getByRole("option", { name: "Paris (0)" })).toBeTruthy();
+    expect(within(screen.getByRole("combobox", { name: /^Date posted/ })).getByRole("option", { name: "Past 7 days (12)" })).toBeTruthy();
+    expect(within(screen.getByRole("combobox", { name: /^Work mode/ })).getByRole("option", { name: "Remote (0)" })).toBeTruthy();
+    expect(screen.getByText(/other filters applied/)).toBeTruthy();
+    expect(screen.getByText(/Date windows overlap/)).toBeTruthy();
+    expect(screen.getAllByTestId("goal-num").some(node => node.textContent === "2")).toBe(true);
+    fireEvent.change(location, { target: { value: "" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).has("location")).toBe(false));
+  });
+
+  it("selects the linked catalog job, labels unknown facts honestly and wraps long non-Latin content", async () => {
+    window.history.replaceState(null, "", "/jobs?query=工程師&job=2");
+    respond(); mount();
+    await screen.findByRole("heading", { name: "プロダクト開発エンジニア", level: 2 });
+    expect(new URLSearchParams(window.location.search).get("q")).toBe("工程師");
+    expect(new URLSearchParams(window.location.search).has("query")).toBe(false);
+    expect(screen.getAllByText("Posting date unavailable").length).toBeGreaterThan(0);
+    expect(screen.getByText("Work mode not specified")).toBeTruthy();
+    expect(screen.getAllByText("Referrers here").length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "プロダクト開発エンジニア" }).closest("article")?.className).toContain("[overflow-wrap:anywhere]");
+  });
+
+  it("hands the selected URL/name to the existing composer without saving a catalog id", async () => {
+    saveReferralDraft({ name: "Fixture seeker", targetUrl: "https://old.example/job" });
+    respond(); mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Request a referral" }));
+    expect(readReferralDraft()).toMatchObject({ name: "Fixture seeker", targetUrl: resultJob().applyUrl });
+    expect(go).toHaveBeenCalledWith("/start");
+  });
+
+  it("shows device-storage failures rather than navigating to an unprepared request", async () => {
+    respond(); mount(); await screen.findByRole("heading", { name: "Summary" });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+    fireEvent.click(screen.getByRole("button", { name: "Request a referral" }));
+    expect(screen.getByRole("alert").textContent).toContain("device");
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("fetches the next server-provided 50-row page and preserves the selected detail", async () => {
+    const firstJobs = [...fixtureJobs, ...fixtureJobs.map(job => resultJob(job.id + 25))];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => jsonResponse(new URL(String(input), "https://synthetic.example").searchParams.get("offset") === "50"
+      ? resultPage({ jobs: [resultJob(51)], total: 51 })
+      : resultPage({ jobs: firstJobs, total: 51, nextOffset: 50 })));
+    vi.stubGlobal("fetch", fetchMock); mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Load more roles" }));
+    await waitFor(() => expect(document.getElementById("jobs-result-51")).toBeTruthy());
+    expect(screen.getByRole("list", { name: "Job results" }).querySelectorAll("button")).toHaveLength(51);
+    expect(screen.getByRole("heading", { name: "Platform Engineer 1", level: 2 })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Load more roles" })).toBeNull();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?offset=50");
+  });
+
+  it("makes the phone detail a full viewport modal with keyboard Escape and focus return", async () => {
+    desktop = false;
+    const user = userEvent.setup();
+    respond(); mount();
+    const row = await screen.findByRole("button", { name: /^Platform Engineer 1/ });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    row.focus(); await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Platform Engineer 1" });
+    expect(dialog.className).toContain("inset-0");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(within(dialog).getByRole("button", { name: "Request a referral" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(row));
+    expect(new URLSearchParams(window.location.search).has("job")).toBe(false);
+  });
+
+  it("restores filters and selection on Back/Forward without re-fetching a different search or losing cached pages", async () => {
+    respond(); mount();
+    await screen.findByRole("heading", { name: "Summary" });
+    fireEvent.click(screen.getByRole("button", { name: /^プロダクト開発/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: /^Work mode/ }), { target: { value: "hybrid" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("workMode")).toBe("hybrid"));
+    window.history.back();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "プロダクト開発エンジニア", level: 2 })).toBeTruthy());
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("");
+    window.history.forward();
+    await waitFor(() => expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("hybrid"));
+  });
+});

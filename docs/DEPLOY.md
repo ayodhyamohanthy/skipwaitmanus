@@ -119,6 +119,27 @@ files may already have applied; the gate does not undo them. Inspect the actual
 target, ledger and partial state before an authorized forward fix. Keep applied
 files immutable and new migrations idempotent; never bypass the ledger.
 
+### Company SEO snapshot storage (0133)
+
+`0133_company_seo_snapshots.sql` adds only the domain-keyed public cache described
+in `docs/plans/SEO-company-pages.md`. It creates no company, source, job or
+historical snapshot, and does not enable SEO collection or delivery. The nullable
+company foreign key uses `SET NULL`, retaining the cache and refresh counter on
+company deletion; runtime must still recheck current identity/visibility.
+
+The SQL refuses an incompatible existing column, engine, key or foreign key.
+Missing later secondary indexes/FK resume through independent guards; no existing
+definition is modified. A refusal remains a failed migration, with no checksum
+receipt. Inspect the actual target and repair forward through a new reviewed
+migration, never force the ledger or rewrite this file after application.
+
+Acceptance requires the exact SQL checksum in the normal runner's receipt,
+successful apply/replay and drift journeys on real MySQL, and the production
+migration/readiness run. Keep the table and its data on rollback; the SEO backend
+must not land schema-dependent code before that production proof. A source
+reservation or green PR alone does not establish application or activation.
+
+
 A new non-production environment only, once after its first deploy:
 
 ```

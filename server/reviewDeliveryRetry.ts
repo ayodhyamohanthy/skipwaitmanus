@@ -25,7 +25,7 @@ import { claimReferralReviewDelivery, completeReferralReviewDelivery, getDb, pre
 import type { TransactionalEmailResult } from "./emailDelivery";
 import { sendAdminAlertEmail } from "./errorAlerting";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
-import { sendReferrerReviewEmail } from "./referrerReviewEmail";
+import { sendReferrerReviewEmail, type ReferrerReviewEmailInput } from "./referrerReviewEmail";
 import { deliverReviewOwnerAlerts } from "./reviewDeliveryAlerts";
 export { REVIEW_DELIVERY_ALERT_LEASE_MS } from "./reviewDeliveryAlerts";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
@@ -37,7 +37,7 @@ export const REVIEW_DELIVERY_MAX_ATTEMPTS = 5;
 export const REVIEW_DELIVERY_PENDING_GRACE_MS = 10 * 60_000;
 
 export type DueReviewDelivery = { id: number; requestId: number; referrerId: number; attemptCount: number };
-type ReviewLink = { referrerId: number; email: string; linkToken: string; companyDomain: string };
+type ReviewLink = { referrerId: number; email: string; linkToken: string; companyDomain: string; roleTitle?: string };
 type CompleteResult = { status: "sent" | "failed" | "unknown"; providerMessageId?: string; error?: string };
 
 export type ReviewDeliveryRetryDeps = {
@@ -45,7 +45,7 @@ export type ReviewDeliveryRetryDeps = {
   prepare: (requestId: number) => Promise<ReviewLink[]>;
   claim: (requestId: number, referrerId: number, channel: "email", leaseOwner: string) => Promise<{ id: number; attemptCount: number } | undefined>;
   complete: (id: number, leaseOwner: string, result: CompleteResult) => Promise<{ recorded: boolean }>;
-  send: (input: { to: string; companyDomain: string; reviewUrl: string }) => Promise<TransactionalEmailResult>;
+  send: (input: ReferrerReviewEmailInput) => Promise<TransactionalEmailResult>;
   alertOwner: (input: { subject: string; text: string }) => Promise<{ sent: boolean }>;
   origin: () => string | undefined;
   newLeaseOwner: () => string;
@@ -124,7 +124,7 @@ export function createReviewDeliveryRetry(overrides: Partial<ReviewDeliveryRetry
         if (!claim) continue; // another runner holds it, or it is no longer due
         let result: CompleteResult;
         try {
-          const sent = await deps.send({ to: link.email, companyDomain: link.companyDomain, reviewUrl: `${origin}/email-review/${encodeURIComponent(link.linkToken)}` });
+          const sent = await deps.send({ to: link.email, companyDomain: link.companyDomain, reviewUrl: `${origin}/email-review/${encodeURIComponent(link.linkToken)}`, ...(link.roleTitle === undefined ? {} : { roleTitle: link.roleTitle }) });
           result = sent.sent ? { status: "sent" } : { status: "failed", error: deliveryError(sent) };
         } catch (error) {
           result = { status: "unknown", error: error instanceof Error ? error.message : "delivery interrupted" };

@@ -25,6 +25,9 @@ vi.mock("wouter", () => ({
   useLocation: () => ["/requests", go],
 }));
 vi.mock("sonner", () => ({ toast: vi.fn() }));
+// P0-goal-shell-sign-out: the shell's account menu has its own tests (accountMenu.test.tsx,
+// goalAppShell.signOut.test.tsx); here it is a stub so this page's fetch counts stay its own.
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <button type="button" aria-label="Account menu">AB</button> }));
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -51,14 +54,21 @@ function stub(requests: unknown[], slotBody: unknown, credits: unknown = { summa
 
 afterEach(() => { cleanup(); go.mockClear(); auth.openSignIn.mockClear(); vi.unstubAllGlobals(); auth.isLoaded = true; auth.isSignedIn = true; access.status = "unverified"; });
 
-describe("My asks on the goal shell", () => {
+describe("My referrals on the goal shell", () => {
+  it("uses referral-request wording throughout the visible request list (D-180)", async () => {
+    stub([openAsk(42)], slots(1));
+    const { container } = renderPage();
+    await screen.findByText("Product Designer");
+    expect(container.textContent).not.toMatch(/\basks?\b/i);
+  });
+
   it("keeps closed asks out of the next-step route and offers discovery instead", async () => {
     stub([{ ...openAsk(42), status: "closed" }], slots(0));
     renderPage();
-    await screen.findByText("No open asks.");
+    await screen.findByText("No open requests.");
     const next = screen.getByRole("region", { name: "Your next step" });
     expect(within(next).getByRole("link", { name: "Find a company" }).getAttribute("href")).toBe("/explore");
-    expect(within(next).queryByRole("link", { name: "View ask" })).toBeNull();
+    expect(within(next).queryByRole("link", { name: "View request" })).toBeNull();
     expect(document.querySelectorAll("main [data-g-primary]")).toHaveLength(1);
   });
 
@@ -66,10 +76,10 @@ describe("My asks on the goal shell", () => {
     stub([openAsk(42)], slots(1));
     renderPage();
     await screen.findByText("Product Designer");
-    expect(screen.getByRole("heading", { name: "Get your asks answered." })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Get your referral requests answered." })).toBeTruthy();
     const next = screen.getByRole("region", { name: "Your next step" });
-    expect(within(next).getByRole("link", { name: "View ask" }).getAttribute("href")).toBe("/conversation/42");
-    expect(screen.getByRole("link", { name: "New ask" }).className).not.toContain("bg-g-primary");
+    expect(within(next).getByRole("link", { name: "View request" }).getAttribute("href")).toBe("/conversation/42");
+    expect(screen.getByRole("link", { name: "New request" }).className).not.toContain("bg-g-primary");
     expect(document.querySelectorAll("main .bg-g-primary")).toHaveLength(1);
   });
 
@@ -96,7 +106,7 @@ describe("My asks on the goal shell", () => {
   it("an empty list has one company-discovery next step and never invents a per-ask credit cost", async () => {
     stub([], slots(0));
     renderPage();
-    await screen.findByText("No asks yet.");
+    await screen.findByText("No referral requests yet.");
     const next = screen.getByRole("region", { name: "Your next step" });
     expect(within(next).getByRole("link", { name: "Find a company" }).getAttribute("href")).toBe("/explore");
     expect(document.querySelectorAll("main .bg-g-primary")).toHaveLength(1);
@@ -110,9 +120,9 @@ describe("My asks on the goal shell", () => {
     await waitFor(() => expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).toBe("4 referrals left"));
     const pill = screen.getAllByTestId("goal-credits-pill");
     expect(pill[0].getAttribute("href")).toBe("/plans");
-    // My asks is the current destination; the avatar identifies the account.
-    expect(screen.getAllByRole("link", { name: "My asks" }).some(link => link.getAttribute("aria-current") === "page")).toBe(true);
-    expect(screen.getAllByTestId("goal-avatar")[0].textContent).toBe("AB");
+    // My referrals is the current destination; the account menu identifies the signed-in account.
+    expect(screen.getAllByRole("link", { name: "My referrals" }).some(link => link.getAttribute("aria-current") === "page")).toBe(true);
+    expect(screen.getAllByRole("button", { name: "Account menu" })[0].textContent).toBe("AB");
     // The list comes from one endpoint; the balance from the credits summary. Nothing else is fetched.
     const urls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.map(([url]) => String(url));
     expect(urls).toContain("/api/company-referrals/mine");
@@ -171,27 +181,27 @@ describe("My asks on the goal shell", () => {
     stub([openAsk(42), openAsk(43), declined], slots(2));
     renderPage();
     const meter = await screen.findByTestId("asks-slots");
-    expect(meter.textContent).toBe("Open asks 2 of 3 · Free plan");
+    expect(meter.textContent).toBe("Open requests 2 of 3 · Free plan");
     expect(screen.queryByText(/slots are in use/)).toBeNull();
   });
 
   it("shows the plan's own label and cap, and Concierge's cap of 75", async () => {
     stub([openAsk(42)], slots(12, { plan: "land_concierge", planLabel: "Land Concierge", cap: 75, full: false, nextPlan: null }));
     renderPage();
-    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open asks 12 of 75 · Land Concierge plan");
+    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open requests 12 of 75 · Land Concierge plan");
   });
 
   it("says the slots did not load instead of drawing a fake count, and reloads them", async () => {
     const fetchMock = stub([openAsk(42)], { plan: "free", open: "two" });
     renderPage();
     expect(await screen.findByTestId("asks-slots-error")).toBeTruthy();
-    expect(screen.getByText("Open asks didn’t load.")).toBeTruthy();
+    expect(screen.getByText("Open requests didn’t load.")).toBeTruthy();
     expect(await screen.findByText("Product Designer")).toBeTruthy();
     fetchMock.mockImplementation(async url => String(url).includes("/api/credits/summary")
       ? { ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) }
       : { ok: true, status: 200, json: async () => ({ requests: [openAsk(42)], slots: slots(1) }) });
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
-    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open asks 1 of 3 · Free plan");
+    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open requests 1 of 3 · Free plan");
   });
 
   it("renders each ask as one link row to its thread, with the goal status vocabulary", async () => {
@@ -236,7 +246,7 @@ describe("My asks on the goal shell", () => {
     renderPage();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("We couldn’t reach skipwait.me. Check your connection and try again.");
-    expect(screen.queryByText("No asks yet.")).toBeNull();
+    expect(screen.queryByText("No referral requests yet.")).toBeNull();
   });
 
   it("treats a malformed list payload as an error, never as data", async () => {
