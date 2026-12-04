@@ -54,6 +54,14 @@ function operandOf(chunk: SQLChunk, joined: Joined): Operand {
   if (is(chunk, Column)) return cellOf(chunk, joined);
   if (is(chunk, Param)) return Array.isArray(chunk.value) ? chunk.value.map(item => toCell(item)) : toCell(chunk.value);
   if (Array.isArray(chunk)) return chunk.map(item => { const value = operandOf(item, joined); return Array.isArray(value) ? fail("nested list") : value; });
+  if (is(chunk, SQL)) {
+    const [open, value, close, ...rest] = significant(chunk);
+    if (textOf(open)?.trim().toUpperCase() === "CAST(" && value !== undefined && textOf(close)?.trim().toUpperCase() === "AS CHAR)" && rest.length === 0) {
+      const cell = operandOf(value, joined);
+      if (Array.isArray(cell)) return fail("CAST list");
+      return cell === null ? null : String(cell);
+    }
+  }
   return fail("operand");
 }
 

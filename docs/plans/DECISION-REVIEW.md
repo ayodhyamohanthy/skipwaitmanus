@@ -1387,3 +1387,12 @@ D-420's employer-parity ruling (9/10) and D-421's bounded growth release (8/10) 
 - **D-430/D-434/D-437, active requirements, 10/10:** named seeker/referrer moment, desktop/phone/entry/accessibility/language/network and honest empty/error states precede the build. No runtime, provider-permission or live-journey proof is supplied by this ruling.
 - **Action:** docs-only continuation ruling, packet and one assignment note/stamp; preserve todo, branch, queue order and owns. No price, money, identity, legal, dependency, migration or activation change.
 - **Cursor:** unchanged; bounded assigned-row review, not the outstanding full oldest-20/top-five D-206 inventory.
+
+### 2026-12-04, Codex GPT-6 · 203a (bounded impact-card release packet)
+
+- **Read receipt:** main `7ea5c5b89`, then `d1e10ff9b`; current instructions/BRIEF/PRD/AGENTS, continuity/collaboration/delegation, queue/roadmap/gate, D-426–D-468, D-104/D-106, retirement map, psychology/gauges and owning route/loader/shared/home/config sources. Three 25-second live-lock retries; official architect takeover `92e46f919`. Preserved predecessor draft `d954c2d37`, no PR, then integrated main as `d9ba93afd`; the original cline8 worktree's 23 dirty files remain untouched.
+- **D-055/D-106/D-180, active, 9/10:** voluntary aggregate recognition can bring seekers through the referrer's link; raw errors and retired nouns would undermine trust. Action: bounded failure-safety child and the missing goal mount/copy-source correction; three distinct answered requests, no payout or seeker field remain binding.
+- **D-393/D-430/D-437, active requirements, 10/10:** never create production QA impact to obtain a screenshot. Action: fictional local MySQL ready proof plus canonical demo suppression; explicitly distinguish local pixels from live acceptance and retain account/access/offline/copy/keyboard/phone coverage.
+- **D-450/D-461/D-467, active, 9/10:** preserve the current release position and warm-outreach journey gate; only insert the two file-owned children the release requires. No new outreach or switch authority is inferred.
+- **D-370/D-373, active, 9/10:** protected exact-green PR/auto-merge, without a review/model gate. Evidence: 4 existing suites / 59 tests passed; client schema canary confirms unknown-key stripping, not strict rejection. Runtime/captures/canonical/watch remain unverified.
+- **Cursor:** unchanged; bounded assigned-row review, not the outstanding full oldest-20/top-five D-206 inventory.

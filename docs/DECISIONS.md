@@ -2025,3 +2025,77 @@ here. Advance only this row's `syncedTo` to D-457, preserving status, carrier,
 order, dependencies and ownership. No owner policy, migration, runtime, source
 permission, spending, identity, money or release change. Affects tasks:
 SEARCH-careers-site-detect.
+
+## December 4 impact-card release execution ruling (decided under D-200)
+
+Official architect takeover `Codex GPT-6 · 203a`, claim `92e46f919`, preserved
+published draft `d954c2d37` and integrated main `d1e10ff9b`. D-106's route,
+shared builders and loader exist; the kit card was retired and the released
+`GoalReferrerHome` does not mount a replacement. Source inspection also found
+raw caught-error logging in `server/impactCardRoutes.ts:23-25`, no server-side
+Sentry call in that catch, and the retired noun in `shareImpact.acceptRateLabel`.
+The client schema strips unknown fields, confirmed by executing a seeker-name
+canary; it is not a strict server serialization boundary.
+
+**Ruling:** the [release packet](plans/SHARE-impact-card-release.md) supplies a
+file-owned safety child (fixed scrubbed load-failure reporting) and goal-home UI
+child (account-scoped read/copy/recovery plus the one shared requests-wording
+correction) immediately before the retained release, at its current D-450/D-461
+queue position. Both children stay dark. The parent owns production flag/config
+pins and composed proof, not a change to aggregate calculations or access.
+Ready-card proof uses fictional non-demo records only in the guarded local
+MySQL E2E database, with providers/email off and run-owned cleanup. Canonical
+Live QA uses the existing demo accounts and proves sandbox activity stays
+excluded. No production fixtures or new non-demo QA account are authorized.
+An eligible real account's optional ready capture needs its own authorization;
+local ready pixels and canonical integration pixels are labelled separately.
+
+Keep the three-distinct-answered-request floor, company/link verification,
+private no-store response, no-seeker payload and voluntary user-owned copying.
+No post, payout, reward, money, legal, login, schema, provider or dependency
+change. Release still needs both child outputs, exact required CI, canonical
+API/web identities/readiness, 1280/390/320 proof, rollback and a scoped 24-hour
+watch. Both switches remain off in this planning PR. No runtime fix or release
+is claimed. The packet includes the D-437 audience/device/entry/accessibility/
+language/network precheck, not a completed 10/10 rating.
+
+Recommendation 9/10: finish the missing presentation and existing safety gap
+without manufacturing production impact. Strongest counterargument: local
+fixtures do not prove a real user's ready card; keep that evidence limit
+explicit and prove canonical auth/suppression separately. Existing focused
+loader/route/shared/home checks passed 4 files / 59 tests in this session.
+Affects tasks: SHARE-impact-card-safety, SHARE-impact-card-ui,
+SHARE-impact-card-release. All three sync through D-468; unrelated order,
+status and holders remain unchanged.
+
+## December 4 seeker-journey evidence and execution repair (D-200/D-223/D-462)
+
+Official takeover `GPT-6.1 Sol · 0c45`, claim `afc606fa2`, preserved published
+precheck `184d4650b` and integrated main `284246b60`. The [audit proof](../design/goal-ui/captures/journey-seeker-10/PROOF.md)
+records inspected navigation 47348582770, API journeys 47330552045,
+accessibility 47330076062 and network 47329308441, with exact distinct API/web
+identities and real captures. Current navigation remains affected by #2089;
+#2030 already records the quote-recovery dead end. Both keep their existing
+owners. Existing `SEARCH-universal` owns company-only search wording.
+
+The current runners do not prove the seeker's complete UI send/quoted charge,
+sent state, My Requests and withdrawal at 320/390/1280. API creation is not UI
+proof, keyboard reaching Send is not submitting, and `/landed` explicitly has
+no hires. Register one file-owned `QA-seeker-journey-live` child immediately
+before retained acceptance in the [existing GROWTH packet](plans/GROWTH-playbook.md).
+It reuses the existing secret-backed workflow and D-393 identities/guards;
+no credentials leave Actions, no real payment/provider/admin access, no new
+dependency or flag, and only run-owned sandbox cleanup. Canonical irreversible
+outcome actions remain unpressed; local fictional terminal-state proof is
+labelled separately and cannot satisfy the final live-outcome requirement.
+
+The existing parent retains its ID, scope and `todo` status but uses fresh
+carrier `agent/queue/journey-seeker-10-acceptance` after the QA child and
+`SEARCH-universal` outputs (D-373 (6)). This docs-only audit must not be counted
+as completed acceptance. Preserve every other row/order/holder. Both rows are
+checked through D-468. Rating 9/10: exposes the missing user proof without
+inventing production outcomes; strongest counterargument is extra runner
+maintenance, addressed by reusing the existing workflow/contracts. Wide seeker
+outreach stays gated. This is execution of decided D-462 work, not a new owner
+policy, runtime repair, QA implementation, release or 10/10 claim.
+Affects tasks: QA-seeker-journey-live, JOURNEY-seeker-10.

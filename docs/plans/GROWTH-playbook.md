@@ -49,7 +49,88 @@
 - **Cross-posting bots** (Airbnb on Craigslist). Only people share, under each community's rules (GROWTH v3.1).
 - **Broad launches before supply** (Product Hunt, big Reddit posts). They send people to companies with nobody to refer them (D-426 go-live gate).
 
+## Seeker journey execution repair (D-462, December 4 audit)
+
+The [inspected evidence](../../design/goal-ui/captures/journey-seeker-10/PROOF.md)
+does not certify the seeker journey. Existing issues #2030 (quote recovery) and
+#2089 (seeker Inbox) stay with their existing picker owners. `SEARCH-universal`
+already owns the misleading company-only search wording; do not duplicate it.
+Green navigation, API transitions and an empty `/landed` page are not a complete
+UI journey or a received referral.
+
+### QA-seeker-journey-live (Tier 1, existing-journey QA only)
+
+User moment: a seeker wants to send one correctly priced private request, keep
+their draft through a failure, and understand a real reply. The D-437 precheck
+in the linked proof applies at 320/390/1280, keyboard and screen-reader semantics, every
+supported language, shared/direct entry, slow/offline connections and honest
+empty/error states. Human: uncertainty reduction and reduced effort from
+`docs/PSYCHOLOGY.md`; the person should thank us for exposing a broken step,
+not be misled by a passing API-only check. Gauge 8/8 and Agent 4/4 are targets,
+not achieved scores.
+
+One integration owner adds a manual `seeker-journey` mode to the existing
+`.github/workflows/live-qa.yml`, following `referrer-journey`. Owned files are
+`scripts/live-qa-seeker-journey.mjs`, `scripts/liveQaSeekerJourney.mjs`,
+`scripts/liveQaSeekerJourney.test.ts`, `scripts/liveQaWorkflows.test.ts`,
+`e2e/seeker-journey.e2e.ts`, that workflow, `docs/plans/QA-automated-testers.md`,
+this packet and `design/goal-ui/captures/journey-seeker-10/runner/**`.
+Reuse the existing canonical origin, demo identities, D-393 sandbox company,
+typed journey contracts, free-only wallet checks and secret transport. No new
+dependency, credential, production flag, provider call, payment or admin access.
+
+1. Lock and test the runner's step/results contract before orchestration. Each
+   result records audience, route, viewport, actual UI action, assertion, capture
+   and failure; missing steps fail. Credentials, cookies and tokens never enter
+   output or artifacts. Fake adapters are for isolated guard tests, never live proof.
+2. On the canonical site, sign in only inside Actions with the existing demo
+   secrets. Verify the exact actor before every write. Through visible UI, exercise
+   the landing/home entry, company and title-plus-city search, company pages with
+   and without referrers, and the sandbox request's quote before Send. Never send
+   to a real employee or any company outside the established sandbox contract.
+3. Fill and submit the actual composer, observe its sent state, open that same
+   request in My Requests and withdraw through the UI. Verify the returned request
+   id, displayed quote and keyed ledger, not an aggregate wallet delta. Include
+   direct/shared entry and signed-in 320/390/1280; preserve the selected role/company.
+4. Exercise keyboard navigation, accessible names and focus through the same
+   states, plus the existing slow-4G budgets and offline draft/retry invariants.
+   Reuse the existing network helper; no route fulfillment, state injection,
+   hidden controls or API creation substituted for the seeker's UI actions.
+5. Use the demo referrer only to prepare this run's accepted request, then inspect
+   the seeker's actual accepted conversation and next step. Do not falsely press
+   `I got the referral email` or commit an irreversible Referred/hired transition
+   on production. Prove terminal UI with explicitly labelled fictional data only
+   in guarded local MySQL E2E; that is not a canonical received-referral proof.
+   The parent still owes a truthful authorized live outcome before certification.
+6. Cleanup is identity-bound, note/id-bound and proven from the final request
+   list and keyed ledger. A response loss, partial failure or cleanup failure is
+   visible and nonzero; touch no pre-existing request and blindly retry no write.
+   Record exact stable API/web SHAs, no sideways scroll and readable captures.
+
+Required regression cases: wrong actor/company refuses before writes; secrets
+stay redacted; displayed quote and actual debit disagree; a UI step is missing;
+offline/replayed send creates once; lost response and partial cleanup cannot pass;
+and irreversible production outcome controls are refused. Tests must assert these
+consumer-visible safety properties, not selector strings or mocked success echoes.
+Run focused tests, typecheck, workflow/scope checks and required protected CI;
+dispatch once on the carrier and inspect its actual artifacts. A truthful red
+product result is reported, never suppressed or rerun merely to obtain green.
+The QA row is done when the runner, guard tests, complete attempted-run evidence
+and cleanup proof land; the parent requires a fully passing journey after fixes.
+
+### Retained JOURNEY-seeker-10 acceptance
+
+This audit lands on `agent/queue/journey-seeker-10`; remaining acceptance uses
+`agent/queue/journey-seeker-10-acceptance` under the same row (D-373 (6)), after
+`QA-seeker-journey-live` and `SEARCH-universal`. This prevents a docs-only audit
+merge being counted as completed acceptance. Keep existing bug owners and every
+other row/order unchanged. Re-run the full D-462 journey only after its relevant
+fixes; preserve the 320, real-outcome, screen-reader and exact-release evidence
+gaps until actually closed. Wide seeker outreach remains gated. Registration
+changes no runtime or founder-reserved rule and is not a 10/10 verdict.
+
 ## Status
 
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
+- JOURNEY-seeker-10: audit takeover — GPT-6.1 Sol · 0c45 — 2026-12-04 — [inspected runs and captures](../../design/goal-ui/captures/journey-seeker-10/PROOF.md); #2030/#2089 and UI/320/outcome gaps keep certification open; missing runner registered, remaining acceptance retained on a fresh carrier.
 - JOURNEY-referrer-10: in progress — Claude Code · db76 — 2026-12-04 — run 1 not yet 10/10: every QA-drivable step passed; 3 findings and 6 untested steps are rows `JOURNEY-ref-signin-footer`, `JOURNEY-ref-allowance-pill`, `JOURNEY-ref-label-spacing` and `QA-referrer-journey-live` (D-467), then re-run. Warm referrer outreach waits. Proof: `design/goal-ui/captures/journey-referrer-10/PROOF.md`.
