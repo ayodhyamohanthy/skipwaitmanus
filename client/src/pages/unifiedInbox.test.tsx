@@ -64,7 +64,8 @@ describe("UnifiedInbox", () => {
   it("lists asking threads with unread state linking to the thread", async () => {
     stubAll(ASKING, [], []);
     renderInbox();
-    const row = await screen.findByLabelText(/Your referrer · Wipro, Product Designer, Accepted, 2 unread/);
+    const row = await screen.findByRole("link", { name: /^Your referrer · Wipro\s*Accepted\s*Product Designer.*, 2 unread$/ });
+    expect(row.hasAttribute("aria-label")).toBe(false);
     expect(row.getAttribute("href")).toBe("/conversation/11");
     expect(row.textContent).toContain("2 new messages");
   });
@@ -72,7 +73,7 @@ describe("UnifiedInbox", () => {
   it("shows referring threads with hidden seeker identity, never names", async () => {
     stubAll([], REFERRING_NEW, []);
     renderInbox();
-    const row = await screen.findByRole("link", { name: /^Seeker · identity hidden, .*New referral request/ });
+    const row = await screen.findByRole("link", { name: /^Seeker · identity hidden.*New referral request/ });
     expect(within(row).getByText("Seeker · identity hidden")).toBeTruthy();
     expect(within(row).getByText("New referral request")).toBeTruthy();
     expect(within(row).getByText(/New referral request to review/)).toBeTruthy();
@@ -90,10 +91,10 @@ describe("UnifiedInbox", () => {
   it("filters by side and searches without inventing results", async () => {
     stubAll(ASKING, REFERRING_NEW, []);
     renderInbox();
-    await screen.findByRole("link", { name: /^Your referrer · Wipro,/ });
+    await screen.findByRole("link", { name: /^Your referrer · Wipro/ });
     fireEvent.click(await screen.findByRole("button", { name: /^Referring/ }));
-    expect(screen.queryByRole("link", { name: /^Your referrer · Wipro,/ })).toBeNull();
-    expect(await screen.findByRole("link", { name: /^Seeker · identity hidden,/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /^Your referrer · Wipro/ })).toBeNull();
+    expect(await screen.findByRole("link", { name: /^Seeker · identity hidden/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^All/ }));
     fireEvent.change(screen.getByPlaceholderText("Search"), { target: { value: "tcs" } });
     expect(screen.getByText("No matching conversations.")).toBeTruthy();
@@ -111,7 +112,7 @@ describe("UnifiedInbox", () => {
   it("opens a verified referrer's new request from its row and next step, without a separate queue", async () => {
     stubAll([], REFERRING_NEW, REFERRING_DONE);
     renderInbox();
-    const row = await screen.findByRole("link", { name: /^Seeker · identity hidden,/ });
+    const row = await screen.findByRole("link", { name: /^Seeker · identity hidden/ });
     expect(row.getAttribute("href")).toBe("/conversation/21?from=inbox");
     expect(screen.getByRole("link", { name: "Review the request" }).getAttribute("href")).toBe(row.getAttribute("href"));
     expect(screen.queryByRole("link", { name: /review queue/i })).toBeNull();
@@ -122,7 +123,7 @@ describe("UnifiedInbox", () => {
     stubAll(ASKING, REFERRING_NEW, []);
     replies.access = UNVERIFIED_ACCESS;
     renderInbox();
-    await screen.findByRole("link", { name: /^Your referrer · Wipro,/ });
+    await screen.findByRole("link", { name: /^Your referrer · Wipro/ });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/access", expect.anything()));
     expect(fetchMock.mock.calls.map(([url]) => String(url)).sort()).toEqual(["/api/company-referrals/access", "/api/company-referrals/mine"]);
     expect(screen.queryByText(/Review queue/)).toBeNull();
@@ -134,7 +135,7 @@ describe("UnifiedInbox", () => {
     stubAll(ASKING, REFERRING_NEW, []);
     replies.access = UNVERIFIED_ACCESS;
     renderInbox();
-    await screen.findByRole("link", { name: /^Your referrer · Wipro,/ });
+    await screen.findByRole("link", { name: /^Your referrer · Wipro/ });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/access", expect.anything()));
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/inbox?scope="))).toBe(false);
     expect(screen.queryByText("Seeker · identity hidden")).toBeNull();
@@ -144,8 +145,8 @@ describe("UnifiedInbox", () => {
     userState.user = PERSONAL_USER;
     stubAll(ASKING, REFERRING_NEW, []);
     renderInbox();
-    expect(await screen.findByRole("link", { name: /^Seeker · identity hidden,/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /^Your referrer · Wipro,/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Seeker · identity hidden/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Your referrer · Wipro/ })).toBeTruthy();
   });
 
   it("shows a failed verification check as a load error, never as a seeker-only inbox, then recovers on retry", async () => {
@@ -157,7 +158,7 @@ describe("UnifiedInbox", () => {
     expect(screen.queryByText("No conversations yet.")).toBeNull();
     replies.access = VERIFIED_ACCESS;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("link", { name: /^Seeker · identity hidden,/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Seeker · identity hidden/ })).toBeTruthy();
     expect(screen.queryByText("We couldn't load your inbox.")).toBeNull();
   });
 
@@ -170,7 +171,7 @@ describe("UnifiedInbox", () => {
     expect(screen.queryByText("No conversations yet.")).toBeNull();
     replies.mine = { body: { requests: ASKING } };
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("link", { name: /^Your referrer · Wipro,/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Your referrer · Wipro/ })).toBeTruthy();
     expect(screen.queryByText("We couldn't load your inbox.")).toBeNull();
   });
 
@@ -178,7 +179,7 @@ describe("UnifiedInbox", () => {
     stubAll(ASKING, [], []);
     replies.fresh = "network";
     renderInbox();
-    expect(await screen.findByRole("link", { name: /^Your referrer · Wipro,/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Your referrer · Wipro/ })).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Some conversations could not load."));
   });
 

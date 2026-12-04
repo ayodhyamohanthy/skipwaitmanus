@@ -37,6 +37,16 @@ export async function installReadOnlyGuard(context) {
 }
 
 /** The note that marks this check's own demo request, so a later run can sweep one a crashed run left behind. */
+/**
+ * The keyboard target that opens this run's demo request in the referrer inbox. The inbox links a fresh request from
+ * both its next-step block and its list row, so the selector picks the first in reading order; an exact href keeps it
+ * from ever reaching another person's request.
+ */
+export function demoRequestLinkSelector(requestId) {
+  if (!Number.isSafeInteger(requestId) || requestId < 1) throw new Error("a11y demo request: invalid request id");
+  return `a[href="/conversation/${requestId}?from=inbox"] >> nth=0`;
+}
+
 export const A11Y_DEMO_NOTE = "QA demo request: opens the referrer request view for the accessibility check, withdrawn by this run.";
 /** The request view opens a fresh demo request each run; one label keeps its findings on one issue (D-409). */
 const DEMO_CONVERSATION = "/conversation/:demo-request";
@@ -321,7 +331,9 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
       if (!Array.isArray(body?.requests)) { entry.fails.push("demo request list could not be verified"); return; }
       if (!body.requests.some(row => row.id === demo.id && row.status === "pending")) { entry.fails.push("this run's demo request did not reach the demo referrer's inbox"); return; }
       const href = `/conversation/${demo.id}?from=inbox`;
-      if (!await walk(page, entry, "Open this run's demo request", `a[href="${href}"]`, "Enter")) return;
+      // The inbox links a fresh request twice: "Review the request" in the next-step block and its row in the list.
+      // Both open the same conversation; the first in reading order is the one a keyboard user reaches first.
+      if (!await walk(page, entry, "Open this run's demo request", demoRequestLinkSelector(demo.id), "Enter")) return;
       expectedPath = `/conversation/${demo.id}`;
       await page.waitForURL(url => url.origin === ORIGIN && url.pathname === expectedPath, { timeout: TIMEOUT });
       await page.locator('[data-testid="goal-referrer-conversation"] h1').waitFor({ state: "visible", timeout: TIMEOUT });
