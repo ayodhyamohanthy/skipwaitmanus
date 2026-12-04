@@ -239,6 +239,8 @@ Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` 
 
 
 ## Status
+- SEARCH-jobs-results-release: in progress — Codex GPT-6 · b0ce — 2026-12-04 — branch `agent/queue/search-jobs-results-release`, claim `835413dbc`; release validation, canonical captures and the 24-hour Sentry watch remain unverified.
+
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: done — Claude Code · abf4 — 2026-12-03 — merged main `2efd886b0` (kept `jobs-index-sweep` last); `CAREERS_SITE_ENABLED` (false) gates the site check, refresh, route and link; 429/403 host back-off, soft-404 guard and honest JobPosting dates added; D-452 source tests (seven providers linked but never requested, robots-disallowed job pages unread); careers link ported from `3ab83cadf` and verified with captures at 1280/390; `SEARCH-careers-site-release` registered. Unverified: real sites, signed-in journeys and canonical acceptance (the release row's sandbox run and live check).
 - SEARCH-careers-site-detect: unblock — Codex GPT-6 · ccc4 — December 3, 2026 — lock `78e669939`, published carrier `413387a87`; isolated continuation preserves prior local edits; runtime, source permission, full gate and canonical acceptance remain unverified.
