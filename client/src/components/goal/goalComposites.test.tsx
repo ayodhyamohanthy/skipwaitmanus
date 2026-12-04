@@ -36,7 +36,7 @@ function stubMatchMedia(desktop: boolean) {
 beforeEach(() => stubMatchMedia(true));
 
 const SHELL_PROPS = {
-  active: "queue" as const,
+  active: "find" as const,
   pageTitle: "Referral queue",
   credits: null,
   account: { initials: "AB" },
@@ -52,7 +52,7 @@ function renderInRouter(ui: ReactElement) {
 
 describe("GoalShell", () => {
   it("links every nav item to its route, with aria-current on the active one", () => {
-    renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer><p>content</p></GoalShell>);
+    renderInRouter(<GoalShell {...SHELL_PROPS} active="queue" verifiedReferrer><p>content</p></GoalShell>);
     const primaryNavs = screen.getAllByRole("navigation", { name: /primary/i });
     expect(primaryNavs.length).toBeGreaterThan(0);
     const current = screen.getAllByRole("link", { current: "page" });
@@ -104,6 +104,16 @@ describe("GoalShell", () => {
     expect(retryButton).not.toBeNull();
     if (retryButton) fireEvent.click(retryButton);
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it.each(["ready", "loading", "error"] as const)("hides the %s seeker allowance on referrer surfaces without expanding the phone header", state => {
+    const credits = state === "ready" ? { state, count: 3 } : state === "loading" ? { state } : { state, onRetry: vi.fn() };
+    renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer credits={credits} referralCountLinked={false}><p>content</p></GoalShell>);
+    expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(screen.getByTestId("goal-shell").className).not.toContain("88px");
+    expect(screen.getByRole("banner").className).not.toContain("88px");
+    expect(screen.getByRole("link", { name: "Alerts" })).toBeTruthy();
   });
 
   it("renders no credits pill when credits is null", () => {
