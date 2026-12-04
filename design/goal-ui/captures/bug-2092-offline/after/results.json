@@ -1,0 +1,22 @@
+[
+  {
+    "width": 390,
+    "passed": true,
+    "readyMs": 1817,
+    "cachedAssets": 65,
+    "failedAssets": [],
+    "pageErrors": [],
+    "keyboardRetry": true,
+    "reconnect": true
+  },
+  {
+    "width": 1280,
+    "passed": true,
+    "readyMs": 1884,
+    "cachedAssets": 65,
+    "failedAssets": [],
+    "pageErrors": [],
+    "keyboardRetry": true,
+    "reconnect": true
+  }
+]

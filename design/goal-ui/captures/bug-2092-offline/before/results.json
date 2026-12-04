@@ -1,0 +1,93 @@
+[
+  {
+    "width": 390,
+    "steps": [
+      "online home",
+      "worker ready",
+      "offline document"
+    ],
+    "failedRequests": [
+      "/api/csp-report",
+      "/api/trpc/auth.me",
+      "/api/4511451074723920/envelope/",
+      "/api/4511451074723920/envelope/",
+      "/assets/GoalOffline-CZCnxFEo.js",
+      "/assets/refresh-cw-BdCt1KQC.js",
+      "/api/csp-report",
+      "/api/trpc/auth.me",
+      "/assets/GoalOffline-CZCnxFEo.js",
+      "/assets/refresh-cw-BdCt1KQC.js",
+      "/api/4511451074723920/envelope/",
+      "/api/4511451074723920/envelope/",
+      "/api/4511451074723920/envelope/",
+      "/api/4511451074723920/envelope/"
+    ],
+    "pageErrors": [],
+    "controlled": true,
+    "cachedAssets": [
+      "/offline",
+      "/manifest.webmanifest",
+      "/brand/favicon.svg",
+      "/brand/icon-192.png",
+      "/brand/icon-512.png",
+      "/brand/icon-maskable.png",
+      "/assets/index-DgcmZALB.js",
+      "/assets/index-CkxQG6ek.css",
+      "/assets/Offline-CWz6wWS4.js",
+      "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+      "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+      "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+      "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2"
+    ],
+    "status": 200,
+    "passed": false,
+    "failure": "TimeoutError: locator.waitFor: Timeout 10000ms exceeded.",
+    "path": "/offline"
+  },
+  {
+    "width": 1280,
+    "steps": [
+      "online home",
+      "worker ready",
+      "offline document"
+    ],
+    "failedRequests": [
+      "/api/csp-report",
+      "/api/trpc/auth.me",
+      "/assets/GoalOffline-CZCnxFEo.js",
+      "/assets/refresh-cw-BdCt1KQC.js",
+      "/api/4511451074723920/envelope/",
+      "/api/4511451074723920/envelope/",
+      "/api/csp-report",
+      "/api/trpc/auth.me",
+      "/assets/GoalOffline-CZCnxFEo.js",
+      "/assets/refresh-cw-BdCt1KQC.js",
+      "/api/4511451074723920/envelope/",
+      "/api/4511451074723920/envelope/",
+      "/api/4511451074723920/envelope/",
+      "/api/4511451074723920/envelope/"
+    ],
+    "pageErrors": [],
+    "controlled": true,
+    "cachedAssets": [
+      "/offline",
+      "/manifest.webmanifest",
+      "/brand/favicon.svg",
+      "/brand/icon-192.png",
+      "/brand/icon-512.png",
+      "/brand/icon-maskable.png",
+      "/assets/index-DgcmZALB.js",
+      "/assets/index-CkxQG6ek.css",
+      "/assets/Offline-CWz6wWS4.js",
+      "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+      "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+      "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+      "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+      "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2"
+    ],
+    "status": 200,
+    "passed": false,
+    "failure": "TimeoutError: locator.waitFor: Timeout 10000ms exceeded.",
+    "path": "/offline"
+  }
+]
