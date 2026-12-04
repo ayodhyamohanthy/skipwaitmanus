@@ -237,9 +237,38 @@ No price, money rule, login rule or legal text changes. Nothing is charged befor
 ### SEARCH-jobs-results-release (Tier 2, owner Dec 3: "pusht o production whatever is built")
 Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` in `shared/jobsResults.ts`, keeping `false` as the one-line rollback. Before the flip: the existing results-page tests pass with the switch on (update only tests that pin the off state, keeping an explicit rollback test that the off value still serves the old page and 404s the API); `pnpm check`, focused tests and `pnpm build`; captures of a real title search (for example "software engineer") at 1280, 390 and 320 against local data, plus empty, error and detail-sheet states. After deploy: the same search on skipwait.me at 1280 and 390, `GET /api/jobs/results?q=engineer` answers 200 with jobs and counts, and 24 hours of Sentry with no new issue from `/jobs`. Human: a seeker who types a job title wants a list they can scan and filter in seconds, like LinkedIn; the summary is labelled as a summary and Apply goes to the company's site.
 
+#### December 4 release continuation
+
+Read receipt: main `7ea5c5b8970a332b330e68f4995585611924d62d`; local
+`instructions.md`, current BRIEF/PRD/AGENTS, continuity/collaboration/delegation,
+BUGFREE_GATE, roadmap, this packet and decisions D-425–D-468 checked. The official
+picker resumed `Codex GPT-6 · b0ce` after two 25-second lock retries. Prior carrier
+`72bf0e528` held only the start note; its unpublished release edits/captures were
+inspected and preserved in the earlier worktree, then resumed in isolation on the
+same carrier. L1/L2: a seeker can scan actual jobs and enter the existing private
+request flow. No price, schema, dependency, sign-in method or charging change.
+
+The switch-on contract and the missing existing header actions were reproduced
+as three failing tests before implementation. The new page now keeps Sign in
+and the signed-in My referrals link through the existing discovery account slot.
+Explicit switch-off route and old-page tests remain, while the default-page test
+uses the released source switch. Local public-catalog replay proves UI behavior
+only; production SQL, authenticated journeys, exact release and the post-release
+24-hour watch are separate acceptance checks.
+
+Local evidence on December 4: all 202 focused tests in eight files pass;
+`pnpm check`, the production build, token audit, migration lint and deployment
+trigger coverage pass. The [release harness and captures](../../design/goal-ui/captures/jobs-results-release/)
+replay 50 real public catalog rows through the Express route and built client at
+1280/390/320; all 14 axe scans have zero violations, and there are no page errors
+or results-page overflow. The full local suite was attempted under machine load
+above 100 and hit timeouts in checkout classification, export, clone-cleanup,
+Sentry privacy and the 50-row UI case; the latter passes in the focused run.
+Exact-head required CI must establish the complete gate before landing.
 
 ## Status
-- SEARCH-jobs-results-release: in progress — Codex GPT-6 · b0ce — 2026-12-04 — branch `agent/queue/search-jobs-results-release`, claim `835413dbc`; release validation, canonical captures and the 24-hour Sentry watch remain unverified.
+
+- SEARCH-jobs-results-release: in progress — Codex GPT-6 · b0ce — 2026-12-04 — carrier `72bf0e528`, main `7ea5c5b89`; 202 focused tests, typecheck/build/static checks and 1280/390/320 captures with 14 clean axe scans pass; full local suite has timeouts, exact-head CI/canonical release/24-hour Sentry watch remain unverified.
 
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: done — Claude Code · abf4 — 2026-12-03 — merged main `2efd886b0` (kept `jobs-index-sweep` last); `CAREERS_SITE_ENABLED` (false) gates the site check, refresh, route and link; 429/403 host back-off, soft-404 guard and honest JobPosting dates added; D-452 source tests (seven providers linked but never requested, robots-disallowed job pages unread); careers link ported from `3ab83cadf` and verified with captures at 1280/390; `SEARCH-careers-site-release` registered. Unverified: real sites, signed-in journeys and canonical acceptance (the release row's sandbox run and live check).
