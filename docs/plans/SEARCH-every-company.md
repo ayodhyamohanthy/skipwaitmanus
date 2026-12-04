@@ -154,6 +154,59 @@ The index today learns a company only when a seeker searches for it. Find the wo
 
 Tests red first: token extraction for every permitted host and rejection of every other host (SmartRecruiters, Rippling, BambooHR never queued, D-452 (5)); a replayed month adds nothing; switch off makes no request; a failed proof never reaches the directory. Acceptance: required CI; then a sandbox run with a recorded index fixture adds candidates and the sweep proves some of them.
 
+#### Initial contracts/extraction step (Dec 4, GPT-6.1 Sol · a23a)
+
+Read receipt: main `7ea5c5b8970a332b330e68f4995585611924d62d`, claim
+`838a982bdaaef7070f50fb7f465f299583f25529`; BRIEF/PRD/AGENTS,
+COLLABORATION, this row, its assignment, existing catalog/source contracts,
+D-452 and D-465–D-468 checked. The prior outcome is the claim only, with no
+prior implementation. D-465 supplies discovery authority; newer D-466–D-468
+do not change this row. Growth loop L1; no charge or paid-send change.
+
+10/10 precheck: a seeker searching for a company wants genuine jobs quickly,
+fears a namesake's jobs or false completeness, and expects a trustworthy next
+step; a referrer expects their employer's identity never to be guessed. Use
+effort reduction (Fogg Behavior Model, `docs/PSYCHOLOGY.md`) honestly: discover
+ahead of searches, but prove ownership before display. People would thank us
+for less search effort, not invented coverage. Across countries, supported
+languages, entry paths, desktop/phone, keyboard/screen readers and slow/offline
+networks, preserve the existing jobs and empty/error/retry flows. This pure
+step handles malformed input deterministically without I/O; it proves no new
+UI, directory admission, source permission or live journey.
+
+Scope: only `@shared/boardDiscovery.ts`, `@shared/boardDiscovery.test.ts` and
+this packet. Strict source-discriminated candidates separate Common Crawl
+board addresses from Wikidata official-company claims; neither is ownership
+proof. Board tokens retain the readers' lowercase ASCII letter/digit/hyphen
+shape and 63-character cap (below the catalog's 120); URLs cap at 2,000,
+company names/domains reuse the index's 160/255 limits, and canonical Wikidata
+IDs cap at 21 characters. Employee count is a nullable nonnegative safe integer.
+The extractor emits a canonical HTTPS root, drops queries/fragments, and
+never derives a company domain from a board token. Archived HTTP may normalize
+only on the same allowlisted hosts; credentials, every explicit port (default
+included), host tricks and encoded path separators/dots are refused. Personio
+keeps its `.de`/`.com` host; Workable's legacy tenant host normalizes to
+`apply.workable.com/<token>/`. Only the packet's named Greenhouse/Lever regions
+are admitted; regional expansion needs a region-aware identity contract.
+
+Verification (Dec 4): `pnpm vitest run shared/boardDiscovery.test.ts` first
+failed with the expected missing `./boardDiscovery` module (exit 1), then
+passed all 116 extraction/strict-contract tests after implementation (exit 0).
+A verification worker then found TS1501 on the unnecessary regex `u` flag;
+removed that flag only, leaving the repository compiler target unchanged.
+The 116 focused tests pass again (exit 0). A TypeScript API `createProgram`
+with repository compiler options and exactly the two new files as roots checked
+352 source files including imports: zero unfiltered `getPreEmitDiagnostics`
+diagnostics (exit 0), no emit invocation or build-info write. Full `pnpm check`
+remains unverified after its prior 120 s and 600 s timeouts, not green; it was
+not repeated for this correction. `git diff --check` passed (exit 0).
+`BOARD_DISCOVERY_ENABLED` stays false. No runtime, network, schema, migration,
+config or dependency change.
+Still required: Common Crawl terms/rate-limit evidence before the first run,
+candidate migration/storage, monthly replay-safe readers, sweep integration and
+ownership proof, disabled/no-request tests, required CI and sandbox/canonical
+acceptance. Runtime acceptance is unverified.
+
 ### SEARCH-full-description (Tier 2, D-465 (6), switch `JOB_FULL_DESCRIPTION_ENABLED`, off)
 The job detail panel (`/jobs`, company pages) shows the stored summary at once, then the full description from that job's own posting:
 1. `GET /api/jobs/:id/description` reads the one posting from its source (Greenhouse job endpoint with content, Lever posting, Ashby board read shared with the 15-minute on-open refresh of D-452 (8), or the careers page's `JobPosting.description`), caches it 15 minutes, and returns it reduced to an allow-list of headings, paragraphs, lists and plain text; no scripts, styles, images, forms or outside links (tests pin every stripped element).
@@ -239,6 +292,7 @@ Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` 
 
 
 ## Status
+- SEARCH-board-discovery: in progress — GPT-6.1 Sol · a23a — 2026-12-04 — branch agent/queue/search-board-discovery
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: done — Claude Code · abf4 — 2026-12-03 — merged main `2efd886b0` (kept `jobs-index-sweep` last); `CAREERS_SITE_ENABLED` (false) gates the site check, refresh, route and link; 429/403 host back-off, soft-404 guard and honest JobPosting dates added; D-452 source tests (seven providers linked but never requested, robots-disallowed job pages unread); careers link ported from `3ab83cadf` and verified with captures at 1280/390; `SEARCH-careers-site-release` registered. Unverified: real sites, signed-in journeys and canonical acceptance (the release row's sandbox run and live check).
 - SEARCH-careers-site-detect: unblock — Codex GPT-6 · ccc4 — December 3, 2026 — lock `78e669939`, published carrier `413387a87`; isolated continuation preserves prior local edits; runtime, source permission, full gate and canonical acceptance remain unverified.
