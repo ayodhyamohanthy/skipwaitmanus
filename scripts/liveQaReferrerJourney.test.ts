@@ -5,6 +5,7 @@ import {
   markdownOf, ownLinkPrivacyProblems, requestLinkSelector, stepOf,
 } from "./liveQaReferrerJourney.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
+import { runReferrerJourney } from "./live-qa-referrer-journey.mjs";
 
 describe("referrer journey widths and names", () => {
   it("drives the three widths the proof asks for, phones first", () => {
@@ -133,5 +134,23 @@ describe("summary, exit code and bug filing", () => {
     expect(text).toContain("accept · 390px");
     expect(text).toContain("**FAIL:** Accept did not move the request to Accepted");
     expect(text).toContain("Requests made: 11, 12");
+  });
+});
+
+describe("the runner fails closed", () => {
+  it("writes its evidence, fails and sends nothing when the demo passwords are missing", async () => {
+    const files = new Map<string, string>();
+    const sent: string[] = [];
+    const context = { route: async () => {}, close: async () => {}, request: { post: async (url: string) => { sent.push(url); throw new Error("no"); }, get: async (url: string) => { sent.push(url); throw new Error("no"); }, fetch: async (url: string) => { sent.push(url); throw new Error("no"); } } };
+    const browser = { newContext: async () => context, close: async () => {} };
+    const { code, summary } = await runReferrerJourney({
+      passwords: {}, launch: async () => browser, fetchText: async () => { throw new Error("offline"); },
+      mkdir: async () => undefined, writeFile: async (file: string, text: string) => { files.set(file, text); }, outDir: "out",
+    });
+    expect(code).toBe(1);
+    expect(sent).toEqual([]);
+    expect(summary.roles[0].signIn).toMatchObject({ ok: false, message: "REVIEWER_SEEKER_PASSWORD secret is missing" });
+    expect(summary.requests.made).toEqual([]);
+    expect(JSON.parse(files.get("out/referrer-journey/summary.json") ?? "{}").mode).toBe("referrer-journey");
   });
 });

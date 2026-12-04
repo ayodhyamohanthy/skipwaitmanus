@@ -14,10 +14,10 @@ on:
         options: [both, seeker, referrer, employer, all]
         default: both
       mode:
-        description: "navigate, journeys (demo only, no money), passkey (demo seeker), or a11y (read-only axe and keyboard journeys)"
+        description: "navigate, journeys (demo only, no money), passkey (demo seeker), a11y (read-only axe and keyboard journeys), network, or referrer-journey (demo referrer through the UI, no money)"
         required: false
         type: choice
-        options: [navigate, journeys, passkey, a11y, network]
+        options: [navigate, journeys, passkey, a11y, network, referrer-journey]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   live-qa:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     # QA-auto-issues (D-409): each QA job may update only its own keyed bug issues.
     permissions:
@@ -172,6 +172,60 @@ jobs:
           path: live-qa/a11y/
           retention-days: 14
 
+
+  # QA-referrer-journey-live (D-462 G1-G6): the demo referrer's journey through the UI on run-owned sandbox requests;
+  # Mark as referred stops at its confirmation. Dispatch only: each run makes, decides and withdraws demo requests.
+  referrer-journey:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'referrer-journey'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Drive the referrer journey
+        id: referrer_journey
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-referrer-journey.mjs
+      - name: File referrer journey bugs
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/qa-file-bugs.mjs live-qa/referrer-journey/summary.json
+      - name: Upload referrer journey evidence
+        if: ${{ always() && hashFiles('live-qa/referrer-journey/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-referrer-journey-${{ steps.referrer_journey.outputs.web_sha || github.run_id }}
+          path: live-qa/referrer-journey/
+          retention-days: 14
 
   # QA-slow-network: phone budgets and a cleaned-up demo-seeker offline retry.
   network:
