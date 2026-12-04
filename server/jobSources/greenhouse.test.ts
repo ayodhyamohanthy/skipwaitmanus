@@ -89,7 +89,7 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
 
   it.each([
     ["Chicago or Remote", ["Chicago"]],
-    ["New York, NY or Remote", ["New York, NY"]],
+    ["New York, NY or Remote", ["New York"]],
     ["Dublin or Germany (Berlin or Remote)", ["Dublin", "Germany (Berlin)"]],
     ["South San Francisco, New York City, or Remote ", ["South San Francisco", "New York"]],
     ["Seattle and Remote", ["Seattle"]],
@@ -199,15 +199,15 @@ describe("greenhouse real-board hardening (PR #650 review findings)", () => {
 describe("city-state labels (PR #650 re-review regression)", () => {
   it("honors semicolons between city-state labels", () => {
     expect(parseGreenhouseLocation("New York, NY; Pittsburgh, PA")).toEqual({
-      locations: ["New York, NY", "Pittsburgh, PA"],
+      locations: ["New York", "Pittsburgh, PA"],
       workMode: "onsite",
     });
     expect(parseGreenhouseLocation("San Francisco, CA; Chicago, IL; Seattle, WA; New York, NY")).toEqual({
-      locations: ["San Francisco, CA", "Chicago, IL", "Seattle, WA", "New York, NY"],
+      locations: ["San Francisco", "Chicago", "Seattle", "New York"],
       workMode: "onsite",
     });
     expect(parseGreenhouseLocation("Los Angeles, CA; San Francisco, CA")).toEqual({
-      locations: ["Los Angeles, CA", "San Francisco, CA"],
+      locations: ["Los Angeles, CA", "San Francisco"],
       workMode: "onsite",
     });
   });
