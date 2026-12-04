@@ -37,7 +37,7 @@ export function goalNote(thread: InboxThread): string {
 
 /**
  * One conversation: mark, who, dot+text status, role and note. The whole row is the link, named by the text a person
- * sees (WCAG 2.5.3, #1950/#2065); only the unread count is added, for screen readers.
+ * sees (WCAG 2.5.3, issues 1950 and 2065); only the unread count is added, for screen readers.
  */
 export function ThreadRow({ thread }: { thread: InboxThread }) {
   const view = threadView(thread);
