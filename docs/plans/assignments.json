@@ -524,7 +524,7 @@
       "tier": 1,
       "lane": "share-impact-card-safety",
       "branch": "agent/queue/share-impact-card-safety",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-468",
       "dependsOn": [],
       "owns": [
