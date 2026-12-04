@@ -11,9 +11,8 @@
 // composer with canMessage(role, request) and threadApi already drops the
 // candidate name and files before acceptance; this page renders only what it
 // is given and never derives identity itself.
-// Money (D-055): a referrer is never paid or charged, so nothing here names a
-// credit, a plan or a price; GoalAppShell drops the credits pill on the
-// server's verified-referrer verdict.
+// Money (D-055/D-467): a referrer is never paid or charged, so this side
+// explicitly hides the seeker allowance even when opened from the shared inbox.
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
@@ -85,6 +84,8 @@ export type ReferrerConversationProps = {
   onReload: () => void;
   returnPath: string;
   passed: boolean;
+  /** #2078: the referrer stepped back from this accepted request; their access ended, so nothing of it is shown. */
+  steppedBack?: boolean;
   /** The referrer's own name, shown to them once they accepted; null before. */
   ownName: string | null;
   messages: readonly ThreadMessage[];
@@ -103,7 +104,7 @@ export type ReferrerConversationProps = {
 };
 
 export function ReferrerConversation(props: ReferrerConversationProps) {
-  const { request, role, failure, loading, onReload, returnPath, passed, viewerId } = props;
+  const { request, role, failure, loading, onReload, returnPath, passed, viewerId, steppedBack = false } = props;
   const online = useOnlineStatus();
   const phone = usePhoneWidth();
   const [pick, setPick] = useState<PassReasonCode | null>(null);
@@ -129,7 +130,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
 
   if (!request) {
     return (
-      <GoalAppShell active={active} pageTitle="Conversation">
+      <GoalAppShell active={active} pageTitle="Conversation" referrerSurface>
         <div data-testid="goal-referrer-conversation" data-skipwait-screen="referral-conversation" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6">
           {back}
           {offlineLine}
@@ -142,20 +143,23 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
 
   const company = companyName(request);
   const stage = stageOf(request);
-  const accepted = isAccepted(request);
+  // After a step back the seeker's name, files and messages are no longer this referrer's to see.
+  const accepted = isAccepted(request) && !steppedBack;
   // A pending ask is this referrer's to decide only when nobody holds it or it is
   // assigned to them. One a colleague holds can only answer Accept with a 409, so
   // it offers no decision; while the account is still loading nothing is offered.
   const assignee = request.referrerId ?? null;
   const colleagueHolds = !passed && role === "referrer-pending" && stage === "Requested" && assignee !== null && viewerId !== undefined && assignee !== viewerId;
   const deciding = !passed && role === "referrer-pending" && stage === "Requested" && (assignee === null || (viewerId !== undefined && viewerId !== null && assignee === viewerId));
-  const status = passed ? { status: "withdrawn" as const, label: "Passed privately" } : colleagueHolds ? { status: "withdrawn" as const, label: "With a colleague" } : STATUS[stage];
+  const status = steppedBack ? { status: "withdrawn" as const, label: "You stepped back" } : passed ? { status: "withdrawn" as const, label: "Passed privately" } : colleagueHolds ? { status: "withdrawn" as const, label: "With a colleague" } : STATUS[stage];
   const asker = accepted && role === "referrer-claimed" ? (request.candidateName ?? "Seeker") : "Seeker · identity hidden";
   // An accepted referrer's file without a link: their document access has ended (D-019(e)).
   const accessEnded = role === "referrer-claimed" && accepted && request.attachments.some(file => !file.url);
   const offline = online ? undefined : "You’re offline";
 
-  const heading = passed
+  const heading = steppedBack
+    ? "You stepped back."
+    : passed
     ? "You passed privately."
     : colleagueHolds ? "A colleague has this request."
     : deciding ? "Would you refer this person?"
@@ -165,7 +169,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
     : "This referral request";
 
   let reason: string;
-  if (passed) reason = "The request stays active for other verified employees. Your identity was never revealed.";
+  if (steppedBack) reason = "They’ve been told kindly, and the request is open to your colleagues. No fault.";
+  else if (passed) reason = "The request stays active for other verified employees. Your identity was never revealed.";
   else if (colleagueHolds) reason = `Another verified employee at ${company} is deciding on it. Nothing is needed from you.`;
   // #831 F1: no decision deadline here. `GET /api/company-referrals/:id` serves
   // buildClaimedAskDetailView, whose allow-list carries no decisionDueAt, so no
@@ -181,7 +186,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
   else reason = "This request is closed. There is nothing more to do here.";
 
   return (
-    <GoalAppShell active={active} pageTitle="Conversation">
+    <GoalAppShell active={active} pageTitle="Conversation" referrerSurface>
       <div data-testid="goal-referrer-conversation" data-skipwait-screen="referral-conversation" className="max-w-[696px] px-8 pt-10 pb-10 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-8">
         {back}
         {offlineLine}
@@ -200,7 +205,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
 
         <div className="relative mt-4">
           <GoalNextStep reason={reason}>
-            {passed || colleagueHolds || (!deciding && (stage === "Declined" || stage === "Expired" || stage === "Withdrawn")) ? (
+            {passed || steppedBack || colleagueHolds || (!deciding && (stage === "Declined" || stage === "Expired" || stage === "Withdrawn")) ? (
               <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>All requests</Link></GoalButton>
             ) : null}
             {deciding ? (
@@ -209,7 +214,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                 <GoalButton variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
               </div>
             ) : null}
-            {!passed && stage === "Accepted" ? (
+            {!passed && !steppedBack && stage === "Accepted" ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <GoalButton variant="primary" size="sm" disabledReason={offline} onClick={() => open("referred")}>Mark as referred</GoalButton>
                 {REFERRED_DEADLINE_ENABLED && request.referredDueAt && !request.extensionUsed ? <GoalButton variant="outline" size="sm" disabledReason={offline} onClick={() => open("extend")}>Need 3 more days</GoalButton> : null}
@@ -316,10 +321,12 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         </div>
 
         <section aria-label="The referral request" className="mt-6 border-t border-g-hairline pt-4">
-          <h2 className="g-num text-g-ink-3 uppercase">Referral request</h2>
+          <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Referral request</h2>
           <p className="mt-3 text-g-meta font-semibold text-g-ink-2">{asker}</p>
           {request.pitch ? <p className="mt-1 break-words whitespace-pre-line text-g-body text-g-ink">{request.pitch}</p> : null}
-          {!accepted ? (
+          {steppedBack ? (
+            <p className="mt-2 text-g-meta text-g-ink-3">Their name, resume and messages are no longer shared with you.</p>
+          ) : !accepted ? (
             <p className="mt-2 text-g-meta text-g-ink-3">Resume and profile shared after acceptance</p>
           ) : role === "referrer-claimed" && request.attachments.length > 0 ? (
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
@@ -335,7 +342,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
 
         {accepted ? (
           <section aria-label="Conversation" className="mt-6 border-t border-g-hairline pt-4">
-            <h2 className="g-num text-g-ink-3 uppercase">Conversation</h2>
+            <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Conversation</h2>
             <ul>
               {props.messages.map(message => {
                 const when = stamp(message.createdAt);

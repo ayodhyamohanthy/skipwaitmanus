@@ -344,7 +344,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOURNEY-referrer-fixes.md",
       "syncedTo": "D-467",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "JOURNEY-ref-label-spacing",
       "title": "Conversation section labels use the mono kicker style, not the numeral style that squeezes 'Referral request' to one word at 390 (D-462 proof F3)",
@@ -366,7 +366,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOURNEY-referrer-fixes.md",
       "syncedTo": "D-467",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "QA-referrer-journey-live",
       "title": "Live QA referrer-journey mode: accept, pass with a reason, pause and resume, link pause, own link, 320/390/1280, slow 4G, through the UI on run-owned requests (D-462 proof G1-G6)",
@@ -383,7 +383,7 @@
         "docs/plans/QA-automated-testers.md",
         "docs/plans/JOURNEY-referrer-fixes.md"
       ],
-      "note": "No password in a session (OPS-live-qa-runner). Mark as referred is proved to its confirmation step only, so the demo seeker's free allowance is never starved; see the packet. Evidence: PROOF.md gaps."
+      "note": "No password in a session (OPS-live-qa-runner). Mark as referred is proved to its confirmation step only: a referred request cannot be undone, so each run would leave a permanent one (the sandbox top-up means the allowance is not the reason); see the packet. First run found #2077 and #2078; done when a run is green on a release with both fixes."
     },
     {
       "row": "ROADMAP",
@@ -517,22 +517,77 @@
       "note": "From #2014 (44 px link measured as 3 px under the fixed bottom bar) and #1950 (no pending demo request for a11y-referrer). Never drops a real finding; demo accounts only."
     },
     {
+      "id": "SHARE-impact-card-safety",
+      "title": "Scrub impact-card load failures before release without changing access or aggregates",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-impact-card-release.md",
+      "tier": 1,
+      "lane": "share-impact-card-safety",
+      "branch": "agent/queue/share-impact-card-safety",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [],
+      "owns": [
+        "server/impactCardRoutes.ts",
+        "server/impactCardRoute.test.ts",
+        "docs/plans/SHARE-impact-card-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Repair only the route catch/report path: one fixed scrubbed failure through existing Sentry and console, generic private no-store 503, canary tests. No raw caught error, aggregation, auth, schema, flag or spending change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SHARE-impact-card-ui",
+      "title": "Mount the referrer impact card on goal /referrer-home with honest loading, privacy and copy states (v1.1, D-106)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-impact-card-release.md",
+      "tier": 2,
+      "lane": "share-impact-card-ui",
+      "branch": "agent/queue/share-impact-card-ui",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/referrer-home/GoalImpactCard.tsx",
+        "client/src/pages/goal/referrer-home/goalImpactCard.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "design/goal-ui/content.json",
+        "shared/shareImpactCard.test.ts",
+        "design/goal-ui/captures/share-impact-card/ui/**",
+        "docs/plans/SHARE-impact-card-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Goal-page mount for the existing aggregate-only route, shared acceptRateLabel asks-to-requests correction only, account-scoped query and privacy/copy/error states with captures. Both flags false; no server/schema/payment/auth/legal change, kit restoration, seeker field or external post.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "SHARE-impact-card-release",
       "title": "Release the referrer impact card (built, off) (v1.1, D-426)",
       "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
+      "packet": "docs/plans/SHARE-impact-card-release.md",
       "tier": 2,
       "lane": "share-impact-card-release",
       "branch": "agent/queue/share-impact-card-release",
-      "status": "architect",
-      "syncedTo": "D-426",
-      "dependsOn": [],
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "SHARE-impact-card-safety",
+        "SHARE-impact-card-ui"
+      ],
       "owns": [
-        "docs/plans/",
+        "wrangler.jsonc",
+        ".github/workflows/deploy-pages.yml",
+        "server/configContract.test.ts",
+        "e2e/impact-card.e2e.ts",
+        "design/goal-ui/captures/share-impact-card/release/**",
+        "docs/qa/share-impact-card.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/plans/SHARE-impact-card-release.md",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: the release gates for SHARE_IMPACT_CARD_ENABLED and VITE_SHARE_IMPACT_CARD.",
+      "note": "Retained release after safety/UI children. Prove ready with fictional non-demo data only in guarded local MySQL, preserve demo exclusion on canonical Live QA, then two production flags, config pins, 1280/390/320 captures, exact identities and 24-hour watch. No production seeding or new QA account; rollback both values false.",
       "epic": "ROADMAP"
     },
     {
@@ -812,19 +867,18 @@
       "lane": "search-board-validator-migration",
       "branch": "agent/queue/search-board-validator-migration",
       "status": "todo",
-      "syncedTo": "D-466",
+      "syncedTo": "D-468",
       "dependsOn": [
         "SEARCH-jobs-index"
       ],
       "owns": [
         "drizzle/deploy/*_company_job_source_validator.sql",
-        "drizzle/schema.ts",
-        "server/schemaReconcile.ts",
         "e2e/company-job-source-validator-schema.e2e.ts",
         "docs/plans/SEARCH-every-company.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Registered by SEARCH-jobs-index (Claude Code · 4e76, Dec 3): Greenhouse, Lever and Ashby board APIs send ETag and answer If-None-Match with 304 (checked Dec 3). Additive nullable companyJobSources.etag varchar(255), next free SQL number at build after checking main and open PRs; apply twice, no backfill, no reader. Production migration proof before SEARCH-board-conditional-reads lands.",
+      "note": "0136_company_job_source_validator.sql reserved by GPT-6.1 Sol · 74ce, Dec 4: guarded nullable companyJobSources.etag VARCHAR(255), apply twice, unchanged existing rows, no backfill or reader. SQL-only migration-first handoff follows SESSION-per-device; matching model/readiness belongs to SEARCH-board-conditional-reads after recorded production apply/checksum/schema proof. No runtime activation.",
       "epic": "ROADMAP"
     },
     {
@@ -832,15 +886,17 @@
       "title": "Hourly board re-reads send If-None-Match, so an unchanged board costs a 304 and no download (Base, D-452 (8))",
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-every-company.md",
-      "tier": 2,
+      "tier": 1,
       "lane": "search-board-conditional-reads",
       "branch": "agent/queue/search-board-conditional-reads",
       "status": "todo",
-      "syncedTo": "D-466",
+      "syncedTo": "D-468",
       "dependsOn": [
         "SEARCH-board-validator-migration"
       ],
       "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
         "server/jobSources/fetch.ts",
         "server/jobSources/fetch.test.ts",
         "server/jobSources/greenhouse.ts",
@@ -854,7 +910,7 @@
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
-      "note": "304 is a successful read (lastFetchedAt moves, no job changes); a 200 replaces the stored validator only after its jobs are upserted and missing ones closed. Only If-None-Match is added, to the existing allowlisted hosts. Sandbox proof: an unchanged board's second hourly read gets 304.",
+      "note": "After recorded 0136 production apply/checksum/schema proof, add companyJobSources.etag to Drizzle and SELECT-only readiness, then its first consumer. A 304 is successful (lastFetchedAt moves, no job changes); a 200 replaces the validator only after jobs are upserted and missing ones closed. Only If-None-Match on existing allowlisted hosts. Sandbox proof: unchanged board's second hourly read gets 304.",
       "epic": "ROADMAP"
     },
     {
@@ -10497,7 +10553,7 @@
       "packet": "docs/plans/D-048-retire.md",
       "tier": 2,
       "lane": "design-core",
-      "branch": "agent/queue/d048-k-kit",
+      "branch": "agent/queue/d048-k-kit-layer",
       "status": "todo",
       "syncedTo": "D-466",
       "dependsOn": [
@@ -10584,7 +10640,7 @@
         "client/src/pages/sessionsPanel.test.tsx",
         "server/talentConsent.test.ts"
       ],
-      "note": "Last retirement row (D-332; the split's D-048-K-kit, registered at last). Lands only when every D-048-K row is done and a repository search shows no import of client/src/components/kit and no goalSurfaceOn call outside the flag module. Then the kit folder, kit.css, the Kit v4 token block above the phase-2 marker in index.css and the flag module go, and the token audit's legacy rules with them. Shell parts (AccountMenu, NotificationBell, BetaNotice, CookieConsent) belong to D-048-F-shell-parts, which waits for the owner; this row cannot finish before that row does if those parts still import the kit. The flags-on CI build step keeps working with the module gone (an unused env value); removing that step is a workflow edit this row does not make. D-346 (2) (Nov 16): this row depends on the employer retirement rows, so it follows them after the launch set. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition. Dec 4 2026 (Claude Code · 1239): the importer inventory in the packet (section 'D-048-K-kit: importer inventory') deleted the dead importers and unreachable kit bodies, and registered one follow-up row per remaining live importer (D-048-K-kit-saved-alerts, -request-states, -claimed-review, -privacy-link, -plans-legacy, -company-claim-signin), now dependencies of this row; decisions D-417 to D-466 were checked and none changes this row's scope. The layer deletion itself still owes: index.css's kit.css import and Kit v4 token block (consumed by components/ui and the legacy wrapper variants), client/src/test/goalPageContract.ts's kit.css class check, kitCssOverrides.test.ts, and the flag module with routeSurface.ts (ErrorBoundary/PwaStatus pick their legacy variant on routes whose surface is not in RELEASED, including the in-place queue/ask/company routes).",
+      "note": "Last retirement row (D-332; the split's D-048-K-kit, registered at last). Lands only when every D-048-K row is done and a repository search shows no import of client/src/components/kit and no goalSurfaceOn call outside the flag module. Then the kit folder, kit.css, the Kit v4 token block above the phase-2 marker in index.css and the flag module go, and the token audit's legacy rules with them. Shell parts (AccountMenu, NotificationBell, BetaNotice, CookieConsent) belong to D-048-F-shell-parts, which waits for the owner; this row cannot finish before that row does if those parts still import the kit. The flags-on CI build step keeps working with the module gone (an unused env value); removing that step is a workflow edit this row does not make. D-346 (2) (Nov 16): this row depends on the employer retirement rows, so it follows them after the launch set. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition. Dec 4 2026 (Claude Code · 1239): the importer inventory in the packet (section 'D-048-K-kit: importer inventory') deleted the dead importers and unreachable kit bodies, and registered one follow-up row per remaining live importer (D-048-K-kit-saved-alerts, -request-states, -claimed-review, -privacy-link, -plans-legacy, -company-claim-signin), now dependencies of this row; decisions D-417 to D-466 were checked and none changes this row's scope. The layer deletion itself still owes: index.css's kit.css import and Kit v4 token block (consumed by components/ui and the legacy wrapper variants), client/src/test/goalPageContract.ts's kit.css class check, kitCssOverrides.test.ts, and the flag module with routeSurface.ts (ErrorBoundary/PwaStatus pick their legacy variant on routes whose surface is not in RELEASED, including the in-place queue/ask/company routes). Fresh branch (Dec 4 2026, D-189 and D-373 (6) precedent): partial PR #1656 merged from agent/queue/d048-k-kit, so the picker read this todo row as landed and its dependents (D-048-dark-mode) as unblocked. The layer deletion continues on agent/queue/d048-k-kit-layer; the scope, dependencies, tier and queue position are unchanged, and the old branch is history.",
       "epic": "D-048-p3"
     },
     {
@@ -14146,15 +14202,41 @@
       "note": "Parent section 4, employment packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
     },
     {
-      "id": "D-057-referrer-continuity.integration",
-      "title": "Integrate continuity into the existing resolver, auth, employment and access boundaries",
+      "id": "D-057-referrer-continuity.session-provenance",
+      "title": "Carry the signed-in credential in the session token, and keep the sign-in time and session chain when step-up renews the cookie",
       "row": "D-057-referrer-continuity",
       "packet": "docs/plans/D-057-referrer-continuity-integration.md",
       "tier": 1,
-      "lane": "d057-continuity-integration",
+      "lane": "d057-continuity-session-provenance",
       "branch": "agent/queue/d057-continuity-integration",
+      "status": "done",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.linking",
+        "D-057-referrer-continuity.employment"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/_core/sdk.ts",
+        "server/_core/sdk.session.test.ts",
+        "server/referrerStepUpRoutes.ts",
+        "server/referrerStepUp.test.ts",
+        "server/referrerSessionGate.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Split from the integration row (Dec 4 2026, D-223); lands from the branch its work was built on, so the composed row moved to a fresh branch. Behaviour-preserving: legacy tokens read their account as the credential; no new login method, switch or table."
+    },
+    {
+      "id": "D-057-referrer-continuity.resolver",
+      "title": "One email-owner resolver: a later personal email code, password or Google sign-in returns the same canonical person (cutover step 1)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-resolver",
+      "branch": "agent/queue/d057-continuity-resolver",
       "status": "todo",
-      "syncedTo": "D-433",
+      "syncedTo": "D-468",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
         "D-057-referrer-continuity.employment"
@@ -14162,11 +14244,208 @@
       "epic": "D-057",
       "owns": [
         "server/db.ts",
+        "server/db.loginIdentityLinking.test.ts",
+        "server/db.loginIdentityFastPath.test.ts",
+        "server/db.referrerContinuity.test.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change."
+    },
+    {
+      "id": "D-057-referrer-continuity.routes",
+      "title": "Continuity account routes under /api/account/referrer-continuity that refuse before any effect while switched off (cutover steps 2 and 8)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-routes",
+      "branch": "agent/queue/d057-continuity-routes",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.linking",
+        "D-057-referrer-continuity.employment",
+        "D-057-referrer-continuity.session-provenance"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/referrerContinuityRoutes.ts",
+        "server/referrerContinuityRoutes.test.ts",
+        "server/referrerContinuityAuth.ts",
+        "server/referrerContinuitySource.ts",
+        "server/_core/index.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet steps 2 and 8: authenticated private no-store routes from the shared contract, server-selected source session, trusted-origin JSON and durable limits before mail or provider work; switches off refuse first. Registration in index.ts only."
+    },
+    {
+      "id": "D-057-referrer-continuity.google-callback",
+      "title": "Google linking callback dispatched on the existing redirect before ordinary sign-in (cutover step 3)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-google-callback",
+      "branch": "agent/queue/d057-continuity-google-callback",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.routes"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/_core/workosAuth.ts",
+        "server/_core/workosAuth.test.ts",
+        "server/_core/workosSession.ts",
+        "server/_core/workosIdentity.test.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet step 3: purpose-discriminated branch on the registered URI; purpose confusion, another source or missing proof refuses; ordinary login and admin callbacks unchanged; the password fragment goes to personal/password/confirm, never the reset finalizer."
+    },
+    {
+      "id": "D-057-referrer-continuity.otp-canonical",
+      "title": "Work-email code signs into the canonical person and refuses ended work credentials (cutover step 5)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-otp-canonical",
+      "branch": "agent/queue/d057-continuity-otp-canonical",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.session-provenance",
+        "D-057-referrer-continuity.resolver"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/_core/otpLogin.ts",
+        "server/_core/otpLogin.test.ts",
+        "server/_core/otpLogin.amr.test.ts",
+        "server/_core/devAuth.ts",
+        "server/_core/devAuth.session.test.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet step 5: a proved work alias attaches to the existing canonical user and the code session is minted for that account with the alias as its credential; retired credentials and recycled inboxes refuse neutrally; seeker entry still refuses work-email credentials."
+    },
+    {
+      "id": "D-057-referrer-continuity.employment-access",
+      "title": "Current employment gates step-up, code sessions, passkeys, delivery, dispatch and documents, with the D-433 hand-back wired (cutover step 6)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-employment-access",
+      "branch": "agent/queue/d057-continuity-employment-access",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.session-provenance"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/referrerSessionGate.ts",
+        "server/referrerSessionGate.test.ts",
+        "server/referrerSessionGate.requestId.test.ts",
+        "server/referrerStepUp.ts",
+        "server/referrerStepUp.test.ts",
+        "server/_core/passkeyLogin.ts",
+        "server/coverageDelivery.ts",
+        "server/referralReviewDispatch.ts",
+        "server/referrerDocumentAccess.ts",
+        "server/referrerEmploymentAccess.ts",
+        "server/referrerEmploymentHandBack.ts",
+        "server/db.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet step 6 and the D-433 hand-back: assertCurrentEmploymentTx before request locks; old proofs, code sessions and work-email passkeys cannot act for a new employer; gap has no referrer powers; hand-back runs inside the employment transaction; notices after commit. Uses the actual D-408 passkey code, never a second one."
+    },
+    {
+      "id": "D-057-referrer-continuity.enrollment-cutover",
+      "title": "The existing in-portal work-email enrollment goes through the versioned employment move (cutover step 4)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-enrollment-cutover",
+      "branch": "agent/queue/d057-continuity-enrollment-cutover",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.resolver",
+        "D-057-referrer-continuity.employment-access"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/privateReferralRoutes.ts",
+        "server/referrerContinuityEnrollment.test.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet step 4: while the employment switch is off, creation behaves as today; after activation the old endpoint cannot sidestep old-work refusal, retirement, idempotency or source binding. Rechecking the same employer stays the existing operation."
+    },
+    {
+      "id": "D-057-referrer-continuity.revocation",
+      "title": "Logout, session revoke and suspension cancel pending continuity proof and that session's step-up (cutover step 7)",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-revocation",
+      "branch": "agent/queue/d057-continuity-revocation",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.routes"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/accountSessions.ts",
+        "server/accountSessions.test.ts",
+        "server/routers.ts",
+        "server/referrerContinuityRevocation.test.ts",
+        "server/referrerStepUp.ts",
+        "server/referrerStepUp.test.ts",
+        "docs/plans/D-057-referrer-continuity-integration.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet step 7: this-device logout cancels that session's intents and step-up proof (revokeForSession); global logout and suspension use durable revocation epochs; revoking another session leaves this device signed in; partial external revoke failures are reported, never shown as full revocation."
+    },
+    {
+      "id": "D-057-referrer-continuity.integration",
+      "title": "Integrate continuity into the existing resolver, auth, employment and access boundaries",
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+      "tier": 1,
+      "lane": "d057-continuity-integration",
+      "branch": "agent/queue/d057-continuity-compose",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "D-057-referrer-continuity.linking",
+        "D-057-referrer-continuity.employment",
+        "D-057-referrer-continuity.session-provenance",
+        "D-057-referrer-continuity.resolver",
+        "D-057-referrer-continuity.routes",
+        "D-057-referrer-continuity.google-callback",
+        "D-057-referrer-continuity.otp-canonical",
+        "D-057-referrer-continuity.employment-access",
+        "D-057-referrer-continuity.enrollment-cutover",
+        "D-057-referrer-continuity.revocation"
+      ],
+      "epic": "D-057",
+      "owns": [
+        "server/db.ts",
         "server/_core/index.ts",
         "server/_core/workosAuth.ts",
+        "server/_core/sdk.ts",
+        "server/_core/devAuth.ts",
+        "server/_core/workosSession.ts",
+        "server/_core/seekerEmailCode.ts",
+        "server/_core/reviewerLogin.ts",
         "server/_core/otpLogin.ts",
         "server/referrerSessionGate.ts",
         "server/referrerStepUp.ts",
+        "server/referrerStepUpRoutes.ts",
         "server/_core/passkeyLogin.ts",
         "server/privateReferralRoutes.ts",
         "server/coverageDelivery.ts",
@@ -14175,14 +14454,31 @@
         "server/accountSessions.ts",
         "server/routers.ts",
         "server/referrerContinuityRoutes.ts",
+        "server/referrerContinuityAuth.ts",
+        "server/referrerContinuitySource.ts",
+        "server/referrerEmploymentAccess.ts",
+        "server/referrerEmploymentHandBack.ts",
         "server/referrerContinuityRoutes.test.ts",
         "server/db.referrerContinuity.test.ts",
         "server/referrerContinuityRevocation.test.ts",
+        "server/db.loginIdentityLinking.test.ts",
+        "server/db.loginIdentityFastPath.test.ts",
+        "server/_core/otpLogin.test.ts",
+        "server/_core/otpLogin.amr.test.ts",
+        "server/_core/sdk.session.test.ts",
+        "server/_core/devAuth.session.test.ts",
+        "server/_core/workosAuth.test.ts",
+        "server/_core/workosIdentity.test.ts",
+        "server/accountSessions.test.ts",
+        "server/referrerSessionGate.test.ts",
+        "server/referrerSessionGate.requestId.test.ts",
+        "server/referrerStepUp.test.ts",
+        "server/referrerStepUp.seedFixture.test.ts",
         "AGENTS.md",
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Parent section 4, integration packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+      "note": "Parent section 4, integration packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change. Split Dec 4 2026 (D-223): after eight takeovers with two commits, cutover steps 1-8 are file-owned child rows and this row is the composed acceptance on a fresh branch (the old branch landed the session-provenance slice)."
     },
     {
       "id": "D-057-referrer-continuity.ui",
@@ -14943,6 +15239,6 @@
       ],
       "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
     },
-    {"row": "ROADMAP", "packet": "docs/plans/OPS-catalog-probe-resilience.md", "syncedTo": "D-461", "status": "in-review", "epic": "ROADMAP", "id": "OPS-catalog-probe-resilience", "title": "Public price book keeps rendering when a whole Chargebee probe round fails: last-known-good availability and a 12 s probe abort", "tier": 1, "lane": "ops-catalog-probe", "branch": "agent/instinct/catalog-probe-resilience", "dependsOn": [], "owns": ["server/plansCatalogRoutes.ts", "server/plansCatalogRoutes.test.ts", "server/chargebeeSubscriptionApi.ts", "server/billingAvailability.ts", "server/billingAvailability.test.ts", "docs/plans/OPS-catalog-probe-resilience.md"], "note": "Dec 4 2026 incident: three 503s on /api/plans/catalog. No price, plan or availability rule changes."}
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-catalog-probe-resilience.md", "syncedTo": "D-461", "status": "done", "epic": "ROADMAP", "id": "OPS-catalog-probe-resilience", "title": "Public price book keeps rendering when a whole Chargebee probe round fails: last-known-good availability and a 12 s probe abort", "tier": 1, "lane": "ops-catalog-probe", "branch": "agent/instinct/catalog-probe-resilience", "dependsOn": [], "owns": ["server/plansCatalogRoutes.ts", "server/plansCatalogRoutes.test.ts", "server/chargebeeSubscriptionApi.ts", "server/billingAvailability.ts", "server/billingAvailability.test.ts", "docs/plans/OPS-catalog-probe-resilience.md"], "note": "Dec 4 2026 incident: three 503s on /api/plans/catalog. No price, plan or availability rule changes."}
   ]
 }

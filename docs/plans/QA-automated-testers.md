@@ -113,6 +113,20 @@ UX-GAP ADDENDUM (D-414 (6))
 - The primary session's read-only Claude CLI check found version `2.1.325`, authenticated via API key (`apiProvider: firstParty`), with no subscription login reported. No inference or schedule commands were run and no credential values were read. Authenticated subscription-scheduler access was unavailable in this session.
 - **UNVERIFIED:** duplicate-task check, enabled daily schedule, the `skipwaitmanus` environment and network access, subscription-only usage, and the first completed run with its report and evidence. This session will use `--avoid QA-ai-explorer` under D-407 for its authentication limit; the task remains unfinished without a task-wide block.
 
+## Referrer journey mode (QA-referrer-journey-live, D-462 G1-G6)
+- `live-qa.yml` mode `referrer-journey`, dispatch only (each run decides demo requests, so it never runs on a schedule
+  or after a deploy): `scripts/live-qa-referrer-journey.mjs`, pure helpers in `scripts/liveQaReferrerJourney.mjs`.
+- The demo seeker makes two sandbox requests carrying the mode's note; the demo referrer, through the UI only, opens one
+  from the inbox, accepts it, opens Mark as referred without confirming it, steps back, and passes the other with
+  "Prefer not to say". It then pauses and resumes referral requests, pauses and turns back on the own link, copies the
+  link and opens it signed out, which must name the referrer by screen name only. `/referrer-home` and `/inbox` are
+  measured on slow 4G against `NETWORK_BUDGET`. Every step is captured at 320, 390 and 1280, with ARIA snapshots of
+  the decision screens.
+- The referrer's page may write only accept/pass, step back, the pause preference and the own-link pause/resume; Mark
+  as referred, messages, screen names, payments and the administrator are refused. A leftover from a crashed run is
+  stepped back or withdrawn first; the run's own requests are withdrawn and the referrer's settings restored at the end.
+- Failures file keyed bugs per step and width through `scripts/qa-file-bugs.mjs`.
+
 ## Matched issue repair evidence
 
 - BUG1756, Refs [#1756](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1756) — GPT-6.1 Sol · 76c7, 2026-12-01: explicit overview grid and preview-only wrapping in `client/src/pages/goal/referrer/GoalReferrer.tsx`; existing local browser run green at four widths (4/4), prior focused suites 46 passed. Sanitized synthetic signed-out captures: [before 320](../../design/goal-ui/captures/bug-1756-referrer-width/before-320x568.png), after [320](../../design/goal-ui/captures/bug-1756-referrer-width/after-320x568.png)/[390](../../design/goal-ui/captures/bug-1756-referrer-width/after-390x664.png)/[1280](../../design/goal-ui/captures/bug-1756-referrer-width/after-1280x800.png); [all eight captures, measurements and reproduction](../../design/goal-ui/captures/bug-1756-referrer-width/README.md). Copy/auth/sign-in unchanged; no API writes. Required CI and canonical post-merge QA remain pending; issue left open under existing D-409.
@@ -129,6 +143,27 @@ UX-GAP ADDENDUM (D-414 (6))
 - [#1931](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1931) — Cline GPT-6 · 2e41, 2026-12-02: canonical signed-out `/sign-in` reproduced the unsolicited passkey alert twice at 1280/390. Background conditional-autofill capability failures now stay quiet, including a wrapped browser error; explicit passkey actions and real network/verification failures keep their recovery messages. Two added regressions failed first; the local mounted-page browser check passes both widths with usable email, keyboard passkey action, retryable explicit error, no verification of a rejected credential, no overflow and no page errors. [Reproduction, captures and check command](../../design/goal-ui/captures/bug-1931/README.md). Full gate, required CI and matching canonical post-merge QA remain unverified; issue stays open.
 
 - [#1930](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1930) — GPT-6.1 Sol · f1f4, 2026-12-02: location normalization removes work-mode conjunctions without breaking grouped places, preserves comma-list boundaries and trims edge separators. Raw provider text, aliases and city-region labels are retained. Twelve new regressions plus the existing Greenhouse/Ashby/Lever/sync coverage pass (67 tests); typecheck and production build pass. The real mounted CompanyJobs component passes label/count/selection/reset/focus checks at [1280](../../design/goal-ui/captures/bug-1930/locations-1280.png) and [390](../../design/goal-ui/captures/bug-1930/locations-390.png), with no overflow or page errors ([local fixture results](../../design/goal-ui/captures/bug-1930/results.json)). The existing catalog sync upserts corrected locations on its next successful fetch; no direct database patch or client filtering is added. Required CI, deployment, production refresh and matching post-merge QA remain unverified; the issue stays open.
+
+- [#1996](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1996) — GPT-6.1 Sol · 50b4, 2026-12-04:
+  the shared provider parser canonicalizes known office spellings and qualified aliases, splits recognized
+  city lists and deduplicates each job's cities, including Greenhouse office fallbacks. Unknown/conflicting
+  geography and regional scopes stay intact; raw provider text is unchanged. The existing catalog refresh
+  replaces old location values without SQL or a client-side patch. Nine focused suites pass 165 tests,
+  including a real sync-to-HTTP regression proving one Chicago facet includes all ten matching fixture jobs once.
+  After the TypeScript-target compatibility repair, both new suites pass 51 tests; `pnpm check` and `pnpm build` pass.
+  The unchanged mounted CompanyJobs surface passes selection/reset, keyboard focus, no-overflow and zero-page-error
+  checks at [1280](../../design/goal-ui/captures/bug-1996/chicago-1280.png) and
+  [390](../../design/goal-ui/captures/bug-1996/chicago-390.png), using an explicitly local fictional-company fixture.
+  Required CI, exact production refresh and matching post-merge QA remain unverified. The issue stays open.
+
+- BUG2090, Refs [#2090](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2090) — GPT-6.1 Sol · 0255, 2026-12-04: `scripts/live-qa-network.mjs` follows the actual phone seeker role choice, fills the scoped seeker email and waits for its email-submit control, not unrelated enabled Google.
+  Original navigation timing, 4,000/5,000 ms budgets and guards are unchanged; no UI/auth/money/schema/dependency change.
+  Two canonical 390px old-probe runs returned HTTP 200 then timed out at 30,002 ms each, with the chooser persisting and zero email fields; web `b8d22adba` and ready API `ba3aff301` stayed stable.
+  The imported repaired `runNetwork` now completes canonical 390px measurement with a capture, LCP 15,400 ms and time-to-commit 19,852 ms: **RED budgets**, not a generic measurement failure.
+  The local capture's passkey notice occurred under a GET-only guard; this is not clean-login proof.
+  New `scripts/liveQaNetworkSignIn.test.ts` covers role/direct paths, negative budgets and no auth writes; no test-result claim here.
+  Original public source: [Actions run 47293705341](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47293705341) and [artifact 15821156984](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47293705341/artifacts/15821156984).
+  Required CI and matching post-merge QA remain unverified; the issue stays open.
 
 ## Status
 - QA-auto-issues: in progress — Claude Code · 530c — 2026-11-26 — branch agent/queue/qa-auto-issues. `scripts/qa-file-bugs.mjs` + `scripts/qaFileBugs.test.ts` (10 cases, red first); `live-qa.yml` gains the 6-hour schedule, job-only `issues: write` and the filing step; 20 workflow-scanning suites (481 tests) pass. Live proof is the first scheduled run after landing.

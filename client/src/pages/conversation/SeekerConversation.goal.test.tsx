@@ -118,6 +118,13 @@ describe("seeker /conversation on the goal doctrine (D-150)", () => {
     expect(document.querySelectorAll("main [data-g-primary]")).toHaveLength(0);
   });
 
+  it("labels the Conversation section in the mono kicker, never the numeral style that squeezes words together (D-467 F3)", async () => {
+    renderConversation(base);
+    const label = await screen.findByRole("heading", { level: 2, name: "Conversation" });
+    expect(label.classList.contains("g-num")).toBe(false);
+    expect(label.classList.contains("font-g-mono")).toBe(true);
+  });
+
   it("shows status as a dot with text (pin: existing behaviour survives the redesign)", async () => {
     renderConversation(base);
     const status = await screen.findByTestId("goal-status");
