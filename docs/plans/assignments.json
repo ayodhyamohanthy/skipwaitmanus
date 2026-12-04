@@ -738,20 +738,48 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
-      "syncedTo": "D-462",
+      "syncedTo": "D-468",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
+      "tier": 1,
+      "id": "QA-seeker-journey-live",
+      "title": "Prove the demo seeker's actual UI send, quoted charge, sent state, My Requests and withdrawal at 320/390/1280 with keyboard, slow/offline recovery and run-owned cleanup (D-462)",
+      "lane": "qa-seeker-journey-live",
+      "branch": "agent/queue/qa-seeker-journey-live",
+      "owns": [
+        "scripts/live-qa-seeker-journey.mjs",
+        "scripts/liveQaSeekerJourney.mjs",
+        "scripts/liveQaSeekerJourney.test.ts",
+        ".github/workflows/live-qa.yml",
+        "scripts/liveQaWorkflows.test.ts",
+        "e2e/seeker-journey.e2e.ts",
+        "docs/plans/QA-automated-testers.md",
+        "docs/plans/GROWTH-playbook.md",
+        "design/goal-ui/captures/journey-seeker-10/runner/**"
+      ],
+      "note": "D-462 execution repair: the existing journeys runner creates/decides through APIs at 1280/390; a11y reaches Send without sending; network proves one 390px retry. Add the existing workflow's manual seeker-journey mode with credentials confined to Actions, exact actor/company guards, actual UI steps, quote/ledger agreement and response-loss-safe cleanup. No new provider/payment/admin/production flag. Canonical irreversible outcome writes are forbidden; local MySQL terminal-state pixels are labelled separately and do not close the parent's live-outcome gap. Existing #2030/#2089 fixes are not duplicated. Full contract is in the packet's Seeker journey execution repair section."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "syncedTo": "D-468",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [
+        "QA-seeker-journey-live",
+        "SEARCH-universal"
+      ],
       "tier": 2,
       "id": "JOURNEY-seeker-10",
       "title": "Prove the seeker journey 10/10 live on phone and desktop before wide seeker outreach: search, company, request, honest next step, referred (D-462)",
       "lane": "journey-seeker-10",
-      "branch": "agent/queue/journey-seeker-10",
+      "branch": "agent/queue/journey-seeker-10-acceptance",
       "owns": [
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-seeker-10/**"
       ],
-      "note": "Gate for wide seeker outreach (D-462); one-to-one replies for the five target companies may go on meanwhile. Signed in as the demo seeker: land, search a company and a title with a city, open a company with and without a referrer, send a request (quote first), see the sent screen and My Requests, withdraw, get the referred outcome. At 390, 320 and 1280, keyboard and screen reader, slow network. Same pass rule and fix-row loop as JOURNEY-referrer-10."
+      "note": "Retained D-462 acceptance after the December 4 audit, not completed by its docs-only carrier. Prior audit/history stays on agent/queue/journey-seeker-10; this fresh carrier preserves remaining work (D-373 (6)). Wide seeker outreach stays gated. Existing #2030 quote recovery and #2089 seeker Inbox must pass their matching post-fix checks. Require the QA-seeker-journey-live output and SEARCH-universal wording, then actual signed-in company/title-plus-city search, company with/without referrers, quote-before-send, truthful sent state, My Requests, withdrawal and a truthful received-referral outcome at 390/320/1280, keyboard/screen reader and slow/offline. API-created requests, empty /landed, local fixtures and green navigation alone never certify the journey. Preserve the published proof and every current hold; no irreversible fabricated production outcome."
     },
     {
       "id": "SEARCH-jobs-more-sources",
