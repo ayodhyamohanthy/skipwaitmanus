@@ -139,10 +139,78 @@ Tests red first: proof pass adds company + source once (replay adds nothing); pr
 **Resolved by D-453 (Dec 3); kept for history.** **Implementation blocker found during takeover (Dec 2):** current `GET /api/search` and `/api/companies/search` return discoveries but persist no selected-company search events, and the client selection is in-memory. No durable search-pick feed exists for the required first-priority source. The planned careers detector has no landed result store/interface at this base, so its evidence cannot yet be consumed either. `SEARCH-jobs-index` does not own those route/client/detector boundaries; do not substitute send-time company admissions for search intent or invent a new persistence/collection contract inside this row. Resolve with a file-owned upstream pick-source contract/row (and any needed migration-first registration) before claiming the D-432 candidate-priority acceptance. The row may still build independently against already durable company/source inputs, but its full acceptance remains blocked until that source exists.
 
 ### SEARCH-board-validator-migration (Tier 1, D-452 (8))
-All three board APIs the catalog reads send an `ETag` and answer `If-None-Match` with `304 Not Modified` and no body (checked Dec 3 2026 against `boards-api.greenhouse.io`, `api.lever.co` and `api.ashbyhq.com`). Storing the validator needs a column, so this row adds it first: an additive, nullable `companyJobSources.etag varchar(255)` in the next free SQL migration under `drizzle/deploy/` at build time, with `drizzle/schema.ts` and the boot reconcile; apply twice, no backfill, no reader. Tests: the migration applies twice and leaves every existing row unchanged.
+All three board APIs the catalog reads send an `ETag` and answer `If-None-Match` with `304 Not Modified` and no body (checked Dec 3 2026 against `boards-api.greenhouse.io`, `api.lever.co` and `api.ashbyhq.com`). This row adds nullable `companyJobSources.etag VARCHAR(255)` through `0136_company_job_source_validator.sql`: guarded apply/replay, no backfill, no reader or activation. Production migration proof precedes schema-dependent code; the existing conditional-reader row owns the matching Drizzle/readiness declarations with their first consumer, following the `SESSION-per-device` migration-first handoff.
 
-### SEARCH-board-conditional-reads (Tier 2, D-452 (8))
+#### 0136 contract, precheck and execution scope
+
+For a seeker finding current jobs, an employee reviewing them or an administrator
+maintaining coverage, this storage-only step must preserve every existing source,
+job, timestamp, permission and request across devices, entry paths, countries and
+supported languages. Keyboard/screen-reader, slow-network and offline experiences
+stay unchanged; this is not proof of their separate audience journeys. Trust means
+no invented freshness, source fetch, charge or change to a cached job list.
+
+Main `7ea5c5b8970a332b330e68f4995585611924d62d`, current instructions and
+decisions through D-468, the prior #2105 outcome and this packet were read.
+No prior implementation/PR exists on claim `64ca6ea3c`. Main, all published
+migration paths and open PR files ended at 0135 before reservation on December 4.
+The existing conditional-reader carrier has no published branch or PR.
+
+- Targets: `@drizzle/deploy/0136_company_job_source_validator.sql`,
+  `@e2e/company-job-source-validator-schema.e2e.ts`, this packet, the two affected
+  rows in `@docs/plans/assignments.json` and the reservation in
+  `@docs/KIT_V4_BUILD_PLAN.md` section 5. No new export, route, dependency or key.
+- Contract: one ordinary nullable `VARCHAR(255)` column, default NULL, no generated
+  expression or automatic value. Existing rows receive NULL, not an invented tag.
+  A compatible column is retained, including all strong/weak validator bytes;
+  incompatible type, length, nullability, default or generated attributes refuse
+  visibly before DDL rather than rewriting the definition or data.
+- Proof: isolated localhost MySQL 8 databases; legacy 0120 source/job fixtures;
+  empty/populated apply-twice, exact old-row/timestamp preservation, stored-validator
+  replay, 255-character round trip and drift refusal. Required exact-head CI and
+  guarded production apply/checksum/schema evidence remain separate gates.
+- Retry the identical migration after connection loss; never rewrite an applied
+  file or clear its ledger receipt. On drift, retain storage and register a reviewed
+  forward fix. Rollback retains the column and every stored validator.
+- Migration-first handoff (D-200/D-314/D-370): no `drizzle/schema.ts` or
+  `server/schemaReconcile.ts` edit in this SQL-only row. After recorded production
+  proof, `SEARCH-board-conditional-reads` adds `etag` to `companyJobSources` and
+  SELECT-only readiness metadata before using it. Boot must never run DDL.
+
+#### Local migration proof (December 4, 2026)
+
+SQL SHA-256: `76ed300a69e438715b83e2fcb4ba9945f7a97001e653c57cbc0bfb9e45e65424`.
+The regression loads SQL during collection: before implementation it exited 1
+with ENOENT at line 6. The DB-only temporary Playwright config then ran
+`company-job-source-validator-schema.e2e.ts` against isolated localhost MySQL
+Community 8.0.46 on port 33174: **8 passed (15.3s)**. Each test creates and drops
+only its random database in nested finally cleanup; no application DB is used.
+The official x86_64 archive's published MD5 matched before local execution;
+no system service or existing database was changed.
+
+Proof covers empty and populated apply twice, all legacy source/job rows,
+timestamps, columns and indexes unchanged, no validator backfill, old-writer
+inserts still defaulting NULL, byte-exact strong/weak/255-character tags surviving
+replay, 256-character rejection, and five drift refusals (type, length,
+nullability, default, generated expression) without changing rows or DDL.
+Four focused Vitest files (`schemaDeployGuard`, `schemaReconcile`, `registerShape`,
+`briefContract`) pass **102 tests**; migration lint, design-token audit,
+deploy-trigger checks and the 660-row assignment validation pass.
+
+`NODE_OPTIONS=--max-old-space-size=6144 pnpm check` and the separate strict
+ES2022 typecheck of the e2e file pass. These are local results, not production
+application or conditional-reader proof. Full suite/build, required CI, guarded
+production checksum/schema evidence and canonical readiness remain unverified.
+
+
+### SEARCH-board-conditional-reads (Tier 1, D-452 (8))
 After the migration is live: the hourly catalog sync sends the stored validator; a 304 counts as a successful read (`lastFetchedAt` moves, no job changes, the source stays verified); a 200 replaces the validator only after its jobs are upserted and missing ones closed, so a failed write never hides a change. The guarded fetch forwards `If-None-Match` and reports the new `ETag`; no other header and no other host. Tests: 304 keeps every job and closes none; 200 updates jobs then the validator; a failed upsert keeps the old validator; a provider without an `ETag` reads in full as today. Acceptance: required CI; then in a sandbox, a second hourly run of an unchanged board sends `If-None-Match` and gets 304.
+
+Owns the matching `companyJobSources.etag` declaration in `drizzle/schema.ts` and
+its declaration/SELECT-only readiness metadata in `server/schemaReconcile.ts`.
+Do not land these until 0136 production apply/checksum/schema proof is recorded;
+the migration's merge alone does not establish that prerequisite.
+
 
 ### SEARCH-board-discovery (Tier 2, D-465 (4), switch `BOARD_DISCOVERY_ENABLED`, off)
 The index today learns a company only when a seeker searches for it. Find the world's public careers boards ahead of that, for free:
@@ -192,11 +260,9 @@ are admitted; regional expansion needs a region-aware identity contract.
 Shared checkpoint `6350bc80b` verification (Dec 4): `pnpm vitest run shared/boardDiscovery.test.ts` first
 failed with the expected missing `./boardDiscovery` module (exit 1), then
 passed all 116 extraction/strict-contract tests after implementation (exit 0).
-After earlier 120 s/600 s timeouts, `pnpm check --incremental false --extendedDiagnostics`
-passed on this first shared-contract checkpoint (exit 0; 4,359 files; TypeScript
-426.34 s, 432 s wall). The parser was not necessarily included: **final integrated
-typecheck remains pending**. `BOARD_DISCOVERY_ENABLED` stays false; no mounted
-runtime, network, schema, migration, config or dependency change.
+Final integrated validation below covers the shared contract and parser together.
+`BOARD_DISCOVERY_ENABLED` stays false; no mounted runtime, network, schema,
+migration, config or dependency-contract change.
 Still required: Wikidata's D-452 interpretation below, candidate migration/storage,
 monthly replay-safe readers, sweep/proof integration, disabled/no-request tests,
 required CI and sandbox/canonical acceptance. Runtime acceptance is unverified.
@@ -221,8 +287,32 @@ required CI and sandbox/canonical acceptance. Runtime acceptance is unverified.
 - `@server/boardDiscovery.ts` now provides pure module exports `latestCommonCrawlCollection`, `commonCrawlIndexUrl`, `commonCrawlPageCountSchema` and `parseCommonCrawlBoardPage`, reusing the shared normalizer. Official HTTPS endpoints and declared host/domain scopes only; compressed-block counts, not row counts.
 - Source-shape research: `GET https://index.commoncrawl.org/collinfo.json` returned HTTP 200 on Dec 4 with 130 descriptors, first `CC-MAIN-2026-47`, ending with `CC-MAIN-2012`, `CC-MAIN-2009-2010`, `CC-MAIN-2008-2009`. Source comments cite that inspection; the deterministic 130-descriptor test fixture preserves this shape, not a claim of live ingestion.
 - Implemented application bounds: 512 metadata descriptors; the three explicit legacy IDs are strictly validated but never selectable/requestable. NDJSON input is bounded to 4 MiB, 8 KiB per UTF-8 line and 3,000 lines. Malformed metadata/rows or ambiguous identities fail all-or-nothing with closed codes, no raw payload logs; filtered/empty output is not a pagination end marker.
-- Verification: expected missing-module red, then five actual metadata/conflicting-identity regressions red → **187 focused tests pass (116 shared + 71 server, exit 0)**; focused TypeScript with exact checkpoint roots reports **zero diagnostics**. Final integrated typecheck remains pending as qualified above; parser commit is pending.
+- Verification at parser checkpoint `a8fc8c1b3`: expected missing-module red, then five actual metadata/conflicting-identity regressions red → **187 focused tests pass (116 shared + 71 server, exit 0)**; focused TypeScript with exact checkpoint roots reports **zero diagnostics**. Integrated full-repository verification is recorded below.
 - This is unmounted, no-I/O preparation only: no fetch, source cache, API/scheduler, store or activation wiring. **No Wikidata response parser is implemented.**
+
+#### Final integrated local validation (Dec 4)
+
+Validated shared contracts `6350bc80b` and pure parser `a8fc8c1b3` with main
+`284246b60` integrated. The initial integrated build failed with Tailwind
+`ENOENT` against a stale shared `node_modules` path. Replacing that symlink
+with worktree-local pinned dependencies (`pnpm install --frozen-lockfile --offline`,
+exit 0; 1,146 packages reused, zero downloads) resolved it without manifest or
+lockfile changes. No source repair was needed.
+
+- `pnpm vitest run shared/boardDiscovery.test.ts server/boardDiscovery.test.ts shared/jobsIndex.test.ts server/jobsIndex.test.ts server/jobsIndexSweep.test.ts`: **259/259 tests pass across five files**, exit 0 (116 shared discovery + 71 server discovery + 16 shared index + 23 server index + 33 sweep); Vitest 44.42 s, command 61.96 s wall.
+- `pnpm check --incremental false --extendedDiagnostics`: **zero diagnostics**, exit 0, 4,360 files; check 301.94 s, TypeScript total 350.25 s, command 362.95 s wall (900 s limit, no timeout). This includes both discovery modules and the integrated repository with local pinned dependencies.
+- Retained `pnpm build` run with those local dependencies: **exit 0**, 80.2 s wall; not repeated for this docs-only update.
+- Design-token audit, deploy-migration lint, deploy-trigger contract check, task scope check and `git diff --check`: **all exit 0**.
+
+Proof logs: `/private/tmp/opencode/board-discovery-a23a-finaltests.log`,
+`/private/tmp/opencode/board-discovery-a23a-final-check.log`,
+`/private/tmp/opencode/board-discovery-a23a-isolated-build.log` and
+`/private/tmp/opencode/board-discovery-a23a-static-checks.log`.
+These are local checks, not required CI or runtime/live acceptance. Durable
+queue/storage, candidate migration and verified application, monthly readers,
+scheduler/sweep ownership-proof integration, Wikidata permission/response parser,
+required CI and sandbox/canonical acceptance remain pending. The task is in
+progress; no activation or production change, and `BOARD_DISCOVERY_ENABLED` stays off.
 
 #### Pending migration and runtime (not implemented)
 
@@ -316,7 +406,8 @@ Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` 
 
 
 ## Status
-- SEARCH-board-discovery: in progress — GPT-6.1 Sol · a23a — 2026-12-04 — shared `6350bc80b`; pure parser implemented, commit pending; 187 focused tests pass; final integrated typecheck pending; Wikidata permission unresolved, migration/runtime/live unverified; `BOARD_DISCOVERY_ENABLED` stays off.
+- SEARCH-board-discovery: in progress — GPT-6.1 Sol · a23a — 2026-12-04 — shared `6350bc80b`; pure parser `a8fc8c1b3`; integrated main `284246b60`; local pinned dependencies: 259/259 focused tests, full TypeScript zero diagnostics (4,360 files), build and static checks exit 0; Wikidata permission/response parser, durable queue/migration/runtime/scheduler, required CI and sandbox/canonical live acceptance pending; `BOARD_DISCOVERY_ENABLED` stays off.
+- SEARCH-board-validator-migration: local proof — GPT-6.1 Sol · 74ce — 2026-12-04 — reservation `7bca5a47c`, 0136 MySQL 8/8, focused Vitest 102/102 and both typechecks pass; full suite/build, exact CI and production apply/checksum/readiness unverified.
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: done — Claude Code · abf4 — 2026-12-03 — merged main `2efd886b0` (kept `jobs-index-sweep` last); `CAREERS_SITE_ENABLED` (false) gates the site check, refresh, route and link; 429/403 host back-off, soft-404 guard and honest JobPosting dates added; D-452 source tests (seven providers linked but never requested, robots-disallowed job pages unread); careers link ported from `3ab83cadf` and verified with captures at 1280/390; `SEARCH-careers-site-release` registered. Unverified: real sites, signed-in journeys and canonical acceptance (the release row's sandbox run and live check).
 - SEARCH-careers-site-detect: unblock — Codex GPT-6 · ccc4 — December 3, 2026 — lock `78e669939`, published carrier `413387a87`; isolated continuation preserves prior local edits; runtime, source permission, full gate and canonical acceptance remain unverified.
