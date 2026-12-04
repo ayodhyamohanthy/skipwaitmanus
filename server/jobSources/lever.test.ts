@@ -173,7 +173,7 @@ describe("lever job payload parsing (fixtures from real Lever boards)", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0].externalId).toBe("lever-123");
     expect(jobs[0].title).toBe("Deployment Strategist");
-    expect(jobs[0].locations).toEqual(["New York, NY", "London, UK"]);
+    expect(jobs[0].locations).toEqual(["New York", "London, UK"]);
     expect(jobs[0].workMode).toBe("hybrid");
     expect(jobs[0].department).toBe("Deployment");
     expect(jobs[0].applyUrl).toBe("https://jobs.lever.co/palantir/lever-123/apply");

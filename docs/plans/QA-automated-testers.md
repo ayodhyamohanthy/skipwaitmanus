@@ -144,6 +144,18 @@ UX-GAP ADDENDUM (D-414 (6))
 
 - [#1930](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1930) — GPT-6.1 Sol · f1f4, 2026-12-02: location normalization removes work-mode conjunctions without breaking grouped places, preserves comma-list boundaries and trims edge separators. Raw provider text, aliases and city-region labels are retained. Twelve new regressions plus the existing Greenhouse/Ashby/Lever/sync coverage pass (67 tests); typecheck and production build pass. The real mounted CompanyJobs component passes label/count/selection/reset/focus checks at [1280](../../design/goal-ui/captures/bug-1930/locations-1280.png) and [390](../../design/goal-ui/captures/bug-1930/locations-390.png), with no overflow or page errors ([local fixture results](../../design/goal-ui/captures/bug-1930/results.json)). The existing catalog sync upserts corrected locations on its next successful fetch; no direct database patch or client filtering is added. Required CI, deployment, production refresh and matching post-merge QA remain unverified; the issue stays open.
 
+- [#1996](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1996) — GPT-6.1 Sol · 50b4, 2026-12-04:
+  the shared provider parser canonicalizes known office spellings and qualified aliases, splits recognized
+  city lists and deduplicates each job's cities, including Greenhouse office fallbacks. Unknown/conflicting
+  geography and regional scopes stay intact; raw provider text is unchanged. The existing catalog refresh
+  replaces old location values without SQL or a client-side patch. Nine focused suites pass 165 tests,
+  including a real sync-to-HTTP regression proving one Chicago facet includes all ten matching fixture jobs once.
+  After the TypeScript-target compatibility repair, both new suites pass 51 tests; `pnpm check` and `pnpm build` pass.
+  The unchanged mounted CompanyJobs surface passes selection/reset, keyboard focus, no-overflow and zero-page-error
+  checks at [1280](../../design/goal-ui/captures/bug-1996/chicago-1280.png) and
+  [390](../../design/goal-ui/captures/bug-1996/chicago-390.png), using an explicitly local fictional-company fixture.
+  Required CI, exact production refresh and matching post-merge QA remain unverified. The issue stays open.
+
 ## Status
 - QA-auto-issues: in progress — Claude Code · 530c — 2026-11-26 — branch agent/queue/qa-auto-issues. `scripts/qa-file-bugs.mjs` + `scripts/qaFileBugs.test.ts` (10 cases, red first); `live-qa.yml` gains the 6-hour schedule, job-only `issues: write` and the filing step; 20 workflow-scanning suites (481 tests) pass. Live proof is the first scheduled run after landing.
 - PICKER-bug-issues: in progress — GPT-6.1 Sol · 751a — 2026-11-30 — dynamic issue hydration, synthetic branch lifecycle, non-closing queue gate and focused tests; exact required CI and post-fix QA proof remain unverified.
