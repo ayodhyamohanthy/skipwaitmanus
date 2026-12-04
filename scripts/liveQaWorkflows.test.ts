@@ -73,3 +73,30 @@ describe("live QA files its own bugs (D-409)", () => {
     expect(LIVE_QA.indexOf("node scripts/live-qa-signed-in.mjs")).toBeLessThan(LIVE_QA.indexOf("node scripts/qa-file-bugs.mjs"));
   });
 });
+
+// QA-referrer-journey-live (D-462 G1-G6): the referrer journey mode is dispatch-only, files its own bugs and uploads evidence.
+describe("live QA referrer journey mode", () => {
+  const start = LIVE_QA.indexOf("\n  referrer-journey:\n");
+  const next = LIVE_QA.slice(start + 1).search(/\n  (?:# |[a-z0-9-]+:\n)/);
+  const job = next < 0 ? LIVE_QA.slice(start) : LIVE_QA.slice(start, start + 1 + next);
+
+  it("is a dispatch option that the navigate job leaves alone", () => {
+    const options = LIVE_QA.match(/options: \[(navigate[^\]\n]+)\]/)?.[1].split(", ").map(value => value.trim());
+    expect(options).toContain("referrer-journey");
+    expect(LIVE_QA).toContain("inputs.mode != 'referrer-journey'");
+  });
+
+  it("runs only when dispatched, never on a schedule or a deploy, since each run decides demo requests", () => {
+    expect(job).toMatch(/^\n  referrer-journey:\n    if: github\.event_name == 'workflow_dispatch' && inputs\.mode == 'referrer-journey'\n/);
+  });
+
+  it("passes both demo passwords only through env after masking them, then files bugs and uploads the evidence", () => {
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeGreaterThan(0);
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeLessThan(job.indexOf("node scripts/live-qa-referrer-journey.mjs"));
+    expect(job).toContain("REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}");
+    expect(job).toContain("node scripts/qa-file-bugs.mjs live-qa/referrer-journey/summary.json");
+    expect(job).toContain("path: live-qa/referrer-journey/");
+    expect(job).toMatch(/    permissions:\n      contents: read\n      issues: write/);
+    expect(job).not.toContain("live-qa-network.mjs");
+  });
+});
