@@ -52,4 +52,5 @@
 ## Status
 
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
+- JOURNEY-seeker-10: in progress — Cline GPT-6 · 6f94 — 2026-12-04 — branch `agent/queue/journey-seeker-10`; [precheck and proof](../../design/goal-ui/captures/journey-seeker-10/PROOF.md), signed-in/live acceptance unverified.
 - JOURNEY-referrer-10: in progress — Claude Code · db76 — 2026-12-04 — run 1 not yet 10/10: every QA-drivable step passed; 3 findings and 6 untested steps are rows `JOURNEY-ref-signin-footer`, `JOURNEY-ref-allowance-pill`, `JOURNEY-ref-label-spacing` and `QA-referrer-journey-live` (D-467), then re-run. Warm referrer outreach waits. Proof: `design/goal-ui/captures/journey-referrer-10/PROOF.md`.
