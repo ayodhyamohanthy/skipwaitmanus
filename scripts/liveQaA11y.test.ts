@@ -97,21 +97,49 @@ describe("keyboard-only step safety", () => {
 describe("primary action names", () => {
   // hiddenFromTree: an open modal set aria-hidden on the page behind it; Playwright's role query skips such a
   // control unless includeHidden is set, so its name could not be compared at all.
-  function pageFor(controls: { text: string; accessibleName: string; role: string; visible?: boolean; hiddenFromTree?: boolean }[]) {
+  // shownText / fullName model a decorative aria-hidden part (an arrow): it is on screen, a screen reader skips it,
+  // and Playwright's includeHidden reads it into the name anyway (checked in Chromium with Playwright 1.63, #2064).
+  type Control = { text: string; accessibleName: string; role: string; visible?: boolean; hiddenFromTree?: boolean; shownText?: string; fullName?: string };
+  function pageFor(controls: Control[]) {
+    const queries: { name?: string; includeHidden?: boolean }[] = [];
     return {
+      queries,
       locator: () => ({
         count: async () => controls.length,
         nth: (index: number) => ({
           isVisible: async () => controls[index].visible !== false,
-          evaluate: async () => ({ text: controls[index].text, role: controls[index].role }),
-          and: (query: { role: string; name: string; exact: boolean; includeHidden?: boolean }) => ({
-            count: async () => query.exact && (!controls[index].hiddenFromTree || query.includeHidden === true) && query.role === controls[index].role && query.name === controls[index].accessibleName ? 1 : 0,
+          evaluate: async () => ({ text: controls[index].text, shownText: controls[index].shownText ?? controls[index].text, role: controls[index].role }),
+          and: (query: { role: string; name?: string; exact?: boolean; includeHidden?: boolean }) => ({
+            count: async () => {
+              queries.push({ name: query.name, includeHidden: query.includeHidden });
+              const control = controls[index];
+              if (query.role !== control.role || control.hiddenFromTree && query.includeHidden !== true) return 0;
+              if (query.name === undefined) return 1;
+              const name = query.includeHidden ? control.fullName ?? control.accessibleName : control.accessibleName;
+              return query.exact && query.name === name ? 1 : 0;
+            },
           }),
         }),
       }),
-      getByRole: (role: string, options: { name: string; exact: boolean; includeHidden?: boolean }) => ({ role, ...options }),
+      getByRole: (role: string, options: { name?: string; exact?: boolean; includeHidden?: boolean }) => ({ role, ...options }),
     };
   }
+
+  it("names a primary with a decorative arrow by its words, as a screen reader hears it (#2064)", async () => {
+    const page = pageFor([{ text: "Find your company", shownText: "Find your company →", accessibleName: "Find your company", fullName: "Find your company →", role: "button" }]);
+    expect(await primaryNameProblems(page)).toEqual([]);
+    expect(page.queries.some(query => query.includeHidden)).toBe(false);
+  });
+
+  it("names a primary with a decorative arrow behind an open sheet too", async () => {
+    const page = pageFor([{ text: "Find your company", shownText: "Find your company →", accessibleName: "Find your company", fullName: "Find your company →", role: "button", hiddenFromTree: true }]);
+    expect(await primaryNameProblems(page)).toEqual([]);
+  });
+
+  it("still reports a primary in the tree whose own name differs, even when includeHidden would happen to match", async () => {
+    const problems = await primaryNameProblems(pageFor([{ text: "Find your company", accessibleName: "Search", fullName: "Find your company", role: "button" }]));
+    expect(problems).toEqual(["[data-g-primary] >> nth=0: primary accessible name differs from visible action text"]);
+  });
 
   it("compares a primary behind an open phone sheet by its own name, not as a missing one (BUG-1948)", async () => {
     const page = pageFor([
