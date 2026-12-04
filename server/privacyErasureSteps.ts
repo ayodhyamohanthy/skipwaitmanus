@@ -11,11 +11,12 @@ import { WorkOS } from "@workos-inc/node";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
   accountPreferences, askDrafts, assistantConnections, assistantTokens, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
-  identityEmailOwners, identityLinkAudits, jobs, messages, notifications, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
+  identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
   referralShareCards, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlerts,
   userFollows, users, verifiedLoginAliases, workEmailOtpReceipts,
 } from "../drizzle/schema";
 import type { ErasureFailureReason, ErasureStepId } from "../shared/privacyErasure";
+import { BOTH_ROLES_PROMPT_DISMISS_ACTION } from "../shared/bothRolesPrompt";
 import { REFERRED_DEADLINE_ENABLED } from "../shared/referral";
 import { isFounderSuperAdmin } from "./_core/adminIdentity";
 import { getDb, lapseAllocationTx, lapseClaimTx, lapseReferredTx, withdrawCompanyReferralRequest } from "./db";
@@ -236,6 +237,7 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
         const results = [
           await tx.delete(profiles).where(inArray(profiles.userId, owned)),
           await tx.delete(accountPreferences).where(inArray(accountPreferences.userId, owned)),
+          await tx.delete(operationalActivityLogs).where(and(eq(operationalActivityLogs.action, BOTH_ROLES_PROMPT_DISMISS_ACTION), inArray(operationalActivityLogs.actorUserId, owned))),
           await tx.delete(notifications).where(inArray(notifications.userId, owned)),
           await tx.delete(seekerAlerts).where(inArray(seekerAlerts.userId, owned)),
           await tx.delete(askDrafts).where(inArray(askDrafts.userId, owned)),

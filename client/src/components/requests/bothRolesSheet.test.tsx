@@ -41,9 +41,9 @@ import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 import { NETWORK_MESSAGE } from "@/components/verify/verifyApi";
 import Explore from "@/pages/Explore";
-import { BothRolesSheet, fetchBothRolesPrompt } from "./BothRolesSheet";
+import { BothRolesPrompt, BothRolesSheet, fetchBothRolesPrompt } from "./BothRolesSheet";
 
-const { BOTH_ROLES_COPY, BOTH_ROLES_CODE_COPY, BOTH_ROLES_DONE_COPY, BOTH_ROLES_ERRORS, BOTH_ROLES_EVENTS, BOTH_ROLES_PROMPT_PATH } = contract;
+const { BOTH_ROLES_COPY, BOTH_ROLES_CODE_COPY, BOTH_ROLES_DONE_COPY, BOTH_ROLES_ERRORS, BOTH_ROLES_EVENTS, BOTH_ROLES_PROMPT_PATH, BOTH_ROLES_PROMPT_DISMISS_PATH } = contract;
 const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, url: "", json: async () => body });
 type Reply = { status: number; body: unknown } | "offline";
 type Calls = ReturnType<typeof vi.fn>;
@@ -70,7 +70,7 @@ describe("the contract (shared/bothRolesPrompt.ts)", () => {
     expect(BOTH_ROLES_COPY).toEqual({
       title: "Where do you work now?",
       body: "Verify your work email and you can refer good people at your company too.",
-      privacy: "Your colleagues never see that you're looking. Requests never go to your own employer.",
+      privacy: "Requests you've already sent stay unchanged. New requests won't go to your own employer.",
       emailLabel: "Work email",
       verify: "Verify my work email",
       notNow: "Not now",
@@ -140,6 +140,11 @@ const enterCode = async (sheet: HTMLElement, value = "123456") => {
   fireEvent.change(await within(sheet).findByLabelText(BOTH_ROLES_CODE_COPY.label), { target: { value } });
   fireEvent.click(within(sheet).getByRole("button", { name: BOTH_ROLES_CODE_COPY.confirm }));
 };
+
+function renderPromptWrapper(queryClient: QueryClient, onSettled = vi.fn()) {
+  render(<QueryClientProvider client={queryClient}><BothRolesPrompt requestId={501} fetchToken={async () => "test-token"} onSettled={onSettled} /></QueryClientProvider>);
+  return onSettled;
+}
 
 describe("the sheet", () => {
   it("is a labelled dialog with the packet's words, one black action, and focus on the sheet rather than the keyboard", async () => {
@@ -231,6 +236,110 @@ describe("the sheet", () => {
   });
 });
 
+describe("the prompt wrapper dismissal", () => {
+  it("posts the typed dismissal once, waits for its acknowledgement, and stays closed after a same-cache remount", async () => {
+    flags.bothRoles = true;
+    let persisted = false;
+    let resolveDismissal: ((response: ReturnType<typeof json>) => void) | undefined;
+    const pendingDismissal = new Promise<ReturnType<typeof json>>(resolve => { resolveDismissal = resolve; });
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      const path = String(input);
+      if (path === `${BOTH_ROLES_PROMPT_PATH}?requestId=501`) return json(200, { show: !persisted });
+      if (path === BOTH_ROLES_PROMPT_DISMISS_PATH && init?.method === "POST") return pendingDismissal;
+      return json(404, { error: "not found" });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const onSettled = renderPromptWrapper(queryClient);
+    const sheet = await screen.findByTestId("both-roles-sheet");
+    const dismiss = within(sheet).getByRole("button", { name: BOTH_ROLES_COPY.notNow });
+
+    fireEvent.click(dismiss);
+    fireEvent.click(dismiss);
+    expect(screen.queryByTestId("both-roles-sheet")).toBeNull();
+    expect(onSettled).not.toHaveBeenCalled();
+    await waitFor(() => expect(callsTo(fetchMock, BOTH_ROLES_PROMPT_DISMISS_PATH)).toHaveLength(1));
+    const dismissCalls = callsTo(fetchMock, BOTH_ROLES_PROMPT_DISMISS_PATH);
+    expect(dismissCalls).toHaveLength(1);
+    expect(dismissCalls[0][0]).toBe(BOTH_ROLES_PROMPT_DISMISS_PATH);
+    expect(dismissCalls[0][1]).toMatchObject({
+      method: "POST",
+      credentials: "include",
+      headers: { Authorization: "Bearer test-token", "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: 501 }),
+    });
+
+    persisted = true;
+    resolveDismissal?.(json(200, { dismissed: true }));
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(queryClient.getQueryData(["both-roles-prompt", 501])).toBe(false);
+
+    cleanup();
+    renderPromptWrapper(queryClient);
+    await waitFor(() => expect(screen.queryByTestId("both-roles-sheet")).toBeNull());
+    expect(callsTo(fetchMock, BOTH_ROLES_PROMPT_PATH)).toHaveLength(1);
+    expect(callsTo(fetchMock, BOTH_ROLES_PROMPT_DISMISS_PATH)).toHaveLength(1);
+  });
+
+  it("shows a safe retry on write failure and retries only the dismissal", async () => {
+    flags.bothRoles = true;
+    let dismissAttempts = 0;
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      const path = String(input);
+      if (path === `${BOTH_ROLES_PROMPT_PATH}?requestId=501`) return json(200, { show: true });
+      if (path === BOTH_ROLES_PROMPT_DISMISS_PATH && init?.method === "POST") {
+        dismissAttempts += 1;
+        return dismissAttempts === 1 ? json(500, { error: "private server details" }) : json(200, { dismissed: true });
+      }
+      return json(404, { error: "not found" });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const onSettled = renderPromptWrapper(queryClient);
+    const sheet = await screen.findByTestId("both-roles-sheet");
+
+    fireEvent.click(within(sheet).getByRole("button", { name: BOTH_ROLES_COPY.notNow }));
+    expect(screen.queryByTestId("both-roles-sheet")).toBeNull();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We couldn't save that choice.");
+    expect(alert.textContent).not.toContain("private server details");
+    expect(within(alert).getByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(within(alert).getByRole("button", { name: "Dismiss for now" })).toBeTruthy();
+    expect(onSettled).not.toHaveBeenCalled();
+    expect(callsTo(fetchMock, BOTH_ROLES_PROMPT_DISMISS_PATH).map(bodyOf)).toEqual([{ requestId: 501 }]);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/work-email/otp/"))).toBe(false);
+
+    fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(callsTo(fetchMock, BOTH_ROLES_PROMPT_DISMISS_PATH).map(bodyOf)).toEqual([{ requestId: 501 }, { requestId: 501 }]);
+    expect(queryClient.getQueryData(["both-roles-prompt", 501])).toBe(false);
+  });
+
+  it("closes after verification without recording a dismissal", async () => {
+    flags.bothRoles = true;
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      const path = String(input);
+      if (path === `${BOTH_ROLES_PROMPT_PATH}?requestId=501`) return json(200, { show: true });
+      if (path === "/api/work-email/otp/send") return json(200, { sent: true });
+      if (path === "/api/work-email/otp/verify") return json(200, { verified: true, receipt: "receipt-1", expiresAt: "2026-11-28T10:10:00.000Z" });
+      if (path === "/api/company-referrals/verify-work-email") return json(200, { verified: true, workEmailDomain: "acme.com" });
+      if (path === BOTH_ROLES_PROMPT_DISMISS_PATH && init?.method === "POST") return json(200, { dismissed: true });
+      return json(404, { error: "not found" });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const onSettled = renderPromptWrapper(queryClient);
+    const sheet = await screen.findByTestId("both-roles-sheet");
+    enterEmail(sheet, "ada@acme.com");
+    await enterCode(sheet);
+    fireEvent.click(await within(sheet).findByRole("button", { name: BOTH_ROLES_DONE_COPY.done }));
+
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(queryClient.getQueryData(["both-roles-prompt", 501])).toBe(false);
+    expect(callsTo(fetchMock, BOTH_ROLES_PROMPT_DISMISS_PATH)).toHaveLength(0);
+  });
+});
+
 // The mount: the composer's sent state on Find a referral (the drawer), with a minimal live stub.
 const seed = LAUNCH_COMPANY_SEED.find(item => item.slug === "wipro");
 if (!seed) throw new Error("the wipro seed is missing");
@@ -256,6 +365,7 @@ function pageStub(prompt: (requestId: number) => Reply) {
       if (reply === "offline") throw new TypeError("Failed to fetch");
       return json(reply.status, reply.body);
     }
+    if (path === BOTH_ROLES_PROMPT_DISMISS_PATH && method === "POST") return json(200, { dismissed: true });
     return json(404, { error: "not found" });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -308,6 +418,7 @@ describe("the mount (the composer's sent state)", () => {
     fireEvent.click(within(sheet).getByRole("button", { name: BOTH_ROLES_COPY.notNow }));
     await waitFor(() => expect(screen.queryByTestId("both-roles-sheet")).toBeNull());
     expect(track).toHaveBeenCalledWith(BOTH_ROLES_EVENTS.dismissed);
+    await waitFor(() => expect(callsTo(fetchMock, BOTH_ROLES_PROMPT_DISMISS_PATH)).toHaveLength(1));
     // The next request in this session neither asks again nor shows the sheet; the server would say no anyway
     // (it is no longer the person's first request), so nothing needs a stored dismissal to stay closed.
     const active = await screen.findByTestId("goal-drawer");
@@ -315,6 +426,8 @@ describe("the mount (the composer's sent state)", () => {
     fireEvent.click(await screen.findByRole("link", { name: /^Wipro / }));
     await sendFromDrawer();
     await new Promise(resolve => setTimeout(resolve, 20));
+    // The composer keeps the optional prompt settled for its lifetime; a new
+    // request in the same sent-state session does not re-query it.
     expect(callsTo(fetchMock, BOTH_ROLES_PROMPT_PATH)).toHaveLength(1);
     expect(screen.queryByTestId("both-roles-sheet")).toBeNull();
   });

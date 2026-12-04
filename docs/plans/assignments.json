@@ -486,8 +486,17 @@
       "branch": "agent/queue/mobile-both-prompt-release",
       "owns": [
         "shared/bothRolesPrompt.ts",
+        "shared/bothRolesPrompt.test.ts",
+        "server/bothRolesPrompt.ts",
         "server/bothRolesPrompt.test.ts",
+        "server/bothRolesPromptStore.ts",
+        "server/bothRolesPromptStore.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "client/src/components/requests/BothRolesSheet.tsx",
+        "client/src/components/requests/bothRolesPromptApi.ts",
         "client/src/components/requests/bothRolesSheet.test.tsx",
+        "e2e/both-roles-prompt.e2e.ts",
         "design/goal-ui/captures/mobile-both-prompt-release/**",
         "docs/plans/MOBILE-app-flow.md",
         "docs/plans/assignments.json"
