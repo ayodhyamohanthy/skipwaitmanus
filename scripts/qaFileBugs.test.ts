@@ -76,4 +76,53 @@ describe("planIssueActions", () => {
     expect(planIssueActions({ summary: clean, openIssues: [open(keyOf("run", "no-summary"), 3)], runUrl: RUN }))
       .toEqual([expect.objectContaining({ kind: "close", number: 3 })]);
   });
+
+  it.each(["api", "web"])("keeps real failures but never closes issues when the ready %s release changes during QA", surface => {
+    const before = summary([
+      { role: "network-public", signIn: { ok: true }, routes: [route({ fails: ["LCP 4500 ms exceeds 4000 ms"] }), route({ route: "/jobs" }), route({ route: "/release", fails: ["Release changed during QA; results are unverified"] })] },
+      { role: "network-seeker", signIn: { ok: false, status: 401, message: "Sign-in failed" }, routes: [] },
+    ]);
+    const changed = { ...before, releaseAfter: { ...before.release, [surface]: "c".repeat(40) } };
+    const openIssues = [open("network-public:/explore", 7), open("network-public:/jobs", 8), open("run:no-summary", 9)];
+    expect(bugsFromSummary(changed).map(bug => bug.key)).toEqual(["network-public:/explore", "network-seeker:sign-in"]);
+    expect(planIssueActions({ summary: changed, openIssues, runUrl: RUN }))
+      .toEqual([expect.objectContaining({ kind: "comment", number: 7 }), expect.objectContaining({ kind: "create", title: "Live QA: network-seeker sign-in fails (401)" })]);
+  });
+
+  it("neither files a product bug nor closes issues for release turnover alone", () => {
+    const before = summary([{ role: "network-public", signIn: { ok: true }, routes: [route(), route({ route: "/release", fails: ["Release changed during QA; results are unverified"] })] }]);
+    const changed = { ...before, releaseAfter: { ...before.release, web: "c".repeat(40) } };
+    expect(bugsFromSummary(changed)).toEqual([]);
+    expect(planIssueActions({ summary: changed, openIssues: [open("network-public:/release", 2094), open("network-public:/explore", 7)], runUrl: RUN })).toEqual([]);
+  });
+
+  it.each([
+    undefined,
+    null,
+    { api: null, web: "c".repeat(40) },
+    { api: "c".repeat(40), web: null },
+    { api: "not-a-sha", web: "c".repeat(40) },
+  ])("still files a release-read failure without two complete ready snapshots: %j", releaseAfter => {
+    const unavailable = { ...summary([{ role: "network-public", signIn: { ok: true }, routes: [route({ route: "/release", fails: ["Ready release unavailable"] })] }]), releaseAfter };
+    expect(bugsFromSummary(unavailable).map(bug => bug.key)).toEqual(["network-public:/release"]);
+    expect(planIssueActions({ summary: unavailable, openIssues: [], runUrl: RUN }))
+      .toEqual([expect.objectContaining({ kind: "create", body: expect.stringContaining("Ready release unavailable") })]);
+  });
+
+  it("does not treat a missing initial identity as a superseded release", () => {
+    const unavailable = {
+      ...summary([{ role: "network-public", signIn: { ok: true }, routes: [route({ route: "/release", fails: ["Ready release unavailable"] })] }]),
+      release: { api: null, web: "b".repeat(40) },
+      releaseAfter: { api: "c".repeat(40), web: "b".repeat(40) },
+    };
+    expect(bugsFromSummary(unavailable).map(bug => bug.key)).toEqual(["network-public:/release"]);
+  });
+
+  it("files defects and closes passing issues when each surface stays on its own release", () => {
+    const before = summary([{ role: "network-public", signIn: { ok: true }, routes: [route({ fails: ["LCP 4500 ms exceeds 4000 ms"] }), route({ route: "/jobs" })] }]);
+    const stable = { ...before, releaseAfter: { ...before.release } };
+    expect(planIssueActions({ summary: stable, openIssues: [open("network-public:/jobs", 8)], runUrl: RUN }).map(action => action.kind))
+      .toEqual(["create", "close"]);
+    expect(bugsFromSummary(stable).map(bug => bug.key)).toEqual(["network-public:/explore"]);
+  });
 });

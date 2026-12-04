@@ -129,6 +129,34 @@ describe("network runner safety and evidence", () => {
     expect(result.summary.roles[0].routes.some((entry: { route: string }) => entry.route === "/release")).toBe(true);
   });
 
+  it.each(["api", "web", "unavailable", "stable"])("persists the final %s release observation without accepting mixed or missing proof", async outcome => {
+    const before = { api: "a".repeat(40), web: "b".repeat(40) };
+    const after = outcome === "unavailable" ? { api: null, web: null } : { ...before, ...(outcome === "stable" ? {} : { [outcome]: "c".repeat(40) }) };
+    let round = 0;
+    const persist = vi.fn().mockResolvedValue(undefined), appendSummary = vi.fn().mockResolvedValue(undefined);
+    const result = await runNetwork({
+      launch: async () => { throw Error("Browser unavailable"); },
+      fetchText: async (url: string) => {
+        if (url.endsWith("/ready")) {
+          round += 1;
+          return JSON.stringify({ ok: round === 1 || outcome !== "unavailable", state: "ready", commitSha: round === 1 ? before.api : after.api });
+        }
+        return `<meta name="git-commit" content="${round === 1 ? before.web : after.web}">`;
+      },
+      persist, makeDir: async () => {}, appendSummary,
+    });
+    const saved = JSON.parse(persist.mock.calls[0][1]);
+    expect(saved.release).toEqual(before);
+    expect(saved.releaseAfter).toEqual(after);
+    const release = result.summary.roles[0].routes.find((entry: { route: string }) => entry.route === "/release");
+    if (outcome === "stable") expect(release).toBeUndefined();
+    else {
+      expect(result.code).toBe(1);
+      expect(release?.fails).toEqual([outcome === "unavailable" ? "Exact ready release identities could not be verified before and after QA" : "Release changed during QA; results are unverified"]);
+    }
+    expect(appendSummary.mock.calls[0][0]).toContain(`Final API ${after.api ?? "unknown"} · web ${after.web ?? "unknown"}`);
+  });
+
   it("allows only read traffic, preview and the armed synthetic sandbox request", async () => {
     let handler: (route: object) => Promise<void> = async () => {};
     const state = { armed: false, note: "synthetic-note", postSeen: 0, body: null, key: null };
