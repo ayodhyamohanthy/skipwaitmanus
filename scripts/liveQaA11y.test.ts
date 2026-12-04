@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
-import { A11Y_DEMO_NOTE, createA11yDemoRequest, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
+import { A11Y_DEMO_NOTE, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
 
 const node = (target: string[]) => ({ target, html: '<button data-private="not-for-evidence">Private content</button>' });
 const violation = (id: string, impact: string, target = ["#commit"]) => ({ id, impact, nodes: [node(target)] });
@@ -55,6 +55,16 @@ function keyboardFixture(states: { selector: string; visible?: boolean; focusVis
     },
   };
 }
+
+describe("the demo request's inbox link", () => {
+  it("targets only this run's request, first in reading order, because the inbox links a fresh request twice", () => {
+    expect(demoRequestLinkSelector(4242)).toBe('a[href="/conversation/4242?from=inbox"] >> nth=0');
+  });
+
+  it("refuses an id that is not a positive whole number, so it can never match another request", () => {
+    for (const bad of [0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) expect(() => demoRequestLinkSelector(bad)).toThrow();
+  });
+});
 
 describe("keyboard-only step safety", () => {
   it("reaches the target with Tab, then activates only the requested safe key", async () => {
