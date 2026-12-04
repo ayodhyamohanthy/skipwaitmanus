@@ -66,5 +66,5 @@ Each step is captured at 320, 390 and 1280, with an ARIA snapshot of each decisi
 
 - JOURNEY-ref-signin-footer: done — PR #2071 (Claude Code · db76, 2026-12-04). Desktop footer with Give a referral selected now reads the referrer rule (`REFERRING_FREE_LINE`); the seeker side and the Terms/Privacy wording are unchanged. Phones never carried the money line (their referrer step already says "Always free. Referrers are never paid."). [Captures](../../design/goal-ui/captures/journey-ref-signin-footer/) at 1280 and 390, both sides.
 - JOURNEY-ref-allowance-pill: todo
-- JOURNEY-ref-label-spacing: todo
+- JOURNEY-ref-label-spacing: done — Claude Code · db76, 2026-12-04, branch agent/queue/journey-ref-label-spacing. "Referral request" and "Conversation" (both sides) use the mono kicker (`font-g-mono text-[11px] uppercase tracking-[0.14em]`), computed word spacing 0; `g-num` untouched. [Captures](../../design/goal-ui/captures/journey-ref-label-spacing/) at 1280 and 390, referrer pending and accepted, seeker accepted, plus the Conversation label in view at 390.
 - QA-referrer-journey-live: todo
