@@ -513,6 +513,27 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     return ok({ request: { ...referrerPreview, status, referrerId: 9, candidateName: "Asha R.", attachments: [{ id: 31, fileName: "Asha_R_Resume.pdf", url: "/api/documents/31" }] } });
   });
 
+  // D-467 F3: g-num's negative word spacing squeezed "Referral request" to one word at 390.
+  const expectWordLabel = (label: HTMLElement) => {
+    expect(label.classList.contains("g-num")).toBe(false);
+    expect(label.classList.contains("font-g-mono")).toBe(true);
+  };
+
+  it("labels the Referral request section in the mono kicker, not the numeral style (D-467 F3)", async () => {
+    stubFetch(pendingFetch());
+    renderPage();
+    const page = await screen.findByTestId("goal-referrer-conversation");
+    expectWordLabel(within(page).getByRole("heading", { level: 2, name: "Referral request" }));
+  });
+
+  it("labels the accepted Conversation section in the mono kicker too (D-467 F3)", async () => {
+    stubFetch(acceptedFetch("approved"));
+    renderPage();
+    const page = await screen.findByTestId("goal-referrer-conversation");
+    expectWordLabel(await within(page).findByRole("heading", { level: 2, name: "Conversation" }));
+    expectWordLabel(within(page).getByRole("heading", { level: 2, name: "Referral request" }));
+  });
+
   it("renders the released goal referrer page by default without a surface override", async () => {
     stubFetch(pendingFetch());
     renderPage();

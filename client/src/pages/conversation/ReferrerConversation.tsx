@@ -316,7 +316,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         </div>
 
         <section aria-label="The referral request" className="mt-6 border-t border-g-hairline pt-4">
-          <h2 className="g-num text-g-ink-3 uppercase">Referral request</h2>
+          <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Referral request</h2>
           <p className="mt-3 text-g-meta font-semibold text-g-ink-2">{asker}</p>
           {request.pitch ? <p className="mt-1 break-words whitespace-pre-line text-g-body text-g-ink">{request.pitch}</p> : null}
           {!accepted ? (
@@ -335,7 +335,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
 
         {accepted ? (
           <section aria-label="Conversation" className="mt-6 border-t border-g-hairline pt-4">
-            <h2 className="g-num text-g-ink-3 uppercase">Conversation</h2>
+            <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Conversation</h2>
             <ul>
               {props.messages.map(message => {
                 const when = stamp(message.createdAt);
