@@ -58,6 +58,7 @@ Sources checked Dec 4 2026: https://download.geonames.org/export/dump/readme.txt
 
 ## Status
 - LOC-gazetteer: in progress — Cline · 34d0 — 2026-12-05 — official takeover `d9ebc90a8`, isolated continuation `agent/session/34d0-loc-gazetteer` for carrier `agent/queue/loc-gazetteer`; 35,833 places rebuild byte-identically, 4 suites/36 tests, production build, packaged lookup and fresh no-JavaScript 1280/390 attribution captures pass; typecheck pending, broad local suite interrupted after unrelated failures, exact-head CI/landing unverified.
+- LOC-typeahead: in progress — GPT-6.1 Sol · 363c — 2026-12-05 — branch agent/queue/loc-typeahead
 
 - Dec 3 2026: D-464 adds worldwide locations like LinkedIn: LOC-gazetteer (bundled GeoNames-derived places, free, server-side), LOC-typeahead (any place in the box and in queries) and LOC-job-places (jobs matched up the city, region and country hierarchy), ahead of JOURNEY-seeker-10 (Claude Code · a746).
 - Dec 4 2026: D-468 asks LOC-gazetteer to keep each city's latitude and longitude (2 decimals) and feature code, and drop neighbourhood entries (PPLX), so MOBILE-near-me can pick the nearest city on the server (`docs/plans/MOBILE-near-me.md`) (Claude Code · db76).
