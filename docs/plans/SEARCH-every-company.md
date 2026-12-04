@@ -165,14 +165,28 @@ Next, find proper provider examples without relaxing robots, redirect refusal or
 one-hour host backoff; the incomplete matrix is not an external global blocker.
 The [proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)
 retains root-relative replay commands, source digests, existing build warnings and the
-committed-diff-only scope result. A complete full gate, exact-head required CI and
-canonical/24 h acceptance remain unverified; `CAREERS_SITE_ENABLED` stays false.
-Publication plan: branch checkpoint only, no PR while acceptance is incomplete;
-autoLand can promote a draft after 2 h quiet and newer CI can clear a red report.
-Primary plans to push, then dispatch existing `ci.yml` on the branch for the free
-full gate (**planned, not run**). Keep the claim active until session handoff, with
-no new global blocker or assignment edit. Future landing still needs a normal
-protected PR and exact required green CI; this applies existing policy, not a new decision.
+committed-diff-only scope result. Source/verification artifacts are now committed
+and pushed at `385cd6833640589ba341d6650ab807cb88cff7ad` on
+`agent/queue/search-careers-site-release`; complete committed scope passes with
+five full-edit notices (the earlier four-notice check is historical, not equivalent).
+The provider matrix and canonical/24 h acceptance remain unverified;
+`CAREERS_SITE_ENABLED` stays false. No PR opened while acceptance is incomplete;
+autoLand has no PR to land. A future candidate still needs complete acceptance,
+a normal protected PR and its own exact required green CI.
+
+#### December 4 published checkpoint and CI outcome
+
+Primary confirmed `gh run view 47378586107`: [CI 47378586107](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47378586107)
+**success** for exact `385cd6833640589ba341d6650ab807cb88cff7ad`, not the later docs
+head. E2E journeys, typecheck, build, all three unit shards and the unit aggregate
+passed; captures and plans were skipped, not UI or release proof. The local full-suite
+**TIMEOUT/NOT PASS** above remains historical; the provider matrix is still incomplete.
+
+Local coordination failures only: primary `--report red` timed out at 600,000 ms
+without a confirming footer; the initial heartbeat also timed out at 120,000 ms.
+Neither record is confirmed, and these environment/reporting failures assert no
+new global task block. Primary will publish the shared PR #811 comment fallback;
+no successful report, heartbeat or fallback comment is claimed here.
 
 ### SEARCH-jobs-index (Tier 2, D-432 (3), switch `JOBS_INDEX_ENABLED`, off)
 Title search today reads only `catalogJobs` for the listed companies ("software engineer" returned 20 jobs from 2 companies on Nov 30). Grow that catalog worldwide:
@@ -357,7 +371,7 @@ Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` 
 
 
 ## Status
-- SEARCH-careers-site-release: branch checkpoint only — GPT-6.1 Sol · c794 — 2026-12-04 — `f304efef6` / source `1c4b6b875` ([proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)); audit failed/INCOMPLETE, full suite pending (TIMEOUT/NOT PASS), switch false; branch CI planned, no PR, canonical/24 h acceptance unverified.
+- SEARCH-careers-site-release: published branch checkpoint, not release-ready — GPT-6.1 Sol · c794 — 2026-12-04 — exact `385cd6833640589ba341d6650ab807cb88cff7ad` ([CI passed](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47378586107), [proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)); complete committed scope passes with five full-edit notices; audit failed/INCOMPLETE, local full-suite TIMEOUT/NOT PASS retained; switch false, no PR; skipped captures/plans are not UI proof, signed-in/canonical/24 h acceptance unverified; CI does not cover the later docs head.
 - SEARCH-board-validator-migration: local proof — GPT-6.1 Sol · 74ce — 2026-12-04 — reservation `7bca5a47c`, 0136 MySQL 8/8, focused Vitest 102/102 and both typechecks pass; full suite/build, exact CI and production apply/checksum/readiness unverified.
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: done — Claude Code · abf4 — 2026-12-03 — merged main `2efd886b0` (kept `jobs-index-sweep` last); `CAREERS_SITE_ENABLED` (false) gates the site check, refresh, route and link; 429/403 host back-off, soft-404 guard and honest JobPosting dates added; D-452 source tests (seven providers linked but never requested, robots-disallowed job pages unread); careers link ported from `3ab83cadf` and verified with captures at 1280/390; `SEARCH-careers-site-release` registered. Unverified: real sites, signed-in journeys and canonical acceptance (the release row's sandbox run and live check).

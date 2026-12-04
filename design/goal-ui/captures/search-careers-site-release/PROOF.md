@@ -48,8 +48,9 @@ git diff --check
   sitemap/job-page reads. Deterministic production-path proof, not a provider journey.
 - Typecheck, build, token audit (**503 files, 233 approved + 3 brand tokens**),
   migration lint (**GNU Bash 5.3.20**), deploy-trigger check and diff check: **exit 0**.
-- Supported-carrier scope check: **exit 0, four full-edit notices**, committed diff
-  only; rerun after committing audit/retry additions. Earlier local-alias check failed.
+- Supported-carrier scope at fully committed `385cd6833`: **exit 0, five full-edit
+  notices**. Earlier **four notices** covered the prior committed diff only;
+  the earlier local-alias check failed.
 - Full suite: **TIMEOUT after 1,200 s (1,200,000 ms), NOT PASS**. Partial observation:
   **28 completed files, 1,346 passed, 1 skipped, 0 reported failures**; no final
   summary or process exit code. No retry; neither a complete gate nor proof main is red.
@@ -71,15 +72,17 @@ This is not an exact fully committed-candidate receipt. Generated receipt only:
 - Found links (Netflix, Workable, IKEA) do not prove tenant or matrix completeness.
   Personio apex/www robots returned 429; retry made no further attempt on those hosts.
 
-## Remaining acceptance and safe publication plan
+## Remaining acceptance and published CI checkpoint
 
 Finish proper provider examples without relaxing robots, redirect refusal or one-hour
-backoff. Full gate/exact-head CI, canonical API/readiness, signed-in desktop/phone
-journeys, 1280/390 captures and the 24 h Sentry watch remain pending. Local checks are not release proof.
-**Branch checkpoint only; no PR while acceptance is incomplete:** autoLand can promote
-a draft after 2 h quiet and newer CI can clear a red report; neither is a safety hold.
-Primary plans to push the checkpoint, then dispatch existing `ci.yml` on the branch
-for the free full gate; **planned, not run**. Keep the claim active until session handoff;
-no new global blocker or assignment edit. Future landing still requires the normal
-protected PR and exact required green CI. This applies existing policy, not a new decision.
+backoff. The provider matrix, canonical API/readiness, signed-in desktop/phone
+journeys, 1280/390 captures and the 24 h Sentry watch remain incomplete/unverified.
+**No PR opened**; autoLand has no PR to land. Source/verification artifacts are
+committed and pushed on `agent/queue/search-careers-site-release`.
+Primary confirmed [CI 47378586107](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47378586107) **success**
+for exact `385cd6833640589ba341d6650ab807cb88cff7ad` only, not the later docs head.
+E2E journeys, typecheck, build, all three unit shards and the unit aggregate passed.
+Captures and plans skipped: not UI/provider-matrix/release proof; the local timeout above remains.
+`CAREERS_SITE_ENABLED=false`; future landing still needs completed acceptance,
+a protected PR and exact required green CI on that candidate; no global block added.
 No export/API, migration, money, UI, dependency, source-permission, legal or activation change.
