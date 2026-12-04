@@ -190,12 +190,6 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/pages/TalentDiscovery.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/pages/TrustPrivacy.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
