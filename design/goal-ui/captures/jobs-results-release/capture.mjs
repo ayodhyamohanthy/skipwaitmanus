@@ -46,8 +46,9 @@ registerJobExplorerRoutes(app, { store: { results: async filters => {
   if (failure) throw new Error("Intentional local failure-state check");
   return results(filters);
 } }, reportError: () => {} });
+const indexHtml = await readFile(path.join(root, "dist/public/index.html"), "utf8");
 app.use(express.static(path.join(root, "dist/public")));
-app.get("*", (_request, response) => response.sendFile(path.join(root, "dist/public/index.html")));
+app.get("*", (_request, response) => response.type("html").send(indexHtml));
 const server = await new Promise(resolve => { const listening = app.listen(0, "127.0.0.1", () => resolve(listening)); });
 const address = server.address();
 assert.ok(address && typeof address === "object");

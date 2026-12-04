@@ -266,9 +266,46 @@ above 100 and hit timeouts in checkout classification, export, clone-cleanup,
 Sentry privacy and the 50-row UI case; the latter passes in the focused run.
 Exact-head required CI must establish the complete gate before landing.
 
+#### December 4 make-green recovery
+
+Cline GPT-6 · 63e0 preserved PR #2106 and claimed takeover `a99885b94` after
+one live-lock wait and a 25-second retry. Current instructions and decisions
+through D-468 were checked against main `7ea5c5b89`; the original checkout's
+24 unfinished files were left untouched. CI runs 47324557034 and 47344263397
+both reproduce five real-MySQL/browser failures: `/api/jobs/results?offset=0`
+answers 503. All unit shards, typecheck and build pass on the takeover head.
+
+Root cause: installed Drizzle 0.45.2 combines `WITH CONSISTENT SNAPSHOT` and
+`READ ONLY` without MySQL's required comma. MySQL 8.0.46 independently rejects
+that statement with error 1064. Two red-first assertions reproduce the malformed
+driver output. Keep repeatable-read isolation and read-only access, establishing
+the single snapshot on the first SELECT; every total, facet, row and presence
+read stays inside that transaction. The new real-MySQL journey covers 55 jobs,
+50/5 pagination, full facets, null dates and a concurrent write between reads.
+That populated journey found a second 503: raw Drizzle queries return MySQL
+TIMESTAMP strings, while the projection accepted only Date or ISO values.
+Two additional red-first tests reproduce it. The store now parses the exact
+UTC storage format into the existing ISO response contract and continues
+rejecting invalid calendar dates, times and arbitrary text.
+
+The local capture harness now reads its fixed application HTML once at startup,
+removing the request-time file read CodeQL flagged on line 50. No product UI,
+access, money, schema, provider, dependency or rollback behavior changes in this
+repair. The existing user/device/entry/accessibility/language/slow/offline/empty/
+error precheck remains the acceptance target. Human: a seeker expects the first
+results request to work and its totals to agree with the rows; consistent reads
+reduce uncertainty without hiding failures. Validation: 203 focused tests in
+eight suites passed before the timestamp cases, then all 63 final store/route
+tests passed, including the 29-case store suite. Typecheck, token audit,
+migration lint, deploy-trigger coverage, assignment validation, test-integrity
+and diff checks pass. Isolated MySQL 8.0.46 applied all 66 migrations, replayed
+with zero changes and passed the new populated/concurrent-write journey (2.5 s).
+Production build, integrated full CI, canonical captures and the 24-hour watch
+remain pending until their actual results are recorded.
+
 ## Status
 
-- SEARCH-jobs-results-release: in progress — Codex GPT-6 · b0ce — 2026-12-04 — carrier `72bf0e528`, main `7ea5c5b89`; 202 focused tests, typecheck/build/static checks and 1280/390/320 captures with 14 clean axe scans pass; full local suite has timeouts, exact-head CI/canonical release/24-hour Sentry watch remain unverified.
+- SEARCH-jobs-results-release: make green — Cline GPT-6 · 63e0 — 2026-12-04 — PR #2106, takeover `a99885b94`; transaction/timestamp fixes pass 63 final store/route tests, typecheck and real-MySQL pagination/concurrency proof; integrated build/CI, canonical release and 24-hour Sentry watch remain unverified.
 
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: done — Claude Code · abf4 — 2026-12-03 — merged main `2efd886b0` (kept `jobs-index-sweep` last); `CAREERS_SITE_ENABLED` (false) gates the site check, refresh, route and link; 429/403 host back-off, soft-404 guard and honest JobPosting dates added; D-452 source tests (seven providers linked but never requested, robots-disallowed job pages unread); careers link ported from `3ab83cadf` and verified with captures at 1280/390; `SEARCH-careers-site-release` registered. Unverified: real sites, signed-in journeys and canonical acceptance (the release row's sandbox run and live check).
