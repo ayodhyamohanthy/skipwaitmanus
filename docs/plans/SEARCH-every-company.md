@@ -131,6 +131,10 @@ link, not a careers-page product or tracking destination; uncertainty must never
 be presented or cached as "none". First and repeat visits, desktop/phone,
 keyboard/screen reader, supported languages, any country and slow/offline states
 must preserve that trust and the existing referral path, without invented jobs.
+Human: reduce psychological entropy (Hirsh, Mar & Peterson, 2012;
+`docs/PSYCHOLOGY.md`) with an honest destination or retry, not false certainty;
+the seeker should thank us if shown exactly how it works. No new UI, capture or
+8/8 Gauge result is claimed by this backend proof.
 Under D-153/D-432/D-452 and D-370 full-edit scope, the activation-only plan above
 also requires narrowly scoped source repairs in `@server/careersSiteDetect.ts`
 and `@server/careersSite.ts`, red-first cases in `@server/careersSiteDetect.test.ts`
@@ -141,6 +145,34 @@ Plan: prove destination selection and uncached uncertainty, then the real-provid
 sandbox matrix, full gate/build, required CI and canonical/24 h acceptance.
 [Local proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)
 records only completed checks, not a release-ready or live-journey claim.
+
+#### December 4 audit and timeout/retry proof
+
+Source checkpoint `1c4b6b875`, integrated HEAD `f304efef6`, is followed by a reviewed
+sandbox audit script/test/receipt and `server/discoveredCompanyJobs.careersRetry.test.ts`.
+The audit ran once: exit 1,
+**INCOMPLETE** matrix (10 companies, 80 guarded attempts; 3 found, 6 degraded,
+1 none; 20 local-route HTTP 200s). Zero policy errors/restricted attempts do not
+prove provider coverage: only `example.com` covers a matrix case (no careers).
+The final seven-file rerun passes 156/156 (including timeout/retry, release, route
+and client cases); the harness rerun passes 8/8. These selections overlap the
+earlier 123/123 and 117/117 runs and are not additive. Integrated verification
+passes typecheck, build, the 503-file token audit, migration lint (Bash 5.3.20),
+deploy-trigger coverage and diff checks; 19 affected files pass 309 tests.
+The full suite **TIMED OUT at 1,200,000 ms: NOT PASS** (28 completed files,
+1,346 passed, 1 skipped, 0 reported failures; no final summary or process exit).
+Next, find proper provider examples without relaxing robots, redirect refusal or
+one-hour host backoff; the incomplete matrix is not an external global blocker.
+The [proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)
+retains root-relative replay commands, source digests, existing build warnings and the
+committed-diff-only scope result. A complete full gate, exact-head required CI and
+canonical/24 h acceptance remain unverified; `CAREERS_SITE_ENABLED` stays false.
+Publication plan: branch checkpoint only, no PR while acceptance is incomplete;
+autoLand can promote a draft after 2 h quiet and newer CI can clear a red report.
+Primary plans to push, then dispatch existing `ci.yml` on the branch for the free
+full gate (**planned, not run**). Keep the claim active until session handoff, with
+no new global blocker or assignment edit. Future landing still needs a normal
+protected PR and exact required green CI; this applies existing policy, not a new decision.
 
 ### SEARCH-jobs-index (Tier 2, D-432 (3), switch `JOBS_INDEX_ENABLED`, off)
 Title search today reads only `catalogJobs` for the listed companies ("software engineer" returned 20 jobs from 2 companies on Nov 30). Grow that catalog worldwide:
@@ -325,7 +357,7 @@ Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` 
 
 
 ## Status
-- SEARCH-careers-site-release: takeover/local repair proof — GPT-6.1 Sol · c794 — 2026-12-04 — integrated baseline `e267564bd`; product/tracking/static-asset misdetection and cached uncertainty repaired, three suites 117/117 and `pnpm check` pass ([proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)); switch off, not release-ready: sandbox provider matrix, full gate/build, required CI, canonical captures and 24 h acceptance remain unverified.
+- SEARCH-careers-site-release: branch checkpoint only — GPT-6.1 Sol · c794 — 2026-12-04 — `f304efef6` / source `1c4b6b875` ([proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)); audit failed/INCOMPLETE, full suite pending (TIMEOUT/NOT PASS), switch false; branch CI planned, no PR, canonical/24 h acceptance unverified.
 - SEARCH-board-validator-migration: local proof — GPT-6.1 Sol · 74ce — 2026-12-04 — reservation `7bca5a47c`, 0136 MySQL 8/8, focused Vitest 102/102 and both typechecks pass; full suite/build, exact CI and production apply/checksum/readiness unverified.
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: done — Claude Code · abf4 — 2026-12-03 — merged main `2efd886b0` (kept `jobs-index-sweep` last); `CAREERS_SITE_ENABLED` (false) gates the site check, refresh, route and link; 429/403 host back-off, soft-404 guard and honest JobPosting dates added; D-452 source tests (seven providers linked but never requested, robots-disallowed job pages unread); careers link ported from `3ab83cadf` and verified with captures at 1280/390; `SEARCH-careers-site-release` registered. Unverified: real sites, signed-in journeys and canonical acceptance (the release row's sandbox run and live check).
