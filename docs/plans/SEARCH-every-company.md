@@ -139,10 +139,53 @@ Tests red first: proof pass adds company + source once (replay adds nothing); pr
 **Resolved by D-453 (Dec 3); kept for history.** **Implementation blocker found during takeover (Dec 2):** current `GET /api/search` and `/api/companies/search` return discoveries but persist no selected-company search events, and the client selection is in-memory. No durable search-pick feed exists for the required first-priority source. The planned careers detector has no landed result store/interface at this base, so its evidence cannot yet be consumed either. `SEARCH-jobs-index` does not own those route/client/detector boundaries; do not substitute send-time company admissions for search intent or invent a new persistence/collection contract inside this row. Resolve with a file-owned upstream pick-source contract/row (and any needed migration-first registration) before claiming the D-432 candidate-priority acceptance. The row may still build independently against already durable company/source inputs, but its full acceptance remains blocked until that source exists.
 
 ### SEARCH-board-validator-migration (Tier 1, D-452 (8))
-All three board APIs the catalog reads send an `ETag` and answer `If-None-Match` with `304 Not Modified` and no body (checked Dec 3 2026 against `boards-api.greenhouse.io`, `api.lever.co` and `api.ashbyhq.com`). Storing the validator needs a column, so this row adds it first: an additive, nullable `companyJobSources.etag varchar(255)` in the next free SQL migration under `drizzle/deploy/` at build time, with `drizzle/schema.ts` and the boot reconcile; apply twice, no backfill, no reader. Tests: the migration applies twice and leaves every existing row unchanged.
+All three board APIs the catalog reads send an `ETag` and answer `If-None-Match` with `304 Not Modified` and no body (checked Dec 3 2026 against `boards-api.greenhouse.io`, `api.lever.co` and `api.ashbyhq.com`). This row adds nullable `companyJobSources.etag VARCHAR(255)` through `0136_company_job_source_validator.sql`: guarded apply/replay, no backfill, no reader or activation. Production migration proof precedes schema-dependent code; the existing conditional-reader row owns the matching Drizzle/readiness declarations with their first consumer, following the `SESSION-per-device` migration-first handoff.
 
-### SEARCH-board-conditional-reads (Tier 2, D-452 (8))
+#### 0136 contract, precheck and execution scope
+
+For a seeker finding current jobs, an employee reviewing them or an administrator
+maintaining coverage, this storage-only step must preserve every existing source,
+job, timestamp, permission and request across devices, entry paths, countries and
+supported languages. Keyboard/screen-reader, slow-network and offline experiences
+stay unchanged; this is not proof of their separate audience journeys. Trust means
+no invented freshness, source fetch, charge or change to a cached job list.
+
+Main `7ea5c5b8970a332b330e68f4995585611924d62d`, current instructions and
+decisions through D-468, the prior #2105 outcome and this packet were read.
+No prior implementation/PR exists on claim `64ca6ea3c`. Main, all published
+migration paths and open PR files ended at 0135 before reservation on December 4.
+The existing conditional-reader carrier has no published branch or PR.
+
+- Targets: `@drizzle/deploy/0136_company_job_source_validator.sql`,
+  `@e2e/company-job-source-validator-schema.e2e.ts`, this packet, the two affected
+  rows in `@docs/plans/assignments.json` and the reservation in
+  `@docs/KIT_V4_BUILD_PLAN.md` section 5. No new export, route, dependency or key.
+- Contract: one ordinary nullable `VARCHAR(255)` column, default NULL, no generated
+  expression or automatic value. Existing rows receive NULL, not an invented tag.
+  A compatible column is retained, including all strong/weak validator bytes;
+  incompatible type, length, nullability, default or generated attributes refuse
+  visibly before DDL rather than rewriting the definition or data.
+- Proof: isolated localhost MySQL 8 databases; legacy 0120 source/job fixtures;
+  empty/populated apply-twice, exact old-row/timestamp preservation, stored-validator
+  replay, 255-character round trip and drift refusal. Required exact-head CI and
+  guarded production apply/checksum/schema evidence remain separate gates.
+- Retry the identical migration after connection loss; never rewrite an applied
+  file or clear its ledger receipt. On drift, retain storage and register a reviewed
+  forward fix. Rollback retains the column and every stored validator.
+- Migration-first handoff (D-200/D-314/D-370): no `drizzle/schema.ts` or
+  `server/schemaReconcile.ts` edit in this SQL-only row. After recorded production
+  proof, `SEARCH-board-conditional-reads` adds `etag` to `companyJobSources` and
+  SELECT-only readiness metadata before using it. Boot must never run DDL.
+
+
+### SEARCH-board-conditional-reads (Tier 1, D-452 (8))
 After the migration is live: the hourly catalog sync sends the stored validator; a 304 counts as a successful read (`lastFetchedAt` moves, no job changes, the source stays verified); a 200 replaces the validator only after its jobs are upserted and missing ones closed, so a failed write never hides a change. The guarded fetch forwards `If-None-Match` and reports the new `ETag`; no other header and no other host. Tests: 304 keeps every job and closes none; 200 updates jobs then the validator; a failed upsert keeps the old validator; a provider without an `ETag` reads in full as today. Acceptance: required CI; then in a sandbox, a second hourly run of an unchanged board sends `If-None-Match` and gets 304.
+
+Owns the matching `companyJobSources.etag` declaration in `drizzle/schema.ts` and
+its declaration/SELECT-only readiness metadata in `server/schemaReconcile.ts`.
+Do not land these until 0136 production apply/checksum/schema proof is recorded;
+the migration's merge alone does not establish that prerequisite.
+
 
 ### SEARCH-board-discovery (Tier 2, D-465 (4), switch `BOARD_DISCOVERY_ENABLED`, off)
 The index today learns a company only when a seeker searches for it. Find the world's public careers boards ahead of that, for free:
@@ -239,6 +282,7 @@ Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` 
 
 
 ## Status
+- SEARCH-board-validator-migration: in progress — GPT-6.1 Sol · 74ce — 2026-12-04 — branch `agent/queue/search-board-validator-migration`, claim `64ca6ea3c`; 0136 reserved; SQL, MySQL proof, required CI and production application unverified.
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: done — Claude Code · abf4 — 2026-12-03 — merged main `2efd886b0` (kept `jobs-index-sweep` last); `CAREERS_SITE_ENABLED` (false) gates the site check, refresh, route and link; 429/403 host back-off, soft-404 guard and honest JobPosting dates added; D-452 source tests (seven providers linked but never requested, robots-disallowed job pages unread); careers link ported from `3ab83cadf` and verified with captures at 1280/390; `SEARCH-careers-site-release` registered. Unverified: real sites, signed-in journeys and canonical acceptance (the release row's sandbox run and live check).
 - SEARCH-careers-site-detect: unblock — Codex GPT-6 · ccc4 — December 3, 2026 — lock `78e669939`, published carrier `413387a87`; isolated continuation preserves prior local edits; runtime, source permission, full gate and canonical acceptance remain unverified.

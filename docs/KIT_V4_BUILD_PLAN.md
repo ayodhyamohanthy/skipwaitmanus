@@ -297,6 +297,17 @@ Two empty additive tables, no backfill or runtime switch; complete-definition
 preflight refuses drift before either CREATE. Rollback retains tables/receipts.
 Production apply/checksum proof remains unverified and precedes runtime landing.
 
+**Reserved December 4, 2026:** `0136_company_job_source_validator.sql` for
+`SEARCH-board-validator-migration`, carrier `agent/queue/search-board-validator-migration`,
+GPT-6.1 Sol · 74ce. Main `7ea5c5b8970a332b330e68f4995585611924d62d`, all
+published migration paths and open PR files ended at 0135. Adds only nullable
+`companyJobSources.etag VARCHAR(255)`, no backfill or reader; compatible replay
+preserves rows and validators, incompatible definitions refuse without repair.
+The [packet](plans/SEARCH-every-company.md#0136-contract-precheck-and-execution-scope)
+hands matching declarations/readiness to the existing conditional-reader row
+after production apply/checksum/schema proof. Rollback retains the column/data.
+No application, runtime activation or live proof is claimed by reservation.
+
 ## 6. Owner actions outstanding
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
 - **Paid-product state:** banded seeker sales are enabled by #1664 under D-370; no further activation word is requested for that existing release. Legacy packs remain paused and archived (`CREDIT_PACKS_ON_SALE=false`), and passes stay unsold (`PASS_SALES_ENABLED=false`). `docs/PRICING.md` distinguishes the current `onSale:true` readback from remaining checkout/payment acceptance. Recovery, crediting and refunds of payments already started stay available (D-042). Real payment/refund QA remains owner-only (D-065); agents never pay, change provider settings or enable another product. Legal wording remains owner-controlled.
