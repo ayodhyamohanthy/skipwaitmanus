@@ -298,7 +298,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOURNEY-referrer-fixes.md",
       "syncedTo": "D-467",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "JOURNEY-ref-signin-footer",
       "title": "Referrer sign-in footer states the referrer money rule, not the seeker balance line, when Give a referral is selected (D-462 proof F1)",

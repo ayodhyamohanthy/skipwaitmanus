@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MONEY_SENTENCE_SHORT } from "@shared/moneyCopy";
+import { ASK_COST_SENTENCE, MONEY_SENTENCE_SHORT, REFERRING_FREE_LINE } from "@shared/moneyCopy";
 import { SEEKER_SOCIAL, seekerSocialUrl } from "@/components/SeekerSignIn";
 import { assertGoalPage } from "@/test/goalPageContract";
 import SignIn from "./SignIn";
@@ -241,6 +241,33 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     expect(document.body.textContent).toContain("A referral never guarantees an interview.");
     expect(screen.queryByText(/whole flow|design preview|preview/i)).toBeNull();
     expect(screen.queryByRole("link", { name: /review account/i })).toBeNull();
+  });
+});
+
+describe("goal /sign-in footer: the money rule follows the chosen side (D-467, JOURNEY-ref-signin-footer)", () => {
+  const footer = () => screen.getByRole("link", { name: "Terms" }).closest("p");
+
+  it("?intent=referrer states the referrer rule, never the seeker balance line, with the legal links unchanged", () => {
+    stubFetch({});
+    stubLocation("?intent=referrer&returnTo=%2Freferrer-home");
+    render(<SignIn />);
+    expect(footer()?.textContent).toBe(`By continuing, you agree to the Terms and acknowledge the Privacy Policy. ${REFERRING_FREE_LINE} A referral never guarantees an interview.`);
+    expect(document.body.textContent).not.toContain(ASK_COST_SENTENCE);
+    expect(screen.getByRole("link", { name: "Terms" }).getAttribute("href")).toBe("/terms");
+    expect(screen.getByRole("link", { name: "Privacy Policy" }).getAttribute("href")).toBe("/privacy");
+  });
+
+  it("switching sides swaps the sentence both ways", () => {
+    stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
+    stubLocation();
+    render(<SignIn />);
+    expect(footer()?.textContent).toContain(MONEY_SENTENCE_SHORT);
+    fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(footer()?.textContent).toContain(REFERRING_FREE_LINE);
+    expect(footer()?.textContent).not.toContain(ASK_COST_SENTENCE);
+    fireEvent.click(screen.getByRole("button", { name: /Find a referral/ }));
+    expect(footer()?.textContent).toContain(MONEY_SENTENCE_SHORT);
+    expect(footer()?.textContent).not.toContain(REFERRING_FREE_LINE);
   });
 });
 
