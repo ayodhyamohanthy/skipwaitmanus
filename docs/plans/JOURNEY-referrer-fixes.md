@@ -64,7 +64,7 @@ Each step is captured at 320, 390 and 1280, with an ARIA snapshot of each decisi
 
 ## Status
 
-- JOURNEY-ref-signin-footer: PR open — Claude Code · db76 — 2026-12-04 — branch agent/queue/journey-ref-signin-footer. Desktop footer with Give a referral selected now reads the referrer rule (`REFERRING_FREE_LINE`); the seeker side and the Terms/Privacy wording are unchanged. Phones never carried the money line (their referrer step already says "Always free. Referrers are never paid."). [Captures](../../design/goal-ui/captures/journey-ref-signin-footer/) at 1280 and 390, both sides.
+- JOURNEY-ref-signin-footer: done — PR #2071 (Claude Code · db76, 2026-12-04). Desktop footer with Give a referral selected now reads the referrer rule (`REFERRING_FREE_LINE`); the seeker side and the Terms/Privacy wording are unchanged. Phones never carried the money line (their referrer step already says "Always free. Referrers are never paid."). [Captures](../../design/goal-ui/captures/journey-ref-signin-footer/) at 1280 and 390, both sides.
 - JOURNEY-ref-allowance-pill: todo
 - JOURNEY-ref-label-spacing: todo
 - QA-referrer-journey-live: todo
