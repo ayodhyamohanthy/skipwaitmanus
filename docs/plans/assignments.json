@@ -517,22 +517,51 @@
       "note": "From #2014 (44 px link measured as 3 px under the fixed bottom bar) and #1950 (no pending demo request for a11y-referrer). Never drops a real finding; demo accounts only."
     },
     {
+      "id": "SHARE-impact-card-ui",
+      "title": "Mount the referrer impact card on goal /referrer-home with honest loading, privacy and copy states (v1.1, D-106)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-impact-card-release.md",
+      "tier": 2,
+      "lane": "share-impact-card-ui",
+      "branch": "agent/queue/share-impact-card-ui",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/referrer-home/GoalImpactCard.tsx",
+        "client/src/pages/goal/referrer-home/goalImpactCard.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "docs/plans/SHARE-impact-card-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build only the goal-page mount for the existing aggregate-only route. Keep both flags false; no kit-card restoration, server/schema/payment/auth/legal change, seeker field or external post.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "SHARE-impact-card-release",
       "title": "Release the referrer impact card (built, off) (v1.1, D-426)",
       "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
+      "packet": "docs/plans/SHARE-impact-card-release.md",
       "tier": 2,
       "lane": "share-impact-card-release",
       "branch": "agent/queue/share-impact-card-release",
-      "status": "architect",
-      "syncedTo": "D-426",
-      "dependsOn": [],
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "SHARE-impact-card-ui"
+      ],
       "owns": [
-        "docs/plans/",
+        "wrangler.jsonc",
+        ".github/workflows/deploy-pages.yml",
+        "design/goal-ui/captures/share-impact-card/**",
+        "docs/qa/share-impact-card.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/plans/SHARE-impact-card-release.md",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: the release gates for SHARE_IMPACT_CARD_ENABLED and VITE_SHARE_IMPACT_CARD.",
+      "note": "Retained v1.1 release after the UI child. Set only the API/web impact-card flags after non-sandbox three-answered-request QA, privacy/copy/error proof, 1280/390/320 captures, exact canonical identities and a scoped 24-hour watch. Rollback both values to false; no route/schema/payment/auth/legal change.",
       "epic": "ROADMAP"
     },
     {

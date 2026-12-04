@@ -206,3 +206,7 @@ New behaviour starts off; registration provides no runtime, SQL allocation,
 secret, legal approval, device-delivery proof or activation. Unrelated order and
 holders remain unchanged.
 
+## December 4 v1.1 referrer impact-card release
+
+[`SHARE-impact-card-release`](SHARE-impact-card-release.md) supplies the missing goal-home mount and retained release carrier for the existing D-106 aggregate-only impact-card route. `SHARE-impact-card-ui` owns the default-off goal UI and client states; the parent owns only the two production flag values, composed QA, 1280/390/320 captures, exact release identity and a scoped 24-hour watch. The minimum-three answered-request gate, sandbox exclusion, private no-store response, no-seeker payload and no-payment/no-payout rules remain unchanged. Registration is not implementation or activation proof.
+
