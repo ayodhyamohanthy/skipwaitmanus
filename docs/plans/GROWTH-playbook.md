@@ -52,3 +52,4 @@
 ## Status
 
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
+- JOURNEY-referrer-10: in progress — Claude Code · db76 — 2026-12-04 — branch agent/queue/journey-referrer-10
