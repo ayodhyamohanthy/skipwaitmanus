@@ -15,7 +15,7 @@
  * description. This file owns page *content*; @scripts/prerenderSeo owns the
  * head and body rewriting.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -30,6 +30,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import { BETA_BADGE_LABEL, BETA_NOTICE_LINE, BETA_NOTICE_LINK } from "../client/src/lib/betaNotice";
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
+import { companyPagePreloads } from "./companyPagePreloads";
 
 /** Route is declared here; its title and description come from @shared/publicRoutes. */
 export type PublicPage = {
@@ -246,9 +247,12 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   (globalThis as { React?: typeof React }).React = React;
   const template = readFileSync(path.join(dist, "index.html"), "utf8");
   if (!/<div id="root">\s*<\/div>/.test(template)) throw new Error("prerender: #root placeholder not found in index.html");
-  // AGENT-READ-company-pages (D-443): keep the untouched shell, because index.html is rewritten into the landing
-  // page below. functions/explore/[slug].ts fills it with a company's live facts for agents and crawlers.
-  writeFileSync(path.join(dist, "app-shell.html"), template);
+  // D-443 / Refs #2088: the company function fills this shell with live public facts. Its static route
+  // graph starts downloading with the HTML; the landing and other pages keep the original template.
+  // Manifest-free fixtures retain their plain-shell contract; an existing malformed manifest fails loudly.
+  const manifestFile = path.join(dist, ".vite/manifest.json");
+  const preloads = existsSync(manifestFile) ? companyPagePreloads(JSON.parse(readFileSync(manifestFile, "utf8")), template) : "";
+  writeFileSync(path.join(dist, "app-shell.html"), template.replace("</head>", () => `${preloads}</head>`));
 
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.
