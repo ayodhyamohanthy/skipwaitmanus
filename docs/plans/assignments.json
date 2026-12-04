@@ -517,6 +517,26 @@
       "note": "From #2014 (44 px link measured as 3 px under the fixed bottom bar) and #1950 (no pending demo request for a11y-referrer). Never drops a real finding; demo accounts only."
     },
     {
+      "id": "SHARE-impact-card-safety",
+      "title": "Scrub impact-card load failures before release without changing access or aggregates",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHARE-impact-card-release.md",
+      "tier": 1,
+      "lane": "share-impact-card-safety",
+      "branch": "agent/queue/share-impact-card-safety",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [],
+      "owns": [
+        "server/impactCardRoutes.ts",
+        "server/impactCardRoute.test.ts",
+        "docs/plans/SHARE-impact-card-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Repair only the route catch/report path: one fixed scrubbed failure through existing Sentry and console, generic private no-store 503, canary tests. No raw caught error, aggregation, auth, schema, flag or spending change.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "SHARE-impact-card-ui",
       "title": "Mount the referrer impact card on goal /referrer-home with honest loading, privacy and copy states (v1.1, D-106)",
       "row": "ROADMAP",
@@ -532,10 +552,13 @@
         "client/src/pages/goal/referrer-home/goalImpactCard.test.tsx",
         "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
         "client/src/pages/referrerHomeGoal.test.tsx",
+        "design/goal-ui/content.json",
+        "shared/shareImpactCard.test.ts",
+        "design/goal-ui/captures/share-impact-card/ui/**",
         "docs/plans/SHARE-impact-card-release.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build only the goal-page mount for the existing aggregate-only route. Keep both flags false; no kit-card restoration, server/schema/payment/auth/legal change, seeker field or external post.",
+      "note": "Goal-page mount for the existing aggregate-only route, shared acceptRateLabel asks-to-requests correction only, account-scoped query and privacy/copy/error states with captures. Both flags false; no server/schema/payment/auth/legal change, kit restoration, seeker field or external post.",
       "epic": "ROADMAP"
     },
     {
@@ -549,19 +572,22 @@
       "status": "todo",
       "syncedTo": "D-468",
       "dependsOn": [
+        "SHARE-impact-card-safety",
         "SHARE-impact-card-ui"
       ],
       "owns": [
         "wrangler.jsonc",
         ".github/workflows/deploy-pages.yml",
-        "design/goal-ui/captures/share-impact-card/**",
+        "server/configContract.test.ts",
+        "e2e/impact-card.e2e.ts",
+        "design/goal-ui/captures/share-impact-card/release/**",
         "docs/qa/share-impact-card.md",
         "docs/BUGFREE_GATE.md",
         "docs/plans/SHARE-impact-card-release.md",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained v1.1 release after the UI child. Set only the API/web impact-card flags after non-sandbox three-answered-request QA, privacy/copy/error proof, 1280/390/320 captures, exact canonical identities and a scoped 24-hour watch. Rollback both values to false; no route/schema/payment/auth/legal change.",
+      "note": "Retained release after safety/UI children. Prove ready with fictional non-demo data only in guarded local MySQL, preserve demo exclusion on canonical Live QA, then two production flags, config pins, 1280/390/320 captures, exact identities and 24-hour watch. No production seeding or new QA account; rollback both values false.",
       "epic": "ROADMAP"
     },
     {
