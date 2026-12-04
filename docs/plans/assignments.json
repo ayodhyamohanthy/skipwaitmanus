@@ -366,7 +366,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOURNEY-referrer-fixes.md",
       "syncedTo": "D-467",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "QA-referrer-journey-live",
       "title": "Live QA referrer-journey mode: accept, pass with a reason, pause and resume, link pause, own link, 320/390/1280, slow 4G, through the UI on run-owned requests (D-462 proof G1-G6)",
