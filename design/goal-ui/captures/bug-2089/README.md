@@ -106,3 +106,53 @@ offline sentence. Narrow row text uses the existing ellipsis treatment.
 
 Runtime repair and all after/release acceptance remain **unverified**; this
 bounded step changes no runtime or test file and makes no commit or push.
+
+## Continuation: GPT-6.1 Sol · 2684
+
+Official takeover `6c4283828` preserves the published reproduction `1bfb42158`.
+Current main `284246b6043c89f57b98d7f0b4e6f4bec1e6993e` was integrated in a
+separate detached worktree; the predecessor's checkout and unpublished work
+were not changed. BRIEF, AGENTS, PRD, current decisions through D-468,
+BUILD_CONTINUITY, BUGFREE_GATE, the QA packet and issue reports were read.
+The reported live failures and preserved before proof are the reproduction;
+they were not rerun merely to confirm the known failure.
+
+The runtime change is confined to `GoalInbox.tsx`: admit its protected bundle
+only after `access.status === "verified"`, including manual error retry.
+The seeker's own request query remains independent; the server's work-email
+gate, copy, layout, money and schema are unchanged.
+
+The two inbox suites now pass **35 tests**. Their initial run passed the new
+dispatch/retry cases but failed five older cases while the lazy route chunk
+was still loading. Static module preloading resolves that test-setup race;
+no assertion or production chunk boundary was removed. The unchanged bundle
+and server-session suites passed **67 tests** in the initial changed-path run.
+
+The existing browser probe passed **18/18 scenarios**: seeker, verified,
+code-required, failed-access/retry, empty and own-list failure/retry at each
+of 1280, 390 and 320 pixels. Non-verified scenarios made zero protected calls;
+verified scenarios made exactly one inbox-only bundle read after the access
+response. No 403, page error, private-identity canary or horizontal overflow
+was observed. Keyboard filter/search/reset and retry checks passed; loaded
+seeker rows survived offline. Empty-state links were checked without inventing
+a conversation. This is local synthetic HTTP/browser proof, not live auth.
+
+```sh
+env -i PATH="$PATH" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" LANG=en_US.UTF-8 node design/goal-ui/captures/bug-2089/capture.mjs design/goal-ui/captures/bug-2089 after http://127.0.0.1:32684
+```
+
+The Vite server used `envFile: false`, `VITE_APP_ID=skipwait` and port 32684;
+it was stopped after capture. No provider/email/production configuration was
+loaded. Inspected `after-verified-1280.png`, `after-seeker-390.png` and
+`after-access-error-320-error.png`; the existing layout, own conversation,
+anonymous pending-referrer row and actionable error state are preserved.
+All after captures and ordered HTTP evidence are in `after-manifest.json`.
+
+`pnpm check`, `pnpm build`, `node scripts/design-token-audit.mjs`,
+`bash scripts/lint-deploy-migrations.sh` and
+`node scripts/check-deploy-triggers.mjs` all passed. The production build
+retained its missing optional environment-placeholder, mixed JSON-import
+attribute, vendor-annotation and large-chunk warnings; none failed the build.
+The full test suite is left to protected required CI, not represented as a
+local pass. Required CI, exact production release and matching post-release
+Live QA remain unverified. The issue stays open.
