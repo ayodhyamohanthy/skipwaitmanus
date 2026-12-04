@@ -64,7 +64,47 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 **What a smart critic says:** none of these turns until a few companies have referrers. Facebook didn't go viral on day one; it went dense at one campus first. Our first move stays founder seeding at 5 companies, and the loops above keep the wheel turning once seeded.
 
 ## 6. Status
+- FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — branch `agent/queue/flywheel-colleague-invite`, claim `425b0cf9a`; implementation and on/off browser proof unverified.
+
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
 
 - Dec 3 2026: registered by a Claude Code session (D-447); rows 3 and 4 added to the queue. No switch is turned on and no amount changes by this packet.
+
+## 7. Colleague-invite execution contract
+
+Read receipt: current main `c5b761ecc`; BRIEF, AGENTS, PRD, BUILD_CONTINUITY,
+COLLABORATION, queue and decisions through D-468 checked. Prior #2120 merged;
+its separate live-performance acceptance is not repeated or claimed here.
+This row implements §4 item 3, not the supply reward, attribution statistics
+or other rows. No new owner policy, migration, dependency or activation.
+
+Human: a verified employee finishing a review wants colleagues to share the
+load, fears spam and pressure, and expects to choose whom to invite. Effort
+reduction and autonomy (`docs/PSYCHOLOGY.md`, Fogg; Ryan & Deci 2000) support
+one public company link that the employee copies themselves. They would thank
+us for never reading contacts, sending invitations or promising a reward.
+
+10/10 precheck: the company comes from verified server access, not a query;
+only its unassigned waiting requests are counted, without identities or
+blocked, suspended, self or sandbox requests. A failed read is not zero.
+Signed-out/unverified users see no private count. Account/company changes
+cannot retain another count or copy notice. Keyboard/screen-reader names,
+44px phone controls, supported-language fallback, long company names,
+1280/390/320 layouts, loading, zero, retry, offline and clipboard refusal all
+retain a useful and honest next step. Sharing is optional and user-owned.
+
+Reference lock: extend the existing Goal home aside in Operate mode; preserve
+its white canvas, hairlines, Instrument Sans, GoalNum counts and single black
+queue commit. The invite uses a secondary copy button and a real link, with
+no new imagery, motion system, tokens or decorative status. The existing
+invite card remains while the new shared switch is false.
+
+Targets: the seven registered row paths plus the required server mount in
+`server/_core/index.ts`, the two Goal-boundary registrations, home integration
+tests, the AGENTS route map and this packet. The shared response is a strict
+company-domain/count projection. The new read uses the existing work-email
+session proof and a company-scoped SQL aggregate; no reward or ledger path.
+Focused route/component/contract checks precede the integrated required CI;
+local on/off captures are not canonical activation or a 10/10 journey claim.
+
