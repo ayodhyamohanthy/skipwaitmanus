@@ -7,6 +7,7 @@ import { z } from "zod";
 import { getJobSeekerReferralState, isPostApprovalReferralStatus, referralStatuses, referralStatusLabels, type ReferralStatus } from "@shared/referral";
 import { companyIdentityFieldsSchema, companyIdentityOf, type CompanyIdentity, type CompanyIdentitySource } from "@shared/companies";
 import { readApiJson } from "@/lib/apiResponse";
+import { isVerifiedReferrer, referrerAccessResponseSchema } from "@shared/referrerAccess";
 
 const timestamp = z.union([z.string(), z.date()]).transform(value => (typeof value === "string" ? value : value.toISOString()));
 
@@ -197,4 +198,22 @@ export async function fetchReferringRows(getToken: TokenSource): Promise<{ fresh
     getList("/api/company-referrals/inbox?scope=completed", getToken, referringListSchema, fallback),
   ]);
   return { fresh: fresh.requests, completed: completed.requests };
+}
+
+const referringBundleSchema = z.object({
+  access: referrerAccessResponseSchema,
+  inboxNew: referringListSchema.nullable(),
+  inboxCompleted: referringListSchema.nullable(),
+});
+
+/**
+ * BUG-2077: the same two lists in one call that also carries the server's verified-referrer verdict, so the inbox can ask
+ * for them alongside the access check instead of after it. The server reads no inbox for an unverified account, which
+ * gets no rows here; a list the bundle could not load falls back to the separate reads.
+ */
+export async function fetchReferringRowsWithVerdict(getToken: TokenSource): Promise<{ fresh: ReferringRow[]; completed: ReferringRow[] }> {
+  const bundle = await getList("/api/referrer/home-bundle?parts=inbox", getToken, referringBundleSchema, "We could not load your referrer conversations");
+  if (!isVerifiedReferrer(bundle.access)) return { fresh: [], completed: [] };
+  if (!bundle.inboxNew || !bundle.inboxCompleted) return fetchReferringRows(getToken);
+  return { fresh: bundle.inboxNew.requests, completed: bundle.inboxCompleted.requests };
 }
