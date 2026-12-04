@@ -50,7 +50,7 @@ type OwnCookieSession = {
   openId: string;
   name: string;
   sid?: string;
-  amr?: "work_email_otp";
+  amr?: GateIdentity["sessionAmr"];
   ssid?: string;
   authTime?: number;
   credentialOpenId?: string;
@@ -58,7 +58,7 @@ type OwnCookieSession = {
 type OwnCookieRenewalOptions = {
   name?: string;
   sid?: string;
-  amr?: "work_email_otp";
+  amr?: GateIdentity["sessionAmr"];
   ssid?: string;
   authTime?: number;
   credentialOpenId?: string;

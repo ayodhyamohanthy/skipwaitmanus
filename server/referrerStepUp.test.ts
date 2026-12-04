@@ -17,7 +17,7 @@ const identityFns = vi.hoisted(() => ({
 vi.mock("./db", async importOriginal => ({ ...(await importOriginal<typeof import("./db")>()), ...identityFns, getDb: async () => undefined }));
 
 import { registerReferrerStepUpRoutes, reSignOwnCookie, type ReferrerStepUpRouteDeps } from "./referrerStepUpRoutes";
-import { createMemoryStepUpStore, sha256Hex, type StepUpProfile } from "./referrerStepUp";
+import { createMemoryStepUpStore, type StepUpProfile } from "./referrerStepUp";
 import type { ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 import { OTP_LOCK_AFTER_FAILURES } from "./otpPolicy";
@@ -71,7 +71,6 @@ function world() {
     verifySessionCookie: async token => (token ? cookies.get(token) ?? null : null),
     getAccountByOpenId: async openId => accounts.get(openId),
     getProfile: async userId => profiles.get(userId),
-    isCurrentReferrerSession: async () => true,
     isReferrerOfRequest: async (userId, requestId) => userId === 1 && requestId === 701,
   };
   const deps: ReferrerStepUpRouteDeps = {
@@ -397,15 +396,15 @@ describe("§0b.7 item 6: logout, revocation, suspension and employer change end 
     return { w, after, access };
   };
 
-  it("explicit global revocation moves sessionsValidAfter", async () => {
+  it("logout and revokeUserSessions move sessionsValidAfter", async () => {
     const { after, access } = await blockedAfter(w => { w.accounts.get("user_P")!.sessionsValidAfter = new Date(w.now()); });
     expect(after.status).toBe(403);
     expect(after.body).toEqual(codeRequired);
     expect(access.body.codeRequired).toBe(true);
   });
 
-  it("this-device logout marks only that session's proof revoked", async () => {
-    const { w, after } = await blockedAfter(async w => { await w.store.revokeForSession(1, sha256Hex("workos:session_S1"), "logout", new Date(w.now())); });
+  it("logout also marks the proof revoked", async () => {
+    const { w, after } = await blockedAfter(async w => { await w.store.revokeForUser(1, "logout", new Date(w.now())); });
     expect(after.status).toBe(403);
     expect(w.store.rows().find(row => row.verifiedAt)?.revokedReason).toBe("logout");
   });
