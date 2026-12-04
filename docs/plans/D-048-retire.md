@@ -337,17 +337,69 @@ The baseline is measured on `origin/main` when the row is built. Read `client/sr
 
 Release rows are not slowed by it: adding an id to `RELEASED` passes rule 1 unchanged. Retirement rows are not slowed by it: an allow-list entry whose file no longer matches is harmless and is pruned by `D-048-K-kit`.
 
+## 5a. D-048-K-kit: importer inventory (December 4, 2026)
+
+Measured on the task branch after merging main `ad7d42dc0` with `git grep -l -E "components/kit|styles/kit\.css" -- client/src | grep -v components/kit/`, plus an import-graph walk from `client/src/main.tsx` (static, dynamic and CSS imports). Classes: **(a)** dead, nothing in the app imports it, deleted with tests that test only it; **(b)** live file whose kit use sat only in unreachable exports or bodies, which were deleted; **(c)** kit primitive swapped for a goal primitive with no visible change; **(d)** live kit use whose swap would visibly change a surface or needs a design call, left unchanged and registered as its own row; **(layer)** goes with the kit layer deletion itself.
+
+| File | Class | Reason and action |
+|---|---|---|
+| `components/VisualJourney.tsx` | a | No importer since the kit landing retired. Deleted. |
+| `components/plans/BillingPanels.tsx` | a | Kit `/billing` panels; `GoalBilling` uses `GoalBillingPanels`. Only `creditPacksOffSale.test.tsx` imported it. Deleted; its case ported (table below). |
+| `components/referrer-home/ShareImpactCard.tsx` (+ test) | a | Mounted only by the kit `HomeAside`, deleted by D-048-K-referrer-home (`ae64c305c`). Its own 9-case test tested only it. Deleted. The flag-off server route, `shared/shareImpactCard.ts`, `fetchImpactCard` and `VITE_SHARE_IMPACT_CARD` stay; a goal mount would be a new build. |
+| `components/settings/AccountPanels.tsx` | a | Kit settings panel orphaned by D-048-K-settings; goal `accountPanels.tsx` replaced it. Deleted; `sessionsPanel.test.tsx` ported. |
+| `components/settings/BlockedPeople.tsx` | a | As above (goal `privacyPanels.tsx`). Deleted; `blockedPeople.test.tsx` ported. |
+| `components/settings/PrivacyPanels.tsx` | a | As above (goal `PrivacySection.tsx`). Deleted; `cookiePanel.test.tsx`, `dataExportPanel.test.tsx` and `server/talentConsent.test.ts` ported. |
+| `components/settings/RegionPanel.tsx` (+ `regionPanel.language.test.tsx`) | a | As above (goal `RegionSection.tsx`). Deleted; its five cases already exist as `pages/goal/settings/regionSection.language.test.tsx`. |
+| `components/settings/TalentConsentPanel.tsx` | a | Imported only by the dead `PrivacyPanels`. Deleted. |
+| `components/settings/settingsUi.tsx` | a | Imported only by the four dead panels above. Deleted. |
+| `components/kit/status-pill.tsx` | a | Kit file with no importer (`BillingPanels` used the CSS class, not the component). Deleted; the rest of the kit folder stays. |
+| `components/thread/ThreadDecisionPanels.tsx` | b | The released `SeekerConversation` read only `SEEKER_MILESTONES`; the kit `SeekerPanel`, `ReferrerPanel` and `PASS_REASONS` had no app importer. The constant moved unchanged to `threadModel.ts`; the file is deleted and its deadline-off test ported. |
+| `components/thread/ThreadModal.tsx` | b | Used only by the unreachable panels above. Deleted. |
+| `components/requests/RequestStates.tsx` | b, then d | Unused kit `RequestsEmpty` deleted. `RequestsLoading` and `RequestsAlert` stay live on `/landed` → row `D-048-K-kit-request-states`. |
+| `components/alerts/SavedAlerts.tsx` | d | Rendered by released `GoalAlerts` (Saved view) with kit Panel/Button/field → `D-048-K-kit-saved-alerts`. |
+| `components/referrer/ClaimedReview.tsx` | d | `ClaimedReview`, `DecisionRecorded`, `ReviewFrame` rendered by released `GoalReferrer`; kit Buttons on a privacy-pinned decision panel → `D-048-K-kit-claimed-review` (Tier 1). |
+| `pages/TrustPrivacy.tsx` | d | `/privacy` section 09 "Open privacy controls" is a kit outline Button inside the goal policy frame; the Privacy text is owner-controlled → `D-048-K-kit-privacy-link`. |
+| `pages/Plans.tsx`, `components/plans/PendingCheckoutReturn.tsx`, `PlanCards.tsx`, `PlansCredits.tsx`, `PlansKitSections.tsx`, `PlansReference.tsx` | d | Kit `/plans` body, still served for every `/plans?payment=pending` hosted-checkout return (via `PlansV2Connected`) and for the `VITE_PLAN_FAMILY_V2=false` rollback; `bandedSales.ts` uses `clearPendingCheckout` from `PlansKitSections`. Money path → `D-048-K-kit-plans-legacy` (Tier 1). |
+| `components/SeekerSignIn.tsx`, `components/seeker-sign-in/PasswordForm.tsx`, `CheckEmailStep.tsx` | d | The kit password sign-in is rendered only by the flag-off company-claim page (`VITE_COMPANY_CLAIM`, D-107); the goal sign-in imports `SEEKER_SOCIAL`, `seekerSocialUrl`, `PasswordMode`, `LOCKED_SIGN_IN_HINT` from these files. Sign-in design call under the founder-locked login rule → `D-048-K-kit-company-claim-signin` (Tier 1). |
+| `index.css` | layer | `@import "./styles/kit.css"` and the Kit v4 token block; the token block also feeds `components/ui/*` and the legacy wrapper variants. Removed by this row's final step. |
+| `kitCssOverrides.test.ts` | layer | Tests `kit.css`; goes with it. |
+| `test/goalPageContract.ts` | layer | `assertGoalPage` reads `kit.css` to reject kit classes on goal pages; its check must be rewritten when `kit.css` goes. |
+| `test/goalDesignRatchet.test.ts`, `test/goalPagesBoundary.test.ts` | guard | Name the kit path only as the forbidden pattern and in fixtures; they stay after the layer is gone. |
+
+**No class (c) swap was made.** Every remaining live importer paints the kit Button, Panel or field on real pixels (pill radius, Kit v4 blue/yellow, `brand-button` offset shadow), and no goal primitive renders the same pixels; copying the kit classes into a goal file would rename the kit, not retire it. So each is a design call and has its own row.
+
+**Counts.** 29 matching files before (24 app source files, `index.css` and 4 test files); 18 after (13 app source files in 6 follow-up rows, `index.css` and 4 test files). Deleted: 11 kit-importing source files (9 class a; `ThreadDecisionPanels` and `ThreadModal`, class b) and the dead kit `status-pill.tsx`. The shell parts (`AccountMenu`, `NotificationBell`, `BetaNotice`, `CookieConsent`) import no kit file; `D-048-F-shell-parts` is done, so it no longer blocks this row.
+
+**What the layer deletion still owes after the six rows land.** `index.css` (kit.css import, Kit v4 token block, its consumers in `components/ui/*`, `App.tsx`, `PwaStatus`, `ErrorBoundary` legacy variants), `goalPageContract.ts`'s kit-class check, `kitCssOverrides.test.ts`, and the flag module with `routeSurface.ts`: `ErrorBoundary` and `PwaStatus` still pick their legacy variant on routes whose surface is not in `RELEASED`, which includes the in-place `queue`, `ask` and `company` routes, so deleting the module decides those routes' wrapper look.
+
+**Ported assertions — D-048-K-kit**
+
+| Deleted or rewritten test | Where the assertion lives now |
+|---|---|
+| `sessionsPanel.test.tsx` (4 cases on kit `AccountPanels`) | Same file, same 4 cases and assertions, rendering the released goal `SessionsPanel` (`pages/goal/settings/accountPanels.tsx`). |
+| `blockedPeople.test.tsx` (5 cases on kit `BlockedPeople`) | Same file, rendering goal `BlockedPeoplePanel`; 4 cases unchanged; the row-line case renders the row for the same input and asserts the same `Member · blocked · Asked for payment` text instead of calling the now-private label helper. |
+| `cookiePanel.test.tsx` (2 cases on kit `PrivacyPanels`) | Same file and assertions, rendering goal `CookiePanel`. |
+| `dataExportPanel.test.tsx` (4 cases on kit `PrivacyPanels`) | Same file and assertions, rendering goal `PrivacySection` with the other privacy panels stubbed as before. |
+| `creditPacksOffSale.test.tsx` "the Free billing panel shows no Add credits button" (kit `CurrentPlanPanel`) | Same case on goal `PlanSection`: no `Add credits` link and no `/premium` link with packs off sale; the heading asserted is the section's own `Your plan` (the kit card's `Free` heading does not exist on the goal page). `goalBillingOffSale.test.tsx` keeps the page-level pin. |
+| `server/talentConsent.test.ts` UI case (read kit `TalentConsentPanel`/`PrivacyPanels` source) | Same three copy assertions read from goal `privacyPanels.tsx`; the mount check reads `PrivacySection.tsx` for `<TalentConsentPanel />`. |
+| `components/settings/regionPanel.language.test.tsx` (5 cases) | Already ported by D-048-K-settings as `pages/goal/settings/regionSection.language.test.tsx` (same five cases on the goal Region section). |
+| `components/thread/ThreadDecisionPanels.test.tsx` referrer case (deadline off: Mark as referred, no deadline line, no extension, no step-back) | New `pages/conversation/ReferrerConversation.deadlineOff.test.tsx` on the released goal referrer conversation, flag mocked off; red with the flag mocked on (the deadline line appears). |
+| `components/thread/ThreadDecisionPanels.test.tsx` seeker case (no "I got the referral email") | Already in `SeekerConversation.goal.test.tsx` ("approved with the referred-deadline flag OFF"). The kit-only coordinate sentence is not on the goal seeker page. |
+| `components/referrer-home/ShareImpactCard.test.tsx` (9 cases) | Subject deleted (class a, no mount anywhere). Server-side gates stay covered by the server impact-card tests. |
+| `client/src/test/goalDesignRatchet.baseline.json` | 11 allow entries removed under §5 rule 3 (their files are gone); 14 remain. |
+
 ## 6. What this packet does not decide
 
 - **Order in the list.** Retirement and the gate are new work and sit last (FIFO). Only the release rows moved (D-332 (2)).
 - **The soak length.** Seven days, as the split set it. Shortening it is an owner question (D-332).
-- **`D-048-F-shell-parts`.** Held by the owner on PR #767 (D-231). `D-048-K-kit` cannot finish while those four parts import the kit.
+- **`D-048-F-shell-parts`.** Done; the four shell parts import no kit file (re-checked December 4, §5a), so they no longer hold `D-048-K-kit`.
 - **`D-048-dark-mode`.** Unrelated to removal; still the owner's (D-230).
-- **The legacy `/plans` page and its parts.** They retire with the pricing rows, not here (split K1 note; D-219, D-221).
+- **The legacy `/plans` page and its parts.** Still served for hosted-checkout returns and the plan-family rollback; registered December 4 as `D-048-K-kit-plans-legacy` (§5a), a money-path design call this packet does not make (D-219, D-221).
 - **Prices, legal text, the login rule, what is on sale.** Untouched.
 
 ## Status
 
+- D-048-K-kit: in progress — Claude Code · 1239 — 13 importers left: SavedAlerts, RequestStates, ClaimedReview, TrustPrivacy, Plans, PendingCheckoutReturn, PlanCards, PlansCredits, PlansKitSections, PlansReference, SeekerSignIn, seeker-sign-in/PasswordForm, seeker-sign-in/CheckEmailStep (plus `index.css` and the layer tests, §5a). 2026-12-04, branch `agent/queue/d048-k-kit`, PR #1656. Deleted the dead and unreachable importers and ported their tests (§5a); registered rows `D-048-K-kit-saved-alerts`, `-request-states`, `-claimed-review`, `-privacy-link`, `-plans-legacy` and `-company-claim-signin` and made them dependencies of this row. The kit layer itself is not deleted; the row stays open.
 - D-048-K-employer-talent: done — Claude Code · 5825 — 2026-12-04 — `TalentDiscovery.tsx` keeps its path and default export and only lazy-loads `GoalEmployerTalent`: the kit body, the `goalSurfaceOn("employer-talent")` switch and their imports are gone. Release `D-048-R-employer-talent` is done and `employer-talent` has been in `RELEASED` since `b9f7784bf` (Nov 16); D-349 waives the soak. Kit-drift check: the kit body last changed in `cd330d637` (the switch line itself), so the goal page has every kit behaviour. `talentDiscovery.test.tsx` is deleted after its assertions were ported (table below); `talentSwitch.goal.test.tsx` now requires the goal page with every surface switch reading off (red on the kit body first); the unlock-cost pin reads the server's `EMPLOYER_UNLOCK_CREDIT_COST`; `server/talentDiscoveryClient.test.ts` reads the goal page that makes the talent calls. The ratchet baseline drops the TalentDiscovery entry. Parity: 7 states × 1280/390 from synthetic fixtures, 14/14 pairs byte-identical, no overflow or page error ([receipt](../../design/goal-ui/captures/d048-k-employer-talent/receipt.json)). `client/src/components/employer/**` stays (still imported elsewhere). The unfinished ca30 loopback harness under `docs/evidence/D-048-K-employer-talent/retire-ca30/` was never on main and carried local machine paths, so it is removed from the branch (its history stays in git). Canonical post-landing live check and Sentry query are not part of this proof.
 - D-048-K-employer-talent: in progress — Codex GPT-6 · ca30 — 2026-11-25 — branch agent/queue/d048-k-employer-talent-fresh, takeover `645a67953`, current main `8951b1518`. D-399 held draft preparation only; the D-370/D-388 owner and `BANDED-release` hold and `D-048-R-employer-talent` release-acceptance dependency stay in place. Read receipt: AGENTS, BRIEF, PRD, BUILD_CONTINUITY, COLLABORATION, DELEGATION and this packet, checked against the register through D-405. Prior record retained: Codex GPT-6 · eea3, main `3deb1fab7`, claim `856d903fb`, read receipt through D-402; source and prior-artifact audit pending, no runtime or release acceptance claimed. Earlier worktree `d048-k-employer-talent-fresh-eea3` has uncommitted work left untouched. Source parity audit pending; no runtime/QA or release acceptance, completion or landing claimed.
 - D-048-K-admin-money: done — Claude Code · 119c — 2026-12-04 — landed from [PR #1817](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1817) after merging current main (`c361ac4fc`, which had retired admin-people): the kit bodies and switch of AdminCatalogSync, AdminMoneyCheck, AdminPaymentsReview and AdminTokenRecovery are gone and only the goal pages remain. The ratchet baseline keeps both rows' removals. On the merge: `pnpm check` clean; 17 focused files / 328 tests pass (admin money, admin people, ratchet); required CI on the exact head decides the landing (D-370).
