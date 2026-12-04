@@ -296,11 +296,107 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/GROWTH-playbook.md",
-      "syncedTo": "D-462",
+      "packet": "docs/plans/JOURNEY-referrer-fixes.md",
+      "syncedTo": "D-467",
       "status": "todo",
       "epic": "ROADMAP",
+      "id": "JOURNEY-ref-signin-footer",
+      "title": "Referrer sign-in footer states the referrer money rule, not the seeker balance line, when Give a referral is selected (D-462 proof F1)",
+      "tier": 2,
+      "lane": "journey-ref-signin-footer",
+      "branch": "agent/queue/journey-ref-signin-footer",
       "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+        "client/src/pages/goal/sign-in/signInFindings.test.tsx",
+        "client/src/pages/goal/sign-in/mobileSignIn.test.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "client/src/pages/GoalSignIn.test.tsx",
+        "design/goal-ui/captures/journey-ref-signin-footer/**",
+        "docs/plans/JOURNEY-referrer-fixes.md"
+      ],
+      "note": "Copy only: Terms/Privacy wording and every sign-in method stay unchanged (D-030, D-406). Evidence: design/goal-ui/captures/journey-referrer-10/PROOF.md F1."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOURNEY-referrer-fixes.md",
+      "syncedTo": "D-467",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "JOURNEY-ref-allowance-pill",
+      "title": "Hide the seeker allowance pill on referrer surfaces so '3 referrals left' never reads as referrer capacity (D-462 proof F2, D-467)",
+      "tier": 2,
+      "lane": "journey-ref-allowance-pill",
+      "branch": "agent/queue/journey-ref-allowance-pill",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/components/goal/goalComposites.test.tsx",
+        "client/src/components/appShell.test.tsx",
+        "client/src/test/goalShellHarness.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "design/goal-ui/captures/journey-ref-allowance-pill/**",
+        "docs/plans/JOURNEY-referrer-fixes.md"
+      ],
+      "note": "Display only; no money or credit logic changes. Seeker surfaces keep the pill. Evidence: PROOF.md F2."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOURNEY-referrer-fixes.md",
+      "syncedTo": "D-467",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "JOURNEY-ref-label-spacing",
+      "title": "Conversation section labels use the mono kicker style, not the numeral style that squeezes 'Referral request' to one word at 390 (D-462 proof F3)",
+      "tier": 2,
+      "lane": "journey-ref-label-spacing",
+      "branch": "agent/queue/journey-ref-label-spacing",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/conversation/*.test.tsx",
+        "client/src/pages/referralConversation.test.tsx",
+        "design/goal-ui/captures/journey-ref-label-spacing/**",
+        "docs/plans/JOURNEY-referrer-fixes.md"
+      ],
+      "note": "Never edit g-num itself; numerals elsewhere rely on it. Evidence: PROOF.md F3."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOURNEY-referrer-fixes.md",
+      "syncedTo": "D-467",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "QA-referrer-journey-live",
+      "title": "Live QA referrer-journey mode: accept, pass with a reason, pause and resume, link pause, own link, 320/390/1280, slow 4G, through the UI on run-owned requests (D-462 proof G1-G6)",
+      "tier": 2,
+      "lane": "qa-referrer-journey-live",
+      "branch": "agent/queue/qa-referrer-journey-live",
+      "dependsOn": [],
+      "owns": [
+        "scripts/live-qa-referrer-journey.mjs",
+        "scripts/liveQaReferrerJourney.mjs",
+        "scripts/liveQaReferrerJourney.test.ts",
+        ".github/workflows/live-qa.yml",
+        "scripts/liveQaWorkflows.test.ts",
+        "docs/plans/QA-automated-testers.md",
+        "docs/plans/JOURNEY-referrer-fixes.md"
+      ],
+      "note": "No password in a session (OPS-live-qa-runner). Mark as referred is proved to its confirmation step only, so the demo seeker's free allowance is never starved; see the packet. Evidence: PROOF.md gaps."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "syncedTo": "D-467",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [
+        "JOURNEY-ref-signin-footer",
+        "JOURNEY-ref-allowance-pill",
+        "JOURNEY-ref-label-spacing",
+        "QA-referrer-journey-live"
+      ],
       "tier": 2,
       "id": "JOURNEY-referrer-10",
       "title": "Prove the referrer journey 10/10 live on phone and desktop before warm referrer outreach: message link, work-email code, first request, decide, refer (D-462)",
@@ -310,7 +406,7 @@
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-referrer-10/**"
       ],
-      "note": "Gate for warm referrer outreach (D-462). Signed in as the demo referrer through the existing live QA path (OPS-live-qa-runner once landed; never a password in a session): open https://skipwait.me/sign-in?intent=referrer from a message, verify by code, land on home, see a delivered request, accept and mark referred, pass privately, pause, use the own link. At 390, 320 and 1280, keyboard and screen reader, slow network. Pass = no dead end, no confusing screen, no untrue sentence (D-430). Every failure becomes its own fix row ahead of this one; re-run until clean, then report 'referrer journey 10/10' so the founder starts outreach."
+      "note": "Gate for warm referrer outreach (D-462). Signed in as the demo referrer through the existing live QA path (OPS-live-qa-runner once landed; never a password in a session): open https://skipwait.me/sign-in?intent=referrer from a message, verify by code, land on home, see a delivered request, accept and mark referred, pass privately, pause, use the own link. At 390, 320 and 1280, keyboard and screen reader, slow network. Pass = no dead end, no confusing screen, no untrue sentence (D-430). Every failure becomes its own fix row ahead of this one; re-run until clean, then report 'referrer journey 10/10' so the founder starts outreach. Run 1 (Dec 4 2026): every QA-drivable step passed; 3 findings and 6 untested steps became the four rows above (design/goal-ui/captures/journey-referrer-10/PROOF.md)."
     },
     {
       "row": "ROADMAP",
