@@ -189,23 +189,47 @@ keeps its `.de`/`.com` host; Workable's legacy tenant host normalizes to
 `apply.workable.com/<token>/`. Only the packet's named Greenhouse/Lever regions
 are admitted; regional expansion needs a region-aware identity contract.
 
-Verification (Dec 4): `pnpm vitest run shared/boardDiscovery.test.ts` first
+Shared checkpoint `6350bc80b` verification (Dec 4): `pnpm vitest run shared/boardDiscovery.test.ts` first
 failed with the expected missing `./boardDiscovery` module (exit 1), then
 passed all 116 extraction/strict-contract tests after implementation (exit 0).
-A verification worker then found TS1501 on the unnecessary regex `u` flag;
-removed that flag only, leaving the repository compiler target unchanged.
-The 116 focused tests pass again (exit 0). A TypeScript API `createProgram`
-with repository compiler options and exactly the two new files as roots checked
-352 source files including imports: zero unfiltered `getPreEmitDiagnostics`
-diagnostics (exit 0), no emit invocation or build-info write. Full `pnpm check`
-remains unverified after its prior 120 s and 600 s timeouts, not green; it was
-not repeated for this correction. `git diff --check` passed (exit 0).
-`BOARD_DISCOVERY_ENABLED` stays false. No runtime, network, schema, migration,
-config or dependency change.
-Still required: Common Crawl terms/rate-limit evidence before the first run,
-candidate migration/storage, monthly replay-safe readers, sweep integration and
-ownership proof, disabled/no-request tests, required CI and sandbox/canonical
-acceptance. Runtime acceptance is unverified.
+After earlier 120 s/600 s timeouts, `pnpm check --incremental false --extendedDiagnostics`
+passed on this first shared-contract checkpoint (exit 0; 4,359 files; TypeScript
+426.34 s, 432 s wall). The parser was not necessarily included: **final integrated
+typecheck remains pending**. `BOARD_DISCOVERY_ENABLED` stays false; no mounted
+runtime, network, schema, migration, config or dependency change.
+Still required: Wikidata's D-452 interpretation below, candidate migration/storage,
+monthly replay-safe readers, sweep/proof integration, disabled/no-request tests,
+required CI and sandbox/canonical acceptance. Runtime acceptance is unverified.
+
+#### Source-policy audit (inspected Dec 4 2026)
+
+- **Common Crawl terms:** [Terms of Use](https://commoncrawl.org/terms-of-use), updated March 7 2024, grant a limited service licence, preserving third-party terms, privacy and rights; no PII harvesting for separate use or service disruption. This is neither a blanket content licence nor ATS-reading permission.
+- **Index access:** the [FAQ](https://commoncrawl.org/faq) warns of heavy rate limits: HTTPS, sleep between calls, no multithreading or proxy networks, slow down on 503 and wait 24 hours after an IP block. No numeric Common Crawl QPS allowance is published in the inspected pages.
+- **Robots/bulk boundary:** the [index robots.txt](https://index.commoncrawl.org/robots.txt) explicitly comments that the general crawler `Disallow: /` does not prohibit talking to the CDX API. The [index homepage](https://index.commoncrawl.org/) directs bulk filtering to the columnar index; paid Athena is **not selected** (D-031).
+- **Pagination:** [official pywb docs](https://pywb.readthedocs.io/en/latest/manual/cdxserver_api.html) document page counts (`showNumPages=true` returning `pages`), zero-based `page` and `pageSize`. The latter counts compressed blocks, not rows; use the same size for count/data calls. No `collapse=urlkey` guarantee is claimed: canonical normalization and durable uniqueness are still required.
+- **Wikidata:** [Copyright](https://www.wikidata.org/wiki/Wikidata:Copyright) licenses structured data as CC0, and the [SPARQL API docs](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/API) invite anonymous queries; nevertheless both [query robots.txt](https://query.wikidata.org/robots.txt) and [query-next robots.txt](https://query-next.wikidata.org/robots.txt) disallow `/sparql`.
+  Wikidata's D-452 interpretation remains unresolved ([coordination requested](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#issuecomment-7413587478)): no Wikidata discovery queries or activation of that source pending resolution. This does not hold Common Crawl pure preparation or the whole task; the audit itself activates nothing.
+
+**PROPOSED Common Crawl runtime pacing/budgets — unimplemented, not provider quotas or permission:**
+- One outstanding request deployment-wide under a sequential durable lease; named SkipWait user agent/contact URL, HTTPS, and at least 5 seconds after each response before another call.
+- At most 10 data pages per scope (pinned collection + host query), and 100 calls total per UTC calendar month, including metadata, counts and retries across deployments. The pure URL builder already fixes `pageSize=1` compressed block; execution and durable budgets are not implemented.
+- Stop on 429/503 for at least 24 hours or longer `Retry-After`; 403 stops source access, with no evasion. Parser bounds below are implemented, not streaming-fetch limits; capped/partial traversal is never complete.
+- Pin the discovered collection ID in durable cursors and reuse it for retries, never silently switch to the latest collection mid-scope. Retain only canonical board/company URLs, never archived bodies, query strings or PII.
+
+#### Completed pure Common Crawl parser checkpoint (Dec 4)
+
+- `@server/boardDiscovery.ts` now provides pure module exports `latestCommonCrawlCollection`, `commonCrawlIndexUrl`, `commonCrawlPageCountSchema` and `parseCommonCrawlBoardPage`, reusing the shared normalizer. Official HTTPS endpoints and declared host/domain scopes only; compressed-block counts, not row counts.
+- Source-shape research: `GET https://index.commoncrawl.org/collinfo.json` returned HTTP 200 on Dec 4 with 130 descriptors, first `CC-MAIN-2026-47`, ending with `CC-MAIN-2012`, `CC-MAIN-2009-2010`, `CC-MAIN-2008-2009`. Source comments cite that inspection; the deterministic 130-descriptor test fixture preserves this shape, not a claim of live ingestion.
+- Implemented application bounds: 512 metadata descriptors; the three explicit legacy IDs are strictly validated but never selectable/requestable. NDJSON input is bounded to 4 MiB, 8 KiB per UTF-8 line and 3,000 lines. Malformed metadata/rows or ambiguous identities fail all-or-nothing with closed codes, no raw payload logs; filtered/empty output is not a pagination end marker.
+- Verification: expected missing-module red, then five actual metadata/conflicting-identity regressions red → **187 focused tests pass (116 shared + 71 server, exit 0)**; focused TypeScript with exact checkpoint roots reports **zero diagnostics**. Final integrated typecheck remains pending as qualified above; parser commit is pending.
+- This is unmounted, no-I/O preparation only: no fetch, source cache, API/scheduler, store or activation wiring. **No Wikidata response parser is implemented.**
+
+#### Pending migration and runtime (not implemented)
+
+1. The candidate migration remains part of **this row**, next free SQL number with apply-twice real-MySQL proof; none is registered/applied yet. Current `owns` omits required SQL/e2e paths: register those exact paths before migration work, without silently changing the row's scope or `(provider, token)` uniqueness.
+2. Preserve that additive queue, plus durable UTC-calendar-month budget/cursor and source backoff state; audit logs or `companyJobSources` rows are not substitutes. Dependent runtime/schema integration waits for verified migration; no switch flip.
+3. Regional ambiguity needs an explicit durable cross-page disposition before persistence/retry. Within one page, Personio `.de`/`.com` collisions for one provider/token return `conflicting_candidate` in either order, never first-wins; that does not implement cross-page/month conflict handling or authorize changing the identity contract.
+4. Existing `SEARCH-jobs-index` accepts company name + official domain and proves only Greenhouse/Ashby/Lever. A board token is **not** a domain. Other permitted providers may remain candidates, but need explicit file-owned catalog/proof integration before any admission/completeness claim.
 
 ### SEARCH-full-description (Tier 2, D-465 (6), switch `JOB_FULL_DESCRIPTION_ENABLED`, off)
 The job detail panel (`/jobs`, company pages) shows the stored summary at once, then the full description from that job's own posting:
@@ -292,7 +316,7 @@ Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` 
 
 
 ## Status
-- SEARCH-board-discovery: in progress — GPT-6.1 Sol · a23a — 2026-12-04 — branch agent/queue/search-board-discovery
+- SEARCH-board-discovery: in progress — GPT-6.1 Sol · a23a — 2026-12-04 — shared `6350bc80b`; pure parser implemented, commit pending; 187 focused tests pass; final integrated typecheck pending; Wikidata permission unresolved, migration/runtime/live unverified; `BOARD_DISCOVERY_ENABLED` stays off.
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: done — Claude Code · abf4 — 2026-12-03 — merged main `2efd886b0` (kept `jobs-index-sweep` last); `CAREERS_SITE_ENABLED` (false) gates the site check, refresh, route and link; 429/403 host back-off, soft-404 guard and honest JobPosting dates added; D-452 source tests (seven providers linked but never requested, robots-disallowed job pages unread); careers link ported from `3ab83cadf` and verified with captures at 1280/390; `SEARCH-careers-site-release` registered. Unverified: real sites, signed-in journeys and canonical acceptance (the release row's sandbox run and live check).
 - SEARCH-careers-site-detect: unblock — Codex GPT-6 · ccc4 — December 3, 2026 — lock `78e669939`, published carrier `413387a87`; isolated continuation preserves prior local edits; runtime, source permission, full gate and canonical acceptance remain unverified.
