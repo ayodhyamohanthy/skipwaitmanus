@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Share2 } from "lucide-react";
+import { Share } from "lucide-react";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalSheet } from "@/components/goal/GoalSheet";
 
@@ -90,7 +90,7 @@ export function InstallPrompt({ enabled = MOBILE_INSTALL_PROMPT }: { enabled?: b
       <div className="max-h-[70dvh] overflow-y-auto pb-[env(safe-area-inset-bottom)]">
         {mode === "ios" ? (
           <ol className="my-4 list-decimal space-y-3 pl-6 text-g-body text-g-ink">
-            <li>Tap Share in Safari’s toolbar.<Share2 aria-hidden="true" className="ml-2 inline size-4" /></li>
+            <li>Tap Share in Safari’s toolbar.<Share aria-hidden="true" className="ml-2 inline size-4" /></li>
             <li>Choose Add to Home Screen, then Add.</li>
           </ol>
         ) : <p className="my-4 text-g-body text-g-ink-2">Your browser will ask you to confirm.</p>}
