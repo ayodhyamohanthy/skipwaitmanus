@@ -402,7 +402,7 @@ Deployed identities read the same day: web `39217177393472c7d279d8db11cf436ec491
 
 ### MONEY-sandbox-topup-ledger verification (December 4, 2026)
 
-- MONEY-sandbox-topup-ledger: in progress — Cline GPT-6 · cb5a — 2026-12-04 — branch `agent/queue/money-sandbox-topup-ledger`, claim `01ac7ffe1`; read-only receipt tests 7/7 pass after 6 red failures; runtime repair and live acceptance unverified.
+- MONEY-sandbox-topup-ledger: in progress — GPT-6.1 Sol · 1213 — 2026-12-04 — takeover `5abb3c64b` preserves published identity-check preparation `94c0f17cd`; current main `284246b60` integrated; read-only production identity receipt, runtime repair and live acceptance remain unverified.
 
 Read receipt: instructions.md in the prior checkout; current BRIEF/PRD/AGENTS,
 BUILD_CONTINUITY/COLLABORATION/DELEGATION, the payment runbook and decisions through
