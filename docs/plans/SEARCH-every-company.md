@@ -311,8 +311,10 @@ Proof logs: `/private/tmp/opencode/board-discovery-a23a-finaltests.log`,
 These are local checks, not required CI or runtime/live acceptance. Durable
 queue/storage, candidate migration and verified application, monthly readers,
 scheduler/sweep ownership-proof integration, Wikidata permission/response parser,
-required CI and sandbox/canonical acceptance remain pending. The task is in
+sandbox/canonical acceptance remain pending. The task is in
 progress; no activation or production change, and `BOARD_DISCOVERY_ENABLED` stays off.
+
+Handoff: [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112), head `9caecef4b`, is deliberately not landable. The primary session delivered the normal `--report blocked` to `agent/reports/log` for the pending first migration carrier and [unresolved D-452 Wikidata source-policy question](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#issuecomment-7413587478); this holds runtime acceptance only, not pure preparation. Next: register the required SQL/e2e paths within this row, prove the candidate migration by applying it twice on real MySQL, then build durable queue/cursor, monthly-budget/backoff and scheduler/sweep ownership-proof integration. No Wikidata queries before policy resolution, and no migration, runtime or activation actions without the required permission; this grants no new policy, rows or authority. Required CI is separate.
 
 #### Pending migration and runtime (not implemented)
 
@@ -406,7 +408,7 @@ Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` 
 
 
 ## Status
-- SEARCH-board-discovery: in progress — GPT-6.1 Sol · a23a — 2026-12-04 — shared `6350bc80b`; pure parser `a8fc8c1b3`; integrated main `284246b60`; local pinned dependencies: 259/259 focused tests, full TypeScript zero diagnostics (4,360 files), build and static checks exit 0; Wikidata permission/response parser, durable queue/migration/runtime/scheduler, required CI and sandbox/canonical live acceptance pending; `BOARD_DISCOVERY_ENABLED` stays off.
+- SEARCH-board-discovery: in progress — GPT-6.1 Sol · a23a — 2026-12-04 — [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112), head 9caecef4b; 259 tests, full types/build/static green; runtime/migration/Wikidata policy and live acceptance pending; switch off.
 - SEARCH-board-validator-migration: local proof — GPT-6.1 Sol · 74ce — 2026-12-04 — reservation `7bca5a47c`, 0136 MySQL 8/8, focused Vitest 102/102 and both typechecks pass; full suite/build, exact CI and production apply/checksum/readiness unverified.
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: done — Claude Code · abf4 — 2026-12-03 — merged main `2efd886b0` (kept `jobs-index-sweep` last); `CAREERS_SITE_ENABLED` (false) gates the site check, refresh, route and link; 429/403 host back-off, soft-404 guard and honest JobPosting dates added; D-452 source tests (seven providers linked but never requested, robots-disallowed job pages unread); careers link ported from `3ab83cadf` and verified with captures at 1280/390; `SEARCH-careers-site-release` registered. Unverified: real sites, signed-in journeys and canonical acceptance (the release row's sandbox run and live check).
