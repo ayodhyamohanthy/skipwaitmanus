@@ -17,6 +17,13 @@ reconcile uncertain sends without blind retry. The switch stays off; provider
 retention, founder-named test account and all release acceptance gates remain.
 Planning is not a runtime fix, migration, legal exemption or activation proof.
 
+## Board-discovery execution planning (D-465, D-200 unblock)
+
+`docs/plans/SEARCH-board-discovery.md` preserves the original builder/carrier and
+scope, adding four rows: migration first, then provider catalog, integration and
+release. Wikidata enumeration is refused; bounded Common Crawl/SQL work proceeds
+independently. The switch stays off; planning is not runtime or migration proof.
+
 ## Private outcome execution planning (D-426)
 
 `docs/plans/OUTCOME-tracking.md` registers six file-owned v1.1 children then
