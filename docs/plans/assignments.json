@@ -383,7 +383,7 @@
         "docs/plans/QA-automated-testers.md",
         "docs/plans/JOURNEY-referrer-fixes.md"
       ],
-      "note": "No password in a session (OPS-live-qa-runner). Mark as referred is proved to its confirmation step only, so the demo seeker's free allowance is never starved; see the packet. Evidence: PROOF.md gaps."
+      "note": "No password in a session (OPS-live-qa-runner). Mark as referred is proved to its confirmation step only: a referred request cannot be undone, so each run would leave a permanent one (the sandbox top-up means the allowance is not the reason); see the packet. First run found #2077 and #2078; done when a run is green on a release with both fixes."
     },
     {
       "row": "ROADMAP",
