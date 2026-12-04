@@ -18,6 +18,15 @@ it("production manifest turns banded sales on with the exact value both readers 
   expect(vars).toMatch(/"BANDED_SALES_ENABLED"\s*:\s*"true"/);
 });
 
+it("BYOR release preserves the local defaults and production build inputs", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^BYOR_LINK_ENABLED=$/m);
+  expect(example).toMatch(/^VITE_BYOR_LINK=$/m);
+  const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+  const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+  expect(build).toMatch(/^\s+VITE_BYOR_LINK:\s+"true"$/m);
+});
+
 it("demo test billing defaults off and reaches the server through the Worker", () => {
   expect(readFileSync(join(ROOT, ".env.example"), "utf8")).toMatch(/^DEMO_TEST_BILLING_ENABLED=false$/m);
   expect(workerPassthroughKeys()).toContain("DEMO_TEST_BILLING_ENABLED");
@@ -29,6 +38,18 @@ it("group flags default off; only server keys reach the container", () => {
   for (const key of ["GROUP_PLAN_ENABLED", "GROUP_DELEGATED_SEND_ENABLED", "VITE_GROUP_PLAN"]) {
     expect(example).toMatch(new RegExp(`^${key}=false$`, "m"));
     expect(forwarded.includes(key)).toBe(key !== "VITE_GROUP_PLAN");
+  }
+});
+
+it("keeps the referrer passkey test override out of deployment configuration", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED=false$/m);
+  expect(example).not.toMatch(/^REFERRER_PASSKEY_SIGNIN_ENABLED=/m);
+  for (const key of ["VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED", "REFERRER_PASSKEY_SIGNIN_ENABLED"]) {
+    expect(workerPassthroughKeys()).not.toContain(key);
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).not.toContain(key);
+    }
   }
 });
 

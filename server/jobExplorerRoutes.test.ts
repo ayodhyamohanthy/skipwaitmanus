@@ -52,6 +52,17 @@ describe("job explorer routes", () => {
       { id: 1, title: "Product Designer", description: "Public catalog role" },
       { id: 2, title: "Role from shared job link", description: "Private referral request routed from a Target Role URL." },
       { id: 3, title: "Another role", description: "Private referral request routed from a Target Role URL." },
+      { id: 4, title: "Senior Backend Engineer", description: "Ordinary source snippet", isPrivateReferral: true },
+      { id: 5, title: "Open referral request", description: "Private referral request to this company, with no specific job selected." },
+    ] }));
+    const response = await request(app).get("/api/jobs");
+    expect(response.status).toBe(200);
+    expect(response.body.jobs).toEqual([{ id: 1, title: "Product Designer", description: "Public catalog role" }]);
+  });
+
+  it("omits internal snapshot and privacy fields from genuine public jobs", async () => {
+    const app = buildApp(baseDeps({ listJobs: async () => [
+      { id: 1, title: "Product Designer", description: "Public catalog role", referralRoleTitle: null, isPrivateReferral: false },
     ] }));
     const response = await request(app).get("/api/jobs");
     expect(response.status).toBe(200);

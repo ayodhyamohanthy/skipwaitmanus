@@ -5,6 +5,7 @@ import { COMPANY_NOT_FOUND_ERROR, companyDetailResponseSchema, companyDirectoryR
 import { CompanyConflictError, CompanyNotFoundError } from "./companyDirectoryAdmin";
 import { registerCompanyDirectoryRoutes, type CompanyDirectoryRouteDeps } from "./companyDirectoryRoutes";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
+import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
 
 const wipro: PublicCompany = { slug: "wipro", name: "Wipro", initials: "W", industry: "Technology services", location: "Global", functions: ["Engineering", "Data", "Operations"], blurb: "Explore roles across technology, consulting, and business operations.", domains: ["wipro.com"], openToReferrals: true };
 const adminWipro: AdminCompany = { ...wipro, id: 2, status: "listed", sortOrder: 20, primaryDomain: "wipro.com", updatedAt: "2026-10-01T00:00:00.000Z" };
@@ -53,6 +54,20 @@ describe("GET /api/companies/search", () => {
     // A healthy discovery portion says so, and the answer is publicly cacheable.
     expect(r.body.discoveryState).toBe("ok");
     expect(r.headers["cache-control"]).toBe("public, max-age=60");
+  });
+
+  it("adds a discovery witness only while reach collection is on, leaving the answer byte-identical otherwise (D-429)", async () => {
+    const now = new Date("2026-12-03T10:00:00.000Z");
+    const discoverCompanies = async () => ({ companies: [{ name: "Google", domain: "google.com", source: "wikidata" as const }, { name: "Wipro", domain: "wipro.com", source: "wikidata" as const }], degraded: false });
+    const plain = await request(appWith({ listCompanyDirectory: list, discoverCompanies }).app).get("/api/companies/search?q=google");
+    const off = await request(appWith({ listCompanyDirectory: list, discoverCompanies, reachWitness: createReachWitnessIssuer({ enabled: () => false, root: () => "root", now: () => now }) }).app).get("/api/companies/search?q=google");
+    expect(off.text).toBe(plain.text);
+    expect(plain.text).not.toContain("reachWitness");
+    const on = await request(appWith({ listCompanyDirectory: list, discoverCompanies, reachWitness: createReachWitnessIssuer({ enabled: () => true, root: () => "root", now: () => now }) }).app).get("/api/companies/search?q=google");
+    expect(on.status).toBe(200);
+    expect(on.body.discovered).toHaveLength(1);
+    expect(createReachSigner("root").verifyWitness(on.body.discovered[0].reachWitness, "google.com", now)).toBe("valid");
+    expect(on.headers["cache-control"]).toBe(plain.headers["cache-control"]);
   });
 
   it("drops discovery candidates whose domain is a subdomain (or parent) of a directory domain", async () => {

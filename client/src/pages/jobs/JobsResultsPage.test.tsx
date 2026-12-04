@@ -11,6 +11,13 @@ import { fixtureJobs, jsonResponse, resultJob, resultPage } from "./jobsResults.
 
 const { go } = vi.hoisted(() => ({ go: vi.fn() }));
 vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
+// On a phone /jobs sits in the app shell (MOBILE_APP_SHELL, D-459); its signed-out account reads are stubbed as in jobsAppShell.test.tsx.
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false }), useUser: () => ({ user: null }) }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
+vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
+vi.mock("@/components/goal/GoalLanguagePicker", () => ({ GoalLanguagePicker: () => null }));
+vi.mock("@/components/goal/GoalLanguageConsent", () => ({ GoalLanguageConsent: () => null }));
 
 let client: QueryClient;
 let desktop = true;
@@ -24,7 +31,8 @@ function mount() { return render(<QueryClientProvider client={client}><JobsResul
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   desktop = true;
-  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: desktop, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  // Width queries answer like a real browser: "(min-width: 641px)" and the phone query "(max-width: 640px)" never both match.
+  vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: query.includes("max-width") ? !desktop : desktop, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
   onlineManager.setOnline(true);
   window.history.replaceState(null, "", "/jobs");
@@ -49,7 +57,7 @@ describe("catalog jobs goal page", () => {
     expect(screen.getByRole("link", { name: "Synthetic Co" }).getAttribute("href")).toBe("/explore/synthetic");
     expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith("/api/jobs/results"))).toBe(true);
     expect(screen.getByRole("heading", { name: "Summary" })).toBeTruthy();
-    expect(screen.getAllByText("No referrers yet").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Request now · goes to .+ employees as they join/).length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/\d+ referrers|guaranteed referral|free referral/i);
   });
 

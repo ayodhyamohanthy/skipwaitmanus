@@ -224,10 +224,36 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     renderDoor();
     const drawer = await pickJob();
     await waitFor(() => expect(quotes(fetchMock).length).toBeGreaterThan(0));
-    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe(mode === "pending" ? "Pricing this ask…" : "We could not price this ask"));
+    // BUG-2030: a 5xx is retried twice (500 ms, then 1 s) before the error shows.
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe(mode === "pending" ? "Pricing this ask…" : "We could not price this ask"), { timeout: 5_000 });
     fillReasons(drawer);
     fireEvent.keyDown(within(drawer).getByPlaceholderText(/One result/), { key: "Enter", metaKey: true });
     expect(posts(fetchMock)).toHaveLength(0);
     expect(within(drawer).getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  // BUG-2030 (#2030): one failed price check left Send disabled for good, and a picked job has no link to edit.
+  it("a failed price check on a picked job offers Try again, never 'Edit the job link', and Try again unblocks Send", async () => {
+    const options: { quote: QuoteMode } = { quote: "error" };
+    const fetchMock = stub(options);
+    renderDoor();
+    const drawer = await pickJob();
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("We could not price this ask"), { timeout: 5_000 });
+    expect(quotes(fetchMock)).toHaveLength(3);
+    expect(drawer.textContent).not.toContain("Edit the job link");
+    // The price failed; nothing says the balance is short.
+    expect(drawer.textContent).not.toContain("Your balance is too low");
+    expect(within(drawer).queryByRole("link", { name: "View referral options" })).toBeNull();
+    expect(within(drawer).getByText(/Try again\. What you wrote stays here\./)).toBeTruthy();
+    expect(within(drawer).getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBe("true");
+
+    options.quote = "ready";
+    fireEvent.click(within(drawer).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
+    expect(quotes(fetchMock)).toHaveLength(4);
+    expect(within(drawer).queryByRole("button", { name: "Try again" })).toBeNull();
+    await sendFrom(drawer);
+    expect(sentBody(fetchMock)).toHaveProperty("catalogJobId", 701);
+    expect(sentBody(fetchMock)).toHaveProperty("expectedCost", acceptedCost);
   });
 });

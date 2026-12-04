@@ -37,6 +37,7 @@ import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL } from "@shared/moneyCopy";
 import { completeTargetRoleUrl, jobLinkFitsCompany, isValidTargetRoleUrl } from "@shared/referralUrl";
 import { WHY_ME_MAX } from "@shared/whyMe";
 import { domainBelongsToCompany, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
+import { AskCostRetryButton } from "./explore/AskDrawer";
 import { JobLinkFromPosting } from "./explore/JobLinkFromPosting";
 import { ReasonsCoach } from "./explore/ReasonsCoach";
 import { useAskComposer, type AskComposer } from "./explore/useAskComposer";
@@ -145,7 +146,8 @@ export default function Ask() {
               <GoalNextStep reason={composer.cost.detail}>
                 {/* Packet item 5: the page says which file is attached before sending. */}
                 {composer.resumeView ? <p className="text-g-meta text-g-ink-2">Attached resume: {composer.resumeView.name}</p> : null}
-                <p data-testid="goal-ask-cost" className="text-g-label text-g-ink">{composer.cost.line}</p>
+                <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{composer.cost.line}</p>
+                <AskCostRetryButton retry={composer.costRetry} className="mt-1" />
                 {composer.sendGuidance ? <p data-testid="ask-send-guidance" role="status" className="mt-3 text-pretty text-g-meta text-g-ink">{composer.sendGuidance}</p> : null}
                 {composer.creditRecovery ? <Link href="/plans" className="mt-2 inline-flex min-h-11 items-center text-g-meta text-g-ink underline underline-offset-4">View referral options</Link> : null}
                 {composer.sendError ? <div role="alert" className="mt-2 text-pretty text-g-meta text-g-ink">{composer.sendError}</div> : null}

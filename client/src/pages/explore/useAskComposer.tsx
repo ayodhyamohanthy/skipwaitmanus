@@ -18,7 +18,7 @@ import { BothRolesPrompt } from "@/components/requests/BothRolesSheet";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { useOnlineStatus } from "@/components/goal";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
-import { useAskQuote } from "@/hooks/useAskQuote";
+import { useAskQuote, type AskQuoteFailure } from "@/hooks/useAskQuote";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
 import { notifyInstallSuccess } from "@/lib/appBadge";
@@ -46,7 +46,7 @@ import { MAX_ASK_WORK_ITEMS } from "@shared/askWorkItems";
 import { parseOpportunityAskSearch, type OpportunityAskSearch } from "@shared/companyOpportunities";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, jobLinkFitsCompany, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 import { composeWhyMe, overLimitReasons, splitWhyMe, WHY_ME_MAX, type WhyMeReasons } from "@shared/whyMe";
-import type { AskResume, AskSentView } from "./AskDrawer";
+import type { AskCostRetry, AskResume, AskSentView } from "./AskDrawer";
 import { askIdempotencyKey, ASK_IDEMPOTENCY_KEY, buildAskBody } from "./askSend";
 import { linkHint, roleTitleFromUrl, type AskCostQuote, type LinkHint } from "./findModel";
 import { jobLinkMismatch, jobLinkPrefillEnabled, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
@@ -229,25 +229,37 @@ function clearStartHandoff(): void {
  */
 export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; levelCost: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
   const creditUsed = creditUsedPhrase(input.levelCost);
-  const shortfall = input.levelCost ? "if you do not have enough then, we hold it until you add more." : "if you have no credit then, we hold it until you add one.";
+  const shortfall = input.levelCost ? "if you do not have enough then, we hold it until you add more." : "if your balance is empty then, we hold it until you add a referral.";
+  // MAGIC-sent-followup (D-442, D-180): every sent state says where updates arrive, and never says "credit".
+  const follow = " You'll see every update in My referrals and in your notifications.";
   if (input.fastTrack) {
     return noExpiry
-      ? `Only the ${input.where}employee whose link you used will see it. It stays open until they answer it or you withdraw it; withdrawing before pickup returns the credit, ${CREDIT_ENDED_CAVEAT}.`
-      : `Only the ${input.where}employee whose link you used will see it. If they don’t pick it up within ${ASK_TTL_DAYS} days, it closes and the credit comes back, ${CREDIT_ENDED_CAVEAT}.`;
+      ? `Only the ${input.where}employee whose link you used will see it. It stays open until they answer it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}.${follow}`
+      : `Only the ${input.where}employee whose link you used will see it. If they don’t pick it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}.${follow}`;
   }
   if (input.waitingForCoverage) {
     return noExpiry
-      ? `It's waiting in ${input.company}'s pool for verified employees who join, so nothing was spent. It stays open until one can see it and answers, or you withdraw it: when one can see it, ${creditUsed} and it goes live; ${shortfall}`
-      : `It's waiting in ${input.company}'s pool for verified employees who join, so nothing was spent. It waits for free up to ${COVERAGE_WAIT_DAYS} days: when one can see it, ${creditUsed} and it goes live; ${shortfall}`;
+      ? `It's waiting in ${input.company}'s pool for verified employees who join, so nothing was spent. It stays open until one can see it and answers, or you withdraw it: when one can see it, ${creditUsed} and it goes live; ${shortfall} We'll notify you the moment one can see it.${follow}`
+      : `It's waiting in ${input.company}'s pool for verified employees who join, so nothing was spent. It waits for free up to ${COVERAGE_WAIT_DAYS} days: when one can see it, ${creditUsed} and it goes live; ${shortfall} We'll notify you the moment one can see it.${follow}`;
   }
   if (input.firstLook) {
     return noExpiry
-      ? `The employee who posted this role sees your ask first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns the credit, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, the credit stays spent.`
-      : `The employee who posted this role sees your ask first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and the credit comes back, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, the credit stays spent.`;
+      ? `The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`
+      : `The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`;
   }
   return noExpiry
-    ? `It reached verified ${input.where}employees. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns the credit, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, the credit stays spent.`
-    : `It reached verified ${input.where}employees. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and the credit comes back, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, the credit stays spent.`;
+    ? `It reached verified ${input.where}employees. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`
+    : `It reached verified ${input.where}employees. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`;
+}
+
+/**
+ * BUG-2030 (#2030): what the seeker can do when the price check failed. "Edit the job link" only for a link they
+ * typed and only when the server refused it; a server or network failure is not fixed by editing, and a picked
+ * careers-site job or posted role has no link to edit.
+ */
+export function askPriceFailureDetail(failure: AskQuoteFailure, typedLink: boolean): string {
+  if (failure === "unavailable") return "The price check did not go through. Try again. What you wrote stays here.";
+  return typedLink ? "Edit the job link, or try again." : "Try again. What you wrote stays here.";
 }
 
 export type AskComposer = {
@@ -269,6 +281,8 @@ export type AskComposer = {
   reasonsError: string;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
   cost: AskCostLine;
+  /** BUG-2030: set while the price check has failed, so the seeker can ask again without losing their work. */
+  costRetry: AskCostRetry | null;
   /** D-132 item 3 (flag VITE_ASK_LEVEL_COST): the by-level quote for the current link. Null while the flag is off or the quote is pending or failed; the flat one-credit line holds then. */
   costQuote: AskCostQuote | null;
   /** D-132 item 3: set only when the target is a COVERED company and the wallet is short - the primary action becomes the top-up. Uncovered asks wait for free and never swap. */
@@ -517,14 +531,17 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     opportunityId: postSelection?.opportunityId,
   });
   const quote = !discoveredCompany && quoteState.status === "ready" ? quoteState.quote : null;
+  const quoteFailed = !discoveredCompany && quoteState.status === "error" ? quoteState : null;
+  // The price check, not the balance, holds Send while it is pending or failed (BUG-2030).
+  const priceBlocked = !discoveredCompany && (quoteState.status === "pending" || quoteState.status === "error");
   // D-176: the same charge condition applies before every send. The server
   // decides delivery and any shortfall at commit, preserving the draft on refusal.
   const cost: AskCostLine = discoveredCompany
     ? askCostLine({ open: false, balance: null })
-    : quoteState.status === "pending"
+    : quoteState.status === "pending" || quoteFailed?.retrying
     ? { line: "Pricing this ask…", detail: "Send unlocks when the price is in.", blockedReason: "Pricing this ask…" }
-    : quoteState.status === "error"
-      ? { line: "We could not price this ask", detail: "Edit the job link to try again.", blockedReason: "We could not price this ask" }
+    : quoteFailed
+      ? { line: "We could not price this ask", detail: askPriceFailureDetail(quoteFailed.failure, !jobSelection && !postSelection), blockedReason: "We could not price this ask" }
       : askCostLine({ open: null, balance: quote ? quote.totalAvailable : isSignedIn && balance?.state === "ready" ? balance.count : null, cost: quote?.cost ?? (askLevelCostOn ? undefined : 1) });
   // Retain the dormant recovery callback and its destination for saved returns.
   // With the flag off the composer still makes no billing-catalog request.
@@ -542,13 +559,15 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         : words < MIN_WORDS ? "Write your reasons first (at least a sentence or two)."
           : null;
   const blocked = !online ? "You’re offline. Sending needs a connection." : isSignedIn ? cost.blockedReason ?? jobLinkBlocked ?? undefined : jobLinkBlocked ?? undefined;
+  const balanceBlocked = Boolean(isSignedIn && cost.blockedReason) && !priceBlocked;
   const sendProblemField: "link" | "resume" | "reasons" | null = !linkOk ? "link" : isSignedIn && !resumeView ? "resume" : tooLong || words < MIN_WORDS ? "reasons" : null;
   // Every send problem is also a toast (owner, Nov 24): what is wrong, then how to fix it. One id, so a second
   // press replaces the toast instead of stacking it; the same words stay inline in crimson beside Send.
   const announceSendProblem = (message: string) => {
     const fix = jobLinkBlocked && message === jobLinkBlocked && company
       ? `Paste a job link from ${possessive(company.name)} careers site, then send.`
-      : sendProblemField === "resume" && message === missing ? "It’s shared only after a referrer accepts." : undefined;
+      : sendProblemField === "resume" && message === missing ? "It’s shared only after a referrer accepts."
+        : quoteFailed && message === cost.blockedReason ? cost.detail : undefined;
     goalErrorToast(message, { id: "ask-send-problem", ...(fix ? { description: fix } : {}) });
   };
 
@@ -807,6 +826,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     reasonsError: attempted && words < MIN_WORDS ? "Write your reasons first: one specific result beats a list of skills." : "",
     watch: null,
     cost,
+    costRetry: quoteFailed ? { retrying: quoteFailed.retrying, offline: !online, onRetry: quoteFailed.retry } : null,
     costQuote: quote,
     topUp,
     onTopUp: (event?: React.MouseEvent) => { void onTopUp(event); },
@@ -821,8 +841,8 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     blockedSend: () => { setAttempted(true); if (blocked) announceSendProblem(blocked); },
     sendProblemField,
     linkBlocked: Boolean(jobLinkBlocked),
-    sendGuidance: !online ? blocked ?? null : cost.blockedReason && isSignedIn ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? ((linkOptional || url.trim()) && linkOk ? missing : null),
-    creditRecovery: online && Boolean(isSignedIn && cost.blockedReason),
+    sendGuidance: !online ? blocked ?? null : balanceBlocked ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? ((linkOptional || url.trim()) && linkOk ? missing : null),
+    creditRecovery: online && balanceBlocked,
     send: () => { void send(); },
     onSaveDraft: isSignedIn && !discoveredCompany ? () => { void saveDraft(); } : null,
     draftState,

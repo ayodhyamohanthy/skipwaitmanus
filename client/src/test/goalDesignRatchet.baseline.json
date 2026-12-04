@@ -52,19 +52,7 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/components/VisualJourney.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/components/alerts/SavedAlerts.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/plans/BillingPanels.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
       "decision": "D-332"
@@ -100,12 +88,6 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/components/referrer-home/ShareImpactCard.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/components/referrer/ClaimedReview.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
@@ -130,97 +112,7 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/components/settings/AccountPanels.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/settings/BlockedPeople.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/settings/PrivacyPanels.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/settings/RegionPanel.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/settings/TalentConsentPanel.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/settings/settingsUi.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/thread/ThreadDecisionPanels.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/thread/ThreadModal.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/lib/goalSurfaces.test.ts",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/AdminCatalogSync.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/AdminMoneyCheck.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/AdminPaymentsReview.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/AdminPrivacyRequests.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/AdminTokenRecovery.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/AdminUsers.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/EmployerBilling.tsx",
       "kitImport": false,
       "surfaceSwitch": true,
       "decision": "D-332"
@@ -229,12 +121,6 @@
       "file": "client/src/pages/Plans.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/TalentDiscovery.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
       "decision": "D-332"
     },
     {
