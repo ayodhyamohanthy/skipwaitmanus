@@ -63,9 +63,17 @@ Goal: people come back and believe the outcomes. Done when outcomes are recorded
 | OUTCOME-tracking | packet-backed build/release | [Six file-owned children](OUTCOME-tracking.md), then retained release; private independent reports and seeker-consented company buckets at three seekers/three referrers; unimplemented and off |
 | ALERTS-referrer-joins | new, architect | "Tell me when a referrer joins at X" and matching new jobs, one email a day at most (D-060) |
 | SEARCH-workday-boards | new, architect | Public Workday job boards where a public JSON endpoint exists and terms allow |
-| SHARE-impact-card-release | new, architect | Referrers share their own impact card (built, off) |
+| SHARE-impact-card-safety | packet-backed v1.1 safety build | Fixed scrubbed load-failure reporting before activation; account/aggregate/status rules unchanged |
+| SHARE-impact-card-ui | packet-backed v1.1 build | Goal `/referrer-home` mounts the aggregate-only card behind the existing flag, with the shared request-wording correction and private query states |
+| SHARE-impact-card-release | packet-backed v1.1 release | Both children, local MySQL ready proof, canonical demo suppression, two flags, 1280/390/320 captures, exact identities and a scoped 24-hour watch |
 | DEVICE-SIGNIN-referrer-passkeys | queued | Referrer passkeys (D-408 (2)) |
 | D-048-K-* and D-048-dark-mode | queued | The old design removed, then dark mode |
+
+### SHARE-impact-card-release (packet-backed, Tier 2, v1.1)
+
+The [release packet](SHARE-impact-card-release.md) supplies two children before the retained release at its current D-450/D-461 position: scrub raw route failures through existing telemetry, then mount the goal UI and correct the shared request noun without restoring the deleted kit card. The parent owns the two production flag values, config pins, a guarded local MySQL/browser journey, captures, exact API/web release checks and the scoped 24-hour watch.
+
+The payload stays screen-name/company/link plus aggregate stats, with the existing minimum of three distinct answered requests. Ready-state proof uses fictional non-demo records in the local E2E database only; canonical Live QA must keep sandbox activity excluded. No production seeding or new QA account. Copy is voluntary and uses the shared builders; no seeker name, resume, request id, endorsement, guarantee, reward or referrer payment is added. Both switches remain off until release acceptance. Registration is not implementation or release proof.
 
 ## v2: the category leader
 
@@ -183,3 +191,5 @@ Packet first: the seeker's own connections export, matched in memory against dir
 - SHARE-waiting-request: packet authored — Cline GPT-6 · 1d9a, 2026-12-01: preserved re-sync #1870 and registered [six build children plus retained release](SHARE-waiting-request.md); runtime, migration, activation and canonical acceptance remain unimplemented/unverified.
 - REASONS-coach-release: packet prepared — GPT-6.1 Sol · 7ba1 — 2026-12-01; prior re-sync #1881 preserved, [five file-owned children and retained release](REASONS-coach-release.md) registered. Budget hard-stop, sole-provider proof, D-139 terms, scoped switch authority and D-428 spending boundary remain; runtime and switch unchanged, implementation/release unverified.
 - PUSH-notifications: packet prepared — GPT-6.1 Sol · 3f3c — 2026-12-02 — claim `50228ce23`; six file-owned v1 children and retained release; runtime, migration, secure keys, legal/device readiness and activation remain unimplemented/unverified.
+- SHARE-impact-card-ui: packet prepared — GPT-6.1 Sol · 9bcb — 2026-12-04 — goal-home mount and copy/error states remain unimplemented and default-off.
+- SHARE-impact-card-release: packet takeover — Codex GPT-6 · 203a — 2026-12-04 — prior draft `d954c2d37` preserved, claim `92e46f919`; safety/UI children, guarded local ready proof and canonical demo suppression specified. Runtime, activation and release acceptance remain unverified.

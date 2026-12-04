@@ -2025,3 +2025,45 @@ here. Advance only this row's `syncedTo` to D-457, preserving status, carrier,
 order, dependencies and ownership. No owner policy, migration, runtime, source
 permission, spending, identity, money or release change. Affects tasks:
 SEARCH-careers-site-detect.
+
+## December 4 impact-card release execution ruling (decided under D-200)
+
+Official architect takeover `Codex GPT-6 · 203a`, claim `92e46f919`, preserved
+published draft `d954c2d37` and integrated main `d1e10ff9b`. D-106's route,
+shared builders and loader exist; the kit card was retired and the released
+`GoalReferrerHome` does not mount a replacement. Source inspection also found
+raw caught-error logging in `server/impactCardRoutes.ts:23-25`, no server-side
+Sentry call in that catch, and the retired noun in `shareImpact.acceptRateLabel`.
+The client schema strips unknown fields, confirmed by executing a seeker-name
+canary; it is not a strict server serialization boundary.
+
+**Ruling:** the [release packet](plans/SHARE-impact-card-release.md) supplies a
+file-owned safety child (fixed scrubbed load-failure reporting) and goal-home UI
+child (account-scoped read/copy/recovery plus the one shared requests-wording
+correction) immediately before the retained release, at its current D-450/D-461
+queue position. Both children stay dark. The parent owns production flag/config
+pins and composed proof, not a change to aggregate calculations or access.
+Ready-card proof uses fictional non-demo records only in the guarded local
+MySQL E2E database, with providers/email off and run-owned cleanup. Canonical
+Live QA uses the existing demo accounts and proves sandbox activity stays
+excluded. No production fixtures or new non-demo QA account are authorized.
+An eligible real account's optional ready capture needs its own authorization;
+local ready pixels and canonical integration pixels are labelled separately.
+
+Keep the three-distinct-answered-request floor, company/link verification,
+private no-store response, no-seeker payload and voluntary user-owned copying.
+No post, payout, reward, money, legal, login, schema, provider or dependency
+change. Release still needs both child outputs, exact required CI, canonical
+API/web identities/readiness, 1280/390/320 proof, rollback and a scoped 24-hour
+watch. Both switches remain off in this planning PR. No runtime fix or release
+is claimed. The packet includes the D-437 audience/device/entry/accessibility/
+language/network precheck, not a completed 10/10 rating.
+
+Recommendation 9/10: finish the missing presentation and existing safety gap
+without manufacturing production impact. Strongest counterargument: local
+fixtures do not prove a real user's ready card; keep that evidence limit
+explicit and prove canonical auth/suppression separately. Existing focused
+loader/route/shared/home checks passed 4 files / 59 tests in this session.
+Affects tasks: SHARE-impact-card-safety, SHARE-impact-card-ui,
+SHARE-impact-card-release. All three sync through D-468; unrelated order,
+status and holders remain unchanged.
