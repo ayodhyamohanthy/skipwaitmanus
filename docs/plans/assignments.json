@@ -9387,7 +9387,7 @@
       "tier": 1,
       "lane": "d048-retire-admin-money",
       "branch": "agent/queue/d048-k-admin-money-fresh",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-415",
       "dependsOn": [
         "D-048-R-admin-money"

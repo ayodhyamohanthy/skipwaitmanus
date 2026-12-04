@@ -184,30 +184,6 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/pages/AdminCatalogSync.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/AdminMoneyCheck.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/AdminPaymentsReview.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/AdminTokenRecovery.tsx",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/pages/Plans.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
