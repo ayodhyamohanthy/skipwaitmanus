@@ -237,12 +237,14 @@ describe("Find a referral directory", () => {
     expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).not.toMatch(/\b0\b/);
   });
 
-  it("never shows the credits pill to a verified referrer", async () => {
+  it("keeps the seeker allowance while a verified referrer searches for their own referral (D-467)", async () => {
     accessState.status = "verified";
-    stubDirectory();
+    const fetchMock = stubDirectory();
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
-    expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
+    await waitFor(() => expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).toBe("4 referrals left"));
+    expect(screen.getAllByRole("link", { name: "4 referrals left. Open plan details" })).toHaveLength(2);
+    expect(paths(fetchMock)).toContain("/api/credits/summary?role=job_seeker");
   });
 
   it("opens the drawer preselected from ?company= and closes back to /explore", async () => {
