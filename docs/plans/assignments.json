@@ -344,7 +344,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOURNEY-referrer-fixes.md",
       "syncedTo": "D-467",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "JOURNEY-ref-label-spacing",
       "title": "Conversation section labels use the mono kicker style, not the numeral style that squeezes 'Referral request' to one word at 390 (D-462 proof F3)",
@@ -366,7 +366,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOURNEY-referrer-fixes.md",
       "syncedTo": "D-467",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "QA-referrer-journey-live",
       "title": "Live QA referrer-journey mode: accept, pass with a reason, pause and resume, link pause, own link, 320/390/1280, slow 4G, through the UI on run-owned requests (D-462 proof G1-G6)",
@@ -383,7 +383,7 @@
         "docs/plans/QA-automated-testers.md",
         "docs/plans/JOURNEY-referrer-fixes.md"
       ],
-      "note": "No password in a session (OPS-live-qa-runner). Mark as referred is proved to its confirmation step only, so the demo seeker's free allowance is never starved; see the packet. Evidence: PROOF.md gaps."
+      "note": "No password in a session (OPS-live-qa-runner). Mark as referred is proved to its confirmation step only: a referred request cannot be undone, so each run would leave a permanent one (the sandbox top-up means the allowance is not the reason); see the packet. First run found #2077 and #2078; done when a run is green on a release with both fixes."
     },
     {
       "row": "ROADMAP",
@@ -10497,7 +10497,7 @@
       "packet": "docs/plans/D-048-retire.md",
       "tier": 2,
       "lane": "design-core",
-      "branch": "agent/queue/d048-k-kit",
+      "branch": "agent/queue/d048-k-kit-layer",
       "status": "todo",
       "syncedTo": "D-466",
       "dependsOn": [
@@ -10584,7 +10584,7 @@
         "client/src/pages/sessionsPanel.test.tsx",
         "server/talentConsent.test.ts"
       ],
-      "note": "Last retirement row (D-332; the split's D-048-K-kit, registered at last). Lands only when every D-048-K row is done and a repository search shows no import of client/src/components/kit and no goalSurfaceOn call outside the flag module. Then the kit folder, kit.css, the Kit v4 token block above the phase-2 marker in index.css and the flag module go, and the token audit's legacy rules with them. Shell parts (AccountMenu, NotificationBell, BetaNotice, CookieConsent) belong to D-048-F-shell-parts, which waits for the owner; this row cannot finish before that row does if those parts still import the kit. The flags-on CI build step keeps working with the module gone (an unused env value); removing that step is a workflow edit this row does not make. D-346 (2) (Nov 16): this row depends on the employer retirement rows, so it follows them after the launch set. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition. Dec 4 2026 (Claude Code · 1239): the importer inventory in the packet (section 'D-048-K-kit: importer inventory') deleted the dead importers and unreachable kit bodies, and registered one follow-up row per remaining live importer (D-048-K-kit-saved-alerts, -request-states, -claimed-review, -privacy-link, -plans-legacy, -company-claim-signin), now dependencies of this row; decisions D-417 to D-466 were checked and none changes this row's scope. The layer deletion itself still owes: index.css's kit.css import and Kit v4 token block (consumed by components/ui and the legacy wrapper variants), client/src/test/goalPageContract.ts's kit.css class check, kitCssOverrides.test.ts, and the flag module with routeSurface.ts (ErrorBoundary/PwaStatus pick their legacy variant on routes whose surface is not in RELEASED, including the in-place queue/ask/company routes).",
+      "note": "Last retirement row (D-332; the split's D-048-K-kit, registered at last). Lands only when every D-048-K row is done and a repository search shows no import of client/src/components/kit and no goalSurfaceOn call outside the flag module. Then the kit folder, kit.css, the Kit v4 token block above the phase-2 marker in index.css and the flag module go, and the token audit's legacy rules with them. Shell parts (AccountMenu, NotificationBell, BetaNotice, CookieConsent) belong to D-048-F-shell-parts, which waits for the owner; this row cannot finish before that row does if those parts still import the kit. The flags-on CI build step keeps working with the module gone (an unused env value); removing that step is a workflow edit this row does not make. D-346 (2) (Nov 16): this row depends on the employer retirement rows, so it follows them after the launch set. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition. Dec 4 2026 (Claude Code · 1239): the importer inventory in the packet (section 'D-048-K-kit: importer inventory') deleted the dead importers and unreachable kit bodies, and registered one follow-up row per remaining live importer (D-048-K-kit-saved-alerts, -request-states, -claimed-review, -privacy-link, -plans-legacy, -company-claim-signin), now dependencies of this row; decisions D-417 to D-466 were checked and none changes this row's scope. The layer deletion itself still owes: index.css's kit.css import and Kit v4 token block (consumed by components/ui and the legacy wrapper variants), client/src/test/goalPageContract.ts's kit.css class check, kitCssOverrides.test.ts, and the flag module with routeSurface.ts (ErrorBoundary/PwaStatus pick their legacy variant on routes whose surface is not in RELEASED, including the in-place queue/ask/company routes). Fresh branch (Dec 4 2026, D-189 and D-373 (6) precedent): partial PR #1656 merged from agent/queue/d048-k-kit, so the picker read this todo row as landed and its dependents (D-048-dark-mode) as unblocked. The layer deletion continues on agent/queue/d048-k-kit-layer; the scope, dependencies, tier and queue position are unchanged, and the old branch is history.",
       "epic": "D-048-p3"
     },
     {
@@ -14965,6 +14965,7 @@
         "docs/plans/REFERRER-search.md"
       ],
       "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
-    }
+    },
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-catalog-probe-resilience.md", "syncedTo": "D-461", "status": "done", "epic": "ROADMAP", "id": "OPS-catalog-probe-resilience", "title": "Public price book keeps rendering when a whole Chargebee probe round fails: last-known-good availability and a 12 s probe abort", "tier": 1, "lane": "ops-catalog-probe", "branch": "agent/instinct/catalog-probe-resilience", "dependsOn": [], "owns": ["server/plansCatalogRoutes.ts", "server/plansCatalogRoutes.test.ts", "server/chargebeeSubscriptionApi.ts", "server/billingAvailability.ts", "server/billingAvailability.test.ts", "docs/plans/OPS-catalog-probe-resilience.md"], "note": "Dec 4 2026 incident: three 503s on /api/plans/catalog. No price, plan or availability rule changes."}
   ]
 }
