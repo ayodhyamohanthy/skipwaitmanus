@@ -6,7 +6,7 @@ import { GoalSheet } from "@/components/goal/GoalSheet";
 import { INSTALL_SUCCESS_EVENT } from "@/lib/appBadge";
 export { notifyInstallSuccess } from "@/lib/appBadge";
 
-export const MOBILE_INSTALL_PROMPT = false;
+export const MOBILE_INSTALL_PROMPT = true;
 const CHOICE_KEY = "skipwait-install-offered-v1";
 interface InstallEvent extends Event {
   prompt(): Promise<void>;
