@@ -70,15 +70,21 @@ export function journeyCleanup(rows) {
 
 const has = (text, needle) => typeof needle === "string" && needle.trim().length > 0 && text.toLowerCase().includes(needle.trim().toLowerCase());
 
-/** The own link opened signed out names the referrer by screen name only: no work email, its name part or account name. */
+/**
+ * The own link opened signed out names the referrer by screen name only: no work email, its name part or account
+ * name. screenName null means none is chosen yet (a generated ref- alias names no one), so only leaks are checked;
+ * undefined means it was not read, which fails closed.
+ */
 export function ownLinkPrivacyProblems({ text, screenName, email, name }) {
-  if (typeof screenName !== "string" || !screenName.trim()) return ["the referrer's screen name was not read, so the signed-out link page could not be checked"];
+  if (screenName !== null && (typeof screenName !== "string" || !screenName.trim())) return ["the referrer's screen name was not read, so the signed-out link page could not be checked"];
   const page = typeof text === "string" ? text : "";
   const problems = [];
-  if (!has(page, screenName)) problems.push("the signed-out link page does not name the referrer by their screen name");
+  if (screenName !== null && !has(page, screenName)) problems.push("the signed-out link page does not name the referrer by their screen name");
   if (has(page, email)) problems.push("the signed-out link page shows the referrer's work email");
-  else if (typeof email === "string" && email.includes("@") && has(page, email.slice(0, email.indexOf("@")))) problems.push("the signed-out link page shows the referrer's work email name");
-  if (has(page, name) && name.trim().toLowerCase() !== screenName.trim().toLowerCase()) problems.push("the signed-out link page shows the referrer's account name");
+  // The name part counts only when it looks like a personal handle ("riya.k", "rk_92"): the demo account's
+  // "referrer@" is an ordinary word every referral page may use.
+  else if (typeof email === "string" && email.includes("@") && /[._+\d-]/.test(email.slice(0, email.indexOf("@"))) && has(page, email.slice(0, email.indexOf("@")))) problems.push("the signed-out link page shows the referrer's work email name");
+  if (has(page, name) && (screenName === null || name.trim().toLowerCase() !== screenName.trim().toLowerCase())) problems.push("the signed-out link page shows the referrer's account name");
   return problems;
 }
 

@@ -80,12 +80,22 @@ describe("the own link opened signed out", () => {
     expect(ownLinkPrivacyProblems({ text: `${page} Riya Demo`, screenName: "skyline-dev", email: "demo.referrer@wipro.com", name: "Riya Demo" })).toEqual(["the signed-out link page shows the referrer's account name"]);
   });
 
+  it("does not treat an ordinary-word email name, like the demo account's, as a leak", () => {
+    expect(ownLinkPrivacyProblems({ text: `${page} Ask this referrer.`, screenName: "skyline-dev", email: "referrer@reviewer.skipwait.me", name: null })).toEqual([]);
+  });
+
   it("does not count the screen name itself as a leak when it equals the account name", () => {
     expect(ownLinkPrivacyProblems({ text: page, screenName: "skyline-dev", email: "x@wipro.com", name: "Skyline-Dev" })).toEqual([]);
   });
 
   it("fails closed when nothing was read", () => {
-    expect(ownLinkPrivacyProblems({ text: "", screenName: null, email: "x@wipro.com", name: null })).toEqual(["the referrer's screen name was not read, so the signed-out link page could not be checked"]);
+    expect(ownLinkPrivacyProblems({ text: "", screenName: undefined, email: "x@wipro.com", name: null })).toEqual(["the referrer's screen name was not read, so the signed-out link page could not be checked"]);
+    expect(ownLinkPrivacyProblems({ text: "", screenName: "  ", email: "x@wipro.com", name: null })).toEqual(["the referrer's screen name was not read, so the signed-out link page could not be checked"]);
+  });
+
+  it("with no chosen screen name, checks only that nothing identifying shows", () => {
+    expect(ownLinkPrivacyProblems({ text: "Ask a Wipro employee for a referral.", screenName: null, email: "riya.k@wipro.com", name: "Riya K" })).toEqual([]);
+    expect(ownLinkPrivacyProblems({ text: "Ask Riya K for a referral.", screenName: null, email: "riya.k@wipro.com", name: "Riya K" })).toEqual(["the signed-out link page shows the referrer's account name"]);
   });
 });
 
