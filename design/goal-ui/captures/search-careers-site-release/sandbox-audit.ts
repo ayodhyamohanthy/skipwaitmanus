@@ -1,9 +1,10 @@
-// pnpm tsx design/goal-ui/captures/search-careers-site-release/sandbox-audit.ts
+// pnpm tsx design/goal-ui/captures/search-careers-site-release/sandbox-audit.ts --session "<model> · <tag>" --receipt sandbox-results-<run>.json
 // Public read-only source audit; local route dependency enabled, production switch unchanged.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
+import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { z } from "zod";
@@ -16,20 +17,31 @@ import { careerIo } from "../../../../server/jobSources/careerRead";
 import { robotsAllows } from "../../../../server/jobSources/careerRobots";
 import { JOB_SOURCE_USER_AGENT, type GuardedFetchResult, type GuardedTextResult } from "../../../../server/jobSources/fetch";
 
+const sessionSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 ._()+-]{0,90} · [a-z0-9]{4,16}$/);
+const auditArgsSchema = z.strictObject({
+  session: sessionSchema,
+  receipt: z.string().regex(/^sandbox-results-[a-z0-9][a-z0-9-]{0,80}\.json$/),
+});
+export function parseAuditArgs(args: string[]) {
+  const parsed = parseArgs({ args, options: { session: { type: "string" }, receipt: { type: "string" } }, tokens: true });
+  assert.equal(parsed.tokens.length, 2, "Supply --session and --receipt exactly once; the whole matrix always runs");
+  return auditArgsSchema.parse(parsed.values);
+}
+
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const auditPath = "design/goal-ui/captures/search-careers-site-release/sandbox-audit.ts";
 const companySchema = z.strictObject({ name: z.string(), domain: z.string(), intendedExample: z.string() });
 // Intended examples, NOT evidence of the provider: only actual detection contributes to coverage.
 const companies = z.array(companySchema).parse([
-  { name: "Stripe", domain: "stripe.com", intendedExample: "greenhouse" },
+  { name: "Monzo", domain: "monzo.com", intendedExample: "greenhouse" },
   { name: "Netflix", domain: "netflix.com", intendedExample: "lever" },
-  { name: "Notion", domain: "notion.so", intendedExample: "ashby" },
+  { name: "n8n", domain: "n8n.io", intendedExample: "ashby" },
   { name: "Workable", domain: "workable.com", intendedExample: "workable" },
   { name: "Personio", domain: "personio.com", intendedExample: "personio" },
-  { name: "Teamtailor", domain: "teamtailor.com", intendedExample: "teamtailor" },
+  { name: "Teamtailor", domain: "career.teamtailor.com", intendedExample: "teamtailor tenant" },
   { name: "Recruitee", domain: "recruitee.com", intendedExample: "recruitee" },
-  { name: "Zalando", domain: "zalando.de", intendedExample: "complete JobPosting" },
-  { name: "IKEA", domain: "ikea.com", intendedExample: "restricted board linked-unread" },
+  { name: "Automattic", domain: "automattic.com", intendedExample: "complete JobPosting" },
+  { name: "Spotify", domain: "lifeatspotify.com", intendedExample: "restricted board linked-unread" },
   { name: "Example", domain: "example.com", intendedExample: "none" },
 ]);
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
@@ -126,27 +138,31 @@ export function observedCoverage(results: Result[]) {
   const groups = [classicProviders, extendedProviders, completeJobPostingDomains, restrictedLinkedUnreadDomains, noneDomains];
   return coverageSchema.parse({ classicProviders, extendedProviders, completeJobPostingDomains, restrictedLinkedUnreadDomains, noneDomains, missing: required.filter((_, index) => groups[index].length === 0) });
 }
-export const receiptSchema = z.strictObject({ task: z.literal("SEARCH-careers-site-release"), session: z.literal("GPT-6.1 Sol · c794"), startedAt: z.string().datetime(), savedAt: z.string().datetime(),
+export const receiptSchema = z.strictObject({ task: z.literal("SEARCH-careers-site-release"), session: sessionSchema, startedAt: z.string().datetime(), savedAt: z.string().datetime(),
   mode: z.literal("local Express route; injected enabled dependency; public read-only guarded sources"), productionSwitch: z.literal(false), userAgent: z.literal(JOB_SOURCE_USER_AGENT),
   worldwideTimeoutRetry: z.literal("PENDING: the full worldwide lookup timeout/retry journey is NOT demonstrated by this local careers route"), sourceStart: sourceSchema, sourceEnd: sourceSchema.nullable(),
   completed: z.boolean(), guardedReadAttempts: z.number().int(), policyErrors: z.array(errorSchema), assertionErrors: z.array(z.string()), coverage: coverageSchema, results: z.array(resultSchema) });
 
 async function main() {
   assert.equal(CAREERS_SITE_ENABLED, false, "Audit never changes or activates the production switch");
-  assert.equal(process.argv.length, 2, "Run the complete matrix once; no host retry/selection mode");
+  const args = parseAuditArgs(process.argv.slice(2));
+  const receiptUrl = new URL(`./${args.receipt}`, import.meta.url);
   const startedAt = new Date().toISOString();
   const sourceStart = await sourceSnapshot();
   const audit = createPermissionAudit(); // One policy, pacing and global careers/backoff state for the WHOLE run; no resets/fake clock.
   const results: Result[] = [];
   const assertionErrors: string[] = [];
+  let receiptCreated = false;
   const save = async (completed: boolean, sourceEnd: z.infer<typeof sourceSchema> | null) => {
-    const receipt = receiptSchema.parse({ task: "SEARCH-careers-site-release", session: "GPT-6.1 Sol · c794", startedAt, savedAt: new Date().toISOString(),
+    const receipt = receiptSchema.parse({ task: "SEARCH-careers-site-release", session: args.session, startedAt, savedAt: new Date().toISOString(),
       mode: "local Express route; injected enabled dependency; public read-only guarded sources", productionSwitch: CAREERS_SITE_ENABLED, userAgent: JOB_SOURCE_USER_AGENT,
       worldwideTimeoutRetry: "PENDING: the full worldwide lookup timeout/retry journey is NOT demonstrated by this local careers route", sourceStart, sourceEnd, completed,
       guardedReadAttempts: audit.reads.length, policyErrors: audit.errors, assertionErrors, coverage: observedCoverage(results), results });
-    await writeFile(new URL("./sandbox-results.json", import.meta.url), JSON.stringify(receipt, null, 2) + "\n");
+    await writeFile(receiptUrl, JSON.stringify(receipt, null, 2) + "\n", { flag: receiptCreated ? "w" : "wx" });
+    receiptCreated = true;
     return receipt;
   };
+  await save(false, null); // Reserve a valid new receipt before any outbound read; never overwrite earlier proof.
   for (const company of companies) {
     const started = Date.now();
     const io = audit.ioFor(company.domain);

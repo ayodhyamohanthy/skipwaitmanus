@@ -2,6 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { detectCareersSite } from "../../../../server/careersSite";
+import { spawnSync } from "node:child_process";
+import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import type { BoardIo } from "../../../../server/discoveredJobBoards";
 import { JOB_SOURCE_USER_AGENT } from "../../../../server/jobSources/fetch";
 import { createPermissionAudit, observedCoverage, publicTarget, receiptSchema, resultSchema } from "./sandbox-audit";
@@ -117,4 +121,57 @@ test("strict result and receipt schemas reject unknown fields and round-trip wit
   assert.deepEqual(receiptSchema.parse(JSON.parse(JSON.stringify(receipt))), receipt);
   assert.equal(receiptSchema.safeParse({ ...receipt, rawResponse: "not permitted" }).success, false);
   assert.equal(receiptSchema.safeParse({ ...receipt, productionSwitch: true }).success, false);
+});
+
+
+test("receipt schema retains the actual session while preserving historical receipt compatibility", () => {
+  const source = { head: "0".repeat(40), codeSha256: "a".repeat(64), auditSha256: "b".repeat(64), codeFiles: 1, dirtyTrackedCode: [], untrackedCode: [] };
+  const fixture = result();
+  const receipt = {
+    task: "SEARCH-careers-site-release", session: "Cline GPT-6 · 63e0", startedAt: "2026-12-05T00:00:00.000Z", savedAt: "2026-12-05T00:00:01.000Z",
+    mode: "local Express route; injected enabled dependency; public read-only guarded sources", productionSwitch: false, userAgent: JOB_SOURCE_USER_AGENT,
+    worldwideTimeoutRetry: "PENDING: the full worldwide lookup timeout/retry journey is NOT demonstrated by this local careers route", sourceStart: source, sourceEnd: source,
+    completed: true, guardedReadAttempts: 0, policyErrors: [], assertionErrors: [], coverage: observedCoverage([fixture]), results: [fixture],
+  };
+  assert.equal(receiptSchema.parse(receipt).session, "Cline GPT-6 · 63e0");
+  assert.equal(receiptSchema.parse({ ...receipt, session: "GPT-6.1 Sol · c794" }).session, "GPT-6.1 Sol · c794");
+  for (const session of ["", "Cline GPT-6", "private@example.com", "Cline GPT-6 · 63e0\nprivate"])
+    assert.equal(receiptSchema.safeParse({ ...receipt, session }).success, false);
+});
+
+
+
+test("audit arguments bind each receipt to the actual session and a fresh sibling filename", async () => {
+  const audit = await import("./sandbox-audit");
+  assert.equal(typeof audit.parseAuditArgs, "function", "The audit must parse explicit operator provenance");
+  const parse = audit.parseAuditArgs;
+  assert.deepEqual(parse(["--session", "Cline GPT-6 · 63e0", "--receipt", "sandbox-results-2026-12-05.json"]), {
+    session: "Cline GPT-6 · 63e0", receipt: "sandbox-results-2026-12-05.json",
+  });
+  for (const args of [
+    [], ["--session", "Cline GPT-6 · 63e0"],
+    ["--session", "Cline GPT-6 · 63e0", "--receipt", "sandbox-results.json"],
+    ["--session", "private@example.com", "--receipt", "sandbox-results-new.json"],
+    ["--session", "Cline GPT-6 · 63e0", "--receipt", "../sandbox-results-new.json"],
+    ["--session", "Cline GPT-6 · 63e0", "--receipt", "/tmp/sandbox-results-new.json"],
+    ["--session", "Cline GPT-6 · 63e0", "--receipt", "sandbox-results-new.json", "--session", "Other · 1234"],
+    ["--session", "Cline GPT-6 · 63e0", "--receipt", "sandbox-results-new.json", "--company", "public.example"],
+  ]) assert.throws(() => parse(args));
+});
+
+test("running the audit refuses an existing receipt before network work and leaves it byte-exact", () => {
+  const name = `sandbox-results-preserve-${process.pid}.json`;
+  const receipt = new URL(`./${name}`, import.meta.url);
+  const original = '{"historicalProof":"must remain unchanged"}\n';
+  writeFileSync(receipt, original, { flag: "wx" });
+  try {
+    const run = spawnSync(process.execPath, ["--import", "tsx", fileURLToPath(new URL("./sandbox-audit.ts", import.meta.url)),
+      "--session", "Cline GPT-6 · 63e0", "--receipt", name], {
+      cwd: fileURLToPath(new URL("../../../../", import.meta.url)), encoding: "utf8", timeout: 60_000,
+    });
+    assert.equal(run.status, 1, run.stderr);
+    assert.match(run.stderr, /EEXIST/);
+    assert.equal(run.stdout, "");
+    assert.equal(readFileSync(receipt, "utf8"), original);
+  } finally { unlinkSync(receipt); }
 });

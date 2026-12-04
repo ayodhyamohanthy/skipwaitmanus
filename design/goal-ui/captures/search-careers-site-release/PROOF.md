@@ -14,8 +14,9 @@ and `server/discoveredCompanyJobs.careersRetry.test.ts`.
 
 ## Replay commands
 
-Recorded primary-session checks; replay from the repository root. The real audit
-makes guarded reads and regenerates its receipt; preserve the original before rerunning.
+Recorded historical primary-session checks; replay from the repository root. For a
+new run, the audit requires the current session and a fresh sibling receipt filename.
+It refuses an existing file before outbound work, preserving earlier evidence.
 
 ```sh
 pnpm install --frozen-lockfile --offline --ignore-scripts --package-import-method=clone-or-copy --reporter=append-only
@@ -28,7 +29,7 @@ pnpm vitest run server/careersSite.release.test.ts server/careersSiteDetect.test
 pnpm vitest run server/discoveredCompanyJobs.careersRetry.test.ts server/careersSite.test.ts server/careersSiteDetect.test.ts server/careersSiteJsonLd.test.ts --reporter=dot
 pnpm vitest run server/careersSite.test.ts server/careersSiteDetect.test.ts server/careersSiteJsonLd.test.ts server/careersSite.release.test.ts server/discoveredCompanyJobs.careersRetry.test.ts server/careersSiteRoutes.test.ts client/src/pages/explore/careersPageLink.test.tsx --maxWorkers=1
 pnpm tsx --test design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts
-pnpm tsx design/goal-ui/captures/search-careers-site-release/sandbox-audit.ts
+pnpm tsx design/goal-ui/captures/search-careers-site-release/sandbox-audit.ts --session "Cline GPT-6 · 63e0" --receipt sandbox-results-2026-12-05-63e0.json
 LANG=en_US.UTF-8 pnpm vitest run --maxWorkers=1
 GITHUB_HEAD_REF=agent/queue/search-careers-site-release node scripts/scope-check.mjs SEARCH-careers-site-release
 git diff --check
@@ -86,3 +87,28 @@ Captures and plans skipped: not UI/provider-matrix/release proof; the local time
 `CAREERS_SITE_ENABLED=false`; future landing still needs completed acceptance,
 a protected PR and exact required green CI on that candidate; no global block added.
 No export/API, migration, money, UI, dependency, source-permission, legal or activation change.
+
+
+## December 5 continuation and receipt generator repair
+
+Cline GPT-6 · 63e0 resumed the official carrier at `a10d7b489` after five
+25-second clone-lock retries. Main `c5b761ecc` is integrated at `4bc078c40`;
+current instructions, continuity, BRIEF/PRD/AGENTS, collaboration, queue and
+D-464–D-468 were read. Original worktrees and the December 4 receipt are retained.
+Both new worktrees use the owner's shared node_modules symlink; no install ran.
+
+The old audit generator always labelled new output as GPT-6.1 Sol · c794 and
+replaced its only receipt. A new regression failed (8 passed / 1 failed), then
+explicit validated `--session` / `--receipt` arguments, strict rejection of
+unknown or duplicate options, and exclusive initial creation fixed the generator.
+The old receipt still parses. A subprocess proves an existing receipt returns
+EEXIST before outbound work and remains byte-exact. Eleven harness tests pass.
+
+The seven preserved release/site/detector/JSON-LD/retry/route/client suites pass
+156 tests on the integrated tree; `pnpm check`, `pnpm build` and diff checks pass.
+Build warnings remain non-fatal and match the earlier token/chunk warnings.
+Guarded preliminary reads identify Monzo's Greenhouse board, n8n's Ashby board
+and the real Teamtailor tenant. These targeted checks are example selection,
+not the complete matrix, catalog ingestion or canonical acceptance. The complete
+matrix must still run from a committed source and retain its own exact receipt.
+`CAREERS_SITE_ENABLED=false`; no production activation or completed release.
