@@ -23,7 +23,7 @@ export type GoalShellProps = {
   verifiedReferrer: boolean;
   pageTitle: string;
   credits: GoalShellCredits;
-  /** D-222: referrer routes show a person's count without a plan/purchase link. */
+  /** D-467: false marks a referrer surface and hides the seeker allowance. */
   referralCountLinked?: boolean;
   account: { initials: string; menu?: ReactNode };
   languagePicker?: ReactNode;
@@ -116,7 +116,9 @@ function AccountSlot({ account }: { account: GoalShellProps["account"] }) {
 
 export function GoalShell({ active, verifiedReferrer, pageTitle, credits, referralCountLinked = true, account, languagePicker, alertsHref, showAlerts = true, giveReferralHref = referrerSignInHref(), hideBottomBar = false, drawer, children }: GoalShellProps) {
   const items = goalNavFor(verifiedReferrer);
-  const balanceError = credits?.state === "error";
+  // D-467: decide by the surface, never by whether this person can also refer.
+  const visibleCredits = referralCountLinked && active !== "queue" ? credits : null;
+  const balanceError = visibleCredits?.state === "error";
   // MOBILE-app-shell (D-435 (1)): phone-only app behaviour behind MOBILE_APP_SHELL (off).
   const app = useMobileAppShell();
   return (
@@ -180,8 +182,8 @@ export function GoalShell({ active, verifiedReferrer, pageTitle, credits, referr
         <span className="ml-auto flex items-center gap-2">
           {languagePicker}
           <span className="inline-flex max-gdesk:hidden"><BetaBadge tone="goal" /></span>
-          <span className="max-gdesk:hidden"><CreditsPill credits={credits} linked={referralCountLinked} /></span>
-          <span className="gdesk:hidden"><CreditsPill credits={credits} compact linked={referralCountLinked} /></span>
+          <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={referralCountLinked} /></span>
+          <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>
           {showAlerts ? (
             <a href={alertsHref} aria-label="Alerts" className="g-hit inline-flex size-9 items-center justify-center rounded-g-control text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover hover:text-g-ink max-gdesk:size-11">
               <Bell aria-hidden="true" className="size-5" strokeWidth={1.75} />

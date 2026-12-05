@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ getUserByOpenId: vi.fn(), revokeUserSessions: vi.fn() }));
 vi.mock("../db", () => mocks);
 vi.mock("./env", () => ({ ENV: { cookieSecret: "test-secret-at-least-32-characters-long", appId: "skipwait-app" } }));
-import { SignJWT } from "jose";
+import { decodeJwt, SignJWT } from "jose";
 import { sdk } from "./sdk";
 import express from "express";
 import request from "supertest";
@@ -86,6 +86,83 @@ describe("the session key (ssid)", () => {
   });
 });
 
+describe("credential provenance", () => {
+  it.each(["WorkEmail_Alias@Acme.com", "x".repeat(64)])("round-trips an explicit credential alias distinct from the canonical account (%s)", async credentialOpenId => {
+    const token = await sdk.createSessionToken("user-1", { credentialOpenId });
+    const session = await sdk.verifySession(token);
+
+    expect(decodeJwt(token).credential_open_id).toBe(credentialOpenId);
+    expect(session).toMatchObject({ openId: "user-1", credentialOpenId });
+  });
+
+  it("writes canonical credential provenance by default on new tokens", async () => {
+    const token = await sdk.createSessionToken("user-1");
+    expect(decodeJwt(token).credential_open_id).toBe("user-1");
+    expect(await sdk.verifySession(token)).toMatchObject({ openId: "user-1", credentialOpenId: "user-1" });
+  });
+
+  it.each([undefined, 1_690_000_000])("keeps the exact credential alias and auth time (%s) when renewing a code session", async authTime => {
+    const credentialOpenId = "workemail_alias@acme.com";
+    const ssid = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    const token = await forged({
+      amr: "work_email_otp",
+      auth_time: authTime,
+      credential_open_id: credentialOpenId,
+      sid: "session_ABC123",
+      ssid,
+    }, 2 * 86_400);
+
+    const renewed = await sdk.renewSessionIfDue(token);
+    expect(renewed).toBeTruthy();
+    if (!renewed) throw new Error("Expected a renewed code session");
+    expect(decodeJwt(renewed).auth_time).toBe(authTime);
+    if (authTime === undefined) expect(decodeJwt(renewed)).not.toHaveProperty("auth_time");
+    const session = await sdk.verifySession(renewed);
+    expect(session).toMatchObject({
+      openId: "user-1",
+      credentialOpenId,
+      authTime,
+      amr: "work_email_otp",
+      sid: "session_ABC123",
+      ssid,
+    });
+  });
+
+  it("accepts a legacy sign payload without provenance and reads its canonical identity", async () => {
+    const token = await sdk.signSession({ openId: "user-1", appId: "skipwait-app", name: "User" });
+    const session = await sdk.verifySession(token);
+
+    expect(session).toMatchObject({ openId: "user-1", credentialOpenId: "user-1" });
+    expect(decodeJwt(token)).not.toHaveProperty("credential_open_id");
+  });
+
+  it.each(["", " ", "contains whitespace", "\talias", "alias\n", "a\u00a0b", "x".repeat(65)])("rejects an invalid supplied credential identity (%j)", async credentialOpenId => {
+    await expect(sdk.signSession({
+      openId: "user-1",
+      appId: "skipwait-app",
+      name: "User",
+      credentialOpenId,
+    })).rejects.toThrow("Invalid session identity");
+    await expect(sdk.createSessionToken("user-1", { credentialOpenId })).rejects.toThrow("Invalid credential identity");
+    expect(await sdk.verifySession(await forged({ credential_open_id: credentialOpenId }))).toBeNull();
+    expect(await sdk.renewSessionIfDue(await forged({ credential_open_id: credentialOpenId }, 2 * 86_400))).toBeNull();
+  });
+
+  it.each([null, 123, false, ["alias"], { openId: "alias" }].map(credentialOpenId => ({ credentialOpenId })))("rejects a non-string supplied credential identity (%j)", async ({ credentialOpenId }) => {
+    await expect(sdk.signSession({
+      openId: "user-1",
+      appId: "skipwait-app",
+      name: "User",
+      // @ts-expect-error Exercise malformed runtime input, not a valid SessionPayload.
+      credentialOpenId,
+    })).rejects.toThrow("Invalid session identity");
+    // @ts-expect-error Exercise malformed runtime input, not valid session options.
+    await expect(sdk.createSessionToken("user-1", { credentialOpenId })).rejects.toThrow("Invalid credential identity");
+    expect(await sdk.verifySession(await forged({ credential_open_id: credentialOpenId }))).toBeNull();
+    expect(await sdk.renewSessionIfDue(await forged({ credential_open_id: credentialOpenId }, 2 * 86_400))).toBeNull();
+  });
+});
+
 describe("renewal keeps sid, amr and ssid (§0b.2)", () => {
   it("re-issues an old code session with the same claim and the same ssid", async () => {
     const ssid = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -156,5 +233,7 @@ describe("the interactive authentication timestamp (auth_time) (D-140 / D-382)",
 
     const renewedSession = await sdk.verifySession(renewedToken);
     expect(renewedSession?.authTime).toBeUndefined();
+    if (!renewedToken) throw new Error("Expected a renewed legacy token");
+    expect(decodeJwt(renewedToken)).not.toHaveProperty("auth_time");
   });
 });

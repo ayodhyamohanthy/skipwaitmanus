@@ -148,15 +148,22 @@ describe("My referrals on the goal shell", () => {
     await waitFor(() => expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).toBe("4 referrals left"));
   });
 
-  it("a verified referrer keeps their queue and sees no credits pill", async () => {
+  it("a verified referrer keeps their queue and live seeker allowance on My referrals", async () => {
     access.status = "verified";
     const fetchMock = stub([openAsk(42)], slots(1));
     renderPage();
     await screen.findAllByText("Product Designer");
-    expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
+    await waitFor(() => {
+      const pills = screen.getAllByTestId("goal-credits-pill");
+      expect(pills).toHaveLength(2);
+      for (const pill of pills) {
+        expect(pill.getAttribute("aria-label")).toBe("4 referrals left. Open plan details");
+        expect(pill.getAttribute("href")).toBe("/plans");
+      }
+    });
     expect(screen.getAllByRole("link", { name: "Queue" }).length).toBeGreaterThan(0);
-    // D-055: the referrer surface never even asks for a seeker balance.
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/credits/summary"))).toBe(false);
+    // D-467: this is a seeker surface even when the person can also refer.
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/credits/summary?role=job_seeker")).toBe(true);
   });
 
   it("gates signed-out visitors behind a sign-in panel and never loads asks", () => {

@@ -29,6 +29,7 @@ MOVED_SURFACES.add("components/requests/BothRolesSheet.tsx");
 // D-089.ui (D-414 (2)): the referral-link panel, new and goal-native, mounted only by the goal /referrer-home aside
 // while REQUEST_INBOX_LINK_ENABLED is on.
 MOVED_SURFACES.add("components/referrer-home/GoalReferralLinkPanel.tsx");
+MOVED_SURFACES.add("components/referrer-home/ColleagueInviteCard.tsx");
 // MOBILE-device-native (D-435 (3)): the Android share target, new and goal-native (behind MOBILE_DEVICE_NATIVE).
 MOVED_SURFACES.add("pages/ShareTarget.tsx");
 // MOBILE-install (D-435 (2)): the one-time install sheet, new and goal-native (behind MOBILE_INSTALL_PROMPT).

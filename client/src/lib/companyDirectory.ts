@@ -49,7 +49,18 @@ export function useCompanyDirectory(options: { enabled?: boolean } = {}) {
   return useQuery({ queryKey: companyDirectoryKeys.all, queryFn: fetchCompanyDirectory, staleTime: 60_000, retry: retryTransient, enabled: options.enabled ?? true });
 }
 
-/** One door. A directory already in the cache paints it instantly while the detail confirms it. */
+/** Public HTML is a placeholder only: the normal detail read still confirms or rejects it. */
+function companyFromHtml(slug: string): PublicCompany | undefined {
+  if (typeof document === "undefined") return undefined;
+  const element = document.getElementById("skipwait-company-data");
+  if (element?.tagName !== "SCRIPT" || element.getAttribute("type") !== "application/json" || !element.textContent) return undefined;
+  try {
+    const parsed = companyDetailResponseSchema.safeParse(JSON.parse(element.textContent));
+    return parsed.success && parsed.data.company.slug === slug ? parsed.data.company : undefined;
+  } catch { return undefined; }
+}
+
+/** One door. Prefer the cached directory, then matching public HTML, while the detail confirms it. */
 export function useCompany(slug: string) {
   const client = useQueryClient();
   return useQuery({
@@ -57,7 +68,7 @@ export function useCompany(slug: string) {
     queryFn: () => fetchCompany(slug),
     staleTime: 60_000,
     retry: retryTransient,
-    placeholderData: () => client.getQueryData<CompanyDirectoryResponse>(companyDirectoryKeys.all)?.companies.find(company => company.slug === slug),
+    placeholderData: () => client.getQueryData<CompanyDirectoryResponse>(companyDirectoryKeys.all)?.companies.find(company => company.slug === slug) ?? companyFromHtml(slug),
   });
 }
 

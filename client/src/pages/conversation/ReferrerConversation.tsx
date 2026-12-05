@@ -11,9 +11,8 @@
 // composer with canMessage(role, request) and threadApi already drops the
 // candidate name and files before acceptance; this page renders only what it
 // is given and never derives identity itself.
-// Money (D-055): a referrer is never paid or charged, so nothing here names a
-// credit, a plan or a price; GoalAppShell drops the credits pill on the
-// server's verified-referrer verdict.
+// Money (D-055/D-467): a referrer is never paid or charged, so this side
+// explicitly hides the seeker allowance even when opened from the shared inbox.
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
@@ -132,7 +131,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
 
   if (!request) {
     return (
-      <GoalAppShell active={active} pageTitle="Conversation">
+      <GoalAppShell active={active} pageTitle="Conversation" referrerSurface>
         <div data-testid="goal-referrer-conversation" data-skipwait-screen="referral-conversation" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6">
           {back}
           {offlineLine}
@@ -188,7 +187,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
   else reason = "This request is closed. There is nothing more to do here.";
 
   return (
-    <GoalAppShell active={active} pageTitle="Conversation">
+    <GoalAppShell active={active} pageTitle="Conversation" referrerSurface>
       <div data-testid="goal-referrer-conversation" data-skipwait-screen="referral-conversation" className="max-w-[696px] px-8 pt-10 pb-10 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-8">
         {back}
         {offlineLine}
