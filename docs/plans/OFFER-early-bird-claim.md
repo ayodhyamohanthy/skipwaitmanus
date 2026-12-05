@@ -64,9 +64,14 @@ Matching the owner's reference screenshot (`18.50.33`):
    - **Owns:** `shared/earlyBirdOffer.ts`, `shared/earlyBirdOffer.test.ts`, `design/goal-ui/captures/early-bird-offer/**`, `docs/plans/OFFER-early-bird-claim.md`, `docs/plans/assignments.json`
    - **Delivers:** flips `EARLY_BIRD_OFFER_ENABLED = true`, verifies end-to-end click from bottom-left `Claim offer` -> `/plans?offer=early-bird` -> Chargebee checkout initiation (and honest referrer suppression on `/queue` & `/referrer-home`), captures desktop `1280` and phone `390`/`320` across landing, `/explore`, `/pricing` and `/plans` with zero axe violations and zero horizontal overflow, verifies live deployment and 24 h Sentry watch. Rollback: `EARLY_BIRD_OFFER_ENABLED = false`.
 
+## D-477 Addendum (sidebar footer placement & 4-column layout sync)
+
+- **`OFFER-claim-button-shell`:** mounts `GoalClaimOfferButton` into `GoalShell`'s `240px` bottom-left utility stack (`SHELL-sidebar-240`, directly above `Give Feedback` / `AccountSlot`) as a full-width rounded pill (`Gift` + `Claim offer` + `BETA` badge), rather than squishing into a `104px` rail; preserves referrer/queue/`/plans`/subscriber suppression and keeps desktop landing/mobile bottom placement.
+- **`OFFER-early-bird-pricing-ui`:** builds atop `PLANS-four-col-toggle`'s 4-column `/plans` grid (`Free` $0/₹0 column + `Early to Mid`, highlighted `Mid to Senior`, `Senior to Executive` + inline `₹ INR / $ USD` switcher) by activating `EARLY_BIRD_OFFER_ENABLED` banner, live `foundingPlacesLeft` readouts and `Claim <Plan>` CTAs when on sale. Keeps `GoalPricing` static/fetch-free, `plansV2.config-guard.test.tsx` green, and `D-219` frozen prices untouched.
+
 ## Status
 
 - `OFFER-early-bird-contracts`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.
-- `OFFER-claim-button-shell`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.
-- `OFFER-early-bird-pricing-ui`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.
+- `OFFER-claim-button-shell`: todo — synced to D-477 (240px sidebar footer slot) — Antigravity — 2026-12-05.
+- `OFFER-early-bird-pricing-ui`: todo — synced to D-477 (4-col Free + INR/USD toggle atop `PLANS-four-col-toggle`) — Antigravity — 2026-12-05.
 - `OFFER-early-bird-release`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.

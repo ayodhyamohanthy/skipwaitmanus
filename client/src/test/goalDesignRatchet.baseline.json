@@ -94,12 +94,6 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/components/requests/RequestStates.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/components/seeker-sign-in/CheckEmailStep.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
