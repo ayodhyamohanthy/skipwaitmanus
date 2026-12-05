@@ -6,11 +6,18 @@
 import { readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { isSha } from "./releaseSmokeCore.mjs";
 
 export const LABELS = ["bug", "automated"];
 const MARKER = /<!-- live-qa-key: ([^\s]+) -->/;
 const short = sha => (typeof sha === "string" && sha ? sha.slice(0, 8) : "unknown");
 export const keyOf = (role, where) => `${role}:${where}`;
+
+function releaseChanged(summary) {
+  const before = summary?.release, after = summary?.releaseAfter;
+  return isSha(before?.api) && isSha(before?.web) && isSha(after?.api) && isSha(after?.web)
+    && (before.api !== after.api || before.web !== after.web);
+}
 
 function problemsOf(r) {
   const out = [...(r.fails ?? [])];
@@ -27,6 +34,7 @@ export function bugsFromSummary(summary) {
     return [{ key: keyOf("run", "no-summary"), title: "Live QA: the run wrote no summary", body: "The signed-in live QA run ended before writing live-qa/summary.json (missing secrets, a crash or a timeout). Open the run log." }];
   }
   const release = `API \`${short(summary.release?.api)}\` · web \`${short(summary.release?.web)}\``;
+  const changed = releaseChanged(summary);
   const bugs = [];
   for (const role of summary.roles) {
     if (!role.signIn?.ok) {
@@ -35,6 +43,7 @@ export function bugsFromSummary(summary) {
     }
     const byRoute = new Map();
     for (const r of role.routes ?? []) {
+      if (changed && r.route === "/release") continue;
       const problems = problemsOf(r);
       if (!problems.length) continue;
       const entry = byRoute.get(r.route) ?? [];
@@ -65,6 +74,7 @@ export function planIssueActions({ summary, openIssues, runUrl }) {
     if (existing) actions.push({ kind: "comment", number: existing.number, body: `Still failing in ${runUrl}\n\n${bug.body}` });
     else actions.push({ kind: "create", title: bug.title, labels: LABELS, body: `${bug.body}\n\nRun: ${runUrl}\n\nThis issue closes itself when a later live QA run passes for this role and page (D-409).\n\n<!-- live-qa-key: ${bug.key} -->` });
   }
+  if (releaseChanged(summary)) return actions;
   const checked = new Set(Array.isArray(summary?.roles) ? summary.roles.filter(r => r.signIn?.ok).map(r => r.role) : []);
   for (const [key, issue] of keyed) {
     if (current.has(key)) continue;
@@ -79,6 +89,7 @@ async function main() {
   const file = process.argv[2] ?? "live-qa/summary.json";
   const runUrl = process.env.RUN_URL ?? "(run link unavailable)";
   const summary = await readFile(file, "utf8").then(JSON.parse).catch(() => null);
+  if (releaseChanged(summary)) console.log("QA crossed a ready release change: page failures are reported, but no release bug or issue closure is justified");
   const gh = args => execFileSync("gh", args, { encoding: "utf8" });
   for (const [name, color] of [["bug", "d73a4a"], ["automated", "5319e7"]]) {
     try { gh(["label", "create", name, "--color", color, "--force"]); } catch { /* label exists or no permission: creation below reports it */ }

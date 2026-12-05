@@ -14,6 +14,24 @@ platform and raise bugs ... instead of users signing and never coming back".
 - Server 5xx alerts (`server/errorAlerting.ts`) are out of scope here; a follow-up may file them the same way.
 - Tests: `scripts/qaFileBugs.test.ts` (dedupe, update, close, redaction, no PII), workflow contract test.
 
+### Network QA release validity (Refs #2094)
+
+The network runner records ready API and web identities both before and after its checks.
+A verified change to either full SHA leaves the run failed and its results unverified;
+it is not a product defect on the synthetic `/release` route. The issue filer still
+reports observed page and sign-in failures, but closes no issue from a mixed-release run.
+Missing, malformed or unready identities remain reportable failures, never a change exemption.
+Stable API and web releases may differ from each other; each must remain unchanged.
+No automatic retry, deployment serialization or passing release proof is added.
+
+Incident evidence, December 4: [network run 47293705341](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47293705341)
+ran from 08:00:48 to 08:02:51 UTC with starting API/web `4f0fcf2b`.
+[Pages run 47293668892](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47293668892)
+confirmed web `a8f2f2a77` live at 08:01:45, inside that interval. The original
+artifact omitted the final readback, so its exact final observation is unknown.
+The two focused suites pass 63 tests. Local typechecking exceeded its 900-second deadline
+without a compiler diagnostic; typecheck, required CI and matching post-merge QA remain unverified.
+
 ## PICKER-bug-issues (Tier 2)
 - `scripts/next-task.mjs` reads complete pages of open issues through the GitHub REST API. Eligible issues are
   `open AND ((bug AND (automated OR ai-tester)) OR ux-gap)`; dual-labelled issues are one oldest-created-first pool.

@@ -236,12 +236,14 @@ export async function runNetwork({ password = "", launch, fetchText, persist = w
     if (browser) await browser.close().catch(() => {});
   }
   const finalRelease = await releaseOf(fetchText);
-  if (!summary.release.api || !summary.release.web || finalRelease.api !== summary.release.api || finalRelease.web !== summary.release.web) publicRole.routes.push({ ...entryOf("/release"), fails: ["Exact ready releases were missing or changed during QA"] });
+  summary.releaseAfter = finalRelease;
+  if (!summary.release.api || !summary.release.web || !finalRelease.api || !finalRelease.web) publicRole.routes.push({ ...entryOf("/release"), fails: ["Exact ready release identities could not be verified before and after QA"] });
+  else if (finalRelease.api !== summary.release.api || finalRelease.web !== summary.release.web) publicRole.routes.push({ ...entryOf("/release"), fails: ["Release changed during QA; results are unverified"] });
   const expected = [[publicRole, [...PAGES.slice(0, -1).map(item => item[0]), "/offline"]], [seeker, ["/requests", "/ask"]]];
   for (const [role, routes] of expected) for (const route of routes) if (!role.routes.some(entry => entry.route === route)) role.routes.push({ ...entryOf(route), fails: ["Required network check did not run"] });
   await makeDir(ROOT, { recursive: true });
   await persist(path.join(ROOT, "summary.json"), redact(`${JSON.stringify(summary, null, 2)}\n`));
-  const lines = ["## Live network QA · 390px", "", `API ${summary.release.api ?? "unknown"} · web ${summary.release.web ?? "unknown"}`, ""];
+  const lines = ["## Live network QA · 390px", "", `API ${summary.release.api ?? "unknown"} · web ${summary.release.web ?? "unknown"}`, `Final API ${finalRelease.api ?? "unknown"} · web ${finalRelease.web ?? "unknown"}`, ""];
   for (const role of summary.roles) for (const entry of role.routes) lines.push(`- ${role.role} ${entry.route}: LCP ${entry.lcpMs ?? "unmeasured"} ms; commit ${entry.commitMs ?? "unmeasured"} ms; ${entry.fails.length ? entry.fails.join("; ") : "PASS"}`);
   await appendSummary(redact(`${lines.join("\n")}\n`));
   if (summary.release.web) await setOutput(`web_sha=${summary.release.web}`);
