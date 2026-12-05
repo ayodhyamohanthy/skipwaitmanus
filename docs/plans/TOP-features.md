@@ -41,8 +41,10 @@ refresh runs on this read. The existing request and quote paths are unchanged.
 
 Owned integration extends only to `server/_core/index.ts` (route registration),
 `client/src/pages/explore/CompanyJobs.tsx` and its existing tests (mount below
-the waiting explanation with the active title/location filters), the shared
-contract tests, and the affected `AGENTS.md`/`docs/PRD.md` descriptions. The
+the waiting explanation with the active title/location filters),
+`client/src/components/goal/goalBoundary.test.ts` (register only the goal-native
+`MeanwhileCompanies.tsx` surface), the shared contract tests, and the affected
+`AGENTS.md`/`docs/PRD.md` descriptions. The
 suggestions load only after the primary jobs read settles. They use real links,
 44px touch targets, wrapping names/titles and existing Goal tokens; no new
 palette, dependency, migration, environment key or production activation.
@@ -97,3 +99,4 @@ and exact required CI are recorded on [PR #2122](https://github.com/ayodhyamohan
 
 - Dec 3 2026: registered by Claude Code · a746 (D-456). No switch is turned on by this packet.
 - SEEKER-meanwhile: GPT-6.1 Sol · c9a7 — 2026-12-05 — dark API/UI built on [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122); 121 focused tests, typecheck, token/migration/trigger guards, build, isolated MySQL HTTP and 1280/390/320 browser proof pass; required CI, canonical dark-release and activation unverified.
+- SEEKER-meanwhile: GPT-6.1 Sol · aebd — 2026-12-05 — registered only `pages/explore/MeanwhileCompanies.tsx` in the Goal boundary registry (D-456) on [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122); exact boundary failure reproduced, 68 focused tests and `git diff --check` pass; typecheck unverified after runner interruptions; required CI, canonical dark-release and activation unverified; `MEANWHILE_ENABLED=false`.
