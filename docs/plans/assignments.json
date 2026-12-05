@@ -453,6 +453,105 @@
       "note": "D-472. Captures of Bug Report, Feature Request, General Feedback and /admin/feedback at 1280, 390 and 320; end-to-end submission + opt-out anonymity + admin triage proof; flips GIVE_FEEDBACK_ENABLED = true; live verification and 24 h Sentry watch. Rollback: GIVE_FEEDBACK_ENABLED = false."
     },
     {
+      "id": "OFFER-early-bird-contracts",
+      "title": "Claim offer & Beta early bird: shared switch (off), copy helpers from frozen planFamily and visibility rules (D-474)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OFFER-early-bird-claim.md",
+      "tier": 2,
+      "lane": "offer-early-bird-contracts",
+      "branch": "agent/queue/offer-early-bird-contracts",
+      "status": "todo",
+      "syncedTo": "D-474",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/earlyBirdOffer.ts",
+        "shared/earlyBirdOffer.test.ts",
+        "docs/plans/OFFER-early-bird-claim.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 5 (D-474): bottom-left 'Claim offer' button and BETA early bird pricing presentation keeping exact frozen prices. Declares EARLY_BIRD_OFFER_ENABLED = false, CLAIM_OFFER_HREF = '/plans?offer=early-bird', copy helpers sourced strictly from PLAN_FAMILY / FREE_REFERRALS_PER_MONTH (zero hardcoded price literals), and shouldShowClaimOffer (hiding on referrer surfaces D-055, on /plans, and for active paid subscribers). Red-first unit tests."
+    },
+    {
+      "id": "OFFER-claim-button-shell",
+      "title": "Claim offer button: gift-icon outline pill at bottom-left of desktop rail above avatar, landing and phone seeker bar (D-474)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OFFER-early-bird-claim.md",
+      "tier": 2,
+      "lane": "offer-claim-button-shell",
+      "branch": "agent/queue/offer-claim-button-shell",
+      "status": "todo",
+      "syncedTo": "D-474",
+      "dependsOn": [
+        "OFFER-early-bird-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/goal/GoalClaimOfferButton.tsx",
+        "client/src/components/goal/goalClaimOfferButton.test.tsx",
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/components/goal/GoalAppShell.tsx",
+        "client/src/components/AppShell.tsx",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "scripts/goalUiCoverage.test.ts",
+        "docs/plans/OFFER-early-bird-claim.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-474, packet §3.1. Matches owner screenshot 18.50.33: rounded outline pill (never data-g-primary, keeping DESIGN.md rule 1 single primary commit) with Lucide Gift icon + 'Claim offer' linking to /plans?offer=early-bird, placed directly above AccountSlot at bottom-left of GoalShell desktop rail, at bottom-left of GoalLandingV9 (respecting CookieConsent so they never overlap), and compactly on phone seeker/visitor views (0px overflow at 320/390). Hidden on referrer surfaces (D-055), /plans, active paid plans, and while switch is false."
+    },
+    {
+      "id": "OFFER-early-bird-pricing-ui",
+      "title": "Beta early bird pricing UI: attractive featured card, BETA early bird callout and Claim CTAs on /plans and /pricing with exact frozen prices (D-474)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OFFER-early-bird-claim.md",
+      "tier": 2,
+      "lane": "offer-early-bird-pricing-ui",
+      "branch": "agent/queue/offer-early-bird-pricing-ui",
+      "status": "todo",
+      "syncedTo": "D-474",
+      "dependsOn": [
+        "OFFER-early-bird-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/PlansV2.tsx",
+        "client/src/pages/PlansV2.test.tsx",
+        "client/src/pages/PlansV2Connected.tsx",
+        "client/src/pages/goal/pricing/GoalPricing.tsx",
+        "client/src/pages/pricingGoal.test.tsx",
+        "client/src/components/plans/BandedPlanAction.tsx",
+        "docs/plans/OFFER-early-bird-claim.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-474, packet §3.2. Keeps every frozen price and allowance from shared/planFamily.ts byte-identical (zero literal prices in UI source so plansV2.config-guard.test.tsx and pricingGoal.test.tsx stay green; GoalPricing stays 100% static/fetch-free). Adds '[BETA] Early bird pricing' header badge + ?offer=early-bird callout strip, elevated border-2 border-g-ink featured Mid to Senior card ('Beta early bird · Most popular'), checkmarked value rows, real spot counts, and 'Claim <Plan>' button copy when EARLY_BIRD_OFFER_ENABLED and onSale are true."
+    },
+    {
+      "id": "OFFER-early-bird-release",
+      "title": "Turn on Claim offer & Beta early bird pricing (EARLY_BIRD_OFFER_ENABLED true) after 1280/390/320 captures, referrer-suppression proof and 24 h Sentry watch (D-474)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OFFER-early-bird-claim.md",
+      "tier": 2,
+      "lane": "offer-early-bird-release",
+      "branch": "agent/queue/offer-early-bird-release",
+      "status": "todo",
+      "syncedTo": "D-474",
+      "dependsOn": [
+        "OFFER-claim-button-shell",
+        "OFFER-early-bird-pricing-ui"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/earlyBirdOffer.ts",
+        "shared/earlyBirdOffer.test.ts",
+        "design/goal-ui/captures/early-bird-offer/**",
+        "docs/plans/OFFER-early-bird-claim.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-474, packet §4. End-to-end journey from bottom-left Claim offer -> /plans?offer=early-bird -> Chargebee checkout, referrer suppression check on /queue and /referrer-home, captures at 1280, 390 and 320 across landing, /explore, /pricing and /plans with 0 axe violations and 0px horizontal overflow, flips EARLY_BIRD_OFFER_ENABLED = true, live check and 24 h Sentry watch. Rollback: EARLY_BIRD_OFFER_ENABLED = false."
+    },
+    {
       "id": "OPS-ai-model-on",
       "title": "Turn on a real AI model on startup credits behind a hard stop: Azure OpenAI (or Anthropic) via the existing router, after the owner's Privacy line and key; durable caps and a live check of every AI feature (D-466)",
       "row": "ROADMAP",
@@ -1459,7 +1558,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
-      "syncedTo": "D-456",
+      "syncedTo": "D-474",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "REFER-packet",
@@ -1473,9 +1572,22 @@
         "client/src/components/referrer/ReferralPacket.test.tsx",
         "shared/referralPacket.ts",
         "shared/referralPacket.test.ts",
-        "docs/plans/TOP-features.md"
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.packet.test.tsx",
+        "design/goal-ui/captures/refer-packet/**",
+        ".env.example",
+        "AGENTS.md",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/plans/assignments.json",
+        "docs/plans/TOP-features.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "Switch REFERRAL_PACKET_ENABLED off. Reads only the existing accepted-view allow-list (shared/referrerAskView.ts); a new field is a Tier 1 privacy row first. Metric: median accept-to-Referred time."
+      "note": "Switch REFERRAL_PACKET_ENABLED off. Existing accepted-view name/job link/original note/files only; absent contact fields omitted. Current accepting account and active linked attachments required; default-off mount/proof/docs added under D-370 full edit rights. No new privacy field/API/schema. Metric: median accept-to-Referred time."
     },
     {
       "id": "FLYWHEEL-colleague-invite",
@@ -3608,7 +3720,7 @@
       "title": "Lock private company answer-time and admin cohort contracts; shared switch starts off (v1, D-438)",
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-438",
       "epic": "ROADMAP",
       "tier": 1,
