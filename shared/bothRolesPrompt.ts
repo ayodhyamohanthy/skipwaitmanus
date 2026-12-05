@@ -3,23 +3,25 @@
 // people at their own company. The verification is the existing in-portal work-email code (D-057): the signed-in
 // account verifies a work email with a code; no second account, no standalone referrer code login.
 //
-// Once per person, with no new stored state: the server shows the sheet only when the request just sent is the
-// person's first request ever and no account of the person holds a verified work email. Both facts are already on
-// the account (referralRequests, profiles.workEmailVerifiedAt), so a later request, a dismissal ("Not now") or a
-// verification can never bring it back. PRIVACY-own-employer-guard keeps the sheet's promise true: a person's
-// requests never reach their own employer.
+// Once per person, the server shows the sheet only after the first request and before any verified work email.
+// Dismissal is a durable operational receipt, keyed to the canonical person and erased with account data.
+// PRIVACY-own-employer-guard keeps the sheet's promise true: a person's requests never reach their own employer.
 import { z } from "zod";
 
 /** The switch. Off until the release row compares the flows (D-414 (5)); while off the route answers 404 and no UI renders. */
 export const BOTH_ROLES_PROMPT = false;
 
 export const BOTH_ROLES_PROMPT_PATH = "/api/account/both-roles-prompt";
+export const BOTH_ROLES_PROMPT_DISMISS_PATH = `${BOTH_ROLES_PROMPT_PATH}/dismiss`;
+
+/** Operational activity receipt action; privacy erasure removes this exact action for owned accounts. */
+export const BOTH_ROLES_PROMPT_DISMISS_ACTION = "account.both_roles_prompt_dismissed";
 
 /** The packet's words, verbatim. */
 export const BOTH_ROLES_COPY = {
   title: "Where do you work now?",
   body: "Verify your work email and you can refer good people at your company too.",
-  privacy: "Your colleagues never see that you're looking. Requests never go to your own employer.",
+  privacy: "Requests you've already sent stay unchanged. New requests won't go to your own employer.",
   emailLabel: "Work email",
   verify: "Verify my work email",
   notNow: "Not now",
@@ -36,8 +38,8 @@ export const BOTH_ROLES_CODE_COPY = {
 } as const;
 
 export const BOTH_ROLES_DONE_COPY = {
-  title: (domain: string) => `You can refer at ${domain} now.`,
-  body: "Requests from people who want to join appear in Queue. Your own requests never go there.",
+  title: (domain: string) => `Work email verified for ${domain}.`,
+  body: "Requests from people who want to join appear in Queue. Queue may ask you to confirm your work email before you review them. New requests to your employer are blocked.",
   done: "Done",
 } as const;
 
@@ -66,6 +68,23 @@ export type BothRolesPromptQuery = z.infer<typeof bothRolesPromptQuerySchema>;
 /** GET response: show the sheet now, or not. */
 export const bothRolesPromptResponseSchema = z.object({ show: z.boolean() }).strict();
 export type BothRolesPromptResponse = z.infer<typeof bothRolesPromptResponseSchema>;
+
+/** POST body: only the first request being dismissed may be named. */
+export const bothRolesPromptDismissRequestSchema = z.strictObject({
+  requestId: z.number().int().positive().max(2_147_483_647),
+});
+export type BothRolesPromptDismissRequest = z.infer<typeof bothRolesPromptDismissRequestSchema>;
+
+/** POST acknowledgement: recorded and response-loss replays share one neutral result. */
+export const bothRolesPromptDismissResponseSchema = z.strictObject({ dismissed: z.literal(true) });
+export type BothRolesPromptDismissResponse = z.infer<typeof bothRolesPromptDismissResponseSchema>;
+
+/** Strict, minimal operational receipt metadata. It contains no identity or employer data. */
+export const bothRolesPromptDismissMetadataSchema = z.strictObject({
+  version: z.literal(1),
+  requestId: z.number().int().positive().max(2_147_483_647),
+});
+export type BothRolesPromptDismissMetadata = z.infer<typeof bothRolesPromptDismissMetadataSchema>;
 
 /** The facts the decision reads, all from the account. */
 export type BothRolesPromptFacts = {
