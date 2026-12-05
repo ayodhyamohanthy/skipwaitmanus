@@ -117,7 +117,7 @@ Unchanged by the split: every rule in this packet, D-245/D-398/D-400/D-406/D-408
 
 - D-057-referrer-continuity.session-provenance: done in this pull request — Claude Code · db76, 2026-12-04, from GPT-6.1 Sol · d212's commits `1e3a11d9d` and `a86b55013` on `agent/queue/d057-continuity-integration`. Session tokens carry `credential_open_id`; a legacy token reads its account as the credential, and a malformed claim signs out. Step-up renewal keeps `auth_time`, the session chain and the credential. Before, it minted a fresh sign-in time, so an old session looked freshly authenticated. Merged with main and fixed against it: `GateIdentity` gains the `authTime` devAuth already projects, and the renewed cookie keeps a passkey or work-code `amr`. The session-scoped logout test and a current-employment gate stub were unfinished work for `.revocation` and `.employment-access`, so main's logout test is back. `pnpm check` is clean, and the 15 session-related server test files pass (348 tests).
 - D-057-referrer-continuity.resolver: todo
-- D-057-referrer-continuity.routes: in progress — GPT-6.1 Sol · b4f9 — 2026-12-05 — branch agent/queue/d057-continuity-routes
+- D-057-referrer-continuity.routes: blocked — GPT-6.1 Sol · 4185 — 2026-12-05 — PR #2128 — focused contract test: 1 failed (1/1), because the shared employment-confirm schema requires `receipt` and rejects `code` while the employment service verifies a six-digit code and internally issues/pins the receipt; runtime routes and composed proof remain unverified.
 - D-057-referrer-continuity.google-callback: todo
 - D-057-referrer-continuity.otp-canonical: todo
 - D-057-referrer-continuity.employment-access: todo
