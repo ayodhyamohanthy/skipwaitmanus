@@ -84,4 +84,5 @@ Owner, Dec 5 2026:
 
 ## Status
 
+- DRIVE-contracts-migration: in progress — GPT-6.1 Sol · 85bd — 2026-12-05 — branch agent/queue/drive-contracts-migration.
 - Packet written and 18 file-owned build/release rows registered across `PITCH-*`, `DM-KIT-*`, `CIRCLE-*`, `DRIVE-*`, `PAYFORWARD-*` and `PREP-*` (D-476) — Claude Code — 2026-12-05. Every switch starts `false`.
