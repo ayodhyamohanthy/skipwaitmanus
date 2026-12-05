@@ -80,6 +80,41 @@ from every cached module/network failure. Actual browser recovery remains
 unverified. The stylesheet changes only Hindi-scoped sans variables; mono
 variables remain untouched.
 
-The worker's typecheck timed out at 600 seconds with SIGTERM (exit 143); its
-subsequent build did not start. Neither check is recorded as passed. Combined
-primary validation and exact-head required CI remain outstanding.
+The font worker's typecheck timed out at 600 seconds with SIGTERM (exit 143);
+its subsequent build did not start. These historical attempts did not pass.
+The later catalogue-worker `pnpm check` success below supersedes the unverified
+typecheck status for that tested tree. Combined validation, build and
+current-head required CI remain outstanding.
+
+## Hidden-catalogue checkpoint — December 5, 2026
+
+The catalogue worker confirmed changes limited to `shared/i18n/locales/hi.json`,
+`shared/i18n/catalog.ts` and `shared/i18n/hi.test.ts`, tested at HEAD
+`c0db20477d53f361d6c984f091df3e0d4b6630b6` plus its catalogue working diff.
+After the missing-Hindi-JSON red run,
+`pnpm vitest run shared/i18n/hi.test.ts shared/i18n/catalog.test.ts shared/languages.test.ts --maxWorkers=1`
+passed all 23 tests across three files. The worker also confirmed `pnpm check`
+exit 0 and a passing scoped `git diff --check` for that tree.
+
+Coverage is exactly 680/680 string leaves, with zero missing keys, extra keys
+or placeholder mismatches; every tested Hindi lookup returned `fellBack: false`.
+The English file and language registry are unchanged, preserving
+`reviewed: false`. Terms and Privacy remain English. This completes the hidden
+catalogue foundation alongside the font work, subject to the historical-fixture
+caveat above; it does not establish a complete Hindi production journey.
+
+A separate validation worker is running combined regression/build checks;
+outcomes are not yet known and no pass is claimed here. Mounted-page integration,
+the capture matrix, fluent human review and current-head required CI remain
+outstanding. No screenshots or production activation are claimed.
+
+## Resume receipt — December 5, 2026
+
+The primary confirmed fetching `origin/main` at
+`5542d59be2bfec0c328efc15b0fab9ca6904202c` and reading current decisions D-469
+through D-476; none affects `I18N-hindi`. It also read `docs/BRIEF.md`,
+`docs/PRD.md`, `docs/BUILD_CONTINUITY.md`, `COLLABORATION.md` and the
+[`I18N-hindi` task packet](../../../../docs/plans/QUALITY-ten-gaps.md#row-4-i18n-hindi-tier-2-v1).
+The current pushed font head is `c0db20477`; the catalogue checkpoint above
+includes its subsequent working diff. This receipt grants no visibility or
+release change.
