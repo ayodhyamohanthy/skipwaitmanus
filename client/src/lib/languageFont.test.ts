@@ -8,7 +8,6 @@ const assets = vi.hoisted(() => ({
   regular: vi.fn(),
   medium: vi.fn(),
   semibold: vi.fn(),
-  stylesheet: vi.fn(),
   captureClientError: vi.fn(),
 }));
 
@@ -26,10 +25,6 @@ function mockFontImports() {
     await assets.semibold();
     return {};
   });
-  vi.doMock("./languageFontHindi.css", async () => {
-    await assets.stylesheet();
-    return {};
-  });
 }
 vi.mock("./sentry", () => ({ captureClientError: assets.captureClientError }));
 
@@ -40,7 +35,6 @@ beforeEach(() => {
   assets.regular.mockResolvedValue(undefined);
   assets.medium.mockResolvedValue(undefined);
   assets.semibold.mockResolvedValue(undefined);
-  assets.stylesheet.mockResolvedValue(undefined);
   localStorage.clear();
   document.documentElement.lang = "en";
 });
@@ -52,11 +46,21 @@ afterEach(() => {
 });
 
 describe("Hindi font loading", () => {
-  it("does not import any font or stylesheet for English or other scripts", async () => {
+  it("imports only the three lazy Devanagari font weights", () => {
+    const source = readFileSync("client/src/lib/languageFont.ts", "utf8");
+    const imports = [...source.matchAll(/import\("([^"]+)"\)/g)].map(match => match[1]);
+    expect(imports).toEqual([
+      "@fontsource/noto-sans-devanagari/400.css",
+      "@fontsource/noto-sans-devanagari/500.css",
+      "@fontsource/noto-sans-devanagari/600.css",
+    ]);
+  });
+
+  it("does not import any font for English or other scripts", async () => {
     const { loadLanguageFont } = await import("./languageFont");
     await loadLanguageFont("en");
     await loadLanguageFont("te");
-    for (const loader of [assets.regular, assets.medium, assets.semibold, assets.stylesheet]) {
+    for (const loader of [assets.regular, assets.medium, assets.semibold]) {
       expect(loader).not.toHaveBeenCalled();
     }
   });
@@ -72,7 +76,7 @@ describe("Hindi font loading", () => {
     await Promise.all([first, second]);
     await loadLanguageFont("en");
     await loadLanguageFont("hi");
-    for (const loader of [assets.regular, assets.medium, assets.semibold, assets.stylesheet]) {
+    for (const loader of [assets.regular, assets.medium, assets.semibold]) {
       expect(loader).toHaveBeenCalledTimes(1);
     }
   });
@@ -134,16 +138,21 @@ describe("Hindi font loading", () => {
 
 describe("Hindi typography scope", () => {
   it("changes only existing sans tokens under Hindi and restores English without touching mono", () => {
-    const css = readFileSync("client/src/lib/languageFontHindi.css", "utf8");
-    const root = postcss.parse(css);
+    const root = postcss.parse(readFileSync("client/src/index.css", "utf8"));
+    const hindiRules: string[] = [];
     const properties: string[] = [];
-    root.walkRules(rule => expect(rule.selector).toBe('html[lang="hi"]'));
-    root.walkDecls(declaration => { properties.push(declaration.prop); });
+    root.walkRules(rule => {
+      if (!rule.toString().includes("Noto Sans Devanagari")) return;
+      expect(rule.selector).toBe('html[lang="hi"]');
+      hindiRules.push(rule.toString());
+      rule.walkDecls(declaration => { properties.push(declaration.prop); });
+    });
+    expect(hindiRules).toHaveLength(1);
     expect(properties.sort()).toEqual(["--font-sans", "--font-ui", "--g-font-sans"]);
     const base = document.createElement("style");
     base.textContent = 'html { --g-font-sans: "Instrument Sans"; --font-ui: "Instrument Sans"; --font-sans: "Instrument Sans"; --g-font-mono: "JetBrains Mono"; --font-mono: "IBM Plex Mono"; }';
     const hindi = document.createElement("style");
-    hindi.textContent = css;
+    hindi.textContent = hindiRules.join("\n");
     document.head.append(base, hindi);
     try {
       for (const language of ["en", "hi", "en"]) {

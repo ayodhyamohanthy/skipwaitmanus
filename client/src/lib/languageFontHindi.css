@@ -1,7 +1,0 @@
-/* Inactive as soon as English returns, even if this lazy stylesheet arrived late.
-   Numeric mono tokens remain unchanged; native script fallback still applies. */
-html[lang="hi"] {
-  --g-font-sans: "Noto Sans Devanagari", "Instrument Sans", system-ui, sans-serif;
-  --font-ui: "Noto Sans Devanagari", "Instrument Sans", sans-serif;
-  --font-sans: "Noto Sans Devanagari", "Instrument Sans", sans-serif;
-}

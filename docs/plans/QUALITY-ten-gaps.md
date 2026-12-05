@@ -80,15 +80,15 @@ Hindi is first because it is first in the D-093 list and India is the INR market
 
 **Acceptance:** the catalogue tests pass with Hindi complete. The picker shows हिन्दी only after the review flip. Captures. Required CI.
 
-**Execution scope, December 5:** the hidden catalogue uses the existing English
+**Execution scope, December 6:** the hidden catalogue uses the existing English
 key paths, preserving machine values and interpolation data. The font loader has
 a minimal connection in `client/src/lib/i18n.ts`. The token audit rejected the
 separate `client/src/lib/languageFontHindi.css` with two R8 errors. The font worker
-is repairing this through a scoped integration extension under D-370 full-edit
-rights: move the exact three Hindi-scoped sans overrides into the existing
-`client/src/index.css`, remove the separate stylesheet and its dynamic import,
-and keep only the fontsource assets lazy. The audit is not waived; post-repair
-validation remains pending. The
+completed the scoped integration repair under D-370 full-edit rights: moved the
+exact three Hindi-scoped sans overrides into the existing `client/src/index.css`
+and removed the separate stylesheet and its dynamic import. Only the fontsource
+assets remain lazy. The unchanged token audit now passes with zero findings;
+there is no separate Hindi CSS file and no audit waiver. The
 [evidence checklist](../../design/goal-ui/captures/i18n-hindi/README.md) separates
 catalogue/font preparation from the missing mounted-page translation and fluent
 review needed for actual Hindi journey captures. `reviewed: false` is retained.
@@ -106,7 +106,7 @@ Tests: the bottom-bar re-measure keeps a real undersized target failing and pass
 
 ## Status
 
-- I18N-hindi: in progress — GPT-6.1 Sol · de0d — 2026-12-05 — `1408eafce`, draft PR #2155: hidden catalogue/font foundation; pre-repair 51 tests/build pass, 680/680 coverage ([proof](../../design/goal-ui/captures/i18n-hindi/README.md)); R8 audit repair, post-repair validation, main integration/current-head CI, page integrations, captures and fluent human review pending; Hindi `reviewed: false`, Terms/Privacy English.
+- I18N-hindi: in progress — GPT-6.1 Sol · de0d — 2026-12-06 — draft PR #2155: hidden catalogue/font foundation; post-repair 45 tests/typecheck/token audit pass, split-stage build proof ([proof](../../design/goal-ui/captures/i18n-hindi/README.md)); main integration/exact-head required CI and page/capture/fluent-review gates pending; Hindi `reviewed: false`, Terms/Privacy English.
 - Dec 3 2026: QA-a11y-precision registered by Claude Code · a746 (bottom-bar re-measure and a self-made demo request for the referrer checks).
 - Dec 2 2026: registered by Claude Code · 3b5b (D-438).
 - QA-a11y-precision: done — Claude Code · 617d — bottom-bar targets are re-measured once scrolled clear (dropped only when axe then passes them; kept when still failing, when the page cannot scroll them clear or on any error), and the referrer checks make, open and withdraw their own demo request with id, ledger keys and cleanup recorded. Local real-browser proof: the #2014 shape (171 px by 3 px) clears, a no-padding page and crowded undersized targets stay failing. The live `mode=a11y` run is unverified until the next scheduled Live QA.

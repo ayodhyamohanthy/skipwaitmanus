@@ -84,8 +84,8 @@ The font worker's typecheck timed out at 600 seconds with SIGTERM (exit 143);
 its subsequent build did not start. These historical attempts did not pass.
 The later catalogue-worker `pnpm check` success below supersedes the unverified
 typecheck status for that tested tree. Combined tests and build subsequently
-passed for the pre-repair tree, as recorded below; post-repair validation and
-current-head required CI remain outstanding.
+passed for the pre-repair tree, as recorded below. The December 6 checkpoint
+records the completed post-repair checks and remaining build/CI limits.
 
 ## Hidden-catalogue checkpoint — December 5, 2026
 
@@ -104,7 +104,7 @@ The English file and language registry are unchanged, preserving
 catalogue foundation alongside the font work, subject to the historical-fixture
 caveat above; it does not establish a complete Hindi production journey.
 
-## Combined validation and pending audit repair — December 5, 2026
+## Combined validation and audit finding — December 5, 2026
 
 The hidden-catalogue checkpoint and preceding documentation are committed and
 pushed at `1408eafcef205e6b98471462391cf19a98cccf95`; draft PR #2155 exists.
@@ -117,16 +117,12 @@ These results cover the pre-repair tree only.
 
 `node scripts/design-token-audit.mjs` failed with exit 1 and two R8 errors in
 `client/src/lib/languageFontHindi.css`: an unexpected CSS file under `client/src`
-and `--g-*` declarations outside `index.css`. The font source worker is repairing
-this by moving the exact three Hindi-scoped sans overrides into the existing
-`client/src/index.css`, removing the separate stylesheet and its dynamic import,
-and keeping only the fontsource assets lazy. The audit is not waived, and no
-post-repair check is claimed to pass yet.
+and `--g-*` declarations outside `index.css`. This finding triggered the scoped
+font repair documented in the December 6 checkpoint; the audit itself remains
+unchanged and is not waived.
 
-Post-repair validation, main integration, current-head required CI, mounted-page
-integration, the capture matrix and fluent human review remain outstanding.
-Hindi stays `reviewed: false`; Terms and Privacy stay English. No screenshots,
-fluent approval, production Hindi journey or activation are claimed.
+This December 5 evidence predates the repair. Subsequent results and the remaining
+gates are recorded in the December 6 checkpoint below.
 
 ## Resume receipt — December 5, 2026
 
@@ -139,3 +135,45 @@ At that resume checkpoint, the pushed font head was `c0db20477`; the catalogue
 checkpoint above included its subsequent working diff, now committed as noted
 in the combined-validation checkpoint. This receipt grants no visibility or
 release change.
+
+## Font repair and validation checkpoint — December 6, 2026
+
+The preceding three-document update was committed and pushed as
+`bd624dfd14f807d7446898d5ca8943c7b9515a96`. The font worker completed the repair
+in `client/src/index.css`, `client/src/lib/languageFont.ts` and its test: the exact
+three Hindi-scoped sans overrides now live in `index.css`; the separate Hindi
+stylesheet and its dynamic import were removed. Only fontsource assets remain
+lazy. This checkpoint records the source repair and its validation alongside
+the implementation.
+
+The primary confirmed the worker's `i18n-hindi-font-audit-ne0446mb/summary.log`:
+
+- The two pre-fix R8 errors were reproduced; the unchanged post-fix token audit
+  exited 0 across 506 files with zero findings. No audit waiver was applied.
+- Six focused Vitest files passed all 45 tests (exit 0): `languageFont.test.ts`,
+  `i18n.test.ts`, `useLanguageSync.test.ts`, `shared/i18n/catalog.test.ts`,
+  `hi.test.ts` and `shared/languages.test.ts`.
+- Retried `pnpm check` exited 0 with no diagnostics; 12 preservation assertions
+  also passed.
+
+The single post-fix `pnpm build` wrapper exited 143 at the tool's 120-second
+deadline; Vite completed in 109 seconds. The remaining stages then ran separately
+and sequentially, each exiting 0: prerendering 21 routes, the esbuild server
+bundle, and the gazetteer/functions copies. This is split-stage build proof; no
+uninterrupted post-fix `pnpm build` exit 0 is claimed. The earlier 51-test run and
+pre-repair build exit 0 remain historical evidence for their tested tree.
+
+The primary fetched `origin/main` at
+`27d24e590c46305b9aabe6ffeb60f1741681efb5`, whose main CI was green in run
+`47551236414`, and read D-477 in full (UI patterns/rail/search; no effect on
+`I18N-hindi`). Main has not been merged. Initial PR #2155 CI at `1408eafce`
+failed the token audit and 34 page-boundary cases on the separate stylesheet.
+Its reconfirm e2e capture builder also lacks loaders for the newly reachable
+font assets. `docs/evidence/D-174-reconfirm/capture.mjs` needs bounded asset/CSS
+output support before rerunning that unchanged journey. Draft PR #2155 remains
+draft; exact-head required CI is pending.
+
+Main integration, exact-head required CI, mounted-page integration, the capture
+matrix and fluent human review remain gates; the parent task is not done. Hindi
+stays `reviewed: false`; Terms and Privacy stay English. No screenshots, fluent
+approval, production Hindi journey or activation are claimed.

@@ -11,7 +11,6 @@ export function loadLanguageFont(code: LanguageCode): Promise<void> {
       import("@fontsource/noto-sans-devanagari/400.css"),
       import("@fontsource/noto-sans-devanagari/500.css"),
       import("@fontsource/noto-sans-devanagari/600.css"),
-      import("./languageFontHindi.css"),
     ]).then(() => {}).catch(() => {
       hindiFont = undefined;
       // Import errors can include page URLs. Report only a closed error code.
