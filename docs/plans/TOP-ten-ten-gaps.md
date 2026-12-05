@@ -40,6 +40,16 @@
 - **Invariants:**
   - Switch `RESUME_AUTOFILL_ENABLED = false` (`shared/resumeAutofill.ts`).
   - `POST /api/profile/resume-autofill` (authenticated, owner-checked against the user's own uploaded `resumeUploadSessions` / `referralAttachments`, 20/hour per user, `private, no-store`) extracts plain text from the owned PDF via `pdf-parse` (bounded size/timeout, untrusted-data parser) and deterministically derives suggested `{ jobFunction, levelBand, yearsExperience, topSkills, suggestedHighlights }` — never auto-saving to `profiles` or `referralRequests` without the user's explicit click!
+- **Backend-only 10/10 acceptance (`AUTOFILL-contracts-backend`):**
+  - Scope: this checklist bounds the existing backend slice, not new product policy. Technical source/export choices remain under inspection; reuse confirmed domain contracts without inventing field enum values.
+  - [ ] Define strict typed, validated suggestion-only request/response contracts; reject invalid/unknown input.
+  - [ ] Authenticate and verify owned-upload/attachment evidence before any file read or parse; reject missing or unowned evidence.
+  - [ ] Keep `RESUME_AUTOFILL_ENABLED = false`; the disabled endpoint returns `404` before reads, parsing or side effects.
+  - [ ] Enforce PDF byte/page/text/time bounds and abortable containment for untrusted parsing, including malformed/over-limit input and cancellation.
+  - [ ] Extract factual suggestions conservatively; omit uncertain fields and unsupported claims.
+  - [ ] Admit at most 20 requests/hour per user before costly work; use `private, no-store` on successes and errors, with no personal data in logs.
+  - [ ] No external model, caller-controlled network fetch, profile/referral/identity writes, migration or activation in this slice.
+  - Proof boundary: preserve current manual entry/UI. `AUTOFILL-ui` and `AUTOFILL-release` own audience journeys, 1280/390/320 captures, canonical checks and the 24 h watch. All timing targets (including under 2 seconds and typing-time savings), implementation/tests and future proof are **UNVERIFIED**; no feature or test completion is claimed.
 - **Rows:**
   1. `AUTOFILL-contracts-backend` (Tier 2, `todo`, dependsOn: `[]`) — `shared/resumeAutofill.ts`, `shared/resumeAutofill.test.ts`, `server/resumeAutofill.ts`, `server/resumeAutofillRoutes.ts`, `server/resumeAutofill.test.ts`, `server/_core/index.ts`, `AGENTS.md`.
   2. `AUTOFILL-ui` (Tier 2, `todo`, dependsOn: `["AUTOFILL-contracts-backend"]`) — `client/src/components/onboarding/ResumeAutofillBanner.tsx`, `client/src/components/onboarding/resumeAutofillBanner.test.tsx`, `client/src/pages/goal/onboarding/GoalOnboarding.tsx`, `client/src/pages/explore/useAskComposer.tsx`, `docs/plans/GOAL_UI_COVERAGE.md`.
@@ -114,3 +124,4 @@ In D-179 (`docs/plans/D-179-ats-referral-validation.md`), the founder asked to t
 ## Status
 
 - Packet authored and 15 file-owned build/release rows registered across `CLARIFY-*`, `AUTOFILL-*`, `AGENT-PAY-*`, `UNFURL-*` and `ATS-CONFIRM-*` (D-475) — Claude Code — 2026-12-05. Every switch starts `false`.
+- AUTOFILL-contracts-backend: in progress — GPT-6.1 Sol · 5c1c — 2026-12-05 — branch agent/queue/autofill-contracts-backend.
