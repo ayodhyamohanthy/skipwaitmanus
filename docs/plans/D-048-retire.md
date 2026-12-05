@@ -399,6 +399,59 @@ Measured on the task branch after merging main `ad7d42dc0` with `git grep -l -E 
 - **The legacy `/plans` page and its parts.** Still served for hosted-checkout returns and the plan-family rollback; registered December 4 as `D-048-K-kit-plans-legacy` (§5a), a money-path design call this packet does not make (D-219, D-221).
 - **Prices, legal text, the login rule, what is on sale.** Untouched.
 
+## 5b. D-048-K-kit-request-states (December 5, 2026)
+
+Seeker moment: someone returning to thank their referrer needs to know whether
+requests are loading, failed to load or contain no hire, and to recover without
+losing their place (loop L3). The D-437 acceptance target is visible, static
+loading with the existing slow reassurance; an honest server/offline failure;
+keyboard-accessible retry and return controls at 1280, 390 and 320; no invented
+hire, repeated mutation or changed copy. All supported language and entry-path
+behavior stays with the existing page. This presentation change adds no event,
+provider, price, route, switch or migration.
+
+Preflight: main `1d2989249`, instructions, BRIEF/PRD/AGENTS, continuity,
+collaboration, DESIGN and this packet read through D-468. No prior implementation
+or PR exists for this row; the published claim is `b53799633`. The first claim
+returned the shared-picker lock; its first 25-second retry acquired the lock and
+assigned `Cline GPT-6 · 9b36`. The original dirty checkout remains untouched;
+the isolated worktree uses the owner's shared `node_modules` symlink. D-464–468
+do not change this row's request-state scope. Shared ratchet-baseline edits must
+preserve the Saved Alerts holder's removal when integrating main.
+
+Design call under the registered D-332 task: keep both shared exports and every
+prop/callback. Use `GoalSkeletonRows` for static loading with visible existing
+copy, `GoalErrorState` for the ink error/retry, and an outline `GoalButton` for
+the existing return action. No primary commit exists in a failed read. The
+existing `/landed` query, fifteen-second slow threshold, minimum loading hold,
+authentication, thank-you and pay-forward behavior are unchanged.
+
+Before proof: the existing capture harness with committed fictional fixtures
+captured loading/error at 1280 and 390 from the actual baseline production
+bundle. Both error viewports have zero overflow and no unmatched API request;
+the expected 503/query failure and SDK-free local-auth notice are retained in
+the receipt. Screenshots confirm the old pink error surface and blue kit button.
+The baseline `pnpm build` completed with exit 0. The source retirement regression
+failed on kit imports before replacement (five existing cases passed). Component
+execution initially failed worker startup; a standalone jsdom import took
+76,880 ms, exceeding Vitest's 60-second startup allowance on a machine whose
+load average exceeded 800. No timeout or test was weakened. Candidate tests,
+typecheck, build, captures, exact-head CI and canonical acceptance remain pending.
+
+| Ported assertions / contract | Destination |
+|---|---|
+| Existing retirement checks and live consumer | All five existing cases in `inplaceRetirement.test.ts` remain; an additional case refuses kit imports/tokens and the obsolete ratchet allowance. |
+| Existing landed thank-you, consent, empty, auth and error behavior | `landed.test.tsx` and `goal/seeker-small/landedGoal.test.tsx` remain unchanged. |
+| Loading announcement, busy marker, slow reassurance, static skeleton | New `requestStates.goal.test.tsx` checks the retained copy/markers and no pulse; the page case checks the unchanged 15-second threshold. |
+| Error title/detail/reassurance, retry and dismiss callbacks | New component checks preserve exact strings and one call per click, focusability, goal controls and no primary; the page case retries one failed read into the existing empty state. |
+| Private read during auth loading | New page case requires the loading state and zero request reads. |
+| Ratchet allowance | Remove only the `RequestStates.tsx` kit-import allowance; every other allowance and released surface stays. |
+
+Gauge target: intent 2 + win 2 + trust 2 + return 1 = 7/8. Existing L3 journey
+owns return; no new reminder is promised. Agent target: read 2 + act 2 = 4/4
+through the same signed-in accessible browser controls. These targets do not
+claim completed canonical or real-device acceptance.
+
 ## Status
 
 - D-048-K-kit-request-states: in progress — Cline GPT-6 · 9b36 — 2026-12-05 — branch `agent/queue/d048-k-kit-request-states`, claim `b53799633`; moving the retained loading/error exports to existing goal primitives; focused, browser and release proof pending.
