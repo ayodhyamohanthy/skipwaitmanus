@@ -3,6 +3,7 @@ import { jsonBodyError } from "../bodyErrors";
 import { initServerSentry, captureServerError, flushServerSentry, isServerSentryActive, scrubSentryPath, sentryErrorMiddleware } from "../sentry";
 import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
 import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
+import { registerInviteUnfurlRoutes } from "../inviteUnfurlRoutes";
 
 initServerSentry();
 if (process.env.NODE_ENV !== "production") {
@@ -168,6 +169,8 @@ async function startServer() {
   app.set("trust proxy", true);
   app.disable("x-powered-by");
   app.use(globalSecurityHeaders);
+  // Crawler reads bypass sessions and activity observers; the route captures only closed errors.
+  registerInviteUnfurlRoutes(app);
   // Every API 5xx must reach Sentry and the owner, sign-in and webhooks included.
   app.use(httpErrorCaptureMiddleware);
   app.use(materialErrorAlertMiddleware);

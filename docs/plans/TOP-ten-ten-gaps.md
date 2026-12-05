@@ -113,5 +113,5 @@ In D-179 (`docs/plans/D-179-ats-referral-validation.md`), the founder asked to t
 
 ## Status
 
-- UNFURL-invite-links: in progress — GPT-6.1 Sol · 1bcf — 2026-12-05 — `agent/queue/unfurl-invite-links`: strict public-company contract and escaped metadata, 17 focused tests passed; API/edge and release unverified.
+- UNFURL-invite-links: in progress — GPT-6.1 Sol · 1bcf — 2026-12-05 — `agent/queue/unfurl-invite-links`: strict public-company contract/escaped metadata plus default-off SELECT-only API, 33 server and 17 shared tests passed (50); listed-company-only, dark-BYOR guard, neutral consumed/expired/nonwaiting states, strict output allowlist and sanitized failures. Edge integration, full gates and canonical release remain unverified.
 - Packet authored and 15 file-owned build/release rows registered across `CLARIFY-*`, `AUTOFILL-*`, `AGENT-PAY-*`, `UNFURL-*` and `ATS-CONFIRM-*` (D-475) — Claude Code — 2026-12-05. Every switch starts `false`.
