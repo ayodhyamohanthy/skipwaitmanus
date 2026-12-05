@@ -64,7 +64,116 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 **What a smart critic says:** none of these turns until a few companies have referrers. Facebook didn't go viral on day one; it went dense at one campus first. Our first move stays founder seeding at 5 companies, and the loops above keep the wheel turning once seeded.
 
 ## 6. Status
+- FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
+
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
 
 - Dec 3 2026: registered by a Claude Code session (D-447); rows 3 and 4 added to the queue. No switch is turned on and no amount changes by this packet.
+
+## 7. Colleague-invite execution contract
+
+Read receipt: current main `c5b761ecc`; BRIEF, AGENTS, PRD, BUILD_CONTINUITY,
+COLLABORATION, queue and decisions through D-468 checked. Prior #2120 merged;
+its separate live-performance acceptance is not repeated or claimed here.
+This row implements §4 item 3, not the supply reward, attribution statistics
+or other rows. No new owner policy, migration, dependency or activation.
+
+Human: a verified employee finishing a review wants colleagues to share the
+load, fears spam and pressure, and expects to choose whom to invite. Effort
+reduction and autonomy (`docs/PSYCHOLOGY.md`, Fogg; Ryan & Deci 2000) support
+one public company link that the employee copies themselves. They would thank
+us for never reading contacts, sending invitations or promising a reward.
+
+10/10 precheck: the company comes from verified server access, not a query;
+only its unassigned waiting requests are counted, without identities or
+blocked, suspended, self or sandbox requests. A failed read is not zero.
+Signed-out/unverified users see no private count. Account/company changes
+cannot retain another count or copy notice. Keyboard/screen-reader names,
+44px phone controls, supported-language fallback, long company names,
+1280/390/320 layouts, loading, zero, retry, offline and clipboard refusal all
+retain a useful and honest next step. Sharing is optional and user-owned.
+
+Reference lock: extend the existing Goal home aside in Operate mode; preserve
+its white canvas, hairlines, Instrument Sans, GoalNum counts and single black
+queue commit. The invite uses a secondary copy button and a real link, with
+no new imagery, motion system, tokens or decorative status. The existing
+invite card remains while the new shared switch is false.
+
+Targets: the seven registered row paths plus the required server mount in
+`server/_core/index.ts`, the two Goal-boundary registrations, home integration
+tests, the AGENTS route map and this packet. The shared response is a strict
+company-domain/count projection. The new read uses the existing work-email
+session proof and a company-scoped SQL aggregate; no reward or ledger path.
+Focused route/component/contract checks precede the integrated required CI;
+local on/off captures are not canonical activation or a 10/10 journey claim.
+
+Validation: six focused files pass 179 tests, including the real aggregate
+predicates through the repository SQL fixture, two-way blocks, canonical self,
+suspension, sandbox exclusion, authentication/session proof, response shape,
+replay without reward/ledger writes, account-switch races and copy recovery.
+The initial red run failed both suites because the new implementation modules
+did not exist (no assertions executed); this is not a red-first bug repro.
+Production build passes. The first `pnpm check` reached its 240-second deadline;
+`pnpm exec tsc --noEmit --incremental false` then exits 0. Token audit, migration
+lint and deploy-trigger checks pass; the changed-card design detector returns
+no findings. Browser proof follows; exact-head required CI remains pending.
+
+### Local browser proof, December 5
+
+The actual Goal home and new card render against a fictional Lumen fixture.
+Only the throwaway preview replaces the auth hook/home bundle and transforms
+the client switch to true. Its count endpoint mounts the real new Express
+handler, existing work-email session proof and real aggregate predicates over
+the repository in-memory SQL fixture. It is not an actual account sign-in,
+canonical release, real-device check or live supply/payment evidence.
+The committed switch stays false; the preview was removed after verification.
+
+| Width/state | On | Off |
+|---|---|---|
+| 1280 | [capture](../../design/goal-ui/captures/colleague-invite/on-1280.png) | [capture](../../design/goal-ui/captures/colleague-invite/off-1280.png) |
+| 390 | [capture](../../design/goal-ui/captures/colleague-invite/on-390.png) | [capture](../../design/goal-ui/captures/colleague-invite/off-390.png) |
+| 320 | [capture](../../design/goal-ui/captures/colleague-invite/on-320.png) | [capture](../../design/goal-ui/captures/colleague-invite/off-320.png) |
+
+Chromium reports viewport/client/scroll widths equal at every listed width,
+one existing black next-step action in both states, and a 44px copy control
+on phones (40px on desktop). On returns only
+`{"companyDomain":"lumen.example","waitingCount":3}` from three fictional
+waiting rows; off returns 404 and performs no count read. The existing invite
+entry remains off; the new company-only link replaces it on.
+
+The [503 capture](../../design/goal-ui/captures/colleague-invite/error-390.png)
+shows a retry instead of an invented count. Pressing Try again after the
+injected response is removed reads the actual fixture route and recovers.
+The [offline capture](../../design/goal-ui/captures/colleague-invite/offline-390.png)
+hides the stale count while retaining the public link; reconnect restores it.
+Keyboard focus + Enter on Copy produces the success status and the browser
+clipboard contains only `https://skipwait.me/referrer?company=lumen.example`.
+The accessibility tree names the region, heading, copy control, status and
+real sign-in link. Clipboard refusal and account-switch races are covered by
+the focused component tests, not claimed as live browser/device outcomes.
+
+Gauge: intent 2 · win 2 · trust 2 · return 1 = 7/8 at this card's scope. The
+unchanged return gap remains in the existing alerts/push rows; no reminder or
+attributed colleague outcome is invented. Agent: read 2 · act 2 = 4/4 at this
+scope: strict authenticated JSON/public href and named browser-operable
+controls, with no public private-count indexing or new agent privileges.
+Loop L4 feeds company supply/reach; only the consent-gated fixed
+`journey_colleague_invite_copied` event is added, with no recipient/company
+or request properties. Required CI and any later activation remain separate.
+
+### Required-CI correction
+
+[CI 47454066746](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47454066746)
+passes typecheck, both production builds, real-MySQL e2e journeys and unit
+shards 1/3 and 3/3. Shard 2/3 reports one failure: the existing
+`scripts/goalUiCoverage.test.ts` requires the new component in
+`GOAL_UI_COVERAGE.md` §4. Add that owning-row line and the affected doc path;
+no runtime or test assertion changes. Its failing log is the repro, not a
+reason to rerun a red check before repair. The next exact-head CI is required;
+the original failure is retained, not called green.
+After that correction, the unchanged catalogue check passes all four tests
+locally. No runtime delta or repeat local production build is introduced.
+
+
+
