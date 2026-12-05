@@ -260,7 +260,7 @@
       "tier": 2,
       "lane": "picker-run-queue",
       "branch": "agent/queue/picker-run-queue",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-470",
       "dependsOn": [],
       "epic": "D-212",
