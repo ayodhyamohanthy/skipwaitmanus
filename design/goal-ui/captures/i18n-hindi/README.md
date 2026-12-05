@@ -62,3 +62,24 @@ requires normal language review.
 No capture, fluent-human approval, canonical Hindi journey, production activation
 or release completion is asserted by this preparation document. Exact commands,
 test outcomes and any actual image receipts are recorded only after execution.
+
+## Lazy-font checkpoint
+
+The bounded font worker reports a missing-loader red run, followed by
+`pnpm vitest run client/src/lib/languageFont.test.ts client/src/lib/i18n.test.ts --maxWorkers=1`:
+two files and 12 tests passed. The primary inspected the loader, scoped CSS,
+language-effect connection and tests. The package is pinned to
+`@fontsource/noto-sans-devanagari@5.3.0`; the worker checked its registry
+integrity and bundled OFL-1.1 license. The lockfile adds only this package.
+
+The tests cover English/other-script non-loading, coalesced Hindi requests,
+closed-code failure reporting, a cleared failed-attempt memo, hidden-Hindi
+refusal and CSS restoration after returning to English. The retry test resets
+Vitest's module map; it proves the loader memo can retry, not browser recovery
+from every cached module/network failure. Actual browser recovery remains
+unverified. The stylesheet changes only Hindi-scoped sans variables; mono
+variables remain untouched.
+
+The worker's typecheck timed out at 600 seconds with SIGTERM (exit 143); its
+subsequent build did not start. Neither check is recorded as passed. Combined
+primary validation and exact-head required CI remain outstanding.
