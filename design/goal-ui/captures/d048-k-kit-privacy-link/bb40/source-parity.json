@@ -1,0 +1,7 @@
+{
+  "head": "8224048631b00f95d359cff16793d6e73a06e199",
+  "exactAllowedSourceChange": true,
+  "exactSingleRatchetRemoval": true,
+  "baselineSha256": "033955156e9b4aa76c312c3943969328b1a26cab12d6b898f76b83f51145d9ac",
+  "candidateSha256": "ae19668c4cdfb8a5ced86c49a53b701f7ebbc8c9a6b1824002d687ee300447cf"
+}

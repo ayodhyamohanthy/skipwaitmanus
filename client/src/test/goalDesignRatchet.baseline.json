@@ -122,12 +122,6 @@
       "kitImport": true,
       "surfaceSwitch": false,
       "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/TrustPrivacy.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
     }
   ]
 }

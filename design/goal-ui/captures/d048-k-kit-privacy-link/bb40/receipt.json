@@ -1,0 +1,206 @@
+{
+  "task": "D-048-K-kit-privacy-link",
+  "session": "GPT-6.1 Sol · bb40",
+  "handoffPreparedOn": "2026-12-06",
+  "originalVerificationOn": "2026-12-05",
+  "handoffBranch": "agent/session/bb40-privacy-link-handoff",
+  "landed": false,
+  "currentTaskHolder": false,
+  "baselineHead": "8224048631b00f95d359cff16793d6e73a06e199",
+  "checkedAt": "2026-12-05T19:29:02.612Z",
+  "exactAllowedSourceChange": true,
+  "exactSingleRatchetRemoval": true,
+  "priorTestCasesAndAssertionsUnchanged": true,
+  "comparisons": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "articleSha256": "9cf1987ceb545e730a9a9d7f982704825565735849151b192707eeb966ee435d",
+      "textAndLinksIdentical": true,
+      "allPriorAssertionsRetained": true,
+      "noOverflowOrPageException": true,
+      "afterBounds": {
+        "x": 276,
+        "y": 575,
+        "width": 176.609375,
+        "height": 40
+      },
+      "clickAndEnterDestination": "/settings",
+      "guestPrivacySignInHref": "/sign-in?returnTo=%2Fsettings%3Fsection%3Dprivacy",
+      "focusVisible": true,
+      "inkFocusPassed": false,
+      "unchangedFocusOutline": "oklch(0.452 0.313 264.05) solid 3px"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "articleSha256": "9cf1987ceb545e730a9a9d7f982704825565735849151b192707eeb966ee435d",
+      "textAndLinksIdentical": true,
+      "allPriorAssertionsRetained": true,
+      "noOverflowOrPageException": true,
+      "afterBounds": {
+        "x": 20,
+        "y": 467,
+        "width": 176.609375,
+        "height": 44
+      },
+      "clickAndEnterDestination": "/settings",
+      "guestPrivacySignInHref": "/sign-in?returnTo=%2Fsettings%3Fsection%3Dprivacy",
+      "focusVisible": true,
+      "inkFocusPassed": false,
+      "unchangedFocusOutline": "oklch(0.452 0.313 264.05) solid 3px"
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 664
+      },
+      "articleSha256": "9cf1987ceb545e730a9a9d7f982704825565735849151b192707eeb966ee435d",
+      "textAndLinksIdentical": true,
+      "allPriorAssertionsRetained": true,
+      "noOverflowOrPageException": true,
+      "afterBounds": {
+        "x": 20,
+        "y": 310,
+        "width": 176.609375,
+        "height": 44
+      },
+      "clickAndEnterDestination": "/settings",
+      "guestPrivacySignInHref": "/sign-in?returnTo=%2Fsettings%3Fsection%3Dprivacy",
+      "focusVisible": true,
+      "inkFocusPassed": false,
+      "unchangedFocusOutline": "oklch(0.452 0.313 264.05) solid 3px"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "after-1280-focus.png",
+      "sha256": "7c818c830c7a723748bf0488f441a5fb7dad58055bfde810a4dbb64b84974cb1"
+    },
+    {
+      "file": "after-1280-full.png",
+      "sha256": "ad9faef6bca74e7b940cc874ee07717666c7e537489d5c4a37e4d4c02f024172"
+    },
+    {
+      "file": "after-1280-section09.png",
+      "sha256": "45340dfaa5e719686ff74414886f50692eab6e87f7820a2b973a30085cd27abb"
+    },
+    {
+      "file": "after-320-focus.png",
+      "sha256": "a4825d8ef90d2dd1173753fb054876627788503e5345f4b01fc6943d1720cc80"
+    },
+    {
+      "file": "after-320-full.png",
+      "sha256": "60407246cbb0a30464c5ef94bc3e12d9dbb2ecc4187aafb72a79fdc46fa28809"
+    },
+    {
+      "file": "after-320-section09.png",
+      "sha256": "2f25810d8226b383cb1416dc4ce5b8ceddc63296c892bc7ed3b80906176a4cba"
+    },
+    {
+      "file": "after-390-focus.png",
+      "sha256": "0bf252ff80972bb097da836aacfc8b18a2871b22a2747b097dea2720b8b7c10d"
+    },
+    {
+      "file": "after-390-full.png",
+      "sha256": "2ae4089a02150130846759e7fd72c9edc2946ef81edc0928bb93e1ccfcd17251"
+    },
+    {
+      "file": "after-390-section09.png",
+      "sha256": "9892827c1287c4aa0b52c79ac0fbd91e9aa9fb787bc8bbc42de564c33cc58fc2"
+    },
+    {
+      "file": "before-1280-focus.png",
+      "sha256": "3c52055617bac9893fcb1986b3bdef3760da7831260dffc02077cdce41cb9340"
+    },
+    {
+      "file": "before-1280-full.png",
+      "sha256": "33b19c9d1e88f2ee7ff2884bbc5fe104b08b25d390314ecad539d813bd310627"
+    },
+    {
+      "file": "before-1280-section09.png",
+      "sha256": "fb24425641bdb0f6692489cfd4f11446312e0aa4b0f4bd3fb0691a4a1f912f0e"
+    },
+    {
+      "file": "before-320-focus.png",
+      "sha256": "8470f00344126cf66410bf80f0c9982e112a719e305dba4adecff1c35d4e654d"
+    },
+    {
+      "file": "before-320-full.png",
+      "sha256": "40df5b77e54b68075ce51a6458d3ab95ebda9ff9697c2fa4fc7c7cb20daf6894"
+    },
+    {
+      "file": "before-320-section09.png",
+      "sha256": "7c433fb925195578df2035b7ef6079e577d38afb6dca6bc0bf92d5b9a260dfc6"
+    },
+    {
+      "file": "before-390-focus.png",
+      "sha256": "be854f8330da04e5440380ecbc60cfbbab9cbae16127678c26c18bc9fdd4b4eb"
+    },
+    {
+      "file": "before-390-full.png",
+      "sha256": "b3c4ccc3d280d53b59cd6f6ae98f0074a6fd30a901b4f881b995459a3b277774"
+    },
+    {
+      "file": "before-390-section09.png",
+      "sha256": "d7f5f5c405c160813979e5cb65f490bb3e135cd2506f96005755c028f9a87612"
+    },
+    {
+      "file": "navigation-1280-focus.png",
+      "sha256": "7c818c830c7a723748bf0488f441a5fb7dad58055bfde810a4dbb64b84974cb1"
+    },
+    {
+      "file": "navigation-1280-full.png",
+      "sha256": "ad9faef6bca74e7b940cc874ee07717666c7e537489d5c4a37e4d4c02f024172"
+    },
+    {
+      "file": "navigation-1280-guest-settings.png",
+      "sha256": "cbded71a7699c560d67e0f8cd5325679e85b404a3ba42bb946b0644451491d81"
+    },
+    {
+      "file": "navigation-1280-section09.png",
+      "sha256": "45340dfaa5e719686ff74414886f50692eab6e87f7820a2b973a30085cd27abb"
+    },
+    {
+      "file": "navigation-320-focus.png",
+      "sha256": "a4825d8ef90d2dd1173753fb054876627788503e5345f4b01fc6943d1720cc80"
+    },
+    {
+      "file": "navigation-320-full.png",
+      "sha256": "60407246cbb0a30464c5ef94bc3e12d9dbb2ecc4187aafb72a79fdc46fa28809"
+    },
+    {
+      "file": "navigation-320-guest-settings.png",
+      "sha256": "83791b8c37d7bb68f65025f4ddc52e8747921f1562762e36a136f6ea84cf7664"
+    },
+    {
+      "file": "navigation-320-section09.png",
+      "sha256": "2f25810d8226b383cb1416dc4ce5b8ceddc63296c892bc7ed3b80906176a4cba"
+    },
+    {
+      "file": "navigation-390-focus.png",
+      "sha256": "0bf252ff80972bb097da836aacfc8b18a2871b22a2747b097dea2720b8b7c10d"
+    },
+    {
+      "file": "navigation-390-full.png",
+      "sha256": "2ae4089a02150130846759e7fd72c9edc2946ef81edc0928bb93e1ccfcd17251"
+    },
+    {
+      "file": "navigation-390-guest-settings.png",
+      "sha256": "b308e9d62e4d27875f0c34eb8eddc85d75e8263062d2e5316999b2fb36cdcf4d"
+    },
+    {
+      "file": "navigation-390-section09.png",
+      "sha256": "9892827c1287c4aa0b52c79ac0fbd91e9aa9fb787bc8bbc42de564c33cc58fc2"
+    }
+  ],
+  "limitations": [
+    "Pre-existing global blue focus outline remains",
+    "Missing local WorkOS configuration produces known console messages",
+    "Full suite, exact-head CI, canonical/Sentry and signed-in acceptance unverified"
+  ]
+}

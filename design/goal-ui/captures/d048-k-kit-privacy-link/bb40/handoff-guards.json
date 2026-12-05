@@ -1,0 +1,34 @@
+{
+  "task": "D-048-K-kit-privacy-link",
+  "session": "GPT-6.1 Sol · bb40",
+  "preparedOn": "2026-12-06",
+  "sideBranch": "agent/session/bb40-privacy-link-handoff",
+  "head": "8224048631b00f95d359cff16793d6e73a06e199",
+  "originalVerificationOn": "2026-12-05",
+  "notLanded": true,
+  "notCurrentTaskHolder": true,
+  "sourceFrozen": true,
+  "sourceHashes": {
+    "client/src/pages/TrustPrivacy.tsx": "ae19668c4cdfb8a5ced86c49a53b701f7ebbc8c9a6b1824002d687ee300447cf",
+    "client/src/pages/trustPrivacy.test.tsx": "521bdbbe802f0dee670f94e9417b1f89f0d8161f8709ae6f19996eae133bcb2c",
+    "client/src/test/goalDesignRatchet.baseline.json": "6688df49734ca5da3097e5d4db4af93066bce5c55bcf5ef5bab061ae603127ef"
+  },
+  "sourceParity": "pass",
+  "priorAssertionsRetained": "pass",
+  "diffCheck": "pass",
+  "proofScan": {
+    "privateMachinePaths": 0,
+    "credentialPatterns": 0,
+    "nonPublicEmails": 0,
+    "publicSupportEmailOccurrences": 72,
+    "scannedTextFiles": 18
+  },
+  "privateArchiveId": "bb40-privacy-link-2026-12-06-YPTZfo",
+  "archivedFiles": 17,
+  "archivedBytes": 96326,
+  "retainedEvidenceExcludingThisReceipt": {
+    "files": 48,
+    "bytes": 5686627
+  },
+  "blueFocusRemaining": true
+}

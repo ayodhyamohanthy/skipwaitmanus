@@ -28,6 +28,12 @@ describe("TrustPrivacy", () => {
     expect(screen.getByText(/Resumes and identities stay private/i)).toBeTruthy();
     expect(screen.getByRole("heading", { name: /Conversation opens after acceptance/i })).toBeTruthy();
     expect(screen.getByRole("link", { name: /open privacy controls/i }).getAttribute("href")).toBe("/settings");
+    const privacyControls = screen.getByRole("link", { name: "Open privacy controls" });
+    expect(privacyControls.tagName).toBe("A");
+    expect(privacyControls.getAttribute("data-testid")).toBe("goal-button");
+    expect(privacyControls.classList.contains("brand-button")).toBe(false);
+    expect(privacyControls.closest("button")).toBeNull();
+    expect(privacyControls.hasAttribute("data-g-primary")).toBe(false);
   });
 
   it("keeps every live disclosure as a numbered section and never ships the kit draft banner", () => {

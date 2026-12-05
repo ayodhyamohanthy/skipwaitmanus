@@ -1,0 +1,239 @@
+{
+  "phase": "after",
+  "browser": "151.0.7922.34",
+  "capturedAt": "2026-12-05T17:10:34.039Z",
+  "rendering": "production build and prerender, normal client entry, clean contexts, local unauthenticated APIs only",
+  "records": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "text": "A private handoff, not a public marketplace. skipwait.me is designed to help one Job Seeker and the right verified employee move a referral forward with the least necessary exposure. We do not publish resumes, Referrer identities, or private request conversations.\n\n1. Company-matched by design\n\nA referral request is visible only to verified employees at the company behind the role link.\n\n2. Documents stay private\n\nYour resume is available only to you and the verified employee who accepts your request, while that accepted referral remains active. Claiming a request does not unlock your name or resume. It is never public.\n\n3. Conversation opens after acceptance\n\nJob Seekers and Referrers can message only after the Referrer accepts that specific request. On acceptance, the Job Seeker and the Referrer see each other's names, and the Referrer receives the resume. Before acceptance, neither is shown.\n\n4. Hosted payment checkout\n\nPayment details are handled by the payment provider’s checkout. Referral decisions never cost Referrers anything.\n\n5. What we collect\n\nAccount details (name, email), referral content you submit (job links, notes, resumes), and transaction records (provider references, amounts, timestamps). Referrers additionally verify a company email address by one-time code.\n\nYour language choice and, when you sign up, your browser's main language (for example Telugu), used only to decide which languages to offer and to count sign-ups by language.\n\nService providers process information to run skipwait.me: WorkOS runs sign-in (account details and sign-in sessions); ZeptoMail delivers verification and notification emails (your address and message content); Sentry records errors (technical failure details, with redaction for sensitive fields and single-use links); Cloudflare hosts and delivers the site (connection and request information); Wikipedia and Wikidata (run by the Wikimedia Foundation) look up company names typed into company search (the search text is sent from our server; we do not add your name, email or account details); and Chargebee with Razorpay and PayPal handle payments as section 06 describes.\n\nWhen configured, Microsoft Clarity records page interactions and session replay to help us understand use and diagnose problems. It can receive an internal account identifier rather than your email address. Your analytics cookie choice controls analytics storage as described below.\n\n6. Payments\n\nCard and bank details are entered only on the payment provider’s hosted checkout (Chargebee with Razorpay for India/INR and PayPal internationally). skipwait.me does not store full card numbers. Providers return transaction information such as payment status, provider references, amounts and timestamps so we can reconcile payments, balances and refunds. Legacy referral packs are paused; existing payment records and recovery remain available.\n\n7. Cookies & on-device storage\n\nA session cookie keeps you signed in, a short-lived security cookie protects admin checks, and an offline cache lets installed app pages open without a network. Local storage also remembers device preferences, including your cookie choice.\n\nYour language and display choices are saved on this device.\n\nChoose “Accept all” or “Essential only” in the cookie banner, or change your analytics cookie choice in Settings. Analytics storage for Microsoft Clarity is granted only after “Accept all”; advertising storage is denied. Essential-only mode denies analytics storage, but does not disable technical error reporting or necessarily stop all cookieless interaction telemetry.\n\n8. Retention & your rights\n\nAccount and referral data is kept while your account is active and as needed for fraud prevention and financial records. You can export your data or request account deletion review anytime from Settings; payment disputes follow the Refunds & cancellation policy. Grievance and privacy questions: support@skipwait.me.\n\n9. Your account controls\n\nWhen signed in, Settings gives you a copy of the personal data held for your account and lets you request account deletion review. Requests are reviewed rather than silently deleting records that may need reconciliation or security handling.\n\nOpen privacy controls\n\nThis page explains product safeguards and available controls. It is not a substitute for jurisdiction-specific legal notices or formal compliance certification.\n\nQuestions? Write to support@skipwait.me.",
+      "links": [
+        {
+          "text": "Refunds & cancellation policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "support@skipwait.me",
+          "href": "mailto:support@skipwait.me"
+        },
+        {
+          "text": "Open privacy controls",
+          "href": "/settings"
+        },
+        {
+          "text": "support@skipwait.me",
+          "href": "mailto:support@skipwait.me"
+        }
+      ],
+      "control": {
+        "tag": "A",
+        "href": "/settings",
+        "testId": "goal-button",
+        "className": "inline-flex items-center justify-center gap-2 rounded-g-control border text-g-label whitespace-nowrap transition-colors duration-(--g-dur-hover) ease-g-out select-none h-(--g-control-h) px-[14px] max-gdesk:h-11 border-g-ink text-g-ink",
+        "primary": false,
+        "enclosingButton": false,
+        "bounds": {
+          "x": 276,
+          "y": 575,
+          "width": 176.609375,
+          "height": 40
+        },
+        "font": "\"Instrument Sans\", system-ui, sans-serif",
+        "fontSize": "14px",
+        "borderRadius": "6px",
+        "borderColor": "rgb(10, 10, 10)"
+      },
+      "viewportWidth": 1280,
+      "documentWidth": 1280,
+      "sectionHeadings": [
+        "1. Company-matched by design",
+        "2. Documents stay private",
+        "3. Conversation opens after acceptance",
+        "4. Hosted payment checkout",
+        "5. What we collect",
+        "6. Payments",
+        "7. Cookies & on-device storage",
+        "8. Retention & your rights",
+        "9. Your account controls"
+      ],
+      "articleSha256": "9cf1987ceb545e730a9a9d7f982704825565735849151b192707eeb966ee435d",
+      "focus": {
+        "active": true,
+        "focusVisible": true,
+        "boxShadow": "none",
+        "outline": "oklch(0.452 0.313 264.05) solid 3px"
+      },
+      "enterDestination": "/settings",
+      "guestPageText": "",
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "[API Query Error] TRPCClientError: Unable to transform response from server\n    at Su.from (http://127.0.0.1:63008/assets/index-C20sLIw5.js:2:63192)\n    at http://127.0.0.1:63008/assets/index-C20sLIw5.js:2:68421"
+      ],
+      "pageErrors": [],
+      "intercepted": [
+        {
+          "url": "/api/trpc/auth.me",
+          "method": "GET"
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "text": "A private handoff, not a public marketplace. skipwait.me is designed to help one Job Seeker and the right verified employee move a referral forward with the least necessary exposure. We do not publish resumes, Referrer identities, or private request conversations.\n\n1. Company-matched by design\n\nA referral request is visible only to verified employees at the company behind the role link.\n\n2. Documents stay private\n\nYour resume is available only to you and the verified employee who accepts your request, while that accepted referral remains active. Claiming a request does not unlock your name or resume. It is never public.\n\n3. Conversation opens after acceptance\n\nJob Seekers and Referrers can message only after the Referrer accepts that specific request. On acceptance, the Job Seeker and the Referrer see each other's names, and the Referrer receives the resume. Before acceptance, neither is shown.\n\n4. Hosted payment checkout\n\nPayment details are handled by the payment provider’s checkout. Referral decisions never cost Referrers anything.\n\n5. What we collect\n\nAccount details (name, email), referral content you submit (job links, notes, resumes), and transaction records (provider references, amounts, timestamps). Referrers additionally verify a company email address by one-time code.\n\nYour language choice and, when you sign up, your browser's main language (for example Telugu), used only to decide which languages to offer and to count sign-ups by language.\n\nService providers process information to run skipwait.me: WorkOS runs sign-in (account details and sign-in sessions); ZeptoMail delivers verification and notification emails (your address and message content); Sentry records errors (technical failure details, with redaction for sensitive fields and single-use links); Cloudflare hosts and delivers the site (connection and request information); Wikipedia and Wikidata (run by the Wikimedia Foundation) look up company names typed into company search (the search text is sent from our server; we do not add your name, email or account details); and Chargebee with Razorpay and PayPal handle payments as section 06 describes.\n\nWhen configured, Microsoft Clarity records page interactions and session replay to help us understand use and diagnose problems. It can receive an internal account identifier rather than your email address. Your analytics cookie choice controls analytics storage as described below.\n\n6. Payments\n\nCard and bank details are entered only on the payment provider’s hosted checkout (Chargebee with Razorpay for India/INR and PayPal internationally). skipwait.me does not store full card numbers. Providers return transaction information such as payment status, provider references, amounts and timestamps so we can reconcile payments, balances and refunds. Legacy referral packs are paused; existing payment records and recovery remain available.\n\n7. Cookies & on-device storage\n\nA session cookie keeps you signed in, a short-lived security cookie protects admin checks, and an offline cache lets installed app pages open without a network. Local storage also remembers device preferences, including your cookie choice.\n\nYour language and display choices are saved on this device.\n\nChoose “Accept all” or “Essential only” in the cookie banner, or change your analytics cookie choice in Settings. Analytics storage for Microsoft Clarity is granted only after “Accept all”; advertising storage is denied. Essential-only mode denies analytics storage, but does not disable technical error reporting or necessarily stop all cookieless interaction telemetry.\n\n8. Retention & your rights\n\nAccount and referral data is kept while your account is active and as needed for fraud prevention and financial records. You can export your data or request account deletion review anytime from Settings; payment disputes follow the Refunds & cancellation policy. Grievance and privacy questions: support@skipwait.me.\n\n9. Your account controls\n\nWhen signed in, Settings gives you a copy of the personal data held for your account and lets you request account deletion review. Requests are reviewed rather than silently deleting records that may need reconciliation or security handling.\n\nOpen privacy controls\n\nThis page explains product safeguards and available controls. It is not a substitute for jurisdiction-specific legal notices or formal compliance certification.\n\nQuestions? Write to support@skipwait.me.",
+      "links": [
+        {
+          "text": "Refunds & cancellation policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "support@skipwait.me",
+          "href": "mailto:support@skipwait.me"
+        },
+        {
+          "text": "Open privacy controls",
+          "href": "/settings"
+        },
+        {
+          "text": "support@skipwait.me",
+          "href": "mailto:support@skipwait.me"
+        }
+      ],
+      "control": {
+        "tag": "A",
+        "href": "/settings",
+        "testId": "goal-button",
+        "className": "inline-flex items-center justify-center gap-2 rounded-g-control border text-g-label whitespace-nowrap transition-colors duration-(--g-dur-hover) ease-g-out select-none h-(--g-control-h) px-[14px] max-gdesk:h-11 border-g-ink text-g-ink",
+        "primary": false,
+        "enclosingButton": false,
+        "bounds": {
+          "x": 20,
+          "y": 467,
+          "width": 176.609375,
+          "height": 44
+        },
+        "font": "\"Instrument Sans\", system-ui, sans-serif",
+        "fontSize": "14px",
+        "borderRadius": "6px",
+        "borderColor": "rgb(10, 10, 10)"
+      },
+      "viewportWidth": 390,
+      "documentWidth": 390,
+      "sectionHeadings": [
+        "1. Company-matched by design",
+        "2. Documents stay private",
+        "3. Conversation opens after acceptance",
+        "4. Hosted payment checkout",
+        "5. What we collect",
+        "6. Payments",
+        "7. Cookies & on-device storage",
+        "8. Retention & your rights",
+        "9. Your account controls"
+      ],
+      "articleSha256": "9cf1987ceb545e730a9a9d7f982704825565735849151b192707eeb966ee435d",
+      "focus": {
+        "active": true,
+        "focusVisible": true,
+        "boxShadow": "none",
+        "outline": "oklch(0.452 0.313 264.05) solid 3px"
+      },
+      "enterDestination": "/settings",
+      "guestPageText": "",
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "[API Query Error] TRPCClientError: Unable to transform response from server\n    at Su.from (http://127.0.0.1:63008/assets/index-C20sLIw5.js:2:63192)\n    at http://127.0.0.1:63008/assets/index-C20sLIw5.js:2:68421"
+      ],
+      "pageErrors": [],
+      "intercepted": [
+        {
+          "url": "/api/trpc/auth.me",
+          "method": "GET"
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 664
+      },
+      "text": "A private handoff, not a public marketplace. skipwait.me is designed to help one Job Seeker and the right verified employee move a referral forward with the least necessary exposure. We do not publish resumes, Referrer identities, or private request conversations.\n\n1. Company-matched by design\n\nA referral request is visible only to verified employees at the company behind the role link.\n\n2. Documents stay private\n\nYour resume is available only to you and the verified employee who accepts your request, while that accepted referral remains active. Claiming a request does not unlock your name or resume. It is never public.\n\n3. Conversation opens after acceptance\n\nJob Seekers and Referrers can message only after the Referrer accepts that specific request. On acceptance, the Job Seeker and the Referrer see each other's names, and the Referrer receives the resume. Before acceptance, neither is shown.\n\n4. Hosted payment checkout\n\nPayment details are handled by the payment provider’s checkout. Referral decisions never cost Referrers anything.\n\n5. What we collect\n\nAccount details (name, email), referral content you submit (job links, notes, resumes), and transaction records (provider references, amounts, timestamps). Referrers additionally verify a company email address by one-time code.\n\nYour language choice and, when you sign up, your browser's main language (for example Telugu), used only to decide which languages to offer and to count sign-ups by language.\n\nService providers process information to run skipwait.me: WorkOS runs sign-in (account details and sign-in sessions); ZeptoMail delivers verification and notification emails (your address and message content); Sentry records errors (technical failure details, with redaction for sensitive fields and single-use links); Cloudflare hosts and delivers the site (connection and request information); Wikipedia and Wikidata (run by the Wikimedia Foundation) look up company names typed into company search (the search text is sent from our server; we do not add your name, email or account details); and Chargebee with Razorpay and PayPal handle payments as section 06 describes.\n\nWhen configured, Microsoft Clarity records page interactions and session replay to help us understand use and diagnose problems. It can receive an internal account identifier rather than your email address. Your analytics cookie choice controls analytics storage as described below.\n\n6. Payments\n\nCard and bank details are entered only on the payment provider’s hosted checkout (Chargebee with Razorpay for India/INR and PayPal internationally). skipwait.me does not store full card numbers. Providers return transaction information such as payment status, provider references, amounts and timestamps so we can reconcile payments, balances and refunds. Legacy referral packs are paused; existing payment records and recovery remain available.\n\n7. Cookies & on-device storage\n\nA session cookie keeps you signed in, a short-lived security cookie protects admin checks, and an offline cache lets installed app pages open without a network. Local storage also remembers device preferences, including your cookie choice.\n\nYour language and display choices are saved on this device.\n\nChoose “Accept all” or “Essential only” in the cookie banner, or change your analytics cookie choice in Settings. Analytics storage for Microsoft Clarity is granted only after “Accept all”; advertising storage is denied. Essential-only mode denies analytics storage, but does not disable technical error reporting or necessarily stop all cookieless interaction telemetry.\n\n8. Retention & your rights\n\nAccount and referral data is kept while your account is active and as needed for fraud prevention and financial records. You can export your data or request account deletion review anytime from Settings; payment disputes follow the Refunds & cancellation policy. Grievance and privacy questions: support@skipwait.me.\n\n9. Your account controls\n\nWhen signed in, Settings gives you a copy of the personal data held for your account and lets you request account deletion review. Requests are reviewed rather than silently deleting records that may need reconciliation or security handling.\n\nOpen privacy controls\n\nThis page explains product safeguards and available controls. It is not a substitute for jurisdiction-specific legal notices or formal compliance certification.\n\nQuestions? Write to support@skipwait.me.",
+      "links": [
+        {
+          "text": "Refunds & cancellation policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "support@skipwait.me",
+          "href": "mailto:support@skipwait.me"
+        },
+        {
+          "text": "Open privacy controls",
+          "href": "/settings"
+        },
+        {
+          "text": "support@skipwait.me",
+          "href": "mailto:support@skipwait.me"
+        }
+      ],
+      "control": {
+        "tag": "A",
+        "href": "/settings",
+        "testId": "goal-button",
+        "className": "inline-flex items-center justify-center gap-2 rounded-g-control border text-g-label whitespace-nowrap transition-colors duration-(--g-dur-hover) ease-g-out select-none h-(--g-control-h) px-[14px] max-gdesk:h-11 border-g-ink text-g-ink",
+        "primary": false,
+        "enclosingButton": false,
+        "bounds": {
+          "x": 20,
+          "y": 310,
+          "width": 176.609375,
+          "height": 44
+        },
+        "font": "\"Instrument Sans\", system-ui, sans-serif",
+        "fontSize": "14px",
+        "borderRadius": "6px",
+        "borderColor": "rgb(10, 10, 10)"
+      },
+      "viewportWidth": 320,
+      "documentWidth": 320,
+      "sectionHeadings": [
+        "1. Company-matched by design",
+        "2. Documents stay private",
+        "3. Conversation opens after acceptance",
+        "4. Hosted payment checkout",
+        "5. What we collect",
+        "6. Payments",
+        "7. Cookies & on-device storage",
+        "8. Retention & your rights",
+        "9. Your account controls"
+      ],
+      "articleSha256": "9cf1987ceb545e730a9a9d7f982704825565735849151b192707eeb966ee435d",
+      "focus": {
+        "active": true,
+        "focusVisible": true,
+        "boxShadow": "none",
+        "outline": "oklch(0.452 0.313 264.05) solid 3px"
+      },
+      "enterDestination": "/settings",
+      "guestPageText": "",
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "[API Query Error] TRPCClientError: Unable to transform response from server\n    at Su.from (http://127.0.0.1:63008/assets/index-C20sLIw5.js:2:63192)\n    at http://127.0.0.1:63008/assets/index-C20sLIw5.js:2:68421"
+      ],
+      "pageErrors": [],
+      "intercepted": [
+        {
+          "url": "/api/trpc/auth.me",
+          "method": "GET"
+        }
+      ]
+    }
+  ]
+}
