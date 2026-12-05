@@ -786,7 +786,10 @@
       "owns": [
         "shared/jobsResults.ts",
         "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
         "server/jobExplorerRoutes.test.ts",
+        "e2e/jobs-results.e2e.ts",
         "client/src/pages/jobs/**",
         "client/src/pages/JobExplorer.tsx",
         "design/goal-ui/captures/jobs-results-release/**",
