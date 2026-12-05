@@ -24,7 +24,7 @@ for (const sample of [
     await signInAdmin(admin);
     const suffix = uniqueSuffix();
     const companyInput = adminCompanyCreateSchema.parse({
-      name: `Example Bonus QA ${suffix}`, slug: `bonus-qa-${suffix}`, initials: "EQ",
+      name: `Example QA ${suffix}`, slug: `bonus-qa-${suffix}`, initials: "EQ",
       industry: "Technology", location: "Remote", functions: ["Engineering"],
       blurb: "Fictional employer used only for local release verification.",
       primaryDomain: `bonus-${suffix}.example`, status: "listed",

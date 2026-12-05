@@ -174,7 +174,7 @@ Section 9's both-flags-off condition is the slice A/B **build** acceptance, not 
 - the redesigned `/explore` row (slice B) has no place for one more line without breaking its one-next-step rule.
 
 ## Status
-Two rows share this packet (D-134); each writes its own line.
+Three rows share this packet (D-134); each writes its own line.
 - D-099-bonus-release: QA implementation — GPT-6.1 Sol · 82ea — 2026-12-06 — dedicated local flags-on Playwright lifecycle harness and separate release contract added; browser/DB execution, captures, production activation and 24-hour Sentry acceptance remain unverified; production flags unchanged.
 - D-099-bonus-pages: make-green verified — GPT-6.1 Sol · 3b4b — 2026-12-01 — runtime `cab97a490` passed [required CI 46501916471](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46501916471), including MySQL journeys; integrated main `bfd2f713e` and verified 0127 production acceptance; local typecheck, 162 focused tests, build and token/migration/deploy audits pass; flags-on QA/captures and feature release acceptance remain unverified; draft, auto-merge disabled, both bonus flags off.
 - D-099-bonus-line: implemented — GPT-6.1 Sol · 31ba — 2026-12-01 — [PR #1581](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1581), 176 focused tests plus final 18 report/fact tests, typecheck/build/audits passed; [local real-route QA and 1280/390 captures](../../design/goal-ui/captures/bonus-line/qa-result.json) use fictional identities and an in-memory store; both flags off; exact-head CI and deployed acceptance pending.

@@ -8,7 +8,7 @@ import base from "../../../../e2e/playwright.config";
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const server = base.webServer;
 if (!server || Array.isArray(server)) throw new Error("Expected the shared E2E server configuration");
-const databaseUrl = process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:3306/skipwait_bonus_82ea";
+const databaseUrl = process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:53382/skipwait_bonus_82ea";
 const database = new URL(databaseUrl);
 if (database.protocol !== "mysql:" || !["127.0.0.1", "localhost"].includes(database.hostname)
   || database.pathname !== "/skipwait_bonus_82ea") {
