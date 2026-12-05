@@ -144,7 +144,12 @@ not live. Isolated MySQL e2e databases remain valid.
 Conventions: `?` means NULL/default NULL; otherwise NOT NULL. Text is utf8mb4;
 domains/tokens/URLs/keys use ASCII binary collation, names retain Unicode. All
 DATETIME(3) values are supplied by injected application UTC, no DB NOW()/auto-update.
-All BIGINT values are checked within 0..9007199254740991; IDs are positive.
+Caller-assigned BIGINT values are checked within 0..9007199254740991 and positive
+IDs are enforced. MySQL forbids CHECK constraints on an AUTO_INCREMENT column;
+the generated candidate id retains the exact BIGINT UNSIGNED primary-key type,
+and the runtime store must validate it as a safe integer on every read/use and
+fail closed if outside that range. This migration cannot enforce that generated-id
+bound. Every writable non-generated BIGINT column has an SQL safe-integer CHECK.
 `Source` = ENUM('common_crawl','wikidata'); `Provider` = VARCHAR(20) checked to
 the seven published providers. Months are CHAR(7), checked `YYYY-MM`, month 01–12.
 `Error` = ENUM('policy_disallowed','http_403','http_429','http_503','network',
@@ -299,4 +304,5 @@ Status: docs/registry ruling takeover — GPT-6.1 Sol · cc84 — December 5, 20
 
 ## Status
 
-SEARCH-board-discovery-migration: in progress — GPT-6.1 Sol · 51d5 — 2026-12-05 — branch `agent/queue/search-board-discovery-migration`; reserved `0137_board_discovery.sql`; MySQL constraints, production apply/checksum/schema and readiness remain unverified.
+SEARCH-board-discovery-migration: implemented `0137_board_discovery.sql` and isolated MySQL contract proof — GPT-6.1 Sol · 51d5 — 2026-12-05 — branch `agent/queue/search-board-discovery-migration`; 32/32 MySQL8.0.46 tests, typecheck, migration lint, trigger/token/scope checks pass; SQL SHA-256 `23d95497465e2f0c2d058a4b6b7b313358221b2b6b7adfd6b47225fdec25211b`; PR/required CI and production apply/checksum/schema/readiness unverified; generated-id safe-range enforcement remains for future store reads.
+
