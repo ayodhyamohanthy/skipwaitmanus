@@ -41,7 +41,7 @@ Owner, Dec 3 2026: "idea is to generate demand and supply". Each side becomes th
 3. `RSEARCH-api` (Tier 2): verified-referrer-only search with exclusions applied server-side, interest send/withdraw with limits, seeker list/accept/decline; acceptance calls the existing request creator under the seeker's idempotency key.
 4. `RSEARCH-seeker-ui` (Tier 2): opt-in toggle with plain consent text, exclusions, and an Interests list with the quote before Accept.
 5. `RSEARCH-referrer-ui` (Tier 2): Find candidates with filters, anonymous cards and Send interest, at 390, 320 and 1280.
-6. `RSEARCH-privacy-text` (owner): one Privacy Policy line describing the opt-in visibility. Terms and Privacy text is the owner's (D-434); agents draft it and the owner approves it.
+6. `RSEARCH-privacy-draft` (`todo`, D-475): agents draft the exact Privacy Policy sentence and processor/visibility check in this packet; `RSEARCH-privacy-text` (`owner`, D-434) records the owner's yes and applies the approved line to `TrustPrivacy.tsx` before release.
 7. `RSEARCH-release` (Tier 1): turns the switch on after signed-in seeker and referrer journeys on desktop and phone, the owner's Privacy text, required CI and a 24-hour Sentry watch.
 
 **Metrics:** weekly active seekers and referrers and their 4-week retention, referrers who verify after seeing a candidate count (supply), seekers who opt in (demand), interests sent, interest acceptance rate, and the referral rate of accepted interests compared with seeker-initiated requests.
