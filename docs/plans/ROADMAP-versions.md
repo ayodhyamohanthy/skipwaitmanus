@@ -29,6 +29,7 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | LAUNCH-qa-fixes | queued | The remaining launch QA fixes |
 | QA-a11y-gate, QA-slow-network | new (D-438) | [Accessibility and slow/offline-network proof](QUALITY-ten-gaps.md) in live QA: axe at 1280/390 plus keyboard-only core journeys; slow-4G page budgets and an offline mid-request check |
 | FEEDBACK-contracts → FEEDBACK-migration → FEEDBACK-api / FEEDBACK-ui → FEEDBACK-admin-ui → FEEDBACK-release | packet-backed Base build/release (D-472) | [In-product Give Feedback modal and admin inbox](FEEDBACK-give-feedback.md): 5 feedback types (`Bug Report` with `Steps to Reproduce`, `Feature Request`, `Auth and Billing`, `Referral & Company Issue`, `General Feedback`), optional private screenshot, scrubbed diagnostics and email opt-in/out; starts off behind `GIVE_FEEDBACK_ENABLED` |
+| OFFER-early-bird-contracts → OFFER-claim-button-shell / OFFER-early-bird-pricing-ui → OFFER-early-bird-release | packet-backed Base build/release (D-474) | [Bottom-left Claim offer pill and BETA Early Bird pricing](OFFER-early-bird-claim.md): gift-icon `Claim offer` pill above the sidebar avatar and on landing, plus elevated `BETA · Early bird pricing` presentation on `/plans` and `/pricing` with every frozen price unchanged; starts off behind `EARLY_BIRD_OFFER_ENABLED` |
 
 **Go-live gate (decided under D-426):**
 1. Every Base row done and verified live on the canonical site, with captures at 1280 and 390.
