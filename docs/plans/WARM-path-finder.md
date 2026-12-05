@@ -1,0 +1,31 @@
+# Packet WARM-path-finder: client-local / zero-retention LinkedIn connections matcher for BYOR invites (D-426, D-475)
+
+> Read `docs/BRIEF.md`, `docs/PSYCHOLOGY.md` and `docs/DECISIONS.md` (D-019, D-087, D-090, D-414, D-426, D-475) first. Builds dark behind `WARM_PATH_FINDER_ENABLED = false` until `WARM-path-finder` releases it.
+
+## 1. Human moment & 10/10 precheck (D-437, D-442, D-454)
+
+- **Human:**
+  1. **Who and when:** a job seeker who wants a referral at a target company (especially one with no verified referrer on SkipWait yet) and has hundreds of 1st-degree LinkedIn connections exported as `Connections.csv`, wondering *"Who do I already know at Stripe or Wipro?"*
+  2. **Want, fear, expect:** wants an instant list of their own contacts at target companies paired with a ready-to-copy one-time SkipWait BYOR invite link (D-090); **fears** uploading their private address book to a startup's database or having SkipWait spam their contacts behind their back (LinkedIn's infamous dark pattern, explicitly banned in `docs/GROWTH_playbook.md` §F and D-087); expects 100% control, zero contact storage, and zero automated messages.
+  3. **Principle:** effort reduction (Fogg B = MAP) + autonomy (Ryan & Deci 2000) + trust by architecture — parsing and matching happen **entirely in browser memory** against the public company directory (plus optional stateless server company-name normalization of distinct company strings only, never contact names or emails), and clearing/leaving the page wipes every byte from memory.
+  4. **Would they thank us?** Emphatically yes: seeing *"Parsed in your browser · 0 names or emails leave your device · SkipWait never messages anyone"* turns address-book anxiety into deep product trust.
+- **10/10 precheck:**
+  - **Privacy by construction (stronger than server delete):** CSV parsing runs 100% client-side in browser memory (`shared/warmConnectionsCsv.ts`). Contact names, email addresses, URLs and positions **never** leave the browser in any HTTP request, query string, analytics event, or Sentry breadcrumb, and are never written to `localStorage`, `sessionStorage` or `IndexedDB`.
+  - Handles LinkedIn's real `Connections.csv` quirks: 3-line `"Notes:"` preamble before the header row, UTF-8 BOM, quoted commas/newlines, localized column headers where present, missing `Company` cells, and files up to 25,000 rows (< 5 MB) in under 150 ms.
+  - Excludes the seeker's own current verified employer (`ownEmployer` domains) when signed in, groups matches by target company (putting the seeker's active waiting-request companies first!), and lets the seeker generate/copy a standard D-090 BYOR invite link or company `/referrer?company=<domain>` invite link to send **themselves** via LinkedIn DM, WhatsApp or email.
+
+## 2. Three file-owned rows
+
+1. **`WARM-contracts` (Tier 1, `todo`, dependsOn: `[]`)**
+   - Owns: `shared/warmPathFinder.ts`, `shared/warmPathFinder.test.ts`, `docs/plans/WARM-path-finder.md`, `docs/plans/assignments.json`.
+   - Delivers `WARM_PATH_FINDER_ENABLED = false`, strict RFC-4180 LinkedIn `Connections.csv` parser (handling preamble notes, BOM, quoted fields, 5 MB / 25,000-row bounds), company-name normalizer & deterministic matcher against `PublicCompany[]` (`shared/companies.ts`) + seeker waiting-request companies, and red-first privacy/bounds tests proving no PII serializer exists.
+2. **`WARM-ui` (Tier 1, `todo`, dependsOn: `["WARM-contracts"]`)**
+   - Owns: `client/src/pages/goal/warm-paths/GoalWarmPaths.tsx`, `client/src/pages/goal/warm-paths/warmPaths.test.tsx`, `client/src/App.tsx`, `functions/_middleware.ts`, `scripts/seoRouteCoverage.test.ts`, `client/src/pages/goal/seeker-small/GoalShareHub.tsx`, `docs/plans/GOAL_UI_COVERAGE.md`, `docs/plans/GOAL_UI_MIGRATION.md`, `docs/plans/WARM-path-finder.md`, `docs/plans/assignments.json`.
+   - Delivers `/warm-paths` (linked from `/share` and waiting-request sent states when enabled): explicit consent checkbox before file selection, step-by-step LinkedIn export instructions, instant in-memory match grouped by company, one-tap BYOR / coverage link copy per company, and a prominent `Clear from memory` button (plus automatic clear on unmount). Zero network requests carrying contact names/emails pinned by test!
+3. **`WARM-path-finder` (retained parent -> Tier 1 release row, `todo`, dependsOn: `["WARM-contracts", "WARM-ui"]`)**
+   - Owns: `shared/warmPathFinder.ts`, `shared/warmPathFinder.test.ts`, `design/goal-ui/captures/warm-path-finder/**`, `AGENTS.md`, `docs/PRD.md`, `docs/plans/ROADMAP-versions.md`, `docs/plans/WARM-path-finder.md`, `docs/plans/assignments.json`.
+   - Flips `WARM_PATH_FINDER_ENABLED = true` after real Chromium network-inspection proof (0 contact bytes transmitted), 1280/390/320 captures, axe WCAG 2.2 AA clean scan, and 24 h Sentry watch. Rollback: `WARM_PATH_FINDER_ENABLED = false`.
+
+## Status
+
+- Packet written and split into `WARM-contracts`, `WARM-ui` and retained release row `WARM-path-finder` (D-475) — Claude Code — 2026-12-05. Switch `WARM_PATH_FINDER_ENABLED` starts `false`.

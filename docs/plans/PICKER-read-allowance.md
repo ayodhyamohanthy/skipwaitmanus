@@ -67,4 +67,4 @@ Every session uses one GitHub account, so the hourly ceiling is shared however m
 
 ## Status
 
-- PICKER-read-allowance: todo — registered by D-470 — Claude Code · bc3f — 2026-12-05. Registration is not implementation acceptance.
+- PICKER-read-allowance: done — Claude Code · bc3f — 2026-12-05 — branch `agent/queue/picker-read-allowance`: conditional ETag cache in `<git common dir>/skipwait-next-task/github-read-cache/` (measured consecutive `--status` runs: 54 counted REST / 2 304s -> **0 counted REST / 56 304s**), GraphQL fallback tested live with REST remaining = 0 (returned `NEXT:` in 29 s), <=10m reset wait, plain UTC reset message, and `--status` cost line.
