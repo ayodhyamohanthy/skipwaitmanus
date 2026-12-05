@@ -253,6 +253,56 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "PICKER-run-queue",
+      "title": "A second picker run on one clone waits its turn inside the command instead of answering WAIT, and a run hung for 15 minutes stops holding the lock (D-470)",
+      "row": "D-212",
+      "packet": "docs/plans/PICKER-run-queue.md",
+      "tier": 2,
+      "lane": "picker-run-queue",
+      "branch": "agent/queue/picker-run-queue",
+      "status": "todo",
+      "syncedTo": "D-470",
+      "dependsOn": [],
+      "epic": "D-212",
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskRunQueue.test.ts",
+        "scripts/nextTaskSingleFlight.test.ts",
+        "scripts/nextTaskSingleFlight.testkit.ts",
+        "scripts/nextTaskCommonDirLock.test.ts",
+        "docs/plans/PICKER-run-queue.md",
+        "docs/plans/PICKER-single-flight.md",
+        "docs/BUILD_CONTINUITY.md",
+        "AGENTS.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 5 (D-470): \"let agents pick taks dont make them wait\". Three sessions were turned away by the per-clone run lock in 27 h (Cline, GPT-6.1 Sol · 6873, Cline GPT-6 · 63e0: WAIT on the first try and six 25-second retries, live pid 18888). One run at a time per clone stays (D-324); the second run queues without reading, oldest first; a live holder older than 15 minutes is taken over; release removes only your own lock. Picker only: no claim, eligibility, review, landing or product rule changes. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-read-allowance (different functions, D-309). Lands on green required CI (D-370)."
+    },
+    {
+      "id": "PICKER-read-allowance",
+      "title": "A spent GitHub read allowance no longer stops every agent: unchanged answers are reused with conditional reads, GraphQL is the fallback, and the reset time is named (D-470)",
+      "row": "D-212",
+      "packet": "docs/plans/PICKER-read-allowance.md",
+      "tier": 2,
+      "lane": "picker-read-allowance",
+      "branch": "agent/queue/picker-read-allowance",
+      "status": "todo",
+      "syncedTo": "D-470",
+      "dependsOn": [],
+      "epic": "D-212",
+      "owns": [
+        "scripts/githubReadCache.mjs",
+        "scripts/next-task.mjs",
+        "scripts/nextTaskText.mjs",
+        "scripts/nextTaskReadAllowance.test.ts",
+        "scripts/nextTaskNetworkRetry.test.ts",
+        "docs/plans/PICKER-read-allowance.md",
+        "docs/BUILD_CONTINUITY.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 5 (D-470). Measured Dec 5: one picker run makes 75 REST reads; every session shares one account's 5,000 an hour; it was spent at 11:35 UTC and every session got 403 and STOP. A repeat read with If-None-Match answered 304 and cost nothing; GraphQL has its own allowance (16 of 5,000 used). Cache in the Git common directory, used only on GitHub's own 304 (D-085 unknown rule unchanged). Picker only. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-run-queue (different functions, D-309). Lands on green required CI (D-370)."
+    },
+    {
       "id": "OPS-ai-model-on",
       "title": "Turn on a real AI model on startup credits behind a hard stop: Azure OpenAI (or Anthropic) via the existing router, after the owner's Privacy line and key; durable caps and a live check of every AI feature (D-466)",
       "row": "ROADMAP",
@@ -718,6 +768,9 @@
         "server/locationRoutes.test.ts",
         "client/src/components/location/LocationPicker.tsx",
         "client/src/components/location/locationPicker.test.tsx",
+        "server/_core/index.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/goal/discovery/GoalJobs.tsx",
         "docs/plans/SEARCH-universal.md"
       ],
       "note": "GET /api/locations?q= returns places labelled 'Bengaluru, Karnataka, India' with Remote and 'Remote in <country>'; splitTrailingLocation reads the gazetteer for any place of up to 3 words, with or without 'in'. The picker on /explore, /jobs and the landing box uses it. Public read endpoint for agents (D-443). Captures at 390, 320 and 1280; keyboard and screen reader."
@@ -963,13 +1016,13 @@
       "dependsOn": [],
       "epic": "SEARCH-board-discovery",
       "owns": [
-        "drizzle/deploy/*_board_discovery.sql",
+        "drizzle/deploy/0137_board_discovery.sql",
         "e2e/board-discovery-migration.e2e.ts",
         "docs/KIT_V4_BUILD_PLAN.md",
         "docs/plans/SEARCH-board-discovery.md",
         "docs/plans/assignments.json"
       ],
-      "note": "December 4 D-200/D-223 ruling: SQL-only prerequisite, not a takeover of #2112. Freeze the packet blueprint in red-first MySQL constraints before DDL; reserve the next free number against main and all published reservations only when claimed (none reserved here). KIT_V4_BUILD_PLAN is reservation-only. Guarded apply twice, exact drift refusal, no backfill/old-table/runtime change. Production apply/checksum/schema/readiness proof precedes original schema-dependent landing; #2112 source contracts are evidence, not a dependency. No switch activation."
+      "note": "December 4 D-200/D-223 ruling: SQL-only prerequisite, not a takeover of #2112. Reserved 0137_board_discovery.sql on December 5 against main c5b761ecc and all published origin migration paths (highest0136). Freeze the packet blueprint in red-first MySQL constraints before DDL. KIT_V4_BUILD_PLAN is reservation-only. Guarded apply twice, exact drift refusal, no backfill/old-table/runtime change. Production apply/checksum/schema/readiness proof precedes original schema-dependent landing; #2112 source contracts are evidence, not a dependency. No switch activation."
     },
     {
       "row": "ROADMAP",
@@ -1138,15 +1191,15 @@
       "tier": 2,
       "lane": "search-workday-boards",
       "branch": "agent/queue/search-workday-boards",
-      "status": "architect",
-      "syncedTo": "D-452",
+      "status": "done",
+      "syncedTo": "D-469",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: D-424 ownership rule; robots and terms checked per site; evidence page per company.",
+      "note": "Retired by D-469 (Dec 5 2026): Workday's published terms prohibit automated extraction, so under D-452 (4) it is a permanent no. No build, switch or release; Workday-only companies keep their careers-page link (D-452 (6)).",
       "epic": "ROADMAP"
     },
     {
@@ -1283,7 +1336,7 @@
       "lane": "flywheel-colleague-invite",
       "branch": "agent/queue/flywheel-colleague-invite",
       "status": "todo",
-      "syncedTo": "D-450",
+      "syncedTo": "D-468",
       "dependsOn": [],
       "owns": [
         "client/src/components/referrer-home/ColleagueInviteCard.tsx",
@@ -1292,6 +1345,14 @@
         "shared/colleagueInvite.ts",
         "server/colleagueInviteRoutes.ts",
         "server/colleagueInviteRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "design/goal-ui/captures/colleague-invite/**",
+        "AGENTS.md",
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/FLYWHEEL.md"
       ],
       "note": "Switch COLLEAGUE_INVITE_ENABLED starts off. Count only, never who is waiting; no ledger write, no credit, no badge (D-055). Proof: 1280/390 captures of the card on and off, a test that no reward row is written.",
@@ -15044,7 +15105,7 @@
       "tier": 1,
       "lane": "owner-dec2-directions",
       "branch": "agent/queue/owner-dec2-directions",
-      "status": "in-review",
+      "status": "done",
       "syncedTo": "D-438",
       "dependsOn": [],
       "note": "Built by a Claude Code session on the owner's direct instructions of Dec 2 2026 (he wrote 'go with recommended options' and 'i trust you'); its pull request carries the work and the D-439 to D-446 register entries. No production switch is flipped by it: the agent release order is recorded in D-444.",
@@ -15058,7 +15119,7 @@
       "tier": 2,
       "lane": "agent-read-company-pages",
       "branch": "agent/queue/agent-read-company-pages",
-      "status": "in-review",
+      "status": "done",
       "syncedTo": "D-438",
       "dependsOn": [],
       "note": "Being built by the Claude Code session that registered it (D-447). Proof: a plain curl of /explore/<slug> shows the company's facts in HTML; sitemap lists every company page.",
@@ -15131,7 +15192,7 @@
       "tier": 3,
       "lane": "boot-no-wrong-snapshot",
       "branch": "agent/queue/boot-no-wrong-snapshot",
-      "status": "in-review",
+      "status": "done",
       "syncedTo": "D-449",
       "dependsOn": [],
       "owns": [
@@ -15150,7 +15211,7 @@
       "tier": 2,
       "lane": "fix-schema-bigint-default",
       "branch": "agent/queue/fix-schema-bigint-default",
-      "status": "in-review",
+      "status": "done",
       "syncedTo": "D-449",
       "dependsOn": [],
       "owns": [
@@ -15169,7 +15230,7 @@
       "tier": 2,
       "lane": "fix-invite-locked-link",
       "branch": "agent/queue/fix-invite-locked-link",
-      "status": "in-review",
+      "status": "done",
       "syncedTo": "D-449",
       "dependsOn": [],
       "owns": [

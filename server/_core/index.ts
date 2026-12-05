@@ -51,6 +51,7 @@ import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askI
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerImpactCardRoutes } from "../impactCardRoutes";
+import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
@@ -226,6 +227,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // MOBILE-both-prompt (D-414): a read only; 404 while BOTH_ROLES_PROMPT is off.
   registerBothRolesPromptRoutes(app, { resolveIdentity });
   registerImpactCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  registerColleagueInviteRoutes(app, { resolveIdentity });
 
   // Dev session routes read JSON bodies, so they register after the parsers.
   // WorkOS AuthKit takes precedence over the dev fallback when configured.

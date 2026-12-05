@@ -19,6 +19,7 @@ import { Link } from "wouter";
 import { GoalAppShell, GoalButton, GoalErrorState, GoalNextStep, GoalNum, GoalPassReasons, GoalSheet, GoalStatus, GoalTextInput, GoalVerifiedMark, useOnlineStatus, type GoalStatusValue } from "@/components/goal";
 import { companyName, isAccepted, referrerPendingCopy, stageOf, type StageLabel } from "@/components/thread/threadModel";
 import { formatDayTime } from "@/lib/displayPrefs";
+import { hapticTick } from "@/lib/deviceNative";
 import type { ThreadMessage, ThreadRequest, ThreadRole } from "@/lib/threadApi";
 import { functionEyebrow } from "@shared/jobFunctions";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
@@ -232,7 +233,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                 </label>
                 <div className="mt-3 flex items-center gap-2">
                   <GoalButton variant="ghost" flush size="sm" onClick={close}>Cancel</GoalButton>
-                  <GoalButton variant="outline" size="sm" busy={busy} busyLabel="Accepting…" disabledReason={!attested ? "Confirm the official process first" : offline} onClick={() => { void run(props.onAccept, "We could not accept this request"); }}>Accept</GoalButton>
+                  <GoalButton variant="outline" size="sm" busy={busy} busyLabel="Accepting…" disabledReason={!attested ? "Confirm the official process first" : offline} onClick={() => { hapticTick(); void run(props.onAccept, "We could not accept this request"); }}>Accept</GoalButton>
                 </div>
               </div>
             ) : null}
@@ -244,7 +245,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                 <GoalTextInput id="referrer-reference-id" className="mt-2" value={reference} maxLength={40} onChange={event => setReference(event.target.value)} placeholder="e.g. TC-4410" autoComplete="off" />
                 <div className="mt-3 flex items-center gap-2">
                   <GoalButton variant="ghost" flush size="sm" onClick={close}>Cancel</GoalButton>
-                  <GoalButton variant="outline" size="sm" busy={busy} busyLabel="Saving…" disabledReason={offline} onClick={() => { void run(() => props.onMarkReferred(reference.trim() || undefined), "We could not mark this as referred"); }}>Confirm</GoalButton>
+                  <GoalButton variant="outline" size="sm" busy={busy} busyLabel="Saving…" disabledReason={offline} onClick={() => { hapticTick(); void run(() => props.onMarkReferred(reference.trim() || undefined), "We could not mark this as referred"); }}>Confirm</GoalButton>
                 </div>
               </div>
             ) : null}
