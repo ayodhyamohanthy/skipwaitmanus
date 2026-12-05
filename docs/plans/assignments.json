@@ -718,6 +718,9 @@
         "server/locationRoutes.test.ts",
         "client/src/components/location/LocationPicker.tsx",
         "client/src/components/location/locationPicker.test.tsx",
+        "server/_core/index.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/goal/discovery/GoalJobs.tsx",
         "docs/plans/SEARCH-universal.md"
       ],
       "note": "GET /api/locations?q= returns places labelled 'Bengaluru, Karnataka, India' with Remote and 'Remote in <country>'; splitTrailingLocation reads the gazetteer for any place of up to 3 words, with or without 'in'. The picker on /explore, /jobs and the landing box uses it. Public read endpoint for agents (D-443). Captures at 390, 320 and 1280; keyboard and screen reader."
@@ -963,13 +966,13 @@
       "dependsOn": [],
       "epic": "SEARCH-board-discovery",
       "owns": [
-        "drizzle/deploy/*_board_discovery.sql",
+        "drizzle/deploy/0137_board_discovery.sql",
         "e2e/board-discovery-migration.e2e.ts",
         "docs/KIT_V4_BUILD_PLAN.md",
         "docs/plans/SEARCH-board-discovery.md",
         "docs/plans/assignments.json"
       ],
-      "note": "December 4 D-200/D-223 ruling: SQL-only prerequisite, not a takeover of #2112. Freeze the packet blueprint in red-first MySQL constraints before DDL; reserve the next free number against main and all published reservations only when claimed (none reserved here). KIT_V4_BUILD_PLAN is reservation-only. Guarded apply twice, exact drift refusal, no backfill/old-table/runtime change. Production apply/checksum/schema/readiness proof precedes original schema-dependent landing; #2112 source contracts are evidence, not a dependency. No switch activation."
+      "note": "December 4 D-200/D-223 ruling: SQL-only prerequisite, not a takeover of #2112. Reserved 0137_board_discovery.sql on December 5 against main c5b761ecc and all published origin migration paths (highest0136). Freeze the packet blueprint in red-first MySQL constraints before DDL. KIT_V4_BUILD_PLAN is reservation-only. Guarded apply twice, exact drift refusal, no backfill/old-table/runtime change. Production apply/checksum/schema/readiness proof precedes original schema-dependent landing; #2112 source contracts are evidence, not a dependency. No switch activation."
     },
     {
       "row": "ROADMAP",
@@ -1138,15 +1141,15 @@
       "tier": 2,
       "lane": "search-workday-boards",
       "branch": "agent/queue/search-workday-boards",
-      "status": "architect",
-      "syncedTo": "D-452",
+      "status": "done",
+      "syncedTo": "D-469",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: D-424 ownership rule; robots and terms checked per site; evidence page per company.",
+      "note": "Retired by D-469 (Dec 5 2026): Workday's published terms prohibit automated extraction, so under D-452 (4) it is a permanent no. No build, switch or release; Workday-only companies keep their careers-page link (D-452 (6)).",
       "epic": "ROADMAP"
     },
     {
@@ -1283,7 +1286,7 @@
       "lane": "flywheel-colleague-invite",
       "branch": "agent/queue/flywheel-colleague-invite",
       "status": "todo",
-      "syncedTo": "D-450",
+      "syncedTo": "D-468",
       "dependsOn": [],
       "owns": [
         "client/src/components/referrer-home/ColleagueInviteCard.tsx",
@@ -1292,6 +1295,14 @@
         "shared/colleagueInvite.ts",
         "server/colleagueInviteRoutes.ts",
         "server/colleagueInviteRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "design/goal-ui/captures/colleague-invite/**",
+        "AGENTS.md",
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/FLYWHEEL.md"
       ],
       "note": "Switch COLLEAGUE_INVITE_ENABLED starts off. Count only, never who is waiting; no ledger write, no credit, no badge (D-055). Proof: 1280/390 captures of the card on and off, a test that no reward row is written.",
