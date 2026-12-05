@@ -59,4 +59,4 @@ Shares `scripts/next-task.mjs` with `PICKER-read-allowance`, which touches only 
 
 ## Status
 
-- PICKER-run-queue: todo — registered by D-470 — Claude Code · bc3f — 2026-12-05. Registration is not implementation acceptance.
+- PICKER-run-queue: done — Claude Code · bc3f — 2026-12-05 — branch `agent/queue/picker-run-queue`: FIFO common-dir run queue (`waitForRunTurn`), 15-minute hung-holder takeover (`RUN_LOCK_HUNG_MS`), pid-verified `releaseRunLock`, 30-minute bounded wait (`RUN_QUEUE_MAX_MS`), legacy worktree-local lock waiting, and 27/27 focused tests in `nextTaskRunQueue.test.ts`, `nextTaskSingleFlight.test.ts` and `nextTaskCommonDirLock.test.ts`.

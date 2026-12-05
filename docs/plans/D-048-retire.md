@@ -399,7 +399,78 @@ Measured on the task branch after merging main `ad7d42dc0` with `git grep -l -E 
 - **The legacy `/plans` page and its parts.** Still served for hosted-checkout returns and the plan-family rollback; registered December 4 as `D-048-K-kit-plans-legacy` (§5a), a money-path design call this packet does not make (D-219, D-221).
 - **Prices, legal text, the login rule, what is on sale.** Untouched.
 
+## 5b. D-048-K-kit-request-states (December 5, 2026)
+
+Seeker moment: someone returning to thank their referrer needs to know whether
+requests are loading, failed to load or contain no hire, and to recover without
+losing their place (loop L3). The D-437 acceptance target is visible, static
+loading with the existing slow reassurance; an honest server/offline failure;
+keyboard-accessible retry and return controls at 1280, 390 and 320; no invented
+hire, repeated mutation or changed copy. All supported language and entry-path
+behavior stays with the existing page. This presentation change adds no event,
+provider, price, route, switch or migration.
+
+Original preflight: main `1d2989249`, instructions, BRIEF/PRD/AGENTS, continuity,
+collaboration, DESIGN and this packet read through D-468. No prior implementation
+or PR existed then; the published claim was `b53799633`. The first claim
+returned the shared-picker lock; its first 25-second retry acquired the lock and
+assigned `Cline GPT-6 · 9b36`. The original dirty checkout remained untouched;
+that earlier isolated worktree used the owner's shared `node_modules` symlink. D-464–468
+do not change this row's request-state scope. Shared ratchet-baseline edits must
+preserve the Saved Alerts holder's removal when integrating main.
+
+Design call under the registered D-332 task: keep both shared exports and every
+prop/callback. Use `GoalSkeletonRows` for static loading with visible existing
+copy, `GoalErrorState` for the ink error/retry, and an outline `GoalButton` for
+the existing return action. No primary commit exists in a failed read. The
+existing `/landed` query, fifteen-second slow threshold, minimum loading hold,
+authentication, thank-you and pay-forward behavior are unchanged.
+
+Before proof: the existing capture harness with committed fictional fixtures
+captured loading/error at 1280 and 390 from the actual baseline production
+bundle. Both error viewports have zero overflow and no unmatched API request;
+the expected 503/query failure and SDK-free local-auth notice are retained in
+the receipt. Screenshots confirm the old pink error surface and blue kit button.
+The baseline `pnpm build` completed with exit 0. The source retirement regression
+failed on kit imports before replacement (five existing cases passed). Component
+execution initially failed worker startup; a standalone jsdom import took
+76,880 ms, exceeding Vitest's 60-second startup allowance on a machine whose
+load average exceeded 800. No timeout or test was weakened. Candidate proof was
+pending at the original handoff.
+
+Takeover — `GPT-6.1 Sol · 1918`, December 5, 2026, [PR #2126](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2126),
+head `a47eef74d23070d1cbce8a028ff340a711c43701`: the clean worktree's own
+`pnpm install --frozen-lockfile` passed in 5m 22.6s without a tracked-file change.
+With `LANG=en_US.UTF-8 TMPDIR=/private/tmp` and `--maxWorkers=1`, the baseline
+`requestStates.goal.test.tsx` passed all 6 cases in 12.54s; `goalBoundary.test.ts`
+reproduced the sole failure at `65:23`, expecting `[]` and receiving only
+`components/requests/RequestStates.tsx` (1 failed, 2 passed, 2.50s). The bounded
+repair registers that exact migrated module, whose only live consumer is
+`GoalLanded`; every boundary assertion and the `ALLOWLIST` regex remain unchanged.
+After registration, the same environment and worker setting with `pnpm exec
+vitest run` over `goalBoundary.test.ts`, `requestStates.goal.test.tsx` and
+`inplaceRetirement.test.ts` passed 3 files / 15 tests in 16.91s. `pnpm check`
+(`tsc --noEmit`) passed with exit 0. `git diff --check` passed; the boundary diff
+is exactly the two-line registration/comment. Current-head required CI,
+candidate build/captures and canonical acceptance remain pending.
+
+| Ported assertions / contract | Destination |
+|---|---|
+| Existing retirement checks and live consumer | All five existing cases in `inplaceRetirement.test.ts` remain; an additional case refuses kit imports/tokens and the obsolete ratchet allowance. |
+| Existing landed thank-you, consent, empty, auth and error behavior | `landed.test.tsx` and `goal/seeker-small/landedGoal.test.tsx` remain unchanged. |
+| Loading announcement, busy marker, slow reassurance, static skeleton | New `requestStates.goal.test.tsx` checks the retained copy/markers and no pulse; the page case checks the unchanged 15-second threshold. |
+| Error title/detail/reassurance, retry and dismiss callbacks | New component checks preserve exact strings and one call per click, focusability, goal controls and no primary; the page case retries one failed read into the existing empty state. |
+| Private read during auth loading | New page case requires the loading state and zero request reads. |
+| Ratchet allowance | Remove only the `RequestStates.tsx` kit-import allowance; every other allowance and released surface stays. |
+
+Gauge target: intent 2 + win 2 + trust 2 + return 1 = 7/8. Existing L3 journey
+owns return; no new reminder is promised. Agent target: read 2 + act 2 = 4/4
+through the same signed-in accessible browser controls. These targets do not
+claim completed canonical or real-device acceptance.
+
 ## Status
+
+- D-048-K-kit-request-states: in progress — GPT-6.1 Sol · 1918 — 2026-12-05 — branch `agent/queue/d048-k-kit-request-states`, takeover `a47eef74d`, PR #2126; baseline request states 6/6 green (12.54s), boundary red only for the missing exact `RequestStates.tsx` registration (1 failed/2 passed, 2.50s); registration repaired, focused suites 15/15 green (16.91s), `pnpm check` and `git diff --check` pass; current-head required CI, candidate build/captures and canonical acceptance pending.
 
 - D-048-K-kit: in progress — Claude Code · 1239 — 13 importers left: SavedAlerts, RequestStates, ClaimedReview, TrustPrivacy, Plans, PendingCheckoutReturn, PlanCards, PlansCredits, PlansKitSections, PlansReference, SeekerSignIn, seeker-sign-in/PasswordForm, seeker-sign-in/CheckEmailStep (plus `index.css` and the layer tests, §5a). 2026-12-04, branch `agent/queue/d048-k-kit`, PR #1656. Deleted the dead and unreachable importers and ported their tests (§5a); registered rows `D-048-K-kit-saved-alerts`, `-request-states`, `-claimed-review`, `-privacy-link`, `-plans-legacy` and `-company-claim-signin` and made them dependencies of this row. The kit layer itself is not deleted; the row stays open.
 - D-048-K-kit: moved to a fresh branch — Claude Code · db76 — 2026-12-04. Partial PR #1656 (dead importers deleted, six follow-up rows registered) merged from `agent/queue/d048-k-kit`, and the picker counts a merged task branch as landed. So this `todo` row read done, and `D-048-dark-mode` (which waits for it under D-413 (2)) was handed out to land. Following D-189 and D-373 (6), the row now uses `agent/queue/d048-k-kit-layer`. Scope, dependencies, tier and queue position are unchanged; the layer deletion in §5a is still owed.
