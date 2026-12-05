@@ -3,8 +3,28 @@
 > Read `docs/BRIEF.md` first. Two Tier 1 rows through the picker: `SESSION-revocation-migration`, then `SESSION-per-device-signout`.
 
 ## Status
-SESSION-revocation-migration: focused-verified locally — GPT-6.1 Sol · a035 — 2026-12-02; 21 migration checks, typechecks and 27 Vitest pass; exact-head CI/production pending.
-SESSION-per-device-signout: todo — declaration/readiness and auth implementation follow recorded production migration proof.
+SESSION-revocation-migration: 0135 applied in production run 46858202489 / job 143383617195; independent migration-ledger checksum and post-create schema readback remain unverified. December 2 local proof: 21 migration checks, typechecks and 27 Vitest pass — GPT-6.1 Sol · a035.
+SESSION-per-device-signout: local tests-only WIP checkpoint — GPT-6.1 Sol · 3879 — 2026-12-05 — 0135 applied in run 46858202489 / job 143383617195; independent ledger checksum and post-create shape remain unverified; no implementation in this checkpoint, not ready for a pull request. Later takeover is recorded below.
+
+### December 5 read receipt and migration prerequisite
+
+Read receipt: current main `217dc274a`, task branch `agent/queue/session-per-device-signout` at `0c9142909`; source instructions and decisions D-437–D-468 checked for this tests-only checkpoint. The older picker repair [PR #1782](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1782) already landed; do not repeat it. This records existing task execution, not a new owner decision or release permission.
+
+Production evidence supplied by the parent: migration [PR #1942](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1942), [comment 7342917077](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1942#issuecomment-7342917077), [CI run 46858202625](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46858202625), and [production migration run 46858202489 / job 143383617195](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46858202489/job/143383617195) record application of `0135_session_revocations.sql`. Expected SQL SHA-256: `cad42392a793ffc99248ca3e423c5cac992243c5ea2ccb9638666abf76d98187`. Application evidence does not establish the independent ledger/checksum and post-create shape readback required below.
+
+**Next prerequisite:** through the existing protected NEWDB transport, perform SELECT-only production reads of the migration ledger and `information_schema`. Record that 0135's applied checksum matches the digest above, then verify the actual base table and InnoDB engine, exact column types/defaults/nullability/extra attributes and binary UUID collation, complete primary/user BTREE indexes, restrictive same-database user foreign key, and named enforced UUID/user/reason checks against the frozen contract below. Missing or incompatible evidence keeps schema declarations, readiness and runtime implementation pending. Do not repeat the migration or change production data to obtain this proof.
+
+This worker cannot perform that readback: existing routes provide insufficient metadata, no database credentials are available locally, and GitHub API reads returned 403. Keep the prerequisite explicit until the SELECT-only protected transport produces independently recorded checksum and metadata evidence; no bypass or new runtime is authorized here.
+
+### Red-first SDK evidence (December 5, 2026)
+
+`PATH=/usr/local/bin:$PATH pnpm vitest run server/_core/sdk.perDevice.test.ts --maxWorkers=1` completed **before the hosted-SID fixture correction**: exit 1, **9 failed / 3 passed (12 tests)**, duration 5.62 s. Collection succeeded. Failures reproduced account-wide logout, missing stored-chain enforcement, global revocation during renewed-cookie logout, absent legacy UUID, accepted malformed SSID, 30-day issuance/renewal and premature idle expiry, and swallowed logout read/write failures. Independent login chains, explicit global cutoff and daily provenance-preserving renewal passed.
+
+The corrected fixtures give A/B distinct cookie-only session chains; only the 366-day provenance test explicitly supplies a hosted SID. The explicit global-reset control remains. Retained log `sh_2469f90910026c2Bg51bUq91Cf.out` confirms the corrected focused run of `pnpm vitest run server/_core/sdk.perDevice.test.ts --maxWorkers=1`: **9 failed / 3 passed (12 tests), 4.39 s**, with the same nine behavior gaps above. No repeat Vitest run was made for this evidence correction.
+
+The combined command was interrupted after `pnpm check` started `tsc --noEmit`, with no completion or exit status. This final correction attempted `PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin pnpm check` once in the background with a 120-second limit; the tool returned `opencode-pty request timed out` without a completion or exit status. Typecheck remains **unverified**; no retry or further environment debugging was performed.
+
+The parent reports later task-remote takeover by GPT-6.1 Sol · 67b9 at `d67e614d9`. Preserve this local test/packet checkpoint separately and reconcile its tests as source material, not ownership or implementation authority. This checkpoint contains no runtime, schema or readiness implementation; it is WIP, not green acceptance or release proof.
 
 ## 10/10 precheck (D-437 (4))
 **What a person expects:**
@@ -17,6 +37,12 @@ SESSION-per-device-signout: todo — declaration/readiness and auth implementati
 - Being signed out unexpectedly.
 - A signed-out device that still works.
 - A stolen cookie that outlives a password reset.
+
+### Sign-out 10/10 checklist (D-437/D-438; proof pending)
+- **People and entry paths:** seekers finishing requests, referrers reviewing and administrators managing the service keep simultaneous desktop/phone sessions through every permitted sign-in method. Each chain is independent; renewal preserves the original authentication time, credential and method, without weakening referrer work-email proof or founder access.
+- **Security and continuity:** sign-out ends that chain, including original, renewed and legacy cookies; a stolen replay never regains access. Explicit all-device revocation, password reset, suspension and administrator action still end every chain. Missing legacy chain IDs derive one stable UUID; malformed supplied IDs are refused.
+- **Persistence and recovery:** revocations survive process changes; storage failures fail closed for access and remain distinguishable from an unauthenticated/revoked cookie at logout. Offline or failed sign-out never claims completion; a truthful error offers a safe retry that affects only the intended chain.
+- **Lifetime and proof:** 365-day idle JWT and cookie lifetimes match, with daily renewal preserving provenance beyond a year. Signed-in seeker/referrer/admin journeys, slow/offline recovery, keyboard and screen-reader use, supported languages and 1280/375 captures remain required. This checklist and the SDK regressions are test/planning work only; production migration ledger/checksum/schema readback precedes schema, readiness and runtime implementation.
 
 ### Migration-only 10/10 precheck (D-437/D-438)
 Acceptance defined before implementation in checkpoint `01c33210a`; local migration evidence follows below, not production or journey proof:
@@ -81,7 +107,7 @@ Coverage includes empty and populated apply-twice, unchanged users/canonical-per
 
 Failures encountered and resolved, not hidden: the initial static assertion mistook `REPLACE(...)` and FK clauses for mutation; its replacement checks SQL statement constructs and has unsafe/safe regression examples. The first complete DB run had 20 passes and one fixture error: MySQL forbids `ON UPDATE CASCADE` on checked `userId`. That fixture now changes only the update rule to valid `NO ACTION`, isolating drift from the exact `RESTRICT` contract without removing the positive CHECK or weakening the refusal assertion. No SQL contract change was needed after real execution.
 
-**Remaining proof:** exact-head CI and guarded production apply/checksum/schema evidence remain unverified. The dependent sign-out row implements declaration/readiness only after that proof. No full suite/build was run in this worker slice. Signed-in seeker/referrer/admin desktop/phone journeys, accessibility/language behavior, slow/offline sign-out/retry and live screenshots belong to the next child and D-438 QA/language rows, not this local migration proof.
+**Remaining proof:** December 5 application/CI evidence is recorded above; independent production migration-ledger checksum and post-create schema readback remain unverified. The dependent sign-out row implements declaration/readiness and runtime only after that proof. No full suite/build was run in this worker slice. Signed-in seeker/referrer/admin desktop/phone journeys, accessibility/language behavior, slow/offline sign-out/retry and live screenshots belong to the next child and D-438 QA/language rows, not this local migration proof.
 
 **SESSION-per-device-signout.**
 - **Schema/readiness:** owns the `sessionRevocations` export in `drizzle/schema.ts`, matching the frozen 0135 SQL, and its SELECT-only readiness contract in `server/schemaReconcile.ts`; implement only after recorded production migration apply/checksum/schema proof.
