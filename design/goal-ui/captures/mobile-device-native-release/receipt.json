@@ -1,0 +1,696 @@
+{
+  "sourceCommit": "9e0f0bc0b1f0eca18cae6be72c2ff0115d1583e4",
+  "baseCommit": "1018d6952a4afc4cfa0e8888bd8d41c50d57cd4d",
+  "browser": "151.0.7922.34",
+  "sourceNativeFlag": false,
+  "manifestHasShareTarget": false,
+  "fixtureOnly": true,
+  "activationProof": false,
+  "nativeApiEvidence": "recorded stubs; not physical sharing, clipboard permission or vibration proof",
+  "sourceHashes": {
+    "client/src/lib/deviceNative.ts": "8938733eb4105cf24963657128d3837df0399db2078aa56076af6d63c3880e51",
+    "client/public/manifest.webmanifest": "503e27fdff5b565337b850ee67ab145edfa4a8dc9ec130edb10f87583397381c"
+  },
+  "captures": [
+    {
+      "name": "seeker-off-320",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "documentWidth": 320,
+      "bodyWidth": 320,
+      "scrollHeight": 1690,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "a313f33faa374210706066a365d4d346d61608fe987c6ea65f7dceeb890190f2",
+      "png": {
+        "width": 320,
+        "height": 1690
+      }
+    },
+    {
+      "name": "seeker-on-320",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "documentWidth": 320,
+      "bodyWidth": 320,
+      "scrollHeight": 1742,
+      "horizontalOverflow": 0,
+      "controls": [
+        {
+          "x": 3,
+          "y": 392,
+          "width": 138.609375,
+          "height": 44
+        }
+      ],
+      "sha256": "a3a03f9dfae7245ffa43940a84e30847a3c720ca6facc5366cde3c6b195796c0",
+      "png": {
+        "width": 320,
+        "height": 1742
+      }
+    },
+    {
+      "name": "seeker-on-320-pasted",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "documentWidth": 320,
+      "bodyWidth": 320,
+      "scrollHeight": 1930,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "18ce5b835d491714b3c22c0233a987da7fc018c66ba3a58874f3a80eeb71e3c9",
+      "png": {
+        "width": 320,
+        "height": 1930
+      }
+    },
+    {
+      "name": "referrer-off-320",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "documentWidth": 320,
+      "bodyWidth": 320,
+      "scrollHeight": 2328,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "c54c69fc6f5d37f0bc4e41985e26b4e629c0c3c25cc6ae7de8db856683f53ebc",
+      "png": {
+        "width": 320,
+        "height": 2328
+      }
+    },
+    {
+      "name": "referrer-on-320",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "documentWidth": 320,
+      "bodyWidth": 320,
+      "scrollHeight": 2328,
+      "horizontalOverflow": 0,
+      "controls": [
+        {
+          "x": 33,
+          "y": 1662,
+          "width": 116.234375,
+          "height": 44
+        }
+      ],
+      "sha256": "2d7080743b9069f2226799e62df80f00bc04e58861f42a0b91746888b391536a",
+      "png": {
+        "width": 320,
+        "height": 2328
+      }
+    },
+    {
+      "name": "seeker-off-390",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "scrollHeight": 1562,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "5365bd098c8bbdb82f229026cc11d1b10a3f8dfdd960ba8fcdaf1d2ebdf26863",
+      "png": {
+        "width": 390,
+        "height": 1562
+      }
+    },
+    {
+      "name": "seeker-on-390",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "scrollHeight": 1614,
+      "horizontalOverflow": 0,
+      "controls": [
+        {
+          "x": 3,
+          "y": 368,
+          "width": 138.609375,
+          "height": 44
+        }
+      ],
+      "sha256": "573388ef3ecad71425bae08c2b88494797244c80c0def951973975bcdc565593",
+      "png": {
+        "width": 390,
+        "height": 1614
+      }
+    },
+    {
+      "name": "seeker-on-390-paste-denied",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "scrollHeight": 1654,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "c599efb66209a1a28b0c15ac58bdb8ce30b67cdc9f923d19926198719ea71ac5",
+      "png": {
+        "width": 390,
+        "height": 1654
+      }
+    },
+    {
+      "name": "seeker-on-390-pasted",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "scrollHeight": 1742,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "6baf48dc2c65d097d4c2ff7b05ca052f5da0e211bd64511f708a2262fd9ec99f",
+      "png": {
+        "width": 390,
+        "height": 1742
+      }
+    },
+    {
+      "name": "referrer-off-390",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "scrollHeight": 2168,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "3f46a1c2b871b387995b9ee58caf8cfb9231a5653650e97d6dd4416b8ea46d26",
+      "png": {
+        "width": 390,
+        "height": 2168
+      }
+    },
+    {
+      "name": "referrer-on-390",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "scrollHeight": 2168,
+      "horizontalOverflow": 0,
+      "controls": [
+        {
+          "x": 33,
+          "y": 1542,
+          "width": 116.234375,
+          "height": 44
+        }
+      ],
+      "sha256": "2983da66a82e6ac8cf5e2dc6a716745598b4ade3564fab1669c9f8e71ba95f86",
+      "png": {
+        "width": 390,
+        "height": 2168
+      }
+    },
+    {
+      "name": "referrer-on-390-copy-recovery",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "scrollHeight": 2192,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "8b569f591c7dc8892e7ab74b264f7f63766b3511a27400481a6c5640e7456f78",
+      "png": {
+        "width": 390,
+        "height": 2192
+      }
+    },
+    {
+      "name": "referrer-on-390-manual-copy",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "scrollHeight": 2212,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "3ae382523371fed93af0456b07a5b159f06cc9ce88ba62b9c0edd53c68754d60",
+      "png": {
+        "width": 390,
+        "height": 2212
+      }
+    },
+    {
+      "name": "referrer-on-390-offline",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "scrollHeight": 2268,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "0abe33d15693ae60abd5ed3bc3feb0a02846447cb01315c826c6378f62071466",
+      "png": {
+        "width": 390,
+        "height": 2268
+      }
+    },
+    {
+      "name": "seeker-off-1280",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "documentWidth": 1280,
+      "bodyWidth": 1280,
+      "scrollHeight": 1266,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "70e1aa10bdfc857ca6aeb68d405ed8f1d21be248dae300221f45e96bd174c834",
+      "png": {
+        "width": 1280,
+        "height": 1266
+      }
+    },
+    {
+      "name": "seeker-on-1280",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "documentWidth": 1280,
+      "bodyWidth": 1280,
+      "scrollHeight": 1266,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "70e1aa10bdfc857ca6aeb68d405ed8f1d21be248dae300221f45e96bd174c834",
+      "png": {
+        "width": 1280,
+        "height": 1266
+      }
+    },
+    {
+      "name": "referrer-off-1280",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "documentWidth": 1280,
+      "bodyWidth": 1280,
+      "scrollHeight": 1600,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "c73b2a97e3bcb8f4d08bb5c74b7413ed65217237b5216107e7d34b3958421eba",
+      "png": {
+        "width": 1280,
+        "height": 1600
+      }
+    },
+    {
+      "name": "referrer-on-1280",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "documentWidth": 1280,
+      "bodyWidth": 1280,
+      "scrollHeight": 1600,
+      "horizontalOverflow": 0,
+      "controls": [],
+      "sha256": "c73b2a97e3bcb8f4d08bb5c74b7413ed65217237b5216107e7d34b3958421eba",
+      "png": {
+        "width": 1280,
+        "height": 1600
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "seeker-on-320-resize",
+      "phoneDesktopPhoneWithoutReload": true
+    },
+    {
+      "name": "seeker-on-320-paste",
+      "readsForValidTap": 1,
+      "fieldMatchesFixture": true,
+      "previewShown": true
+    },
+    {
+      "name": "referrer-off-320-copy",
+      "nativeShares": 0,
+      "copies": 1
+    },
+    {
+      "name": "referrer-on-320-share",
+      "methodsAfterThreeTaps": 3,
+      "cancellationCopies": 0,
+      "errorFallbackCopies": 1,
+      "status": "Link copied."
+    },
+    {
+      "name": "referrer-on-320-resize",
+      "phoneDesktopPhoneWithoutReload": true
+    },
+    {
+      "name": "seeker-on-390-resize",
+      "phoneDesktopPhoneWithoutReload": true
+    },
+    {
+      "name": "seeker-on-390-paste-denied",
+      "fieldUnchanged": true,
+      "manualPasteGuidance": true
+    },
+    {
+      "name": "seeker-on-390-paste",
+      "readsForValidTap": 1,
+      "fieldMatchesFixture": true,
+      "previewShown": true
+    },
+    {
+      "name": "referrer-off-390-copy",
+      "nativeShares": 0,
+      "copies": 1
+    },
+    {
+      "name": "referrer-on-390-share",
+      "methodsAfterThreeTaps": 3,
+      "cancellationCopies": 0,
+      "errorFallbackCopies": 1,
+      "status": "Link copied."
+    },
+    {
+      "name": "referrer-on-390-manual-copy",
+      "failedShareAndCopy": true,
+      "truthfulManualCopyGuidance": true
+    },
+    {
+      "name": "referrer-on-390-offline",
+      "navigatorOnline": false,
+      "cachedLinkRetained": true,
+      "pauseDisabled": true
+    },
+    {
+      "name": "referrer-on-390-resize",
+      "phoneDesktopPhoneWithoutReload": true
+    },
+    {
+      "name": "referrer-off-1280-copy",
+      "nativeShares": 0,
+      "copies": 1
+    },
+    {
+      "name": "referrer-on-1280-copy",
+      "nativeShares": 0,
+      "copies": 1
+    }
+  ],
+  "apiFixtures": [
+    {
+      "name": "seeker-off-320",
+      "unprovidedPaths": [
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications"
+        },
+        {
+          "method": "GET",
+          "path": "/api/work-items"
+        }
+      ],
+      "interceptedWrites": []
+    },
+    {
+      "name": "seeker-on-320",
+      "unprovidedPaths": [
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications"
+        },
+        {
+          "method": "GET",
+          "path": "/api/work-items"
+        }
+      ],
+      "interceptedWrites": [
+        {
+          "method": "POST",
+          "path": "/api/job-link/preview"
+        }
+      ]
+    },
+    {
+      "name": "referrer-off-320",
+      "unprovidedPaths": [
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications"
+        }
+      ],
+      "interceptedWrites": []
+    },
+    {
+      "name": "referrer-on-320",
+      "unprovidedPaths": [
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications"
+        }
+      ],
+      "interceptedWrites": []
+    },
+    {
+      "name": "seeker-off-390",
+      "unprovidedPaths": [
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications"
+        },
+        {
+          "method": "GET",
+          "path": "/api/work-items"
+        }
+      ],
+      "interceptedWrites": []
+    },
+    {
+      "name": "seeker-on-390",
+      "unprovidedPaths": [
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications"
+        },
+        {
+          "method": "GET",
+          "path": "/api/work-items"
+        }
+      ],
+      "interceptedWrites": [
+        {
+          "method": "POST",
+          "path": "/api/job-link/preview"
+        }
+      ]
+    },
+    {
+      "name": "referrer-off-390",
+      "unprovidedPaths": [
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications"
+        }
+      ],
+      "interceptedWrites": []
+    },
+    {
+      "name": "referrer-on-390",
+      "unprovidedPaths": [
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications"
+        }
+      ],
+      "interceptedWrites": []
+    },
+    {
+      "name": "seeker-off-1280",
+      "unprovidedPaths": [
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications"
+        },
+        {
+          "method": "GET",
+          "path": "/api/work-items"
+        }
+      ],
+      "interceptedWrites": []
+    },
+    {
+      "name": "seeker-on-1280",
+      "unprovidedPaths": [
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications"
+        },
+        {
+          "method": "GET",
+          "path": "/api/work-items"
+        }
+      ],
+      "interceptedWrites": []
+    },
+    {
+      "name": "referrer-off-1280",
+      "unprovidedPaths": [
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications"
+        }
+      ],
+      "interceptedWrites": []
+    },
+    {
+      "name": "referrer-on-1280",
+      "unprovidedPaths": [
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications"
+        }
+      ],
+      "interceptedWrites": []
+    }
+  ],
+  "desktopComparisons": [
+    {
+      "name": "seeker-1280",
+      "byteIdentical": true,
+      "changedChannels": 0
+    },
+    {
+      "name": "referrer-1280",
+      "byteIdentical": true,
+      "changedChannels": 0
+    }
+  ],
+  "pageErrors": [],
+  "failure": null
+}

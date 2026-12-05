@@ -1,0 +1,168 @@
+{
+ "task": "D-048-K-employer-talent",
+ "session": "Claude Code · 5825",
+ "date": "2026-12-04",
+ "method": "Vite production client builds (vite build) of both commits, each served as static files on 127.0.0.1; every /api call fulfilled by the committed synthetic fixtures in design/goal-ui/captures/d048-k-employer-talent/fixtures via scripts/kit-screens/capture.mjs --goal employer-talent (1280x900 @1x, 390x844 @2x, reduced motion, en-US, Asia/Kolkata, fixed clock). No real backend, sign-in, unlock, intro or payment; no production data.",
+ "before": {
+  "source": "origin/main 9c78d456b17fb9cde530b6327d9436a8dfb37561 (TalentDiscovery.tsx: kit body behind goalSurfaceOn('employer-talent'); employer-talent in RELEASED since b9f7784bf)",
+  "chunks": {
+   "TalentDiscovery": "9.02 kB",
+   "GoalEmployerTalent": "8.86 kB"
+  }
+ },
+ "after": {
+  "source": "agent/queue/d048-k-employer-talent-fresh 16dc05a5b (TalentDiscovery.tsx: lazy goal wrapper only, no switch)",
+  "chunks": {
+   "TalentDiscovery": "0.52 kB",
+   "GoalEmployerTalent": "8.93 kB"
+  }
+ },
+ "states": [
+  "default",
+  "profile (View profile clicked)",
+  "intro-sent (Send intro request clicked)",
+  "unlock-pending (Unlock clicked, POST held)",
+  "empty",
+  "error (list 503)",
+  "loading (list held)"
+ ],
+ "result": {
+  "pairs": 14,
+  "byteIdentical": 14,
+  "zeroPixelDiff": 14,
+  "horizontalOverflowPx": 0,
+  "pageErrors": 0
+ },
+ "unmatchedApi": {
+  "note": "identical in every before and after run; answered 404 by the harness",
+  "calls": [
+   "GET /api/account/preferences",
+   "GET /api/notifications"
+  ]
+ },
+ "committed": [
+  "default-1280.png",
+  "default-390.png",
+  "profile-1280.png",
+  "profile-390.png"
+ ],
+ "pairs": [
+  {
+   "file": "default-1280.png",
+   "size": "1280x992",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "62bb5faa987ee0ba",
+   "sha256After": "62bb5faa987ee0ba"
+  },
+  {
+   "file": "default-390.png",
+   "size": "780x2984",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "b10796f51cc4c157",
+   "sha256After": "b10796f51cc4c157"
+  },
+  {
+   "file": "empty-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "f136332987898a1e",
+   "sha256After": "f136332987898a1e"
+  },
+  {
+   "file": "empty-390.png",
+   "size": "780x1688",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "91f34bd65c3c45ea",
+   "sha256After": "91f34bd65c3c45ea"
+  },
+  {
+   "file": "error-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "934628b0b818d518",
+   "sha256After": "934628b0b818d518"
+  },
+  {
+   "file": "error-390.png",
+   "size": "780x1688",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "7969999308038871",
+   "sha256After": "7969999308038871"
+  },
+  {
+   "file": "intro-sent-1280.png",
+   "size": "1280x992",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "fd13d0fee0da9709",
+   "sha256After": "fd13d0fee0da9709"
+  },
+  {
+   "file": "intro-sent-390.png",
+   "size": "780x2984",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "9bc0fdd4031f72ad",
+   "sha256After": "9bc0fdd4031f72ad"
+  },
+  {
+   "file": "loading-1280.png",
+   "size": "1280x900",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "1470b8bdd3941ec1",
+   "sha256After": "1470b8bdd3941ec1"
+  },
+  {
+   "file": "loading-390.png",
+   "size": "780x1688",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "74c9a57309a24344",
+   "sha256After": "74c9a57309a24344"
+  },
+  {
+   "file": "profile-1280.png",
+   "size": "1280x1048",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "63846eb03b3dba2d",
+   "sha256After": "63846eb03b3dba2d"
+  },
+  {
+   "file": "profile-390.png",
+   "size": "780x3096",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "34950dea87afa523",
+   "sha256After": "34950dea87afa523"
+  },
+  {
+   "file": "unlock-pending-1280.png",
+   "size": "1280x992",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "a562594a62932c7d",
+   "sha256After": "a562594a62932c7d"
+  },
+  {
+   "file": "unlock-pending-390.png",
+   "size": "780x2984",
+   "sameSize": true,
+   "differingPixels": 0,
+   "sha256Before": "fb90d6e262a970db",
+   "sha256After": "fb90d6e262a970db"
+  }
+ ],
+ "notVerified": [
+  "canonical production after landing (exact-SHA web readback and live 1280/390)",
+  "signed-in employer journey on the live release",
+  "post-landing Sentry check"
+ ]
+}

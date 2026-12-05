@@ -156,32 +156,19 @@ export const addCreditPhrase = (levelCost: boolean): string => (levelCost ? "Add
 // The shortfall arithmetic stays in the cost line ("This ask costs N. You have M.
 // Add K more."); the action is generic and lands on the live packs section,
 // because no pack sells exactly K credits (D-132 item 3, designer review).
-export const ADD_CREDITS_LABEL = "Add credits";
+export const ADD_CREDITS_LABEL = "Add referrals";
 export const ADD_CREDITS_HREF = "/plans#packs";
 export const topUpHref = (packsOnSale = true): string => (packsOnSale ? "/plans#packs" : "/premium?role=job_seeker");
 export const creditUsedPhrase = (levelCost: boolean): string => (levelCost ? "its credits are used" : "1 is deducted from your balance");
 /** Administrator-only copy (approval queue/record), not a public surface: left as-is by D-180. */
 export const creditReservedPhrase = (levelCost: boolean): string => (levelCost ? "Credits reserved" : "1 credit reserved");
 
-/**
- * Landing copy for the ask cost (D-132 item 7). Flat 1 credit while the level model is off;
- * with it on, the cost is the job level in credits (1 to 10). One place, so no page says
- * "every ask costs the same" once levels are live.
- */
-export function askCostLanding(levelCost: boolean): { stepBody: string; waitBody: string; fairRule: string } {
-  if (levelCost) {
-    return {
-      stepBody: `You see the cost before you ask: ${ASK_COST_SENTENCE} An ask costs its job level in credits, from 1 to 10.`,
-      waitBody: "Credits are used only when a verified employee can see your ask - back if you withdraw first.",
-      fairRule: "An ask costs its job level in credits, from 1 to 10, shown before you send. Nothing is used while it waits.",
-    };
-  }
-  return {
-    stepBody: `You see the cost before you ask: ${ASK_COST_SENTENCE} Every ask costs the same.`,
-    waitBody: "1 is deducted from your balance only when a verified employee can see it. The charge is refunded if you withdraw before pickup, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.",
-    fairRule: "Every referral request uses the same amount: 1 from your balance when a verified employee can see it, nothing while it waits.",
-  };
-}
+/** Current request-level allowances (D-219/D-367), shared by mounted and prerendered landing pages. */
+export const LANDING_REFERRAL_COST = {
+  stepBody: "See the cost before you send. Your request uses a referral at the role's level: included in your plan first, then your monthly free allowance, then one you purchased.",
+  waitBody: "A referral is used only when a verified employee can see your request. The charge is refunded if you withdraw before pickup, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.",
+  fairRule: "A referral is used only when a verified employee can see your request; nothing while it waits. Outside your plan's band, only your free allowance applies.",
+} as const;
 
 /**
  * Neutral /plans SEO + sitemap copy (designer Oct 21): paid plans are not
@@ -190,10 +177,17 @@ export function askCostLanding(levelCost: boolean): { stepBody: string; waitBody
  * promises what the product does not do). One config source; change here when
  * the plan family goes live.
  */
-export const PAID_PLANS_SENTENCE = "Extra credits when you need them; paid plans arrive soon.";
+export const PAID_PLANS_SENTENCE = "Extra referrals when you need them; paid plans arrive soon.";
 
 /** D-193: an old waiting request needs the seeker's consent before first visibility. */
 export const ASK_RECONFIRM_PROMPT = "Still want this referral request sent? Confirm to send it.";
 export const ASK_RECONFIRM_COST = "Your existing request cost applies when a verified employee can see it.";
 export const ASK_RECONFIRM_ERROR = "We couldn’t confirm this referral request. Try again; if it was already confirmed, it won’t be sent twice.";
 export const ASK_RECONFIRM_NOTICE_TITLE = "Confirm your waiting referral request";
+
+/**
+ * D-099 / D-374: the one honesty line a referral-bonus fact line carries, verbatim
+ * from docs/PRD.md:40. The employer sets and pays its own programme; skipwait.me
+ * never pays referrers (D-055, D-063). Import this, never retype it (D-149 (c)).
+ */
+export const REFERRAL_BONUS_HONESTY = "Most companies pay their own referral bonus when a referral they make is hired. That programme is your employer's and they pay it - skipwait.me never pays referrers.";

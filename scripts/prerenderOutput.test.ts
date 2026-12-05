@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -7,6 +7,7 @@ import { main } from "./prerender-public-pages";
 import { PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { GUIDES } from "../client/src/content/guides";
 import { GOAL_LANDING_H1 } from "../shared/landingContent";
+import { JSDOM } from "jsdom";
 
 /**
  * The prerender step had no test that ran it. A refactor of the file-writing
@@ -29,6 +30,9 @@ const SHELL = [
   '<meta name="twitter:description" content="shell" />',
   "</head><body><div id=\"root\"></div></body></html>",
 ].join("");
+
+/** The one non-route file the step writes: the pristine shell (D-443). */
+const APP_SHELL_FILE = "app-shell.html";
 
 /** Cloudflare Pages serves `/` from index.html and `/about` from about.html. */
 const fileFor = (routePath: string): string => (routePath === "/" ? "index.html" : `${routePath.slice(1)}.html`);
@@ -58,22 +62,66 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
   });
 
   it("writes one <route>.html per public route and nothing extra", () => {
-    const written = readdirSync(dist).filter(name => name.endsWith(".html")).sort();
+    // AGENT-READ-company-pages (D-443): app-shell.html is the one deliberate extra, the untouched shell the
+    // company-page function fills; it is not a route and is checked on its own below.
+    const written = readdirSync(dist).filter(name => name.endsWith(".html") && name !== APP_SHELL_FILE).sort();
     expect(written).toEqual(PUBLIC_ROUTES.map(route => fileFor(route.route)).sort());
   });
 
-  it("replaces the empty shell placeholder in every file", () => {
-    for (const name of readdirSync(dist).filter(entry => entry.endsWith(".html"))) {
+  it("keeps the untouched shell as app-shell.html for functions/explore/[slug].ts (D-443)", () => {
+    expect(readFileSync(path.join(dist, APP_SHELL_FILE), "utf8")).toBe(SHELL);
+  });
+
+  it("adds the company static graph only to app-shell, never landing or other public routes", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-preloads-"));
+    try {
+      writeFileSync(path.join(scratch, "index.html"), SHELL);
+      mkdirSync(path.join(scratch, ".vite"));
+      writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
+        "src/pages/ExploreCompany.tsx": { file: "assets/ExploreCompany-123.js", imports: ["shared"], dynamicImports: ["admin"] },
+        shared: { file: "assets/shared-123.js" },
+        admin: { file: "assets/Admin-123.js" },
+      }));
+      await main(scratch);
+      const companyShell = readFileSync(path.join(scratch, APP_SHELL_FILE), "utf8");
+      expect(companyShell).toContain('rel="modulepreload" crossorigin href="/assets/ExploreCompany-123.js"');
+      expect(companyShell).toContain('rel="modulepreload" crossorigin href="/assets/shared-123.js"');
+      expect(companyShell).not.toContain("Admin-123.js");
+      for (const route of PUBLIC_ROUTES) {
+        const html = readFileSync(path.join(scratch, fileFor(route.route)), "utf8");
+        expect(html).not.toContain("ExploreCompany-123.js");
+        expect(html).not.toContain("shared-123.js");
+      }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
+  it.each(["{", "{}", '{"src/pages/ExploreCompany.tsx":{"file":"https://other.example/x.js"}}'])("fails loudly for a malformed manifest (%#)", async contents => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-bad-manifest-"));
+    try {
+      writeFileSync(path.join(scratch, "index.html"), SHELL);
+      mkdirSync(path.join(scratch, ".vite"));
+      writeFileSync(path.join(scratch, ".vite/manifest.json"), contents);
+      await expect(main(scratch)).rejects.toThrow();
+      expect(existsSync(path.join(scratch, APP_SHELL_FILE))).toBe(false);
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  });
+
+  it("replaces the empty shell placeholder in every route file", () => {
+    for (const name of readdirSync(dist).filter(entry => entry.endsWith(".html") && entry !== APP_SHELL_FILE)) {
       const html = readFileSync(path.join(dist, name), "utf8");
       expect(html, `${name} still has the empty SPA shell`).not.toMatch(/<div id="root">\s*<\/div>/);
     }
   });
 
-  it("gives the home page the goal landing's headline, exactly one H1, and no FAQ markup the page does not print", () => {
+  it("gives each responsive home view one headline and no unprinted FAQ markup", () => {
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
     expect(home).toContain(GOAL_LANDING_H1);
     expect(home).not.toContain('"@type":"FAQPage"');
-    expect(home.match(/<h1/g)?.length).toBe(1);
+    const dom = new JSDOM(home);
+    const views = dom.window.document.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
+    expect(views.length).toBeGreaterThan(0);
+    for (const view of views) expect(view.querySelectorAll("h1").length).toBe(1);
+    dom.window.close();
   });
 
   it("gives every page a description, a canonical and a breadcrumb", () => {

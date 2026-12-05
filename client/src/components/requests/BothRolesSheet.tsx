@@ -10,7 +10,7 @@
 // A bottom sheet over a scrim, on a layer above the phone ask drawer (z-50) and the cookie bar (z-60). It does not
 // grab the keyboard on open: focus lands on the sheet itself; Escape, the scrim and "Not now" close it.
 import * as Dialog from "@radix-ui/react-dialog";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { GoalButton, GoalField, GoalFieldError, GoalTextInput, useOnlineStatus } from "@/components/goal";
@@ -18,41 +18,78 @@ import { checkWorkEmailCode, enrollWorkEmail, NETWORK_MESSAGE, sendWorkEmailCode
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 import { trackClarityEvent } from "@/lib/clarity";
 import {
-  BOTH_ROLES_CODE_COPY, BOTH_ROLES_COPY, BOTH_ROLES_DONE_COPY, BOTH_ROLES_ERRORS, BOTH_ROLES_EVENTS, BOTH_ROLES_PROMPT_PATH,
-  bothRolesPromptResponseSchema,
+  BOTH_ROLES_CODE_COPY, BOTH_ROLES_COPY, BOTH_ROLES_DONE_COPY, BOTH_ROLES_ERRORS, BOTH_ROLES_EVENTS,
 } from "@shared/bothRolesPrompt";
 import { isCorporateEmailDomain } from "@shared/const";
+import { dismissBothRolesPrompt, fetchBothRolesPrompt } from "./bothRolesPromptApi";
 
-/** The server's answer for the request just sent. Any failure reads as "do not show": the sheet is never an error. */
-export async function fetchBothRolesPrompt(requestId: number, getToken: TokenSource): Promise<boolean> {
-  try {
-    const token = await getToken();
-    const response = await fetch(`${BOTH_ROLES_PROMPT_PATH}?requestId=${requestId}`, { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
-    if (!response.ok) return false;
-    const parsed = bothRolesPromptResponseSchema.safeParse(await response.json());
-    return parsed.success && parsed.data.show;
-  } catch {
-    return false;
-  }
-}
+export { fetchBothRolesPrompt } from "./bothRolesPromptApi";
 
 type Close = "dismissed" | "verified";
 
 /** Mounted by the composer in its sent state; asks the server once, opens the sheet at most once. */
 export function BothRolesPrompt({ requestId, fetchToken, onSettled }: { requestId: number; fetchToken: TokenSource; onSettled(): void }) {
-  const answer = useQuery({ queryKey: ["both-roles-prompt", requestId], queryFn: () => fetchBothRolesPrompt(requestId, fetchToken), retry: false, staleTime: Infinity, refetchOnWindowFocus: false });
-  const show = answer.data === true;
+  const queryClient = useQueryClient();
+  const queryKey = ["both-roles-prompt", requestId] as const;
+  const answer = useQuery({ queryKey, queryFn: () => fetchBothRolesPrompt(requestId, fetchToken), retry: false, staleTime: Infinity, refetchOnWindowFocus: false });
+  const settled = useRef(false);
+  const dismissalInFlight = useRef(false);
+  const [sheetOpen, setSheetOpen] = useState(true);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const finish = () => {
+    if (settled.current) return;
+    settled.current = true;
+    onSettled();
+  };
+  const dismissal = useMutation({
+    mutationFn: () => dismissBothRolesPrompt(requestId, fetchToken),
+    retry: false,
+    onSuccess: () => {
+      queryClient.setQueryData(queryKey, false);
+      finish();
+    },
+    onError: () => {
+      dismissalInFlight.current = false;
+      setSaveFailed(true);
+    },
+  });
   useEffect(() => {
     if (answer.data === true) trackClarityEvent(BOTH_ROLES_EVENTS.shown);
-    if (answer.data === false) onSettled();
-    // onSettled is the composer's setter wrapper; the answer arrives once per request.
+    if (answer.data === false) finish();
+    // The answer arrives once per request; finish is guarded against mutation callbacks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [answer.data]);
   const close = (how: Close) => {
-    if (how === "dismissed") trackClarityEvent(BOTH_ROLES_EVENTS.dismissed);
-    onSettled();
+    if (how === "verified") {
+      queryClient.setQueryData(queryKey, false);
+      finish();
+      return;
+    }
+    if (dismissalInFlight.current) return;
+    dismissalInFlight.current = true;
+    setSheetOpen(false);
+    setSaveFailed(false);
+    trackClarityEvent(BOTH_ROLES_EVENTS.dismissed);
+    dismissal.mutate();
   };
-  return show ? <BothRolesSheet open onClose={close} fetchToken={fetchToken} /> : null;
+  if (answer.data !== true) return null;
+  if (saveFailed) {
+    return (
+      <div className="g-scope mt-3 rounded-g-tile border border-g-hairline bg-g-surface p-3 text-g-body text-g-ink" role="alert">
+        <p>We couldn't save that choice. Try again, or dismiss for now.</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+            <GoalButton variant="ghost" disabledReason={dismissal.isPending ? "Saving your choice…" : undefined} onClick={() => {
+            if (dismissalInFlight.current) return;
+            dismissalInFlight.current = true;
+            setSaveFailed(false);
+            dismissal.mutate();
+          }}>Retry</GoalButton>
+          <GoalButton variant="ghost" disabledReason={dismissal.isPending ? "Saving your choice…" : undefined} onClick={() => { setSaveFailed(false); finish(); }}>Dismiss for now</GoalButton>
+        </div>
+      </div>
+    );
+  }
+  return sheetOpen ? <BothRolesSheet open onClose={close} fetchToken={fetchToken} /> : null;
 }
 
 type Step = "email" | "code" | "done";

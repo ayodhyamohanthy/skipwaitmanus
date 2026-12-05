@@ -1,9 +1,10 @@
 // D-048-p3-employer-talent: the goal /employer/talent (packet
-// docs/plans/D-048-employer.md §3). Same endpoints and flow as the kit page
-// (client/src/pages/TalentDiscovery.tsx): list + search, unlock (402 restores
-// the row and routes to billing), profile only for an unlocked row, intro
-// through the platform. Talent privacy is server-ruled (§4 rule 2): this page
-// renders only the fields the server returns and never relaxes a state.
+// docs/plans/D-048-employer.md §3), the only design since D-048-K-employer-talent
+// retired the kit page (client/src/pages/TalentDiscovery.tsx is now its lazy
+// wrapper): list + search, unlock (402 restores the row and routes to billing),
+// profile only for an unlocked row, intro through the platform. Talent privacy
+// is server-ruled (§4 rule 2): this page renders only the fields the server
+// returns and never relaxes a state.
 // Display copy names what the money buys (a talent unlock) and never says
 // "credit(s)" (rule 1a); internal field names stay unchanged.
 import { Send, Unlock } from "lucide-react";
@@ -16,9 +17,9 @@ import { applySeo } from "@/lib/seo";
 import { EmployerGoalFrame } from "../employer/EmployerGoalFrame";
 
 export const GOAL_PAGE = { goalLine: "Meet opt-in talent." } as const;
-// The kit page's own unlock cost (TalentDiscovery.tsx UNLOCK_CREDIT_COST, the
-// server's EMPLOYER_UNLOCK_CREDIT_COST). Never retyped: talent.goal.test.tsx
-// reads the kit source so a price change there fails here instead of drifting.
+// The server's unlock cost (server/db.ts EMPLOYER_UNLOCK_CREDIT_COST). Never
+// retyped: talent.goal.test.tsx reads the server source so a price change there
+// fails here instead of drifting.
 export const TALENT_UNLOCK_COST = 5;
 // Narrowed to what the structured fields omit: the list and the unlocked
 // snapshot carry no name or contact field, but the headline is free text the
