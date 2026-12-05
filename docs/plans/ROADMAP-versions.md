@@ -63,7 +63,7 @@ Goal: people come back and believe the outcomes. Done when outcomes are recorded
 |---|---|---|
 | OUTCOME-tracking | packet-backed build/release | [Six file-owned children](OUTCOME-tracking.md), then retained release; private independent reports and seeker-consented company buckets at three seekers/three referrers; unimplemented and off |
 | ALERTS-referrer-joins | new, architect | "Tell me when a referrer joins at X" and matching new jobs, one email a day at most (D-060) |
-| SEARCH-workday-boards | new, architect | Public Workday job boards where a public JSON endpoint exists and terms allow |
+| SEARCH-workday-boards | retired (D-469) | Public Workday job boards where a public JSON endpoint exists and terms allow |
 | SHARE-impact-card-safety | packet-backed v1.1 safety build | Fixed scrubbed load-failure reporting before activation; account/aggregate/status rules unchanged |
 | SHARE-impact-card-ui | packet-backed v1.1 build | Goal `/referrer-home` mounts the aggregate-only card behind the existing flag, with the shared request-wording correction and private query states |
 | SHARE-impact-card-release | packet-backed v1.1 release | Both children, local MySQL ready proof, canonical demo suppression, two flags, 1280/390/320 captures, exact identities and a scoped 24-hour watch |
@@ -147,7 +147,9 @@ The [executable packet](OUTCOME-tracking.md) registers contracts, migration, sto
 ### ALERTS-referrer-joins (architect, Tier 2, v1.1)
 Packet first: follow a company or a title; one email a day at most when a verified referrer joins there or a matching job appears (D-060), preferences respected, unsubscribe in one tap.
 
-### SEARCH-workday-boards (architect, Tier 2, v1.1)
+### SEARCH-workday-boards (retired, D-469)
+**Retired Dec 5 2026 (D-469):** Workday's published terms prohibit automated extraction, so under D-452 (4) its boards are not read. Workday-only companies keep their careers-page link (D-452 (6)). The original text is kept below for the record.
+
 Packet first: read a company's public Workday board only where a public JSON endpoint exists and the site's terms and robots allow it, under the D-424 ownership rule (the board must prove it is the company's). Record each covered company with its evidence page.
 
 ### SHARE-impact-card-release (architect, Tier 2, v1.1)
