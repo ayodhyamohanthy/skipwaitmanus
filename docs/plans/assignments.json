@@ -10220,6 +10220,7 @@
         "client/src/components/requests/RequestSummary.tsx",
         "client/src/components/explore/CompanyResponseSignal.tsx",
         "client/src/components/explore/companyResponseSignal.test.tsx",
+        "docs/DECISIONS.md",
         "docs/evidence/D-048-K-inplace/release.json"
       ],
       "note": "Conditional acceptance closure: this done declaration becomes effective only when this acceptance branch's PR has green exact-head required CI, green main and a protected merge; no merge is claimed before then. Source cleanup #1353 already landed as d26b995ef4e0654e8540a61dafad38b0cdd71f52; RequestRow.tsx and RequestSummary.tsx are removed. Producer #1627 supplied QA support only. Evidence checkpoint c431969d4 records 45/45 journey checks and 18 natively inspected 1280/390 captures on canonical web/API d3512c419ac9dc70c75f6bcbf433975de5ba84ee, including company detail, the actual seeker conversation and /landed, plus a retrospective 24-hour Sentry window of 19 events: two older-web /queue errors in an unresolved issue, current-web zero and one current-API CSP report naming /plans. No fixed-root-cause or global-zero-error claim; enforced CSP/deduplication limits remain. Proof and authoritative PR outcome: docs/evidence/D-048-K-inplace/release.json currentClosure. Preserve active RequestStates.tsx/GoalLanded and CompanyResponseSignal.tsx/CompanyClaim; do not repeat deletion or claim the whole Kit layer removed. Existing dependencies and D-349's conditional launch-mode soak rule are unchanged.",
