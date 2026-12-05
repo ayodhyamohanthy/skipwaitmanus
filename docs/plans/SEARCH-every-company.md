@@ -334,13 +334,105 @@ Handoff: [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/211
 4. Existing `SEARCH-jobs-index` accepts company name + official domain and proves only Greenhouse/Ashby/Lever. A board token is **not** a domain. Other permitted providers may remain candidates, but need explicit file-owned catalog/proof integration before any admission/completeness claim.
 
 ### SEARCH-full-description (Tier 2, D-465 (6), switch `JOB_FULL_DESCRIPTION_ENABLED`, off)
-The job detail panel (`/jobs`, company pages) shows the stored summary at once, then the full description from that job's own posting:
-1. `GET /api/jobs/:id/description` reads the one posting from its source (Greenhouse job endpoint with content, Lever posting, Ashby board read shared with the 15-minute on-open refresh of D-452 (8), or the careers page's `JobPosting.description`), caches it 15 minutes, and returns it reduced to an allow-list of headings, paragraphs, lists and plain text; no scripts, styles, images, forms or outside links (tests pin every stripped element).
-2. The panel says "From <Company>'s careers site · updated <time>" and keeps "Apply on the careers site". On a slow, failed or removed posting it keeps the summary and the careers link with a plain line; never an invented description.
-3. Full text is never stored for every job; storage cost stays flat. Per-IP 60 a minute; `Cache-Control` public for 15 minutes.
-4. Agents: the same text in the job's public JSON (D-443).
 
-Tests red first: each provider's fixture; HTML injection stripped; failure falls back to the summary; switch off answers 404. Acceptance: required CI; captures at 1280, 390 and 320 with a long description, a failed read and keyboard and screen-reader checks.
+**Status:** GPT-6.1 Sol · 9ba6 · December 6, 2026 · takeover/registration in progress from [published head `cbd5fd98e`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/cbd5fd98e37e4ebe05cf94e94c41080f07fe4318) · implementation, captures and live acceptance unverified.
+
+Planned dark path under construction: the job detail panel (`/jobs`, catalog-backed company pages) must show the stored summary at once, then the full description from that job's own posting:
+1. Public `GET /api/jobs/:id/description` accepts only positive safe-integer numeric catalog IDs, never a user-supplied URL, provider token or standalone discovered-job string ID. Before any provider read or cached response, require an open catalog job, a listed company and a verified source belonging to that same company. Off must answer 404 before store/provider work; cached content never bypasses current eligibility.
+2. Read only that posting: Greenhouse job endpoint with content, Lever posting, Ashby board payload shared with the 15-minute on-open refresh of D-452 (8), or the official careers page's matching `JobPosting.description`. Recheck robots and published terms under D-452; named crawler, per-host serialization/crawl delay, conditional reads and 429/403 backoff remain mandatory. Workday is excluded (D-469); no prohibited source, workaround, paid API or new source permission follows from this plan.
+3. Reduce provider content to a validated safe text AST of headings, paragraphs and lists. Return no raw HTML, scripts, styles, images, forms or outside links. Use a bounded 15-minute process cache and singleflight for concurrent reads; no full-text database persistence or per-catalog-job storage growth. Keep the per-IP 60/minute limit and public 15-minute cache contract.
+4. Show "From <Company>'s careers site · updated <time>" using the actual source/read time, and always preserve the labelled summary and "Apply on the careers site". Loading, slow, failed, offline and removed-posting states must explain the result plainly without invented text or freshness. The existing referral entry and employer identity remain intact.
+5. Agents receive the same safe text/provenance in public JSON (D-443), with no new grant, private field or write. Standalone discovered jobs currently have string IDs and no catalog handoff; this build does not automatically cover them.
+
+#### Takeover/read receipt (in progress; no new decision)
+
+Main base: `27d24e590c46305b9aabe6ffeb60f1741681efb5`; published task head:
+`cbd5fd98e37e4ebe05cf94e94c41080f07fe4318`; existing carrier:
+`agent/queue/search-full-description`; isolated detached worktree:
+`search-full-description-9ba6`. The published remote contains no full-description
+implementation. Uncommitted predecessor work was not copied or modified.
+
+Read current `docs/BRIEF.md`, `docs/PRD.md`, `AGENTS.md`,
+`docs/BUILD_CONTINUITY.md`, this packet's original lines 336–343,
+`docs/PSYCHOLOGY.md` and D-465–D-476 from the task checkout; D-477 was read from
+`origin/main` because this published task head's register ends at D-476.
+D-465 (6) authorizes the description; D-452 governs source permission and
+15-minute on-open freshness; D-469 excludes Workday; D-475 retains the separate
+`SEARCH-full-description-release` activation row; D-477 keeps Goal `--g-*`
+tokens, WorkOS, Chargebee, R2 privacy and zero fabricated facts. D-466–D-474
+and D-476 add no full-description scope expansion. Only this build row advances
+`syncedTo` to D-477. Its queue order, `todo` status, carrier and dependencies,
+and every other queue row including the release row, are preserved.
+
+#### Person-first 10/10 precheck (D-434/D-437/D-454)
+
+**Human:** a seeker selecting a real job wants complete, trustworthy duties,
+fears the wrong or stale posting and wasted tabs, and expects the employer's
+original wording with a useful Apply/referral next step. A referrer browsing
+expects the same correct employer identity, safe public facts and no pressure.
+Effort reduction (Fogg Behavior Model, B = MAP) and uncertainty reduction
+(Hirsh, Mar & Peterson, 2012), cited in [docs/PSYCHOLOGY.md](../PSYCHOLOGY.md),
+support keeping the description and honest provenance beside the existing
+summary. They would thank us only if fallback stays useful and no description,
+freshness or employer approval is fabricated.
+
+10/10 means first time and every time, for seekers, referrers and their agents:
+- Direct `/jobs`, search selection and catalog-backed company-page entry preserve
+  the selected job, employer, summary, Apply and existing referral draft path.
+- At 1280, 390 and 320, keyboard and screen-reader users can read long headings,
+  paragraphs and lists, operate retry and leave the phone sheet without losing
+  context; every supported language, Unicode text and country remains readable.
+- Loading, no description, error, slow/offline network and removed postings give
+  an honest state and recovery; failure never replaces the summary or Apply.
+- Public JSON and the UI agree on safe text, job identity and actual read time;
+  stale or cross-company content is refused, and injection cannot become HTML.
+- Trust worth sharing comes from real source attribution and a working next
+  step, not a promised referral, fake facts or an unsupported completeness claim.
+
+Growth loops **L1/L6**: reduce effort before the existing referral entry and
+preserve useful job-selection progress. Planned consent-respecting measures are
+description load/failure and job-selection-to-referral-entry counts; collect no
+query text, provider body or personal data. No payment or request-cost change,
+spending or measured lift is claimed.
+
+#### Exact planned paths and proof boundary
+
+D-370 full edit rights are recorded through explicit additions to this row's
+`owns`, retaining its existing entries:
+- Contract: `shared/jobDescription.ts`, `shared/jobDescription.test.ts`.
+- Read/cache/content/store/routes: `server/jobDescription.ts`,
+  `server/jobDescription.test.ts`, `server/jobDescriptionContent.ts`,
+  `server/jobDescriptionSources.ts`, `server/jobDescriptionStore.ts`,
+  `server/jobDescriptionStore.test.ts`, `server/jobDescriptionRoutes.ts`,
+  `server/jobDescriptionRoutes.test.ts`.
+- Shared Ashby payload and existing registration: `server/jobSources/ashbyPayload.ts`,
+  `server/jobSources/ashbyPayload.test.ts`, `server/jobSources/ashby.ts`,
+  `server/jobCatalogRoutes.ts`, `server/jobCatalogRoutes.test.ts`,
+  `server/_core/index.ts` (route registration only).
+- Existing client mounts/proof: `client/src/pages/jobs/JobDescription.tsx`,
+  `client/src/pages/jobs/jobDescription.test.tsx`,
+  `client/src/pages/jobs/JobsResultsDetail.tsx`,
+  `client/src/pages/jobs/JobsResultsLayout.test.tsx`,
+  `client/src/pages/explore/CompanyJobs.tsx`,
+  `client/src/pages/explore/companyJobs.test.tsx` (existing lowercase filename),
+  `design/goal-ui/captures/search-full-description/**`.
+- Documentation: this packet, `docs/plans/assignments.json` (this row only),
+  `AGENTS.md`, `docs/PRD.md`, `docs/BRIEF.md`, `docs/DECISIONS.md`, `.env.example`.
+
+`JOB_FULL_DESCRIPTION_ENABLED=false` is a planned source-controlled constant in
+`shared/jobDescription.ts`; `.env.example` documents it with a comment only.
+There is no environment override, required Worker binding, new key, dependency
+or schema/migration. Registration in the existing server is the only planned
+mount boundary. Legal text stays untouched.
+
+Tests must go red first for provider fixtures, HTML injection, cross-company or
+ineligible IDs, bounded cache/singleflight/expiry, failure fallback and switch-off
+404/no work. Required CI, signed-in seeker/referrer journeys, agent JSON parity,
+keyboard/screen-reader checks and inspected 1280/390/320 long-description,
+failed-read and offline captures remain acceptance gates. This receipt claims
+no implementation, test result, capture, source-permission recheck or release
+proof; all remain **unverified**. The separate release row owns activation and
+canonical checks plus its 24-hour Sentry watch (D-475); the build keeps the flag off.
 
 ### SEARCH-jobs-results-page (Tier 2, D-432 (4), switch `JOBS_RESULTS_V2`, off)
 `/jobs` (`client/src/pages/JobExplorer.tsx`) becomes a LinkedIn-style results page for a title search: the result list on the left (company, title, location, posted date, "Referrers here" or "No referrers yet"), the picked job's detail panel on the right (a full-screen sheet on phones), filters for date posted, location, on-site/hybrid/remote, level and job function with counts (the D-424 (2) set, from the server), and per job "Apply on the careers site", "Ask for a referral" and Save (signed-in; existing saved-jobs path if one exists, otherwise Save is left out, never faked). Goal design (`DESIGN.md`), loading, empty, error and offline states, one black commit per screen. Captures at 1280 and 390; keyboard and screen-reader checks. No pressure copy (D-104).

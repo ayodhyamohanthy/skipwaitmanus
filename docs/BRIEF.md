@@ -1,6 +1,6 @@
 # SkipWait brief — read this first (every AI model)
 
-Sources: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225), `AGENTS.md` (rules/map), `docs/KIT_V4_BUILD_PLAN.md` §3b (queue). Read them in full. If this brief disagrees, they win; fix it in the same push (D-073).
+Sources (read all; they win): `docs/DECISIONS.md` (frozen owner rulings, D-225), `AGENTS.md` (rules/map), `docs/KIT_V4_BUILD_PLAN.md` §3b (queue). Fix drift in that push (D-073).
 
 ## What SkipWait is
 - skipwait.me: a job seeker sends one ask (an official careers-site or ATS job link, a resume, a short note); only that employer's work-email-verified employees can see, accept and refer.
@@ -36,8 +36,9 @@ Sources: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225
 ## How to pick work
 - **`build`/`resume`/`continue`/`next` (D-225):** [Preflight](BUILD_CONTINUITY.md): fetch main, read instructions/decisions/prior repo-only outcome, check goal/ownership; run `node scripts/next-task.mjs --claim "<your model name>"`, do only its task. Use only its session-tagged name. Newer decisions win: `--report blocked` with ID; named work waits for `re-sync (D-nnn)` (D-202). `docs/plans/assignments.json`: red main; own unfinished (unowned pending above first); unowned pending; new. Red/blocked holds lane/dependents; unmet dependencies hold landing only (D-315); red main holds landings (D-324). No push/`--heartbeat` for 2h frees a claim. `--report` stops/landings/PRs/blocks to CEO; `--status` board. See `docs/DELEGATION.md` §4a.
 - [Sharing](plans/SHARE-waiting-request.md) (D-427/D-430): six children + release; off/planning.
-- [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
-- [Board discovery](plans/SEARCH-board-discovery.md): original kept; +4 rows, migration first; Wikidata enumeration refused; off/planning only.
+- [Erasure](plans/PRIVACY-erasure-recovery.md): off, gates kept. [Coach](plans/REASONS-coach-release.md)
+- [Board discovery](plans/SEARCH-board-discovery.md): original +4 rows, migration first, no Wikidata enumeration; off/planning.
+- [Descriptions](plans/SEARCH-every-company.md): under construction; `JOB_FULL_DESCRIPTION_ENABLED=false`; unverified.
 - D-074/D-235: follow the packet's paths, push each commit, then preflight/pick after handoff. D-370/D-373: protected PR auto-merge on green required CI, no review/model gate; QA passwords stay in Actions secrets.
 
 ## How to ship
@@ -51,6 +52,4 @@ Sources: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225
 
 ## Group Plan
 
-Bulk referrals, later single seats, institution-only 10%, verified-payment activation/emails.
-[Slices](plans/GROUP-plan-split.md) preserve candidate approval; D-413 records commercial terms. Build disabled;
-registration is not shipment.
+Bulk then single seats; institution-only 10%; verified-payment activation/emails. [Slices](plans/GROUP-plan-split.md): candidate approval, D-413 terms. Disabled; registration is not shipment.
