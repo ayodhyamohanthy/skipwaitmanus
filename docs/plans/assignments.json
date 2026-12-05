@@ -1558,7 +1558,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
-      "syncedTo": "D-468",
+      "syncedTo": "D-474",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "REFER-packet",
@@ -1582,7 +1582,10 @@
         "docs/DECISIONS.md",
         "docs/plans/DECISION-REVIEW.md",
         "docs/plans/assignments.json",
-        "docs/plans/TOP-features.md"
+        "docs/plans/TOP-features.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "Switch REFERRAL_PACKET_ENABLED off. Existing accepted-view name/job link/original note/files only; absent contact fields omitted. Current accepting account and active linked attachments required; default-off mount/proof/docs added under D-370 full edit rights. No new privacy field/API/schema. Metric: median accept-to-Referred time."
     },
