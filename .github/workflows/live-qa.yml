@@ -212,7 +212,7 @@ jobs:
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
-        run: node scripts/live-qa-referrer-journey.mjs
+        run: pnpm exec tsx scripts/live-qa-referrer-journey.mjs
       - name: File referrer journey bugs
         if: ${{ always() }}
         env:
