@@ -410,12 +410,12 @@ hire, repeated mutation or changed copy. All supported language and entry-path
 behavior stays with the existing page. This presentation change adds no event,
 provider, price, route, switch or migration.
 
-Preflight: main `1d2989249`, instructions, BRIEF/PRD/AGENTS, continuity,
+Original preflight: main `1d2989249`, instructions, BRIEF/PRD/AGENTS, continuity,
 collaboration, DESIGN and this packet read through D-468. No prior implementation
-or PR exists for this row; the published claim is `b53799633`. The first claim
+or PR existed then; the published claim was `b53799633`. The first claim
 returned the shared-picker lock; its first 25-second retry acquired the lock and
-assigned `Cline GPT-6 · 9b36`. The original dirty checkout remains untouched;
-the isolated worktree uses the owner's shared `node_modules` symlink. D-464–468
+assigned `Cline GPT-6 · 9b36`. The original dirty checkout remained untouched;
+that earlier isolated worktree used the owner's shared `node_modules` symlink. D-464–468
 do not change this row's request-state scope. Shared ratchet-baseline edits must
 preserve the Saved Alerts holder's removal when integrating main.
 
@@ -435,8 +435,24 @@ The baseline `pnpm build` completed with exit 0. The source retirement regressio
 failed on kit imports before replacement (five existing cases passed). Component
 execution initially failed worker startup; a standalone jsdom import took
 76,880 ms, exceeding Vitest's 60-second startup allowance on a machine whose
-load average exceeded 800. No timeout or test was weakened. Candidate tests,
-typecheck, build, captures, exact-head CI and canonical acceptance remain pending.
+load average exceeded 800. No timeout or test was weakened. Candidate proof was
+pending at the original handoff.
+
+Takeover — `GPT-6.1 Sol · 1918`, December 5, 2026, [PR #2126](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2126),
+head `a47eef74d23070d1cbce8a028ff340a711c43701`: the clean worktree's own
+`pnpm install --frozen-lockfile` passed in 5m 22.6s without a tracked-file change.
+With `LANG=en_US.UTF-8 TMPDIR=/private/tmp` and `--maxWorkers=1`, the baseline
+`requestStates.goal.test.tsx` passed all 6 cases in 12.54s; `goalBoundary.test.ts`
+reproduced the sole failure at `65:23`, expecting `[]` and receiving only
+`components/requests/RequestStates.tsx` (1 failed, 2 passed, 2.50s). The bounded
+repair registers that exact migrated module, whose only live consumer is
+`GoalLanded`; every boundary assertion and the `ALLOWLIST` regex remain unchanged.
+After registration, the same environment and worker setting with `pnpm exec
+vitest run` over `goalBoundary.test.ts`, `requestStates.goal.test.tsx` and
+`inplaceRetirement.test.ts` passed 3 files / 15 tests in 16.91s. `pnpm check`
+(`tsc --noEmit`) passed with exit 0. `git diff --check` passed; the boundary diff
+is exactly the two-line registration/comment. Current-head required CI,
+candidate build/captures and canonical acceptance remain pending.
 
 | Ported assertions / contract | Destination |
 |---|---|
@@ -454,7 +470,7 @@ claim completed canonical or real-device acceptance.
 
 ## Status
 
-- D-048-K-kit-request-states: in progress — Cline GPT-6 · 9b36 — 2026-12-05 — branch `agent/queue/d048-k-kit-request-states`, claim `b53799633`; moving the retained loading/error exports to existing goal primitives; focused, browser and release proof pending.
+- D-048-K-kit-request-states: in progress — GPT-6.1 Sol · 1918 — 2026-12-05 — branch `agent/queue/d048-k-kit-request-states`, takeover `a47eef74d`, PR #2126; baseline request states 6/6 green (12.54s), boundary red only for the missing exact `RequestStates.tsx` registration (1 failed/2 passed, 2.50s); registration repaired, focused suites 15/15 green (16.91s), `pnpm check` and `git diff --check` pass; current-head required CI, candidate build/captures and canonical acceptance pending.
 
 - D-048-K-kit: in progress — Claude Code · 1239 — 13 importers left: SavedAlerts, RequestStates, ClaimedReview, TrustPrivacy, Plans, PendingCheckoutReturn, PlanCards, PlansCredits, PlansKitSections, PlansReference, SeekerSignIn, seeker-sign-in/PasswordForm, seeker-sign-in/CheckEmailStep (plus `index.css` and the layer tests, §5a). 2026-12-04, branch `agent/queue/d048-k-kit`, PR #1656. Deleted the dead and unreachable importers and ported their tests (§5a); registered rows `D-048-K-kit-saved-alerts`, `-request-states`, `-claimed-review`, `-privacy-link`, `-plans-legacy` and `-company-claim-signin` and made them dependencies of this row. The kit layer itself is not deleted; the row stays open.
 - D-048-K-kit: moved to a fresh branch — Claude Code · db76 — 2026-12-04. Partial PR #1656 (dead importers deleted, six follow-up rows registered) merged from `agent/queue/d048-k-kit`, and the picker counts a merged task branch as landed. So this `todo` row read done, and `D-048-dark-mode` (which waits for it under D-413 (2)) was handed out to land. Following D-189 and D-373 (6), the row now uses `agent/queue/d048-k-kit-layer`. Scope, dependencies, tier and queue position are unchanged; the layer deletion in §5a is still owed.
