@@ -10,6 +10,13 @@ import { assertGoalPage } from "@/test/goalPageContract";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { GOAL_PAGE as HOME_GOAL } from "./goal/referrer-home/GoalReferrerHome";
 import { GOAL_PAGE as SETUP_GOAL } from "./goal/referrer-home/GoalReferrerSetup";
+import type * as ColleagueInviteContract from "@shared/colleagueInvite";
+
+const colleagueInvite = vi.hoisted(() => ({ enabled: false }));
+vi.mock("@shared/colleagueInvite", async importOriginal => ({
+  ...await importOriginal<typeof ColleagueInviteContract>(),
+  get COLLEAGUE_INVITE_ENABLED() { return colleagueInvite.enabled; },
+}));
 
 const authState = vi.hoisted(() => ({ isSignedIn: true, userId: "11", getToken: vi.fn().mockResolvedValue("test-token") }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => authState }));
@@ -52,7 +59,7 @@ function stubHome(options: HomeStub = {}) {
 }
 const HOUR = 3600000;
 
-beforeEach(() => { onlineManager.setOnline(true); authState.isSignedIn = true; });
+beforeEach(() => { onlineManager.setOnline(true); authState.isSignedIn = true; colleagueInvite.enabled = false; });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -92,6 +99,19 @@ describe("Goal /referrer-home", () => {
     const userCopy = (container.textContent ?? "").replace(REFERRER_MONEY_SENTENCE, "");
     expect(userCopy).not.toMatch(/\basks?\b/i);
     expect(container.textContent).not.toMatch(/\bcredits?\b/i);
+  });
+
+  it("keeps the current invite while off, then offers only the verified company's colleague link when on", async () => {
+    const fetch = stubHome();
+    const first = renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByRole("link", { name: "Invite someone inside" })).toBeTruthy();
+    expect(fetch.mock.calls.some(([path]) => path === "/api/referrer/colleague-invite")).toBe(false);
+    first.unmount();
+    colleagueInvite.enabled = true;
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByRole("heading", { name: "Bring a colleague at Wipro" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Invite someone inside" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Open company sign-in" }).getAttribute("href")).toBe("https://skipwait.me/referrer?company=wipro.com");
   });
 
   it("keeps requests behind work-email sign-in via the referrer OTP href", () => {
