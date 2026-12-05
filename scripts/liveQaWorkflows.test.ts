@@ -100,3 +100,57 @@ describe("live QA referrer journey mode", () => {
     expect(job).not.toContain("live-qa-network.mjs");
   });
 });
+
+describe("live QA seeker journey mode", () => {
+  const start = LIVE_QA.indexOf("\n  seeker-journey:\n");
+  const next = LIVE_QA.slice(start + 1).search(/\n  (?:# |[a-z0-9-]+:\n)/);
+  const job = next < 0 ? LIVE_QA.slice(start) : LIVE_QA.slice(start, start + 1 + next);
+
+  it("offers the mode separately from navigation and preserves serialized live QA", () => {
+    const options = LIVE_QA.match(/options: \[(navigate[^\]\n]+)\]/)?.[1].split(", ").map(value => value.trim());
+    expect(options).toContain("seeker-journey");
+    const navigateCondition = LIVE_QA.match(/^  live-qa:\n    if: ([^\n]+)/m)?.[1];
+    expect(navigateCondition).toContain("inputs.mode != 'seeker-journey'");
+    expect(LIVE_QA).toMatch(/^concurrency:\n  group: live-qa\n  cancel-in-progress: false\n/m);
+  });
+
+  it("runs only on explicit dispatch and checks out the dispatched runner", () => {
+    expect(job).toMatch(/^\n  seeker-journey:\n    if: github\.event_name == 'workflow_dispatch' && inputs\.mode == 'seeker-journey'\n/);
+    expect(job).toMatch(/uses: actions\/checkout@v4\n        with:\n          ref: \$\{\{ github\.ref \}\}/);
+    expect(job).not.toMatch(/github\.event_name == '(?:schedule|workflow_run|push)'/);
+  });
+
+  it("masks both existing demo passwords before attempting the runner with env-only credentials", () => {
+    const runner = job.match(/      - name: Drive the seeker journey\n[\s\S]*?run: ([^\n]+)/)?.[0] ?? "";
+    const runnerIndex = job.indexOf(runner);
+    expect(runner).toContain("run: node scripts/live-qa-seeker-journey.mjs");
+    expect(runner).not.toMatch(/\n        (?:if|continue-on-error):/);
+    for (const [alias, secret] of [["SEEKER", "REVIEWER_SEEKER_PASSWORD"], ["REFERRER", "REVIEWER_REFERRER_PASSWORD"]]) {
+      expect(job.indexOf(`::add-mask::$${alias}`)).toBeGreaterThan(0);
+      expect(job.indexOf(`::add-mask::$${alias}`)).toBeLessThan(runnerIndex);
+      expect(runner).toContain(`${secret}: \u0024{{ secrets.${secret} }}`);
+    }
+    const secrets = [...job.matchAll(/secrets\.([A-Z_]+)/g)].map(match => match[1]);
+    expect([...new Set(secrets)].sort()).toEqual(["REVIEWER_REFERRER_PASSWORD", "REVIEWER_SEEKER_PASSWORD"]);
+    expect(job).not.toMatch(/node scripts\/live-qa-seeker-journey\.mjs\s+\S/);
+  });
+
+  it("files its own sanitized summary as bugs even when the runner fails", () => {
+    const step = job.slice(job.indexOf("      - name: File seeker journey bugs"), job.indexOf("      - name: Upload seeker journey evidence"));
+    expect(step).toContain("if: ${{ always() }}");
+    expect(step).toContain("run: node scripts/qa-file-bugs.mjs live-qa/seeker-journey/summary.json");
+    expect(step).toContain("GH_TOKEN: ${{ github.token }}");
+    expect(step).toContain("RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}");
+    expect(step).not.toMatch(/secrets\./);
+    expect(job).toMatch(/    permissions:\n      contents: read\n      issues: write/);
+  });
+
+  it("uploads only seeker journey evidence with a matching artifact name after success or failure", () => {
+    const upload = job.slice(job.indexOf("      - name: Upload seeker journey evidence"));
+    expect(upload).toContain("if: ${{ always() && hashFiles('live-qa/seeker-journey/summary.json') != '' }}");
+    expect(upload).toContain("uses: actions/upload-artifact@v4");
+    expect(upload).toContain("name: live-qa-seeker-journey-${{ steps.seeker_journey.outputs.web_sha || github.run_id }}");
+    expect(upload).toContain("path: live-qa/seeker-journey/");
+    expect(upload).toContain("retention-days: 14");
+  });
+});
