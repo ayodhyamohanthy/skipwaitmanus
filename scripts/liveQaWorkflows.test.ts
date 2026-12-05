@@ -92,7 +92,7 @@ describe("live QA referrer journey mode", () => {
 
   it("passes both demo passwords only through env after masking them, then files bugs and uploads the evidence", () => {
     expect(job.indexOf("::add-mask::$REFERRER")).toBeGreaterThan(0);
-    expect(job.indexOf("::add-mask::$REFERRER")).toBeLessThan(job.indexOf("node scripts/live-qa-referrer-journey.mjs"));
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeLessThan(job.indexOf("pnpm exec tsx scripts/live-qa-referrer-journey.mjs"));
     expect(job).toContain("REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}");
     expect(job).toContain("node scripts/qa-file-bugs.mjs live-qa/referrer-journey/summary.json");
     expect(job).toContain("path: live-qa/referrer-journey/");
