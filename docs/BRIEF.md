@@ -38,7 +38,6 @@ Sources: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225
 - [Sharing](plans/SHARE-waiting-request.md) (D-427/D-430): six children + release; off/planning.
 - [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
 - [Board discovery](plans/SEARCH-board-discovery.md): original kept; +4 rows, migration first; Wikidata enumeration refused; off/planning only.
-- [Accepted referral packet](plans/TOP-features.md) (D-456): existing accepted fields only; copyable name/job-link/reasons and authorized résumé. `REFERRAL_PACKET_ENABLED=false`; activation and canonical acceptance remain unverified.
 - D-074/D-235: follow the packet's paths, push each commit, then preflight/pick after handoff. D-370/D-373: protected PR auto-merge on green required CI, no review/model gate; QA passwords stay in Actions secrets.
 
 ## How to ship

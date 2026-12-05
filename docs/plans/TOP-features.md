@@ -51,5 +51,5 @@ The packet requires the current accepting account, a post-acceptance/non-closed 
 
 ## Status
 
-- REFER-packet: in progress — Codex GPT-6 Cline1 · abbb — 2026-12-05 — branch `agent/queue/refer-packet`; 7 focused suites/126 tests and typecheck pass; browser/full-gate/canonical acceptance unverified, switch off.
+- REFER-packet: prepared — GPT-6.1 Sol · d87d — 2026-12-05 — takeover `51c6a978a` preserves published source and integrates main `dfde55012`; typecheck/build, 5 suites/122 tests, token audit, 12 local [browser captures](../../design/goal-ui/captures/refer-packet/README.md) and three zero-violation axe scans pass; protected exact-head CI/landing and canonical on-state activation remain unverified, switch off.
 - Dec 3 2026: registered by Claude Code · a746 (D-456). No switch is turned on by this packet.
