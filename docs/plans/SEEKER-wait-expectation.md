@@ -127,8 +127,64 @@ Report a newer conflicting decision, unavailable authoritative identity/event pr
 
 Architecture rating **9/10**: explicit clock/cohorts, canonical-person floors and optional context reduce misleading expectations without watching employees. Strongest counterargument: a median of answered requests omits those never answered and says nothing about coverage wait. The text states that limit; the separate matured admin fraction includes unanswered requests. Missing for 10/10 are real consumer/SQL/load proof, accessible journeys and actual return/completion results. No owner-reserved decision is requested and no product, money, legal or login policy is reopened.
 
+### 10.1 Backend query-plan prerequisite measured December 5, 2026
+
+Cline GPT-6 · 557c preserved source `3889ec0d0` and integrated main
+`27d24e590` in `b948a65e2`. Read receipt: `instructions.md`, BRIEF/PRD,
+AGENTS, BUILD_CONTINUITY, COLLABORATION, DELEGATION, build-plan §§3–6,
+the prior backend packet/source and current D-438/D-470–D-477 were checked;
+none changes this metric's clock, privacy floors or default-off contract.
+There was no backend PR at takeover. The current `referralRequests` indexes cover
+seeker/referrer/status/saved/queue/first-look/held/idempotency and the job FK,
+not `coverageVisibleAt`. `referralTransitionEvents` has request-key/revision
+uniqueness and its actor FK index, not an answer-time/action reporting index.
+`drizzle/deploy/0095_ask_coverage_delivery.sql` adds the held index only.
+
+A disposable, loopback-only MySQL **8.0.46** database reproduced those index
+sets with **27,000 fictional historical rows in each table**, all outside the
+reporting window. Both queries below were actually run with
+`EXPLAIN FORMAT=JSON` and `EXPLAIN ANALYZE`:
+
+```sql
+SELECT id, coverageVisibleAt FROM referralRequests
+WHERE coverageVisibleAt >= '2026-09-06 00:00:00'
+  AND coverageVisibleAt <= '2026-12-02 00:00:00';
+
+SELECT referralRequestId FROM referralTransitionEvents
+WHERE action IN ('approve', 'pass')
+  AND createdAt >= '2026-09-06 00:00:00'
+  AND createdAt <= '2026-12-05 00:00:00';
+```
+
+| Predicate | Access / usable keys | Estimated examined rows | Actual table scan / returned |
+|---|---|---|---|
+| Matured visibility | `ALL` / none | 27,168 | 27,000 / 0 |
+| Recent voluntary answers | `ALL` / none | 27,302 | 27,000 / 0 |
+
+These are local structural query-plan observations, **not production latency or
+p95 evidence**; the heavily loaded host makes elapsed times unrepresentative.
+Even an empty 90-day result reads all historical rows. An application row limit,
+process cache or current-status filter would not repair the missing access path
+and could silently discard cohort members. No scan-heavy read or route was
+mounted, and `COMPANY_RESPONSE_TIME_ENABLED` remains false.
+
+**Release condition:** register a separately owned additive migration prerequisite
+under the normal D-200/D-223 route, reserve its next free number, and verify
+apply-twice/compatibility before schema-dependent backend landing. Evaluate a
+visibility-leading request index and an action/time-leading event index against
+the final snapshot query, preserving the whole-history earliest-answer check.
+Prove range/index access with a large historical tail and recent/unanswered
+fixtures, then finish the canonical identity/exclusion source, authorized routes,
+consistent snapshot and real-MySQL acceptance. No SQL number, schema edit or new
+row is allocated by this evidence receipt; the original backend stays unfinished.
+
+Architecture rating remains **9/10**, not 10/10: honest coarse context supports
+L6 and reduces uncertainty without exposing employee activity, but bounded SQL,
+protected routes and actual audience/live proof remain necessary. No founder-only
+price, legal, sign-in or spending decision is requested.
+
 ## Status
 
 - SEEKER-wait-expectation: packet/registry verified — Cline GPT-6 · 33d0 — 2026-12-02 — claim `f0e553d75`; 210 picker/architect/common-lock tests, 587-row validation, 583-unrelated-row preservation and next-build simulation pass; runtime, query-plan, screenshots, activation and live acceptance remain unimplemented/unverified.
 - SEEKER-wait-contracts: implemented and locally verified — takeover GPT-6.1 Sol · fee2 — 2026-12-05 — strict private query/company/admin contracts, cohort invariants and locale-aware coarse durations; red-first missing-module/unsafe-median failures observed, 199 focused tests (including the unchanged legacy signal), `pnpm check --incremental false` and `pnpm build` pass; `COMPANY_RESPONSE_TIME_ENABLED=false`; required CI, protected landing, backend/UI and live acceptance remain unverified.
-- SEEKER-wait-backend: in progress — GPT-6.1 Sol · 7baf — 2026-12-05 — branch `agent/queue/seeker-wait-backend`; read-only first-visibility cohorts and protected routes under construction; switch remains off, runtime/query-plan/live acceptance unverified.
+- SEEKER-wait-backend: blocked on the measured index prerequisite in §10.1 — takeover Cline GPT-6 · 557c — 2026-12-05 — retained `3889ec0d0`, integrated `b948a65e2`; 247 focused tests (including the unchanged legacy signal), production build and token/migration/trigger checks pass; typecheck still pending; SQL source/routes, required CI, bounded query plan and live acceptance remain unverified; switch off.
