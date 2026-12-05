@@ -115,14 +115,19 @@ const fail = (message, code = 1) => {
 };
 
 /**
- * PICKER-single-flight (D-324, D-321 (11)): one picker run per clone. Measured on the owner's Mac,
- * 114 concurrent runs (oldest 2 h 56 min) drove load average to 624-1006 and starved each other:
- * `sample` showed them running JavaScript, not deadlocked, and no session could pick work.
- * A second run now waits instead of piling on, and a lock left by a crashed run is taken over.
+ * PICKER-single-flight (D-324, D-321 (11)), amended by PICKER-run-queue (D-470 (3)(b), (3)(c)):
+ * one picker run at a time per clone, and a second run waits its turn inside the command (oldest
+ * first, with zero Git or GitHub reads while waiting) instead of answering WAIT (exit 4).
+ * A live holder older than RUN_LOCK_HUNG_MS (15 minutes) is taken over as hung, and releaseRunLock
+ * removes the lock file only when it still names this process's pid.
  */
 export const RUN_LOCK_TAKEOVER_MS = 30 * 60 * 1000;
+export const RUN_LOCK_HUNG_MS = 15 * 60 * 1000;
+export const RUN_QUEUE_MAX_MS = 30 * 60 * 1000;
+const RUN_QUEUE_POLL_MS = 200;
 
 const RUN_LOCK_NAME = "next-task-run.lock";
+const RUN_QUEUE_DIR_NAME = "next-task-run.queue";
 
 /**
  * PICKER-common-dir-lock (D-324, D-415 (4)(b)): the lock lives in the clone's Git common directory, as a canonical
@@ -140,15 +145,15 @@ function commonDirOf() {
 
 /**
  * Cutover: an older picker in a linked worktree holds `<common>/worktrees/<name>/next-task-run.lock`. Read from
- * Git's own worktree metadata, never from working folders. A live owner refuses; a dead integer pid does not;
- * a malformed or unreadable record is no evidence of a dead owner, so it always refuses (fail closed, packet step 4)
- * and the WAIT names the file for a person to check. Never changed or removed here.
+ * Git's own worktree metadata, never from working folders. A live owner is waited on (or taken over if hung > 15m);
+ * a dead integer pid is ignored; a malformed or unreadable record is no evidence of a dead owner, so it always refuses
+ * immediately (fail closed, packet step 6) and the WAIT names the file for a person to check. Never changed or removed here.
  */
-export function legacyRunLockHolder(commonDir) {
+export function legacyRunLockHolder(commonDir, nowMs = Date.now()) {
   let names;
   try { names = readdirSync(path.join(commonDir, "worktrees")); } catch (error) {
     if (error?.code === "ENOENT") return null;
-    return { file: path.join(commonDir, "worktrees"), pid: null, startedAt: null };
+    return { file: path.join(commonDir, "worktrees"), pid: null, startedAt: null, unreadable: true };
   }
   for (const name of names.sort()) {
     const file = path.join(commonDir, "worktrees", name, RUN_LOCK_NAME);
@@ -161,8 +166,10 @@ export function legacyRunLockHolder(commonDir) {
     try { body = raw === null ? null : JSON.parse(raw); } catch { body = null; }
     const pid = Number(body?.pid);
     if (Number.isInteger(pid) && pid > 0) {
-      if (pidAlive(pid)) return { file, pid, startedAt: typeof body?.startedAt === "string" ? body.startedAt : null };
-      continue;
+      if (!pidAlive(pid)) continue;
+      const startedMs = Date.parse(String(body?.startedAt ?? ""));
+      if (Number.isFinite(startedMs) && nowMs - startedMs > RUN_LOCK_HUNG_MS) continue;
+      return { file, pid, startedAt: typeof body?.startedAt === "string" ? body.startedAt : null };
     }
     return { file, pid: null, startedAt: null, unreadable: true };
   }
@@ -170,18 +177,22 @@ export function legacyRunLockHolder(commonDir) {
 }
 
 const lockPathOf = commonDir => path.join(commonDir, RUN_LOCK_NAME);
+const queueDirOf = commonDir => path.join(commonDir, RUN_QUEUE_DIR_NAME);
 
 const pidAlive = pid => {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try { process.kill(pid, 0); return true; } catch (error) { return error?.code === "EPERM"; }
 };
 
-/** A live pid always holds the lock; dead pids and old unreadable files may be taken over. */
-export function acquireRunLock(file, nowMs = Date.now()) {
+/**
+ * PICKER-run-queue (D-470 (3)(c)): a live pid holds the lock unless its recorded startedAt is older
+ * than RUN_LOCK_HUNG_MS (15 minutes). Dead pids and old unreadable files are taken over.
+ */
+export function acquireRunLock(file, nowMs = Date.now(), ownerPid = process.pid) {
   const readHeld = () => {
     try {
       const body = JSON.parse(readFileSync(file, "utf8"));
-      return { pid: Number(body?.pid), startedAt: Date.parse(String(body?.startedAt ?? "")) };
+      return { pid: Number(body?.pid), startedAt: Date.parse(String(body?.startedAt ?? "")), rawStartedAt: body?.startedAt };
     } catch { return null; }
   };
   /** null means "take it over"; otherwise the record of the live holder that must be respected. */
@@ -193,12 +204,15 @@ export function acquireRunLock(file, nowMs = Date.now()) {
       try { mtimeMs = statSync(file).mtimeMs; } catch { return null; }
       return nowMs - mtimeMs > RUN_LOCK_TAKEOVER_MS ? null : { pid: null, startedAt: new Date(mtimeMs).toISOString() };
     }
-    if (pidAlive(held.pid)) return { pid: held.pid, startedAt: Number.isFinite(held.startedAt) ? new Date(held.startedAt).toISOString() : null };
+    if (pidAlive(held.pid)) {
+      if (Number.isFinite(held.startedAt) && nowMs - held.startedAt > RUN_LOCK_HUNG_MS) return null;
+      return { pid: held.pid, startedAt: Number.isFinite(held.startedAt) ? new Date(held.startedAt).toISOString() : null };
+    }
     return null;
   };
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      writeFileSync(file, JSON.stringify({ pid: process.pid, startedAt: new Date(nowMs).toISOString() }), { flag: "wx" });
+      writeFileSync(file, JSON.stringify({ pid: ownerPid, startedAt: new Date(nowMs).toISOString() }), { flag: "wx" });
       return { acquired: true };
     } catch (error) {
       if (error?.code !== "EEXIST") throw error;
@@ -210,7 +224,138 @@ export function acquireRunLock(file, nowMs = Date.now()) {
   return { acquired: false, held: null };
 }
 
-export function releaseRunLock(file) { try { rmSync(file, { force: true }); } catch { /* nothing to release */ } }
+/** PICKER-run-queue (D-470 (3)(c)): release removes the lock only when it still names this process's pid. */
+export function releaseRunLock(file, ownerPid = process.pid) {
+  try {
+    const raw = readFileSync(file, "utf8");
+    const body = JSON.parse(raw);
+    if (Number(body?.pid) !== ownerPid) return false;
+  } catch (error) {
+    if (error?.code === "ENOENT") return false;
+    return false;
+  }
+  try { rmSync(file, { force: true }); return true; } catch { return false; }
+}
+
+function pruneLiveWaiters(queueDir, selfEntry) {
+  let names;
+  try { names = readdirSync(queueDir); } catch { return []; }
+  const live = [];
+  for (const name of names.sort()) {
+    const match = /^(\d+)-(\d+)$/.exec(name);
+    if (!match) {
+      try { rmSync(path.join(queueDir, name), { force: true }); } catch { /* ignore */ }
+      continue;
+    }
+    const pid = Number(match[2]);
+    if (name !== selfEntry && !pidAlive(pid)) {
+      try { rmSync(path.join(queueDir, name), { force: true }); } catch { /* ignore */ }
+      continue;
+    }
+    live.push(name);
+  }
+  return live;
+}
+
+/**
+ * PICKER-run-queue (D-470 (3)(b)): acquire the common-dir lock or wait in FIFO order with zero Git/GitHub reads.
+ */
+export function waitForRunTurn(commonDir, {
+  now = () => Date.now(),
+  sleep = sleepSync,
+  log = console.log,
+  maxWaitMs = RUN_QUEUE_MAX_MS,
+  pollMs = RUN_QUEUE_POLL_MS,
+  ownerPid = process.pid,
+} = {}) {
+  const lockFile = lockPathOf(commonDir);
+  const queueDir = queueDirOf(commonDir);
+  const enteredAt = now();
+  const entryName = `${String(enteredAt).padStart(15, "0")}-${ownerPid}`;
+  const entryPath = path.join(queueDir, entryName);
+  let queued = false;
+  let printedWait = false;
+
+  const leaveQueue = () => {
+    if (!queued) return;
+    queued = false;
+    try { rmSync(entryPath, { force: true }); } catch { /* ignore */ }
+  };
+
+  try {
+    while (true) {
+      const currentNow = now();
+      const legacy = legacyRunLockHolder(commonDir, currentNow);
+      if (legacy?.unreadable) {
+        leaveQueue();
+        return { acquired: false, unreadableLegacy: legacy };
+      }
+
+      const liveQueue = queued ? pruneLiveWaiters(queueDir, entryName) : pruneLiveWaiters(queueDir, null);
+      const firstInLine = liveQueue.length === 0 || liveQueue[0] === entryName;
+
+      if (!legacy && firstInLine) {
+        const lock = acquireRunLock(lockFile, currentNow, ownerPid);
+        if (lock.acquired) {
+          const legacyRecheck = legacyRunLockHolder(commonDir, currentNow);
+          if (!legacyRecheck) {
+            leaveQueue();
+            return { acquired: true, lockFile };
+          }
+          releaseRunLock(lockFile, ownerPid);
+          if (legacyRecheck.unreadable) {
+            leaveQueue();
+            return { acquired: false, unreadableLegacy: legacyRecheck };
+          }
+        }
+      }
+
+      if (!queued) {
+        mkdirSync(queueDir, { recursive: true });
+        writeFileSync(entryPath, "");
+        queued = true;
+      }
+
+      let holder = legacy;
+      if (!holder) {
+        const probe = acquireRunLock(lockFile, currentNow, ownerPid);
+        if (probe.acquired && firstInLine) {
+          leaveQueue();
+          return { acquired: true, lockFile };
+        }
+        if (probe.acquired) releaseRunLock(lockFile, ownerPid);
+        else holder = probe.held;
+      }
+
+      if (!printedWait) {
+        printedWait = true;
+        const pidPart = holder?.pid ? `pid ${holder.pid}` : "starting";
+        const sincePart = holder?.startedAt ? `, since ${holder.startedAt}` : "";
+        const filePart = holder?.file ? `, ${holder.file}` : "";
+        log(`another picker run is in progress on this clone (${pidPart}${sincePart}${filePart}); waiting for my turn`);
+      }
+
+      if (currentNow - enteredAt >= maxWaitMs) {
+        const qlen = pruneLiveWaiters(queueDir, entryName).length;
+        leaveQueue();
+        const ageSec = holder?.startedAt && Number.isFinite(Date.parse(holder.startedAt))
+          ? `${Math.max(0, Math.round((currentNow - Date.parse(holder.startedAt)) / 1000))}s`
+          : "unknown age";
+        const pidLabel = holder?.pid ? `pid ${holder.pid}` : "unknown pid";
+        return {
+          acquired: false,
+          timedOut: true,
+          message: `NEXT: WAIT\nwaited ${Math.round(maxWaitMs / 60_000)} minutes for picker lock (${pidLabel}, age ${ageSec}, queue length ${qlen}); rerun when the clone frees. Nothing was picked.\n`,
+        };
+      }
+
+      sleep(Math.min(pollMs, Math.max(1, enteredAt + maxWaitMs - currentNow)));
+    }
+  } catch (error) {
+    leaveQueue();
+    throw error;
+  }
+}
 
 let heldRunLock = null;
 
@@ -1201,29 +1346,20 @@ async function main() {
   // claim it protects decay (D-085), and neither one does the expensive reads.
   const lightMarker = Boolean(args.report || args.heartbeat);
   if (!lightMarker) {
-    // PICKER-common-dir-lock: one lock per Git common directory, taken before the legacy check, and on a
-    // refusal only the lock this run took is released.
+    // PICKER-common-dir-lock + PICKER-run-queue (D-470 (3)(b)): one lock per Git common directory;
+    // a second run waits its turn inside the command with zero Git/GitHub reads instead of exiting 4.
     const commonDir = commonDirOf();
-    const lockFile = lockPathOf(commonDir);
-    const wait = held => {
-      if (held?.unreadable) {
-        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${held.file} is unreadable or malformed, so it is treated as live); if no picker is running in that worktree, a person removes that file and reruns. Nothing was picked.\n`);
-        process.exitCode = EXIT.wait;
-        return;
+    const turn = waitForRunTurn(commonDir);
+    if (!turn.acquired) {
+      if (turn.unreadableLegacy) {
+        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${turn.unreadableLegacy.file} is unreadable or malformed, so it is treated as live); if no picker is running in that worktree, a person removes that file and reruns. Nothing was picked.\n`);
+      } else {
+        console.log(turn.message);
       }
-      const mine = held ? ` (pid ${held.pid}, since ${held.startedAt}${held.file ? `, ${held.file}` : ""})` : "";
-      console.log(`NEXT: WAIT\nanother picker run is in progress on this clone${mine}; wait for it to finish, or rerun in a minute. Nothing was picked.\n`);
       process.exitCode = EXIT.wait;
-    };
-    const lock = acquireRunLock(lockFile);
-    if (!lock.acquired) return wait(lock.held);
-    heldRunLock = lockFile;
-    const legacy = legacyRunLockHolder(commonDir);
-    if (legacy) {
-      releaseRunLock(lockFile);
-      heldRunLock = null;
-      return wait(legacy);
+      return;
     }
+    heldRunLock = turn.lockFile;
   }
   if (args.claim) {
     autoSyncSetup();
