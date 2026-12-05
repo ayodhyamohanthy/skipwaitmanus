@@ -57,6 +57,10 @@ lock (`<common>/worktrees/<name>/next-task-run.lock`) refuses the run with the s
 and a malformed or unreadable record always refuses (no age fallback: it is no evidence the old owner died), naming the file for a person to check. That file is never changed.
 Proof: `scripts/nextTaskCommonDirLock.test.ts` ([PICKER-common-dir-lock](PICKER-common-dir-lock.md)).
 
+### Queued turn-taking and hung-holder takeover (PICKER-run-queue, December 5, 2026, D-470)
+
+Amended by [PICKER-run-queue](PICKER-run-queue.md) (D-470 (3)(b), (3)(c)): a second picker run on the same clone now waits its turn in FIFO order inside the command (with zero Git or GitHub reads while waiting) instead of exiting 4 with `NEXT: WAIT`, a live holder older than 15 minutes (`RUN_LOCK_HUNG_MS`) is taken over as hung, and `releaseRunLock` removes the lock file only when it still names this process's pid.
+
 
 ## Red-first tests (`scripts/nextTaskSingleFlight.test.ts`, new)
 

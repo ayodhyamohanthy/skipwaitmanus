@@ -30,16 +30,50 @@ platform and raise bugs ... instead of users signing and never coming back".
 - Tests: complete pagination and fail-closed reads, bug/UX eligibility and deduplication, unified FIFO routing,
   claim-marker no-double-handout, closed issues, and exact non-closing queue-gate linkage.
 
+### Issue/fix/run acceptance requirements (D-409, D-412, D-414)
+
+These requirements carry forward the bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1761).
+[#1765](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1765) merged the unblock-marker repair at
+`59de41204e47fe87a2af108f8a1856bb2f06482c`; [#1782](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1782)
+merged bug/UX routing at `f41f14c4bac8c35b7b2ae7b8e64bc033564aeea8`. Neither merge certifies the complete repair loop.
+The [#1782 post-merge report](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1782#issuecomment-7283129092)
+is historical evidence to reconcile with current source, tests and any assigned follow-up before declaring a gap fixed or still present.
+
+- Bind the issue number, claim/stable branch, PR and merged fix commit to the affected route/check, role/viewport,
+  QA run/result/artifact links and separate actual web/API release SHAs. A title edit must retain the original claim
+  and branch association; it must not dispatch the same issue twice.
+- Require non-closing `Refs #n`. Check the final PR body, all included commit messages and manual Development
+  closing associations before landing; none may close the issue at merge. [GitHub's linking documentation](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+  describes these closing paths. The issue supplies evidence, not permission to override a frozen decision.
+- Later QA must exercise the affected check on a release proven to contain the merged fix. A later timestamp,
+  workflow/head SHA, green build or successful sign-in alone cannot prove that route/check passed.
+
+| Evidence/state | Required action |
+| --- | --- |
+| Active claim or open fix PR | Preserve the existing claim/lease/takeover route; no duplicate dispatch. |
+| Merged fix, issue still open, matching QA pending | Keep open and awaiting QA; suppress duplicate fix work. |
+| Matching post-fix QA fails | Correct the same issue through normal ownership and gates. |
+| Matching post-fix QA passes | Only the QA closure path closes, linking the check, run, artifacts and actual release identities. |
+| Empty `routes`, omitted check, unrelated/pre-fix result, unreadable or ambiguous evidence | Keep open/awaiting QA; infer neither pass nor recurrence. |
+| Closed issue | No dispatch. |
+
+Executable acceptance must cover title changes, claim races/deduplication, complete and failed issue reads,
+wrong issue/branch references, every premature-closing path, merged-pending-QA suppression, and matched post-fix
+pass/fail plus absent, unrelated, ambiguous and pre-fix QA. Verify automated, AI and UX findings within their
+actual coverage; keyed role-level results alone do not certify all three. Source repair and exact-release
+acceptance remain with their legitimate assigned work. This docs-only reconciliation changes no implementation,
+claim, owns or completion status and supplies no new runtime/live proof (D-412).
+
 ## QA-ai-explorer (Tier 3, no repo code required)
 
-A daily Claude Code cloud session in the existing `skipwaitmanus` environment, with network access to `skipwait.me`. Reuse one matching task if it exists; never create a duplicate. Use existing subscription quota only; do not enable extra usage credits or overage. See [official Claude Code scheduled-task documentation](https://code.claude.com/docs/en/routines) and manage tasks at [claude.ai/code/routines](https://claude.ai/code/routines). Scheduled tasks use subscription usage; usage credits are separate and must remain off.
+Reuse the existing **SkipWait daily QA explorer** routine and its output; never create a duplicate runner or schedule. Its actual scheduler, `skipwaitmanus` environment and `skipwait.me` access remain readback requirements under the current owner hold below. Use existing subscription quota only; do not enable extra usage credits or overage. The [official Claude Code scheduled-task documentation](https://code.claude.com/docs/en/routines) and [cloud routines UI](https://claude.ai/code/routines) are references, not proof that the existing routine is cloud-hosted.
 
 ### Setup and acceptance
 
-1. In the official scheduled-task UI, inspect existing tasks for this repository, environment and purpose. Reuse/update a matching task; create one daily task only if none exists. Select the existing `skipwaitmanus` cloud environment and allow `skipwait.me` network access. Verify the saved prompt, daily cadence, enabled state and environment from the UI; record a name, ID or scheduled time only after reading it there. Do not substitute another scheduler.
+1. Inspect the existing named routine in its actual scheduler, following the latest owner-device handoff below; an empty cloud-task list does not establish that the routine is absent. Read back its saved prompt plus addendum, enabled daily cadence (02:41 UTC per D-412), environment and network access. Update only a demonstrated prompt gap through the authorized owner-device route; record the actual name, ID and schedule only after reading them there. Do not create a new routine or substitute another scheduler.
 2. Keep the task within existing/free subscription quota. Never enable usage credits or metered overage. If quota, environment, network access or task history is unavailable, report the specific item as unverified; do not claim a run or schedule was verified.
-3. Use the task's **Run now** action once for acceptance. Inspect its saved run history and confirm a completed run with the durable report, evidence links and issue links (or explicit zero-new-finding evidence). A saved schedule alone is not acceptance.
-4. Mark this row done only after the enabled daily schedule and correct environment are read back, no duplicate is present, and the first completed run has a reviewable report, Live QA artifact/captures, and actual issue links or zero-finding evidence. Otherwise keep status unverified with the exact remaining evidence.
+3. First inspect saved history and reuse a matching completed November 28–30 run behind the recorded issues, with its durable report, separate actual web/API release identities, Live QA artifact/capture review and issue links or explicit zero-new-finding evidence. Historical coverage does not prove the current release. Use the existing routine's **Run now** only if existing evidence is insufficient, the owner-device hold has been cleared through the authorized route and subscription-only quota permits it; no automatic new run or extra spend.
+4. Mark this row done only after the saved prompt, enabled daily schedule, environment/network and subscription-only usage are read back, no duplicate is present, and a matching completed run has the reviewable report and evidence above. Schedule settings or issue output alone are insufficient. Preserve the current owner hold and specify remaining unverified evidence until that readback is supplied; this docs recovery changes no task status or routine setting.
 
 ### Acceptance routing receipt (2026-12-01)
 
@@ -196,6 +230,7 @@ UX-GAP ADDENDUM (D-414 (6))
 ## Status
 - QA-auto-issues: in progress — Claude Code · 530c — 2026-11-26 — branch agent/queue/qa-auto-issues. `scripts/qa-file-bugs.mjs` + `scripts/qaFileBugs.test.ts` (10 cases, red first); `live-qa.yml` gains the 6-hour schedule, job-only `issues: write` and the filing step; 20 workflow-scanning suites (481 tests) pass. Live proof is the first scheduled run after landing.
 - PICKER-bug-issues: in progress — GPT-6.1 Sol · 751a — 2026-11-30 — dynamic issue hydration, synthetic branch lifecycle, non-closing queue gate and focused tests; exact required CI and post-fix QA proof remain unverified.
+- PICKER-bug-issues: GPT-6.1 Sol · 24e8 — 2026-12-05 — [#1761](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1761) reconciles historical requirements with merged #1765/#1782; complete issue/fix/run and canonical acceptance remain unverified.
 - QA-ai-explorer: in progress — GPT-6.1 Sol · 807e — 2026-11-26 — branch `agent/queue/qa-ai-explorer`; published prompt and setup checklist preserved, current main `994fb2dd3ecf45ceafeb9fb29f3abfed0730f7e8` merged and D-406–D-410 checked. Daily schedule, duplicate-task check, environment/subscription usage and first completed run remain UNVERIFIED; this session lacks authenticated subscription-scheduler access and will use `--avoid QA-ai-explorer` (D-407).
 - QA-ai-explorer: docs routing corrected — GPT-6.1 Sol / OpenCode dd05ede4 — 2026-12-01 — [#1694](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1694) prompt history retained; existing row gets a fresh acceptance carrier and reuse-first/D-414 addendum; external schedule/environment/subscription/duplicate and completed-run acceptance remain UNVERIFIED, with no build claim or routine action.
 - QA-ai-explorer: waits for the owner — Claude Code · 77ec — 2026-12-01 — took over the quiet claim (7616, 2982 could not sign in to Claude). Verified from GitHub: the routine runs and files issues: [#1730](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1730)/[#1731](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1731) on Nov 28, [#1756](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1756)/[#1757](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1757) on Nov 29, [#1759](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1759)/[#1760](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1760) on Nov 30, each at about 02:49-02:53 UTC, labelled `ai-tester` and `bug` or `ux-gap`, with a 10/10 fix and a not-already-covered check. Read from the owner's account in a Claude Code session: the only cloud scheduled task is "Hourly agent supervision", so "SkipWait daily QA explorer" is not a cloud task (no duplicate there) and is most likely a Claude desktop app scheduled task, which no cloud session can read or edit. Not verified: the exact schedule, environment and network, subscription-only usage, and a run on Dec 1 (no issue filed; zero findings or no run). D-414 (6) asks for two ux-gaps a day; each run so far filed one. **Owner step (D-430 (4): only the owner's device can do it):** in the Claude desktop app, open the "SkipWait daily QA explorer" scheduled task and (1) confirm it is daily and enabled, (2) add the D-414 (6) line "file up to two ux-gap issues per run", (3) confirm it uses the subscription, not an API key. Then set this row back to `todo` with a one-line note, and the next run's issues are the acceptance proof.

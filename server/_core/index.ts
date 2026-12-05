@@ -51,7 +51,9 @@ import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askI
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerImpactCardRoutes } from "../impactCardRoutes";
+import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
+import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
 import { registerSearchRoutes } from "../searchRoutes";
 import { defaultReachWitnessIssuer, registerReachRoutes } from "../reachRoutes";
@@ -225,6 +227,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // MOBILE-both-prompt (D-414): a read only; 404 while BOTH_ROLES_PROMPT is off.
   registerBothRolesPromptRoutes(app, { resolveIdentity });
   registerImpactCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  registerColleagueInviteRoutes(app, { resolveIdentity });
 
   // Dev session routes read JSON bodies, so they register after the parsers.
   // WorkOS AuthKit takes precedence over the dev fallback when configured.
@@ -250,6 +253,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // REACH-backend (D-429): one witness issuer for both search answers; it signs nothing while REACH_TELEMETRY_ENABLED is false.
   const reachWitness = defaultReachWitnessIssuer();
   registerCompanyDirectoryRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, reachWitness });
+  registerSimilarCompaniesRoutes(app);
   // D-099 slice A (D-374): referral-bonus data, admin entry and reports; 404 while BONUS_PAGES_ENABLED is off.
   registerReferralBonusRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // SEARCH-universal (D-394): one public box for a job title, a job link, a

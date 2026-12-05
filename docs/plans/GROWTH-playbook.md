@@ -23,7 +23,7 @@
 - [x] **7. Public pages search can index** (LinkedIn profiles, Amazon product pages, Pinterest). A company page for every company with its live jobs, readable without JavaScript. Done Dec 3: a crawler fetch of `/explore/openai` returns "Get referred at OpenAI" with its jobs (D-443).
 - [ ] **8. Pages that answer the exact question** (TripAdvisor, Yelp). "Get referred at <Company>" pages with honest referrer presence, published only when they are useful. Rows: `SEO-company-*`, `SEO-company-pages`. Metric: search impressions and clicks per company page.
 - [x] **9. Be the answer inside AI assistants** (today's version of Google search). Public MCP and `llms.txt` (D-448). Done.
-- [ ] **10. Get listed where assistants find tools** (app-store featuring for Apple and Google). Agents prepare the listing text for MCP registries and AI tool directories; **founder** submits, because the listing is in the company's name. Row: `GROWTH-assistant-listings`. Metric: calls to the public MCP each week.
+- [ ] **10. Get listed where assistants find tools** (app-store featuring for Apple and Google). Agents prepare the listing text, JSON manifests and verification checks for MCP registries and AI tool directories (`GROWTH-assistant-listings-draft`, `todo`, D-475); **founder** submits, because the listing is in the company's name (`GROWTH-assistant-listings`, `owner`). Metric: calls to the public MCP each week.
 - [ ] **11. Let others build on you** (Microsoft's developers, Stripe, Shopify apps). Agent API under the person's own grant. Row: `AGENT-release`. Metric: active agent grants.
 
 ## D. Win the first 30 seconds, then the next day
