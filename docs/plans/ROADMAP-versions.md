@@ -29,6 +29,9 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | LAUNCH-qa-fixes | queued | The remaining launch QA fixes |
 | QA-a11y-gate, QA-slow-network | new (D-438) | [Accessibility and slow/offline-network proof](QUALITY-ten-gaps.md) in live QA: axe at 1280/390 plus keyboard-only core journeys; slow-4G page budgets and an offline mid-request check |
 | FEEDBACK-contracts → FEEDBACK-migration → FEEDBACK-api / FEEDBACK-ui → FEEDBACK-admin-ui → FEEDBACK-release | packet-backed Base build/release (D-472) | [In-product Give Feedback modal and admin inbox](FEEDBACK-give-feedback.md): 5 feedback types (`Bug Report` with `Steps to Reproduce`, `Feature Request`, `Auth and Billing`, `Referral & Company Issue`, `General Feedback`), optional private screenshot, scrubbed diagnostics and email opt-in/out; starts off behind `GIVE_FEEDBACK_ENABLED` |
+| OFFER-early-bird-contracts → OFFER-claim-button-shell / OFFER-early-bird-pricing-ui → OFFER-early-bird-release | packet-backed Base build/release (D-474) | [Bottom-left Claim offer pill and BETA Early Bird pricing](OFFER-early-bird-claim.md): gift-icon `Claim offer` pill above the sidebar avatar and on landing, plus elevated `BETA · Early bird pricing` presentation on `/plans` and `/pricing` with every frozen price unchanged; starts off behind `EARLY_BIRD_OFFER_ENABLED` |
+| CLARIFY-*, AUTOFILL-*, UNFURL-* | packet-backed 10/10 Base/v1 builds (D-475) | [Owner-approved 10/10 platform gaps](TOP-ten-ten-gaps.md): pre-accept anonymous 1-question micro-clarification, instant deterministic PDF resume-to-profile autofill, and company-specific Open Graph unfurling for `/refer/:company/:alias`, `/fast/:code` and `/r/:token`; all start off behind switches |
+| PITCH-*, DM-KIT-*, CIRCLE-*, DRIVE-*, PAYFORWARD-*, PREP-* | packet-backed Zero-Begging & Network Growth builds (D-476) | [Zero-begging UX & whole-network loops](NETWORK-growth-and-zero-begging.md): 3-slot Referral-Ready Builder + tone check, Referrer DM Auto-Reply / Bio / QR Kit, Trusted Referral Circles (alumni, friends, cohorts, layoff pods), Shareable Team Hiring Drives (`/drive/:slug`), Hired -> Insider Pay-It-Forward, and 3-Bullet Insider Prep Notes; all start off behind switches |
 
 **Go-live gate (decided under D-426):**
 1. Every Base row done and verified live on the canonical site, with captures at 1280 and 390.
@@ -63,7 +66,8 @@ Goal: people come back and believe the outcomes. Done when outcomes are recorded
 | Row | Status | What it adds |
 |---|---|---|
 | OUTCOME-tracking | packet-backed build/release | [Six file-owned children](OUTCOME-tracking.md), then retained release; private independent reports and seeker-consented company buckets at three seekers/three referrers; unimplemented and off |
-| ALERTS-referrer-joins | new, architect | "Tell me when a referrer joins at X" and matching new jobs, one email a day at most (D-060) |
+| ALERTS-contracts → ALERTS-migration → ALERTS-backend / ALERTS-ui → ALERTS-referrer-joins | packet-backed v1.1 build/release (D-475) | [Four file-owned children + retained release](ALERTS-referrer-joins.md): "Tell me when a referrer joins at X" and matching new jobs, one email a day at most (D-060) with RFC 8058 one-click unsubscribe |
+| ATS-CONFIRM-contracts → ATS-CONFIRM-backend-ui → ATS-CONFIRM-release | packet-backed v1.1 build/release (D-179, D-475) | [Zero-credential DKIM ATS referral-receipt proof](TOP-ten-ten-gaps.md) distinguishing "Reported by referrer" from "Confirmed from ATS referral receipt" with zero raw email storage and zero money coupling |
 | SEARCH-workday-boards | retired (D-469) | Public Workday job boards where a public JSON endpoint exists and terms allow |
 | SHARE-impact-card-safety | packet-backed v1.1 safety build | Fixed scrubbed load-failure reporting before activation; account/aggregate/status rules unchanged |
 | SHARE-impact-card-ui | packet-backed v1.1 build | Goal `/referrer-home` mounts the aggregate-only card behind the existing flag, with the shared request-wording correction and private query states |
@@ -83,10 +87,11 @@ Goal: SkipWait is where a job search starts. Started after v1.1's numbers.
 
 | Row | Status | What it adds |
 |---|---|---|
-| EXTENSION-refer-me | new, architect (D-427) | A "Refer me" button on any job page (LinkedIn, Greenhouse, Workday) that opens a prefilled request; built now, and publishing waits for the owner's yes on the Chrome Web Store's one-time developer fee (D-031) |
-| WARM-path-finder | new, architect | A seeker uploads their own LinkedIn connections export, sees who they know at the target company and sends that person the invite link; match then delete, explicit consent, nothing sent automatically |
+| EXTENSION-handoff → EXTENSION-mv3-package → EXTENSION-refer-me → EXTENSION-store-publish | packet-backed v2 build/store-kit (D-427, D-475) | [Minimal `activeTab` MV3 "Refer me" extension](EXTENSION-refer-me.md) built to a verified `.zip` + store kit; only the $5 Chrome Web Store fee/upload sits at `owner` (`EXTENSION-store-publish`) |
+| WARM-contracts → WARM-ui → WARM-path-finder | packet-backed v2 build/release (D-475) | [100% browser-memory LinkedIn `Connections.csv` matcher](WARM-path-finder.md): zero contact names/emails leave the device, explicit consent, seeker copies BYOR invite links themselves |
+| AGENT-PAY-contracts → AGENT-PAY-migration → AGENT-PAY-backend / AGENT-PAY-ui → AGENT-PAY-release | packet-backed v2 build/release (D-443, D-475) | [Bounded user-scoped agent spend & Chargebee checkout-intent grants](TOP-ten-ten-gaps.md) closing `docs/AGENT_READY.md` §5 |
 | SKIPPY-fix, SKIPPY-3, SKIPPY-6, SKIPPY-stepup | queued | "Ask SkipWait": the assistant after its security fixes (D-201) |
-| GROUP-* | owner | Group Plan, after launch (D-422) |
+| GROUP-* | building dark (`todo`), `GROUP-release` at `owner` (D-475) | Group Plan slices build dark behind `GROUP_PLAN_ENABLED = false`; commercial sales activation stays at `GROUP-release` (`owner`) |
 | Referrer priority plan (D-196), company claim (D-107) | not registered | Need a routing design and real activity first |
 
 Not in any version until the owner says otherwise: synthetic journeys on a second container (spending, D-422 (4)), legacy packs and passes (D-219), referrer purchases (D-055).
