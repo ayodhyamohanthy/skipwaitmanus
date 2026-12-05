@@ -4,7 +4,7 @@
 
 ## Status
 SESSION-revocation-migration: focused-verified locally — GPT-6.1 Sol · a035 — 2026-12-02; 21 migration checks, typechecks and 27 Vitest pass; exact-head CI/production pending.
-SESSION-per-device-signout: in progress — GPT-6.1 Sol · 5833 — 2026-12-05; takeover `88125a0e7`, integrated `6f8a0cca8`; no runtime yet; production migration proof being checked.
+SESSION-per-device-signout: RED checkpoint — GPT-6.1 Sol · 67b9 — 2026-12-05; new SDK regression: 12 tests, 7 failed / 5 passed (second device rejected, late renewal revives chain, 30-day cap; global cutoff control passes); local raw log `.git/per-device-red-67b9.log`; production 0135 proof, runtime and live acceptance unverified.
 
 ## 10/10 precheck (D-437 (4))
 **What a person expects:**
