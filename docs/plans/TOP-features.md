@@ -1,0 +1,55 @@
+# Three features that make SkipWait the first place people go for a referral (D-456)
+
+> Owner, Dec 3 2026: "you have full freedom to iplement 10/10 features which helps us be #1 job referral platform", then "push to repo agents will build".
+
+Chosen by a Claude Code session after reading the open queue so none duplicates a registered row (alerts, thank-yous, WhatsApp share, request status help, answer-time expectations and the reasons coach already exist or are queued). Each row below is file-owned and built behind a switch that starts off (D-223), lands on green required CI, and carries a `Human:` line (D-454) and the 30-second gauge (D-442).
+
+## 1. `REFER-packet`: the referral packet (referrer, Tier 2)
+
+**Human:** a referrer who just said yes. They want to finish the referral in their company's own portal in a minute. They fear retyping details wrong and looking careless. They expect everything in one place. **Principle:** effort is the enemy (Fogg, B = MAP); peak-end (the last step should feel easy and good).
+
+**What it does:** right after the referrer accepts (D-019(e): the candidate's name and files are visible only then), the request opens a "Referral packet". It lists each field employer referral forms usually ask for, each with its own copy button: full name, email, phone if the seeker shared it, LinkedIn URL, the job link and the job ID when the posting has one, and a two-line summary of why they fit, taken from the seeker's own reasons. It also offers one résumé download. Under the fields sit "Open <Company>'s careers page" (D-432 (1)) and the existing "Mark as referred" action, so finishing happens in the same place.
+
+**10/10 precheck (D-437):** keyboard and screen-reader copy buttons announce "Copied"; it works at 390 px, where long names and emails wrap; missing fields are left out, never shown blank or invented; a failed copy leaves the text selectable; and nothing appears before acceptance or after access ends (D-038 lapse, block, withdrawal). Copy events are counted, consent-respecting; the metric is the median time from accept to "Referred".
+
+**Owns:** `client/src/components/referrer/ReferralPacket.tsx`, `client/src/components/referrer/ReferralPacket.test.tsx`, `shared/referralPacket.ts`, `shared/referralPacket.test.ts`, `client/src/pages/conversation/ReferrerConversation.tsx`, `client/src/pages/conversation/ReferrerConversation.packet.test.tsx` and `design/goal-ui/captures/refer-packet/**`. Switch `REFERRAL_PACKET_ENABLED`, off. Reads only fields the existing accepted-view allow-list already returns (`shared/referrerAskView.ts`); if a needed field isn't there, adding it is a Tier 1 privacy change registered first. Documentation/configuration targets: `.env.example`, `AGENTS.md`, `docs/BRIEF.md`, `docs/PRD.md`, `docs/DECISIONS.md`, `docs/plans/DECISION-REVIEW.md`, this packet, its `assignments.json` row, `client/src/components/goal/goalBoundary.test.ts`, `client/src/test/goalPagesBoundary.test.ts` and `docs/plans/GOAL_UI_COVERAGE.md`.
+
+### Accepted-view implementation boundary (December 5)
+
+The existing authorized thread supplies name, job URL, the seeker's note and named file links. It supplies no email, phone, LinkedIn or job ID; this Tier 2 build omits those fields. It copies the first two non-empty lines of the seeker's own note without rewriting or generating text. One PDF/Word/PNG/JPEG file link is offered as the résumé, matching the existing upload formats; other file types remain in the existing attachment list. A company careers link reuses the existing contract-checked `CareersPageLink`, including its independent default-off switch and honest unknown/error behavior.
+
+The packet requires the current accepting account, a post-acceptance/non-closed status and matching same-origin `/api/documents/<id>` links on every attachment. Without attachments the existing payload cannot prove active document access, so the packet is omitted. Pending, passed, stepped-back, loading, failed, message-access-error and offline views suppress it even with cached data. This is a presentation guard over existing server authorization, never a new permission. Clipboard feedback is live-announced, values remain selectable, private values are masked from replay, and success events carry only a fixed event name through existing consent gating. The single Mark as referred commit stays in the same next-step block.
+
+**10/10 proof checklist:** default-off parity; success/missing/Unicode/long-value and invalid-boundary contracts; pre-acceptance, other-viewer, revoked-file, offline and failed-refresh suppression; repeated copies, clipboard denial/missing API and keyboard/live-region feedback; 1280/390/320 captures with no overflow or second primary action. Supported language remains English; seeker text is preserved in any script. Slow or failed optional careers lookup cannot block the packet. Production enablement, canonical signed-in acceptance and accept-to-Referred metric comparison remain separate release work.
+
+**Community input:** searched https://21st.dev/community/components/s/copy-button.md and inspected https://21st.dev/@ncdai/components/copy-button.md on December 5. Its MIT clipboard pattern requires motion and adds audio/haptic behavior; no source or dependency was imported. Existing `GoalButton`, Lucide and native clipboard meet the contract with less runtime cost.
+
+
+## 2. `SEEKER-meanwhile`: never a dead end at a company with no referrer yet (seeker, Tier 2)
+
+**Human:** a seeker who searched a company where no employee has verified yet. They want to make progress today. They fear wasting time waiting on nothing. They expect a clear next step. **Principle:** uncertainty reduction; autonomy (they choose); the 30-second win (D-442).
+
+**What it does:** under "Request now · goes to <Company> employees as they join" (D-439), a short "Meanwhile" block lists up to 3 similar companies where a verified employee can see requests today. Similar means the same directory industry and at least one shared job function. Each shows its open jobs that match the seeker's search title and location. Every company shown has real current coverage; when none qualifies, the block isn't shown at all. Their original request still goes out as before.
+
+**10/10 precheck:** coverage read from the same server verdict as the company page (no stale "available" claim); company names only, no employee data; works signed out; it loads after the main page so it never slows it; and empty, error and offline states hide the block quietly. The metric is the share of no-referrer company visits that end in a request somewhere.
+
+**Owns:** `server/similarCompanies.ts`, `server/similarCompanies.test.ts`, `shared/similarCompanies.ts`, `client/src/pages/explore/MeanwhileCompanies.tsx`, `client/src/pages/explore/meanwhileCompanies.test.tsx`. Switch `MEANWHILE_ENABLED`, off. A public read route (D-443) lets agents see the same suggestions.
+
+## 3. `MATCH-best-bets`: your best referral bets, before you type (seeker, Tier 2, after `SEARCH-jobs-index`)
+
+**Human:** a seeker with a résumé but no clear list of where to aim. They want to know where they'd be a strong candidate and where someone can actually refer them. They fear spraying requests and being ignored. They expect the product to know them after one upload. **Principle:** intent before they type (D-442 gauge 1); endowed progress; the IKEA effect (they pick, we suggest).
+
+**What it does:** from the profile the seeker already keeps (title, level, functions and preferred locations, read from the résumé they uploaded), the home and `/jobs` pages show "Your best bets": up to 10 open jobs from the job index. Jobs are ranked first by fit (title, function, level within one band, location) and then by whether a verified employee at the company can see a request now. Each has "Ask for a referral". Matching is deterministic, with no paid AI call (D-031); an AI suggestion may add a reason later, labelled and optional (D-443).
+
+**10/10 precheck:** explain every bet in one line ("Matches your title and city · a verified employee can see requests"); never imply a referral is likely; a seeker with no profile sees one prompt to add their title and city instead; nothing leaves the seeker's own account; and it works at 390 px with keyboard and screen reader. The metric is requests sent from best bets, and their referral rate compared with search.
+
+**Owns:** `server/bestBets.ts`, `server/bestBets.test.ts`, `shared/bestBets.ts`, `shared/bestBets.test.ts`, `client/src/components/home/BestBets.tsx`, `client/src/components/home/BestBets.test.tsx`. Switch `BEST_BETS_ENABLED`, off. Depends on `SEARCH-jobs-index`, because bets are only good when most careers pages are read.
+
+## Folded
+
+`HOOK-job-alerts` (D-455) duplicated `ALERTS-referrer-joins`, which already covers "a matching job appears". The row is removed, and `ALERTS-referrer-joins` carries the D-455 rules: real events only, one email a day at most (D-060), one-click off.
+
+## Status
+
+- REFER-packet: registration repair — GPT-6.1 Sol · 8092 — 2026-12-05 — PR #2135; fixes the established registration misses (initial baseline 3 failed/73 passed) and preserves the existing DiscoveredCompaniesView entry; focused run 6 suites/123 tests, `pnpm check` and `git diff --check` pass; PR CI/landing and canonical activation remain unverified, switch off.
+- Dec 3 2026: registered by Claude Code · a746 (D-456). No switch is turned on by this packet.

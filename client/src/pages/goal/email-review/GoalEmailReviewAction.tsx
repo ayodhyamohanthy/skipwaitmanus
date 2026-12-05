@@ -16,9 +16,11 @@ import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { fetchCompanyAccess } from "@/components/referrer-home/referrerData";
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { notifyInstallSuccess } from "@/lib/appBadge";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { captureClientError, scrubSentryUrl } from "@/lib/sentry";
+import { hapticTick } from "@/lib/deviceNative";
 
 export const GOAL_PAGE = { goalLine: "Decide on this referral." };
 
@@ -233,6 +235,7 @@ export default function GoalEmailReviewAction() {
         throw new Error(message);
       }
       setState(parsed.data.status === "approved" ? "approved" : "passed");
+      if (parsed.data.status === "approved") notifyInstallSuccess();
     } catch (reason) {
       setError(getErrorMessageAndReport(reason, "email-review-decision", reviewPath));
       setState("error");
@@ -332,7 +335,7 @@ export default function GoalEmailReviewAction() {
                 variant="primary"
                 className="w-full"
                 disabledReason={ethicsConfirmed ? undefined : "Confirm the referral ethics line first"}
-                onClick={() => void decide("approved")}
+                onClick={() => { hapticTick(); void decide("approved"); }}
               >
                 Accept &amp; connect
               </GoalButton>

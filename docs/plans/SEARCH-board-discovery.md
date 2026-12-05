@@ -1,0 +1,308 @@
+# SEARCH-board-discovery: bounded candidates, proven jobs (D-465)
+
+Read `docs/BRIEF.md` first. December 4, 2026 technical ruling under D-200/D-223;
+checked through D-468 on main `4599c22e06813e189537a74f67b97b30b9a513ed`.
+This packet registers work, not implemented storage, source ingestion or release.
+`BOARD_DISCOVERY_ENABLED` stays false; no harvest, SQL application or spending here.
+
+## 1. Person, outcome and 10/10 precheck
+
+Human: a seeker entering a title/company wants genuine jobs quickly, fears a
+namesake or false completeness and expects an honest Apply/request next step.
+A referrer wants their employer identified correctly and no unsolicited pressure.
+Use effort reduction (Fogg Behavior Model) and uncertainty reduction (Hirsh, Mar
+& Peterson 2012), cited in `docs/PSYCHOLOGY.md`: discover ahead of demand, prove
+identity before display, distinguish unavailable from empty. People would thank
+us for saved effort and truthful limits, not a manufactured coverage number.
+
+10/10 means first and repeat use works for seekers, referrers, employers, public
+readers and user-granted agents; administrators only in the QA sandbox. Across
+every supported language, long/non-Latin names, country, desktop/phone (1280,
+390 and 320), keyboard and screen-reader use, direct `/jobs`/company links,
+search/title/location/URL entry and sign-in return, retain intent and a usable
+next step. Loading, zero jobs, unsupported sources, stale data, errors, slow or
+offline networks and retry never invent jobs, freshness, company proof or costs.
+Trust worth recommending means real current listings, safe careers links and
+the existing quote before a request, never a promised referral. Tests plus
+signed-in desktop/phone journeys and canonical screenshots must prove this;
+this docs-only handoff claims no completed journey, Gauge or Agent score.
+
+Loop L1: more proven jobs support demand-to-supply. Money, prices, free allowances,
+identity, documents, notifications and first-visibility charging stay unchanged.
+Measure actual newly proven boards, indexed open jobs, named-company search
+success and read failures/throttles with weekly reach (D-429/D-452/D-465).
+Also report capped/incomplete scopes and unavailable sources separately; baseline
+and uplift are unmeasured, not zero. Review paid sends at the first post-release
+weekly report; investigate any decline before expanding collection, never add a
+free send or divert a paid request. No new tracking SDK or query/person retention.
+
+## 2. Preserved carrier and inspected boundaries
+
+- Independent unblock: `GPT-6.1 Sol · 9af1`, architect lock `ed90405ee`.
+  Builder `GPT-6.1 Sol · a23a` keeps original ID/branch/source scope/all existing
+  owns and published work on `agent/queue/search-board-discovery` (D-223 (5)).
+- [Draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112), head
+  `d76164ac5f23f3b593831368993be362936c4525`: strict shared candidates/extraction;
+  pure `latestCommonCrawlCollection`, `commonCrawlIndexUrl`,
+  `commonCrawlPageCountSchema`, `parseCommonCrawlBoardPage`. No fetch/store/schema/
+  scheduler. [Exact CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47369607582)
+  passes typecheck/tests/build/e2e, not ingestion or production acceptance.
+- Preserve the original branch's source audit/checkpoints; do not copy code or
+  cherry-pick it onto this ruling carrier. When integrating, retain that history
+  and replace stale pending-migration/policy instructions with this disposition.
+- [Original question](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#issuecomment-7413587478)
+  and [acknowledgment](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112#issuecomment-7417661063)
+  do not establish a provider answer, founder permission or completed runtime.
+- Main `shared/jobCatalog.ts:jobCatalogProviderSchema`, `shared/jobsIndex.ts`
+  (`JOBS_INDEX_PROVIDERS`, `jobsIndexBoardSourceSchema`, `boardSourceFromUrl`)
+  and `server/jobsIndex.ts:createBoardProof` support only Greenhouse/Ashby/Lever.
+  `admitIndexedSource`/`createDrizzleJobsIndexStore` own directory/source admission.
+- `server/jobSources/greenhouse.ts:fetchJobBoard` is the catalog dispatcher used
+  by `syncOneSource` in `server/jobSources/sync.ts`; it supports those three only.
+  `careerBoards.ts:probeCareerBoard` already reads Workable/Personio/Teamtailor/
+  Recruitee, but requires company context and couples reading to proof. The new
+  adapter must factor/reuse that read path, not supply a fictitious company.
+- `companyJobSources.provider` is VARCHAR(20), token VARCHAR(120), unique together;
+  four more typed providers need no old-table alteration. Candidate tokens stay
+  at the published 63-character limit; discovery has seven providers, not seven
+  already catalog-synced sources. Existing Lever EU catalog behavior is preserved.
+
+## 3. Source-policy disposition (live reads: December 4, 2026)
+
+Primary and independent reviews checked these exact official sources. Recheck
+before first runtime use and release; a changed/uncertain permission fails closed.
+
+| Source/evidence | Operational boundary under D-031/D-204/D-452 |
+|---|---|
+| https://index.commoncrawl.org/robots.txt | Comment: `this file is for crawlers, and doesn't mean that you should not talk to the CDX API.` Use only official HTTPS metadata/CDX endpoints. |
+| https://commoncrawl.org/terms-of-use (updated March 7, 2024), sections 1–3 | Limited service access; underlying rights remain separate. URL/metadata discovery only; no WARC/content extraction, PII harvesting or disruptive use. Archive access never permits ATS reading. |
+| https://commoncrawl.org/faq, “Why am I getting connection errors or 5xx responses from index.commoncrawl.org?” | HTTPS, sequential one connection/thread per IP, sleep, proper User-Agent, slow on 503, wait 24 hours after IP block, no proxy networks; broad extraction discouraged. No numeric permitted QPS found. |
+| https://query.wikidata.org/robots.txt and https://query-next.wikidata.org/robots.txt | Both disallow `/sparql`; runtime company enumeration makes zero query requests. |
+| https://wikitech.wikimedia.org/wiki/Robot_policy, generally applicable rule 4; https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines | Honor every robots directive; large-scale automatic use must follow Robot policy. |
+| https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/API | Advertises SPARQL/query-next, not an authoritative endpoint-specific robots exception. CC0 is a data license, not access permission. |
+
+Wikidata enumeration returns typed `source_unavailable` / `policy_disallowed`
+until authoritative endpoint-specific permission OR a separately evidence-checked
+free permissible dump/API path exists. Neither changing hosts/User-Agent nor the
+existing one-company lookup authorizes enumeration. Complete pure company schema/
+fixtures now; no query, provider inquiry in the founder's name or paid fallback.
+Retain Wikidata as explicitly unavailable/unverified, not removed or fulfilled.
+Common Crawl and migration work proceed independently; no full/global D-465 claim.
+
+Common Crawl APPLICATION ceilings (not provider quotas/promises): one outstanding
+request deployment-wide, at least 5 seconds between dispatches and after a response,
+100 ALL requests per UTC calendar month, including metadata/counts/retries, and at
+most ten data-page dispatches per scope/month (retries included). Keep 4 MiB/page,
+3,000 lines and 8 KiB/UTF-8 line limits, also enforced while streaming the response.
+403/429 stops the source for at least 24 hours; 503 for at least one hour; any
+longer Retry-After wins. Other network/unknown/schema failures stop this run and
+retry no sooner than one hour, at most three attempts per cursor step/month.
+No tight loops, parallel IPs, proxies, paid Athena/compute or credit spend.
+
+## 4. File-owned execution rows (registry owns exact paths)
+
+| Row / carrier slug (`agent/queue/<slug>`) | Depends on / output |
+|---|---|
+| `SEARCH-board-discovery-migration` / `search-board-discovery-migration`, Tier 1 | None. SQL/e2e blueprint below; production apply/checksum/schema proof before schema-dependent original landing. #2112 contracts are evidence, not a dependency/cycle. |
+| `SEARCH-board-discovery` / `search-board-discovery`, Tier 2, retained | Migration. Original contracts/parser, transport, durable store, Drizzle/SELECT-only readiness and orchestration. Not contracts-only, done or release. |
+| `SEARCH-board-discovery-providers` / `search-board-discovery-providers`, Tier 2 | Original + `SEARCH-jobs-more-sources`. Typed seven-provider proof/catalog support through existing readers. |
+| `SEARCH-board-discovery-integration` / `search-board-discovery-integration`, Tier 2 | Original + providers + `SEARCH-jobs-index` + `SEARCH-careers-site-detect`. Scheduler, candidate ordering and existing transactional admission. |
+| `SEARCH-board-discovery-release` / `search-board-discovery-release`, Tier 2 | Original + providers + integration; migration transitive. Composed proof, switch-only activation and scoped watch. |
+
+Insert migration immediately before original, other three immediately after it,
+before `SEARCH-full-description`; every unrelated row/order/holder stays intact.
+All five sync through D-468. New rows have epic `SEARCH-board-discovery`; retain
+original metadata/owns, adding this packet. D-314 permits shared paths: original
+keeps registry rights, coordinates final mounting with integration, and the second
+lander merges main preserving both changes. Build ahead on the assigned carrier;
+unmet dependencies or unverified production SQL never authorize landing.
+
+Providers owns shared catalog/index contracts/tests, `server/jobsIndex.ts`/test,
+the actual dispatcher `server/jobSources/greenhouse.ts`/test and new
+`server/boardDiscoveryProviders.ts`/test. Additional exact reader boundary:
+`server/jobSources/careerBoards.ts` and new `careerBoards.test.ts`, because its
+read/pagination helper must be reusable without fabricated company proof. Preserve
+`probeCareerBoard` callers and run careerPagination/careerTerms/careerRead tests;
+no other reader/module edits are implied. Integration owns the new integration
+module/test, sweep/test, registry/test, scheduled contracts/test and composed e2e.
+SQL owns only `drizzle/deploy/*_board_discovery.sql`, migration e2e and reservation
+docs; no Drizzle/readiness/runtime edits there. Release owns the switch/test,
+release e2e, QA/captures and evidence-only product/gate docs listed in assignments.
+
+## 5. Additive SQL blueprint: freeze constraints before DDL
+
+Migration's first coherent step is red-first real-MySQL contract tests against
+this exact blueprint. Reconcile with #2112's strict source schemas before DDL;
+an incompatible shape stops for an explicit packet correction, never a guessed
+identity. Reserve the next free SQL number only when claimed, after checking main
+AND all published migration reservations; **no number is reserved here**.
+Use guarded apply-twice SQL, exact type/index/check/default drift refusal, no
+backfill, no old-table change, boot DDL, new production database or migration
+dependency on the original row. Four new InnoDB tables; names below are proposed,
+not live. Isolated MySQL e2e databases remain valid.
+
+Conventions: `?` means NULL/default NULL; otherwise NOT NULL. Text is utf8mb4;
+domains/tokens/URLs/keys use ASCII binary collation, names retain Unicode. All
+DATETIME(3) values are supplied by injected application UTC, no DB NOW()/auto-update.
+Caller-assigned BIGINT values are checked within 0..9007199254740991 and positive
+IDs are enforced. MySQL forbids CHECK constraints on an AUTO_INCREMENT column;
+the generated candidate id retains the exact BIGINT UNSIGNED primary-key type,
+and the runtime store must validate it as a safe integer on every read/use and
+fail closed if outside that range. This migration cannot enforce that generated-id
+bound. Every writable non-generated BIGINT column has an SQL safe-integer CHECK.
+`Source` = ENUM('common_crawl','wikidata'); `Provider` = VARCHAR(20) checked to
+the seven published providers. Months are CHAR(7), checked `YYYY-MM`, month 01–12.
+`Error` = ENUM('policy_disallowed','http_403','http_429','http_503','network',
+'invalid_schema','over_cap','storage','identity_conflict','no_proof') NULL.
+
+| New table | Exact columns, keys and branch constraints |
+|---|---|
+| `boardDiscoveryCandidates` | `id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY`; `source Source`; `provider Provider?`, `token VARCHAR(63)?`, `boardUrl VARCHAR(2000)?`; `domain VARCHAR(255)?`, `name VARCHAR(160)?`, `entityId VARCHAR(21)?`, `employeeCount BIGINT UNSIGNED?`; `conflictBoardUrl VARCHAR(2000)?`, `conflictEntityId VARCHAR(21)?`; `firstSeen DATETIME(3)`, `lastSeen DATETIME(3)`, `lastTriedMonth CHAR(7)?`, `nextEligibleAt DATETIME(3)`; `outcome ENUM('pending','proving','proven','no_proof','source_unavailable','identity_conflict') DEFAULT 'pending'`; `liveJobCount INT UNSIGNED?`, `liveJobObservedAt DATETIME(3)?`; `resolvedDomain VARCHAR(255)?`, `resolvedName VARCHAR(160)?`, `proofProvider Provider?`, `proofToken VARCHAR(63)?`, `proofBoardUrl VARCHAR(2000)?`; `leaseOwner BINARY(16)?`, `leaseUntil DATETIME(3)?`, `fence BIGINT UNSIGNED DEFAULT 0`, `lastError Error`. UNIQUE(provider,token), UNIQUE(domain); due index(outcome,nextEligibleAt,id). |
+| `boardDiscoveryMonths` | `source Source`, `month CHAR(7)`, `requestsUsed SMALLINT UNSIGNED DEFAULT 0 CHECK <=100`; PRIMARY KEY(source,month). One Common Crawl budget covers every metadata/count/page/retry request across all deployments. Wikidata reservations are refused before this table while disallowed. |
+| `boardDiscoveryCursors` | `source Source`, `month CHAR(7)`, `scope VARCHAR(80)`; `collectionId CHAR(15)?`, `collectionEndpoint VARCHAR(100)?`, `totalPages BIGINT UNSIGNED?`; `nextPage BIGINT UNSIGNED DEFAULT 0`, `dataDispatches TINYINT UNSIGNED DEFAULT 0 CHECK <=10`, `retryCount TINYINT UNSIGNED DEFAULT 0 CHECK <=3`, `version BIGINT UNSIGNED DEFAULT 0`; `state ENUM('pending','reading','complete','capped','source_unavailable') DEFAULT 'pending'`; PRIMARY KEY(source,month,scope), FK(source,month) to months. Collection pair both NULL or both present; totalPages NULL until valid metadata/count; nextPage <= totalPages when known. |
+| `boardDiscoverySources` | `source Source PRIMARY KEY`; `leaseOwner BINARY(16)?`, `leaseUntil DATETIME(3)?`, `fence BIGINT UNSIGNED DEFAULT 0`; `nextDispatchAt DATETIME(3)`, `backoffUntil DATETIME(3)?`; `requestSequence BIGINT UNSIGNED DEFAULT 0`; `inflightMonth CHAR(7)?`, `inflightScope VARCHAR(80)?`, `inflightPage BIGINT UNSIGNED?`, `inflightKind ENUM('metadata','count','page')?`; `lastError Error`. Source-wide state is not partitioned/reset by month. |
+
+CHECKs: Common Crawl candidates require provider/token/boardUrl and NULL company
+fields; Wikidata requires domain/name/entityId, optional employeeCount and NULL
+board fields. Tokens match the published ASCII grammar/reserved-token exclusions;
+entity IDs match `Q[1-9][0-9]*`, max 21; domains are lowercase canonical public
+domains. Lengths are nonempty when present. Strict Zod also checks canonical
+HTTPS roots, no credentials/port/query/fragment and exact provider/token/root;
+SQL pins branch/nullability/uniqueness, not a permissive generic URL identity.
+Conflicts belong only to their matching branch; conflict outcome requires a
+different second canonical root/entity. No first-wins regional normalization.
+Lease pairs are both NULL or both present; proving requires a candidate lease.
+Live count/time are both NULL or both present; firstSeen <= lastSeen.
+Resolved name/domain/proof provider/token/root are all NULL or all present;
+proven requires all present, and board proof must match its stored board identity.
+For a company candidate resolved domain must equal its claimed canonical domain.
+Inflight kind/month/scope are all absent or all present; page is present iff kind
+is page. Collection/scope/endpoint/step are parsed again on every store read/use.
+
+Same provider/token with a different canonical regional root, across pages or
+months, durably marks `identity_conflict`, records the second root and invalidates
+any proof lease/intent; never silently picks one or rewrites/deletes an admitted
+source. Same company domain with a different entity ID similarly conflicts.
+Replays preserve firstSeen, outcome, lease fence, lastTriedMonth and cooldown;
+only lastSeen and same-entity public metadata may refresh. Conflict is sticky.
+
+MySQL tests: empty/populated apply twice, exact columns/defaults/indexes/checks,
+branch/null/length/uniqueness rejection, regional/domain collisions, timestamp and
+old-row preservation, drift refusal without DDL/data loss, connection-loss replay.
+Record SQL checksum and guarded production apply/schema/readiness evidence before
+original Drizzle/store consumers land. SQL merge/local MySQL is not that proof.
+Rollback leaves tables/data intact; drift uses a new reviewed forward migration.
+
+## 6. Original runtime contract and recovery (proposed, not existing exports)
+
+Derive persistence types from Drizzle and source types from shared strict Zod.
+Proposed store operations: `enqueueBatch`, `reserveRequest`, `commitPage`,
+`recordSourceFailure`, `claimDueCandidates`, `completeCandidate`. Define their
+typed input/output/error schemas and red tests before implementation; no loose
+record bags or raw provider payload in storage/logs. Queue fields are public
+company/board facts only: no archive job URL, query, PII or customer/account ID.
+
+`reserveRequest` locks source then month/cursor, checks policy/flag/budget/time,
+increments requestsUsed and page dispatches BEFORE network and returns a fenced
+request sequence. Unknown send outcome remains consumed. Use a hard 15-second
+abort deadline, a source lease of at least 60 seconds and a 5-second safety gap
+after uncertain lease expiry; never overlap a prior request or evade its block.
+No stale worker can dispatch/commit after its fence expires. `commitPage` checks
+source fence/sequence and cursor version, enqueues the full validated batch and
+advances the pinned cursor in ONE transaction. Failure rolls it all back, not
+the already-consumed request. Source backoff survives restart, midnight and month
+rollover; a new monthly budget cannot clear it. Honor longer Retry-After.
+
+Pin one validated Common Crawl collection per month/scope; only published scopes
+and official metadata/CDX endpoints. `pageSize=1` counts compressed blocks, not
+rows. Metadata/count parse failure is unavailable, never zero/end-of-pages.
+Empty/filtered data is not completion: only validated totalPages and successful
+page traversal establish it. A 10-page/100-request cap records capped/incomplete.
+An hourly invocation resumes the current UTC-month cursor within bounded work;
+a fixed 30-day scheduler lease is NOT a calendar month. Do not reset old cursors.
+
+Candidates are claimed by fenced CAS, at most once per UTC month after failed
+proof (`lastTriedMonth`, nextEligibleAt at next UTC month); replay cannot reset
+eligibility. Transport retries follow source cooldown/budget separately. An
+expired proof worker cannot finalize or admit; persist validated proof intent,
+then recheck candidate identity/fence inside the existing admission transaction.
+Lost admission response is reconciled through the existing unique source plus
+official domain/evidence, not a second company/source writer. Completion response
+loss replays the same outcome; no duplicate source, cap charge or catalog row.
+
+## 7. Provider and scheduler/index composition
+
+Providers adds strict catalog/source/proof dispatch for the other FOUR providers
+before claiming seven are admitted. Reuse existing bounded career readers and
+pagination via `boardDiscoveryProviders` and the narrow careerBoards read helper;
+preserve `probeCareerBoard`, `fetchJobBoard` and existing three-provider behavior.
+Validate canonical regional evidence (including Personio .de/.com) without
+guessing one region from another. Recheck each exact feed's robots/terms, named
+crawler, host pacing and backoff. SmartRecruiters/Rippling/BambooHR stay unread;
+no unrelated provider, guessed endpoint, new flag, SDK or package is authorized.
+A full successful feed alone can normalize to catalog jobs; later-page failure,
+cap, invalid schema or missing evidence is unavailable/partial, never empty or
+complete. Existing sync/classifiers/close-missing semantics stay authoritative.
+
+Integration composes the original harvester/store with the existing hourly runner
+and adds the scheduled-name contract; mount discovery before `jobs-index-sweep`,
+which stays last. Original retains orchestration/registry ownership; agree the
+adapter contract before mounting, not two competing schedulers or stores.
+Order: seeker resolutions and website suggestions first; then eligible discovery
+candidates by real live observed job count DESC NULL LAST, firstSeen/id ties;
+then existing directory/seed rest. Archive rows/employee count are not job count.
+Unknown counts stay NULL; observations require a complete permitted live read,
+dated explicitly, and do not grant proof or extra unmetered background reads.
+
+A token alone NEVER supplies an official domain. Independently resolve public
+employer metadata/official-company lookup with exact domain evidence, then apply
+current D-424 (3) proof; do not send batch enumeration through the single-company
+lookup. Unresolved identity stays queued, prohibited/unsupported stays unadmitted.
+Company-only candidates reach the existing careers detector only when their source
+is admitted by policy. All accepted directory/source writes reuse
+`admitIndexedSource` and the existing daily cap/ladder transaction, with a candidate
+fence checked in that transaction; never a second catalog/read API or cap counter.
+Red-first concurrent final-slot proof must show the existing cap holds across
+ordinary and discovery admissions; any necessary locking stays in that owner.
+
+Switch off means ZERO discovery source/queue/proof work, including operational
+reads; check before constructing stores/I/O. Existing search/index work is not
+disabled. `JOBS_INDEX_ENABLED`/`CAREERS_SITE_ENABLED` keep independent gates: off
+means no corresponding admission/detection, not an implicit activation here.
+
+## 8. Proof, release and honest status
+
+Red-first suites cover all seven host extractions/prohibited hosts, strict/unknown
+schemas, empty page vs end, durable monthly replay, cross-page/month conflicts,
+parallel workers, last budget/page slot, response loss, restart, stale fences,
+UTC rollover, cooldown, zero Wikidata queries and switch-off zero operational I/O.
+Provider tests cover proof fail/no admission, full pagination, failed partials,
+stable IDs/classifiers, existing hourly catalog sync and no missing-job closure
+on failed reads. Composed local MySQL e2e follows queue → proof → existing source
+transaction → catalog → title/company search, including rollback/reconciliation.
+Use deterministic local/sandbox fixtures only; never seed production companies.
+
+Each row runs focused tests plus typecheck/build for runtime, migration checks
+where applicable, exact required CI on current main and normal protected merge
+(D-370, no independent-review/model gate). Green #2112 is preparation only.
+Release requires verified production SQL, all child outputs and accepted permitted
+source + composed DB/sandbox evidence. Wikidata remains explicitly unavailable;
+release never permits its disallowed API or claims global/full D-465 completion.
+Only then may release change `BOARD_DISCOVERY_ENABLED`; keep false rollback tests.
+No forced index/careers switch: if off, prove composition in sandbox but do not
+declare live indexing or waive those original release gates.
+
+Before “released”: existing exact-target CI/release checks, canonical API/web
+identities/readiness and signed-in title/company → Apply/request journeys at
+1280/390/320, keyboard/screen reader, supported languages and slow/error/offline
+states; D-430 audience/core-journey bar remains. Admin QA stays sandbox-only.
+Record source counts/limits and unavailable sources in `docs/qa/board-discovery.md`,
+captures and exact run links; watch source failures, budget, duplicate admissions
+and Sentry for 24 hours. Roll back to false on policy/budget/proof drift, preserving
+candidates, monthly cursors, consumed budget and cooldown; never blind-retry sends.
+Status: docs/registry ruling takeover — GPT-6.1 Sol · cc84 — December 5, 2026 — [PR #2116](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2116), main `4ab03d536` integrated in `d4846699b`, source-policy disposition independently checked; exact-head CI/landing, runtime, migration and release remain unverified; switch off.
+
+## Status
+
+SEARCH-board-discovery-migration: `0137_board_discovery.sql` and isolated MySQL proof implemented — GPT-6.1 Sol · 51d5 — 2026-12-05 — PR #2123, branch `agent/queue/search-board-discovery-migration`; local MySQL 8.0.46 proof 32/32, typecheck, migration lint, deploy-trigger, token and scope checks passed. SQL SHA-256 `23d95497465e2f0c2d058a4b6b7b313358221b2b6b7adfd6b47225fdec25211b`. Exact-head required CI pending; production apply/checksum/schema/readiness remain unverified. Generated-id safe-integer enforcement remains for future strict store reads.
+

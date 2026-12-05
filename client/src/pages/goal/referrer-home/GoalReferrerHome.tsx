@@ -8,6 +8,8 @@ import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GoalVerifiedMark, useOnlineStatus } from "@/components/goal";
 import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPreferences, type InboxRow, type ReferrerHomeData, type ReferrerHomeView } from "@/components/referrer-home/referrerData";
 import { GoalReferralLinkPanel } from "@/components/referrer-home/GoalReferralLinkPanel";
+import { ColleagueInviteCard } from "@/components/referrer-home/ColleagueInviteCard";
+import { COLLEAGUE_INVITE_ENABLED } from "@shared/colleagueInvite";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
@@ -86,7 +88,7 @@ function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
             const fit = item.askStrength === "strong" ? "Strong" : item.askStrength === "good" ? "Good" : item.askStrength === "basic" ? "Basic" : null;
             return (
               <li key={item.id} className="min-w-0">
-                <Link href={`/queue?request=${item.id}`} aria-label={`Private referral request · Ref-${1000 + item.id}`} className="flex min-h-14 items-center gap-3 rounded-g-tile border border-g-hairline p-4 transition-colors hover:border-g-control-edge">
+                <Link href={`/queue?request=${item.id}`} className="flex min-h-14 items-center gap-3 rounded-g-tile border border-g-hairline p-4 transition-colors hover:border-g-control-edge">
                   <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-g-control border border-g-hairline text-g-meta text-g-ink">{company?.mark ?? (item.companyDomain.charAt(0) || "?").toUpperCase()}</span>
                   <span className="min-w-0 flex-1">
                     <RequestTitle item={item} />
@@ -244,11 +246,13 @@ export default function GoalReferrerHome() {
                     </ul>
                   )}
                 </section>
+                {COLLEAGUE_INVITE_ENABLED ? <ColleagueInviteCard companyName={company?.name ?? null} companyDomain={home.data?.access.domain ?? ""} /> : (
                 <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Invite a colleague">
                   <h2 className="text-g-label font-semibold text-g-ink">Invite a colleague</h2>
                   <p className="mt-2 text-g-meta text-g-ink-2">More verified colleagues can help more people find a referral.</p>
                   <Link href="/invite?mode=invite" className="mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Invite someone inside</Link>
                 </section>
+                )}
                 {/* D-089.ui (§4.8, D-414 (2)): the referral-link panel, only while REQUEST_INBOX_LINK_ENABLED is on. */}
                 {REQUEST_INBOX_LINK_ENABLED ? <GoalReferralLinkPanel /> : null}
                 <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Your private referral record">

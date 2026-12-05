@@ -1,10 +1,10 @@
 # Packet OPS-live-qa-runner: signed-in live QA without handing passwords around (D-373)
 
-> Read `docs/BRIEF.md` first, then this packet. Two rows share it (D-134): `OPS-reviewer-plaintext-reset` (section 2) and `OPS-live-qa-runner` (section 3). They own different files and can be built at the same time; each lands by itself on green required CI (D-370).
+> Read `docs/BRIEF.md` first, then this packet. Three rows share it (D-134): `OPS-reviewer-plaintext-reset` (section 2), `OPS-live-qa-runner` (section 3) and `OPS-reviewer-employer-role` (section 3b). The last extends both earlier rows; keep separate worktrees and integrate current main. Each lands on green required CI (D-370).
 
 | Field | Value |
 |---|---|
-| Rows | `OPS-reviewer-plaintext-reset` (Tier 1: deploy pipeline and production secrets), `OPS-live-qa-runner` (Tier 1: reads credentials, signs in to production) |
+| Rows | `OPS-reviewer-plaintext-reset` (Tier 1: deploy pipeline and production secrets), `OPS-live-qa-runner` (Tier 1: reads credentials, signs in to production), `OPS-reviewer-employer-role` (Tier 1: optional employer credential transport and captures, section 3b) |
 | Decisions | D-373 (this packet), D-366 (2) (agents run the reviewer reset; its storage clause is replaced by D-373 (3)), D-369 (secrets ride the release), D-346 (4) (agents run live QA with the demo accounts), D-059 (no secret in the repository), D-370 (green required CI lands every pull request) |
 | Verified against | `main` `be9d67e8` on 2026-11-21 |
 | Unblocks | `LAUNCH-live-qa`, and every release row whose acceptance still lacks signed-in production captures (for example `D-048-R-home-signed-in`, `D-048-K-home`) |
@@ -42,7 +42,7 @@ The demo usernames are public in `server/_core/reviewerLogin.ts`: `seeker@review
 **New files:** `.github/workflows/live-qa.yml`, `scripts/live-qa-signed-in.mjs`, `scripts/liveQaSignedIn.test.ts`.
 
 **Triggers.**
-- `workflow_dispatch`, with one optional input `roles` (`both`, `seeker` or `referrer`; default `both`).
+- `workflow_dispatch`, with one optional input `roles` (`both`, `seeker`, `referrer`, `employer` or `all`; default `both` retains seeker + referrer only).
 - `workflow_run` of `Deploy API (Cloudflare Containers)` and `Deploy Web (Cloudflare Pages)`, completed on `main`, running only when the conclusion is `success`. A `workflow_run` workflow always runs the default branch's file.
 - Never `pull_request` or `push`.
 
@@ -53,12 +53,14 @@ The demo usernames are public in `server/_core/reviewerLogin.ts`: `seeker@review
 - First it reads `/api/health/ready` and the web page's release identity, and records the API and web SHAs.
 - For each role it creates one browser context and signs in once through the context's own request API (`POST /api/auth/reviewer/sign-in` with the fixed demo email), so the session cookie stays in the context. Any answer but 200 stops that role immediately with a plain message, and is never retried: the endpoint allows 8 tries per email in 15 minutes. A 401 means the repository secrets do not match the live release, and the message says to run the reset in section 2. A 404 means `REVIEWER_LOGIN_ENABLED` is off in production.
 - Routes, each checked against `client/src/App.tsx` when the row is built (drop a route that no longer exists, and say so in the pull request):
-  - seeker: `/plans`, `/billing`, `/requests`, `/ask`, `/explore`, `/alerts`, `/inbox`, `/messages`, `/profile`, `/settings`, `/invite`, `/support`;
+  - seeker: `/plans`, `/billing`, `/requests`, `/ask`, `/explore`, `/alerts`, `/inbox`, `/messages`, `/profile`, `/settings`, `/invite`, `/support`, `/assistants`, `/approve`, `/connect-assistant`, `/agents`;
   - referrer: `/referrer-home`, `/queue`, `/referrer/impact`, `/inbox`, `/invite`, `/profile`, `/settings`.
+  - employer (explicit `employer` or `all` only): `/employer`, `/employer/talent`, `/employer/billing`.
+- The four static, read-only assistant routes support `D-048-K-assistants` canonical proof without using grant, approval, token or form controls or changing secrets.
 - At 1280×900 and 390×844 for each route: navigate, wait for the network to go quiet (capped), take a full-page screenshot, and record the document title, the HTTP status of the document, uncaught page errors, console errors, failed requests with status 500 or above, requests with status 400 to 499 as `<status> <method> <path>` with the query string removed (third-party origins kept, D-387), and at 390 whether the page scrolls sideways (`scrollWidth > innerWidth`).
-- Navigation only: no click, form fill or request beyond the sign-in, so no state changes and no money moves. Never `/admin`.
+- The runner's only UI interaction is opening the Account menu, confirming Sign out is visible, and closing with Escape; it never selects Sign out, uses assistant grant/approval/token controls, submits forms, visits `/admin`, or makes a business mutation. No money moves.
 - Output: `live-qa/<role>/<route>-<width>.png`, `live-qa/summary.json` (release SHAs, per-route results, findings) and a short Markdown table in `$GITHUB_STEP_SUMMARY`. Upload `live-qa/` as the artifact `live-qa-<web sha>` with 14-day retention.
-- Exit codes: 1 when a password secret is missing (on every trigger, including after a release: D-387 replaced the earlier passing notice), a sign-in fails, a document answers 500 or above, or a page throws an uncaught error; 0 otherwise. Console errors, 4xx requests and sideways scroll are listed as findings without failing the run.
+- Exit codes: 1 when a requested password secret is missing (on every trigger, including after a release: D-387 replaced the earlier passing notice), a sign-in fails, a document answers 500 or above, a page throws or does not load, or its account menu check fails; 0 otherwise. Console errors, 4xx requests and sideways scroll are listed as findings without failing the run.
 
 **Tests** (fixtures, no network): the origin cannot be overridden; a password never appears in any line the script prints, in `summary.json` or in an error message; sign-in failure stops the role with no retry; the route list and the exit-code rules; the workflow file has no `pull_request` or `push` trigger, reads the secrets only through `env`, masks them, and pins the origin.
 
@@ -78,13 +80,14 @@ The demo usernames are public in `server/_core/reviewerLogin.ts`: `seeker@review
 
 **Done means:** green required CI. After the owner adds `REVIEWER_EMPLOYER_PASSWORD`, one real reset and one Live QA run with `roles=employer` signed in on that exact release; its artifact is the signed-in capture the two employer release rows link.
 
-## 4. Provisioning, once (the owner, or a session with secret access)
+## 4. Provisioning, once (the owner only, D-374/D-416)
 
 1. In GitHub, open the repository's **Settings → Secrets and variables → Actions → New repository secret**. Add `REVIEWER_SEEKER_PASSWORD` and `REVIEWER_REFERRER_PASSWORD`: two different passwords of at least 16 characters. Keep them in a password manager if you want to sign in yourself; nobody else needs them.
+   - For employer captures, the owner additionally sets `REVIEWER_EMPLOYER_PASSWORD` (16+ characters on one line). It is optional for the reset and for `both`; never send it through workflow inputs or share its value. After the reset release is ready, run Live QA with `roles=employer` or `all` and `mode=navigate`; keep its exact API/web identities and artifact link. `all` requires all three secrets. An absent employer secret leaves the existing binding untouched; a short or multiline value fails before any production write.
 2. After `OPS-reviewer-plaintext-reset` lands: **Actions → Reviewer QA passwords → Run workflow**, type `reset`. The job waits for the Deploy API run it dispatched and, when that succeeds, starts **Live QA (signed in)** itself (D-387): a run started with the workflow's token creates no `workflow_run` event, so the release trigger alone would never fire after a reset.
 3. Check that Live QA run: both roles signed in. From then on the runner also starts by itself after every production release that a person or a push started.
 
-A session with secret access may do steps 1 to 3 instead, with `gh secret set` reading each value from standard input, never as a command-line argument. Never write a value into the repository, a log, an artifact, a chat or a pull request.
+Agents may run steps 2 and 3 after the owner provisions the secrets; no session sets them or asks for their values (D-374 (2), D-416 (3)). Never put a value in the repository, a log, an artifact, a chat, a command argument or a pull request.
 
 ## 5. Rules
 
@@ -101,4 +104,4 @@ One line per row (D-134): `<id>: in progress — <who> — <date> — branch <b>
 - D-374 (2), 2026-11-21: the owner adds the two plaintext secrets (section 4, step 1). No session sets them or asks for their values. Steps 2 and 3 are any session's once `OPS-reviewer-plaintext-reset` lands.
 - OPS-reviewer-plaintext-reset: landed through #1457 (merge `2186b0ba`) — Claude Code · e969 — 2026-11-21. Live acceptance, one real reset with both demo sign-ins on that exact release, waits for the owner's two secrets (D-374 (2), section 4 step 1). The first `OPS-live-qa-runner` run is that proof.
 - OPS-live-qa-runner: in progress — Claude Code · e969 — 2026-11-21 — branch agent/queue/ops-live-qa-runner
-- OPS-reviewer-employer-role: registered — Claude Code · f89c — 2026-11-30 — D-416 (3) named this row but it was never added; section 3b. Buildable now (switch-free, backward compatible); live proof waits for the owner's `REVIEWER_EMPLOYER_PASSWORD`.
+- OPS-reviewer-employer-role: in progress — GPT-6.1 Sol · 9267 — 2026-11-30 — optional employer reset and explicit employer/all capture roles on [the claimed carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/ops-reviewer-employer-role); protected CI and live reset/capture acceptance unverified; repository secret-name readback found no employer password provisioned.

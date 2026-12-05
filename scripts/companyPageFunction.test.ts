@@ -1,0 +1,139 @@
+// AGENT-READ-company-pages (D-443): the Pages Function serves company facts to plain fetches and falls back
+// to today's response on every failure.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { onRequest } from "../functions/explore/[slug]";
+import { companyDetailResponseSchema } from "../shared/companies";
+import { companyPageCompanySchema, renderCompanyPage } from "../shared/companyPageHtml";
+
+const SHELL = `<!doctype html><html><head><title>t</title></head><body><div id="root"></div></body></html>`;
+const LANDING = `<!doctype html><html><head><title>landing</title></head><body><div id="root"><main>landing</main></div></body></html>`;
+const COMPANY = { company: { slug: "openai", name: "OpenAI", initials: "O", industry: "AI research", location: "Global", functions: [], blurb: "b", domains: ["openai.com"], referrerPresence: "none" } };
+const JOBS = { jobs: [{ id: 1, title: "Engineer", locations: ["Remote"], applyUrl: "https://jobs.ashbyhq.com/openai/1", publishedAt: null }], nextCursor: null };
+
+function context(slug: string, options: { shell?: Response | "throw"; method?: string } = {}) {
+  const next = vi.fn(async () => new Response(LANDING, { status: 200, headers: { "content-type": "text/html" } }));
+  const assets = vi.fn(async () => {
+    if (options.shell === "throw") throw new Error("no assets");
+    return options.shell ?? new Response(SHELL, { status: 200 });
+  });
+  const ctx = { params: { slug }, request: new Request(`https://skipwait.me/explore/${slug}`, { method: options.method ?? "GET" }), env: { ASSETS: { fetch: assets } }, next };
+  return { ctx, next, assets };
+}
+function api(company: Response | "throw", jobs: Response | "throw" = new Response(JSON.stringify(JOBS))) {
+  vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+    const answer = String(input).endsWith("/jobs") ? jobs : company;
+    if (answer === "throw") throw new Error("network");
+    return answer;
+  }));
+}
+const run = async (ctx: unknown) => onRequest(ctx as never);
+
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe("functions/explore/[slug]", () => {
+  it("answers with the company's facts, jobs and a short cache", async () => {
+    api(new Response(JSON.stringify(COMPANY)));
+    const { ctx, next, assets } = context("openai");
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/html");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(html).toContain("<h1>Get referred at OpenAI.</h1>");
+    expect(html).toContain("Engineer");
+    expect(String(assets.mock.calls[0][0])).toBe("https://skipwait.me/app-shell");
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("embeds only complete public company data and escapes script-breaking content", async () => {
+    const name = "A </script><script>alert(1)</script> & company";
+    api(new Response(JSON.stringify({ company: { ...COMPANY.company, name, privateEmail: "never@example.test" }, session: "private-session" })));
+    const html = await (await run(context("openai").ctx)).text();
+    const match = /<script type="application\/json" id="skipwait-company-data">(.*?)<\/script>/.exec(html);
+    expect(match).not.toBeNull();
+    expect(match?.[1]).not.toContain("<");
+    expect(JSON.parse(match?.[1] ?? "null")).toEqual({ company: { ...COMPANY.company, name } });
+    expect(html).not.toContain("never@example.test");
+    expect(html).not.toContain("private-session");
+  });
+
+  it("keeps readable metadata for an incomplete public detail but omits the client snapshot", async () => {
+    api(new Response(JSON.stringify({ company: { slug: "openai", name: "OpenAI" } })));
+    const html = await (await run(context("openai").ctx)).text();
+    expect(html).toContain("Get referred at OpenAI.");
+    expect(html).not.toContain('id="skipwait-company-data"');
+  });
+
+  it("never serves or embeds another slug's response as the requested company", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    api(new Response(JSON.stringify({ company: { ...COMPANY.company, slug: "other" } })));
+    const { ctx, next } = context("openai");
+    expect(await (await run(ctx)).text()).toBe(LANDING);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the three-argument renderer compatible and accepts only matching optional detail", () => {
+    const company = companyPageCompanySchema.parse(COMPANY.company);
+    const detail = companyDetailResponseSchema.parse(COMPANY);
+    expect(renderCompanyPage(SHELL, company, [])).not.toContain('id="skipwait-company-data"');
+    expect(renderCompanyPage(SHELL, company, [], detail)).toContain('id="skipwait-company-data"');
+    expect(renderCompanyPage(SHELL, company, [], { company: { ...detail.company, slug: "other" } })).not.toContain('id="skipwait-company-data"');
+  });
+
+  it("reads the API through the service binding with the canonical URL, never a same-zone fetch", async () => {
+    const globalFetch = vi.fn(async () => new Response("not found", { status: 404 }));
+    vi.stubGlobal("fetch", globalFetch);
+    const binding = vi.fn(async (input: string) => new Response(JSON.stringify(String(input).endsWith("/jobs") ? JOBS : COMPANY)));
+    const { ctx } = context("openai");
+    const response = await run({ ...ctx, env: { ...ctx.env, API: { fetch: binding }, API_ORIGIN: "https://elsewhere.example" } });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("<h1>Get referred at OpenAI.</h1>");
+    expect(binding.mock.calls.map(call => String(call[0])).sort()).toEqual(["https://skipwait.me/api/companies/openai", "https://skipwait.me/api/companies/openai/jobs"]);
+    expect(globalFetch).not.toHaveBeenCalled();
+  });
+
+  it("still renders the company when the jobs read fails", async () => {
+    api(new Response(JSON.stringify(COMPANY)), "throw");
+    const html = await (await run(context("openai").ctx)).text();
+    expect(html).toContain("Open jobs load from OpenAI’s careers site on this page.");
+  });
+
+  it("never turns an API 404 into a page 404: it serves today's page unchanged (Dec 2 regression)", async () => {
+    // On Dec 2 the function's API call answered 404 for every company, so every company page became a 404.
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    api(new Response("{}", { status: 404 }));
+    const { ctx, next } = context("openai");
+    const response = await run(ctx);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-robots-tag")).toBeNull();
+    expect(await response.text()).toBe(LANDING);
+  });
+
+  it.each([
+    ["the company API errors", () => api(new Response("{}", { status: 503 })), {}],
+    ["the company API throws", () => api("throw"), {}],
+    ["the company payload is malformed", () => api(new Response(JSON.stringify({ company: { slug: "openai" } }))), {}],
+    ["the shell asset is missing", () => api(new Response(JSON.stringify(COMPANY))), { shell: new Response("nope", { status: 404 }) }],
+    ["the shell fetch throws", () => api(new Response(JSON.stringify(COMPANY))), { shell: "throw" as const }],
+    ["the shell is the landing page", () => api(new Response(JSON.stringify(COMPANY))), { shell: new Response(LANDING) }],
+  ])("serves today's page unchanged when %s", async (_label, arrange, options) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    arrange();
+    const { ctx, next } = context("openai", options);
+    const response = await run(ctx);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(await response.text()).toBe(LANDING);
+  });
+
+  it("does nothing for a malformed slug or a non-GET request", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    for (const [slug, method] of [["Bad_Slug", "GET"], ["a".repeat(49), "GET"], ["openai", "POST"]] as const) {
+      const { ctx, next } = context(slug, { method });
+      await run(ctx);
+      expect(next).toHaveBeenCalledTimes(1);
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});

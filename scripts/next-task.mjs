@@ -30,10 +30,11 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, collectLandedEvidence, collectOpenPulls, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
   landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
-import { renderBoard, renderBoardSummary, renderPick, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
+import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
+import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { boundedGitReader, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
 import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, releaseHoldLine, runAutoLand } from "./autoLand.mjs";
@@ -115,14 +116,19 @@ const fail = (message, code = 1) => {
 };
 
 /**
- * PICKER-single-flight (D-324, D-321 (11)): one picker run per clone. Measured on the owner's Mac,
- * 114 concurrent runs (oldest 2 h 56 min) drove load average to 624-1006 and starved each other:
- * `sample` showed them running JavaScript, not deadlocked, and no session could pick work.
- * A second run now waits instead of piling on, and a lock left by a crashed run is taken over.
+ * PICKER-single-flight (D-324, D-321 (11)), amended by PICKER-run-queue (D-470 (3)(b), (3)(c)):
+ * one picker run at a time per clone, and a second run waits its turn inside the command (oldest
+ * first, with zero Git or GitHub reads while waiting) instead of answering WAIT (exit 4).
+ * A live holder older than RUN_LOCK_HUNG_MS (15 minutes) is taken over as hung, and releaseRunLock
+ * removes the lock file only when it still names this process's pid.
  */
 export const RUN_LOCK_TAKEOVER_MS = 30 * 60 * 1000;
+export const RUN_LOCK_HUNG_MS = 15 * 60 * 1000;
+export const RUN_QUEUE_MAX_MS = 30 * 60 * 1000;
+const RUN_QUEUE_POLL_MS = 200;
 
 const RUN_LOCK_NAME = "next-task-run.lock";
+const RUN_QUEUE_DIR_NAME = "next-task-run.queue";
 
 /**
  * PICKER-common-dir-lock (D-324, D-415 (4)(b)): the lock lives in the clone's Git common directory, as a canonical
@@ -140,15 +146,15 @@ function commonDirOf() {
 
 /**
  * Cutover: an older picker in a linked worktree holds `<common>/worktrees/<name>/next-task-run.lock`. Read from
- * Git's own worktree metadata, never from working folders. A live owner refuses; a dead integer pid does not;
- * a malformed or unreadable record is no evidence of a dead owner, so it always refuses (fail closed, packet step 4)
- * and the WAIT names the file for a person to check. Never changed or removed here.
+ * Git's own worktree metadata, never from working folders. A live owner is waited on (or taken over if hung > 15m);
+ * a dead integer pid is ignored; a malformed or unreadable record is no evidence of a dead owner, so it always refuses
+ * immediately (fail closed, packet step 6) and the WAIT names the file for a person to check. Never changed or removed here.
  */
-export function legacyRunLockHolder(commonDir) {
+export function legacyRunLockHolder(commonDir, nowMs = Date.now()) {
   let names;
   try { names = readdirSync(path.join(commonDir, "worktrees")); } catch (error) {
     if (error?.code === "ENOENT") return null;
-    return { file: path.join(commonDir, "worktrees"), pid: null, startedAt: null };
+    return { file: path.join(commonDir, "worktrees"), pid: null, startedAt: null, unreadable: true };
   }
   for (const name of names.sort()) {
     const file = path.join(commonDir, "worktrees", name, RUN_LOCK_NAME);
@@ -161,8 +167,10 @@ export function legacyRunLockHolder(commonDir) {
     try { body = raw === null ? null : JSON.parse(raw); } catch { body = null; }
     const pid = Number(body?.pid);
     if (Number.isInteger(pid) && pid > 0) {
-      if (pidAlive(pid)) return { file, pid, startedAt: typeof body?.startedAt === "string" ? body.startedAt : null };
-      continue;
+      if (!pidAlive(pid)) continue;
+      const startedMs = Date.parse(String(body?.startedAt ?? ""));
+      if (Number.isFinite(startedMs) && nowMs - startedMs > RUN_LOCK_HUNG_MS) continue;
+      return { file, pid, startedAt: typeof body?.startedAt === "string" ? body.startedAt : null };
     }
     return { file, pid: null, startedAt: null, unreadable: true };
   }
@@ -170,18 +178,22 @@ export function legacyRunLockHolder(commonDir) {
 }
 
 const lockPathOf = commonDir => path.join(commonDir, RUN_LOCK_NAME);
+const queueDirOf = commonDir => path.join(commonDir, RUN_QUEUE_DIR_NAME);
 
 const pidAlive = pid => {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try { process.kill(pid, 0); return true; } catch (error) { return error?.code === "EPERM"; }
 };
 
-/** A live pid always holds the lock; dead pids and old unreadable files may be taken over. */
-export function acquireRunLock(file, nowMs = Date.now()) {
+/**
+ * PICKER-run-queue (D-470 (3)(c)): a live pid holds the lock unless its recorded startedAt is older
+ * than RUN_LOCK_HUNG_MS (15 minutes). Dead pids and old unreadable files are taken over.
+ */
+export function acquireRunLock(file, nowMs = Date.now(), ownerPid = process.pid) {
   const readHeld = () => {
     try {
       const body = JSON.parse(readFileSync(file, "utf8"));
-      return { pid: Number(body?.pid), startedAt: Date.parse(String(body?.startedAt ?? "")) };
+      return { pid: Number(body?.pid), startedAt: Date.parse(String(body?.startedAt ?? "")), rawStartedAt: body?.startedAt };
     } catch { return null; }
   };
   /** null means "take it over"; otherwise the record of the live holder that must be respected. */
@@ -193,12 +205,15 @@ export function acquireRunLock(file, nowMs = Date.now()) {
       try { mtimeMs = statSync(file).mtimeMs; } catch { return null; }
       return nowMs - mtimeMs > RUN_LOCK_TAKEOVER_MS ? null : { pid: null, startedAt: new Date(mtimeMs).toISOString() };
     }
-    if (pidAlive(held.pid)) return { pid: held.pid, startedAt: Number.isFinite(held.startedAt) ? new Date(held.startedAt).toISOString() : null };
+    if (pidAlive(held.pid)) {
+      if (Number.isFinite(held.startedAt) && nowMs - held.startedAt > RUN_LOCK_HUNG_MS) return null;
+      return { pid: held.pid, startedAt: Number.isFinite(held.startedAt) ? new Date(held.startedAt).toISOString() : null };
+    }
     return null;
   };
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      writeFileSync(file, JSON.stringify({ pid: process.pid, startedAt: new Date(nowMs).toISOString() }), { flag: "wx" });
+      writeFileSync(file, JSON.stringify({ pid: ownerPid, startedAt: new Date(nowMs).toISOString() }), { flag: "wx" });
       return { acquired: true };
     } catch (error) {
       if (error?.code !== "EEXIST") throw error;
@@ -210,7 +225,138 @@ export function acquireRunLock(file, nowMs = Date.now()) {
   return { acquired: false, held: null };
 }
 
-export function releaseRunLock(file) { try { rmSync(file, { force: true }); } catch { /* nothing to release */ } }
+/** PICKER-run-queue (D-470 (3)(c)): release removes the lock only when it still names this process's pid. */
+export function releaseRunLock(file, ownerPid = process.pid) {
+  try {
+    const raw = readFileSync(file, "utf8");
+    const body = JSON.parse(raw);
+    if (Number(body?.pid) !== ownerPid) return false;
+  } catch (error) {
+    if (error?.code === "ENOENT") return false;
+    return false;
+  }
+  try { rmSync(file, { force: true }); return true; } catch { return false; }
+}
+
+function pruneLiveWaiters(queueDir, selfEntry) {
+  let names;
+  try { names = readdirSync(queueDir); } catch { return []; }
+  const live = [];
+  for (const name of names.sort()) {
+    const match = /^(\d+)-(\d+)$/.exec(name);
+    if (!match) {
+      try { rmSync(path.join(queueDir, name), { force: true }); } catch { /* ignore */ }
+      continue;
+    }
+    const pid = Number(match[2]);
+    if (name !== selfEntry && !pidAlive(pid)) {
+      try { rmSync(path.join(queueDir, name), { force: true }); } catch { /* ignore */ }
+      continue;
+    }
+    live.push(name);
+  }
+  return live;
+}
+
+/**
+ * PICKER-run-queue (D-470 (3)(b)): acquire the common-dir lock or wait in FIFO order with zero Git/GitHub reads.
+ */
+export function waitForRunTurn(commonDir, {
+  now = () => Date.now(),
+  sleep = sleepSync,
+  log = console.log,
+  maxWaitMs = RUN_QUEUE_MAX_MS,
+  pollMs = RUN_QUEUE_POLL_MS,
+  ownerPid = process.pid,
+} = {}) {
+  const lockFile = lockPathOf(commonDir);
+  const queueDir = queueDirOf(commonDir);
+  const enteredAt = now();
+  const entryName = `${String(enteredAt).padStart(15, "0")}-${ownerPid}`;
+  const entryPath = path.join(queueDir, entryName);
+  let queued = false;
+  let printedWait = false;
+
+  const leaveQueue = () => {
+    if (!queued) return;
+    queued = false;
+    try { rmSync(entryPath, { force: true }); } catch { /* ignore */ }
+  };
+
+  try {
+    while (true) {
+      const currentNow = now();
+      const legacy = legacyRunLockHolder(commonDir, currentNow);
+      if (legacy?.unreadable) {
+        leaveQueue();
+        return { acquired: false, unreadableLegacy: legacy };
+      }
+
+      const liveQueue = queued ? pruneLiveWaiters(queueDir, entryName) : pruneLiveWaiters(queueDir, null);
+      const firstInLine = liveQueue.length === 0 || liveQueue[0] === entryName;
+
+      if (!legacy && firstInLine) {
+        const lock = acquireRunLock(lockFile, currentNow, ownerPid);
+        if (lock.acquired) {
+          const legacyRecheck = legacyRunLockHolder(commonDir, currentNow);
+          if (!legacyRecheck) {
+            leaveQueue();
+            return { acquired: true, lockFile };
+          }
+          releaseRunLock(lockFile, ownerPid);
+          if (legacyRecheck.unreadable) {
+            leaveQueue();
+            return { acquired: false, unreadableLegacy: legacyRecheck };
+          }
+        }
+      }
+
+      if (!queued) {
+        mkdirSync(queueDir, { recursive: true });
+        writeFileSync(entryPath, "");
+        queued = true;
+      }
+
+      let holder = legacy;
+      if (!holder) {
+        const probe = acquireRunLock(lockFile, currentNow, ownerPid);
+        if (probe.acquired && firstInLine) {
+          leaveQueue();
+          return { acquired: true, lockFile };
+        }
+        if (probe.acquired) releaseRunLock(lockFile, ownerPid);
+        else holder = probe.held;
+      }
+
+      if (!printedWait) {
+        printedWait = true;
+        const pidPart = holder?.pid ? `pid ${holder.pid}` : "starting";
+        const sincePart = holder?.startedAt ? `, since ${holder.startedAt}` : "";
+        const filePart = holder?.file ? `, ${holder.file}` : "";
+        log(`another picker run is in progress on this clone (${pidPart}${sincePart}${filePart}); waiting for my turn`);
+      }
+
+      if (currentNow - enteredAt >= maxWaitMs) {
+        const qlen = pruneLiveWaiters(queueDir, entryName).length;
+        leaveQueue();
+        const ageSec = holder?.startedAt && Number.isFinite(Date.parse(holder.startedAt))
+          ? `${Math.max(0, Math.round((currentNow - Date.parse(holder.startedAt)) / 1000))}s`
+          : "unknown age";
+        const pidLabel = holder?.pid ? `pid ${holder.pid}` : "unknown pid";
+        return {
+          acquired: false,
+          timedOut: true,
+          message: `NEXT: WAIT\nwaited ${Math.round(maxWaitMs / 60_000)} minutes for picker lock (${pidLabel}, age ${ageSec}, queue length ${qlen}); rerun when the clone frees. Nothing was picked.\n`,
+        };
+      }
+
+      sleep(Math.min(pollMs, Math.max(1, enteredAt + maxWaitMs - currentNow)));
+    }
+  } catch (error) {
+    leaveQueue();
+    throw error;
+  }
+}
 
 let heldRunLock = null;
 
@@ -381,12 +527,15 @@ function mainInputsUnchanged(scope) {
   try { tasks = JSON.parse(raw).tasks; register = parseDecisionRegister(registerRaw); } catch { return null; }
   if (!Array.isArray(tasks)) return null;
   const before = new Map(decisionRefs.tasks.map(t => [t.id, t])), after = new Map(tasks.map(t => [t.id, t]));
-  const same = id => before.has(id) && JSON.stringify(before.get(id)) === JSON.stringify(after.get(id) ?? null);
+  // Live bug rows are hydrated from GitHub rather than the static registry. Their branch is the authoritative
+  // claim ref; the static task-list snapshot still guards every ordinary row and all dependencies.
+  const same = id => before.has(id) && (before.get(id)?.bugIssue === true
+    || JSON.stringify(before.get(id)) === JSON.stringify(after.get(id) ?? null));
   const decidedMain = decisionRefs.refs.get("main");
   for (const id of scope.taskIds) {
     const task = before.get(id);
     if (!task || !same(id) || !(task.dependsOn ?? []).every(same)) return null;
-    if (outOfSyncOf({ task }, decisionRefs.register) !== outOfSyncOf({ task: after.get(id) }, register)) return null;
+    if (task.bugIssue !== true && outOfSyncOf({ task }, decisionRefs.register) !== outOfSyncOf({ task: after.get(id) }, register)) return null;
     const tip = decisionRefs.refs.get(task.branch);
     if (tip && tryGit("merge-base", "--is-ancestor", tip, decidedMain) === null && tryGit("merge-base", "--is-ancestor", tip, current) !== null) return null;
   }
@@ -500,23 +649,161 @@ export function isTransientGithubFailure(error) {
 
 const RETRY_DELAY_MS = 400;
 
-export async function github(repo, path, { signal } = {}) {
+/** Run independent async work with a fixed worker bound while keeping result order. */
+export async function mapConcurrent(items, concurrency, mapItem) {
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw new RangeError("concurrency must be a positive safe integer");
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      results[index] = await mapItem(items[index], index);
+    }
+  });
+  const settled = await Promise.allSettled(workers);
+  const failed = settled.find(result => result.status === "rejected");
+  if (failed?.status === "rejected") throw failed.reason;
+  return results;
+}
+
+let githubStats = { restCounted: 0, cacheHits304: 0, graphqlFallbacks: 0, remaining: null, resetEpochSec: null };
+let resolvedCacheDir;
+let prunedThisProcess = false;
+
+export function resetGithubReadStats() {
+  githubStats = { restCounted: 0, cacheHits304: 0, graphqlFallbacks: 0, remaining: null, resetEpochSec: null };
+}
+
+export function githubReadStatsSnapshot() {
+  return { ...githubStats };
+}
+
+function defaultGithubCacheDir() {
+  if (resolvedCacheDir !== undefined) return resolvedCacheDir;
+  const dir = tryGit("rev-parse", "--git-common-dir");
+  if (!dir) {
+    resolvedCacheDir = null;
+    return null;
+  }
+  try {
+    resolvedCacheDir = path.join(realpathSync(path.resolve(dir)), "skipwait-next-task", "github-read-cache");
+  } catch {
+    resolvedCacheDir = null;
+  }
+  return resolvedCacheDir;
+}
+
+function recordRateLimitHeaders(headers) {
+  if (!headers || typeof headers.get !== "function") return;
+  const rem = headers.get("x-ratelimit-remaining");
+  if (rem !== null && /^\d+$/.test(rem.trim())) githubStats.remaining = Number(rem.trim());
+  const reset = headers.get("x-ratelimit-reset");
+  if (reset !== null && /^\d+$/.test(reset.trim())) githubStats.resetEpochSec = Number(reset.trim());
+}
+
+function parseRateLimitResponse(res, nowMs) {
+  const headers = res?.headers;
+  if (!headers || typeof headers.get !== "function") return null;
+  const remRaw = headers.get("x-ratelimit-remaining");
+  const retryAfterRaw = headers.get("retry-after");
+  const resetRaw = headers.get("x-ratelimit-reset");
+  const remainingZero = remRaw !== null && remRaw.trim() === "0";
+  const hasRetryAfter = retryAfterRaw !== null && /^\d+$/.test(retryAfterRaw.trim());
+  if (res.status !== 403 && res.status !== 429) return null;
+  if (!remainingZero && !hasRetryAfter) return null;
+  let resetEpochSec = resetRaw !== null && /^\d+$/.test(resetRaw.trim()) ? Number(resetRaw.trim()) : null;
+  let waitMs = null;
+  if (hasRetryAfter) {
+    const secs = Number(retryAfterRaw.trim());
+    waitMs = Math.max(1000, secs * 1000);
+    if (!resetEpochSec) resetEpochSec = Math.ceil((nowMs + waitMs) / 1000);
+  } else if (resetEpochSec !== null) {
+    waitMs = Math.max(1000, resetEpochSec * 1000 - nowMs + 1000);
+  }
+  return { resetEpochSec, waitMs };
+}
+
+export async function github(repo, reqPath, {
+  signal,
+  cacheDir = defaultGithubCacheDir(),
+  fetchImpl = fetch,
+  token = undefined,
+  now = () => Date.now(),
+  sleepAsync = ms => new Promise(r => setTimeout(r, ms)),
+  allowWaitOnRateLimit = true,
+} = {}) {
   // D-109: any token raises GitHub's limit from 60 reads an hour; `gh auth token` covers agents signed in with the GitHub CLI.
-  const token = githubTokenOf();
-  const headers = { accept: "application/vnd.github+json", "user-agent": "skipwait-next-task", ...(token ? { authorization: `Bearer ${token}` } : {}) };
+  const resolvedToken = token !== undefined ? token : githubTokenOf();
+  if (cacheDir && !prunedThisProcess) {
+    prunedThisProcess = true;
+    pruneGithubReadCache(cacheDir, { nowMs: now() });
+  }
+  const cached = cacheDir ? readCachedEntry(cacheDir, repo, reqPath, now()) : null;
+  let allowConditional = Boolean(cached?.etag);
+  let waitedForReset = false;
+
   for (let attempt = 1; ; attempt += 1) {
+    const headers = {
+      accept: "application/vnd.github+json",
+      "user-agent": "skipwait-next-task",
+      ...(resolvedToken ? { authorization: `Bearer ${resolvedToken}` } : {}),
+      ...(allowConditional && cached?.etag ? { "if-none-match": cached.etag } : {}),
+    };
     try {
-      const res = await fetch(`https://api.github.com/repos/${repo}${path}`, { headers,
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000) });
+      const res = await fetchImpl(`https://api.github.com/repos/${repo}${reqPath}`, {
+        headers,
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
+      });
+      recordRateLimitHeaders(res?.headers);
+
+      if (res.status === 304) {
+        const freshCached = cacheDir ? readCachedEntry(cacheDir, repo, reqPath, now()) : cached;
+        if (freshCached && freshCached.body !== undefined) {
+          githubStats.cacheHits304 += 1;
+          return freshCached.body;
+        }
+        // Corrupt or vanished stored body on 304: retry once unconditionally without guessing.
+        if (allowConditional) {
+          allowConditional = false;
+          attempt -= 1;
+          continue;
+        }
+      }
+
       if (!res.ok) {
-        const error = Object.assign(new Error(`GitHub ${path} answered ${res.status}`), { status: res.status });
-        if (attempt < GITHUB_READ_ATTEMPTS && isTransientGithubFailure(error)) { await new Promise(r => setTimeout(r, RETRY_DELAY_MS * attempt)); continue; }
+        const currentNow = now();
+        const rl = parseRateLimitResponse(res, currentNow);
+        if (rl) {
+          const gqlAnswer = await tryGraphqlReadFallback(repo, reqPath, { fetchImpl, token: resolvedToken, signal }).catch(() => undefined);
+          if (gqlAnswer !== undefined) {
+            githubStats.graphqlFallbacks += 1;
+            return gqlAnswer;
+          }
+          if (allowWaitOnRateLimit && !waitedForReset && rl.waitMs !== null && rl.waitMs <= RATE_LIMIT_WAIT_MAX_MS) {
+            waitedForReset = true;
+            await sleepAsync(rl.waitMs);
+            attempt -= 1;
+            continue;
+          }
+          throw new GithubRateLimitError(formatRateLimitStop(rl.resetEpochSec, currentNow), rl);
+        }
+        const error = Object.assign(new Error(`GitHub ${reqPath} answered ${res.status}`), { status: res.status });
+        if (attempt < GITHUB_READ_ATTEMPTS && isTransientGithubFailure(error)) { await sleepAsync(RETRY_DELAY_MS * attempt); continue; }
         throw error;
       }
-      return res.json();
+
+      githubStats.restCounted += 1;
+      const body = await res.json();
+      const etag = res?.headers && typeof res.headers.get === "function" ? res.headers.get("etag") : null;
+      if (cacheDir && etag) {
+        try { writeCachedEntry(cacheDir, repo, reqPath, { etag, body }, now()); } catch { /* ignore cache write error */ }
+      }
+      return body;
     } catch (error) {
+      if (error instanceof GithubRateLimitError) throw error;
       if (attempt >= GITHUB_READ_ATTEMPTS || !isTransientGithubFailure(error)) throw error;
-      await new Promise(r => setTimeout(r, RETRY_DELAY_MS * attempt));
+      await sleepAsync(RETRY_DELAY_MS * attempt);
     }
   }
 }
@@ -719,27 +1006,75 @@ function useLoopSession(args) {
   console.log(loop.line);
 }
 
+/**
+ * Count each tip's commits outside origin in bounded graph reads, rather than walking all remote history once
+ * per local branch. Results live only for this localState call; unreadable/malformed batches use the old reads.
+ * @param {{ branch: string, sha: string }[]} branches
+ * @param {(...args: string[]) => string | null} [read]
+ */
+export function localUnpushedCounts(branches, read = tryGit) {
+  const counts = new Map();
+  const tips = [...new Set(branches.map(row => row.sha))];
+  for (let at = 0; at < tips.length; at += BRANCH_SCAN_CHUNK) {
+    const chunk = tips.slice(at, at + BRANCH_SCAN_CHUNK);
+    const rows = branches.filter(row => chunk.includes(row.sha));
+    const raw = chunk.every(sha => /^[a-f0-9]{40}$/.test(sha))
+      ? read("rev-list", "--parents", ...chunk, "--not", "--remotes=origin") : null;
+    const graph = new Map();
+    let valid = raw !== null;
+    for (const line of raw ? raw.split("\n") : []) {
+      const [sha, ...parents] = line.split(" ");
+      if (![sha, ...parents].every(value => /^[a-f0-9]{40}$/.test(value)) || graph.has(sha)
+        || parents.includes(sha) || new Set(parents).size !== parents.length) { valid = false; break; }
+      graph.set(sha, parents);
+    }
+    if (!valid) {
+      for (const { branch } of rows) counts.set(branch, Number(read("rev-list", "--count", branch, "--not", "--remotes=origin") ?? 0));
+      continue;
+    }
+    const byTip = new Map();
+    for (const tip of chunk) {
+      const seen = new Set(), pending = [tip];
+      while (pending.length) {
+        const sha = pending.pop();
+        if (seen.has(sha) || !graph.has(sha)) continue;
+        seen.add(sha);
+        pending.push(...graph.get(sha));
+      }
+      byTip.set(tip, seen.size);
+    }
+    for (const { branch, sha } of rows) counts.set(branch, byTip.get(sha));
+  }
+  return counts;
+}
+
 /** D-085: every local branch with commits no origin branch has, and every worktree with uncommitted changes. */
-function localState() {
-  const top = tryGit("rev-parse", "--show-toplevel") ?? ".";
+export function localState(read = tryGit) {
+  const top = read("rev-parse", "--show-toplevel") ?? ".";
   const worktrees = new Map();
-  for (const block of (tryGit("worktree", "list", "--porcelain") ?? "").split("\n\n")) {
+  for (const block of (read("worktree", "list", "--porcelain") ?? "").split("\n\n")) {
     const path = /^worktree (.+)$/m.exec(block)?.[1];
     const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1];
     if (path && branch) worktrees.set(branch, path);
   }
   const local = [];
-  for (const branch of (tryGit("for-each-ref", "--format=%(refname:strip=2)", "refs/heads") ?? "").split("\n").filter(Boolean)) {
+  const localBranches = (read("for-each-ref", "--format=%(refname:strip=2)%09%(objectname)", "refs/heads") ?? "")
+    .split("\n").filter(Boolean).map(line => { const [branch, sha] = line.split("\t"); return { branch, sha }; });
+  const unpublished = localUnpushedCounts(localBranches, read);
+  for (const { branch, sha } of localBranches) {
     const path = worktrees.get(branch) ?? top;
-    const unpushed = Number(tryGit("rev-list", "--count", branch, "--not", "--remotes=origin") ?? 0);
-    const dirty = worktrees.has(branch) && Boolean(tryGit("-C", path, "status", "--porcelain"));
+    const dirty = worktrees.has(branch) && Boolean(read("-C", path, "status", "--porcelain"));
+    // Another worktree can commit while this scan runs. A moved/missing branch gets the original live read.
+    const current = read("rev-parse", "--verify", "-q", `refs/heads/${branch}`);
+    const unpushed = current === sha ? unpublished.get(branch)
+      : Number(read("rev-list", "--count", branch, "--not", "--remotes=origin") ?? 0);
     if (!unpushed && !dirty) continue;
-    const onOrigin = tryGit("rev-parse", "--verify", "-q", `refs/remotes/origin/${branch}`) !== null;
-    const merged = tryGit("merge-base", "--is-ancestor", branch, "refs/remotes/origin/main") !== null;
+    const onOrigin = read("rev-parse", "--verify", "-q", `refs/remotes/origin/${branch}`) !== null;
+    const merged = read("merge-base", "--is-ancestor", branch, "refs/remotes/origin/main") !== null;
     // ahead: commits only this clone has; null means the branch itself is missing from origin with commits on it.
     local.push({ branch, ahead: onOrigin ? unpushed : (unpushed ? null : 0), dirty, path, merged });
   }
-  const mainBehind = tryGit("rev-parse", "--verify", "-q", "refs/heads/main") ? Number(tryGit("rev-list", "--count", "main..origin/main") ?? 0) : 0;
+  const mainBehind = read("rev-parse", "--verify", "-q", "refs/heads/main") ? Number(read("rev-list", "--count", "main..origin/main") ?? 0) : 0;
   return { local, mainBehind };
 }
 
@@ -788,6 +1123,19 @@ function loadReports(context) {
 function loadLandedUnblocks() {
   const raw = tryGit("log", "--no-merges", "-E", "--grep=^Unblock [^:]+: ", `--format=${PROVENANCE_LOG_FORMAT}`, "--name-only", "origin/main");
   return landedUnblocksOf(markersOn(parseProvenanceLog(raw ?? "")));
+}
+
+/** PICKER-bug-issues: complete REST pagination is required before the live issue pool is trusted. */
+async function loadBugIssueTasks(repo) {
+  const first = await github(repo, "/issues?state=open&per_page=100&page=1");
+  const read = await collectOpenIssues({
+    firstPage: first,
+    fetchPage: page => github(repo, `/issues?state=open&per_page=100&page=${page}`),
+  });
+  if (!read.complete) throw new Error(`open bug issues unknown: ${read.reason}`);
+  // GitHub's /issues endpoint includes pull requests. Their pull_request marker is the only supported discriminator;
+  // malformed entries are ignored by bugIssueTasks rather than being guessed into work.
+  return bugIssueTasks(read.issues.filter(issue => !issue?.pull_request));
 }
 
 const originRef = name => `refs/remotes/origin/${name}`;
@@ -954,19 +1302,28 @@ async function state({ withRelease = false } = {}) {
   try { register = parseDecisionRegister(registerRaw); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
   const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
   if (errors.length) fail(`${LIST} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
-  captureDecisionRefs(doc.tasks, refreshedRefs, register);
+  let liveBugTasks = [];
+  try { liveBugTasks = await loadBugIssueTasks(doc.repo); }
+  catch (error) { console.error(`next-task: ${error.message}; bug-issue dispatch is unavailable until GitHub answers completely`); }
+  const effectiveDoc = { ...doc, tasks: [...liveBugTasks, ...doc.tasks] };
+  captureDecisionRefs(effectiveDoc.tasks, refreshedRefs, register);
   // D-085: every GitHub read is known or unknown; an unknown one stops the picker instead of looking like "nothing there".
   let mainCi = { state: "unknown" }, openPrs = null, mergedHeads = null, closedFirst = null;
   const prCi = new Map();
+  let rateLimitErr = null;
+  const noteGithubError = e => {
+    if (e instanceof GithubRateLimitError) rateLimitErr ??= e;
+    console.error(`next-task: ${e.message}`);
+  };
   try { mainCi = ciStateFromRuns((await github(doc.repo, "/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=10")).workflow_runs); }
-  catch (e) { console.error(`next-task: ${e.message}`); }
+  catch (e) { noteGithubError(e); }
   try {
     // BRANCH-HYGIENE "See every pull request": page by page, never one page of 100 (D-085).
     const first = await github(doc.repo, "/pulls?state=open&per_page=100&page=1");
     const read = await collectOpenPulls({ firstPage: first, fetchPage: page => github(doc.repo, `/pulls?state=open&per_page=100&page=${page}`) });
     if (!read.complete) throw new Error(`open pull requests unknown: ${read.reason}`);
     openPrs = new Map(read.pulls.filter(p => p.head?.repo?.full_name === doc.repo).map(p => [p.head.ref, p.html_url]));
-  } catch (e) { console.error(`next-task: ${e.message}`); }
+  } catch (e) { noteGithubError(e); }
   try {
     const closed = await github(doc.repo, "/pulls?state=closed&sort=updated&direction=desc&per_page=100");
     closedFirst = closed;
@@ -976,10 +1333,13 @@ async function state({ withRelease = false } = {}) {
       if (!mergedHeads.has(p.head.ref)) mergedHeads.set(p.head.ref, new Set());
       mergedHeads.get(p.head.ref).add(p.head.sha);
     }
-  } catch (e) { console.error(`next-task: ${e.message}`); }
+  } catch (e) { noteGithubError(e); }
+  if (rateLimitErr && (mainCi.state === "unknown" || openPrs === null || mergedHeads === null)) {
+    throw rateLimitErr;
+  }
   // D-109: one read for every pull request's CI (the newest 100 runs, grouped by branch), not one read per branch,
   // so agents without a token stay inside GitHub's 60 reads an hour. A branch with no run among them reads unknown.
-  const slugs = doc.tasks.map(t => `/${slugOf(t.branch)}`);
+  const slugs = effectiveDoc.tasks.map(t => `/${slugOf(t.branch)}`);
   const heads = [...(openPrs?.keys() ?? [])].filter(head => head.startsWith("agent/") && slugs.some(s => head.endsWith(s)));
   if (heads.length) {
     try {
@@ -990,36 +1350,36 @@ async function state({ withRelease = false } = {}) {
       for (const head of heads) prCi.set(head, { state: "error" });
     }
     // PICKER-land-exact-head (D-293): find the tip's run when it has aged out of the newest 100 runs.
-    for (const head of heads) {
+    await mapConcurrent(heads, 4, async head => {
       const ci = prCi.get(head);
-      if (ci?.state === "error") continue;
+      if (ci?.state === "error") return;
       const tipSha = tryGit("rev-parse", "--verify", "-q", originRef(head));
-      if (!tipSha || ci?.sha === tipSha) continue;
+      if (!tipSha || ci?.sha === tipSha) return;
       try {
         const runs = (await github(doc.repo, `/actions/workflows/ci.yml/runs?head_sha=${tipSha}&per_page=10`)).workflow_runs;
         if (Array.isArray(runs) && runs.length) prCi.set(head, ciStateFromRuns(runs));
       } catch (e) {
         console.error(`next-task: ${e.message}`);
       }
-    }
+    });
     // PICKER-gate-red-review-route (D-291): a red run on the branch's exact tip gets one read of its jobs, so a red
     // that is only the review gate's own step can be handed REVIEW. Fail closed: a missing run id, a run not on the
     // tip, or any fetch or parse error leaves gateOnly false and the picker keeps handing MAKE GREEN.
-    for (const head of heads) {
+    await mapConcurrent(heads, 4, async head => {
       const ci = prCi.get(head);
-      if (ci?.state !== "red") continue;
+      if (ci?.state !== "red") return;
       ci.gateOnly = false;
       ci.legacyScope = false;
       const tipSha = tryGit("rev-parse", "--verify", "-q", originRef(head));
-      if (!Number.isSafeInteger(ci.runId) || !tipSha || ci.sha !== tipSha) continue;
+      if (!Number.isSafeInteger(ci.runId) || !tipSha || ci.sha !== tipSha) return;
       try {
-        const jobs = await github(doc.repo, `/actions/runs/${ci.runId}/jobs?per_page=100`);
+        const jobs = await github(doc.repo, `/actions/runs/${ci.runId}/jobs?per_page=100`, { allowWaitOnRateLimit: Boolean(MODEL_ROUTES_ENFORCED) });
         ci.gateOnly = gateOnlyRedFromJobs(jobs) === true;
         // D-314: the same one read tells a pre-D-292 run red only at the old scope-check step (still MAKE GREEN).
         ci.legacyScope = !ci.gateOnly && legacyScopeRedFromJobs(jobs) === true;
       }
       catch (e) { console.error(`next-task: ${e.message}`); }
-    }
+    });
   }
   // Count main-only commits, not branch-only commits. Missing refs stay unknown,
   // never a misleading zero; use argv (not a shell) for branch names from GitHub.
@@ -1029,9 +1389,9 @@ async function state({ withRelease = false } = {}) {
     const count = raw !== null && /^\d+$/.test(raw) ? Number(raw) : null;
     prBehind.set(head, Number.isSafeInteger(count) ? count : null);
   }
-  const branches = loadBranches(doc.tasks);
-  const prFacts = pullRequestFacts(doc.tasks, heads, branches);
-  const landedEvidence = await landedEvidenceFor(doc, branches, mergedHeads, closedFirst);
+  const branches = loadBranches(effectiveDoc.tasks);
+  const prFacts = pullRequestFacts(effectiveDoc.tasks, heads, branches);
+  const landedEvidence = await landedEvidenceFor(effectiveDoc, branches, mergedHeads, closedFirst);
   let release;
   if (withRelease) {
     try {
@@ -1039,7 +1399,7 @@ async function state({ withRelease = false } = {}) {
       release = await readLiveRelease({ repo: doc.repo, github, mainCi, tryGit });
     } catch { console.error("next-task: release reader unavailable; live release is unknown, no added landing hold"); }
   }
-  return { doc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: doc.tasks }) };
+  return { doc: effectiveDoc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: effectiveDoc.tasks }) };
 }
 
 function claim(pick, who, branches, provenanceBody) {
@@ -1115,29 +1475,20 @@ async function main() {
   // claim it protects decay (D-085), and neither one does the expensive reads.
   const lightMarker = Boolean(args.report || args.heartbeat);
   if (!lightMarker) {
-    // PICKER-common-dir-lock: one lock per Git common directory, taken before the legacy check, and on a
-    // refusal only the lock this run took is released.
+    // PICKER-common-dir-lock + PICKER-run-queue (D-470 (3)(b)): one lock per Git common directory;
+    // a second run waits its turn inside the command with zero Git/GitHub reads instead of exiting 4.
     const commonDir = commonDirOf();
-    const lockFile = lockPathOf(commonDir);
-    const wait = held => {
-      if (held?.unreadable) {
-        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${held.file} is unreadable or malformed, so it is treated as live); if no picker is running in that worktree, a person removes that file and reruns. Nothing was picked.\n`);
-        process.exitCode = EXIT.wait;
-        return;
+    const turn = waitForRunTurn(commonDir);
+    if (!turn.acquired) {
+      if (turn.unreadableLegacy) {
+        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${turn.unreadableLegacy.file} is unreadable or malformed, so it is treated as live); if no picker is running in that worktree, a person removes that file and reruns. Nothing was picked.\n`);
+      } else {
+        console.log(turn.message);
       }
-      const mine = held ? ` (pid ${held.pid}, since ${held.startedAt}${held.file ? `, ${held.file}` : ""})` : "";
-      console.log(`NEXT: WAIT\nanother picker run is in progress on this clone${mine}; wait for it to finish, or rerun in a minute. Nothing was picked.\n`);
       process.exitCode = EXIT.wait;
-    };
-    const lock = acquireRunLock(lockFile);
-    if (!lock.acquired) return wait(lock.held);
-    heldRunLock = lockFile;
-    const legacy = legacyRunLockHolder(commonDir);
-    if (legacy) {
-      releaseRunLock(lockFile);
-      heldRunLock = null;
-      return wait(legacy);
+      return;
     }
+    heldRunLock = turn.lockFile;
   }
   if (args.claim) {
     autoSyncSetup();
@@ -1227,7 +1578,8 @@ async function runCommand(args) {
     const { doc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
     const newest = register.at(-1);
     console.log(`Register: ${newest.id}, ${newest.date} — ${newest.title}`);
-    console.log(`main CI: ${mainCi.state}${mainCi.url ? ` (${mainCi.url})` : ""}${openPrs === null || mergedHeads === null ? " · pull requests: UNKNOWN (GitHub read failed; the board may be wrong)" : ""}\n`);
+    console.log(`main CI: ${mainCi.state}${mainCi.url ? ` (${mainCi.url})` : ""}${openPrs === null || mergedHeads === null ? " · pull requests: UNKNOWN (GitHub read failed; the board may be wrong)" : ""}`);
+    console.log(`${renderReadAllowanceStatus(githubReadStatsSnapshot())}\n`);
     console.log(release ? renderReleaseLights(release) : "LIVE RELEASE: unknown (reader unavailable; no added landing hold)\n");
     console.log(renderBoard(statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now: Date.now(), register })));
     return;
@@ -1362,8 +1714,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = 1;
   });
   main().catch(error => {
-    if (error instanceof CliFailure) {
-      process.exitCode = error.code;
+    if (error instanceof CliFailure || error instanceof GithubRateLimitError) {
+      if (error instanceof GithubRateLimitError) console.log(`${error.message}\n`);
+      process.exitCode = error.code ?? 2;
       return;
     }
     console.error(`next-task: ${error.stack ?? String(error)}`);

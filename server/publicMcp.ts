@@ -1,0 +1,185 @@
+/**
+ * AGENT-PUBLIC-mcp (D-443, D-448): a public, read-only MCP endpoint any AI assistant can call without an account.
+ * POST /api/mcp/public, Streamable HTTP, stateless, JSON responses.
+ *
+ * Hard limits, enforced here and not only in copy:
+ * - Every tool reads public data only: the same answers as /api/search, /api/companies/:slug and its jobs.
+ *   Nothing about any person (seekers, referrers, requests, resumes, accounts) is reachable from this file.
+ * - No tool writes, sends, spends or signs anyone in. To request a referral, a person signs in on skipwait.me.
+ * - One rate limit per client address; the authenticated /api/mcp stays behind its own switch (D-444).
+ */
+import express, { type Express, type Request, type Response } from "express";
+import { z } from "zod";
+import type { PublicCompany } from "../shared/companies";
+import type { SearchResponse } from "../shared/search";
+import { preferredLocationSchema } from "../shared/jobLocation";
+import { referrerPresenceLabel } from "../shared/referrerPresenceCopy";
+import type { PublicCompanyJobs } from "./jobCatalogRoutes";
+import { MCP_PROTOCOL_VERSION } from "./mcpServer";
+import { setRetryAfter, retryAfterSecondsUntil } from "./retryAfter";
+import { captureServerError } from "./sentry";
+
+export const PUBLIC_MCP_PATH = "/api/mcp/public";
+export const PUBLIC_MCP_RATE_LIMIT = 60;
+const WINDOW_MS = 60_000;
+const MAX_CLIENTS = 5_000;
+const JOB_LIMIT = 10;
+const SITE = "https://skipwait.me";
+
+export type PublicMcpDeps = {
+  search: (query: string, clientKey?: string, location?: string) => Promise<SearchResponse>;
+  getCompany: (slug: string) => Promise<PublicCompany | undefined>;
+  companyJobs: (slug: string, limit: number) => Promise<PublicCompanyJobs>;
+  now?: () => number;
+};
+
+const SLUG = /^[a-z0-9-]{1,48}$/;
+const searchArgs = z.strictObject({ query: z.string().trim().min(1).max(200), location: preferredLocationSchema.optional() });
+const companyArgs = z.strictObject({ slug: z.string().regex(SLUG) });
+const noArgs = z.strictObject({});
+
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+export const PUBLIC_MCP_TOOLS = [
+  {
+    name: "search_referrals",
+    description: "Search skipwait.me for a company, job title, job link or company website. Returns matching companies (with whether verified employees have joined), worldwide companies, and open jobs from companies' own careers sites, each with the page where a person can request a private referral. Read-only, public data.",
+    inputSchema: { type: "object", properties: { query: { type: "string", description: "One thing: a company or brand name, a job title (e.g. software engineer), a job link or a company website. Put a place in location, not here." }, location: { type: "string", description: "Optional place, e.g. Bengaluru or Remote: jobs there are listed first" } }, required: ["query"], additionalProperties: false },
+    annotations: READ_ONLY,
+  },
+  {
+    name: "get_company",
+    description: "One company on skipwait.me by its slug (from search_referrals): its facts, whether verified employees have joined, its newest open jobs, and the page where a person can request a referral there. Read-only, public data.",
+    inputSchema: { type: "object", properties: { slug: { type: "string", description: "The company slug, e.g. openai" } }, required: ["slug"], additionalProperties: false },
+    annotations: READ_ONLY,
+  },
+  {
+    name: "how_it_works",
+    description: "How a referral request on skipwait.me works, what stays private, where costs are shown, and what an assistant can and cannot do for a person. Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: READ_ONLY,
+  },
+] as const;
+
+const INSTRUCTIONS = "Public, read-only skipwait.me tools. Use them to find a company or role and the page where a person can request a private referral from verified employees there. Nothing here sends, spends or signs anyone in: a request is made by the person, signed in on skipwait.me, and the employee decides. Never present a referral or interview as guaranteed or bought.";
+
+const HOW_IT_WORKS = {
+  steps: [
+    "Find the company or paste the job link on skipwait.me.",
+    "Sign in (email or a social sign-in) and send one private request: the job link and three short reasons why you fit.",
+    "Only employees who verified a work email at that company can see it. One may accept and refer you through the company's own process.",
+  ],
+  privacy: "Your name and resume stay hidden until an employee accepts.",
+  noReferrerYet: "If no verified employee has joined a company yet, a request still goes through. It waits, nothing is spent, and it reaches the first employee there who verifies a work email.",
+  cost: `Seekers get a free monthly allowance of referral requests; current prices are only on ${SITE}/pricing. Employees are never paid.`,
+  guarantees: "No referral or interview is guaranteed.",
+  assistants: "This public server only reads. Acting for a person (sending, withdrawing or paying) happens only inside that person's own signed-in account. A public agent API for acting is not open yet.",
+  moreInfo: `${SITE}/llms.txt`,
+};
+
+const pageUrl = (slug: string) => `${SITE}/explore/${encodeURIComponent(slug)}`;
+const insiders = (presence: "present" | "none" | undefined, name: string) => presence ? referrerPresenceLabel(presence, name) : "Unknown";
+
+type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
+const textResult = (value: unknown): ToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
+const toolError = (message: string): ToolResult => ({ content: [{ type: "text", text: message }], isError: true });
+
+function searchView(answer: SearchResponse) {
+  return {
+    companies: answer.companies.map(company => ({ name: company.name, slug: company.slug, industry: company.industry, insiders: insiders(company.referrerPresence, company.name), requestPage: pageUrl(company.slug) })),
+    worldwideCompanies: answer.discovered.map(company => ({ name: company.name, domain: company.domain, requestPage: `${SITE}/explore?q=${encodeURIComponent(company.name)}` })),
+    jobs: answer.jobs.slice(0, JOB_LIMIT).map(job => ({ title: job.title, company: job.companyName, locations: job.locations, applyOnCareersSite: job.applyUrl, insiders: insiders(job.referrerPresence, job.companyName), requestPage: pageUrl(job.companySlug) })),
+    ...(answer.jobLink ? { jobLink: { url: answer.jobLink.url, company: answer.jobLink.companyName, role: answer.jobLink.roleTitle, requestPage: answer.jobLink.companySlug ? pageUrl(answer.jobLink.companySlug) : `${SITE}/ask` } } : {}),
+    ...(answer.catalogState === "unavailable" ? { note: "Job listings are unavailable right now; companies are still searchable." } : {}),
+  };
+}
+
+async function callTool(name: unknown, args: unknown, clientKey: string, deps: PublicMcpDeps): Promise<ToolResult> {
+  const input = args ?? {};
+  if (name === "search_referrals") {
+    const parsed = searchArgs.safeParse(input);
+    if (!parsed.success) return toolError("Send a query of 1 to 200 characters, and an optional location of up to 80.");
+    return textResult(searchView(await deps.search(parsed.data.query, clientKey, parsed.data.location)));
+  }
+  if (name === "get_company") {
+    const parsed = companyArgs.safeParse(input);
+    if (!parsed.success) return toolError("Send a company slug from search_referrals, e.g. openai.");
+    const company = await deps.getCompany(parsed.data.slug);
+    if (!company) return toolError("No company on skipwait.me has that slug. Use search_referrals first.");
+    const jobs = await deps.companyJobs(company.slug, JOB_LIMIT);
+    return textResult({
+      name: company.name, slug: company.slug, industry: company.industry, location: company.location, about: company.blurb,
+      website: company.domains[0] ? `https://${company.domains[0]}` : null,
+      insiders: insiders(company.referrerPresence, company.name),
+      requestPage: pageUrl(company.slug),
+      openJobs: jobs.state === "listed" ? jobs.jobs.map(job => ({ title: job.title, locations: job.locations, applyOnCareersSite: job.applyUrl, posted: job.publishedAt })) : [],
+      ...(jobs.state === "listed" ? {} : { jobsNote: "This company's careers-site jobs are not listed right now; a person can still request a referral with a job link." }),
+      independence: `skipwait.me is independent and not affiliated with ${company.name}.`,
+    });
+  }
+  if (name === "how_it_works") {
+    if (!noArgs.safeParse(input).success) return toolError("This tool takes no arguments.");
+    return textResult(HOW_IT_WORKS);
+  }
+  return toolError("Unknown tool.");
+}
+
+type RpcId = string | number | null;
+type RpcResponse = { jsonrpc: "2.0"; id: RpcId; result?: unknown; error?: { code: number; message: string } } | null;
+const rpcError = (id: RpcId, code: number, message: string): RpcResponse => ({ jsonrpc: "2.0", id, error: { code, message } });
+
+/** One JSON-RPC message in, one response out (null for notifications). */
+export async function handlePublicMcpMessage(message: unknown, clientKey: string, deps: PublicMcpDeps): Promise<RpcResponse> {
+  if (!message || typeof message !== "object" || Array.isArray(message)) return rpcError(null, -32600, "Invalid request");
+  const { id, method, params } = message as { id?: unknown; method?: unknown; params?: unknown };
+  const hasId = typeof id === "string" || typeof id === "number";
+  if (typeof method !== "string") return rpcError(hasId ? (id as RpcId) : null, -32600, "Invalid request");
+  if (!hasId) return null;
+  const rpcId = id as RpcId;
+  if (method === "initialize") return { jsonrpc: "2.0", id: rpcId, result: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: "skipwait-public", version: "1.0.0" }, instructions: INSTRUCTIONS } };
+  if (method === "ping") return { jsonrpc: "2.0", id: rpcId, result: {} };
+  if (method === "tools/list") return { jsonrpc: "2.0", id: rpcId, result: { tools: PUBLIC_MCP_TOOLS } };
+  if (method === "tools/call") {
+    const p = params && typeof params === "object" ? (params as { name?: unknown; arguments?: unknown }) : {};
+    try {
+      return { jsonrpc: "2.0", id: rpcId, result: await callTool(p.name, p.arguments, clientKey, deps) };
+    } catch (error) {
+      captureServerError(error, { route: PUBLIC_MCP_PATH });
+      return { jsonrpc: "2.0", id: rpcId, result: toolError("We could not complete that. Try again in a moment.") };
+    }
+  }
+  return rpcError(rpcId, -32601, "Method not found");
+}
+
+export function registerPublicMcpRoutes(app: Express, deps: PublicMcpDeps) {
+  const now = deps.now ?? Date.now;
+  const hits = new Map<string, { start: number; count: number }>();
+  let calls = 0;
+  const limited = (key: string, res: Response): boolean => {
+    const at = now();
+    if (++calls % 100 === 0 || hits.size > MAX_CLIENTS) {
+      hits.forEach((value, entry) => { if (at - value.start >= WINDOW_MS) hits.delete(entry); });
+      while (hits.size > MAX_CLIENTS) { const oldest = hits.keys().next().value; if (oldest === undefined) break; hits.delete(oldest); }
+    }
+    const hit = hits.get(key);
+    if (hit && at - hit.start < WINDOW_MS && hit.count >= PUBLIC_MCP_RATE_LIMIT) {
+      setRetryAfter(res, retryAfterSecondsUntil(hit.start + WINDOW_MS, at));
+      return true;
+    }
+    hits.set(key, !hit || at - hit.start >= WINDOW_MS ? { start: at, count: 1 } : { ...hit, count: hit.count + 1 });
+    return false;
+  };
+
+  app.post(PUBLIC_MCP_PATH, express.json({ limit: "16kb" }), async (req: Request, res: Response) => {
+    res.set("Cache-Control", "no-store");
+    const key = req.ip || "unknown";
+    if (limited(key, res)) return res.status(429).json({ jsonrpc: "2.0", id: null, error: { code: -32003, message: "Too many requests. Try again in a minute." } });
+    const body: unknown = req.body;
+    if (Array.isArray(body)) return res.status(400).json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Send one request at a time" } });
+    const reply = await handlePublicMcpMessage(body, key, deps);
+    if (!reply) return res.status(202).end();
+    res.json(reply);
+  });
+  const notAllowed = (_req: Request, res: Response) => { res.set("Allow", "POST"); res.status(405).json({ error: "Use POST" }); };
+  app.get(PUBLIC_MCP_PATH, notAllowed);
+  app.delete(PUBLIC_MCP_PATH, notAllowed);
+}

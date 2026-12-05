@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { discoveredCompanyRequestSchema } from "@shared/companies";
 
 /**
  * Hand-off from a company door's request dialog (/explore/:slug) into the real
@@ -18,7 +19,9 @@ export const askPrefillSchema = z.strictObject({
   note: z.string().max(ASK_NOTE_LIMIT),
   savedAt: z.number().int().nonnegative(),
   opportunityId: z.number().int().positive().optional(),
-}).refine(draft => Boolean(draft.targetRoleUrl.trim() || draft.note.trim()), { message: "A link or note is required" });
+  discoveredCompany: discoveredCompanyRequestSchema.optional(),
+}).refine(draft => Boolean(draft.discoveredCompany || draft.targetRoleUrl.trim() || draft.note.trim()), { message: "A company pick, link or note is required" })
+  .refine(draft => !draft.discoveredCompany || (draft.companySlug === null && draft.opportunityId === undefined), { message: "Choose one company identity" });
 
 export type AskPrefill = z.infer<typeof askPrefillSchema>;
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -38,6 +41,9 @@ export function saveAskPrefill(input: Omit<AskPrefill, "savedAt">, storage: Stor
   };
   if (input.opportunityId !== undefined) {
     candidate.opportunityId = input.opportunityId;
+  }
+  if (input.discoveredCompany !== undefined) {
+    candidate.discoveredCompany = input.discoveredCompany;
   }
   const parsed = askPrefillSchema.safeParse(candidate);
   if (!parsed.success || !storage) return false;

@@ -48,15 +48,15 @@ const catalog: CompanyJobsResponse = {
   syncedAt: "2026-11-20T12:00:00.000Z", completeness: "complete",
 };
 const response = (body: object, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-function stubCatalog(body: CompanyJobsResponse = catalog, onJobs?: (url: URL) => Response | Promise<Response>) {
+function stubCatalog(body: CompanyJobsResponse = catalog, onJobs?: (url: URL) => Response | Promise<Response>, includeEmployeePosts = true) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const path = String(input);
     if (path.includes("/jobs")) return onJobs ? onJobs(new URL(path, "https://skipwait.me")) : response(body);
-    if (path.endsWith("/opportunities")) return response({ opportunities: [{
+    if (path.endsWith("/opportunities")) return response({ opportunities: includeEmployeePosts ? [{
       id: 91, companyDomain: "example.com", kind: "hiring_now", roleTitle: "Employee-shared role",
       targetRoleUrl: "https://careers.example.com/employee-role", location: "Remote", compensation: null,
       walkInAt: null, walkInEndsAt: null, postedAt: "2026-11-19T09:00:00.000Z", expiresAt: "2026-12-19T09:00:00.000Z", poster: { kind: "anonymous" },
-    }] });
+    }] : [] });
     if (path === "/api/companies/example-works") return response({ company });
     throw new Error(`Unexpected request ${path}`);
   });
@@ -91,12 +91,23 @@ describe("Company door catalog boundary", () => {
     expect(within(section).getByRole("link", { name: "View posting for Platform Engineer" }).getAttribute("href")).toBe(job.applyUrl);
     expect(within(section).queryByRole("button", { name: "Request a referral" })).toBeNull();
   });
+  it("hides an empty employee-role section and puts its share link after careers jobs", async () => {
+    state.flag.enabled = true;
+    stubCatalog(catalog, undefined, false);
+    mount(<ExploreCompany />);
+    const jobTitle = await screen.findByRole("heading", { name: job.title });
+    const shareLink = await screen.findByRole("link", { name: "Work at Example Works? Share a role" });
+    expect(screen.queryByRole("region", { name: "Open roles from verified employees at Example Works" })).toBeNull();
+    expect(jobTitle.compareDocumentPosition(shareLink) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  });
+
 });
 
 const jobsList = () => screen.getByRole("list", { name: "Careers-site jobs" });
 const listedTitles = () => within(jobsList()).getAllByRole("heading").map(heading => heading.textContent);
 const renderJobs = (props: Partial<CompanyJobsProps> = {}) => mount(<CompanyJobs company={company} {...props} />);
 const secondJob: CatalogJob = { ...job, id: 702, externalId: "designer-2", title: "Product Designer", level: 4, locations: ["Bengaluru"], jobFunction: "Design", publishedAt: null };
+const teamJob: CatalogJob = { ...secondJob, id: 703, externalId: "trust-role-1", title: "Data Analyst", department: "Trust & Safety", jobFunction: "Engineering" };
 const facets = { locations: { Remote: 1, Bengaluru: 1 }, levels: { "4": 1, "5": 1 }, functions: { Engineering: 1, Design: 1 } };
 
 describe("Careers jobs browsing", () => {
@@ -108,8 +119,8 @@ describe("Careers jobs browsing", () => {
     }));
     renderJobs();
     await screen.findByRole("heading", { name: job.title });
-    expect(screen.getByRole("option", { name: "Senior" }).getAttribute("value")).toBe("5");
-    expect(screen.getByRole("option", { name: "Mid-level" }).getAttribute("value")).toBe("4");
+    expect(screen.getByRole("option", { name: "Senior (1)" }).getAttribute("value")).toBe("5");
+    expect(screen.getByRole("option", { name: "Mid-level (1)" }).getAttribute("value")).toBe("4");
     fireEvent.click(screen.getByRole("button", { name: "Load more jobs" }));
     await screen.findByRole("heading", { name: secondJob.title });
     expect(listedTitles()).toEqual([job.title, secondJob.title]);
@@ -171,13 +182,45 @@ describe("Careers jobs browsing", () => {
     expect(fetchMock.mock.calls.filter(([input]) => !String(input).includes("cursor="))).toHaveLength(1);
   });
 
-  it("renders level, snippet and only known dates without exposing catalog IDs", async () => {
+  it("filters title and team locally, counts matches, and uses the page action wording", async () => {
+    const pick = vi.fn();
+    stubCatalog({ ...catalog, jobs: [job, teamJob] });
+    renderJobs({ onPickJob: pick });
+    await screen.findByRole("heading", { name: job.title });
+    expect(screen.getByTestId("company-jobs-count").textContent).toBe("2 jobs loaded");
+
+    const keyword = screen.getByRole("searchbox", { name: "Title or team" });
+    fireEvent.change(keyword, { target: { value: "Trust" } });
+    await screen.findByRole("heading", { name: teamJob.title });
+    expect(listedTitles()).toEqual([teamJob.title]);
+    expect(screen.getByTestId("company-jobs-count").textContent).toBe("1 matching job loaded");
+    expect(screen.queryByRole("button", { name: "Request a referral" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    expect(pick).toHaveBeenCalledExactlyOnceWith(teamJob);
+
+    fireEvent.change(keyword, { target: { value: "Platform" } });
+    await screen.findByRole("heading", { name: job.title });
+    expect(listedTitles()).toEqual([job.title]);
+  });
+
+  it("keeps pagination reachable when a keyword matches only a later page", async () => {
+    stubCatalog(catalog, url => response(url.searchParams.has("cursor") ? { ...catalog, jobs: [teamJob] } : { ...catalog, nextCursor: "50" }));
+    renderJobs();
+    await screen.findByRole("heading", { name: job.title });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Title or team" }), { target: { value: "Trust" } });
+    expect(screen.getByText("No listed jobs match these filters.")).toBeTruthy();
+    expect(screen.getByTestId("company-jobs-count").textContent).toContain("search covers loaded jobs");
+    fireEvent.click(screen.getByRole("button", { name: "Load more jobs" }));
+    await screen.findByRole("heading", { name: teamJob.title });
+    expect(listedTitles()).toEqual([teamJob.title]);
+  });
+  it("renders level and only known dates without snippets or catalog IDs", async () => {
     stubCatalog({ ...catalog, jobs: [job, secondJob] });
     renderJobs();
     await screen.findByRole("heading", { name: secondJob.title });
     const rows = within(jobsList()).getAllByRole("listitem");
     expect(rows[0].textContent).toContain("Remote · Senior");
-    expect(rows[0].textContent).toContain(job.snippet);
+    expect(rows[0].textContent).not.toContain(job.snippet);
     expect(rows[0].textContent).toMatch(/Posted/);
     expect(rows[1].textContent).not.toMatch(/Posted/);
     expect(jobsList().textContent).not.toMatch(/701|702|engineer-1|designer-2/);
@@ -205,13 +248,15 @@ describe("Company presence is independent of careers inventory", () => {
     await screen.findByRole("heading", { name: secondJob.title });
     const initialOptions = screen.getAllByRole("option").map(option => option.textContent);
     view.rerender(<CompanyJobs company={{ ...company, referrerPresence: "none" }} onPickJob={pick} />);
-    await screen.findByText("No referrers yet");
+    await screen.findByText(`Request now · goes to ${company.name} employees as they join`);
+    expect(screen.getByTestId("company-jobs-waiting-explainer").textContent).toBe(`Send your request now. It goes to verified ${company.name} employees as they join SkipWait, and nothing is spent until one can see it.`);
     expect(listedTitles()).toEqual([job.title, secondJob.title]);
     expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual(initialOptions);
-    fireEvent.click(within(jobsList()).getAllByRole("button", { name: "Request a referral" })[0]);
+    fireEvent.click(within(jobsList()).getAllByRole("button", { name: "Ask for a referral" })[0]);
     expect(pick).toHaveBeenCalledExactlyOnceWith(job);
     view.rerender(<CompanyJobs company={company} onPickJob={pick} />);
-    expect(screen.queryByText("No referrers yet")).toBeNull();
+    expect(screen.queryByText(/Request now · goes to .+ employees as they join/)).toBeNull();
+    expect(screen.queryByTestId("company-jobs-waiting-explainer")).toBeNull();
     expect(screen.queryByText("Verified referrers have joined")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy company link" })).toBeNull();
     expect(listedTitles()).toEqual([job.title, secondJob.title]);
@@ -223,7 +268,7 @@ describe("Company presence is independent of careers inventory", () => {
     stubCatalog();
     renderJobs({ company: closedCompany });
     await screen.findByRole("heading", { name: job.title });
-    expect(screen.queryByText("No referrers yet")).toBeNull();
+    expect(screen.queryByText(/Request now · goes to .+ employees as they join/)).toBeNull();
     expect(screen.queryByText("Verified referrers have joined")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy company link" })).toBeNull();
   });
@@ -253,12 +298,38 @@ describe("Company presence is independent of careers inventory", () => {
     await screen.findByRole("heading", { name: job.title });
     fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Remote" } });
     await screen.findByRole("heading", { name: job.title });
-    fireEvent.click(screen.getByRole("button", { name: "Request a referral" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
     expect(state.event.mock.calls).toEqual([["journey_jobs_viewed"], ["journey_jobs_filtered"], ["journey_job_picked"]]);
   });
 });
 
+describe("Filter names", () => {
+  it("names each filter by its label alone, not its selected option", async () => {
+    stubCatalog(catalog);
+    renderJobs();
+    await screen.findByRole("heading", { name: job.title });
+    for (const name of ["Location", "Level", "Job function"]) expect(screen.getByRole("combobox", { name })).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Title or team" })).toBeTruthy();
+  });
+});
+
 describe("Honest catalog read states", () => {
+  it("keeps the partial-list warning on screen, not folded into the source details (D-174 honest completeness, D-153)", async () => {
+    stubCatalog({ ...catalog, completeness: "partial" });
+    renderJobs();
+    const warning = await screen.findByText("This list is partial and may omit openings.");
+    expect(warning.closest("details")).toBeNull();
+    expect(screen.queryByText("This list covers this source only, not every company opening.")).toBeNull();
+  });
+
+  it("folds the routine source note into the source details when the list is complete", async () => {
+    stubCatalog({ ...catalog, completeness: "complete" });
+    renderJobs();
+    const note = await screen.findByText("This list covers this source only, not every company opening.");
+    expect(note.closest("details")).not.toBeNull();
+    expect(screen.queryByText("This list is partial and may omit openings.")).toBeNull();
+  });
+
   it.each(["complete", "partial"] as const)("limits the %s inventory claim to the actual source", async completeness => {
     stubCatalog({ ...catalog, completeness, jobs: [] });
     renderJobs();
@@ -277,7 +348,7 @@ describe("Honest catalog read states", () => {
     renderJobs();
     await screen.findByText(/We can’t list careers-site jobs right now/);
     expect(screen.queryByRole("list", { name: "Careers-site jobs" })).toBeNull();
-    expect(screen.queryByText("No referrers yet")).toBeNull();
+    expect(screen.queryByText(/Request now · goes to .+ employees as they join/)).toBeNull();
   });
 
   it("keeps loading distinct from an empty result", () => {
@@ -325,5 +396,28 @@ describe("Honest catalog read states", () => {
     expect(screen.getByText("You’re offline. Connect to load careers-site jobs.")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.queryByText("No jobs were returned by this careers source.")).toBeNull();
+  });
+});
+
+describe("D-441 company jobs use the location picked on /explore", () => {
+  afterEach(() => { try { window.localStorage.removeItem("skipwait:preferred-location"); } catch { /* jsdom */ } });
+
+  it("pre-picks the matching place and offers every location back", async () => {
+    window.localStorage.setItem("skipwait:preferred-location", "Bangalore");
+    const fetchMock = stubCatalog({ ...catalog, jobs: [job, secondJob], facets });
+    renderJobs();
+    const note = await screen.findByTestId("company-jobs-location-note");
+    expect(note.textContent).toContain("Showing jobs in Bengaluru, from your location.");
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("location=Bengaluru"))).toBe(true));
+    fireEvent.click(within(note).getByRole("button", { name: "Show all locations" }));
+    await waitFor(() => expect(screen.queryByTestId("company-jobs-location-note")).toBeNull());
+  });
+
+  it("with no job there, says so and keeps every location listed", async () => {
+    window.localStorage.setItem("skipwait:preferred-location", "Tokyo");
+    stubCatalog({ ...catalog, jobs: [job, secondJob], facets });
+    renderJobs();
+    expect((await screen.findByTestId("company-jobs-location-note")).textContent).toBe("No Example Works jobs in Tokyo right now. Showing jobs in other locations.");
+    expect(within(screen.getByRole("list", { name: "Careers-site jobs" })).getAllByRole("listitem")).toHaveLength(2);
   });
 });

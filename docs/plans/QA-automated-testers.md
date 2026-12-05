@@ -15,10 +15,20 @@ platform and raise bugs ... instead of users signing and never coming back".
 - Tests: `scripts/qaFileBugs.test.ts` (dedupe, update, close, redaction, no PII), workflow contract test.
 
 ## PICKER-bug-issues (Tier 2)
-- `scripts/next-task.mjs` reads open issues labelled `bug` + (`automated` or `ai-tester`) via the REST API it already
-  uses; `scripts/nextTaskCore.mjs` hands the oldest as `FIX BUG #n` after red main and own work, before new builds,
-  on branch `agent/bug/<n>-<slug>`; the queue gate accepts `agent/bug/*` branches whose PR body says `Fixes #n`.
-- Tests: picker order, no double hand-out (claim marker), closed issue no longer handed out.
+- `scripts/next-task.mjs` reads complete pages of open issues through the GitHub REST API. Eligible issues are
+  `open AND ((bug AND (automated OR ai-tester)) OR ux-gap)`; dual-labelled issues are one oldest-created-first pool.
+  `scripts/nextTaskCore.mjs` hydrates each as synthetic work and hands it out as `FIX BUG #n` after red-main,
+  pending and own work, before ordinary new builds, on stable `agent/bug/<n>-<slug>` branches. Existing claim,
+  takeover, heartbeat, ownership, CI and landing lifecycle rules remain the source of truth.
+- The queue gate verifies the live eligible issue, exact stable branch and non-closing `Refs #n` association. It
+  rejects `Fixes`/`Closes`/`Resolves` links in the PR body or commits and refuses an unreadable, closed or mismatched
+  issue. A merge leaves the issue open and awaiting later matching QA; only that QA may close it or re-dispatch the
+  same issue after a matching post-fix failure.
+- `review-gate.mjs` and `scope-check.mjs` recognize synthetic issue branches before the normal CI checks run, so an
+  issue fix cannot bypass path-tier review or the existing scope/claim checks merely because it is not in the static
+  assignment registry.
+- Tests: complete pagination and fail-closed reads, bug/UX eligibility and deduplication, unified FIFO routing,
+  claim-marker no-double-handout, closed issues, and exact non-closing queue-gate linkage.
 
 ## QA-ai-explorer (Tier 3, no repo code required)
 
@@ -30,6 +40,13 @@ A daily Claude Code cloud session in the existing `skipwaitmanus` environment, w
 2. Keep the task within existing/free subscription quota. Never enable usage credits or metered overage. If quota, environment, network access or task history is unavailable, report the specific item as unverified; do not claim a run or schedule was verified.
 3. Use the task's **Run now** action once for acceptance. Inspect its saved run history and confirm a completed run with the durable report, evidence links and issue links (or explicit zero-new-finding evidence). A saved schedule alone is not acceptance.
 4. Mark this row done only after the enabled daily schedule and correct environment are read back, no duplicate is present, and the first completed run has a reviewable report, Live QA artifact/captures, and actual issue links or zero-finding evidence. Otherwise keep status unverified with the exact remaining evidence.
+
+### Acceptance routing receipt (2026-12-01)
+
+- Under D-200/D-373 (6), the existing `QA-ai-explorer` row stays `todo` in its original order and moves only its carrier to `agent/queue/qa-ai-explorer-acceptance`: [PR #1694](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1694), head `6140685e`, merged as `2e86c3e5830cf07e35aa31e05c81375041069c85`, published the prompt/checklist while its body explicitly called the work unfinished/not for landing. Report `fae992795678523ca438210f8b9c4c4d9dac282b` still leaves acceptance unverified. A merged prompt is not a completed external routine.
+- **Reuse first:** D-413 (1) records the owner's report that the GitHub connector is on the named **SkipWait daily QA explorer** scheduled task. Preserve that partial evidence; do not invent an absent routine or create a duplicate. Inspect/reuse that task before considering anything else. Remaining readback: exact enabled daily schedule (D-412 (7)(b) specifies 02:41 UTC), saved prompt plus addendum, `skipwaitmanus` environment and `skipwait.me` access, subscription-only usage with credits/overage off, and duplicate-task check; then one completed acceptance run with durable report, actual web/API identities, Live QA artifact/captures and issue links or explicit zero-new-finding evidence. None of that external acceptance was verified or changed by this docs correction.
+- Decisions newer than D-409 through D-424 were checked: D-413's connector evidence and D-414 (6)'s bounded UX-gap instruction are incorporated; unrelated release, mobile, Group and search decisions grant this routine no extra action permissions. Original prompt and prior handoffs remain below. [Public coordination](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#issuecomment-7300157757).
+- Local routing/check results: the inline pure `nextTaskCore.mjs` reproduction passed at fixed `2026-12-01T12:00:00Z`, claimant `GPT-6.1 Sol`, green main, no branches/open PRs/reports, full parsed D-424 register and merged evidence keyed only to the old branch: original row -> CEO/done; changing only its branch -> build `QA-ai-explorer`. All 507 IDs/order, 506 other rows, original prompt/handoffs and prior ledger/cursor are unchanged; only explorer `branch`/`note`/`syncedTo` differ, and `validateAssignments` returns `[]`. `pnpm vitest run scripts/registerShape.test.ts scripts/decisionIdCheck.test.ts scripts/briefContract.test.ts scripts/nextTask.test.ts --maxWorkers=1` passed 254 tests in four files (37.56 s). Existing installed packages were linked only into this worktree; no install/dependency change, runtime build or external acceptance claimed.
 
 ### Scheduled-task prompt
 
@@ -65,6 +82,17 @@ REPORT
 - Return a durable report in this run's saved history with a pass/fail/unverified matrix for every journey and viewport; the main SHA and instruction/decision paths read; separate actual API/web SHAs; the Live QA run and artifact links plus capture review; actual created/updated issue links, or explicit zero new findings; and any unverified evidence or access limits. Never say all green unless every named check is evidenced. A clean run with no defect is not proof for any untested journey.
 ```
 
+### Scheduled-task prompt addendum — D-414 (6)
+
+Append this separately to the preserved prompt above when reading back the existing named routine:
+
+```text
+UX-GAP ADDENDUM (D-414 (6))
+- Alongside bug findings, file only observed, repeatable UX gaps as issues labelled `ux-gap` in this repository, at most two new ux-gap issues per UTC day across all runs and states. Each must state the gap, its proposed 10/10 fix, strongest counterargument and how the fix addresses it; honestly identify any missing evidence rather than rounding up the rating.
+- Apply the original safety, twice-reproduced evidence, screenshot/redaction, current-source, duplicate search/reopen/update and no-close rules to these issues too. Before each creation, count all new ux-gap issues since 00:00 UTC using complete paginated results, re-count afterward, and stop new creation when the count/history is uncertain or another same-day run is active.
+- The original five-new-bug-issues (`bug` + `ai-tester`) daily cap is unchanged and separate from this two-new-ux-gap cap. Report each count and actual issue links separately. This addendum permits only those sanitized repository UX-gap issues; it grants no other public posting, sign-in, user-state, settings, email, payment or spending permission.
+```
+
 ### Preflight receipt
 
 - Current-main source checked: `8530dd1d528fa52ad7d4af13001b42763d975fd1`; decisions D-405–D-409 read, with D-406/D-408/D-409 relevant to login and QA scope.
@@ -85,7 +113,89 @@ REPORT
 - The primary session's read-only Claude CLI check found version `2.1.325`, authenticated via API key (`apiProvider: firstParty`), with no subscription login reported. No inference or schedule commands were run and no credential values were read. Authenticated subscription-scheduler access was unavailable in this session.
 - **UNVERIFIED:** duplicate-task check, enabled daily schedule, the `skipwaitmanus` environment and network access, subscription-only usage, and the first completed run with its report and evidence. This session will use `--avoid QA-ai-explorer` under D-407 for its authentication limit; the task remains unfinished without a task-wide block.
 
+## Referrer journey mode (QA-referrer-journey-live, D-462 G1-G6)
+- `live-qa.yml` mode `referrer-journey`, dispatch only (each run decides demo requests, so it never runs on a schedule
+  or after a deploy): `scripts/live-qa-referrer-journey.mjs`, pure helpers in `scripts/liveQaReferrerJourney.mjs`.
+- The demo seeker makes two sandbox requests carrying the mode's note; the demo referrer, through the UI only, opens one
+  from the inbox, accepts it, opens Mark as referred without confirming it, steps back, and passes the other with
+  "Prefer not to say". It then pauses and resumes referral requests, pauses and turns back on the own link, copies the
+  link and opens it signed out, which must name the referrer by screen name only. `/referrer-home` and `/inbox` are
+  measured on slow 4G against `NETWORK_BUDGET`. Every step is captured at 320, 390 and 1280, with ARIA snapshots of
+  the decision screens.
+- The referrer's page may write only accept/pass, step back, the pause preference and the own-link pause/resume; Mark
+  as referred, messages, screen names, payments and the administrator are refused. A leftover from a crashed run is
+  stepped back or withdrawn first; the run's own requests are withdrawn and the referrer's settings restored at the end.
+- Failures file keyed bugs per step and width through `scripts/qa-file-bugs.mjs`.
+
+## Matched issue repair evidence
+
+- BUG1756, Refs [#1756](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1756) — GPT-6.1 Sol · 76c7, 2026-12-01: explicit overview grid and preview-only wrapping in `client/src/pages/goal/referrer/GoalReferrer.tsx`; existing local browser run green at four widths (4/4), prior focused suites 46 passed. Sanitized synthetic signed-out captures: [before 320](../../design/goal-ui/captures/bug-1756-referrer-width/before-320x568.png), after [320](../../design/goal-ui/captures/bug-1756-referrer-width/after-320x568.png)/[390](../../design/goal-ui/captures/bug-1756-referrer-width/after-390x664.png)/[1280](../../design/goal-ui/captures/bug-1756-referrer-width/after-1280x800.png); [all eight captures, measurements and reproduction](../../design/goal-ui/captures/bug-1756-referrer-width/README.md). Copy/auth/sign-in unchanged; no API writes. Required CI and canonical post-merge QA remain pending; issue left open under existing D-409.
+- [#1759](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1759) — GPT-6.1 Sol · 8bf6, 2026-11-30: the shared job-location parser treats trimmed, case-insensitive `N/A`, `NA`, `TBD`, `none` and `-` as no location/unknown work mode. Greenhouse office fallback uses the same parser; Ashby and Lever preserve unknown unless their provider supplies an explicit workplace type. The defect reproduced twice before editing; 48 adapter tests pass. The existing daily `job-catalog-sync` upserts corrected normalized locations into stored rows; raw provider text stays available as source evidence. No direct database patch or client filtering. Required CI, production catalog refresh and matching post-fix QA remain unverified; the issue stays open.
+- [#1798](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1798) — GPT-6.1 Sol · 8735, 2026-11-30: the employer frame renders the existing account menu independently of employer data; [1280](../../design/goal-ui/captures/employer/bug-1798-menu-1280.png)/[390](../../design/goal-ui/captures/employer/bug-1798-menu-390.png) synthetic Chromium captures prove menu access, Escape focus return, preserved navigation and no horizontal overflow. The corrected menu/talent/billing suites pass 57 tests; token audit, migration lint and deploy-filter checks pass. Local typecheck exceeded 900 seconds on the overloaded host; required CI and post-release live QA remain unverified. The issue stays open.
+- [#1730](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1730) — GPT-6.1 Sol · fcf6, 2026-12-01: two fresh signed-out pre-fix runs measured 386px document width at 320/360px and Sign in ending at x=386.28px. `DiscoveryFrame` now wraps its navigation and account group when the row cannot fit. Focused Playwright checks pass at 320/360/390/1280 (4/4); public captures: [320](../../design/goal-ui/captures/bug-1730/after-320x568.png), [360](../../design/goal-ui/captures/bug-1730/after-360x568.png), [390](../../design/goal-ui/captures/bug-1730/after-390x664.png), [1280](../../design/goal-ui/captures/bug-1730/after-1280x800.png). `pnpm check` passes. Required CI, exact production release and matching post-merge Live QA remain unverified; the issue stays open.
+- BUG1756 continuation — Cline GPT-6 · cd20, 2026-12-01: official takeover `73f400efd`, main `3963363b4` integrated, current dialog selectors repaired red-first. Composed source passes 4/4 Chromium widths and 47 focused referrer/login tests; typecheck, build and audits pass. Refreshed signed-out [captures and measurements](../../design/goal-ui/captures/bug-1756-referrer-width/README.md); exact-head required CI and canonical post-merge QA pending, issue open.
+
+
+- [#1731](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1731) — Cline GPT-6 · 8fb6, 2026-12-01: the signed-out Microsoft pick reproduced twice on web `e616412a9` at 1280×800 and 390×664. [PR #1823](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1823) already owns its primary request action, preserved company context and waiting/no-charge path behind the off switch; that carrier retains release acceptance. This bug branch fixes the separate unmatched-posting result: a missing directory slug now explains a company-match failure instead of inferring referrer availability or using “referral door”. Existing apply and company-request routes stay intact. Red-first regression, 63 focused tests, typecheck, build, token/migration/deploy audits and [before/after captures](../../design/goal-ui/captures/bug-1731/) pass; the result card has no overflow or page errors at 1280/390. Full-suite execution, required CI and matching post-release QA remain unverified. The issue stays open.
+
+- [#1832](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1832) — GPT-6 · a459, 2026-12-01: both matching Live QA artifacts reproduce the disabled agent-list 404 at 1280/390. An authenticated, no-store availability read returns only the current account's flag/allowlist verdict; `/agents` checks it before reading grants. Existing grant/key/mutation denials and the off switch remain. Twelve regressions failed first; 132 focused checks, integrated typecheck, production build, registry/token/migration/deploy checks and local [1280/390 browser captures](../../design/goal-ui/captures/bug-1832/) pass. The integrated full suite is running; required CI and matching post-release QA remain unverified, and the issue stays open.
+
+- [#1931](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1931) — Cline GPT-6 · 2e41, 2026-12-02: canonical signed-out `/sign-in` reproduced the unsolicited passkey alert twice at 1280/390. Background conditional-autofill capability failures now stay quiet, including a wrapped browser error; explicit passkey actions and real network/verification failures keep their recovery messages. Two added regressions failed first; the local mounted-page browser check passes both widths with usable email, keyboard passkey action, retryable explicit error, no verification of a rejected credential, no overflow and no page errors. [Reproduction, captures and check command](../../design/goal-ui/captures/bug-1931/README.md). Full gate, required CI and matching canonical post-merge QA remain unverified; issue stays open.
+
+- [#1930](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1930) — GPT-6.1 Sol · f1f4, 2026-12-02: location normalization removes work-mode conjunctions without breaking grouped places, preserves comma-list boundaries and trims edge separators. Raw provider text, aliases and city-region labels are retained. Twelve new regressions plus the existing Greenhouse/Ashby/Lever/sync coverage pass (67 tests); typecheck and production build pass. The real mounted CompanyJobs component passes label/count/selection/reset/focus checks at [1280](../../design/goal-ui/captures/bug-1930/locations-1280.png) and [390](../../design/goal-ui/captures/bug-1930/locations-390.png), with no overflow or page errors ([local fixture results](../../design/goal-ui/captures/bug-1930/results.json)). The existing catalog sync upserts corrected locations on its next successful fetch; no direct database patch or client filtering is added. Required CI, deployment, production refresh and matching post-merge QA remain unverified; the issue stays open.
+
+- [#1996](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1996) — GPT-6.1 Sol · 50b4, 2026-12-04:
+  the shared provider parser canonicalizes known office spellings and qualified aliases, splits recognized
+  city lists and deduplicates each job's cities, including Greenhouse office fallbacks. Unknown/conflicting
+  geography and regional scopes stay intact; raw provider text is unchanged. The existing catalog refresh
+  replaces old location values without SQL or a client-side patch. Nine focused suites pass 165 tests,
+  including a real sync-to-HTTP regression proving one Chicago facet includes all ten matching fixture jobs once.
+  After the TypeScript-target compatibility repair, both new suites pass 51 tests; `pnpm check` and `pnpm build` pass.
+  The unchanged mounted CompanyJobs surface passes selection/reset, keyboard focus, no-overflow and zero-page-error
+  checks at [1280](../../design/goal-ui/captures/bug-1996/chicago-1280.png) and
+  [390](../../design/goal-ui/captures/bug-1996/chicago-390.png), using an explicitly local fictional-company fixture.
+  Required CI, exact production refresh and matching post-merge QA remain unverified. The issue stays open.
+
+- BUG2090, Refs [#2090](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2090) — GPT-6.1 Sol · 0255, 2026-12-04: `scripts/live-qa-network.mjs` follows the actual phone seeker role choice, fills the scoped seeker email and waits for its email-submit control, not unrelated enabled Google.
+  Original navigation timing, 4,000/5,000 ms budgets and guards are unchanged; no UI/auth/money/schema/dependency change.
+  Two canonical 390px old-probe runs returned HTTP 200 then timed out at 30,002 ms each, with the chooser persisting and zero email fields; web `b8d22adba` and ready API `ba3aff301` stayed stable.
+  The imported repaired `runNetwork` now completes canonical 390px measurement with a capture, LCP 15,400 ms and time-to-commit 19,852 ms: **RED budgets**, not a generic measurement failure.
+  The local capture's passkey notice occurred under a GET-only guard; this is not clean-login proof.
+  New `scripts/liveQaNetworkSignIn.test.ts` covers role/direct paths, negative budgets and no auth writes; no test-result claim here.
+  Original public source: [Actions run 47293705341](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47293705341) and [artifact 15821156984](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47293705341/artifacts/15821156984).
+  Required CI and matching post-merge QA remain unverified; the issue stays open.
+
+- BUG2089, Refs [#2089](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2089) — GPT-6.1 Sol · 2684, 2026-12-04:
+  preserve published reproduction `1bfb42158` and the original session's synthetic before captures.
+  `GoalInbox.tsx` now waits for the server's verified, code-current access verdict before requesting
+  the protected referrer bundle; retry also respects that verdict. Own conversations remain independent.
+  Existing inbox tests now require ordered admission rather than the premature parallel fetch; regression
+  coverage includes unverified/code-required/failed-access retries and loss of verified access.
+  The server gate, layout, prices, money, schema and sign-in methods are unchanged. Both inbox suites
+  pass 35 tests; the unchanged bundle/server-session suites pass 67. The local browser probe passes
+  18/18 scenarios at 1280/390/320: non-verified sessions issue zero protected calls, verified sessions
+  read once after access, retry/offline/keyboard/privacy checks pass, with no overflow or page errors.
+  Typecheck, production build, token audit, migration lint and deploy-trigger checks pass. Full-suite
+  required CI, exact release and matching later Live QA remain unverified; the issue stays open.
+  [Scoped evidence](../../design/goal-ui/captures/bug-2089/README.md).
+
+- BUG2088, Refs #2088 — GPT-6.1 Sol · eb98, 2026-12-04: bounded company-only manifest preloads and exact-slug public HTML placeholders;
+  red first, 60 focused/adjacent tests, typecheck, build and artifact-isolation checks pass ([receipt](../qa/bug-2088-company-load.md));
+  original local synthetic browser checks pass at 390/1280 ([captures, results and harness](../../design/goal-ui/captures/bug-2088/README.md)), not live speed/sign-in proof.
+  The earlier issue closed after QA run 47329308441 before this unmerged repair could land; the renewed matching failure is tracked by BUG2117 below, not a reopened BUG2088 or a claimed production improvement.
+
+- BUG2117, Refs [#2117](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2117) — GPT-6.1 Sol · cc84, 2026-12-05:
+  the current [network QA run 47423735938](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47423735938)
+  records Wipro LCP 6,396 ms and usable action 6,394 ms at 390px on web/API `4ab03d536`.
+  Preserve the published `3adee227d` repair from [draft #2107](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2107)
+  through a history-preserving merge on the newly claimed eligible carrier, keeping both prior issue receipts.
+  Company-only static preloads and an escaped, exact-slug public placeholder remove the loading waterfall;
+  detail refresh, final 404, auth, money, layout and the 4,000/5,000 ms budgets stay unchanged.
+  Integrated checks pass 6 files / 62 tests, typecheck, production build, token audit, migration lint and deploy-trigger coverage. Fresh production-bundle Chromium proof passes at 390/1280 with the detail GET held, then an authoritative 404, no overflow/uncaught errors/storage writes; this is fixture proof, not live timing. [PR #2120](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2120), exact CI, canonical release and matching post-release QA remain pending.
+
 ## Status
 - QA-auto-issues: in progress — Claude Code · 530c — 2026-11-26 — branch agent/queue/qa-auto-issues. `scripts/qa-file-bugs.mjs` + `scripts/qaFileBugs.test.ts` (10 cases, red first); `live-qa.yml` gains the 6-hour schedule, job-only `issues: write` and the filing step; 20 workflow-scanning suites (481 tests) pass. Live proof is the first scheduled run after landing.
-- PICKER-bug-issues: todo — registered by Claude Code · 530c, Nov 26 2026 (D-409).
+- PICKER-bug-issues: in progress — GPT-6.1 Sol · 751a — 2026-11-30 — dynamic issue hydration, synthetic branch lifecycle, non-closing queue gate and focused tests; exact required CI and post-fix QA proof remain unverified.
 - QA-ai-explorer: in progress — GPT-6.1 Sol · 807e — 2026-11-26 — branch `agent/queue/qa-ai-explorer`; published prompt and setup checklist preserved, current main `994fb2dd3ecf45ceafeb9fb29f3abfed0730f7e8` merged and D-406–D-410 checked. Daily schedule, duplicate-task check, environment/subscription usage and first completed run remain UNVERIFIED; this session lacks authenticated subscription-scheduler access and will use `--avoid QA-ai-explorer` (D-407).
+- QA-ai-explorer: docs routing corrected — GPT-6.1 Sol / OpenCode dd05ede4 — 2026-12-01 — [#1694](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1694) prompt history retained; existing row gets a fresh acceptance carrier and reuse-first/D-414 addendum; external schedule/environment/subscription/duplicate and completed-run acceptance remain UNVERIFIED, with no build claim or routine action.
+- QA-ai-explorer: waits for the owner — Claude Code · 77ec — 2026-12-01 — took over the quiet claim (7616, 2982 could not sign in to Claude). Verified from GitHub: the routine runs and files issues: [#1730](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1730)/[#1731](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1731) on Nov 28, [#1756](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1756)/[#1757](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1757) on Nov 29, [#1759](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1759)/[#1760](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1760) on Nov 30, each at about 02:49-02:53 UTC, labelled `ai-tester` and `bug` or `ux-gap`, with a 10/10 fix and a not-already-covered check. Read from the owner's account in a Claude Code session: the only cloud scheduled task is "Hourly agent supervision", so "SkipWait daily QA explorer" is not a cloud task (no duplicate there) and is most likely a Claude desktop app scheduled task, which no cloud session can read or edit. Not verified: the exact schedule, environment and network, subscription-only usage, and a run on Dec 1 (no issue filed; zero findings or no run). D-414 (6) asks for two ux-gaps a day; each run so far filed one. **Owner step (D-430 (4): only the owner's device can do it):** in the Claude desktop app, open the "SkipWait daily QA explorer" scheduled task and (1) confirm it is daily and enabled, (2) add the D-414 (6) line "file up to two ux-gap issues per run", (3) confirm it uses the subscription, not an API key. Then set this row back to `todo` with a one-line note, and the next run's issues are the acceptance proof.

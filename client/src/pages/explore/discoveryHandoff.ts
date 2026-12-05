@@ -1,28 +1,26 @@
-// D-174-worldwide-discovery.company-context: a discovered-company pick on /explore
-// reaches /ask as DISPLAYED CONTEXT ONLY ({name, domain}). One localStorage key, TTL
-// mirroring ASK_PREFILL_TTL_MS, consumed on use, cleared on sign-out (the key is in
-// referralLocalStorageKeys in client/src/lib/logoutPrivacy.ts). It never binds a company,
-// never fills the link box, and changes nothing about Send, price, validation or
-// eligibility: the company is not in the directory, so the seeker still pastes a real
-// job link.
+// A worldwide company pick carries only its displayed name and official-domain
+// candidate to /ask. The request switch decides whether it can start a linkless
+// waiting request; the server alone verifies and admits it on Send. This local
+// handoff is short-lived, consumed only on /ask, and cleared on sign-out.
 import { z } from "zod";
 import { ASK_PREFILL_TTL_MS } from "@/lib/askPrefill";
+import { discoveredCompanyRequestSchema, type DiscoveredCompanyRequest } from "@shared/companies";
 
 export const DISCOVERY_HANDOFF_KEY = "skipwait:discovery-handoff";
 
-const discoveryHandoffSchema = z.object({
-  name: z.string().min(1).max(200),
-  domain: z.string().min(1).max(253),
-  at: z.number().finite(),
-});
+const discoveryHandoffSchema = discoveredCompanyRequestSchema.extend({
+  at: z.number().int().nonnegative(),
+}).strict();
 
 export type DiscoveryHandoff = z.infer<typeof discoveryHandoffSchema>;
 
 /** The confirmation card calls this as it navigates to /ask. */
-export function saveDiscoveryHandoff(pick: { name: string; domain: string }, now: number = Date.now()): void {
+export function saveDiscoveryHandoff(pick: DiscoveredCompanyRequest, now: number = Date.now()): void {
   if (typeof window === "undefined") return;
+  const parsed = discoveryHandoffSchema.safeParse({ name: pick.name, domain: pick.domain, at: now });
+  if (!parsed.success) return;
   try {
-    window.localStorage.setItem(DISCOVERY_HANDOFF_KEY, JSON.stringify({ name: pick.name, domain: pick.domain, at: now }));
+    window.localStorage.setItem(DISCOVERY_HANDOFF_KEY, JSON.stringify(parsed.data));
   } catch {
     // A private-mode storage refusal must not break the navigation itself.
   }
@@ -41,7 +39,7 @@ export function readDiscoveryHandoff(now: number = Date.now()): DiscoveryHandoff
   try {
     const parsed = discoveryHandoffSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) return null;
-    return now - parsed.data.at <= ASK_PREFILL_TTL_MS ? parsed.data : null;
+    return parsed.data.at <= now && now - parsed.data.at <= ASK_PREFILL_TTL_MS ? parsed.data : null;
   } catch {
     return null;
   }

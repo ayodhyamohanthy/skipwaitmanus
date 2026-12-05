@@ -436,7 +436,7 @@ describe("mode input", () => {
 const WORKFLOW = readFileSync(path.join(path.resolve(__dirname, ".."), ".github/workflows/live-qa.yml"), "utf8");
 describe("workflow", () => {
   it("adds a mode input that defaults to navigate and offers journeys", () => {
-    expect(WORKFLOW).toMatch(/mode:[\s\S]*options: \[navigate, journeys\][\s\S]*default: navigate/);
+    expect(WORKFLOW).toMatch(/mode:[\s\S]*options: \[navigate, journeys(, passkey)?(, a11y)?(, network)?(, referrer-journey)?\][\s\S]*default: navigate/);
   });
 
   it("runs journeys only on a manual dispatch, never after a release", () => {

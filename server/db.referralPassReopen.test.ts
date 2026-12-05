@@ -22,6 +22,7 @@ import {
   referrerReviewEmailLinks,
 } from "../drizzle/schema";
 import { claimCompanyReferralRequest, withdrawCompanyReferralRequest, expireStalePendingReferralRequest, getAccessibleReferralAttachment, getUnclaimedCompanyReferralPreview, oneClickReviewReferralRequest, reviewReferralRequest } from "./db";
+import { referralDisplayTitle } from "./referralTitle";
 
 /*
  * D-021: a decline by a verified employee reopens the ask for the rest of that
@@ -142,7 +143,10 @@ function fixtureDatabase() {
       for (const [key, value] of Object.entries(projection)) {
         const selectedTable = [...TABLE_BY_NAME.values()].find(table => table === value);
         if (selectedTable) out[key] = structuredClone(combo.find(part => part.table === tableNameOf(selectedTable))?.row ?? null);
-        else out[key] = flat[`${tableNameOf((value as { table: unknown }).table)}.${(value as { name: string }).name}`];
+        else if (value === referralDisplayTitle) {
+          const title = flat["jobs.referralRoleTitle"];
+          out[key] = typeof title === "string" && title.trim() ? title.trim() : flat["jobs.title"];
+        } else out[key] = flat[`${tableNameOf((value as { table: unknown }).table)}.${(value as { name: string }).name}`];
       }
       return out;
     };

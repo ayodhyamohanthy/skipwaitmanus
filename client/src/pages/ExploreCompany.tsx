@@ -35,6 +35,8 @@ import { AskDrawer } from "./explore/AskDrawer";
 import { useAskComposer } from "./explore/useAskComposer";
 import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
 import { CompanyJobs } from "./explore/CompanyJobs";
+import { CareersPageLink } from "./explore/CareersPageLink";
+import { CompanyBonusLine } from "./explore/CompanyBonusLine";
 
 const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.14em] text-g-ink-3";
 
@@ -168,6 +170,7 @@ function CompanyPage({ company }: { company: PublicCompany }) {
           work={composer.work}
           watch={composer.watch}
           cost={composer.cost}
+          costRetry={composer.costRetry}
           topUp={composer.topUp}
           onTopUp={composer.onTopUp}
           sendLabel={composer.sendLabel}
@@ -190,9 +193,9 @@ function CompanyPage({ company }: { company: PublicCompany }) {
         />
       }
     >
-      <div data-skipwait-screen="explore-company" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
+      <div data-skipwait-screen="explore-company" className="max-w-[960px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-4 max-gdesk:pb-6">
         <BackLink />
-        <header className="mt-6">
+        <header className="mt-4">
           <div className="flex items-center gap-3">
             <span aria-hidden="true" className="inline-flex size-12 shrink-0 items-center justify-center rounded-g-tile bg-g-surface-selected text-[16px] font-semibold tracking-[0.02em] text-g-ink-2">
               {company.initials}
@@ -202,6 +205,7 @@ function CompanyPage({ company }: { company: PublicCompany }) {
               <h1 className="text-balance text-g-display text-g-ink">{`Get referred at ${company.name}.`}</h1>
             </div>
           </div>
+          <CompanyBonusLine company={company} signedIn={composer.signedIn} />
         </header>
 
         <div className="mt-6">
@@ -213,9 +217,7 @@ function CompanyPage({ company }: { company: PublicCompany }) {
         {import.meta.env.VITE_COMPANY_CLAIM === "true" ? <p className="mt-3 text-g-meta text-g-ink-3"><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Claim this company</Link> if you work here.</p> : null}
 
         {/* D-086.mount: below the hero and outside the next-step block; renders nothing while the switch is off. */}
-        <div className="mt-8">
-          <CompanyDemandLine slug={company.slug} companyName={company.name} />
-        </div>
+        <CompanyDemandLine slug={company.slug} companyName={company.name} />
 
         <Responsiveness slug={company.slug} />
         <CompanyOpenings
@@ -232,6 +234,9 @@ function CompanyPage({ company }: { company: PublicCompany }) {
           }}
         />
         {COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} onPasteJobLink={openHeroAsk} onPickJob={composer.selectJob ? job => { composer.selectJob(job); setDrawerOpen(true); } : undefined} /> : null}
+        {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
+        {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
+        <p className="mt-4 text-g-meta text-g-ink-3"><Link href="/post-opportunity" className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Share a role`}</Link></p>
 
         <section className="mt-10" aria-label="Before you ask">
           <h2 className={EYEBROW}>Before you ask</h2>
@@ -311,9 +316,8 @@ function ShownSignal({ data }: { data: CompanyResponseSignal }) {
   );
 }
 
-// D-022: roles posted by verified employees of this company, between the hero
-// and "Before you ask". Rows, not cards; an empty read invites employees to
-// post, and a failed one never blocks the page (keep).
+// Employee-posted roles retain first-look routing. Empty reads add no section
+// above the careers jobs; the employee share link lives below the jobs.
 function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyName: string; onAsk: (post: PublicOpportunityPost) => void }) {
   const openings = useCompanyOpportunities(slug);
   const [filter, setFilter] = useState("");
@@ -322,6 +326,7 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
   // live in the title/location text today - no invented seniority field).
   const needle = filter.trim().toLowerCase();
   const shown = needle ? posts.filter(post => post.roleTitle.toLowerCase().includes(needle) || (post.location ?? "").toLowerCase().includes(needle)) : posts;
+  if (!openings.isPending && !openings.isError && posts.length === 0) return null;
   let body: ReactNode;
   if (openings.isPending) {
     body = <GoalSkeletonRows density="company" count={2} className="mt-3 px-0" />;
@@ -338,13 +343,6 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
       <p className="mt-3 text-g-meta text-g-ink-3">
         No roles match that filter.{" "}
         <button type="button" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" onClick={() => setFilter("")}>Clear filter</button>
-      </p>
-    );
-  } else if (posts.length === 0) {
-    body = (
-      <p className="mt-3 text-g-meta text-g-ink-3">
-        No open roles from employees yet.{" "}
-        <Link href="/post-opportunity" className="text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${companyName}? Share a role`}</Link>
       </p>
     );
   } else {

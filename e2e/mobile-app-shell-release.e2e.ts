@@ -1,0 +1,413 @@
+// MOBILE-app-shell-release (D-459): the released phone app shell, journeyed against the shared MySQL
+// E2E server's built bundle with MOBILE_APP_SHELL really on (no transform). Signed-out, seeker and
+// referrer phones at 390x664 and 320x568 move with the bottom tabs and back arrows, keep each tab's
+// scroll, pull to refresh, and never show a website footer; 1280 keeps the desktop rail and frame.
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { BrowserContext, Locator, Page, TestInfo } from "playwright/test";
+import { z } from "zod";
+import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
+import { devSignIn, expect, expectCreated, REASONS, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
+import { capture } from "./mobileV2Capture";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const RELEASED = "export const MOBILE_APP_SHELL = true;";
+const ORIGIN = `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
+let slug = "";
+let companyName = "";
+
+type Marked = Window & { __appShellDocument?: string };
+// No signed-in traces are kept, as in mobile-v2-release.
+test.use({ serviceWorkers: "block", trace: "off" });
+
+test.beforeAll(async ({ request }) => {
+  // The released source itself: the switch reads true on disk, exactly once.
+  const source = readFileSync(join(root, "shared/mobileApp.ts"), "utf8");
+  expect(source.split(RELEASED).length - 1, `Released switch in shared/mobileApp.ts: ${RELEASED}`).toBe(1);
+  const seed = z.object({ accounts: z.record(z.string(), z.string()) }).parse(JSON.parse(readFileSync(join(root, "e2e/.auth/seed.json"), "utf8")));
+  const cookie = seed.accounts["qa.admin@example.com"];
+  if (!cookie) throw new Error("Seeded administrator session is required");
+  const headers = { Cookie: `app_session_id=${cookie}` };
+  const listed = await request.get("/api/admin/companies?q=acme", { headers });
+  expect(listed.status()).toBe(200);
+  let company = adminCompanyListResponseSchema.parse(await listed.json()).companies.find(item => item.primaryDomain === "acme.example");
+  if (!company) {
+    const created = await request.post("/api/admin/companies", { headers, data: {
+      name: "acme.example", slug: "acme-e2e", initials: "AC", industry: "Technology", location: "Remote",
+      functions: ["Design", "Engineering"], blurb: "Synthetic E2E employer.", primaryDomain: "acme.example", status: "listed",
+    } });
+    expect(created.status()).toBe(201);
+    company = adminCompanyResponseSchema.parse(await created.json()).company;
+  }
+  expect(company.status).toBe("listed");
+  slug = company.slug;
+  companyName = company.name;
+});
+
+async function isolate(context: BrowserContext) {
+  await context.route("**/*", async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== ORIGIN) return route.abort("blockedbyclient");
+    // Never contact an email provider or payment endpoint accidentally.
+    if (route.request().method() !== "GET" && /^\/api\/(?:auth\/|chargebee\/|payments?\/)/.test(url.pathname) && url.pathname !== "/api/auth/passkey/login/options") {
+      throw new Error(`Unexpected provider mutation: ${url.pathname}`);
+    }
+    return route.continue();
+  });
+}
+
+const bottomBar = (page: Page) => page.locator("nav[data-goal-bottom-bar]");
+const tab = (page: Page, name: string) => bottomBar(page).getByRole("link", { name, exact: true });
+const topBack = (page: Page) => page.locator("header").getByRole("link", { name: "Back", exact: true });
+
+/** A finger tap at the control's centre: unlike a scripted click, it never scrolls the page first. */
+async function tap(page: Page, target: Locator) {
+  await expect(target).toBeVisible();
+  // A tab or back move cross-fades for 200 ms; a finger lands after it, on the settled screen.
+  await expect.poll(() => page.evaluate(() => document.getAnimations().some(animation => {
+    const effect = animation.effect;
+    return effect instanceof KeyframeEffect && (effect.pseudoElement ?? "").startsWith("::view-transition");
+  })), "no view transition is running").toBe(false);
+  const box = await target.boundingBox();
+  if (!box) throw new Error("No box to tap");
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/** Marks this document; a tab or back move that reloads the page loses the mark. */
+async function markDocument(page: Page, mark: string) {
+  await page.evaluate(value => { (window as Marked).__appShellDocument = value; }, mark);
+}
+async function expectSameDocument(page: Page, mark: string) {
+  expect(await page.evaluate(() => (window as Marked).__appShellDocument ?? null), "moved in place, no page reload").toBe(mark);
+}
+
+/** The app-shell contract on a phone screen, then the shared viewport capture (overflow and controls). */
+async function phoneScreen(page: Page, info: TestInfo, name: string, controls: Locator[] = [], { tabs = true } = {}) {
+  const shell = page.locator("[data-mobile-app-shell]");
+  await expect(shell).toHaveCount(1);
+  await expect(page.getByTestId("goal-shell")).toHaveCount(1);
+  // An app screen, not a website: no page footer landmark and no website header.
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "skipwait.me home", exact: true })).toHaveCount(0);
+  if (tabs) {
+    await expect(bottomBar(page)).toBeVisible();
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error("No viewport");
+    const targets = bottomBar(page).locator(":scope > a, :scope button");
+    const count = await targets.count();
+    expect(count, "three or four tabs plus More").toBeGreaterThanOrEqual(4);
+    for (let index = 0; index < count; index += 1) {
+      const box = await targets.nth(index).boundingBox();
+      if (!box) throw new Error(`Bottom bar target ${index} has no box`);
+      expect(box.height, `bottom bar target ${index} height`).toBeGreaterThanOrEqual(44);
+      expect(box.width, `bottom bar target ${index} width`).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 0.5);
+      expect(box.y + box.height, "the bar sits on the first screen").toBeLessThanOrEqual(viewport.height + 0.5);
+    }
+  }
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(overflow, "document.documentElement.scrollWidth <= viewport width").toBeLessThanOrEqual(0);
+  await capture(page, info, `app-shell-${name}`, controls);
+}
+
+/** A keyboard user reaches the bottom bar and sees where focus is. */
+async function expectKeyboardFocusOnTabs(page: Page) {
+  await page.evaluate(() => { window.scrollTo(0, 0); (document.activeElement as HTMLElement | null)?.blur(); });
+  let inBar = false;
+  for (let press = 0; press < 200 && !inBar; press += 1) {
+    await page.keyboard.press("Tab");
+    inBar = await page.evaluate(() => Boolean(document.activeElement?.closest("nav[data-goal-bottom-bar]")));
+  }
+  expect(inBar, "Tab reaches the bottom bar").toBe(true);
+  const ring = await page.evaluate(() => {
+    const active = document.activeElement;
+    if (!active) return null;
+    const style = getComputedStyle(active);
+    return { focusVisible: active.matches(":focus-visible"), boxShadow: style.boxShadow, outlineStyle: style.outlineStyle };
+  });
+  expect(ring?.focusVisible).toBe(true);
+  expect(ring && (ring.boxShadow !== "none" || ring.outlineStyle !== "none"), "a visible focus ring").toBe(true);
+}
+
+/** A touch pull from the top of the screen: the shell re-reads the screen's data without moving the page. */
+async function pullToRefresh(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => {
+    const target = document.querySelector("main") ?? document.body;
+    const at = (y: number) => [new Touch({ identifier: 1, target, clientX: 160, clientY: y })];
+    target.dispatchEvent(new TouchEvent("touchstart", { touches: at(140), bubbles: true }));
+    for (const y of [180, 230, 280, 320]) target.dispatchEvent(new TouchEvent("touchmove", { touches: at(y), bubbles: true }));
+    target.dispatchEvent(new TouchEvent("touchend", { touches: [], bubbles: true }));
+  });
+}
+
+/** A signed-in seeker sends one request to the seeded company from Find's company drawer; returns its id. */
+async function sendRequestFromFind(context: BrowserContext, page: Page, marker: string): Promise<number> {
+  const jobLink = `https://careers.acme.example/jobs/${marker}-product-designer`;
+  await context.route("**/api/job-link/preview", route => route.fulfill({ json: {
+    canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
+  } }));
+  await page.getByLabel("Search companies", { exact: true }).fill(companyName);
+  const find = page.getByRole("button", { name: "Find your company", exact: true });
+  await expect(find).not.toHaveAttribute("aria-disabled", "true");
+  await find.click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);
+  const drawer = page.getByTestId("goal-drawer");
+  await drawer.getByLabel("Job link", { exact: true }).fill(jobLink);
+  await drawer.getByLabel("Job link", { exact: true }).blur();
+  await drawer.getByPlaceholder(/One result/).fill(`${marker}: Built an accessible onboarding flow used by forty teams.`);
+  await drawer.getByPlaceholder(/Another result/).fill(REASONS[1]);
+  await drawer.getByPlaceholder(/A third reason/).fill(REASONS[2]);
+  await drawer.locator('input[type="file"]').setInputFiles({ name: `${marker}-resume.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% skipwait e2e resume\n%%EOF\n") });
+  const response = page.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === "/api/company-referrals");
+  const { status } = await sendAsk(page);
+  expectCreated(status);
+  const requestId = z.object({ requestId: z.number().int().positive() }).parse(await (await response).json()).requestId;
+  await expect(drawer.getByText(`Referral request sent to ${companyName}.`, { exact: true })).toBeVisible();
+  await drawer.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(drawer).toHaveCount(0);
+  return requestId;
+}
+
+for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }]) {
+  test.describe(`phone ${viewport.width}x${viewport.height}`, () => {
+    test.use({ hasTouch: true, contextOptions: { hasTouch: true } });
+
+    test(`signed out: search to a company, then /jobs and back, in the app shell`, async ({ context, page }, info) => {
+      test.setTimeout(120_000);
+      context.setDefaultNavigationTimeout(60_000);
+      await page.setViewportSize(viewport);
+      await isolate(context);
+      await page.goto("/");
+      const search = page.getByRole("searchbox").first();
+      await search.fill(companyName);
+      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await expect(page).toHaveURL(/\/explore/);
+      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await phoneScreen(page, info, `signed-out-explore-${viewport.width}`, [tab(page, "Find")]);
+      await expect(tab(page, "Find")).toHaveAttribute("aria-current", "page");
+      // Signed out there is no back arrow on a tab, and the referrer door stays in the bar.
+      await expect(topBack(page)).toHaveCount(0);
+      await expect(page.locator("header").getByTestId("goal-give-referral")).toBeVisible();
+      await expectKeyboardFocusOnTabs(page);
+
+      // /jobs joins the shell on phones, with Find active and a back arrow instead of the door.
+      await page.goto("/jobs");
+      await expect(page.getByRole("navigation", { name: "Discover" })).toBeVisible();
+      await phoneScreen(page, info, `signed-out-jobs-${viewport.width}`, [topBack(page), tab(page, "Find")]);
+      await expect(tab(page, "Find")).toHaveAttribute("aria-current", "page");
+      await expect(page.locator("header").getByTestId("goal-give-referral")).toHaveCount(0);
+      const back = await topBack(page).boundingBox();
+      expect(back && back.width >= 44 && back.height >= 44, "the back arrow is a 44 px target").toBe(true);
+      await markDocument(page, "signed-out-jobs");
+      await tap(page, topBack(page));
+      await expect(page).toHaveURL(`${ORIGIN}/explore`);
+      await expectSameDocument(page, "signed-out-jobs");
+      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+
+      // My referrals signed out is not a dead end: it asks the person to sign in.
+      await tap(page, tab(page, "My referrals"));
+      await expect(page).toHaveURL(`${ORIGIN}/requests`);
+      await expectSameDocument(page, "signed-out-jobs");
+      await expect(page.getByRole("link", { name: /sign in/i }).or(page.getByRole("button", { name: /sign in/i })).first()).toBeVisible();
+      await phoneScreen(page, info, `signed-out-requests-${viewport.width}`);
+    });
+
+    test(`seeker: company, request, My referrals by tab, pull to refresh, back arrows`, async ({ context, page }, info) => {
+      test.setTimeout(180_000);
+      context.setDefaultNavigationTimeout(60_000);
+      await page.setViewportSize(viewport);
+      await isolate(context);
+      let requestId: number | undefined;
+      const marker = `app-shell-${viewport.width}-${Date.now()}`;
+      try {
+        await devSignIn(context, "App Shell Seeker");
+        await page.goto("/explore");
+        await phoneScreen(page, info, `seeker-find-${viewport.width}`, [tab(page, "Find"), tab(page, "My referrals"), tab(page, "Inbox")]);
+        requestId = await sendRequestFromFind(context, page, marker);
+
+        // Find keeps its place: scroll, leave by tab, come back by tab.
+        await page.evaluate(() => window.scrollTo(0, 240));
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(240);
+        const findScroll = 240;
+        await markDocument(page, "seeker");
+        await tap(page, tab(page, "My referrals"));
+        await expect(page).toHaveURL(`${ORIGIN}/requests`);
+        await expectSameDocument(page, "seeker");
+        await expect(tab(page, "My referrals")).toHaveAttribute("aria-current", "page");
+        await expect.poll(() => page.evaluate(() => window.scrollY), "a tab opens at its top").toBe(0);
+        const row = page.getByText(companyName).first();
+        await expect(row).toBeVisible();
+        await phoneScreen(page, info, `seeker-my-referrals-${viewport.width}`, [tab(page, "My referrals")]);
+
+        // Pull to refresh re-reads My referrals in place.
+        const reread = page.waitForRequest(result => result.method() === "GET" && new URL(result.url()).pathname === "/api/company-referrals/mine");
+        await pullToRefresh(page);
+        await reread;
+        await expectSameDocument(page, "seeker");
+        await expect(row).toBeVisible();
+        // Offline, a pull keeps what is on screen readable; back online the next pull re-reads.
+        await context.setOffline(true);
+        await pullToRefresh(page);
+        await expect(page.getByRole("status").filter({ hasText: "Refreshing…" })).toHaveCount(0, { timeout: 15_000 });
+        await expect(row).toBeVisible();
+        await phoneScreen(page, info, `seeker-my-referrals-offline-${viewport.width}`);
+        await context.setOffline(false);
+        const online = page.waitForRequest(result => result.method() === "GET" && new URL(result.url()).pathname === "/api/company-referrals/mine");
+        await pullToRefresh(page);
+        await online;
+        await expect(row).toBeVisible();
+
+        await tap(page, tab(page, "Inbox"));
+        await expect(page).toHaveURL(`${ORIGIN}/inbox`);
+        await expectSameDocument(page, "seeker");
+        await phoneScreen(page, info, `seeker-inbox-${viewport.width}`, [tab(page, "Inbox")]);
+        await tap(page, tab(page, "Find"));
+        await expect(page).toHaveURL(/\/explore/);
+        await expectSameDocument(page, "seeker");
+        await expect.poll(() => page.evaluate(() => window.scrollY), "Find returns to where it was").toBe(findScroll);
+        await expectKeyboardFocusOnTabs(page);
+
+        // Detail screens: Alerts and Roles get a back arrow that returns to Find in place.
+        await page.locator("header").getByRole("link", { name: "Alerts", exact: true }).click();
+        await expect(page).toHaveURL(`${ORIGIN}/alerts`);
+        await phoneScreen(page, info, `seeker-alerts-${viewport.width}`, [topBack(page)]);
+        await markDocument(page, "alerts");
+        await tap(page, topBack(page));
+        await expect(page).toHaveURL(`${ORIGIN}/explore`);
+        await expectSameDocument(page, "alerts");
+        await page.goto("/jobs");
+        await phoneScreen(page, info, `seeker-jobs-${viewport.width}`, [topBack(page), tab(page, "Find")]);
+        await markDocument(page, "jobs");
+        await tap(page, topBack(page));
+        await expect(page).toHaveURL(`${ORIGIN}/explore`);
+        await expectSameDocument(page, "jobs");
+
+        // The request's own conversation keeps its own back link, never a second arrow.
+        await page.goto(`/conversation/${requestId}`);
+        await expect(page.getByRole("link", { name: "My referrals", exact: true }).first()).toBeVisible();
+        await expect(topBack(page)).toHaveCount(0);
+        await phoneScreen(page, info, `seeker-conversation-${viewport.width}`);
+      } finally {
+        if (requestId !== undefined) {
+          const result = await context.request.post(`/api/company-referrals/${requestId}/withdraw`);
+          expect(result.status(), "Withdraw only this test's own request").toBe(200);
+        }
+      }
+    });
+
+    test(`referrer: home, Queue by tab, accept to the conversation, back`, async ({ context, page, referrerPage }, info) => {
+      test.setTimeout(180_000);
+      context.setDefaultNavigationTimeout(60_000);
+      await page.setViewportSize(viewport);
+      await referrerPage.setViewportSize(viewport);
+      await isolate(context);
+      await isolate(referrerPage.context());
+      let requestId: number | undefined;
+      let accepted = false;
+      const marker = `app-shell-referrer-${viewport.width}-${Date.now()}`;
+      try {
+        // A request for the referrer to see, sent by a fresh seeker through the real composer.
+        await devSignIn(context, "App Shell Candidate");
+        await page.goto("/explore");
+        requestId = await sendRequestFromFind(context, page, marker);
+        const access = await referrerPage.context().request.get("/api/company-referrals/access");
+        expect(access.status()).toBe(200);
+        expect(z.object({ verifiedCompanyAccess: z.literal(true) }).passthrough().parse(await access.json()).verifiedCompanyAccess).toBe(true);
+        expect(SEEDED_REFERRER_EMAIL.endsWith("@acme.example")).toBe(true);
+
+        await referrerPage.goto("/");
+        await expect(referrerPage).toHaveURL(/\/referrer-home$/);
+        await phoneScreen(referrerPage, info, `referrer-home-${viewport.width}`, [tab(referrerPage, "Queue")]);
+        // A verified referrer gets the Queue tab and never the "Give a referral" door.
+        await expect(referrerPage.getByTestId("goal-give-referral")).toHaveCount(0);
+        await markDocument(referrerPage, "referrer");
+        await tap(referrerPage, tab(referrerPage, "Queue"));
+        await expect(referrerPage).toHaveURL(`${ORIGIN}/queue`);
+        await expectSameDocument(referrerPage, "referrer");
+        await expect(tab(referrerPage, "Queue")).toHaveAttribute("aria-current", "page");
+        await expect(referrerPage.getByRole("heading", { name: "Referral queue", exact: true })).toBeVisible();
+        await expect(referrerPage.getByRole("list").getByRole("listitem").first()).toBeVisible();
+        await phoneScreen(referrerPage, info, `referrer-queue-${viewport.width}`, [tab(referrerPage, "Queue")]);
+        await expectKeyboardFocusOnTabs(referrerPage);
+        // Queue rows show the role, not the note, so open this test's own request by its link.
+        await referrerPage.goto(`/queue?request=${requestId}`);
+        const detail = referrerPage.getByRole("region", { name: "Request detail" });
+        await expect(detail.getByText(new RegExp(marker)).first()).toBeVisible();
+        const accept = detail.getByRole("button", { name: "Accept & connect", exact: true });
+        await expect(accept).not.toHaveAttribute("aria-disabled", "true");
+        await phoneScreen(referrerPage, info, `referrer-request-${viewport.width}`, [accept], { tabs: false });
+        const decision = referrerPage.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === `/api/company-referrals/${requestId}/one-click-review`);
+        await accept.click();
+        expect((await decision).status()).toBe(200);
+        accepted = true;
+        await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}\\?from=inbox$`));
+        await expect(referrerPage.getByRole("region", { name: "The referral request" }).getByText("App Shell Candidate", { exact: true })).toBeVisible();
+        // The conversation draws its own back link; the shell adds no second arrow.
+        const ownBack = referrerPage.getByRole("link", { name: /^(All requests|Inbox)$/ }).first();
+        await expect(ownBack).toBeVisible();
+        await expect(topBack(referrerPage)).toHaveCount(0);
+        await phoneScreen(referrerPage, info, `referrer-conversation-${viewport.width}`, [ownBack]);
+        await markDocument(referrerPage, "conversation");
+        await ownBack.click();
+        await expect(referrerPage).toHaveURL(/\/(queue|inbox)$/);
+        await expectSameDocument(referrerPage, "conversation");
+
+        // Impact is a detail screen of the Queue: its back arrow returns there in place.
+        await referrerPage.goto("/referrer/impact");
+        await phoneScreen(referrerPage, info, `referrer-impact-${viewport.width}`, [topBack(referrerPage)]);
+        await markDocument(referrerPage, "impact");
+        await tap(referrerPage, topBack(referrerPage));
+        await expect(referrerPage).toHaveURL(`${ORIGIN}/queue`);
+        await expectSameDocument(referrerPage, "impact");
+      } finally {
+        if (requestId !== undefined) {
+          if (accepted) {
+            const back = await referrerPage.request.post(`/api/company-referrals/${requestId}/step-back`);
+            expect(back.status()).toBe(200);
+          }
+          const result = await context.request.post(`/api/company-referrals/${requestId}/withdraw`);
+          expect(result.status(), "Withdraw only this test's own request").toBe(200);
+        }
+      }
+    });
+  });
+}
+
+test("desktop 1280x800 keeps the rail, the top bar and the website /jobs frame with the shell on", async ({ context, page, referrerPage }, info) => {
+  test.setTimeout(120_000);
+  context.setDefaultNavigationTimeout(60_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await referrerPage.setViewportSize({ width: 1280, height: 800 });
+  await isolate(context);
+  await isolate(referrerPage.context());
+  const rail = (target: Page) => target.getByRole("navigation", { name: "Primary" }).first();
+  const desktop = async (target: Page, name: string) => {
+    await expect(target.getByTestId("goal-shell")).toHaveCount(1);
+    await expect(rail(target)).toBeVisible();
+    await expect(bottomBar(target)).toBeHidden();
+    await expect(topBack(target)).toBeHidden();
+    await target.evaluate(() => document.fonts.ready);
+    await target.screenshot({ path: info.outputPath(`mobile-v2-app-shell-desktop-${name}-1280x800.png`) });
+  };
+  await page.goto("/explore");
+  await desktop(page, "signed-out-explore");
+  await page.goto("/jobs");
+  await expect(page.getByTestId("goal-shell")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "skipwait.me home", exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("mobile-v2-app-shell-desktop-signed-out-jobs-1280x800.png") });
+  await devSignIn(context, "App Shell Desktop Seeker");
+  await page.goto("/requests");
+  await desktop(page, "seeker-my-referrals");
+  await expect(rail(page).getByTestId("goal-give-referral")).toBeVisible();
+  await page.goto("/alerts");
+  await desktop(page, "seeker-alerts");
+  await referrerPage.goto("/queue");
+  await desktop(referrerPage, "referrer-queue");
+  writeFileSync(info.outputPath("mobile-v2-app-shell-desktop-receipt.json"), JSON.stringify({
+    viewport: { width: 1280, height: 800 }, released: RELEASED,
+    checked: ["goal shell rail visible", "phone bottom bar hidden", "phone back arrow hidden", "/jobs keeps the website frame"],
+  }, null, 2) + "\n");
+});

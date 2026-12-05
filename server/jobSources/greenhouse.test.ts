@@ -87,9 +87,35 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     expect(parseGreenhouseLocation("Remote")).toEqual({ locations: ["Remote"], workMode: "remote" });
   });
 
+  it.each([
+    ["Chicago or Remote", ["Chicago"]],
+    ["New York, NY or Remote", ["New York"]],
+    ["Dublin or Germany (Berlin or Remote)", ["Dublin", "Germany (Berlin)"]],
+    ["South San Francisco, New York City, or Remote ", ["South San Francisco", "New York"]],
+    ["Seattle and Remote", ["Seattle"]],
+    ["New York City, Toronto, Chicago, EMEA, or Remote", ["New York", "Toronto", "Chicago", "EMEA"]],
+    ["Remote, US", ["US"]],
+    ["Chicago or Remote or Seattle", ["Chicago", "Seattle"]],
+    ["Remote or Chicago", ["Chicago"]],
+    ["Portland, OR; Remote", ["Portland, OR"]],
+    ["Trinidad and Tobago; Remote", ["Trinidad and Tobago"]],
+  ])("keeps whole places around work-mode alternatives: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations, workMode: "remote" });
+  });
+
+  it("preserves hybrid precedence and grouped places", () => {
+    expect(parseGreenhouseLocation("Germany (Berlin or Hybrid); Remote")).toEqual({
+      locations: ["Germany (Berlin)"], workMode: "hybrid",
+    });
+  });
+
   it("aliases known names", () => {
     expect(parseGreenhouseLocation("Bangalore")).toEqual({ locations: ["Bengaluru"], workMode: "onsite" });
     expect(parseGreenhouseLocation("NYC")).toEqual({ locations: ["New York"], workMode: "onsite" });
+  });
+
+  it.each(["N/A", "n/a", "NA", "tBd", "NONE", "-"])("treats %s as an unknown location", (raw) => {
+    expect(parseGreenhouseLocation(` ${raw} `)).toEqual({ locations: [], workMode: "unknown" });
   });
 
   it("empty or missing location is unknown, never invented", () => {
@@ -99,6 +125,19 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
 });
 
 describe("greenhouse job payload parsing", () => {
+  it("does not reintroduce placeholders from the offices fallback", () => {
+    const jobs = parseGreenhouseJobs({
+      jobs: [
+        { id: 1, title: "Engineer", absolute_url: "https://example.com/jobs/1", location: { name: "N/A" }, offices: [{ name: "TBD" }] },
+        { id: 2, title: "Engineer", absolute_url: "https://example.com/jobs/2", location: { name: "Hybrid" }, offices: [{ name: "N/A" }, { name: "Bangalore" }] },
+      ],
+    });
+    expect(jobs[0].locations).toEqual([]);
+    expect(jobs[0].workMode).toBe("unknown");
+    expect(jobs[1].locations).toEqual(["Bengaluru"]);
+    expect(jobs[1].workMode).toBe("hybrid");
+  });
+
   it("normalizes a real board response shape and strips HTML from content", () => {
     const payload = {
       jobs: [
@@ -160,15 +199,15 @@ describe("greenhouse real-board hardening (PR #650 review findings)", () => {
 describe("city-state labels (PR #650 re-review regression)", () => {
   it("honors semicolons between city-state labels", () => {
     expect(parseGreenhouseLocation("New York, NY; Pittsburgh, PA")).toEqual({
-      locations: ["New York, NY", "Pittsburgh, PA"],
+      locations: ["New York", "Pittsburgh, PA"],
       workMode: "onsite",
     });
     expect(parseGreenhouseLocation("San Francisco, CA; Chicago, IL; Seattle, WA; New York, NY")).toEqual({
-      locations: ["San Francisco, CA", "Chicago, IL", "Seattle, WA", "New York, NY"],
+      locations: ["San Francisco", "Chicago", "Seattle", "New York"],
       workMode: "onsite",
     });
     expect(parseGreenhouseLocation("Los Angeles, CA; San Francisco, CA")).toEqual({
-      locations: ["Los Angeles, CA", "San Francisco, CA"],
+      locations: ["Los Angeles, CA", "San Francisco"],
       workMode: "onsite",
     });
   });
