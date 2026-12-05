@@ -31,6 +31,7 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | FEEDBACK-contracts → FEEDBACK-migration → FEEDBACK-api / FEEDBACK-ui → FEEDBACK-admin-ui → FEEDBACK-release | packet-backed Base build/release (D-472) | [In-product Give Feedback modal and admin inbox](FEEDBACK-give-feedback.md): 5 feedback types (`Bug Report` with `Steps to Reproduce`, `Feature Request`, `Auth and Billing`, `Referral & Company Issue`, `General Feedback`), optional private screenshot, scrubbed diagnostics and email opt-in/out; starts off behind `GIVE_FEEDBACK_ENABLED` |
 | OFFER-early-bird-contracts → OFFER-claim-button-shell / OFFER-early-bird-pricing-ui → OFFER-early-bird-release | packet-backed Base build/release (D-474) | [Bottom-left Claim offer pill and BETA Early Bird pricing](OFFER-early-bird-claim.md): gift-icon `Claim offer` pill above the sidebar avatar and on landing, plus elevated `BETA · Early bird pricing` presentation on `/plans` and `/pricing` with every frozen price unchanged; starts off behind `EARLY_BIRD_OFFER_ENABLED` |
 | CLARIFY-*, AUTOFILL-*, UNFURL-* | packet-backed 10/10 Base/v1 builds (D-475) | [Owner-approved 10/10 platform gaps](TOP-ten-ten-gaps.md): pre-accept anonymous 1-question micro-clarification, instant deterministic PDF resume-to-profile autofill, and company-specific Open Graph unfurling for `/refer/:company/:alias`, `/fast/:code` and `/r/:token`; all start off behind switches |
+| PITCH-*, DM-KIT-*, CIRCLE-*, DRIVE-*, PAYFORWARD-*, PREP-* | packet-backed Zero-Begging & Network Growth builds (D-476) | [Zero-begging UX & whole-network loops](NETWORK-growth-and-zero-begging.md): 3-slot Referral-Ready Builder + tone check, Referrer DM Auto-Reply / Bio / QR Kit, Trusted Referral Circles (alumni, friends, cohorts, layoff pods), Shareable Team Hiring Drives (`/drive/:slug`), Hired -> Insider Pay-It-Forward, and 3-Bullet Insider Prep Notes; all start off behind switches |
 
 **Go-live gate (decided under D-426):**
 1. Every Base row done and verified live on the canonical site, with captures at 1280 and 390.
@@ -188,6 +189,12 @@ real-device proof or feature activation is supplied by this planning handoff.
 
 ### WARM-path-finder (architect, Tier 1, v2)
 Packet first: the seeker's own connections export, matched in memory against directory companies and deleted after the match; explicit consent; the seeker sends each invite link themselves; nothing is stored or sent automatically.
+
+### D-477 UI alignment rows (v1, behind `SHELL-sidebar-240.md` & `SEARCH-universal.md`)
+- **`SHELL-sidebar-240` (Tier 2, `todo`):** `240px` labeled desktop `GoalShell` sidebar (`Find`, `Ask`, `Refer`, `My Referrals`, verified `Queue`, `Inbox`, flagged `Warm Paths` / `Agents` when enabled), bottom-left utility slots (`Claim offer BETA`, `Give Feedback`, `More`, bordered `AccountSlot`/`Sign in`) and phone bottom bar.
+- **`PLANS-four-col-toggle` (Tier 1, `todo`):** `/plans` 4-column `Free` + `PLAN_FAMILY` grid, `BETA · Early bird pricing` header pill, inline `₹ INR / $ USD` toggle and `Mid to Senior` highlight (`D-219` prices & referrer read-only `D-055` unchanged).
+- **`ASK-insider-layout` (Tier 2, `todo`):** `Ask a verified insider.` numbered 3-step card layout and `Before you send:` privacy/cost box in `Ask.tsx`.
+- **`SEARCH-dual-bar-chips` (Tier 2, `todo`, depends on `SEARCH-universal`):** dual search + location pill and honest `Try:` chips on `/` and `/explore` (no `D-176` availability tags).
 
 ## Status
 - ROADMAP-versions: written by Claude Code · c9d4, 2026-12-01 (D-426); queue reordered in the same pull request.
