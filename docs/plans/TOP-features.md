@@ -108,6 +108,7 @@ and exact required CI are recorded on [PR #2122](https://github.com/ayodhyamohan
 
 ## Status
 
+- REFER-packet-release: in progress — GPT-6.1 Sol · 441a — 2026-12-05 — official takeover/main integrated `36260eb4d`; prior PR #2135 merged, dark baseline retained; focused validation running; canonical signed-in on-state and 24h Sentry proof still unverified; `REFERRAL_PACKET_ENABLED=false`.
 - REFER-packet: registration repair — GPT-6.1 Sol · 8092 — 2026-12-05 — PR #2135; fixes the established registration misses (initial baseline 3 failed/73 passed) and preserves the existing DiscoveredCompaniesView entry; focused run 6 suites/123 tests, `pnpm check` and `git diff --check` pass; PR CI/landing and canonical activation remain unverified, switch off.
 - Dec 3 2026: registered by Claude Code · a746 (D-456). No switch is turned on by this packet.
 - SEEKER-meanwhile: GPT-6.1 Sol · c9a7 — 2026-12-05 — dark API/UI built on [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122); 121 focused tests, typecheck, token/migration/trigger guards, build, isolated MySQL HTTP and 1280/390/320 browser proof pass; required CI, canonical dark-release and activation unverified.
