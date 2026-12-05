@@ -7,6 +7,19 @@
 >
 > **Owner says `build`, `resume`, `continue` or `next`?** Continue current work, never restart an old plan. First follow [the current-instruction preflight](./docs/BUILD_CONTINUITY.md) (D-225): fetch current main, read latest instructions and decisions plus the previous repo-only outcome, check goal alignment and ownership, then use `node scripts/next-task.mjs --claim "<your model name>"`. Read its assignment against those decisions before implementation; stale or conflicting context holds only the affected task. Claude sessions build too; any capable session takes any task the picker hands it (D-348, owner, Nov 16, superseding D-225's reasoning-only role). Keep the picker's exact session-tagged name for later flags. The picker is not proof that the preflight was read.
 
+## Goal UI & Vibecode UX alignment (D-477)
+
+`docs/plans/SHELL-sidebar-240.md` and D-477 addenda across `DESIGN.md`,
+`OFFER-early-bird-claim.md`, `WARM-path-finder.md`, `NETWORK-growth-and-zero-begging.md`
+and `SEARCH-universal.md` register `SHELL-sidebar-240` (`240px` labeled desktop sidebar
+with bottom-left utility slots + mobile bottom bar), `PLANS-four-col-toggle` (`4-column`
+`Free` + `BETA · Early bird pricing` cards + inline INR/USD toggle + highlighted
+`Mid to Senior`), `ASK-insider-layout` (`Ask a verified insider.` numbered layout) and
+`SEARCH-dual-bar-chips` (dual Universal Search + Location bar + quick `Try:` chips after
+`SEARCH-universal`). Keeps WorkOS auth (`D-030`), Chargebee & frozen `D-219` prices, R2
+privacy (`D-019(e)`), `--g-*` tokens, `D-153` zero dead links, `D-176` no list badges and
+`D-086`/`D-087` zero fake data.
+
 ## Erasure completion recovery (D-436, D-200 unblock)
 
 `docs/plans/PRIVACY-erasure-recovery.md` registers contracts, additive migration
