@@ -3,6 +3,7 @@
 // working fallback. Nothing here reads the clipboard, vibrates or opens a share
 // sheet unless the person just tapped the control that asks for it. No feature
 // stores or sends what it reads; the Contacts API is deliberately not used.
+import { useSyncExternalStore } from "react";
 
 /** Ships false. The release flips it together with the manifest's share_target. */
 export const MOBILE_DEVICE_NATIVE = false;
@@ -11,6 +12,29 @@ let testOverride: boolean | null = null;
 /** Test seam: production reads the constant above. */
 export function setDeviceNativeForTests(value: boolean | null): void { testOverride = value; }
 export function deviceNativeEnabled(): boolean { return testOverride ?? MOBILE_DEVICE_NATIVE; }
+
+const PHONE_QUERY = "(max-width: 640px)";
+
+function phoneMedia(): MediaQueryList | null {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return null;
+  try { return window.matchMedia(PHONE_QUERY); } catch { return null; }
+}
+
+function phoneDeviceNativeEnabled(): boolean {
+  return deviceNativeEnabled() && (phoneMedia()?.matches ?? false);
+}
+
+function subscribePhone(onChange: () => void): () => void {
+  if (!deviceNativeEnabled()) return () => {};
+  const media = phoneMedia();
+  media?.addEventListener?.("change", onChange);
+  return () => media?.removeEventListener?.("change", onChange);
+}
+
+/** Phone controls follow media changes; native helpers also re-check at the tap. */
+export function usePhoneDeviceNative(): boolean {
+  return useSyncExternalStore(subscribePhone, phoneDeviceNativeEnabled, () => false);
+}
 
 /**
  * The manifest entry that puts SkipWait in Android's share sheet once installed.
@@ -53,7 +77,7 @@ async function copyText(text: string): Promise<boolean> {
 
 /** True when a tap would open the phone's share sheet rather than copy. */
 export function canNativeShare(payload?: SharePayload): boolean {
-  if (!deviceNativeEnabled()) return false;
+  if (!phoneDeviceNativeEnabled()) return false;
   const nav = deviceNavigator();
   if (!nav || typeof nav.share !== "function") return false;
   if (payload && typeof nav.canShare === "function") {
@@ -83,7 +107,7 @@ export async function shareLink(payload: SharePayload): Promise<ShareOutcome> {
 
 /** The one-tap Paste control is offered only where the browser can read the clipboard on a tap. */
 export function canPasteFromClipboard(): boolean {
-  if (!deviceNativeEnabled()) return false;
+  if (!phoneDeviceNativeEnabled()) return false;
   const clipboard = deviceNavigator()?.clipboard;
   return Boolean(clipboard && typeof clipboard.readText === "function");
 }
@@ -103,7 +127,7 @@ export async function readClipboardText(): Promise<string | null> {
 
 /** A 10 ms tick on the one commit of a screen (Android; iOS has no vibrate and ignores it). */
 export function hapticTick(): void {
-  if (!deviceNativeEnabled()) return;
+  if (!phoneDeviceNativeEnabled()) return;
   const nav = deviceNavigator();
   if (!nav || typeof nav.vibrate !== "function") return;
   try { nav.vibrate(10); } catch { /* a blocked vibrate never breaks the commit */ }
