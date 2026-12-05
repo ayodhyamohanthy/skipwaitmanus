@@ -1558,7 +1558,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
-      "syncedTo": "D-456",
+      "syncedTo": "D-474",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "REFER-packet",
@@ -1572,9 +1572,22 @@
         "client/src/components/referrer/ReferralPacket.test.tsx",
         "shared/referralPacket.ts",
         "shared/referralPacket.test.ts",
-        "docs/plans/TOP-features.md"
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.packet.test.tsx",
+        "design/goal-ui/captures/refer-packet/**",
+        ".env.example",
+        "AGENTS.md",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/plans/assignments.json",
+        "docs/plans/TOP-features.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "Switch REFERRAL_PACKET_ENABLED off. Reads only the existing accepted-view allow-list (shared/referrerAskView.ts); a new field is a Tier 1 privacy row first. Metric: median accept-to-Referred time."
+      "note": "Switch REFERRAL_PACKET_ENABLED off. Existing accepted-view name/job link/original note/files only; absent contact fields omitted. Current accepting account and active linked attachments required; default-off mount/proof/docs added under D-370 full edit rights. No new privacy field/API/schema. Metric: median accept-to-Referred time."
     },
     {
       "id": "FLYWHEEL-colleague-invite",
