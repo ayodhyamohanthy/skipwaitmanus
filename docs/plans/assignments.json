@@ -1141,15 +1141,15 @@
       "tier": 2,
       "lane": "search-workday-boards",
       "branch": "agent/queue/search-workday-boards",
-      "status": "architect",
-      "syncedTo": "D-452",
+      "status": "done",
+      "syncedTo": "D-469",
       "dependsOn": [],
       "owns": [
         "docs/plans/",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Architect first: D-424 ownership rule; robots and terms checked per site; evidence page per company.",
+      "note": "Retired by D-469 (Dec 5 2026): Workday's published terms prohibit automated extraction, so under D-452 (4) it is a permanent no. No build, switch or release; Workday-only companies keep their careers-page link (D-452 (6)).",
       "epic": "ROADMAP"
     },
     {
