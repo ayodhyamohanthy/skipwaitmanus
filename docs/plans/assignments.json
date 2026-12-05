@@ -963,13 +963,13 @@
       "dependsOn": [],
       "epic": "SEARCH-board-discovery",
       "owns": [
-        "drizzle/deploy/*_board_discovery.sql",
+        "drizzle/deploy/0137_board_discovery.sql",
         "e2e/board-discovery-migration.e2e.ts",
         "docs/KIT_V4_BUILD_PLAN.md",
         "docs/plans/SEARCH-board-discovery.md",
         "docs/plans/assignments.json"
       ],
-      "note": "December 4 D-200/D-223 ruling: SQL-only prerequisite, not a takeover of #2112. Freeze the packet blueprint in red-first MySQL constraints before DDL; reserve the next free number against main and all published reservations only when claimed (none reserved here). KIT_V4_BUILD_PLAN is reservation-only. Guarded apply twice, exact drift refusal, no backfill/old-table/runtime change. Production apply/checksum/schema/readiness proof precedes original schema-dependent landing; #2112 source contracts are evidence, not a dependency. No switch activation."
+      "note": "December 4 D-200/D-223 ruling: SQL-only prerequisite, not a takeover of #2112. Reserved 0137_board_discovery.sql on December 5 against main c5b761ecc and all published origin migration paths (highest0136). Freeze the packet blueprint in red-first MySQL constraints before DDL. KIT_V4_BUILD_PLAN is reservation-only. Guarded apply twice, exact drift refusal, no backfill/old-table/runtime change. Production apply/checksum/schema/readiness proof precedes original schema-dependent landing; #2112 source contracts are evidence, not a dependency. No switch activation."
     },
     {
       "row": "ROADMAP",
@@ -1283,7 +1283,7 @@
       "lane": "flywheel-colleague-invite",
       "branch": "agent/queue/flywheel-colleague-invite",
       "status": "todo",
-      "syncedTo": "D-450",
+      "syncedTo": "D-468",
       "dependsOn": [],
       "owns": [
         "client/src/components/referrer-home/ColleagueInviteCard.tsx",
@@ -1292,6 +1292,14 @@
         "shared/colleagueInvite.ts",
         "server/colleagueInviteRoutes.ts",
         "server/colleagueInviteRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "design/goal-ui/captures/colleague-invite/**",
+        "AGENTS.md",
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/FLYWHEEL.md"
       ],
       "note": "Switch COLLEAGUE_INVITE_ENABLED starts off. Count only, never who is waiting; no ledger write, no credit, no badge (D-055). Proof: 1280/390 captures of the card on and off, a test that no reward row is written.",
