@@ -1283,7 +1283,7 @@
       "lane": "flywheel-colleague-invite",
       "branch": "agent/queue/flywheel-colleague-invite",
       "status": "todo",
-      "syncedTo": "D-450",
+      "syncedTo": "D-468",
       "dependsOn": [],
       "owns": [
         "client/src/components/referrer-home/ColleagueInviteCard.tsx",
@@ -1292,6 +1292,13 @@
         "shared/colleagueInvite.ts",
         "server/colleagueInviteRoutes.ts",
         "server/colleagueInviteRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "design/goal-ui/captures/colleague-invite/**",
+        "AGENTS.md",
+        "docs/plans/assignments.json",
         "docs/plans/FLYWHEEL.md"
       ],
       "note": "Switch COLLEAGUE_INVITE_ENABLED starts off. Count only, never who is waiting; no ledger write, no credit, no badge (D-055). Proof: 1280/390 captures of the card on and off, a test that no reward row is written.",
