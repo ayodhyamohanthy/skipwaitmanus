@@ -2194,3 +2194,29 @@ The three-provider catalog/proof dispatch and seven-provider candidate schemas
 were inspected directly; the added SQL/provider/integration/release carriers
 remain necessary. Finish this docs-only ruling through required CI and the
 unblock report; no source, migration, activation or full-coverage proof follows.
+
+
+## December 5 accepted referral packet implementation receipt (D-456)
+
+Official claim `35bc87fd7`, Codex GPT-6 Cline1 · abbb, on main
+`c5b761ecc830a717df4c54bb48c68d9ac092a685`; current instructions, BRIEF/PRD/AGENTS,
+continuity/collaboration/delegation, queue/packet, prior registration and D-456–D-468
+read. No prior implementation or PR existed for this row. D-456's accepted-view
+boundary permits the name, job link, original note and authorized attachments;
+email, phone, LinkedIn and job ID are absent, so this Tier 2 build omits them.
+Active accepting-account/file proof gates the packet; stale/error/offline views
+hide it. The existing next-step block retains one Mark as referred commit.
+
+The shared builder and client mount remain behind `REFERRAL_PACKET_ENABLED=false`.
+Copy events use fixed names through existing consent gating and contain no field
+values. Existing careers-page discovery is reused, including its independent
+switch and no-link unknown/error behavior. No new API/private field, schema,
+identity, payment, dependency, legal text or live switch changes. This executes
+D-456; it adds no owner ruling or D-ID. Queue scope includes the mount, its proof
+and required entry docs under D-370 full edit rights; synced through D-468.
+
+Red-first missing modules were reproduced. Seven focused suites/126 tests,
+typecheck, production build, design tokens, migration lint, deployment triggers
+and assignment validation pass locally. Browser/full-suite/protected-CI and
+canonical activation proof remain unverified at this checkpoint. Loop L4;
+metric remains median acceptance-to-Referred time after a separate release.
