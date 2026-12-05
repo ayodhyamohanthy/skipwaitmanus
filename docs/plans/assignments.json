@@ -631,8 +631,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-459",
-      "status": "todo",
+      "syncedTo": "D-472",
+      "status": "owner",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "MOBILE-install-release",
@@ -646,7 +646,7 @@
         "docs/plans/MOBILE-app-experience.md",
         "design/goal-ui/captures/mobile-install-release/**"
       ],
-      "note": "Built behind the switch (MOBILE-install done): shows once after a first successful action, never on desktop, never over another dialog. Release check: the owner adds SkipWait to a real phone's home screen once (Android or iPhone). Rollback: the constant back to false."
+      "note": "D-459/D-434 device gate: the founder adds canonical skipwait.me to a real phone's home screen (Android Chrome or iPhone Safari), opens its icon and records OS/browser and result. Existing draft PR #2099 at d336d8d1d has green CI 47295037299 (7 install scenarios, 201 journeys); this is candidate proof only. On founder confirmation with evidence, return this row to todo and resume the existing carrier. Current-main integration, required CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main switch stays false; rollback is false."
     },
     {
       "row": "ROADMAP",
