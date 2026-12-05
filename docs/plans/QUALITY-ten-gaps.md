@@ -114,7 +114,7 @@ Tests: the bottom-bar re-measure keeps a real undersized target failing and pass
 
 ## Status
 
-- I18N-hindi: in progress — GPT-6.1 Sol · de0d — 2026-12-06 — draft PR #2155, main integrated at `75569c6f0`: hidden 680/680 catalogue; 82 focused tests pass, CI typecheck/build pass at `75569c6f0` ([proof](../../design/goal-ui/captures/i18n-hindi/README.md)); capture asset fix awaits commit/new-head CI; pages, Hindi captures and fluent review open; `reviewed: false`, Terms/Privacy English.
+- I18N-hindi: in progress — GPT-6.1 Sol · de0d — 2026-12-06 — draft PR #2155: hidden 680/680 catalogue, main integrated at `75569c6f0`, capture asset repair pushed as `c89bad171`; 82 focused tests pass ([proof](../../design/goal-ui/captures/i18n-hindi/README.md)); exact-head CI is tracked on the PR; pages, Hindi captures and fluent review remain open; `reviewed: false`, Terms/Privacy English.
 - Dec 3 2026: QA-a11y-precision registered by Claude Code · a746 (bottom-bar re-measure and a self-made demo request for the referrer checks).
 - Dec 2 2026: registered by Claude Code · 3b5b (D-438).
 - QA-a11y-precision: done — Claude Code · 617d — bottom-bar targets are re-measured once scrolled clear (dropped only when axe then passes them; kept when still failing, when the page cannot scroll them clear or on any error), and the referrer checks make, open and withdraw their own demo request with id, ledger keys and cleanup recorded. Local real-browser proof: the #2014 shape (171 px by 3 px) clears, a no-padding page and crowded undersized targets stay failing. The live `mode=a11y` run is unverified until the next scheduled Live QA.
