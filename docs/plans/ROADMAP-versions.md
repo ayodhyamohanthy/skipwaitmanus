@@ -28,6 +28,7 @@ Goal: every visitor can find any company's jobs and take one honest action there
 | COPY-landing-referral-cost | queued | The landing states today's pricing, not the retired "every ask costs the same" |
 | LAUNCH-qa-fixes | queued | The remaining launch QA fixes |
 | QA-a11y-gate, QA-slow-network | new (D-438) | [Accessibility and slow/offline-network proof](QUALITY-ten-gaps.md) in live QA: axe at 1280/390 plus keyboard-only core journeys; slow-4G page budgets and an offline mid-request check |
+| FEEDBACK-contracts → FEEDBACK-migration → FEEDBACK-api / FEEDBACK-ui → FEEDBACK-admin-ui → FEEDBACK-release | packet-backed Base build/release (D-472) | [In-product Give Feedback modal and admin inbox](FEEDBACK-give-feedback.md): 5 feedback types (`Bug Report` with `Steps to Reproduce`, `Feature Request`, `Auth and Billing`, `Referral & Company Issue`, `General Feedback`), optional private screenshot, scrubbed diagnostics and email opt-in/out; starts off behind `GIVE_FEEDBACK_ENABLED` |
 
 **Go-live gate (decided under D-426):**
 1. Every Base row done and verified live on the canonical site, with captures at 1280 and 390.

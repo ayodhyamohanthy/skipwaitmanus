@@ -303,6 +303,156 @@
       "note": "Owner, Dec 5 (D-470). Measured Dec 5: one picker run makes 75 REST reads; every session shares one account's 5,000 an hour; it was spent at 11:35 UTC and every session got 403 and STOP. A repeat read with If-None-Match answered 304 and cost nothing; GraphQL has its own allowance (16 of 5,000 used). Cache in the Git common directory, used only on GitHub's own 304 (D-085 unknown rule unchanged). Picker only. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-run-queue (different functions, D-309). Lands on green required CI (D-370)."
     },
     {
+      "id": "FEEDBACK-contracts",
+      "title": "Give Feedback: strict Zod contracts, 5 feedback types, scrubbed diagnostics and GIVE_FEEDBACK_ENABLED switch (off) (D-472)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEEDBACK-give-feedback.md",
+      "tier": 1,
+      "lane": "feedback-contracts",
+      "branch": "agent/queue/feedback-contracts",
+      "status": "todo",
+      "syncedTo": "D-472",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/feedback.ts",
+        "shared/feedback.test.ts",
+        "docs/plans/FEEDBACK-give-feedback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 5 (D-472): keep the exact 5-type Give Feedback flow (Bug Report with Steps to Reproduce, Feature Request, Auth and Billing, Referral & Company Issue, General Feedback), helper bullets, placeholders, scrubbed page diagnostics (link tokens redacted), screenshot limits and admin triage contracts. Switch GIVE_FEEDBACK_ENABLED starts false. Red-first unit tests."
+    },
+    {
+      "id": "FEEDBACK-migration",
+      "title": "Give Feedback: additive userFeedback table and Drizzle schema, verified apply-twice before runtime (D-472)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEEDBACK-give-feedback.md",
+      "tier": 1,
+      "lane": "feedback-migration",
+      "branch": "agent/queue/feedback-migration",
+      "status": "todo",
+      "syncedTo": "D-472",
+      "dependsOn": [
+        "FEEDBACK-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/deploy/",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/feedbackMigration.test.ts",
+        "docs/plans/FEEDBACK-give-feedback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-472. Next free deploy SQL number on main at build time (e.g. 0138_user_feedback.sql); Drizzle table userFeedback, schemaReconcile parity, apply-twice and drizzle-kit serializability check. No runtime routes or flags flipped here."
+    },
+    {
+      "id": "FEEDBACK-api",
+      "title": "Give Feedback: submission API, private R2 screenshot upload, admin triage endpoints and account-erasure cleanup (D-472)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEEDBACK-give-feedback.md",
+      "tier": 1,
+      "lane": "feedback-api",
+      "branch": "agent/queue/feedback-api",
+      "status": "todo",
+      "syncedTo": "D-472",
+      "dependsOn": [
+        "FEEDBACK-contracts",
+        "FEEDBACK-migration"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/feedbackStore.ts",
+        "server/feedbackStore.test.ts",
+        "server/feedbackRoutes.ts",
+        "server/feedbackRoutes.test.ts",
+        "server/_core/index.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "docs/plans/FEEDBACK-give-feedback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-472. Refuses with 404 while GIVE_FEEDBACK_ENABLED is false. Enforces same-origin POST, rate limits, PNG/JPEG/WebP magic-byte check <= 5 MB into private R2, genuine anonymity when signed-in user unticks 'Send feedback as <email>', private no-store audited admin endpoints, and R2 + row cleanup in privacy erasure."
+    },
+    {
+      "id": "FEEDBACK-ui",
+      "title": "Give Feedback: in-place modal matching the owner's 3 screenshots, wired into More, Account menu and Settings (D-472)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEEDBACK-give-feedback.md",
+      "tier": 2,
+      "lane": "feedback-ui",
+      "branch": "agent/queue/feedback-ui",
+      "status": "todo",
+      "syncedTo": "D-472",
+      "dependsOn": [
+        "FEEDBACK-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/goal/GoalFeedbackModal.tsx",
+        "client/src/components/goal/goalFeedbackModal.test.tsx",
+        "client/src/components/goal/GoalMoreMenu.tsx",
+        "client/src/components/goal/goalMoreMenu.test.tsx",
+        "client/src/components/AccountMenu.tsx",
+        "client/src/pages/goal/settings/AppSection.tsx",
+        "docs/plans/FEEDBACK-give-feedback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-472. Radix Dialog + goal tokens only (no kit/shadcn). Matches the 5 radio types, dynamic helper bullets & placeholders, Steps to Reproduce on Bug Report, optional screenshot attach/remove, Attach SkipWait page diagnostics and Send feedback as <email> checkboxes, Submit and Support & Legal Help link. Hidden while GIVE_FEEDBACK_ENABLED is false."
+    },
+    {
+      "id": "FEEDBACK-admin-ui",
+      "title": "Give Feedback: /admin/feedback inbox with type/status filters, diagnostics, signed screenshot view and triage notes (D-472)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEEDBACK-give-feedback.md",
+      "tier": 2,
+      "lane": "feedback-admin-ui",
+      "branch": "agent/queue/feedback-admin-ui",
+      "status": "todo",
+      "syncedTo": "D-472",
+      "dependsOn": [
+        "FEEDBACK-api"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/admin/GoalAdminFeedback.tsx",
+        "client/src/pages/goal/admin/adminFeedback.goal.test.tsx",
+        "client/src/pages/goal/admin/AdminGoalFrame.tsx",
+        "client/src/App.tsx",
+        "client/src/lib/goalSurfaces.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "scripts/goalUiCoverage.test.ts",
+        "docs/plans/FEEDBACK-give-feedback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-472. Goal admin page at /admin/feedback with filter chips, detail pane, signed screenshot viewer and status/note updates; adds Feedback door to AdminGoalFrame and registers the route in goalSurfaces.ts and GOAL_UI_COVERAGE.md."
+    },
+    {
+      "id": "FEEDBACK-release",
+      "title": "Turn on Give Feedback (GIVE_FEEDBACK_ENABLED true) after composed sandbox journeys, 1280/390/320 captures and 24 h Sentry watch (D-472)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEEDBACK-give-feedback.md",
+      "tier": 1,
+      "lane": "feedback-release",
+      "branch": "agent/queue/feedback-release",
+      "status": "todo",
+      "syncedTo": "D-472",
+      "dependsOn": [
+        "FEEDBACK-api",
+        "FEEDBACK-ui",
+        "FEEDBACK-admin-ui"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/feedback.ts",
+        "shared/feedback.test.ts",
+        "design/goal-ui/captures/feedback/**",
+        "docs/plans/FEEDBACK-give-feedback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-472. Captures of Bug Report, Feature Request, General Feedback and /admin/feedback at 1280, 390 and 320; end-to-end submission + opt-out anonymity + admin triage proof; flips GIVE_FEEDBACK_ENABLED = true; live verification and 24 h Sentry watch. Rollback: GIVE_FEEDBACK_ENABLED = false."
+    },
+    {
       "id": "OPS-ai-model-on",
       "title": "Turn on a real AI model on startup credits behind a hard stop: Azure OpenAI (or Anthropic) via the existing router, after the owner's Privacy line and key; durable caps and a live check of every AI feature (D-466)",
       "row": "ROADMAP",
