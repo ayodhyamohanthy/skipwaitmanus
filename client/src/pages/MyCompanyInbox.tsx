@@ -36,6 +36,7 @@ import { splitWhyMe } from "@shared/whyMe";
 import { formatDay } from "@/lib/displayPrefs";
 import { readApiJson } from "@/lib/apiResponse";
 import { notifyInstallSuccess } from "@/lib/appBadge";
+import { hapticTick } from "@/lib/deviceNative";
 import { cn } from "@/lib/utils";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
@@ -186,6 +187,7 @@ export default function MyCompanyInbox() {
 
   const review = async (requestId: number, decision: "approved" | "declined", passReason?: PassReasonCode) => {
     if (working || !verified || !preview || previewLoading || previewError) return;
+    if (decision === "approved") hapticTick();
     setWorking(true); setError("");
     try {
       const option = passReason ? PASS_REASON_OPTIONS.find(entry => entry.code === passReason) : null;
