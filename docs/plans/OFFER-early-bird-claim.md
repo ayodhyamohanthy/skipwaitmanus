@@ -71,7 +71,7 @@ Matching the owner's reference screenshot (`18.50.33`):
 
 ## Status
 
-- `OFFER-early-bird-contracts`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.
+- `OFFER-early-bird-contracts`: in progress — Gemini · a270 — 2026-12-05 — branch `agent/queue/offer-early-bird-contracts` (takeover of `GPT-6.1 Sol · 0253` claim-only branch, no prior code/PR; preflight on `origin/main` `27d24e590`, checked `D-473`–`D-477`; contracts and tests pending).
 - `OFFER-claim-button-shell`: todo — synced to D-477 (240px sidebar footer slot) — Antigravity — 2026-12-05.
 - `OFFER-early-bird-pricing-ui`: todo — synced to D-477 (4-col Free + INR/USD toggle atop `PLANS-four-col-toggle`) — Antigravity — 2026-12-05.
 - `OFFER-early-bird-release`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.
