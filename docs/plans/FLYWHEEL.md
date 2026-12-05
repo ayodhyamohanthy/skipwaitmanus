@@ -175,5 +175,80 @@ the original failure is retained, not called green.
 After that correction, the unchanged catalogue check passes all four tests
 locally. No runtime delta or repeat local production build is introduced.
 
+## 8. Supply-reward executable contract and child rows (CEO ruling D-473, Dec 5 2026)
 
+Answers the `FLYWHEEL-supply-reward` technical block (`fdb10bb9da`, draft PR #2121 by `GPT-6.1 Sol · 2b87`) under D-200, D-223, D-450 and D-457. Amount `3` is already owner-approved (D-457). Everything below builds dark behind `SUPPLY_REWARD_V2_ENABLED = false` (`shared/supplyReward.ts`); while `false`, the existing 1-credit coverage path (`COMPANY_COVERAGE_REWARD_TOKENS = 1`) and `SPENDING_ORDER` behavior run unchanged as the instant rollback.
 
+### 8.1 Additive storage (`FLYWHEEL-supply-migration`)
+
+Next free deploy SQL number on `main` at build time (check `drizzle/deploy/` before numbering), plus Drizzle table `supplyRewardGrants` and `server/schemaReconcile.ts` parity:
+
+- `id` `INT AUTO_INCREMENT PRIMARY KEY`
+- `inviterCanonicalPersonId` `INT NOT NULL` (`FOREIGN KEY REFERENCES canonicalPeople(id) ON DELETE CASCADE`)
+- `inviterUserId` `INT NOT NULL` (`FOREIGN KEY REFERENCES users(id) ON DELETE CASCADE`)
+- `joinerCanonicalPersonId` `INT NOT NULL` (`FOREIGN KEY REFERENCES canonicalPeople(id) ON DELETE CASCADE`)
+- `joinerUserId` `INT NOT NULL` (`FOREIGN KEY REFERENCES users(id) ON DELETE CASCADE`)
+- `companyKey` `VARCHAR(255) NOT NULL` (`company:<id>` when resolved to a directory company across domain aliases, otherwise `domain:<normalized-domain>`)
+- `companyDomain` `VARCHAR(255) NOT NULL`
+- `invitationId` `INT NOT NULL` (`FOREIGN KEY REFERENCES companyCoverageInvitations(id) ON DELETE CASCADE`)
+- `status` `ENUM('pending_first_decision','unlocked','capped','expired') NOT NULL DEFAULT 'pending_first_decision'`
+- `grantedMonthKey` `VARCHAR(7) NULL` (`YYYY-MM` UTC, set only on transition to `unlocked`)
+- `unitsGranted` `INT NOT NULL DEFAULT 3`
+- `unitsRemaining` `INT NOT NULL DEFAULT 0` (`3` on unlock, decremented atomically on spend)
+- `unlockedAt` `DATETIME(3) NULL`
+- `expiresAt` `DATETIME(3) NULL` (`unlockedAt + 90 days`)
+- `unlockTransitionEventId` `INT NULL`
+- `createdAt` `DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)`
+- `updatedAt` `DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)`
+- Unique indexes:
+  - `UNIQUE (inviterCanonicalPersonId, companyKey)` — strictly once per canonical person per company (across domain aliases and login aliases).
+  - `UNIQUE (joinerCanonicalPersonId)` — one joining employee can never trigger rewards for two inviters or two accounts.
+  - `UNIQUE (invitationId)` — replay-safe per invitation.
+- Lookup indexes: `(inviterCanonicalPersonId, status, expiresAt)` and `(inviterCanonicalPersonId, grantedMonthKey)`.
+
+### 8.2 Pending creation, own-employer guard & first-decision unlock (`FLYWHEEL-supply-backend`)
+
+1. **At work-email verification (`completeWorkEmailOtpEnrollment` and `fulfillCompanyCoverageInvitation`):**
+   - When `SUPPLY_REWARD_V2_ENABLED` is `false`, keep today's 1-unit `companyCoverageRewards` behavior untouched.
+   - When `SUPPLY_REWARD_V2_ENABLED` is `true` and an active `companyCoverageInvitations` row matches `companyDomain`:
+     - Resolve `inviterCanonicalPersonId` and `joinerCanonicalPersonId` (creating/reading the canonical person row in transaction if needed).
+     - **Refuse as `ineligible`** (and mark the invitation `ineligible`) if: `inviterCanonicalPersonId === joinerCanonicalPersonId`, Either party is a sandbox/demo account (`isSandboxSeeker` / `isSandboxReferrer`), or the inviter holds any verified work email at the same `companyKey` / domain (`PRIVACY-own-employer-guard`, D-414).
+     - Check existing `supplyRewardGrants` for `(inviterCanonicalPersonId, companyKey)` or `(joinerCanonicalPersonId)`; if either exists, mark invitation `ineligible` (`reason: "reward_limit"`) with no grant.
+     - Otherwise insert `supplyRewardGrants` with `status = 'pending_first_decision'`, `unitsGranted = 3`, `unitsRemaining = 0`, mark invitation `completed`, and notify the inviter honestly: *"A verified employee joined at <domain>. Your 3 extra referral requests unlock after their first decision on a request."* Never grant spendable units at verification alone (D-457 (3)).
+2. **At the invited employee's first real decision (`approve`, `review` or `pass` in `server/db.ts`):**
+   - `claim` alone is not a decision; sandbox seeker/referrer requests never unlock a real reward.
+   - Inside the decision transaction (after the `referralTransitionEvents` insert succeeds and is not a replay): look up any `supplyRewardGrants` row where `joinerCanonicalPersonId = actorCanonicalPersonId` and `status = 'pending_first_decision'` `FOR UPDATE`.
+   - If found: lock the inviter's `canonicalPeople` row `FOR UPDATE` (deterministic lock order: transition event -> joiner pending grant -> inviter canonical person -> inviter wallet) and count `unlocked` grants for `(inviterCanonicalPersonId, grantedMonthKey = currentUtcMonth)`.
+   - If count `< 3`: update the row to `status = 'unlocked'`, `grantedMonthKey = currentUtcMonth`, `unitsRemaining = 3`, `unlockedAt = now`, `expiresAt = now + 90 days`, `unlockTransitionEventId = event.id`; write an audit `tokenTransactions` row (`userId = inviterUserId`, `role = 'job_seeker'`, `kind = 'invite_reward_granted'`, `tokenCount = 3`, `source = 'banded:supply_reward'`, `sourceCycleKey = 'supply:' + grant.id`, `idempotencyKey = 'supply-unlock:' + grant.id`); notify the inviter (*"3 extra referral requests unlocked (valid for 90 days)."*).
+   - If count `>= 3`: update the row to `status = 'capped'` (`unitsRemaining = 0`) so the 3-companies-a-month cap (D-457) is deterministic and never leaks into next month.
+   - **D-055 preserved:** the deciding referrer receives zero credits, perks or balance changes.
+
+### 8.3 Banded quote, spend order, 90-day expiry & non-refundability (`FLYWHEEL-supply-contracts` + `FLYWHEEL-supply-backend`)
+
+1. **Spend order (`shared/planFamily.ts`, `shared/acceptedAskCost.ts`, `server/bandedSpend.ts`):**
+   - `SPENDING_ORDER` adds `"supply_reward"` between `"free"` and `"purchased"`: `["included", "free", "supply_reward", "purchased"]`.
+   - Why this exact slot: plan `included` and monthly `free` allowances expire at cycle end so spending them first protects the seeker; `supply_reward` spends **before** paid `purchased` referrals across **any** job band (D-457: "3 extra referral requests", unrestricted by band), oldest `expiresAt` first (`status = 'unlocked' AND unitsRemaining > 0 AND expiresAt > now`). While `SUPPLY_REWARD_V2_ENABLED` is `false`, `readBandedAllocationTx` ignores `supplyRewardGrants`, so active behavior is identical to today.
+   - `acceptedAskCostSchema`: allows `bucket: "supply_reward"` with `cycleKey: "supply:<grantId>"` (non-null cycleKey, just like `included` and `free`; only `"purchased"` has `cycleKey: null`).
+   - `spendBandedReferralTx`: locks the chosen `supplyRewardGrants` row `FOR UPDATE`, verifies `status === "unlocked" && unitsRemaining > 0 && expiresAt > now`, decrements `unitsRemaining` by `1` with optimistic `WHERE unitsRemaining = current`, and writes `credit_spend` with `source = "banded:supply_reward:<band>"`, `sourceCycleKey = "supply:<grantId>"`, `creditGrantId = grant.id`.
+2. **Non-refundable / non-convertible (`refundBandedDebitTx`):**
+   - On withdrawal or expiry reversal of a `banded:supply_reward:<band>` debit, `refundBandedDebitTx` returns `{ handled: true, restored: 0, monthly: wallet.monthlyCreditsRemaining }`. The reversal ledger row records `tokenCount: 0` (audit-complete, idempotent) and **never** increments `unitsRemaining`, `monthlyCreditsRemaining`, `purchasedRemaining` or `tokenBalances.balance` — enforcing D-457 (3) ("reward requests carry no cash value, can't be refunded, transferred or converted").
+3. **90-day expiry:** reads check `expiresAt > now` inline so expired units can never be quoted or spent even before a sweep runs; a lightweight cleanup helper marks `unlocked` rows with `expiresAt <= now` as `expired`.
+
+### 8.4 Private "people you brought in" summary & 10% guardrail (`FLYWHEEL-supply-ui` + `FLYWHEEL-supply-backend`)
+
+1. **`GET /api/supply-rewards/me` (`private, no-store`, 404 while `SUPPLY_REWARD_V2_ENABLED` is `false`):**
+   - Keyed to the signed-in seeker's `canonicalPersonId` across linked accounts (excluding sandbox rows).
+   - Returns strict aggregate JSON only (`shared/supplyReward.ts`):
+     `{ verifiedReferrersBroughtIn: number, pendingFirstDecisionCount: number, peopleHelpedByThem: number, activeRewardRequestsRemaining: number, nextExpiresAt: string | null, monthlyCompaniesUnlocked: number, monthlyCompaniesCap: 3 }`.
+   - `peopleHelpedByThem` counts distinct non-sandbox `jobSeekerId`s whose requests were moved to `approved` or `referred` by referrers in the seeker's `supplyRewardGrants` (`pending_first_decision`, `unlocked`, `capped`, `expired`). Zero employee names, emails, company breakdowns or timestamps are returned (privacy by construction).
+2. **`GoalShareHub` (`FLYWHEEL-supply-ui`):**
+   - Renders the honest pre-share rule (*"Bring a verified employee at a company: earn 3 extra referral requests once they make their first decision (once per company, up to 3 companies a month; valid 90 days, non-refundable)."*) and the private *"People you brought in"* summary card (loading, zero, populated, offline and error/retry states at 1280/390/320) only when `SUPPLY_REWARD_V2_ENABLED` is `true`.
+3. **10% monthly review metric:** `server/supplyReward.ts` exposes `readMonthlySupplyRewardShare(db, monthKey)` returning `{ supplyRewardSends, paidExtraSends, ratio, exceedsTenPercent }` from `tokenTransactions` (`banded:supply_reward:*` vs `banded:purchased:*`) so admin flow-health and release checks can verify the D-457 (3) 10% guardrail.
+
+### 8.5 Five file-owned rows replacing the single unsplit build
+
+1. `FLYWHEEL-supply-contracts` (Tier 1, `todo`, dependsOn: `[]`) — owns `shared/supplyReward.ts`, `shared/supplyReward.test.ts`, `shared/planFamily.ts`, `shared/acceptedAskCost.ts`, `shared/acceptedAskCost.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
+2. `FLYWHEEL-supply-migration` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `drizzle/deploy/`, `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/supplyRewardMigration.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
+3. `FLYWHEEL-supply-backend` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts", "FLYWHEEL-supply-migration"]`) — owns `server/supplyReward.ts`, `server/supplyReward.test.ts`, `server/bandedSpend.ts`, `server/bandedSpend.test.ts`, `server/db.ts`, `server/privateReferralRoutes.ts`, `server/privacyErasureSteps.ts`, `server/privacyErasureSteps.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
+4. `FLYWHEEL-supply-ui` (Tier 2, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `client/src/pages/goal/seeker-small/GoalShareHub.tsx`, `client/src/pages/goal/seeker-small/shareHubGoal.test.tsx`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
+5. `FLYWHEEL-supply-reward` (retained parent, now release row, Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-backend", "FLYWHEEL-supply-ui"]`) — owns `shared/supplyReward.ts`, `shared/supplyReward.test.ts`, `design/goal-ui/captures/supply-reward/**`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`. Flips `SUPPLY_REWARD_V2_ENABLED = true` after composed MySQL concurrency/replay/non-refund/own-employer proof, 1280/390/320 captures and 24 h Sentry watch.
