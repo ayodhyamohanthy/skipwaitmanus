@@ -213,14 +213,24 @@ the migration's merge alone does not establish that prerequisite.
 
 
 ### SEARCH-board-discovery (Tier 2, D-465 (4), switch `BOARD_DISCOVERY_ENABLED`, off)
-The index today learns a company only when a seeker searches for it. Find the world's public careers boards ahead of that, for free:
-1. **Board addresses from the Common Crawl URL index.** A monthly scheduled job (existing lease pattern) asks the public index for URLs on the public board hosts of the D-452 permitted providers (Greenhouse `boards.greenhouse.io` and `job-boards.greenhouse.io`, Lever `jobs.lever.co`, Ashby `jobs.ashbyhq.com`, Workable, Recruitee, Teamtailor, Personio; Workday only if `SEARCH-workday-boards` lands), extracts the board token, and queues each new (provider, token) once. Before the first run, the builder records Common Crawl's terms of use and index rate limits in this packet and stops if they don't permit it. One request at a time, backoff on 429/503, a named user agent.
-2. **Companies from Wikidata (CC0).** Businesses with an official website, ordered by employee count where known, queued for `SEARCH-careers-site-detect`.
-3. **Proof before anything shows.** A candidate is only a candidate: it joins the directory only through `SEARCH-jobs-index` after the D-424 (3) ownership proof. A board that fails the proof is retried at most once a month, never shown.
-4. **Storage.** An additive candidate table (provider, token or domain, source, first seen, last tried, outcome), unique on (provider, token); its migration is part of this row (next free SQL number at build time, apply-twice verified). No change to existing tables.
-5. **Order in the sweep.** Seeker-searched companies first, then candidates whose board lists the most jobs, then the rest.
+The [executable packet](SEARCH-board-discovery.md) and December 4 D-200/D-223
+source/migration ruling preserve the original builder, ID, carrier, seven-provider
+candidate scope and every existing owned path, including #2112's published pure
+contracts/parser and audit history. The row still owns its full runtime build;
+it is not contracts-only, done or converted into release. Four new rows supply
+the SQL prerequisite before it, then provider-catalog support, scheduler/index
+integration and release immediately after it. No migration number is reserved.
 
-Tests red first: token extraction for every permitted host and rejection of every other host (SmartRecruiters, Rippling, BambooHR never queued, D-452 (5)); a replayed month adds nothing; switch off makes no request; a failed proof never reaches the directory. Acceptance: required CI; then a sandbox run with a recorded index fixture adds candidates and the sweep proves some of them.
+Bounded Common Crawl URL/metadata preparation and SQL proceed independently.
+Wikidata enumeration remains `source_unavailable` / `policy_disallowed`, with
+zero queries pending authoritative permission or an evidence-checked permissible
+free path; CC0 and the one-company lookup do not authorize enumeration. Candidates
+are never directory proof: independent official-domain evidence and D-424 (3)
+ownership proof precede existing transactional admission/catalog sync. Production
+SQL proof precedes schema-dependent landing. The packet locks durable monthly
+budgets/cursors, cross-page identity conflicts, backoff/fencing and composed
+sandbox/canonical acceptance. `BOARD_DISCOVERY_ENABLED` stays false; planning is
+not ingestion, migration application, activation or global-coverage proof.
 
 #### Initial contracts/extraction step (Dec 4, GPT-6.1 Sol · a23a)
 

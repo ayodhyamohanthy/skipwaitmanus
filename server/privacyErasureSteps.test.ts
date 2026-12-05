@@ -3,6 +3,7 @@
 import { getTableName, type SQL, type Table } from "drizzle-orm";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BOTH_ROLES_PROMPT_DISMISS_ACTION } from "../shared/bothRolesPrompt";
 
 const mocks = vi.hoisted(() => ({
   getDb: vi.fn(), lapseClaimTx: vi.fn(), lapseAllocationTx: vi.fn(), lapseReferredTx: vi.fn(), withdraw: vi.fn(),
@@ -232,6 +233,16 @@ describe("database erasure port", () => {
     expect(writes().find(op => op.table === "messages")?.set).toEqual({ body: "Deleted message" });
     expect(await db.removeProfileData(subject)).toBeGreaterThan(0);
     expect(writes().filter(op => op.kind === "delete").map(op => op.table)).toEqual(expect.arrayContaining(["profiles", "accountPreferences", "notifications", "seekerAlerts", "askDrafts", "savedRoles", "userFollows", "referrerSlackWebhooks", "workEmailOtpReceipts"]));
+  });
+
+  it("deletes only both-role dismissal audits for every account of the canonical person", async () => {
+    const db = await port();
+    await db.removeProfileData(subject);
+    const dismissalDeletes = writes().filter(op => op.kind === "delete" && op.table === "operationalActivityLogs");
+    expect(dismissalDeletes).toHaveLength(1);
+    expect(dismissalDeletes[0]?.params).toEqual([BOTH_ROLES_PROMPT_DISMISS_ACTION, 7, 8]);
+    expect(dismissalDeletes[0]?.sql).toContain("action");
+    expect(dismissalDeletes[0]?.sql).toContain("actorUserId");
   });
 
   it("deletes database-stored files and confirms they are gone", async () => {

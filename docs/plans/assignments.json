@@ -486,8 +486,17 @@
       "branch": "agent/queue/mobile-both-prompt-release",
       "owns": [
         "shared/bothRolesPrompt.ts",
+        "shared/bothRolesPrompt.test.ts",
+        "server/bothRolesPrompt.ts",
         "server/bothRolesPrompt.test.ts",
+        "server/bothRolesPromptStore.ts",
+        "server/bothRolesPromptStore.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "client/src/components/requests/BothRolesSheet.tsx",
+        "client/src/components/requests/bothRolesPromptApi.ts",
         "client/src/components/requests/bothRolesSheet.test.tsx",
+        "e2e/both-roles-prompt.e2e.ts",
         "design/goal-ui/captures/mobile-both-prompt-release/**",
         "docs/plans/MOBILE-app-flow.md",
         "docs/plans/assignments.json"
@@ -524,7 +533,7 @@
       "tier": 1,
       "lane": "share-impact-card-safety",
       "branch": "agent/queue/share-impact-card-safety",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-468",
       "dependsOn": [],
       "owns": [
@@ -738,20 +747,48 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
-      "syncedTo": "D-462",
+      "syncedTo": "D-468",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
+      "tier": 1,
+      "id": "QA-seeker-journey-live",
+      "title": "Prove the demo seeker's actual UI send, quoted charge, sent state, My Requests and withdrawal at 320/390/1280 with keyboard, slow/offline recovery and run-owned cleanup (D-462)",
+      "lane": "qa-seeker-journey-live",
+      "branch": "agent/queue/qa-seeker-journey-live",
+      "owns": [
+        "scripts/live-qa-seeker-journey.mjs",
+        "scripts/liveQaSeekerJourney.mjs",
+        "scripts/liveQaSeekerJourney.test.ts",
+        ".github/workflows/live-qa.yml",
+        "scripts/liveQaWorkflows.test.ts",
+        "e2e/seeker-journey.e2e.ts",
+        "docs/plans/QA-automated-testers.md",
+        "docs/plans/GROWTH-playbook.md",
+        "design/goal-ui/captures/journey-seeker-10/runner/**"
+      ],
+      "note": "D-462 execution repair: the existing journeys runner creates/decides through APIs at 1280/390; a11y reaches Send without sending; network proves one 390px retry. Add the existing workflow's manual seeker-journey mode with credentials confined to Actions, exact actor/company guards, actual UI steps, quote/ledger agreement and response-loss-safe cleanup. No new provider/payment/admin/production flag. Canonical irreversible outcome writes are forbidden; local MySQL terminal-state pixels are labelled separately and do not close the parent's live-outcome gap. Existing #2030/#2089 fixes are not duplicated. Full contract is in the packet's Seeker journey execution repair section."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/GROWTH-playbook.md",
+      "syncedTo": "D-468",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [
+        "QA-seeker-journey-live",
+        "SEARCH-universal"
+      ],
       "tier": 2,
       "id": "JOURNEY-seeker-10",
       "title": "Prove the seeker journey 10/10 live on phone and desktop before wide seeker outreach: search, company, request, honest next step, referred (D-462)",
       "lane": "journey-seeker-10",
-      "branch": "agent/queue/journey-seeker-10",
+      "branch": "agent/queue/journey-seeker-10-acceptance",
       "owns": [
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-seeker-10/**"
       ],
-      "note": "Gate for wide seeker outreach (D-462); one-to-one replies for the five target companies may go on meanwhile. Signed in as the demo seeker: land, search a company and a title with a city, open a company with and without a referrer, send a request (quote first), see the sent screen and My Requests, withdraw, get the referred outcome. At 390, 320 and 1280, keyboard and screen reader, slow network. Same pass rule and fix-row loop as JOURNEY-referrer-10."
+      "note": "Retained D-462 acceptance after the December 4 audit, not completed by its docs-only carrier. Prior audit/history stays on agent/queue/journey-seeker-10; this fresh carrier preserves remaining work (D-373 (6)). Wide seeker outreach stays gated. Existing #2030 quote recovery and #2089 seeker Inbox must pass their matching post-fix checks. Require the QA-seeker-journey-live output and SEARCH-universal wording, then actual signed-in company/title-plus-city search, company with/without referrers, quote-before-send, truthful sent state, My Requests, withdrawal and a truthful received-referral outcome at 390/320/1280, keyboard/screen reader and slow/offline. API-created requests, empty /landed, local fixtures and green navigation alone never certify the journey. Preserve the published proof and every current hold; no irreversible fabricated production outcome."
     },
     {
       "id": "SEARCH-jobs-more-sources",
@@ -914,12 +951,35 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "SEARCH-board-discovery-migration",
+      "title": "Add the guarded board/company candidate queue, monthly budgets/cursors and source-wide fenced backoff storage before discovery runtime (Base, D-465)",
       "row": "ROADMAP",
-      "packet": "docs/plans/SEARCH-every-company.md",
+      "packet": "docs/plans/SEARCH-board-discovery.md",
+      "tier": 1,
+      "lane": "search-board-discovery-migration",
+      "branch": "agent/queue/search-board-discovery-migration",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [],
+      "epic": "SEARCH-board-discovery",
+      "owns": [
+        "drizzle/deploy/0137_board_discovery.sql",
+        "e2e/board-discovery-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/SEARCH-board-discovery.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "December 4 D-200/D-223 ruling: SQL-only prerequisite, not a takeover of #2112. Reserved 0137_board_discovery.sql on December 5 against main c5b761ecc and all published origin migration paths (highest0136). Freeze the packet blueprint in red-first MySQL constraints before DDL. KIT_V4_BUILD_PLAN is reservation-only. Guarded apply twice, exact drift refusal, no backfill/old-table/runtime change. Production apply/checksum/schema/readiness proof precedes original schema-dependent landing; #2112 source contracts are evidence, not a dependency. No switch activation."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-board-discovery.md",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-465",
-      "dependsOn": [],
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "SEARCH-board-discovery-migration"
+      ],
       "epic": "ROADMAP",
       "id": "SEARCH-board-discovery",
       "lane": "search-board-discovery",
@@ -939,9 +999,108 @@
         ".env.example",
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "docs/plans/SEARCH-board-discovery.md"
       ],
-      "note": "Owner, Dec 3: 'we should get universal global companies job links'. Candidate table migration in this row (next free SQL number). Permitted hosts only (D-452): never SmartRecruiters, Rippling or BambooHR. Record Common Crawl terms and rate limits before the first run. BOARD_DISCOVERY_ENABLED off."
+      "note": "Owner D-465 source scope and original ID/carrier/owns preserved under the December 4 D-200/D-223 ruling: GPT-6.1 Sol · a23a retains #2112 pure preparation plus contracts/parser/transport/durable store/Drizzle/SELECT-only readiness/orchestration. Separate SQL prerequisite supplies its missing migration carrier; verified production SQL precedes schema-dependent landing. Common Crawl URL/metadata only, durable 100 total requests/UTC month and source-wide fencing/backoff; Wikidata enumeration is source_unavailable/policy_disallowed with zero queries pending authoritative permission or an evidence-checked permissible free path. Pure Wikidata fixtures/schema may proceed; no global/full completion claim. Seven candidate providers need the additional-provider row before catalog admission. Original registry ownership remains; coordinate final mounting with integration under D-314. BOARD_DISCOVERY_ENABLED stays false; this is planning, not runtime or activation proof."
+    },
+    {
+      "id": "SEARCH-board-discovery-providers",
+      "title": "Connect the four existing permitted career readers to typed ownership-proof and catalog dispatch before admitting all seven discovery providers (Base, D-465)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-board-discovery.md",
+      "tier": 2,
+      "lane": "search-board-discovery-providers",
+      "branch": "agent/queue/search-board-discovery-providers",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "SEARCH-board-discovery",
+        "SEARCH-jobs-more-sources"
+      ],
+      "epic": "SEARCH-board-discovery",
+      "owns": [
+        "shared/jobCatalog.ts",
+        "shared/jobCatalog.test.ts",
+        "shared/jobsIndex.ts",
+        "shared/jobsIndex.test.ts",
+        "server/jobsIndex.ts",
+        "server/jobsIndex.test.ts",
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "server/jobSources/careerBoards.ts",
+        "server/jobSources/careerBoards.test.ts",
+        "server/boardDiscoveryProviders.ts",
+        "server/boardDiscoveryProviders.test.ts",
+        "docs/plans/SEARCH-board-discovery.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Inspected exports support three catalog/index providers, not seven. Reuse Workable/Personio/Teamtailor/Recruitee through the new bounded adapter and actual fetchJobBoard dispatcher in greenhouse.ts. The exact extra careerBoards.ts/new test ownership permits factoring its existing read/pagination helper without fictitious company proof, preserving probeCareerBoard callers. Extend typed source/proof/catalog contracts with canonical regional evidence, policy/company proof, classifiers and complete-pagination/failed-partial semantics. Preserve existing three-provider behavior and cap transaction; no unrelated provider/module, guessed endpoint, flag or dependency. Discovery remains off until separate release acceptance."
+    },
+    {
+      "id": "SEARCH-board-discovery-integration",
+      "title": "Compose durable monthly discovery with the hourly scheduler and demand-first existing jobs-index admission, preserving proof, caps and replay recovery (Base, D-465)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-board-discovery.md",
+      "tier": 2,
+      "lane": "search-board-discovery-integration",
+      "branch": "agent/queue/search-board-discovery-integration",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "SEARCH-board-discovery",
+        "SEARCH-board-discovery-providers",
+        "SEARCH-jobs-index",
+        "SEARCH-careers-site-detect"
+      ],
+      "epic": "SEARCH-board-discovery",
+      "owns": [
+        "server/boardDiscoveryIntegration.ts",
+        "server/boardDiscoveryIntegration.test.ts",
+        "server/jobsIndexSweep.ts",
+        "server/jobsIndexSweep.test.ts",
+        "server/scheduledJobRegistry.ts",
+        "server/scheduledJobRegistry.test.ts",
+        "shared/scheduledJobs.ts",
+        "shared/scheduledJobs.test.ts",
+        "e2e/board-discovery.e2e.ts",
+        "AGENTS.md",
+        "docs/plans/SEARCH-board-discovery.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Compose the original harvester/store, not a second writer: hourly invocation resumes the current UTC-month cursor (a fixed 30-day lease is not a calendar month); jobs-index-sweep remains last. Coordinate the shared registry with original ownership under D-314. Seeker resolutions/website suggestions first, then eligible candidates by real live observed job count DESC NULL LAST with stable ties, then existing rest; archive row count is not job count. Token alone never supplies an official domain: independent exact-domain evidence then D-424 proof; unresolved stays queued and source-unavailable is not no jobs. Policy-admitted company candidates use the existing careers detector. All admission shares existing daily cap/ladder transaction and fenced response-loss reconciliation; existing sync/read API only. Off means zero discovery source/queue/proof operational reads. Sandbox/local fixtures only; independent index/careers flags retain their release gates."
+    },
+    {
+      "id": "SEARCH-board-discovery-release",
+      "title": "Release only accepted permitted-source discovery after composed SQL/sandbox and signed-in canonical proof, with explicit unavailable-source limits and rollback (Base, D-465)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-board-discovery.md",
+      "tier": 2,
+      "lane": "search-board-discovery-release",
+      "branch": "agent/queue/search-board-discovery-release",
+      "status": "todo",
+      "syncedTo": "D-468",
+      "dependsOn": [
+        "SEARCH-board-discovery",
+        "SEARCH-board-discovery-providers",
+        "SEARCH-board-discovery-integration"
+      ],
+      "epic": "SEARCH-board-discovery",
+      "owns": [
+        "shared/boardDiscovery.ts",
+        "shared/boardDiscovery.test.ts",
+        "e2e/board-discovery-release.e2e.ts",
+        "docs/qa/board-discovery.md",
+        "design/goal-ui/captures/board-discovery/**",
+        "docs/plans/SEARCH-board-discovery.md",
+        "docs/plans/assignments.json",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "AGENTS.md",
+        "docs/BUGFREE_GATE.md"
+      ],
+      "note": "Shared boardDiscovery.ts is switch-only; BUGFREE_GATE is evidence-only. No flip before verified production SQL, child outputs, accepted permitted source and composed DB/sandbox evidence, exact protected CI and existing canonical API/web identity/readiness checks. Prove signed-in title/company to Apply/request at 1280/390/320 plus keyboard/screen-reader, language and slow/error/offline honesty, then a scoped 24-hour watch. Wikidata enumeration remains explicitly unavailable/unverified: no disallowed API or global/full D-465 completion claim. No forced JOBS_INDEX_ENABLED/CAREERS_SITE_ENABLED activation; if off, prove sandbox composition without declaring live indexing. Rollback false preserves candidates/month cursor/consumed budget/cooldown. No runtime or release proof from this registration."
     },
     {
       "row": "ROADMAP",
@@ -1124,7 +1283,7 @@
       "lane": "flywheel-colleague-invite",
       "branch": "agent/queue/flywheel-colleague-invite",
       "status": "todo",
-      "syncedTo": "D-450",
+      "syncedTo": "D-468",
       "dependsOn": [],
       "owns": [
         "client/src/components/referrer-home/ColleagueInviteCard.tsx",
@@ -1133,6 +1292,14 @@
         "shared/colleagueInvite.ts",
         "server/colleagueInviteRoutes.ts",
         "server/colleagueInviteRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "design/goal-ui/captures/colleague-invite/**",
+        "AGENTS.md",
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/FLYWHEEL.md"
       ],
       "note": "Switch COLLEAGUE_INVITE_ENABLED starts off. Count only, never who is waiting; no ledger write, no credit, no badge (D-055). Proof: 1280/390 captures of the card on and off, a test that no reward row is written.",
