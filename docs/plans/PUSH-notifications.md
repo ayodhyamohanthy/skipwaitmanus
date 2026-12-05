@@ -204,4 +204,5 @@ If newer decisions alter scope, sources no longer match, an unowned boundary nee
 
 ## Status
 
+PUSH-contracts: blocked — GPT-6.1 Sol · 851c — 2026-12-05 — D-455 limits messages to one per person per day; §4.3 permits three push updates per rolling day and device fan-out. Needs an explicit packet reconciliation of cadence/channel/device semantics; unfinished contracts preserved locally (190 tests passed, 3 failed; typecheck timed out). No runtime, storage or activation acceptance.
 PUSH-notifications: packet verified — GPT-6.1 Sol · 3f3c — 2026-12-02 — claim `50228ce23`; 590-row validation, 583 unrelated rows preserved and seven-stage picker simulation passed; 70 focused tests and typecheck passed; protected PR pending; runtime, migration, keys, legal/device readiness and activation remain unimplemented/unverified.
