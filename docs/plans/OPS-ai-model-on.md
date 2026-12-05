@@ -26,7 +26,27 @@
 
 **Human (D-454):** a seeker staring at a blank note wants help to sound credible, and fears sounding generic. A draft they edit keeps them in control (self-determination). **Agent (D-443):** an agent acting for the person gets the same drafts under the person's grant.
 
+## OPS-ai-durable-caps execution contract
+
+- **Count caps:** start at 20 provider attempts per canonical person per UTC day (D-138), plus a conservative engineering global cap of 200 attempts per UTC day. The global cap is changeable; neither cap is a paid allowance or spending authorization. Cover all general AI helpers and both custom and legacy provider paths.
+- **Identity and storage:** authenticated callers pass the server-resolved canonical person, never an account/client identity or a trusted client-body value. Consume the global and person buckets together in one atomic existing `consumeDurableLimits` transaction using `workEmailOtpRateLimits`; no new migration. Hash and namespace counter keys; store no prompt, email or position data in them.
+- **Failure and recovery:** invalid identity or a missing/failing store means no provider call and a deterministic fallback. Failed or timed-out provider attempts remain spent. At a cap, plainly tell the person it resets at midnight UTC, preserve an editable fallback, and return valid JSON for structured features. Never retry through a second provider in the same request.
+- **Release boundary:** these are count caps only, not a dollar-liability reservation or proof of a credit-backed hard stop. Provider hard stop, actual account settings, dataflow/consent and live proof remain owner release tasks. No activation, new dependency/environment variable or legal-page mutation; `AI_MODEL` stays empty.
+
+**Exact planned targets:** `server/_core/modelRouter.ts`, `server/_core/modelRouter.test.ts`, `server/_core/modelRouter.usage.test.ts`, `server/ai.ts`, `server/ai.test.ts`, necessary caller extension `server/routers.ts` and `server/routers.ai.test.ts`, and `docs/plans/OPS-ai-model-on.md`. D-370 permits the caller extension; authenticated callers must supply canonical person identity without trusting the client body.
+
+**10/10 precheck (acceptance to prove, not proof):** every seeker/referrer and general helper, both provider paths, supported languages, keyboard/screen-reader use, desktop/phone, entry path and country must retain an honest editable suggestion/fallback. Prove canonical-person sharing across accounts, atomic person/global limits under concurrency and restarts, UTC rollover, invalid identity, missing/erroring storage, empty/error/slow/offline states, spent failures/timeouts, valid structured JSON and no second-provider retry. Cap/reset copy must be plain, with no false success; users remain in control. Source tests and signed-in desktop/phone live evidence remain unverified release requirements.
+
+**Read receipt (takeover):** main `27d24e590` (refreshed from `4a125a8d5`); D-138/D-466/D-475 and latest D-477; `docs/BRIEF.md`, `docs/PRD.md`, `AGENTS.md`, `docs/BUILD_CONTINUITY.md`, `COLLABORATION.md`, `docs/BUGFREE_GATE.md` and `docs/KIT_V4_BUILD_PLAN.md` process sections read. Prior branch history: empty claim `6ed004133` and takeover `1446a4bb9` only; no PR.
+
+## Privacy sentence — DRAFT FOR OWNER APPROVAL ONLY
+
+Proposed sentence: “When you choose an AI helper, Microsoft Azure OpenAI processes the text and any profile or résumé information you submit to generate a suggestion; Microsoft does not use these prompts or responses to train foundation models without permission, and may process them for abuse monitoring.”
+
+Source receipt: [Microsoft Azure OpenAI data privacy](https://learn.microsoft.com/en-us/azure/foundry/responsible-ai/openai/data-privacy), official page verified by parent; page changelog Nov 17 2026, retrieved Dec 6 2026. The sentence is a paraphrase, not a verbatim quote or legal recommendation. Neither zero retention nor deployed provider/account settings is verified. A provider change requires new owner review of the sentence. `TrustPrivacy` remains untouched.
+
 ## Status
 
+- Dec 6 2026: `OPS-ai-durable-caps` takeover — GPT-6.1 Sol · e0c2; source implementation/testing in progress **UNVERIFIED**; `AI_MODEL` kept empty.
 - Dec 5 2026 (D-475): steps 1 and 4 split out as runnable `todo` row `OPS-ai-durable-caps` (durable per-person/global daily AI caps across restarts + drafted Privacy line in this packet, `AI_MODEL` kept empty); `OPS-ai-model-on` stays at `owner` solely for steps 2-3 (owner Privacy approval + Worker secrets) and step 5's post-secret live check.
 - Dec 3 2026: registered by Claude Code · a746 (D-466). Parked at owner for steps 2 and 3. Nothing is switched on.
