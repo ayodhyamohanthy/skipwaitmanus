@@ -228,7 +228,64 @@ broad run without claiming a full pass. Exact-head required CI, real-MySQL journ
 and canonical release readiness remain required. No test timeout or assertion was
 changed to hide that result.
 
+### OPEN-seeker-optin continuation receipt — December 5, 2026
+
+Primary `GPT-6.1 Sol · 6bde` read D-425–D-468 against preflight main
+`217dc274a4a7c3754e7c0b26a081e0bd8bc68490`, plus `docs/BRIEF.md`,
+`docs/PRD.md`, `AGENTS.md`, `docs/BUILD_CONTINUITY.md`, `COLLABORATION.md`,
+`docs/DELEGATION.md`, `DESIGN.md`, `docs/MAGIC_GAUGE.md` and `docs/AGENT_READY.md`.
+Prior claim `cf251395b` and takeover `c862bbc7f` contain only empty markers;
+integration `80764f649` matches that main's content. Remote PR search is pending.
+The bound goal is explicit private seeker consent for chosen directory companies
+and open roles. D-460/D-461 govern separate RSEARCH rows; D-425 remains this row's
+scope. Full implementation, preview binding and acceptance are **UNVERIFIED**.
+`OPEN_TO_REFERRALS_ENABLED = false`; the pilot list is empty.
+
+**D-437 10/10 precheck (to prove):**
+
+- Keyboard and screen-reader completion at 1280 desktop and 390/320 phone widths;
+  readable in every supported language (currently English), with controlled
+  country selection for any country, never free text.
+- Consent starts unchecked; the exact anonymous preview precedes the grant.
+  Exclude own employer across every canonical alias, blocked pairs and unsafe
+  viewer cohorts; bind idempotency to the canonical owner and validated body.
+- Immediate serialized revocation invalidates grants and closes open interests;
+  stale roles refuse without partial effects.
+- Loading, empty, error, slow-network and offline states retain choices; only a
+  user-requested retry, revalidated before writing, can submit them. Switch off
+  means no data reads or UI. No price, login, legal or migration change.
+
+**Human:** After a sent request or in Settings, a seeker wants more genuine
+opportunities, fears employer exposure and loss of control, and expects to choose
+who may find them. Self-determination (Ryan & Deci 2000) and uncertainty reduction
+(Hirsh, Mar & Peterson 2012), as named in `docs/PSYCHOLOGY.md`, support explicit
+choices, an exact preview and immediate revocation: what they would thank us for.
+
+**Technical ruling needed:** How should a company's exact preview represent
+variants that differ by viewing referrer, and bind the seeker's approval so later
+reads cannot widen it? Boundaries above require each company's actual variant
+before grant, k computed after viewer-specific blocks and eligibility filters,
+and no later field escalation. Primary checked `shared/openToReferrals.ts:47–55`
+and all six models in `drizzle/schema.ts:1813–1938`: consent accepts the full
+profile and targets without preview confirmation; consents, targets and card
+grants have no approved variant or field ceiling. The transaction's `bodyHash`
+requirement binds validated-input replay only, not the preview shown. These
+strict validators alone do not implement that preview contract. A clearly
+labelled maximum-fields preview could represent the current grant without new
+storage, but changes the literal actual-variant promise and needs a ruling first.
+
+**Recommendation only, not adopted:** Preserve the packet by defining multiple-
+viewer preview semantics and one shared viewer-filtered cohort evaluator; add
+typed actor/selection/policy/expiry-bound confirmation and a durable approved
+field set per company/role (or an explicitly chosen viewer), refuse stale
+previews and cap subsequent card reads to that field set. Storage additions
+would need new additive SQL, never edits to immutable 0131, followed by matching
+models/readiness. This checkpoint creates no rule or queue child and grants no
+migration or production-write permission.
+
 ## Status
+
+- OPEN-seeker-optin: blocked — GPT-6.1 Sol · 6bde — 2026-12-05 — `agent/queue/open-seeker-optin` @ [80764f649](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/80764f649c8367ef892e5c75c457663c4cb28bcc): recorded preview-binding gap; technical ruling needed; full implementation, runtime/UI QA and acceptance UNVERIFIED; feature off.
 - OPEN-contracts: built — Cline GPT-6 · b421 — 2026-12-01 — `agent/queue/open-contracts`: strict shared contracts, 55 contract tests and six-table migration blueprint; 64 focused tests, typecheck and repository audits passed; full gate and protected PR CI pending, feature off.
 - OPEN-migration: make green — GPT-6.1 Sol · 1af9 — December 2, 2026 — [#1876](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1876): replay metadata and FK drift setup repaired without changing the six-table DDL; all 17 isolated real-MySQL 8.0.46 scenarios pass, including partial/replay, drift refusal, concurrent pair uniqueness and quota rollback. Required CI and production checksum acceptance pending; feature off.
 - OPEN-schema: built — Codex GPT-6 · 6f78 — 2026-12-03 — `agent/queue/open-schema`: recovered six 0131 models and read-only readiness declarations; red-first 15 failures, focused 250/250, typecheck/build/audits passed; full local suite hit an unchanged picker timeout, protected CI/MySQL journeys/live readiness pending; feature off.
