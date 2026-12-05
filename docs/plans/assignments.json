@@ -286,7 +286,7 @@
       "tier": 2,
       "lane": "picker-read-allowance",
       "branch": "agent/queue/picker-read-allowance",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-470",
       "dependsOn": [],
       "epic": "D-212",
