@@ -1299,6 +1299,7 @@
         "design/goal-ui/captures/colleague-invite/**",
         "AGENTS.md",
         "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/FLYWHEEL.md"
       ],
       "note": "Switch COLLEAGUE_INVITE_ENABLED starts off. Count only, never who is waiting; no ledger write, no credit, no badge (D-055). Proof: 1280/390 captures of the card on and off, a test that no reward row is written.",

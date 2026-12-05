@@ -64,7 +64,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 **What a smart critic says:** none of these turns until a few companies have referrers. Facebook didn't go viral on day one; it went dense at one campus first. Our first move stays founder seeding at 5 companies, and the loops above keep the wheel turning once seeded.
 
 ## 6. Status
-- FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — default-off route/card, 179 focused tests, typecheck/build and local 1280/390/320 on/off/recovery proof pass; exact-head required CI and production release unverified.
+- FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
 
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
@@ -161,5 +161,19 @@ controls, with no public private-count indexing or new agent privileges.
 Loop L4 feeds company supply/reach; only the consent-gated fixed
 `journey_colleague_invite_copied` event is added, with no recipient/company
 or request properties. Required CI and any later activation remain separate.
+
+### Required-CI correction
+
+[CI 47454066746](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47454066746)
+passes typecheck, both production builds, real-MySQL e2e journeys and unit
+shards 1/3 and 3/3. Shard 2/3 reports one failure: the existing
+`scripts/goalUiCoverage.test.ts` requires the new component in
+`GOAL_UI_COVERAGE.md` §4. Add that owning-row line and the affected doc path;
+no runtime or test assertion changes. Its failing log is the repro, not a
+reason to rerun a red check before repair. The next exact-head CI is required;
+the original failure is retained, not called green.
+After that correction, the unchanged catalogue check passes all four tests
+locally. No runtime delta or repeat local production build is introduced.
+
 
 
