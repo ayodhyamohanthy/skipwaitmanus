@@ -17,6 +17,23 @@ import {
 } from "./sync";
 
 describe("lever source fetch (D-174-job-sources-more)", () => {
+  it.each([LEVER_API_HOST, LEVER_EU_API_HOST])("keeps validators on %s board JSON only and propagates 200 / 304", async host => {
+    const etag = 'W/"lever-v1"';
+    const urls: string[] = [];
+    let changed = true;
+    const fetchImpl: NonNullable<NonNullable<Parameters<typeof fetchLeverJobBoard>[1]>["fetchImpl"]> = async (url, options) => {
+      urls.push(String(url));
+      expect(options?.headers).toMatchObject({ "if-none-match": etag });
+      const response = changed ? new Response("[]", { headers: { etag } }) : new Response(null, { status: 304 });
+      changed = false;
+      return response;
+    };
+    const source = { provider: "lever", boardToken: "acme", etag };
+    expect(await fetchLeverJobBoard(source, { fetchImpl, host, skipCrawlDelay: true })).toMatchObject({ ok: true, notModified: false, etag, jobs: [] });
+    expect(await fetchLeverJobBoard(source, { fetchImpl, host, skipCrawlDelay: true })).toEqual({ ok: true, notModified: true, etag, bytes: 0 });
+    expect(urls).toEqual(Array(2).fill(`https://${host}/v0/postings/acme?mode=json`));
+  });
+
   it("allows Lever API hosts (api.lever.co and api.eu.lever.co)", () => {
     expect(LEVER_API_HOST).toBe("api.lever.co");
     expect(LEVER_EU_API_HOST).toBe("api.eu.lever.co");
@@ -46,7 +63,7 @@ describe("lever source fetch (D-174-job-sources-more)", () => {
     );
     expect(result.ok).toBe(true);
     expect(requestedUrl).toContain("https://api.eu.lever.co/v0/postings/eutest?mode=json");
-    if (result.ok) {
+    if (result.ok && !result.notModified) {
       expect(result.jobs).toHaveLength(1);
       expect(result.jobs[0].externalId).toBe("eu-job-1");
     }
@@ -77,7 +94,7 @@ describe("lever source fetch (D-174-job-sources-more)", () => {
       { fetchImpl: async () => new Response("[]", { status: 200 }), skipCrawlDelay: true }
     );
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.jobs).toHaveLength(0);
+    if (result.ok && !result.notModified) expect(result.jobs).toHaveLength(0);
 
     // 2. An unverified source that returns [] stays unverified in statusAfterSuccessfulFetch
     const row: CatalogSourceRow = {

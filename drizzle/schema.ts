@@ -427,6 +427,7 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   verifiedAt: timestamp("verifiedAt"),
   lastFetchedAt: timestamp("lastFetchedAt"),
   lastCount: int("lastCount"),
+  etag: varchar("etag", { length: 255 }), // 0136; exact strong/weak board validator, never public
   status: mysqlEnum("status", ["verified", "unverified", "failing"]).default("unverified").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
