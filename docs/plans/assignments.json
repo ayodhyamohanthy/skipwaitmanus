@@ -2626,7 +2626,7 @@
       "lane": "open-referrer",
       "branch": "agent/queue/open-referrer-cards",
       "status": "todo",
-      "syncedTo": "D-425",
+      "syncedTo": "D-474",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -2640,7 +2640,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390.",
+      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390. Re-synced through D-474 (2026-12-05): D-471 makes consent+targets/bodyHash the disclosure ceiling, never live profile/resume/history; current-policy grants only; strict card response validation; matched role in consent company targets. One shared cohort evaluator after consent, work-email, own-employer across linked accounts, blocks and role/company guards serves reads and interest writes; coarse omits preference+role, below remaining k is withheld, no filters/count/cohort exposure, references never authorize. Packet carries revoke/block/access-change tests and signed-in 1280/390/320 accessible journey acceptance; runtime/UI/live/pilot proof remains unverified. Switch false, pilot empty, immutable 0131 unchanged; RSEARCH stays separate.",
       "epic": "OPEN"
     },
     {

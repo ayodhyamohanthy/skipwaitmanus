@@ -9,7 +9,7 @@ Why: the owner's growth question ("referrers can see all candidate profiles ... 
 1. **Consent is its own.** A seeker opts in explicitly, at the moment after a request is sent ("Let other verified employees at <Company> find you too?") or from settings. Never pre-ticked, never inferred from the employer talent consent (`talentDiscoveryConsents` is for employers; this consent is for referrers at chosen companies). Versioned like that table; revocable at any time, effective at once.
 2. **Targets.** The seeker picks up to 5 directory companies and, per company, up to 10 open roles from that company's job list (`catalogJobs`). Discovered (non-directory) companies have no referrers yet and are not targets.
 3. **Never the own employer.** A card is never shown to any verified employee of a company that matches a verified work email on any account of the seeker's canonical person (the own-employer guard's person reads, `server/ownEmployerGuard.ts`, `shared/ownEmployer.ts`), at opt-in and again at every read. Blocked pairs never see each other (`server/blockedPairs.ts`).
-4. **Anonymous card, fixed fields.** Job function, a level band, region or remote preference, and the target role at the referrer's company. No name, photo, resume, school, employer, free text or link. A card is shown only when at least 3 opted-in seekers at that company share its visible fields; otherwise it shows function and level band only (k = 3, changeable). The seeker sees an exact preview before opting in.
+4. **Anonymous card, fixed fields.** Job function, a level band, country or remote preference, and the target role at the referrer's company. No name, photo, resume, school, employer, free text or link. A matched card requires at least 3 eligible opted-in seekers at that company sharing its visible fields; otherwise a coarse card shows function and level band only when at least 3 share those remaining fields, or the card is withheld (k = 3). Before opting in, the seeker previews the maximum-disclosure matched card for each chosen company and role from the exact body about to be submitted, not a per-viewer variant (D-471; disclosure ceiling below).
 5. **Referrer scope.** Only a verified referrer (`isVerifiedReferrer`) sees cards, only for their own verified company, only while their work email is verified.
 6. **Interest is role-tied and capped.** "Interested" requires picking one open role at the referrer's own company. At most 5 interests per referrer per ISO week (changeable, the D-087 link-cap pattern); at most one open interest per referrer-seeker pair.
 7. **The seeker decides.** An interest appears in the seeker's **Interested in you** tab with one email (D-060: at most one such email per person per day, preferences respected). Accept turns it into a normal referral request to that referrer for that role through the existing creator and the D-050 personal-link routing; decline is silent to the referrer ("Closed"); no answer in 14 days closes it quietly.
@@ -240,7 +240,59 @@ broad run without claiming a full pass. Exact-head required CI, real-MySQL journ
 and canonical release readiness remain required. No test timeout or assertion was
 changed to hide that result.
 
+### OPEN-referrer-cards re-sync and acceptance handoff — December 5, 2026
+
+Official RESYNC: `GPT-6.1 Sol · ffae`, decisions through D-474. Current-main
+read receipt: `51711e3711e3a5534d28c421c4961781d289fe51`; shared strict coarse/matched
+contracts (`shared/openToReferrals.ts`) and the six existing models
+(`drizzle/schema.ts:1813–1938`) checked read-only. The assignment handoff records
+prior card carrier `ace96a4f3` on `agent/queue/open-referrer-cards`, with no PR
+found. D-471 answers the separate seeker-preview question at draft PR #2131;
+that answer is not card runtime proof.
+
+D-426/D-427 retain this existing v1 task. D-460/D-461's RSEARCH work remains
+separate. The remaining D-426–D-474 entries add no other scope, DDL, price,
+login, legal or switch change for this row. `OPEN_TO_REFERRALS_ENABLED` stays
+false, the pilot list stays empty and immutable migration 0131 is unchanged.
+The existing D-471 disclosure-ceiling section above is the policy authority;
+this handoff adds executable acceptance, not storage or another policy.
+
+Required runtime tests in the card row's owned files, before acceptance:
+
+- Read fields only from the approved consent and its targets bound by `bodyHash`,
+  never a live profile, resume, account or request history. Editing a profile
+  after granting cannot widen a card; an older-policy grant returns no card.
+  Strict `openReferralCardSchema` response validation refuses unknown fields
+  before sending; a matched role belongs to that consent's company targets.
+- Use one shared cohort evaluator for reads and new interest writes, after
+  current consent/policy, verified work email, own-employer checks across linked
+  accounts, blocks and role/company guards. Prove matched k = 3, coarse omitting
+  both preference and role, and withholding below the remaining coarse k = 3.
+  Filters, counts and cohort membership never leave the server.
+- Prove cross-user and cross-viewer denial: a viewer/company/consent-bound
+  reference is not authorization. Revoke, block, work-email/access change,
+  changed company or closed role must be reevaluated on reads and interest
+  writes, including a reference issued before the change. Interest writes use
+  the same evaluator rather than trusting the earlier card.
+
+10/10 precheck (D-430/D-434/D-437/D-438/D-442/D-443/D-454/D-462): before release,
+prove the seeker ceiling/revocation and referrer card/interest journeys signed
+in as each audience at desktop 1280 and phone 390/320, with keyboard and screen
+reader, supported languages, every supported entry path/location and explicit
+loading, empty, error, slow-network and offline states. The first interaction
+must explain the real next action and privacy limit; signed-in agents receive
+only their user's access. Attach test logs and live captures before claiming
+acceptance; runtime, UI, live and pilot acceptance are all unverified here.
+
+Human: a seeker choosing companies wants relevant opportunities, fears employer
+disclosure and expects the approved ceiling and instant revocation; a referrer
+wants useful anonymous candidates without identity leaks or pressure. Honest
+uncertainty reduction (Hirsh, Mar & Peterson 2012) and autonomy (Ryan & Deci 2000),
+as cited in `docs/PSYCHOLOGY.md`, make those limits and choices explicit. Both
+should thank us if they see exactly how it works; acceptance must prove that.
+
 ## Status
+- OPEN-referrer-cards: re-sync candidate through D-474 — GPT-6.1 Sol · ffae — 2026-12-05 — docs acceptance handoff only; runtime/UI/live/pilot acceptance unverified; feature off.
 - OPEN-contracts: built — Cline GPT-6 · b421 — 2026-12-01 — `agent/queue/open-contracts`: strict shared contracts, 55 contract tests and six-table migration blueprint; 64 focused tests, typecheck and repository audits passed; full gate and protected PR CI pending, feature off.
 - OPEN-migration: make green — GPT-6.1 Sol · 1af9 — December 2, 2026 — [#1876](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1876): replay metadata and FK drift setup repaired without changing the six-table DDL; all 17 isolated real-MySQL 8.0.46 scenarios pass, including partial/replay, drift refusal, concurrent pair uniqueness and quota rollback. Required CI and production checksum acceptance pending; feature off.
 - OPEN-schema: built — Codex GPT-6 · 6f78 — 2026-12-03 — `agent/queue/open-schema`: recovered six 0131 models and read-only readiness declarations; red-first 15 failures, focused 250/250, typecheck/build/audits passed; full local suite hit an unchanged picker timeout, protected CI/MySQL journeys/live readiness pending; feature off.
