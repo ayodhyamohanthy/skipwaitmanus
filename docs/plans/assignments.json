@@ -718,6 +718,9 @@
         "server/locationRoutes.test.ts",
         "client/src/components/location/LocationPicker.tsx",
         "client/src/components/location/locationPicker.test.tsx",
+        "server/_core/index.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/goal/discovery/GoalJobs.tsx",
         "docs/plans/SEARCH-universal.md"
       ],
       "note": "GET /api/locations?q= returns places labelled 'Bengaluru, Karnataka, India' with Remote and 'Remote in <country>'; splitTrailingLocation reads the gazetteer for any place of up to 3 words, with or without 'in'. The picker on /explore, /jobs and the landing box uses it. Public read endpoint for agents (D-443). Captures at 390, 320 and 1280; keyboard and screen reader."
