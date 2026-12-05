@@ -120,7 +120,7 @@ Next available deploy migration number at build time (currently `0138_user_feedb
 
 ## Status
 
-- `FEEDBACK-contracts`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
+- `FEEDBACK-contracts`: in progress — GPT-6.1 Sol · 492d — 2026-12-05 — branch agent/queue/feedback-contracts
 - `FEEDBACK-migration`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
 - `FEEDBACK-api`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
 - `FEEDBACK-ui`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
