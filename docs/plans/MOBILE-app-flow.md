@@ -40,8 +40,10 @@ Prices, plan contents, money rules, legal text (Terms, Privacy, Refund wording, 
 
 The work-email-only referrer's Find personal-login nudge remains unbuilt, as merged
 [#1744](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1744) records. Its registered
-[`D-057-referrer-continuity.find` child](D-057-referrer-continuity-find.md) consumes the real
-personal-login linking/UI result before adding the nudge on both existing discovery frames.
+[`D-057-referrer-continuity.find` child](D-057-referrer-continuity-find.md) remains draft preparation
+awaiting the actual hook and reusable personal-login sheet from its UI dependency; see its
+[dependency evidence and resume requirements](D-057-referrer-continuity-find.md#dependency-evidence-and-resume-requirements).
+It must consume that real linking/UI result before adding the nudge on both existing discovery frames.
 Registration is neither nudge nor release completion and does not reopen completed `MOBILE-both-prompt`.
 D-421 kept `MOBILE_LANDING_V2`, `MOBILE_SIGNIN_V2` and `BOTH_ROLES_PROMPT` off; D-435 (4) then released the first two
 in MOBILE-v2-release after agent journeys at 390 and 320, with the comparison after launch and the real-phone check the founder's (D-434).
