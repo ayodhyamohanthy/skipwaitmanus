@@ -2848,17 +2848,19 @@
       "lane": "open-metrics",
       "branch": "agent/queue/open-metrics",
       "status": "todo",
-      "syncedTo": "D-425",
+      "syncedTo": "D-473",
       "dependsOn": [
         "OPEN-schema"
       ],
       "owns": [
+        "shared/openToReferralsMetrics.ts",
+        "shared/openToReferralsMetrics.test.ts",
         "server/openToReferralsMetrics.ts",
         "server/openToReferralsMetrics.test.ts",
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events.",
+      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration.",
       "epic": "OPEN"
     },
     {
