@@ -61,6 +61,24 @@ integration, real local HTTP and desktop/phone browser captures, typecheck,
 production build and required CI. Dark production acceptance proves only the
 route is unavailable; activation and real coverage gains remain unverified.
 
+Local proof, December 5: an isolated MySQL 8.0.46 database built from the unchanged
+head schema exercised the real directory and catalog adapter through HTTP.
+Title/location aliases, no-store, paused/full candidate refusal, closed jobs,
+stale/future source refusal, paused/full target presence and strict query refusal
+passed. The fixture uses UTC sessions/serialized timestamps like CI; no production
+data, provider, money or schema mutation was performed.
+
+The mounted company-page component passed Chromium at 1280/390/320: company/job
+links, desktop keyboard access, no horizontal overflow or uncaught page errors,
+offline suppression with the original request action retained, and navigation to
+the alternative company. [Captures and results](../../design/goal-ui/captures/meanwhile/)
+are fictional local data with a preview-only true transform; the real switch stays
+false. Primary job/auth reads in that preview are explicit fixtures, not signed-in
+or production acceptance. Phone viewport inspection confirmed the suggestions
+remain usable above the fixed navigation; a full-page capture's fixed bar can cross
+content at the original viewport boundary. Typecheck, focused regressions, build
+and exact required CI are recorded on [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122).
+
 ## 3. `MATCH-best-bets`: your best referral bets, before you type (seeker, Tier 2, after `SEARCH-jobs-index`)
 
 **Human:** a seeker with a résumé but no clear list of where to aim. They want to know where they'd be a strong candidate and where someone can actually refer them. They fear spraying requests and being ignored. They expect the product to know them after one upload. **Principle:** intent before they type (D-442 gauge 1); endowed progress; the IKEA effect (they pick, we suggest).
@@ -78,4 +96,4 @@ route is unavailable; activation and real coverage gains remain unverified.
 ## Status
 
 - Dec 3 2026: registered by Claude Code · a746 (D-456). No switch is turned on by this packet.
-- SEEKER-meanwhile: in progress — GPT-6.1 Sol · c9a7 — 2026-12-05 — branch `agent/queue/seeker-meanwhile`; contract/mount scope recorded, implementation and acceptance unverified.
+- SEEKER-meanwhile: GPT-6.1 Sol · c9a7 — 2026-12-05 — dark API/UI built on [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122); 121 focused tests, typecheck, token/migration/trigger guards, build, isolated MySQL HTTP and 1280/390/320 browser proof pass; required CI, canonical dark-release and activation unverified.
