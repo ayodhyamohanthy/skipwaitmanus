@@ -24,6 +24,43 @@ Chosen by a Claude Code session after reading the open queue so none duplicates 
 
 **Owns:** `server/similarCompanies.ts`, `server/similarCompanies.test.ts`, `shared/similarCompanies.ts`, `client/src/pages/explore/MeanwhileCompanies.tsx`, `client/src/pages/explore/meanwhileCompanies.test.tsx`. Switch `MEANWHILE_ENABLED`, off. A public read route (D-443) lets agents see the same suggestions.
 
+### SEEKER-meanwhile implementation contract (D-200/D-456)
+
+`GET /api/companies/:slug/similar` is public and `no-store`, behind the shared
+`MEANWHILE_ENABLED=false` constant. Strict optional `q` (title, at most 200
+characters) and `loc` (at most 80) filter stored open jobs. Unknown/hidden
+companies return 404; a company with any joined verified employee returns no
+suggestions, even when that employee is paused or full. Candidates must be
+listed, have a nonempty matching industry and shared directory function, and
+pass the directory's existing capacity predicate. No employee fields leave
+the service. Only verified catalog sources fetched within the last hour qualify;
+failed, future-dated, stale or closed records never support an availability claim.
+Return at most three companies with up to three matching jobs each; this is a
+sample, never a complete-list or referral-outcome promise. No provider or
+refresh runs on this read. The existing request and quote paths are unchanged.
+
+Owned integration extends only to `server/_core/index.ts` (route registration),
+`client/src/pages/explore/CompanyJobs.tsx` and its existing tests (mount below
+the waiting explanation with the active title/location filters), the shared
+contract tests, and the affected `AGENTS.md`/`docs/PRD.md` descriptions. The
+suggestions load only after the primary jobs read settles. They use real links,
+44px touch targets, wrapping names/titles and existing Goal tokens; no new
+palette, dependency, migration, environment key or production activation.
+
+Visual lock: the existing company-page render and `DESIGN.md` own the white
+canvas, Instrument Sans hierarchy, hairline-separated rows, ink links and the
+single existing black request action. The new block inherits that world.
+Precheck: signed-out and signed-in seekers, keyboard/screen-reader navigation,
+320/390/1280 widths, supported-language text handling, missing/long fields,
+loading/error/offline and company/filter changes; optional failures preserve
+the original request. Consent-gated shown/opened events measure the new entry
+against the existing request-created funnel. No measured improvement is claimed.
+
+Validation: contract/refusal and service/route regressions, component/filter
+integration, real local HTTP and desktop/phone browser captures, typecheck,
+production build and required CI. Dark production acceptance proves only the
+route is unavailable; activation and real coverage gains remain unverified.
+
 ## 3. `MATCH-best-bets`: your best referral bets, before you type (seeker, Tier 2, after `SEARCH-jobs-index`)
 
 **Human:** a seeker with a résumé but no clear list of where to aim. They want to know where they'd be a strong candidate and where someone can actually refer them. They fear spraying requests and being ignored. They expect the product to know them after one upload. **Principle:** intent before they type (D-442 gauge 1); endowed progress; the IKEA effect (they pick, we suggest).
@@ -41,3 +78,4 @@ Chosen by a Claude Code session after reading the open queue so none duplicates 
 ## Status
 
 - Dec 3 2026: registered by Claude Code · a746 (D-456). No switch is turned on by this packet.
+- SEEKER-meanwhile: in progress — GPT-6.1 Sol · c9a7 — 2026-12-05 — branch `agent/queue/seeker-meanwhile`; contract/mount scope recorded, implementation and acceptance unverified.
