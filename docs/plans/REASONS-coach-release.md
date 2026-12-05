@@ -5,7 +5,7 @@
 Status: GPT-6.1 Sol · 7ba1 — December 1, 2026 — packet and five-child v1 split on `agent/architect/reasons-coach-release`, [claim bee3d1731](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/bee3d1731a59ae4dc262992c212b3def217fa6e2); runtime, migration, funding, activation and live acceptance remain unverified.
 
 ### Child status
-- `REASONS-coach-migration`: locally verified candidate — Codex GPT-6 · 5489 — 2026-12-06 — [takeover 9c9eb3f41](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/9c9eb3f419b35de624a5df71559b626fcf947451); recovered published SQL/test handoff; 32 MySQL scenarios, official runner apply/replay, 25 focused tests, typecheck/build and structural guards pass; full-suite/required CI and production acceptance pending.
+- `REASONS-coach-migration`: candidate — Codex GPT-6 · 5489 — 2026-12-06 — [PR #2164](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2164); [CI on a281f36d1](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47576200929) passes 13,549 unit tests and all 275 journeys (32 coach), apply-twice/typecheck/build; newer-main integration pushed, final-head CI and production acceptance pending.
 - `REASONS-coach-contracts`: implemented — GPT-6.1 Sol · 6051 — 2026-12-03 — [takeover 7d3fe3fa2](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/7d3fe3fa20f5fb840771ac6fa4d7cf2b70585f71); strict contracts, integer liability and five-table manifest pass focused local proof; required CI, migration, durable enforcement and activation remain unverified.
 - Source baseline: main `e3818548e61c99c898bf8dce2d5c90fb3caf8434`, integrated at
   `264cdf89d105f1b0ada56ad2375f6bff0f6e6b38`; fetched main
@@ -263,7 +263,8 @@ on all five and owns only switch/assertions, current docs and release evidence.
 | `REASONS-coach-provider-route` | Existing route/test, new provider/test, minimal index registration; `.env.example`, Worker passthrough, exact config-contract test | Contracts + store; sole-provider/no-fallback, bounded I/O, closed failures and safe config proof |
 | `REASONS-coach-ui-qa` | Existing coach/lowercase test, actual AskDrawer/Ask integration tests, `e2e/reasons-coach.e2e.ts` and scoped captures | Contracts + guarded route; real mounted Send paths and 1280/390 evidence |
 
-No migration number reserved now: recheck main, open claims and KIT §5 at build.
+Migration 0138 is allocated in the handoff below and KIT §5; recheck current
+main and open claims before any later migration allocation.
 Shared contract flag/test is a deliberate sequential contracts→release handoff;
 shared docs follow D-314, preserving others' changes. No whole-folder source owns.
 Out: generic model router/LLM, customer credit ledger, billing, authentication,
@@ -303,6 +304,18 @@ secrets publication, spending, production activation by any build child.
   root=NULL, highWater=NULL)` and zero funding rows. Typecheck, production build,
   25 focused contract/route tests, token audit, migration lint, deploy-trigger
   coverage, task scope and parsed-decision assignment validation pass.
+- **Integration/CI proof:** main `0bb692b2f` integrated as `a281f36d1`;
+  [exact CI 47576200929](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47576200929)
+  passes 13,549 unit/component/route tests (18 skipped), all 275 journeys including
+  all 32 coach cases, base migrations `69 applied` then `0`, typecheck/build and
+  structural gates. Local integrated checks also pass typecheck, 32 MySQL cases
+  and 62 focused tests. The broad local suite was stopped after unrelated process
+  and DOM timeout failures under concurrent load; no full local pass is claimed.
+  Main `130bab955` was subsequently integrated at `8e669a847`; it changes the
+  Hindi font package/lock, so frozen installation is isolated in this worktree
+  after the required initial shared dependency symlink. Required CI on the final
+  PR head and production application remain separate. [PR #2164](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2164)
+  carries the bounded handoff and current check state.
 - **Decision check:** D-094/D-204/D-264 remain the questions-only/free-only ceiling;
   D-428 authorizes dark build, not spend. D-434/D-437 require audience/release proof,
   not synthetic proof relabeled as live. D-457 preserves revenue; no wallet touched.
