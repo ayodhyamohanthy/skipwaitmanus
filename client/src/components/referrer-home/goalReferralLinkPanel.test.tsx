@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
+import { setDeviceNativeForTests } from "@/lib/deviceNative";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { SCREEN_NAME_REFUSALS } from "@shared/requestInboxLink";
 import { WORK_EMAIL_CODE_REQUIRED, WORK_EMAIL_CODE_REQUIRED_ERROR } from "@shared/referrerStepUp";
@@ -88,9 +89,29 @@ const callsTo = (fetchMock: ReturnType<typeof vi.fn>, path: string, method = "GE
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 const renderPanel = (client = newClient()) => render(<QueryClientProvider client={client}><GoalReferralLinkPanel /></QueryClientProvider>);
 const setOnline = (value: boolean) => Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => value });
+const originalNative = { clipboard: navigator.clipboard, share: navigator.share };
+function setNative(share: Navigator["share"] | undefined, writeText = vi.fn().mockResolvedValue(undefined)) {
+  Object.defineProperty(navigator, "share", { configurable: true, value: share });
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  return writeText;
+}
+function phoneMedia(initial = true) {
+  let phone = initial;
+  const events = new EventTarget();
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() { return phone && query === "(max-width: 640px)"; },
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+  }));
+  return (value: boolean) => act(() => { phone = value; events.dispatchEvent(new Event("change")); });
+}
 
 beforeEach(() => { switchState.on = true; authState.isSignedIn = true; setOnline(true); onlineManager.setOnline(true); track.mockClear(); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); setOnline(true); onlineManager.setOnline(true); });
+afterEach(() => {
+  cleanup(); vi.unstubAllGlobals(); setOnline(true); onlineManager.setOnline(true); setDeviceNativeForTests(null);
+  Object.defineProperty(navigator, "share", { configurable: true, value: originalNative.share });
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: originalNative.clipboard });
+});
 
 describe("U1: switch off", () => {
   it("renders nothing and never reads the link", () => {
@@ -138,6 +159,10 @@ describe("U2: switch on, the panel renders the server payload", () => {
   });
 
   it("copies the link and says so", async () => {
+    setDeviceNativeForTests(false);
+    phoneMedia();
+    const share = vi.fn();
+    setNative(share);
     stubLink({ alias: "maple-owl", active: true });
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(window.navigator, "clipboard", { configurable: true, value: { writeText } });
@@ -147,6 +172,8 @@ describe("U2: switch on, the panel renders the server payload", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${ORIGIN}/refer/wipro/maple-owl`));
     expect(await within(panel).findByText("Link copied.")).toBeTruthy();
     expect(track).toHaveBeenCalledWith("referral_link_copied");
+    expect(track).not.toHaveBeenCalledWith("referral_link_shared");
+    expect(share).not.toHaveBeenCalled();
   });
 
   it("checks the format before the confirm and keeps the typed value", async () => {
@@ -200,6 +227,99 @@ describe("U2: switch on, the panel renders the server payload", () => {
     expect(await screen.findByRole("region", { name: "Invite a colleague" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Your referral link" })).toBeNull();
     expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/referrer-fast-track"))).toBe(false);
+  });
+});
+
+describe("phone-native referral link sharing", () => {
+  beforeEach(() => { setDeviceNativeForTests(true); phoneMedia(); });
+
+  it("shares only on tap, blocks duplicate pending taps and records only a completed share", async () => {
+    let complete: (() => void) | undefined;
+    const share = vi.fn(() => new Promise<void>(resolve => { complete = resolve; }));
+    const writeText = setNative(share);
+    stubLink({ alias: "maple-owl", active: true });
+    renderPanel();
+    const button = await screen.findByRole("button", { name: "Share link" });
+    expect(button.querySelector("svg.lucide-share2")).toBeTruthy();
+    expect(share).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(share).toHaveBeenCalledExactlyOnceWith({ title: "My referral link on SkipWait", url: `${ORIGIN}/refer/wipro/maple-owl` });
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(track).not.toHaveBeenCalledWith("referral_link_shared");
+    await act(async () => { complete?.(); });
+    expect(track.mock.calls).toEqual([["referral_link_shared"]]);
+    expect(writeText).not.toHaveBeenCalled();
+    expect(screen.queryByText("Link copied.")).toBeNull();
+  });
+
+  it("keeps the copy icon, words and truthful copy event on a capable desktop", async () => {
+    phoneMedia(false);
+    const share = vi.fn();
+    const writeText = setNative(share);
+    stubLink({ alias: "maple-owl", active: true });
+    renderPanel();
+    const button = await screen.findByRole("button", { name: "Copy link" });
+    expect(button.querySelector("svg.lucide-copy")).toBeTruthy();
+    fireEvent.click(button);
+    expect(await screen.findByText("Link copied.")).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith(`${ORIGIN}/refer/wipro/maple-owl`);
+    expect(share).not.toHaveBeenCalled();
+    expect(track.mock.calls).toEqual([["referral_link_copied"]]);
+  });
+
+  it("changes label and icon when the same mounted panel moves between desktop and phone", async () => {
+    const resize = phoneMedia(false);
+    setNative(vi.fn());
+    stubLink({ alias: "maple-owl", active: true });
+    renderPanel();
+    await screen.findByRole("button", { name: "Copy link" });
+    resize(true);
+    expect(screen.getByRole("button", { name: "Share link" }).querySelector("svg.lucide-share2")).toBeTruthy();
+    resize(false);
+    expect(screen.getByRole("button", { name: "Copy link" }).querySelector("svg.lucide-copy")).toBeTruthy();
+  });
+
+  it("does not copy or record an event when the native sheet is cancelled", async () => {
+    const share = vi.fn().mockRejectedValue(new DOMException("dismissed", "AbortError"));
+    const writeText = setNative(share);
+    stubLink({ alias: "maple-owl", active: true });
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Share link" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Share link" }).getAttribute("aria-busy")).toBeNull());
+    expect(writeText).not.toHaveBeenCalled();
+    expect(track).not.toHaveBeenCalled();
+    expect(screen.queryByText("Link copied.")).toBeNull();
+  });
+
+  it("falls back to copying after a share failure and records only the actual copy", async () => {
+    const writeText = setNative(vi.fn().mockRejectedValue(new Error("unavailable")));
+    stubLink({ alias: "maple-owl", active: true });
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Share link" }));
+    expect(await screen.findByText("Link copied.")).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith(`${ORIGIN}/refer/wipro/maple-owl`);
+    expect(track.mock.calls).toEqual([["referral_link_copied"]]);
+  });
+
+  it("keeps the readable manual-copy recovery when neither sharing nor copying works", async () => {
+    setNative(vi.fn().mockRejectedValue(new Error("unavailable")), vi.fn().mockRejectedValue(new Error("denied")));
+    stubLink({ alias: "maple-owl", active: true });
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Share link" }));
+    expect(await screen.findByText("Copy is unavailable in this browser. Select the link above and copy it.")).toBeTruthy();
+    expect(screen.getByTestId("referral-link-url").textContent).toBe("skipwait.me/refer/wipro/maple-owl");
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("a paused link offers neither copy nor native share", async () => {
+    const share = vi.fn();
+    setNative(share);
+    stubLink({ alias: "maple-owl", active: false });
+    renderPanel();
+    await screen.findByText("Link paused");
+    expect(screen.queryByRole("button", { name: /^(Share|Copy) link$/ })).toBeNull();
+    expect(share).not.toHaveBeenCalled();
   });
 });
 
