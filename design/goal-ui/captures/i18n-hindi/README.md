@@ -77,13 +77,14 @@ closed-code failure reporting, a cleared failed-attempt memo, hidden-Hindi
 refusal and CSS restoration after returning to English. The retry test resets
 Vitest's module map; it proves the loader memo can retry, not browser recovery
 from every cached module/network failure. Actual browser recovery remains
-unverified. The stylesheet changes only Hindi-scoped sans variables; mono
-variables remain untouched.
+unverified. The original stylesheet changed only Hindi-scoped sans variables;
+mono variables were untouched. Its placement repair is recorded below.
 
 The font worker's typecheck timed out at 600 seconds with SIGTERM (exit 143);
 its subsequent build did not start. These historical attempts did not pass.
 The later catalogue-worker `pnpm check` success below supersedes the unverified
-typecheck status for that tested tree. Combined validation, build and
+typecheck status for that tested tree. Combined tests and build subsequently
+passed for the pre-repair tree, as recorded below; post-repair validation and
 current-head required CI remain outstanding.
 
 ## Hidden-catalogue checkpoint — December 5, 2026
@@ -103,10 +104,29 @@ The English file and language registry are unchanged, preserving
 catalogue foundation alongside the font work, subject to the historical-fixture
 caveat above; it does not establish a complete Hindi production journey.
 
-A separate validation worker is running combined regression/build checks;
-outcomes are not yet known and no pass is claimed here. Mounted-page integration,
-the capture matrix, fluent human review and current-head required CI remain
-outstanding. No screenshots or production activation are claimed.
+## Combined validation and pending audit repair — December 5, 2026
+
+The hidden-catalogue checkpoint and preceding documentation are committed and
+pushed at `1408eafcef205e6b98471462391cf19a98cccf95`; draft PR #2155 exists.
+The confirmed combined run used `--maxWorkers=1` and passed all 51 tests across
+exactly seven Vitest files: `hi.test.ts`, `catalog.test.ts`,
+`shared/languages.test.ts`, `languageFont.test.ts`, `i18n.test.ts`,
+`useLanguageSync.test.ts` and `components/goal/goalLanguage.test.tsx`.
+Catalogue coverage was 680/680 (100%), with 0.0% fallback; `pnpm build` exited 0.
+These results cover the pre-repair tree only.
+
+`node scripts/design-token-audit.mjs` failed with exit 1 and two R8 errors in
+`client/src/lib/languageFontHindi.css`: an unexpected CSS file under `client/src`
+and `--g-*` declarations outside `index.css`. The font source worker is repairing
+this by moving the exact three Hindi-scoped sans overrides into the existing
+`client/src/index.css`, removing the separate stylesheet and its dynamic import,
+and keeping only the fontsource assets lazy. The audit is not waived, and no
+post-repair check is claimed to pass yet.
+
+Post-repair validation, main integration, current-head required CI, mounted-page
+integration, the capture matrix and fluent human review remain outstanding.
+Hindi stays `reviewed: false`; Terms and Privacy stay English. No screenshots,
+fluent approval, production Hindi journey or activation are claimed.
 
 ## Resume receipt — December 5, 2026
 
@@ -115,6 +135,7 @@ The primary confirmed fetching `origin/main` at
 through D-476; none affects `I18N-hindi`. It also read `docs/BRIEF.md`,
 `docs/PRD.md`, `docs/BUILD_CONTINUITY.md`, `COLLABORATION.md` and the
 [`I18N-hindi` task packet](../../../../docs/plans/QUALITY-ten-gaps.md#row-4-i18n-hindi-tier-2-v1).
-The current pushed font head is `c0db20477`; the catalogue checkpoint above
-includes its subsequent working diff. This receipt grants no visibility or
+At that resume checkpoint, the pushed font head was `c0db20477`; the catalogue
+checkpoint above included its subsequent working diff, now committed as noted
+in the combined-validation checkpoint. This receipt grants no visibility or
 release change.
