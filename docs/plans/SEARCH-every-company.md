@@ -484,7 +484,7 @@ the 24-hour watch remain pending until their actual results are recorded.
 
 ## Status
 
-- SEARCH-jobs-results-release: make green — GPT-6.1 Sol · aebd — 2026-12-05 — [PR #2106](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2106); one-line timestamp pipe typing fix, main integration preserved; 136 focused tests + `pnpm check` PASS; build/static/full CI, canonical signed-in journeys and 24-hour Sentry watch remain unverified.
+- SEARCH-jobs-results-release: make green — GPT-6.1 Sol · aebd — 2026-12-05 — [PR #2106](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2106) source CI green; integrated local 180/180, types/build/static pass; current integrated CI, canonical identity/jobs, signed-in 1280/390/320 journeys, performance and 24-hour Sentry remain unverified; row stays `todo` on its fresh acceptance carrier.
 - SEARCH-board-discovery: in progress — GPT-6.1 Sol · a23a — 2026-12-04 — [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112), head 9caecef4b; 259 tests, full types/build/static green; runtime/migration/Wikidata policy and live acceptance pending; switch off.
 - SEARCH-board-validator-migration: local proof — GPT-6.1 Sol · 74ce — 2026-12-04 — reservation `7bca5a47c`, 0136 MySQL 8/8, focused Vitest 102/102 and both typechecks pass; full suite/build, exact CI and production apply/checksum/readiness unverified.
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
@@ -494,6 +494,31 @@ the 24-hour watch remain pending until their actual results are recorded.
 - Dec 3 2026: D-453 rules the SEARCH-jobs-index block: build now from directory companies and company discovery; REACH-backend's company-resolution receipts and careers-site evidence improve the order when they land and do not hold the row (Claude Code · a746).
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
 - SEARCH-jobs-more-sources: done when its pull request merges (row set `done` in that pull request) — Claude Code · 4f98 (took over from GPT-6.1 Sol · 71b2) — 2026-12-03 — `7a218a255`; the Rippling terms question is answered by D-424 (4)/D-423 (a source whose terms forbid reading is not read): Rippling now answers absent before any request, robots.txt included, exactly like BambooHR (`TERMS_FORBID_READING` in `server/jobSources/careerBoards.ts`), with detection, parser and ownership-witness code kept fixture-tested. Verified locally after merging main `3370de476`: 49 career-source tests and 220 tests across the 17 focused jobs/search files pass, `pnpm check`, `pnpm build` and the scope check pass. Canonical release and 24-hour watch unverified.
+
+#### December 5 make-green receipt (GPT-6.1 Sol · aebd)
+
+Integrated tree: main `51711e371` merged into prior source `656e09a45`, with the
+merge still pending locally. PR #2106's source repair has green required CI
+[run 47524607151](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47524607151);
+the `JOBS_RESULTS_V2` activation remains unmerged and no live release is claimed.
+The integrated tree passed **180/180 focused tests across six suites**, `pnpm check`,
+`pnpm build`, design-token audit, migration lint and deploy-trigger checks, all exit 0.
+The full suite was terminated at 120 seconds (SIGTERM, exit 143), showed two
+integration failures and produced no final summary; it is not passing evidence.
+
+The existing local replay reports first-win timings of 5,998/3,840/8,222 ms at
+1280/390/320, all above 2.5 seconds. The performance bar remains unverified and
+is not 8/8; `GROWTH-perf-budget` owns that follow-up. This receipt changes no
+performance behavior or policy and adds no runtime code or tests.
+BUILD_CONTINUITY item 13 / D-373 (6) permits this same `todo` row to move to
+`agent/queue/search-jobs-results-live-acceptance`, so the implementation PR
+cannot imply completed acceptance. No claim on that future branch is asserted.
+The current live-QA navigate journey lacks
+`/jobs` and the 320 viewport; that coverage gap is unimplemented. Do not replay
+activation. Still required: exact deployed web/API identity; a real
+`GET /api/jobs/results?q=engineer` 200 response with jobs and counts; signed-in
+title/filter/detail captures at 1280/390/320; and a 24-hour Sentry watch covering
+`/jobs` and the results API. Local replay and source CI do not satisfy these gates.
 
 ### December 2 takeover verification
 

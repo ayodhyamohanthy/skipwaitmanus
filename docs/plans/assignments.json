@@ -758,7 +758,7 @@
       "title": "Turn on the built LinkedIn-style /jobs results page (JOBS_RESULTS_V2 true), with captures at 1280/390/320, a live search check and 24 h Sentry",
       "packet": "docs/plans/SEARCH-every-company.md",
       "lane": "search-jobs-results-release",
-      "branch": "agent/queue/search-jobs-results-release",
+      "branch": "agent/queue/search-jobs-results-live-acceptance",
       "owns": [
         "shared/jobsResults.ts",
         "shared/jobsResults.test.ts",
@@ -772,7 +772,7 @@
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in SEARCH-jobs-results-page. Rollback: JOBS_RESULTS_V2 = false."
+      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in SEARCH-jobs-results-page. Rollback: JOBS_RESULTS_V2 = false. PR #2106 contains the switch activation and make-green repairs; its source repair has green required CI (https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47524607151). Acceptance remains on fresh carrier agent/queue/search-jobs-results-live-acceptance; do not replay activation. Verify exact deployed web/API identity, GET /api/jobs/results?q=engineer returning 200 with real jobs/counts, signed-in title/filter/detail captures at 1280/390/320, and a 24 h Sentry watch for /jobs and the results API. The existing live QA navigate omits /jobs and 320; that journey gap remains unimplemented. Local first-win timings are 5998/3840/8222 ms at 1280/390/320, above 2.5 s; GROWTH-perf-budget owns performance follow-up and the bar remains unverified."
     },
     {
       "row": "ROADMAP",
