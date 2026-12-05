@@ -1871,7 +1871,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
-      "syncedTo": "D-456",
+      "syncedTo": "D-468",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "SEEKER-meanwhile",
@@ -1884,6 +1884,13 @@
         "server/similarCompanies.ts",
         "server/similarCompanies.test.ts",
         "shared/similarCompanies.ts",
+        "shared/similarCompanies.test.ts",
+        "server/_core/index.ts (switch only)",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "design/goal-ui/captures/meanwhile/**",
+        "AGENTS.md",
+        "docs/PRD.md",
         "client/src/pages/explore/MeanwhileCompanies.tsx",
         "client/src/pages/explore/meanwhileCompanies.test.tsx",
         "docs/plans/TOP-features.md"
