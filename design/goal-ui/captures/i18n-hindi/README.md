@@ -159,21 +159,55 @@ The primary confirmed the worker's `i18n-hindi-font-audit-ne0446mb/summary.log`:
 The single post-fix `pnpm build` wrapper exited 143 at the tool's 120-second
 deadline; Vite completed in 109 seconds. The remaining stages then ran separately
 and sequentially, each exiting 0: prerendering 21 routes, the esbuild server
-bundle, and the gazetteer/functions copies. This is split-stage build proof; no
-uninterrupted post-fix `pnpm build` exit 0 is claimed. The earlier 51-test run and
-pre-repair build exit 0 remain historical evidence for their tested tree.
+bundle, and the gazetteer/functions copies. This was split-stage build proof;
+that local wrapper did not exit 0. The earlier 51-test run and pre-repair build
+exit 0 remain historical evidence for their tested tree. Subsequent CI production
+build proof is recorded in the next checkpoint.
 
 The primary fetched `origin/main` at
 `27d24e590c46305b9aabe6ffeb60f1741681efb5`, whose main CI was green in run
 `47551236414`, and read D-477 in full (UI patterns/rail/search; no effect on
-`I18N-hindi`). Main has not been merged. Initial PR #2155 CI at `1408eafce`
+`I18N-hindi`). Main had not yet been merged at that checkpoint. Initial PR #2155 CI at `1408eafce`
 failed the token audit and 34 page-boundary cases on the separate stylesheet.
-Its reconfirm e2e capture builder also lacks loaders for the newly reachable
-font assets. `docs/evidence/D-174-reconfirm/capture.mjs` needs bounded asset/CSS
-output support before rerunning that unchanged journey. Draft PR #2155 remains
-draft; exact-head required CI is pending.
+Its reconfirm e2e capture builder also lacked loaders for the newly reachable
+font assets and required bounded asset/CSS output support. Main integration and
+the subsequent capture-builder repair are recorded below.
 
-Main integration, exact-head required CI, mounted-page integration, the capture
-matrix and fluent human review remain gates; the parent task is not done. Hindi
-stays `reviewed: false`; Terms and Privacy stay English. No screenshots, fluent
-approval, production Hindi journey or activation are claimed.
+## Main integration and capture asset checkpoint — December 6, 2026
+
+The font repair was committed and pushed as
+`33f9558ea8d93c70936e39a29215905068f48e02`. Main
+`27d24e590c46305b9aabe6ffeb60f1741681efb5` was then integrated without conflicts
+and pushed as `75569c6f021ea3ac89dd461284c5217015f181cb`. Fresh CI run
+`47558084249` at that integrated head confirmed successful typecheck, unit shard 2
+and production build. Its e2e job still failed on capture-builder font bundling;
+this was a reproduced asset-handling defect.
+
+The capture worker changed only `docs/evidence/D-174-reconfirm/capture.mjs`
+(12 insertions, 2 deletions), and the primary read the full diff. Under the scoped
+D-370 extension, the builder now uses native WOFF/WOFF2 data-URL loaders, selects
+the named `app.js` and CSS outputs, and links/serves the generated CSS in memory.
+Actual application imports and every reconfirm assertion are unchanged.
+
+Confirmed local receipts in `reconfirm-asset-repair/summary.log` and
+`reconfirm-asset-repair/selfcheck.log` record:
+
+- Red capture `--serve`: exit 1 with 21 errors (18 font-loader errors and
+  3 CSS output-path errors).
+- Repaired compile/serve self-check: exit 0; four HTTP resources and 18 valid
+  embedded fonts (9 WOFF, 9 WOFF2), covering weights 400/500/600.
+- `pnpm vitest run client/src/test/goalPagesBoundary.test.ts client/src/lib/languageFont.test.ts client/src/lib/i18n.test.ts --maxWorkers=1`:
+  exit 0, with 82 tests passing across three files.
+
+Local `pnpm e2e reconfirm.e2e.ts` exited 1 before browser startup because the
+configured database seeder's users SELECT query failed. No local e2e pass is
+claimed. The next canonical check is exact-new-head CI with its prepared
+database. The identified initial CI causes have local repairs and focused proof;
+this checkpoint accompanies the capture asset fix, pending new-head CI confirmation.
+
+Main integration is complete. Draft PR #2155 remains draft; exact-new-head
+required CI, mounted-page integration, the Hindi capture matrix and fluent human
+review remain gates. This reconfirm fixture's asset proof does not establish an
+actual Hindi product journey or satisfy Hindi capture acceptance. The parent
+task remains in progress, Hindi stays `reviewed: false`, and Terms/Privacy stay
+English. No fluent approval, production Hindi journey or activation is claimed.
