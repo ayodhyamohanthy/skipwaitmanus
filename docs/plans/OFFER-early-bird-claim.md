@@ -49,10 +49,14 @@ Matching the owner's reference screenshot (`18.50.33`):
    - **Sibling cards (`Early to Mid` and `Senior to Executive`):** carry `Beta early bird` eyebrow badge, prominent mono price, spot cap from `PLAN_FAMILY`, and clear band reach.
    - **Action CTA label (`BandedPlanAction.tsx`):** when `EARLY_BIRD_OFFER_ENABLED` is `true` and plans are on sale (`offer.offer.onSale === true`), the purchase CTA reads `Claim Early to Mid` / `Claim Mid to Senior` (or `Claim early bird — <plan label>`), opening the exact same Chargebee hosted checkout with zero backend or billing contract changes. When `onSale` is `false`, keeps the exact honest `Checkout not switched on yet` status box so read-only tests and behavior never break.
 
+### Contracts handoff for UI rows
+
+Import `EARLY_BIRD_OFFER_ENABLED`, `CLAIM_OFFER_HREF`, `EARLY_BIRD_COPY` and `shouldShowClaimOffer` from `shared/earlyBirdOffer.ts`. The switch is a source-controlled constant, not a deployment setting; the visibility helper takes explicit eligibility booleans and performs no route or account lookup. Copy derives founding caps and the monthly referral allowance from `shared/planFamily.ts`; it does not state that an offer is currently on sale or how many places remain. This row does not mount UI or change billing.
+
 ## 4. Four file-owned queue rows (Base, D-474)
 
 1. **`OFFER-early-bird-contracts` (Tier 2, `todo`, dependsOn: `[]`)**
-   - **Owns:** `shared/earlyBirdOffer.ts`, `shared/earlyBirdOffer.test.ts`, `docs/plans/OFFER-early-bird-claim.md`, `docs/plans/assignments.json`
+   - **Owns:** `shared/earlyBirdOffer.ts`, `shared/earlyBirdOffer.test.ts`, `.env.example` (comment-only source-switch declaration), `docs/plans/OFFER-early-bird-claim.md`, `docs/plans/assignments.json`
    - **Delivers:** `EARLY_BIRD_OFFER_ENABLED = false` switch, `CLAIM_OFFER_HREF = "/plans?offer=early-bird"`, shared copy constants (`BETA · Early bird pricing`, card badges, price-lock guarantee line built dynamically from `PLAN_FAMILY` and `FREE_REFERRALS_PER_MONTH` with zero hardcoded price literals), visibility predicate `shouldShowClaimOffer({ enabled, onReferrerSurface, onPlansRoute, hasActivePaidPlan })`, and red-first unit tests.
 2. **`OFFER-claim-button-shell` (Tier 2, `todo`, dependsOn: `["OFFER-early-bird-contracts"]`)**
    - **Owns:** `client/src/components/goal/GoalClaimOfferButton.tsx`, `client/src/components/goal/goalClaimOfferButton.test.tsx`, `client/src/components/goal/GoalShell.tsx`, `client/src/components/goal/GoalAppShell.tsx`, `client/src/components/AppShell.tsx`, `client/src/pages/GoalLandingV9.tsx`, `client/src/pages/goal/home/GoalMobileLanding.tsx`, `docs/plans/GOAL_UI_COVERAGE.md`, `scripts/goalUiCoverage.test.ts`, `docs/plans/OFFER-early-bird-claim.md`, `docs/plans/assignments.json`
@@ -66,7 +70,7 @@ Matching the owner's reference screenshot (`18.50.33`):
 
 ## Status
 
-- `OFFER-early-bird-contracts`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.
+- `OFFER-early-bird-contracts`: in progress — GPT-6.1 Sol · 0253 — 2026-12-05 — branch `agent/queue/offer-early-bird-contracts`; red-first missing-module failure reproduced, focused 41/41 tests and typecheck pass; UI and release unverified.
 - `OFFER-claim-button-shell`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.
 - `OFFER-early-bird-pricing-ui`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.
 - `OFFER-early-bird-release`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.

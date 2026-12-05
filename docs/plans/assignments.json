@@ -467,10 +467,11 @@
       "owns": [
         "shared/earlyBirdOffer.ts",
         "shared/earlyBirdOffer.test.ts",
+        ".env.example",
         "docs/plans/OFFER-early-bird-claim.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner, Dec 5 (D-474): bottom-left 'Claim offer' button and BETA early bird pricing presentation keeping exact frozen prices. Declares EARLY_BIRD_OFFER_ENABLED = false, CLAIM_OFFER_HREF = '/plans?offer=early-bird', copy helpers sourced strictly from PLAN_FAMILY / FREE_REFERRALS_PER_MONTH (zero hardcoded price literals), and shouldShowClaimOffer (hiding on referrer surfaces D-055, on /plans, and for active paid subscribers). Red-first unit tests."
+      "note": "Owner, Dec 5 (D-474): bottom-left 'Claim offer' button and BETA early bird pricing presentation keeping exact frozen prices. Declares source-controlled EARLY_BIRD_OFFER_ENABLED = false, CLAIM_OFFER_HREF = '/plans?offer=early-bird', copy helpers sourced strictly from PLAN_FAMILY / FREE_REFERRALS_PER_MONTH (zero hardcoded price literals), and shouldShowClaimOffer (hiding on referrer surfaces D-055, on /plans, and for active paid subscribers). .env.example documents that this constant is not a deployment variable. Red-first unit tests."
     },
     {
       "id": "OFFER-claim-button-shell",
