@@ -4,7 +4,7 @@
 // the field's own change handler; it is never stored or sent from here.
 import { ClipboardPaste } from "lucide-react";
 import { useState } from "react";
-import { canPasteFromClipboard, readClipboardText } from "@/lib/deviceNative";
+import { canPasteFromClipboard, readClipboardText, usePhoneDeviceNative } from "@/lib/deviceNative";
 import { GoalButton } from "./GoalButton";
 
 const NOTHING = "Nothing to paste. Copy the job link, or press and hold the field to paste.";
@@ -12,7 +12,8 @@ const NOTHING = "Nothing to paste. Copy the job link, or press and hold the fiel
 export function GoalPasteButton({ label, onPaste, className }: { label: string; onPaste(text: string): void; className?: string }) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!canPasteFromClipboard()) return null;
+  const phoneNative = usePhoneDeviceNative();
+  if (!phoneNative || !canPasteFromClipboard()) return null;
 
   async function paste() {
     setBusy(true);
