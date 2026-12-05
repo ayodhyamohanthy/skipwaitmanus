@@ -112,3 +112,64 @@ and the real Teamtailor tenant. These targeted checks are example selection,
 not the complete matrix, catalog ingestion or canonical acceptance. The complete
 matrix must still run from a committed source and retain its own exact receipt.
 `CAREERS_SITE_ENABLED=false`; no production activation or completed release.
+
+## December 5 ea07 — retained audit and exact-source CI
+
+GPT-6.1 Sol · ea07: published integrated source
+`7495dffa8ef6e1ffc8e968dc19f344ab52632719`, main parent
+`f3e635e06831d2029e9059d69c1c518819e8a974`.
+[Draft PR #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145)
+supersedes the historical "No PR opened" status above; acceptance is incomplete.
+[CI 47531757638](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47531757638)
+completed **success** for that exact source: typecheck, build, all three unit
+shards, unit aggregate, E2E journeys and capture plan passed; release captures
+were skipped. This is not source-matrix, UI or release proof.
+
+Parent-verified local checks on that source: frozen install **exit 0**, seven
+focused files **156 tests / exit 0**, `pnpm check` **exit 0** and audit harness
+**11/11 / exit 0**. Task-delta diff check passed; the broader merge whitespace
+check exited 2 on inherited-main lines only (`FLYWHEEL.md:255`,
+`SEARCH-board-discovery.md:308`). The local build is **pending**. The full local
+suite was not rerun in this continuation; the earlier **TIMEOUT / NOT PASS**
+remains. Receipt schema/source validation and this evidence step's read-only
+`receiptSchema`, `observedCoverage`, source-digest and totals reconciliation
+passed **exit 0**, without network reads or another test/typecheck run.
+
+The new immutable [receipt](sandbox-results-2026-12-05-ea07.json) covers
+**2026-12-05T14:42:42.921Z–2026-12-05T14:43:48.380Z**, `completed=true`.
+Source start/end and actual HEAD matched the published source above, with no
+tracked or untracked code changes: **962 files**, code SHA-256
+`380ee925fbcea2c1acee44ac605008310b17a5b56e7fa28a29529dab68994cfa`,
+audit SHA-256 `a67d4f98fd5894211350621f0e88b40e019427792920cbe39a2233f912dfbf7f`.
+The network audit command **exited 1** with
+**AssertionError: Required matrix NOT demonstrated: complete-jobposting, restricted-linked-unread (`2 !== 0`)**.
+The receipt's `assertionErrors=[]` does not include that final coverage assertion;
+it is not a claim that every assertion passed.
+
+| Company / domain | State | Detected readable provider | Guarded attempts |
+| --- | --- | --- | --- |
+| Monzo / monzo.com | found | Greenhouse | 3 |
+| Netflix / netflix.com | found | none detected | 6 |
+| n8n / n8n.io | found | Ashby | 3 |
+| Workable / workable.com | found | none detected | 7 |
+| Personio / personio.com | degraded | none detected | 4 |
+| Teamtailor / career.teamtailor.com | found | Teamtailor | 3 |
+| Recruitee / recruitee.com | degraded | none detected | 8 |
+| Automattic / automattic.com | found | none detected | 8 |
+| Spotify / lifeatspotify.com | found | none detected | 5 |
+| Example / example.com | none | none detected | 10 |
+
+**57 guarded attempts; 7 found / 2 degraded / 1 none; 20 local-route HTTP 200s**
+(first and settled responses, not canonical requests). Policy errors **0**;
+serialized assertion errors **0**; restricted-host and production-host reads **0**.
+Both `personio.com` and `www.personio.com` returned **429** for `/robots.txt`, with
+**0 subsequent reads** on either host. All `completeSchemaJobs` values are null.
+Observed coverage proves Greenhouse/Ashby, Teamtailor and `example.com`'s none
+case only; intended example labels and found links prove no additional cases.
+
+Next missing proof: complete JobPosting and restricted-linked-unread examples,
+the full worldwide lookup timeout/retry provider journey, signed-in desktop/phone
+journeys and 1280/390 captures, canonical API/readiness and the 24 h Sentry watch.
+The receipt's `worldwideTimeoutRetry` remains **PENDING**; the separate deterministic
+retry test proves the production code path, not a provider journey.
+`CAREERS_SITE_ENABLED=false`; UI, canonical and release acceptance remain unverified.
