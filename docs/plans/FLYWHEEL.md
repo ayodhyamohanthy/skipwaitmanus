@@ -64,7 +64,75 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 **What a smart critic says:** none of these turns until a few companies have referrers. Facebook didn't go viral on day one; it went dense at one campus first. Our first move stays founder seeding at 5 companies, and the loops above keep the wheel turning once seeded.
 
 ## 6. Status
+- FLYWHEEL-supply-reward: blocked — GPT-6.1 Sol · 2b87 — 2026-12-05 — [draft #2121](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2121), source audit `fdb10bb9da`; executable first-decision/dated-grant/spend/recovery contracts required; implementation and release unverified.
+
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
 
 - Dec 3 2026: registered by a Claude Code session (D-447); rows 3 and 4 added to the queue. No switch is turned on and no amount changes by this packet.
+
+## 7. December 5 supply-reward build preflight
+
+Read receipt: main `c5b761ecc830a717df4c54bb48c68d9ac092a685`, official
+claim `22493988e20e54f51a2823555371ac28bc06214c`, BRIEF/AGENTS/PRD,
+BUILD_CONTINUITY/COLLABORATION, current queue and decisions through D-468,
+including D-450/D-457. The carrier previously contained only its claim; no
+prior supply implementation or pull request was found. The shared coordination
+thread #811 refuses new comments because it exceeds 2,500 comments; use this
+task's PR and the official picker report instead. The colleague-invite row
+retains its own work and ownership.
+
+**User precheck:** a seeker bringing an employee expects a truthful explanation
+before sharing and exactly the earned allowance after a qualifying decision,
+without risking paid referrals. Referrers receive no reward. A 10/10 result
+requires canonical-person/company deduplication, a concurrent monthly cap,
+own-employer refusal, exact 90-day expiry and no refund or conversion through
+any existing spend/recovery path. The private aggregate must remain scoped to
+the signed-in person across aliases, account changes, empty/error/offline states,
+keyboard/screen readers, supported languages, direct/returned entry paths and
+desktop/phone sizes. These are acceptance requirements, not proof achieved.
+Human: uncertainty reduction (`docs/PSYCHOLOGY.md`) means explaining the real
+unlock and limits, not manufacturing progress or promising a referral.
+
+### Source evidence and technical hold
+
+Inspected at the main SHA above; no runtime check or code repair is claimed:
+
+- `server/db.ts`, `completeWorkEmailOtpEnrollment` and
+  `fulfillCompanyCoverageInvitation`, write the existing one-unit pending reward
+  at verification. Their prior-inviter check is account-wide, not one per
+  canonical person and company.
+- `grantPendingActionRewardsTx` in the same file is called by the inviting
+  seeker's request creation/first delivery. It grants into undated
+  `tokenBalances.balance`; it is not the invited employee's first-decision hook.
+- `server/bandedSpend.ts`, `readBandedAllocationTx`, allocates included, monthly
+  free and per-level purchased referrals. It does not spend that undated balance.
+  `refundBandedDebitTx` restores eligible sources; there is no supply-reward
+  non-refundable source contract. `shared/acceptedAskCost.ts` validates only the
+  existing source buckets from `shared/planFamily.ts`.
+- `drizzle/schema.ts`: `promoCreditGrants` has a unique `(userId, role)`, so it
+  cannot directly hold repeated company rewards; `planCreditGrants.source` is
+  limited to carryover/welcome/trial. `companyCoverageRewards` has a unique
+  joiner, but no canonical-person/company key, unlock, expiry or remaining units.
+- `/api/personal-invites/me` in `server/privateReferralRoutes.ts` returns the
+  personal invite/lock only. The private supply aggregate and its typed read
+  boundary do not exist on the share hub.
+
+**Release condition for this technical hold:** supply an executable end-to-end
+packet under existing D-200/D-223 authority, without another amount approval.
+Lock the durable pending/grant/expiry and canonical-company deduplication
+contracts; the qualifying first-decision transaction and lock order; monthly
+cap admission; banded quote/spend/source identity and non-refund/recovery
+behavior; own-employer/alias checks; private aggregate API; and the reward-send
+versus paid-extra-send measurement. Name all integration paths and deterministic
+replay, concurrency, rollback, expiry and cross-user tests. If the selected
+storage requires SQL, register its migration-first carrier before schema code;
+do not reserve a number or mutate a schema in this audit. Retain a separate
+release with exact CI, browser/live proof and the false switch until acceptance.
+
+This hold is not an unapproved-amount, model, dependency-install or founder
+approval hold. D-457 already approves three; the missing piece is a safe,
+testable money-path design. Raising the existing constant or adding an isolated
+helper/UI would silently omit spendability, expiry and recovery. No partial
+feature, new allowance, production setting or activation is authorized by this
+record; existing one-unit behavior is unchanged.
