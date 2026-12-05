@@ -414,7 +414,10 @@ none is edited by this contract step. Keep the flag off until composed acceptanc
 No price, money rule, login rule or legal text changes. Nothing is charged before a referrer can see a request (D-034). Free and keyless sources only (D-031, D-204).
 
 ### SEARCH-jobs-results-release (Tier 2, owner Dec 3: "pusht o production whatever is built")
-Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` in `shared/jobsResults.ts`, keeping `false` as the one-line rollback. Before the flip: the existing results-page tests pass with the switch on (update only tests that pin the off state, keeping an explicit rollback test that the off value still serves the old page and 404s the API); `pnpm check`, focused tests and `pnpm build`; captures of a real title search (for example "software engineer") at 1280, 390 and 320 against local data, plus empty, error and detail-sheet states. After deploy: the same search on skipwait.me at 1280 and 390, `GET /api/jobs/results?q=engineer` answers 200 with jobs and counts, and 24 hours of Sentry with no new issue from `/jobs`. Human: a seeker who types a job title wants a list they can scan and filter in seconds, like LinkedIn; the summary is labelled as a summary and Apply goes to the company's site.
+
+**Source activation and make-green repairs are merged** in PR #2106 on December 5, 2026, as merge commit `4a125a8d52c88440c88af879389f9ad6c2008166` with final source head `a0693c78fc26826b645fb893cfed5a54580e0cce`; `JOBS_RESULTS_V2 = true` is merged source configuration, not proof of the deployed web/API release. This retained row now owns live acceptance only. Do not flip or replay activation. The preserved switch-off value `false` is the rollback.
+
+Still required on the fresh acceptance carrier: verify exact deployed web and API identities; a real title search (for example "software engineer") and `GET /api/jobs/results?q=engineer` returning 200 with real jobs and counts; signed-in title/filter/detail journeys and captures at 1280, 390 and 320; and a 24-hour Sentry watch with no new issue from `/jobs` or the results API. Local data and source CI do not satisfy live proof. The existing live-QA navigate journey lacks `/jobs` and the 320 viewport; that coverage gap is unimplemented. The recorded local first-win timings exceed 2.5 seconds at all three widths, so performance remains unverified and is owned only by `GROWTH-perf-budget`. Human: a seeker who types a job title wants a list they can scan and filter in seconds, like LinkedIn; the summary is labelled as a summary and Apply goes to the company's site.
 
 #### December 4 release continuation
 
@@ -484,7 +487,7 @@ the 24-hour watch remain pending until their actual results are recorded.
 
 ## Status
 
-- SEARCH-jobs-results-release: make green — GPT-6.1 Sol · aebd — 2026-12-05 — [PR #2106](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2106) source CI green; integrated local 180/180, types/build/static pass; current integrated CI, canonical identity/jobs, signed-in 1280/390/320 journeys, performance and 24-hour Sentry remain unverified; row stays `todo` on its fresh acceptance carrier.
+- SEARCH-jobs-results-release: source merged; live acceptance pending — GPT-6.1 Sol · aebd — 2026-12-06 — [PR #2106](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2106) merged December 5 with activation and make-green repairs; historical integrated local 180/180, types/build/static pass, not final-head CI or deployment proof. Canonical web/API identity, real jobs/counts, signed-in 1280/390/320 journeys and 24-hour Sentry remain unverified; row stays `todo` on its unclaimed acceptance carrier. The performance gap stays with `GROWTH-perf-budget`.
 - SEARCH-board-discovery: in progress — GPT-6.1 Sol · a23a — 2026-12-04 — [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112), head 9caecef4b; 259 tests, full types/build/static green; runtime/migration/Wikidata policy and live acceptance pending; switch off.
 - SEARCH-board-validator-migration: local proof — GPT-6.1 Sol · 74ce — 2026-12-04 — reservation `7bca5a47c`, 0136 MySQL 8/8, focused Vitest 102/102 and both typechecks pass; full suite/build, exact CI and production apply/checksum/readiness unverified.
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
@@ -495,13 +498,19 @@ the 24-hour watch remain pending until their actual results are recorded.
 - Dec 1 2026: registered by Claude Code · 77ec (D-431).
 - SEARCH-jobs-more-sources: done when its pull request merges (row set `done` in that pull request) — Claude Code · 4f98 (took over from GPT-6.1 Sol · 71b2) — 2026-12-03 — `7a218a255`; the Rippling terms question is answered by D-424 (4)/D-423 (a source whose terms forbid reading is not read): Rippling now answers absent before any request, robots.txt included, exactly like BambooHR (`TERMS_FORBID_READING` in `server/jobSources/careerBoards.ts`), with detection, parser and ownership-witness code kept fixture-tested. Verified locally after merging main `3370de476`: 49 career-source tests and 220 tests across the 17 focused jobs/search files pass, `pnpm check`, `pnpm build` and the scope check pass. Canonical release and 24-hour watch unverified.
 
-#### December 5 make-green receipt (GPT-6.1 Sol · aebd)
+#### December 6 source-merge and acceptance-routing receipt (GPT-6.1 Sol · aebd)
 
-Integrated tree: main `51711e371` merged into prior source `656e09a45`, with the
-merge still pending locally. PR #2106's source repair has green required CI
-[run 47524607151](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47524607151);
-the `JOBS_RESULTS_V2` activation remains unmerged and no live release is claimed.
-The integrated tree passed **180/180 focused tests across six suites**, `pnpm check`,
+PR #2106 merged on December 5 at `2026-12-05T17:07:06Z` as
+`4a125a8d52c88440c88af879389f9ad6c2008166`, with final source head
+`a0693c78fc26826b645fb893cfed5a54580e0cce`. Its `JOBS_RESULTS_V2` activation
+and make-green repairs are now merged source, not deployed-release proof; no
+live release is claimed.
+
+Historical December 5 local verification covered main `51711e371` integrated
+with prior source `656e09a45`, not the final PR head. The earlier green required-CI
+[run 47524607151](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47524607151)
+is retained as source evidence; these local results are not final-head CI proof.
+That local tree passed **180/180 focused tests across six suites**, `pnpm check`,
 `pnpm build`, design-token audit, migration lint and deploy-trigger checks, all exit 0.
 The full suite was terminated at 120 seconds (SIGTERM, exit 143), showed two
 integration failures and produced no final summary; it is not passing evidence.
@@ -512,7 +521,9 @@ is not 8/8; `GROWTH-perf-budget` owns that follow-up. This receipt changes no
 performance behavior or policy and adds no runtime code or tests.
 BUILD_CONTINUITY item 13 / D-373 (6) permits this same `todo` row to move to
 `agent/queue/search-jobs-results-live-acceptance`, so the implementation PR
-cannot imply completed acceptance. No claim on that future branch is asserted.
+cannot imply completed acceptance. That future carrier remains unclaimed.
+The separate docs-only routing branch, `docs/jobs-results-acceptance-routing-aebd`,
+must not carry or mark the incomplete live acceptance done when its PR merges.
 The current live-QA navigate journey lacks
 `/jobs` and the 320 viewport; that coverage gap is unimplemented. Do not replay
 activation. Still required: exact deployed web/API identity; a real
