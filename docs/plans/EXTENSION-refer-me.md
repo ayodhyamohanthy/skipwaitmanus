@@ -18,7 +18,7 @@
    - Nothing runs until the user explicitly clicks the SkipWait toolbar icon or presses the keyboard command.
 2. **URL handoff & SkipWait receiver (`EXTENSION-handoff`):**
    - `shared/extensionHandoff.ts` validates incoming `?jobUrl=` on `/start` and `/ask`: `https:` only, max 2,048 chars, credentials stripped, `utm_*` / tracking query tokens preserved or normalized through `normalizeTargetRoleUrl`, rejecting `javascript:`, `data:`, private/loopback hosts and SkipWait's own URLs.
-   - `GoalStart.tsx` and `Ask.tsx` read `?jobUrl=` on mount (when no explicit draft overrides or as the fresh prefill), triggering the existing `/api/job-link/preview` employer + role resolution immediately so the 30-second gauge check 1 ("know the intent before they type") scores 2/2.
+   - `GoalStart.tsx` uses the validated query as a fresh `/start` prefill only when there is no saved referral draft. The existing `/ask` prefill reader accepts the same validated query only when no saved session prefill exists. Both paths keep the existing `/api/job-link/preview` company and role resolution, and `/start` continues to carry the selected link across sign-in.
 3. **Popup & packaging (`EXTENSION-mv3-package`):**
    - Lives in `extension/` (`manifest.json`, `popup.html`, `popup.css`, `popup.ts` compiled to deterministic self-contained `dist/extension/` and zipped reproducibly by `scripts/build-extension.mjs` using already-installed `esbuild` + `fflate` — zero new npm dependencies).
    - Popup reads `chrome.tabs.query({ active: true, currentWindow: true })` inside the user-gesture popup open:
@@ -28,7 +28,7 @@
 ## 3. Four file-owned rows
 
 1. **`EXTENSION-handoff` (Tier 2, `todo`, dependsOn: `[]`)**
-   - Owns: `shared/extensionHandoff.ts`, `shared/extensionHandoff.test.ts`, `client/src/pages/goal/start/GoalStart.tsx`, `client/src/pages/goal/start/goalStart.prefill.test.tsx`, `docs/plans/EXTENSION-refer-me.md`, `docs/plans/assignments.json`.
+   - Owns: `shared/extensionHandoff.ts`, `shared/extensionHandoff.test.ts`, `client/src/pages/goal/start/GoalStart.tsx`, `client/src/pages/goal/start/goalStart.prefill.test.tsx`, `client/src/lib/askPrefill.ts`, `client/src/lib/askPrefill.test.ts`, `client/src/pages/ask.startHandoff.test.tsx`, `docs/plans/EXTENSION-refer-me.md`, `docs/plans/assignments.json`.
    - Delivers validated `?jobUrl=` prefill into `/start` (and carries through sign-in into `/ask`), with red-first unit and component tests.
 2. **`EXTENSION-mv3-package` (Tier 2, `todo`, dependsOn: `["EXTENSION-handoff"]`)**
    - Owns: `extension/**`, `scripts/build-extension.mjs`, `scripts/buildExtension.test.ts`, `docs/plans/EXTENSION-refer-me.md`, `docs/plans/assignments.json`.
@@ -43,3 +43,4 @@
 ## Status
 
 - Packet written and split into `EXTENSION-handoff`, `EXTENSION-mv3-package`, `EXTENSION-refer-me` (QA + store kit) and `EXTENSION-store-publish` (`owner` fee/upload step) (D-475) — Claude Code — 2026-12-05.
+- EXTENSION-handoff: in progress — GPT-6.1 Sol · 2544 — 2026-12-05 — branch `agent/queue/extension-handoff`; direct `/ask?jobUrl=` support included through the existing prefill reader (D-476 checked).

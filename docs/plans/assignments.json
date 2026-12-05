@@ -15743,7 +15743,7 @@
       "lane": "extension-handoff",
       "branch": "agent/queue/extension-handoff",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-476",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -15751,10 +15751,13 @@
         "shared/extensionHandoff.test.ts",
         "client/src/pages/goal/start/GoalStart.tsx",
         "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+        "client/src/lib/askPrefill.ts",
+        "client/src/lib/askPrefill.test.ts",
+        "client/src/pages/ask.startHandoff.test.tsx",
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and preserves across sign-in."
+      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and direct /ask only when no existing draft overrides it, then uses the existing preview resolver."
     },
     {
       "id": "EXTENSION-mv3-package",
