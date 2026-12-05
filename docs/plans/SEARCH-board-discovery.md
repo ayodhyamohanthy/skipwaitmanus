@@ -304,5 +304,5 @@ Status: docs/registry ruling takeover — GPT-6.1 Sol · cc84 — December 5, 20
 
 ## Status
 
-SEARCH-board-discovery-migration: implemented `0137_board_discovery.sql` and isolated MySQL contract proof — GPT-6.1 Sol · 51d5 — 2026-12-05 — branch `agent/queue/search-board-discovery-migration`; 32/32 MySQL8.0.46 tests, typecheck, migration lint, trigger/token/scope checks pass; SQL SHA-256 `23d95497465e2f0c2d058a4b6b7b313358221b2b6b7adfd6b47225fdec25211b`; PR/required CI and production apply/checksum/schema/readiness unverified; generated-id safe-range enforcement remains for future store reads.
+SEARCH-board-discovery-migration: `0137_board_discovery.sql` and isolated MySQL proof implemented — GPT-6.1 Sol · 51d5 — 2026-12-05 — PR #2123, branch `agent/queue/search-board-discovery-migration`; local MySQL 8.0.46 proof 32/32, typecheck, migration lint, deploy-trigger, token and scope checks passed. SQL SHA-256 `23d95497465e2f0c2d058a4b6b7b313358221b2b6b7adfd6b47225fdec25211b`. Exact-head required CI pending; production apply/checksum/schema/readiness remain unverified. Generated-id safe-integer enforcement remains for future strict store reads.
 
