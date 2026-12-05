@@ -1,6 +1,6 @@
 import { Copy, Download } from "lucide-react";
 import { useId, useState } from "react";
-import { GoalButton } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
 import { trackClarityEvent } from "@/lib/clarity";
 import type { ReferralPacketData } from "@shared/referralPacket";
 
@@ -26,17 +26,17 @@ export function ReferralPacket({ packet }: { packet: ReferralPacketData | null }
     <section aria-labelledby={headingId} className="mt-4 border-t border-g-hairline pt-4" data-clarity-mask="true">
       <h3 id={headingId} className="text-g-label text-g-ink">Referral packet</h3>
       <p className="mt-1 text-g-meta text-g-ink-2">Copy the details into your company’s referral form. Only details shared in this request appear here.</p>
-      <dl className="mt-2 divide-y divide-g-hairline">
+      <ul className="mt-2 divide-y divide-g-hairline">
         {packet.fields.map(field => (
-          <div key={field.key} className="flex min-w-0 items-start gap-3 py-2">
+          <li key={field.key} className="flex min-w-0 items-start gap-3 py-2">
             <div className="min-w-0 flex-1">
-              <dt className="text-g-meta text-g-ink-2">{field.label}</dt>
-              <dd className="mt-1 select-text break-words whitespace-pre-line text-g-body text-g-ink [overflow-wrap:anywhere]">{field.value}</dd>
+              <p className="text-g-meta text-g-ink-2">{field.label}</p>
+              <p className="mt-1 select-text break-words whitespace-pre-line text-g-body text-g-ink [overflow-wrap:anywhere]">{field.value}</p>
             </div>
             <GoalButton variant="ghost" size="xs" leadingIcon={Copy} aria-label={`Copy ${field.label.toLocaleLowerCase("en-US")}`} onClick={() => { void copy(field); }}>Copy</GoalButton>
-          </div>
+          </li>
         ))}
-      </dl>
+      </ul>
       {packet.resume ? (
         <a href={packet.resume.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 max-w-full items-center gap-2 text-g-meta text-g-ink underline underline-offset-2" onClick={() => trackClarityEvent("journey_referral_packet_resume_opened")}>
           <Download aria-hidden="true" className="size-4 shrink-0" />

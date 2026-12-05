@@ -50,12 +50,15 @@ describe("accepted referral packet", () => {
     expect(buildReferralPacket({ ...source, candidateName: null, targetRoleUrl: null, pitch: " " }, 77)?.fields).toEqual([]);
   });
 
-  it("offers one résumé, never treats another attachment as a résumé", () => {
+  it("offers one supported résumé file, including the existing PNG/JPEG upload formats", () => {
     expect(buildReferralPacket({ ...source, attachments: [
-      { id: 8, fileName: "work-sample.png", url: "/api/documents/8" }, ...source.attachments,
+      { id: 8, fileName: "notes.txt", url: "/api/documents/8" }, ...source.attachments,
       { id: 10, fileName: "CV.docx", url: "/api/documents/10" },
     ] }, 77)?.resume?.fileName).toBe("Avery_CV.pdf");
-    expect(buildReferralPacket({ ...source, attachments: [{ id: 8, fileName: "work-sample.png", url: "/api/documents/8" }] }, 77)?.resume).toBeNull();
+    expect(buildReferralPacket({ ...source, attachments: [{ id: 8, fileName: "notes.txt", url: "/api/documents/8" }] }, 77)?.resume).toBeNull();
+    for (const fileName of ["Resume.png", "Resume.jpg", "Resume.jpeg"]) {
+      expect(buildReferralPacket({ ...source, attachments: [{ id: 8, fileName, url: "/api/documents/8" }] }, 77)?.resume?.fileName).toBe(fileName);
+    }
   });
 
   it("rejects malformed sources and strict output additions", () => {

@@ -27,6 +27,7 @@ describe("referral packet controls", () => {
     expect(screen.getByRole("button", { name: "Copy full name" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy job link" })).toBeTruthy();
     expect(screen.getByText("Avery Lee").className).toContain("select-text");
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(screen.getByRole("link", { name: /Download résumé/ }).getAttribute("href")).toBe("/api/documents/9");
     expect(screen.queryByText(/Email|Phone|LinkedIn|Job ID/)).toBeNull();
     expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(0);

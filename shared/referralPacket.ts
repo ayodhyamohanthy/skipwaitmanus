@@ -54,7 +54,7 @@ export function buildReferralPacket(source: object, viewerId: number | null | un
   if (name) fields.push({ key: "name", label: "Full name", value: name });
   if (job) fields.push({ key: "job", label: "Job link", value: job });
   if (reasons) fields.push({ key: "reasons", label: "Seeker’s reasons", value: reasons });
-  const resume = data.attachments.find(file => /\.(pdf|docx?|rtf|odt)$/i.test(file.fileName));
+  const resume = data.attachments.find(file => /\.(pdf|docx?|png|jpe?g)$/i.test(file.fileName));
   return referralPacketSchema.parse({
     fields,
     resume: resume ? { fileName: resume.fileName, url: resume.url } : null,
