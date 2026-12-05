@@ -17062,7 +17062,7 @@
       "lane": "drive-contracts-migration",
       "branch": "agent/queue/drive-contracts-migration",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-477",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -17070,10 +17070,11 @@
         "shared/referralDrives.test.ts",
         "drizzle/deploy/*_referral_drives.sql",
         "e2e/referral-drives-migration.e2e.ts",
+        ".env.example",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-177, D-476 (2)(d). Lets verified employees publish a 30-day multi-role team referral drive (career_portal_confirmed or employee_shared, zero bonus/money fields)."
+      "note": "D-177, D-476 (2)(d); checked through D-477 (later UI rows only). 0138 adds drives, ordered roles and unique canonical-person co-host membership. Any verified work-email company domain is eligible; companyId is nullable enrichment only. Includes .env.example documentation of the false source constant, with no environment read or Worker passthrough. Real-MySQL replay proof and protected CI remain required; no activation."
     },
     {
       "id": "DRIVE-backend",
