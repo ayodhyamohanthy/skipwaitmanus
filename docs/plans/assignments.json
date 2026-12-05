@@ -17193,7 +17193,8 @@
       "syncedTo": "D-476",
       "dependsOn": [
         "PAYFORWARD-contracts-backend",
-        "D-048-K-kit-request-states"
+        "D-048-K-kit-request-states",
+        "D-057-referrer-continuity.employment-release"
       ],
       "epic": "ROADMAP",
       "owns": [
@@ -17208,7 +17209,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-476 (2)(e). Mounts Goal UI PayForwardInsiderCard on GoalLanded, captures 1280/390/320, flips PAY_FORWARD_INSIDER_ENABLED = true and watches Sentry 24 h."
+      "note": "D-476 (2)(e). Mounts the Goal UI card on /landed, captures 1280/390/320, and watches Sentry 24 h. Before flipping PAY_FORWARD_INSIDER_ENABLED = true, D-057 employment-release must prove the versioned in-portal employment-change path; no direct profile upsert or delayed-email path is added here."
     },
     {
       "id": "PREP-contracts-backend",

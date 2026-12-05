@@ -70,6 +70,7 @@ Owner, Dec 5 2026:
 - **Human (`docs/PSYCHOLOGY.md`):** a seeker who just landed an offer or started their new job (`GoalLanded` / `OUTCOME-tracking`) · feels gratitude and pride · reciprocity (Cialdini) + peak-end rule (Kahneman et al. 1993) · yes, converts yesterday's seekers into tomorrow's verified referrers (Loop L3 -> L4).
 - **What it builds (`PAY_FORWARD_INSIDER_ENABLED = false` in `shared/payForwardInsider.ts`):**
   - When a seeker records `payForward: "yes"` on `/landed` (or marks an offer outcome), offers a 1-screen **Become a Verified Insider at Your New Company** onboarding card (verify new work email via in-portal `D-057` OTP, or schedule a gentle 30-day start-date reminder email — max 1 email per `D-060`) plus an optional user-copied milestone card (*"An insider opened the door for me at <Company>. Now I'm paying it forward on SkipWait."*).
+  - Backend eligibility reads only the signed-in seeker's own closed referral and durable `landedJourney.payForwardChoice = "yes"`; it returns a strict boolean and performs no write. This child ships the immediate-verification path, not delayed email scheduling. `PAYFORWARD-ui-release` also waits for `D-057-referrer-continuity.employment-release` so employer changes use the versioned D-057 flow, never direct profile upsert.
 - **Rows:**
   1. `PAYFORWARD-contracts-backend` (Tier 1, `todo`, dependsOn: `[]`) — `shared/payForwardInsider.ts`, `shared/payForwardInsider.test.ts`, `server/payForwardInsider.ts`, `server/payForwardInsider.test.ts`, `server/_core/index.ts`, `AGENTS.md`.
   2. `PAYFORWARD-ui-release` (Tier 2, `todo`, dependsOn: `["PAYFORWARD-contracts-backend", "D-048-K-kit-request-states"]`) — `client/src/pages/goal/seeker-small/PayForwardInsiderCard.tsx`, `client/src/pages/goal/seeker-small/payForwardInsiderCard.test.tsx`, `client/src/pages/goal/seeker-small/GoalLanded.tsx`, `docs/plans/GOAL_UI_COVERAGE.md`, flips `PAY_FORWARD_INSIDER_ENABLED = true` after 1280/390/320 proof.
@@ -85,3 +86,4 @@ Owner, Dec 5 2026:
 ## Status
 
 - Packet written and 18 file-owned build/release rows registered across `PITCH-*`, `DM-KIT-*`, `CIRCLE-*`, `DRIVE-*`, `PAYFORWARD-*` and `PREP-*` (D-476) — Claude Code — 2026-12-05. Every switch starts `false`.
+- PAYFORWARD-contracts-backend: in progress — GPT-6.1 Sol · ae40 — 2026-12-05 — branch agent/queue/payforward-contracts-backend
