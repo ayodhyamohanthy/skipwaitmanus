@@ -26,6 +26,12 @@
    - Owns: `shared/warmPathFinder.ts`, `shared/warmPathFinder.test.ts`, `design/goal-ui/captures/warm-path-finder/**`, `AGENTS.md`, `docs/PRD.md`, `docs/plans/ROADMAP-versions.md`, `docs/plans/WARM-path-finder.md`, `docs/plans/assignments.json`.
    - Flips `WARM_PATH_FINDER_ENABLED = true` after real Chromium network-inspection proof (0 contact bytes transmitted), 1280/390/320 captures, axe WCAG 2.2 AA clean scan, and 24 h Sentry watch. Rollback: `WARM_PATH_FINDER_ENABLED = false`.
 
+## D-477 UI Addendum (`WARM-ui`)
+
+- Adopt the approved `Network.tsx` Warm Path Finder UX in `GoalWarmPaths.tsx` using `--g-*` tokens: `"WARM PATH FINDER · 100% BROWSER MEMORY (D-475)"` eyebrow, `"0 bytes uploaded"` status badge, explicit checkbox consent gate (`consented`) required before the CSV file picker activates, `Clear from memory` action, and per-company matched connection cards with one-tap personal invite-message copy (`referrerSignInHref()` / company domain).
+- Wire `GoalWarmPaths` CSV parsing cleanly to `parseLinkedInConnectionsInBrowser` (whether exported directly from `shared/warmPathFinder.ts` by `WARM-contracts` or wrapped for the component in `WARM-ui`) — **never** include a `"Try with sample Connections.csv"` fixture button (`D-086` / `D-087` forbid fake/sample data in product UI).
+
 ## Status
 
 - Packet written and split into `WARM-contracts`, `WARM-ui` and retained release row `WARM-path-finder` (D-475) — Claude Code — 2026-12-05. Switch `WARM_PATH_FINDER_ENABLED` starts `false`.
+- `WARM-ui`: synced to `D-477` (approved `Network.tsx` browser-memory CSV card & zero-sample-button rule) — Antigravity — 2026-12-05.
