@@ -80,6 +80,15 @@ Hindi is first because it is first in the D-093 list and India is the INR market
 
 **Acceptance:** the catalogue tests pass with Hindi complete. The picker shows हिन्दी only after the review flip. Captures. Required CI.
 
+**Execution scope, December 5:** the hidden catalogue uses the existing English
+key paths, preserving machine values and interpolation data. The font loader also
+needs a minimal connection in `client/src/lib/i18n.ts` and a Hindi-scoped
+`client/src/lib/languageFontHindi.css`; otherwise the new loader would be unused.
+These are scoped integration additions under D-370 full-edit rights. The
+[evidence checklist](../../design/goal-ui/captures/i18n-hindi/README.md) separates
+catalogue/font preparation from the missing mounted-page translation and fluent
+review needed for actual Hindi journey captures. `reviewed: false` is retained.
+
 ## Unchanged
 No price, plan, money, login-method, legal or Terms/Privacy change. No spending: every new dependency here is free. No production switch flips in these rows. Live QA uses the demo accounts only (D-373) and never an administrator.
 
@@ -93,6 +102,7 @@ Tests: the bottom-bar re-measure keeps a real undersized target failing and pass
 
 ## Status
 
+- I18N-hindi: in progress — GPT-6.1 Sol · de0d — 2026-12-05 — current main integrated and pushed at `20972c6db`; hidden catalogue/font implementation underway, mounted-page localization, captures and fluent review unverified.
 - Dec 3 2026: QA-a11y-precision registered by Claude Code · a746 (bottom-bar re-measure and a self-made demo request for the referrer checks).
 - Dec 2 2026: registered by Claude Code · 3b5b (D-438).
 - QA-a11y-precision: done — Claude Code · 617d — bottom-bar targets are re-measured once scrolled clear (dropped only when axe then passes them; kept when still failing, when the page cannot scroll them clear or on any error), and the referrer checks make, open and withdraw their own demo request with id, ledger keys and cleanup recorded. Local real-browser proof: the #2014 shape (171 px by 3 px) clears, a no-padding page and crowded undersized targets stay failing. The live `mode=a11y` run is unverified until the next scheduled Live QA.
