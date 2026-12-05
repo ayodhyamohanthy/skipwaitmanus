@@ -1,0 +1,30 @@
+{
+  "pass": true,
+  "fixtureOnly": true,
+  "results": [
+    {
+      "width": 1280,
+      "overflow": false,
+      "companyNavigation": "juniper-systems",
+      "offlineHidden": true,
+      "mainRequestPreserved": true,
+      "pageErrors": []
+    },
+    {
+      "width": 390,
+      "overflow": false,
+      "companyNavigation": "juniper-systems",
+      "offlineHidden": true,
+      "mainRequestPreserved": true,
+      "pageErrors": []
+    },
+    {
+      "width": 320,
+      "overflow": false,
+      "companyNavigation": "juniper-systems",
+      "offlineHidden": true,
+      "mainRequestPreserved": true,
+      "pageErrors": []
+    }
+  ]
+}
