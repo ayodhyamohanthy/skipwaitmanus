@@ -33,7 +33,8 @@ import {
   BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
   landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
-import { renderBoard, renderBoardSummary, renderPick, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
+import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
+import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { boundedGitReader, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
 import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, releaseHoldLine, runAutoLand } from "./autoLand.mjs";
@@ -666,23 +667,143 @@ export async function mapConcurrent(items, concurrency, mapItem) {
   return results;
 }
 
-export async function github(repo, path, { signal } = {}) {
+let githubStats = { restCounted: 0, cacheHits304: 0, graphqlFallbacks: 0, remaining: null, resetEpochSec: null };
+let resolvedCacheDir;
+let prunedThisProcess = false;
+
+export function resetGithubReadStats() {
+  githubStats = { restCounted: 0, cacheHits304: 0, graphqlFallbacks: 0, remaining: null, resetEpochSec: null };
+}
+
+export function githubReadStatsSnapshot() {
+  return { ...githubStats };
+}
+
+function defaultGithubCacheDir() {
+  if (resolvedCacheDir !== undefined) return resolvedCacheDir;
+  const dir = tryGit("rev-parse", "--git-common-dir");
+  if (!dir) {
+    resolvedCacheDir = null;
+    return null;
+  }
+  try {
+    resolvedCacheDir = path.join(realpathSync(path.resolve(dir)), "skipwait-next-task", "github-read-cache");
+  } catch {
+    resolvedCacheDir = null;
+  }
+  return resolvedCacheDir;
+}
+
+function recordRateLimitHeaders(headers) {
+  if (!headers || typeof headers.get !== "function") return;
+  const rem = headers.get("x-ratelimit-remaining");
+  if (rem !== null && /^\d+$/.test(rem.trim())) githubStats.remaining = Number(rem.trim());
+  const reset = headers.get("x-ratelimit-reset");
+  if (reset !== null && /^\d+$/.test(reset.trim())) githubStats.resetEpochSec = Number(reset.trim());
+}
+
+function parseRateLimitResponse(res, nowMs) {
+  const headers = res?.headers;
+  if (!headers || typeof headers.get !== "function") return null;
+  const remRaw = headers.get("x-ratelimit-remaining");
+  const retryAfterRaw = headers.get("retry-after");
+  const resetRaw = headers.get("x-ratelimit-reset");
+  const remainingZero = remRaw !== null && remRaw.trim() === "0";
+  const hasRetryAfter = retryAfterRaw !== null && /^\d+$/.test(retryAfterRaw.trim());
+  if (res.status !== 403 && res.status !== 429) return null;
+  if (!remainingZero && !hasRetryAfter) return null;
+  let resetEpochSec = resetRaw !== null && /^\d+$/.test(resetRaw.trim()) ? Number(resetRaw.trim()) : null;
+  let waitMs = null;
+  if (hasRetryAfter) {
+    const secs = Number(retryAfterRaw.trim());
+    waitMs = Math.max(1000, secs * 1000);
+    if (!resetEpochSec) resetEpochSec = Math.ceil((nowMs + waitMs) / 1000);
+  } else if (resetEpochSec !== null) {
+    waitMs = Math.max(1000, resetEpochSec * 1000 - nowMs + 1000);
+  }
+  return { resetEpochSec, waitMs };
+}
+
+export async function github(repo, reqPath, {
+  signal,
+  cacheDir = defaultGithubCacheDir(),
+  fetchImpl = fetch,
+  token = undefined,
+  now = () => Date.now(),
+  sleepAsync = ms => new Promise(r => setTimeout(r, ms)),
+  allowWaitOnRateLimit = true,
+} = {}) {
   // D-109: any token raises GitHub's limit from 60 reads an hour; `gh auth token` covers agents signed in with the GitHub CLI.
-  const token = githubTokenOf();
-  const headers = { accept: "application/vnd.github+json", "user-agent": "skipwait-next-task", ...(token ? { authorization: `Bearer ${token}` } : {}) };
+  const resolvedToken = token !== undefined ? token : githubTokenOf();
+  if (cacheDir && !prunedThisProcess) {
+    prunedThisProcess = true;
+    pruneGithubReadCache(cacheDir, { nowMs: now() });
+  }
+  const cached = cacheDir ? readCachedEntry(cacheDir, repo, reqPath, now()) : null;
+  let allowConditional = Boolean(cached?.etag);
+  let waitedForReset = false;
+
   for (let attempt = 1; ; attempt += 1) {
+    const headers = {
+      accept: "application/vnd.github+json",
+      "user-agent": "skipwait-next-task",
+      ...(resolvedToken ? { authorization: `Bearer ${resolvedToken}` } : {}),
+      ...(allowConditional && cached?.etag ? { "if-none-match": cached.etag } : {}),
+    };
     try {
-      const res = await fetch(`https://api.github.com/repos/${repo}${path}`, { headers,
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000) });
+      const res = await fetchImpl(`https://api.github.com/repos/${repo}${reqPath}`, {
+        headers,
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
+      });
+      recordRateLimitHeaders(res?.headers);
+
+      if (res.status === 304) {
+        const freshCached = cacheDir ? readCachedEntry(cacheDir, repo, reqPath, now()) : cached;
+        if (freshCached && freshCached.body !== undefined) {
+          githubStats.cacheHits304 += 1;
+          return freshCached.body;
+        }
+        // Corrupt or vanished stored body on 304: retry once unconditionally without guessing.
+        if (allowConditional) {
+          allowConditional = false;
+          attempt -= 1;
+          continue;
+        }
+      }
+
       if (!res.ok) {
-        const error = Object.assign(new Error(`GitHub ${path} answered ${res.status}`), { status: res.status });
-        if (attempt < GITHUB_READ_ATTEMPTS && isTransientGithubFailure(error)) { await new Promise(r => setTimeout(r, RETRY_DELAY_MS * attempt)); continue; }
+        const currentNow = now();
+        const rl = parseRateLimitResponse(res, currentNow);
+        if (rl) {
+          const gqlAnswer = await tryGraphqlReadFallback(repo, reqPath, { fetchImpl, token: resolvedToken, signal }).catch(() => undefined);
+          if (gqlAnswer !== undefined) {
+            githubStats.graphqlFallbacks += 1;
+            return gqlAnswer;
+          }
+          if (allowWaitOnRateLimit && !waitedForReset && rl.waitMs !== null && rl.waitMs <= RATE_LIMIT_WAIT_MAX_MS) {
+            waitedForReset = true;
+            await sleepAsync(rl.waitMs);
+            attempt -= 1;
+            continue;
+          }
+          throw new GithubRateLimitError(formatRateLimitStop(rl.resetEpochSec, currentNow), rl);
+        }
+        const error = Object.assign(new Error(`GitHub ${reqPath} answered ${res.status}`), { status: res.status });
+        if (attempt < GITHUB_READ_ATTEMPTS && isTransientGithubFailure(error)) { await sleepAsync(RETRY_DELAY_MS * attempt); continue; }
         throw error;
       }
-      return res.json();
+
+      githubStats.restCounted += 1;
+      const body = await res.json();
+      const etag = res?.headers && typeof res.headers.get === "function" ? res.headers.get("etag") : null;
+      if (cacheDir && etag) {
+        try { writeCachedEntry(cacheDir, repo, reqPath, { etag, body }, now()); } catch { /* ignore cache write error */ }
+      }
+      return body;
     } catch (error) {
+      if (error instanceof GithubRateLimitError) throw error;
       if (attempt >= GITHUB_READ_ATTEMPTS || !isTransientGithubFailure(error)) throw error;
-      await new Promise(r => setTimeout(r, RETRY_DELAY_MS * attempt));
+      await sleepAsync(RETRY_DELAY_MS * attempt);
     }
   }
 }
@@ -1189,15 +1310,20 @@ async function state({ withRelease = false } = {}) {
   // D-085: every GitHub read is known or unknown; an unknown one stops the picker instead of looking like "nothing there".
   let mainCi = { state: "unknown" }, openPrs = null, mergedHeads = null, closedFirst = null;
   const prCi = new Map();
+  let rateLimitErr = null;
+  const noteGithubError = e => {
+    if (e instanceof GithubRateLimitError) rateLimitErr ??= e;
+    console.error(`next-task: ${e.message}`);
+  };
   try { mainCi = ciStateFromRuns((await github(doc.repo, "/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=10")).workflow_runs); }
-  catch (e) { console.error(`next-task: ${e.message}`); }
+  catch (e) { noteGithubError(e); }
   try {
     // BRANCH-HYGIENE "See every pull request": page by page, never one page of 100 (D-085).
     const first = await github(doc.repo, "/pulls?state=open&per_page=100&page=1");
     const read = await collectOpenPulls({ firstPage: first, fetchPage: page => github(doc.repo, `/pulls?state=open&per_page=100&page=${page}`) });
     if (!read.complete) throw new Error(`open pull requests unknown: ${read.reason}`);
     openPrs = new Map(read.pulls.filter(p => p.head?.repo?.full_name === doc.repo).map(p => [p.head.ref, p.html_url]));
-  } catch (e) { console.error(`next-task: ${e.message}`); }
+  } catch (e) { noteGithubError(e); }
   try {
     const closed = await github(doc.repo, "/pulls?state=closed&sort=updated&direction=desc&per_page=100");
     closedFirst = closed;
@@ -1207,7 +1333,10 @@ async function state({ withRelease = false } = {}) {
       if (!mergedHeads.has(p.head.ref)) mergedHeads.set(p.head.ref, new Set());
       mergedHeads.get(p.head.ref).add(p.head.sha);
     }
-  } catch (e) { console.error(`next-task: ${e.message}`); }
+  } catch (e) { noteGithubError(e); }
+  if (rateLimitErr && (mainCi.state === "unknown" || openPrs === null || mergedHeads === null)) {
+    throw rateLimitErr;
+  }
   // D-109: one read for every pull request's CI (the newest 100 runs, grouped by branch), not one read per branch,
   // so agents without a token stay inside GitHub's 60 reads an hour. A branch with no run among them reads unknown.
   const slugs = effectiveDoc.tasks.map(t => `/${slugOf(t.branch)}`);
@@ -1244,7 +1373,7 @@ async function state({ withRelease = false } = {}) {
       const tipSha = tryGit("rev-parse", "--verify", "-q", originRef(head));
       if (!Number.isSafeInteger(ci.runId) || !tipSha || ci.sha !== tipSha) return;
       try {
-        const jobs = await github(doc.repo, `/actions/runs/${ci.runId}/jobs?per_page=100`);
+        const jobs = await github(doc.repo, `/actions/runs/${ci.runId}/jobs?per_page=100`, { allowWaitOnRateLimit: Boolean(MODEL_ROUTES_ENFORCED) });
         ci.gateOnly = gateOnlyRedFromJobs(jobs) === true;
         // D-314: the same one read tells a pre-D-292 run red only at the old scope-check step (still MAKE GREEN).
         ci.legacyScope = !ci.gateOnly && legacyScopeRedFromJobs(jobs) === true;
@@ -1449,7 +1578,8 @@ async function runCommand(args) {
     const { doc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
     const newest = register.at(-1);
     console.log(`Register: ${newest.id}, ${newest.date} — ${newest.title}`);
-    console.log(`main CI: ${mainCi.state}${mainCi.url ? ` (${mainCi.url})` : ""}${openPrs === null || mergedHeads === null ? " · pull requests: UNKNOWN (GitHub read failed; the board may be wrong)" : ""}\n`);
+    console.log(`main CI: ${mainCi.state}${mainCi.url ? ` (${mainCi.url})` : ""}${openPrs === null || mergedHeads === null ? " · pull requests: UNKNOWN (GitHub read failed; the board may be wrong)" : ""}`);
+    console.log(`${renderReadAllowanceStatus(githubReadStatsSnapshot())}\n`);
     console.log(release ? renderReleaseLights(release) : "LIVE RELEASE: unknown (reader unavailable; no added landing hold)\n");
     console.log(renderBoard(statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now: Date.now(), register })));
     return;
@@ -1584,8 +1714,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = 1;
   });
   main().catch(error => {
-    if (error instanceof CliFailure) {
-      process.exitCode = error.code;
+    if (error instanceof CliFailure || error instanceof GithubRateLimitError) {
+      if (error instanceof GithubRateLimitError) console.log(`${error.message}\n`);
+      process.exitCode = error.code ?? 2;
       return;
     }
     console.error(`next-task: ${error.stack ?? String(error)}`);
