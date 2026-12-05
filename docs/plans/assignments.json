@@ -303,6 +303,156 @@
       "note": "Owner, Dec 5 (D-470). Measured Dec 5: one picker run makes 75 REST reads; every session shares one account's 5,000 an hour; it was spent at 11:35 UTC and every session got 403 and STOP. A repeat read with If-None-Match answered 304 and cost nothing; GraphQL has its own allowance (16 of 5,000 used). Cache in the Git common directory, used only on GitHub's own 304 (D-085 unknown rule unchanged). Picker only. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-run-queue (different functions, D-309). Lands on green required CI (D-370)."
     },
     {
+      "id": "FEEDBACK-contracts",
+      "title": "Give Feedback: strict Zod contracts, 5 feedback types, scrubbed diagnostics and GIVE_FEEDBACK_ENABLED switch (off) (D-472)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEEDBACK-give-feedback.md",
+      "tier": 1,
+      "lane": "feedback-contracts",
+      "branch": "agent/queue/feedback-contracts",
+      "status": "todo",
+      "syncedTo": "D-472",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/feedback.ts",
+        "shared/feedback.test.ts",
+        "docs/plans/FEEDBACK-give-feedback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner, Dec 5 (D-472): keep the exact 5-type Give Feedback flow (Bug Report with Steps to Reproduce, Feature Request, Auth and Billing, Referral & Company Issue, General Feedback), helper bullets, placeholders, scrubbed page diagnostics (link tokens redacted), screenshot limits and admin triage contracts. Switch GIVE_FEEDBACK_ENABLED starts false. Red-first unit tests."
+    },
+    {
+      "id": "FEEDBACK-migration",
+      "title": "Give Feedback: additive userFeedback table and Drizzle schema, verified apply-twice before runtime (D-472)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEEDBACK-give-feedback.md",
+      "tier": 1,
+      "lane": "feedback-migration",
+      "branch": "agent/queue/feedback-migration",
+      "status": "todo",
+      "syncedTo": "D-472",
+      "dependsOn": [
+        "FEEDBACK-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/deploy/",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/feedbackMigration.test.ts",
+        "docs/plans/FEEDBACK-give-feedback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-472. Next free deploy SQL number on main at build time (e.g. 0138_user_feedback.sql); Drizzle table userFeedback, schemaReconcile parity, apply-twice and drizzle-kit serializability check. No runtime routes or flags flipped here."
+    },
+    {
+      "id": "FEEDBACK-api",
+      "title": "Give Feedback: submission API, private R2 screenshot upload, admin triage endpoints and account-erasure cleanup (D-472)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEEDBACK-give-feedback.md",
+      "tier": 1,
+      "lane": "feedback-api",
+      "branch": "agent/queue/feedback-api",
+      "status": "todo",
+      "syncedTo": "D-472",
+      "dependsOn": [
+        "FEEDBACK-contracts",
+        "FEEDBACK-migration"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/feedbackStore.ts",
+        "server/feedbackStore.test.ts",
+        "server/feedbackRoutes.ts",
+        "server/feedbackRoutes.test.ts",
+        "server/_core/index.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "docs/plans/FEEDBACK-give-feedback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-472. Refuses with 404 while GIVE_FEEDBACK_ENABLED is false. Enforces same-origin POST, rate limits, PNG/JPEG/WebP magic-byte check <= 5 MB into private R2, genuine anonymity when signed-in user unticks 'Send feedback as <email>', private no-store audited admin endpoints, and R2 + row cleanup in privacy erasure."
+    },
+    {
+      "id": "FEEDBACK-ui",
+      "title": "Give Feedback: in-place modal matching the owner's 3 screenshots, wired into More, Account menu and Settings (D-472)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEEDBACK-give-feedback.md",
+      "tier": 2,
+      "lane": "feedback-ui",
+      "branch": "agent/queue/feedback-ui",
+      "status": "todo",
+      "syncedTo": "D-472",
+      "dependsOn": [
+        "FEEDBACK-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/goal/GoalFeedbackModal.tsx",
+        "client/src/components/goal/goalFeedbackModal.test.tsx",
+        "client/src/components/goal/GoalMoreMenu.tsx",
+        "client/src/components/goal/goalMoreMenu.test.tsx",
+        "client/src/components/AccountMenu.tsx",
+        "client/src/pages/goal/settings/AppSection.tsx",
+        "docs/plans/FEEDBACK-give-feedback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-472. Radix Dialog + goal tokens only (no kit/shadcn). Matches the 5 radio types, dynamic helper bullets & placeholders, Steps to Reproduce on Bug Report, optional screenshot attach/remove, Attach SkipWait page diagnostics and Send feedback as <email> checkboxes, Submit and Support & Legal Help link. Hidden while GIVE_FEEDBACK_ENABLED is false."
+    },
+    {
+      "id": "FEEDBACK-admin-ui",
+      "title": "Give Feedback: /admin/feedback inbox with type/status filters, diagnostics, signed screenshot view and triage notes (D-472)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEEDBACK-give-feedback.md",
+      "tier": 2,
+      "lane": "feedback-admin-ui",
+      "branch": "agent/queue/feedback-admin-ui",
+      "status": "todo",
+      "syncedTo": "D-472",
+      "dependsOn": [
+        "FEEDBACK-api"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/admin/GoalAdminFeedback.tsx",
+        "client/src/pages/goal/admin/adminFeedback.goal.test.tsx",
+        "client/src/pages/goal/admin/AdminGoalFrame.tsx",
+        "client/src/App.tsx",
+        "client/src/lib/goalSurfaces.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "scripts/goalUiCoverage.test.ts",
+        "docs/plans/FEEDBACK-give-feedback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-472. Goal admin page at /admin/feedback with filter chips, detail pane, signed screenshot viewer and status/note updates; adds Feedback door to AdminGoalFrame and registers the route in goalSurfaces.ts and GOAL_UI_COVERAGE.md."
+    },
+    {
+      "id": "FEEDBACK-release",
+      "title": "Turn on Give Feedback (GIVE_FEEDBACK_ENABLED true) after composed sandbox journeys, 1280/390/320 captures and 24 h Sentry watch (D-472)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEEDBACK-give-feedback.md",
+      "tier": 1,
+      "lane": "feedback-release",
+      "branch": "agent/queue/feedback-release",
+      "status": "todo",
+      "syncedTo": "D-472",
+      "dependsOn": [
+        "FEEDBACK-api",
+        "FEEDBACK-ui",
+        "FEEDBACK-admin-ui"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/feedback.ts",
+        "shared/feedback.test.ts",
+        "design/goal-ui/captures/feedback/**",
+        "docs/plans/FEEDBACK-give-feedback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-472. Captures of Bug Report, Feature Request, General Feedback and /admin/feedback at 1280, 390 and 320; end-to-end submission + opt-out anonymity + admin triage proof; flips GIVE_FEEDBACK_ENABLED = true; live verification and 24 h Sentry watch. Rollback: GIVE_FEEDBACK_ENABLED = false."
+    },
+    {
       "id": "OPS-ai-model-on",
       "title": "Turn on a real AI model on startup credits behind a hard stop: Azure OpenAI (or Anthropic) via the existing router, after the owner's Privacy line and key; durable caps and a live check of every AI feature (D-466)",
       "row": "ROADMAP",
@@ -481,8 +631,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-459",
-      "status": "todo",
+      "syncedTo": "D-473",
+      "status": "owner",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "MOBILE-install-release",
@@ -496,7 +646,7 @@
         "docs/plans/MOBILE-app-experience.md",
         "design/goal-ui/captures/mobile-install-release/**"
       ],
-      "note": "Built behind the switch (MOBILE-install done): shows once after a first successful action, never on desktop, never over another dialog. Release check: the owner adds SkipWait to a real phone's home screen once (Android or iPhone). Rollback: the constant back to false."
+      "note": "Built and journeyed in draft PR #2099 (Claude Code · db76: switch on, 7/7 phone journeys + 201/201 suite green locally). Parked at owner (D-473) because the sole remaining pre-landing gate is the owner's one real-phone home-screen install (D-459, D-434); once the owner confirms, flip back or merge #2099 after exact-head CI. Rollback: the constant back to false."
     },
     {
       "row": "ROADMAP",
@@ -1359,6 +1509,104 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FLYWHEEL-supply-contracts",
+      "title": "Supply reward: Zod contracts, SUPPLY_REWARD_V2_ENABLED switch (off), banded supply_reward spend bucket and non-refund rules (D-450, D-457, D-473)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 1,
+      "lane": "flywheel-supply-contracts",
+      "branch": "agent/queue/flywheel-supply-contracts",
+      "status": "todo",
+      "syncedTo": "D-473",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/supplyReward.ts",
+        "shared/supplyReward.test.ts",
+        "shared/planFamily.ts",
+        "shared/acceptedAskCost.ts",
+        "shared/acceptedAskCost.test.ts",
+        "docs/plans/FLYWHEEL.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-473 (2), packet §8.3-8.5. Declares SUPPLY_REWARD_V2_ENABLED = false, extends SPENDING_ORDER with supply_reward between free and purchased, validates supply:<grantId> cycleKey in acceptedAskCostSchema, and locks strict aggregate schemas for /api/supply-rewards/me. Red-first unit tests."
+    },
+    {
+      "id": "FLYWHEEL-supply-migration",
+      "title": "Supply reward: additive supplyRewardGrants table and Drizzle schema, verified apply-twice before runtime (D-473)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 1,
+      "lane": "flywheel-supply-migration",
+      "branch": "agent/queue/flywheel-supply-migration",
+      "status": "todo",
+      "syncedTo": "D-473",
+      "dependsOn": [
+        "FLYWHEEL-supply-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/deploy/",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/supplyRewardMigration.test.ts",
+        "docs/plans/FLYWHEEL.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-473 (2)(a), packet §8.1. Next free deploy SQL number on main at build time; unique (inviterCanonicalPersonId, companyKey), unique (joinerCanonicalPersonId), unique (invitationId); schemaReconcile parity, apply-twice and drizzle-kit serializability test."
+    },
+    {
+      "id": "FLYWHEEL-supply-backend",
+      "title": "Supply reward: pending grant at verification, first-decision unlock (3/company, cap 3/month, 90d expiry), non-refundable banded spend and private summary API (D-473)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 1,
+      "lane": "flywheel-supply-backend",
+      "branch": "agent/queue/flywheel-supply-backend",
+      "status": "todo",
+      "syncedTo": "D-473",
+      "dependsOn": [
+        "FLYWHEEL-supply-contracts",
+        "FLYWHEEL-supply-migration"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/supplyReward.ts",
+        "server/supplyReward.test.ts",
+        "server/bandedSpend.ts",
+        "server/bandedSpend.test.ts",
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "docs/plans/FLYWHEEL.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-473 (2)(b)-(e), packet §8.2-8.4. Refuses self/own-employer/sandbox (D-414); unlocks 3 units on invited employee's first approve/review/pass decision (cap 3 companies/UTC month, 90-day expiry, zero referrer pay D-055); spends after included/free and before purchased across any band; refundBandedDebitTx restores 0 units on withdrawal/expiry; mounts GET /api/supply-rewards/me (404 while switch off) and 10% monthly share helper."
+    },
+    {
+      "id": "FLYWHEEL-supply-ui",
+      "title": "Supply reward: honest pre-share terms and private 'people you brought in' summary on GoalShareHub behind SUPPLY_REWARD_V2_ENABLED (D-473)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 2,
+      "lane": "flywheel-supply-ui",
+      "branch": "agent/queue/flywheel-supply-ui",
+      "status": "todo",
+      "syncedTo": "D-473",
+      "dependsOn": [
+        "FLYWHEEL-supply-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
+        "client/src/pages/goal/seeker-small/shareHubGoal.test.tsx",
+        "docs/plans/FLYWHEEL.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-473 (2)(e), packet §8.4. Renders honest unlock/cap/90-day/non-refundable terms and aggregate 'People you brought in' card (loading, zero, populated, offline, error/retry at 1280/390/320) only while SUPPLY_REWARD_V2_ENABLED is true; switch off keeps today's 1-credit copy untouched."
+    },
+    {
       "id": "FLYWHEEL-supply-reward",
       "title": "Bringing a verified employee earns 3 extra referral requests once per company (cap 3 a month) and a private 'people you brought in' line; behind SUPPLY_REWARD_V2_ENABLED, off (D-450)",
       "row": "ROADMAP",
@@ -1367,18 +1615,19 @@
       "lane": "flywheel-supply-reward",
       "branch": "agent/queue/flywheel-supply-reward",
       "status": "todo",
-      "syncedTo": "D-457",
-      "dependsOn": [],
+      "syncedTo": "D-473",
+      "dependsOn": [
+        "FLYWHEEL-supply-backend",
+        "FLYWHEEL-supply-ui"
+      ],
       "owns": [
         "shared/supplyReward.ts",
         "shared/supplyReward.test.ts",
-        "server/supplyReward.ts",
-        "server/supplyReward.test.ts",
-        "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
-        "client/src/pages/goal/seeker-small/shareHubGoal.test.tsx",
-        "docs/plans/FLYWHEEL.md"
+        "design/goal-ui/captures/supply-reward/**",
+        "docs/plans/FLYWHEEL.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "Amount approved by the owner (D-457): 3 extra referral requests once per company per canonical person, at most 3 companies a month. Monetization guardrails (D-457 (3)): unlock on the invited employee's first decision on any request, not verification alone; reward requests carry no cash value, can't be refunded, transferred or converted, and expire 90 days after unlock; review the switch if reward sends exceed 10% of paid extra-referral sends in a month. Built behind SUPPLY_REWARD_V2_ENABLED (off); its release turns it on after acceptance proof (ledger keyed per person and company, own-employer guard D-414, monthly cap, replay adds nothing, the live 1-credit path stays the rollback). No other price or plan changes.",
+      "note": "Retained release row after D-473 split (packet §8.5). Amount 3 approved by the owner (D-457). Flips SUPPLY_REWARD_V2_ENABLED = true after composed MySQL concurrency, replay, monthly cap, 90-day expiry, non-refund and own-employer proof, 1280/390/320 captures, live check and 24 h Sentry watch. Rollback: SUPPLY_REWARD_V2_ENABLED = false (restores the live 1-credit path).",
       "epic": "ROADMAP"
     },
     {
@@ -15098,7 +15347,7 @@
       "tier": 1,
       "lane": "owner-dec2-directions",
       "branch": "agent/queue/owner-dec2-directions",
-      "status": "in-review",
+      "status": "done",
       "syncedTo": "D-438",
       "dependsOn": [],
       "note": "Built by a Claude Code session on the owner's direct instructions of Dec 2 2026 (he wrote 'go with recommended options' and 'i trust you'); its pull request carries the work and the D-439 to D-446 register entries. No production switch is flipped by it: the agent release order is recorded in D-444.",
@@ -15112,7 +15361,7 @@
       "tier": 2,
       "lane": "agent-read-company-pages",
       "branch": "agent/queue/agent-read-company-pages",
-      "status": "in-review",
+      "status": "done",
       "syncedTo": "D-438",
       "dependsOn": [],
       "note": "Being built by the Claude Code session that registered it (D-447). Proof: a plain curl of /explore/<slug> shows the company's facts in HTML; sitemap lists every company page.",
@@ -15185,7 +15434,7 @@
       "tier": 3,
       "lane": "boot-no-wrong-snapshot",
       "branch": "agent/queue/boot-no-wrong-snapshot",
-      "status": "in-review",
+      "status": "done",
       "syncedTo": "D-449",
       "dependsOn": [],
       "owns": [
@@ -15204,7 +15453,7 @@
       "tier": 2,
       "lane": "fix-schema-bigint-default",
       "branch": "agent/queue/fix-schema-bigint-default",
-      "status": "in-review",
+      "status": "done",
       "syncedTo": "D-449",
       "dependsOn": [],
       "owns": [
@@ -15223,7 +15472,7 @@
       "tier": 2,
       "lane": "fix-invite-locked-link",
       "branch": "agent/queue/fix-invite-locked-link",
-      "status": "in-review",
+      "status": "done",
       "syncedTo": "D-449",
       "dependsOn": [],
       "owns": [
@@ -15459,6 +15708,27 @@
       ],
       "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
     },
-    {"row": "ROADMAP", "packet": "docs/plans/OPS-catalog-probe-resilience.md", "syncedTo": "D-461", "status": "done", "epic": "ROADMAP", "id": "OPS-catalog-probe-resilience", "title": "Public price book keeps rendering when a whole Chargebee probe round fails: last-known-good availability and a 12 s probe abort", "tier": 1, "lane": "ops-catalog-probe", "branch": "agent/instinct/catalog-probe-resilience", "dependsOn": [], "owns": ["server/plansCatalogRoutes.ts", "server/plansCatalogRoutes.test.ts", "server/chargebeeSubscriptionApi.ts", "server/billingAvailability.ts", "server/billingAvailability.test.ts", "docs/plans/OPS-catalog-probe-resilience.md"], "note": "Dec 4 2026 incident: three 503s on /api/plans/catalog. No price, plan or availability rule changes."}
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-catalog-probe-resilience.md",
+      "syncedTo": "D-461",
+      "status": "done",
+      "epic": "ROADMAP",
+      "id": "OPS-catalog-probe-resilience",
+      "title": "Public price book keeps rendering when a whole Chargebee probe round fails: last-known-good availability and a 12 s probe abort",
+      "tier": 1,
+      "lane": "ops-catalog-probe",
+      "branch": "agent/instinct/catalog-probe-resilience",
+      "dependsOn": [],
+      "owns": [
+        "server/plansCatalogRoutes.ts",
+        "server/plansCatalogRoutes.test.ts",
+        "server/chargebeeSubscriptionApi.ts",
+        "server/billingAvailability.ts",
+        "server/billingAvailability.test.ts",
+        "docs/plans/OPS-catalog-probe-resilience.md"
+      ],
+      "note": "Dec 4 2026 incident: three 503s on /api/plans/catalog. No price, plan or availability rule changes."
+    }
   ]
 }
