@@ -56,6 +56,12 @@ Verification: red-first generator/lookup tests, deterministic offline generation
 Sources checked Dec 4 2026: https://download.geonames.org/export/dump/readme.txt (columns, cities15000 selection and alternate-name sufficiency), https://www.geonames.org/export/ and https://creativecommons.org/licenses/by/4.0/ (commercial redistribution with attribution and modification notice). Public source snapshots and their SHA-256 values are in the generated metadata; no user data enters them.
 
 
+## SEARCH-dual-bar-chips follow-up (`D-477`, depends on `SEARCH-universal`)
+
+- **Goal:** Adopt the dual-input universal search pill + `Try:` quick-search chips from `webapp/src/pages/Index.tsx` across `GoalLandingV9.tsx` (`/` under `D-449` hero `"Get referred by people who work there."`) and `Explore.tsx` (`/explore`), rendered strictly with `--g-*` Goal tokens.
+- **Layout:** Combined bordered rounded search container holding (1) search input (`"Job title, company or job link"`), (2) subtle vertical/horizontal divider (`border-g-hairline`), (3) location input (`"City, country or Remote"` with `MapPin` icon), and (4) single black `Search` button (`data-g-primary`), plus a `Try:` row of quick preset chips (`Wipro`, `Stripe`, `Engineer in Bengaluru`, `Remote roles`) that populate query/location cleanly on click.
+- **Guardrails (`D-176` / `D-086`):** Omit Vibecode's `(Verified insiders)` / `(Pool + Meanwhile)` chip suffixes and `[Insiders]` / `[Open pool]` directory badges (`D-176`), omit hardcoded waiting counts, and keep `MEANWHILE_ENABLED` copy strictly scoped to real active server data when its separate switch flips.
+
 ## Status
 - LOC-job-places: in progress — GPT-6.1 Sol OpenCode de11ad · 6d5d — 2026-12-05 — takeover 87c4607b7; published history preserved, current main integrated; location resolver and runtime verification pending.
 - LOC-typeahead: scope unblocked — Claude Code · bc3f — 2026-12-05 — the block at `9e334b24b` (owns omitted the files that mount `GET /api/locations` and replace the fixed location list) is answered: owns now adds `server/_core/index.ts` (the one `registerLocationRoutes` mount line), `client/src/pages/Explore.tsx` (the `LocationBox` datalist on /explore) and `client/src/pages/goal/discovery/GoalJobs.tsx` (the /jobs location filter). The landing box needs no client file: one-box queries reach the location through `splitTrailingLocation` on the server. No other scope, behaviour or switch changes; the build still waits for LOC-gazetteer (dependsOn).

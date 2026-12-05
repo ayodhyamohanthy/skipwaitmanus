@@ -14,6 +14,8 @@ const ALLOWLIST = /components[\\/]goal[\\/]|pages[\\/]goal[\\/]|pages[\\/]Compon
 const MOVED_SURFACES = new Set(["components/AppShell.tsx", "pages/MyRequests.tsx", "pages/AskInviteLink.tsx", "components/requests/AskInviteSheet.tsx", "pages/Explore.tsx", "pages/explore/AskDrawer.tsx", "pages/explore/CompanyJobs.tsx", "pages/explore/ReasonsCoach.tsx", "pages/MyCompanyInbox.tsx", "pages/ExploreCompany.tsx", "pages/explore/useAskComposer.tsx", "pages/Ask.tsx", "pages/conversation/SeekerConversation.tsx", "pages/conversation/ReferrerConversation.tsx", "components/requests/askView.ts", "components/ask/PinnedWorkPicker.tsx", "components/demand/CompanyDemandLine.tsx", "components/demand/CompanyDemandList.tsx", "components/AccountMenu.tsx"]); // W0: the app shell; W1: My asks, referral queue, then Find a referral (page + drawer); task 13: the pinned-work picker, new and goal-native (rendered only by the migrated composer and its drawer) // W0: the app shell; W1: My asks, then Find a referral (page + drawer) // D-326: the demand line and list, new and goal-native (rendered only by D-086.mount on the already-moved Explore pages) // D-333 / D-093.menu: the moved account menu now imports the goal language picker.
 // D-193: new goal-native consent control, mounted only by the moved MyRequests page.
 MOVED_SURFACES.add("components/requests/ReconfirmRequest.tsx");
+// D-332: retained request states use goal primitives, mounted only by the moved GoalLanded page.
+MOVED_SURFACES.add("components/requests/RequestStates.tsx");
 // P0 (Nov 24): the job-link line draws a mismatch with the crimson GoalFieldError; it is rendered only by the moved
 // AskDrawer and Ask pages.
 MOVED_SURFACES.add("pages/explore/JobLinkFromPosting.tsx");
@@ -37,6 +39,9 @@ MOVED_SURFACES.add("components/install/InstallPrompt.tsx");
 // SEARCH-worldwide-company-jobs (D-423/D-424): a worldwide company's careers-board jobs with filters, new and
 // goal-native, rendered only by the already-moved Explore page while DISCOVERED_JOBS_ENABLED is on.
 MOVED_SURFACES.add("pages/explore/DiscoveredCompanyJobs.tsx");
+// SEEKER-meanwhile (D-456): new goal-native suggestions, mounted only by the already-moved CompanyJobs;
+// MEANWHILE_ENABLED stays off.
+MOVED_SURFACES.add("pages/explore/MeanwhileCompanies.tsx");
 // SEARCH-jobs-results-page (D-432 (4)): the /jobs results page and its parts, new and goal-native (behind JOBS_RESULTS_V2).
 MOVED_SURFACES.add("pages/jobs/JobsResultsPage.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsDetail.tsx");
