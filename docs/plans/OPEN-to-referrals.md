@@ -9,7 +9,7 @@ Why: the owner's growth question ("referrers can see all candidate profiles ... 
 1. **Consent is its own.** A seeker opts in explicitly, at the moment after a request is sent ("Let other verified employees at <Company> find you too?") or from settings. Never pre-ticked, never inferred from the employer talent consent (`talentDiscoveryConsents` is for employers; this consent is for referrers at chosen companies). Versioned like that table; revocable at any time, effective at once.
 2. **Targets.** The seeker picks up to 5 directory companies and, per company, up to 10 open roles from that company's job list (`catalogJobs`). Discovered (non-directory) companies have no referrers yet and are not targets.
 3. **Never the own employer.** A card is never shown to any verified employee of a company that matches a verified work email on any account of the seeker's canonical person (the own-employer guard's person reads, `server/ownEmployerGuard.ts`, `shared/ownEmployer.ts`), at opt-in and again at every read. Blocked pairs never see each other (`server/blockedPairs.ts`).
-4. **Anonymous card, fixed fields.** Job function, a level band, region or remote preference, and the target role at the referrer's company. No name, photo, resume, school, employer, free text or link. A card is shown only when at least 3 opted-in seekers at that company share its visible fields; otherwise it shows function and level band only (k = 3, changeable). The seeker sees an exact preview before opting in.
+4. **Anonymous card, fixed fields.** Job function, a level band, region or remote preference, and the target role at the referrer's company. No name, photo, resume, school, employer, free text or link. A card is shown only when at least 3 opted-in seekers at that company share its visible fields; otherwise it shows function and level band only (k = 3, changeable). Before opting in, the seeker previews the most a verified employee can see for each chosen company and role; see [Preview and disclosure ceiling](#preview-and-disclosure-ceiling-d-471-dec-5-2026) (D-471).
 5. **Referrer scope.** Only a verified referrer (`isVerifiedReferrer`) sees cards, only for their own verified company, only while their work email is verified.
 6. **Interest is role-tied and capped.** "Interested" requires picking one open role at the referrer's own company. At most 5 interests per referrer per ISO week (changeable, the D-087 link-cap pattern); at most one open interest per referrer-seeker pair.
 7. **The seeker decides.** An interest appears in the seeker's **Interested in you** tab with one email (D-060: at most one such email per person per day, preferences respected). Accept turns it into a normal referral request to that referrer for that role through the existing creator and the D-050 personal-link routing; decline is silent to the referrer ("Closed"); no answer in 14 days closes it quietly.
@@ -240,7 +240,38 @@ broad run without claiming a full pass. Exact-head required CI, real-MySQL journ
 and canonical release readiness remain required. No test timeout or assertion was
 changed to hide that result.
 
+### OPEN-seeker-optin resync receipt — December 5, 2026
+
+Official RESYNC `GPT-6.1 Sol · 4a7b`, claim `24c9d470a`, on
+`agent/architect/open-seeker-optin`; integrated main
+`51711e3711e3a5534d28c421c4961781d289fe51`. Read `AGENTS.md`,
+`.zcode/agents/worker.md`, `COLLABORATION.md`, `docs/BRIEF.md`, `docs/PRD.md`,
+`docs/BUILD_CONTINUITY.md`, `docs/DELEGATION.md`, `docs/DECISIONS.md` and both
+owned files: this packet and `docs/plans/assignments.json`.
+
+All D-426–D-474 checked: D-471 changes this row's preview promise;
+D-426/D-430/D-434/D-437/D-438/D-442/D-443/D-454 retain proof, accessibility,
+privacy and agent-parity requirements without activating anything. Other
+entries do not broaden this row. D-460/D-461 govern the separate RSEARCH
+family; D-425's five interests per ISO week and 14-day interest window stand.
+Only `OPEN-seeker-optin.syncedTo` advances to D-474.
+
+The primary's PR inspection confirms draft OPEN [#2131](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2131)
+on `agent/queue/open-seeker-optin` at
+`d56d299a23de31ef8d6b158f39795456efc967dc` remains the implementation carrier:
+its prior outcome reports blocked exact-preview semantics and runtime
+UNVERIFIED. D-471 resolves that policy question; implementing and proving its
+preview/grant and disclosure safeguards remains runtime work on that carrier.
+
+10/10 for this resync: the summary agrees with D-471 without widening approved
+fields or claiming implementation or activation proof; 0131 remains immutable.
+Runtime acceptance still covers both entry points, desktop and phone, keyboard
+and screen-reader access, supported languages, slow/offline and empty/error
+states, and the D-471 stale-selection and disclosure-failure tests above.
+`OPEN_TO_REFERRALS_ENABLED` stays false and the pilot list empty.
+
 ## Status
 - OPEN-contracts: built — Cline GPT-6 · b421 — 2026-12-01 — `agent/queue/open-contracts`: strict shared contracts, 55 contract tests and six-table migration blueprint; 64 focused tests, typecheck and repository audits passed; full gate and protected PR CI pending, feature off.
 - OPEN-migration: make green — GPT-6.1 Sol · 1af9 — December 2, 2026 — [#1876](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1876): replay metadata and FK drift setup repaired without changing the six-table DDL; all 17 isolated real-MySQL 8.0.46 scenarios pass, including partial/replay, drift refusal, concurrent pair uniqueness and quota rollback. Required CI and production checksum acceptance pending; feature off.
 - OPEN-schema: built — Codex GPT-6 · 6f78 — 2026-12-03 — `agent/queue/open-schema`: recovered six 0131 models and read-only readiness declarations; red-first 15 failures, focused 250/250, typecheck/build/audits passed; full local suite hit an unchanged picker timeout, protected CI/MySQL journeys/live readiness pending; feature off.
+- OPEN-seeker-optin: resync only — GPT-6.1 Sol · 4a7b — 2026-12-05 — [#2131](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2131): aligned rule 4 with the D-471 disclosure ceiling and advanced only this row's stamp to D-474; runtime UNVERIFIED, switch false, pilot empty.

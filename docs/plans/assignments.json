@@ -2600,7 +2600,7 @@
       "lane": "open-seeker",
       "branch": "agent/queue/open-seeker-optin",
       "status": "todo",
-      "syncedTo": "D-425",
+      "syncedTo": "D-474",
       "dependsOn": [
         "OPEN-schema"
       ],
