@@ -4,7 +4,7 @@
 // one tap opens the phone's own sheet (Messages, WhatsApp, LinkedIn, Mail)
 // without SkipWait seeing who the person shares with.
 import { useState, type ReactNode } from "react";
-import { canNativeShare, shareLink, type ShareOutcome } from "@/lib/deviceNative";
+import { canNativeShare, shareLink, usePhoneDeviceNative, type ShareOutcome } from "@/lib/deviceNative";
 import { GoalButton, type GoalButtonProps } from "./GoalButton";
 
 const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
@@ -31,8 +31,9 @@ export type GoalShareButtonProps = {
 export function GoalShareButton({ title, text, url, copyLabel, shareLabel, copiedText, failedText, variant = "ghost", size, flush = true, className, statusClassName }: GoalShareButtonProps) {
   const [outcome, setOutcome] = useState<ShareOutcome | null>(null);
   const [busy, setBusy] = useState(false);
+  const phoneNative = usePhoneDeviceNative();
   const payload = text ? { title, text, url } : { title, url };
-  const native = canNativeShare(payload);
+  const native = phoneNative && canNativeShare(payload);
 
   async function share() {
     // Copying is instant, so only the share sheet shows a busy state; the copy

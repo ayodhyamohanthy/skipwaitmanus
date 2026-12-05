@@ -487,6 +487,8 @@ IDs are unique and never reused: immediately before committing a new entry, fetc
 | D-466 | 2026-12-03 | **The startup and student credits, mapped to SkipWait's jobs (refreshes D-204; owner, Dec 3 2026; rated 8/10).** (1) **The owner's words:** "check if these can help we can use any products which gives acess to or credits to students with educational mail and xxx for startups programs", followed by his list. Balances, expiry dates, account ids, login emails and partner codes stay out of this public repo (D-059); agents ask the owner or read the vault. (2) **The biggest gap is AI:** `AI_MODEL` is empty, so every AI feature returns fallback text. `OPS-ai-model-on` turns a model on. Azure OpenAI on the Microsoft for Startups credits is primary (OpenAI-compatible, configuration only, a sponsorship that stops rather than charging a card). Anthropic's API on the owner's partner credits is the fallback (OpenAI-compatible; prepaid, auto-reload off, monthly spend limit). AWS Bedrock is third because it needs code. Blocked only on the owner: a Privacy-page line naming the provider (D-434) and his deployment and key. (3) **Used next, when their row comes up:** Cloudflare credits for embeddings, a vector index and headless rendering of JavaScript-only careers pages, each with an app-side daily cap below the balance (D-204 (2)), when `SEARCH-universal` reaches description search and `SEARCH-careers-site-detect` meets a page that needs rendering; Sarvam credits for Indian-language translation when a language beyond English is queued; Langfuse for per-feature AI cost and failure traces, metadata only and never prompt text, once a model is on; ElevenLabs for a narrated 30-second explainer for supply outreach, the script approved by the owner (D-087); Caido for testing our own sign-in and payment flows (D-100). (4) **Not adopted now, with the reason:** Statsig and PostHog (feature flags stay in code, D-042; under about 1,000 weekly users an experiment cannot reach significance; Mixpanel stays the funnel tool under D-204); Datadog and New Relic (Sentry answers our questions); ClickHouse (only if job-index facet counts exceed their latency budget at D-465 scale); Hex, Viktor and Linear as a work queue (the picker is the queue, D-083); Customer.io (lifecycle email waits for a consented campaign the existing outbox cannot send). Fin (Intercom): do not claim until support exceeds about 20 emails a week; after the credits it bills per answer. DocSend is the owner's call for investor decks. Augment Cosmos has expired. (5) **Wired and unchanged:** WorkOS, Sentry, Cloudflare and Azure hosting, ZeptoMail on the Zoho credits and Resend, Chargebee with Razorpay and PayPal, GitHub. (6) **Strongest counterargument:** every credit expires, and a tool that becomes load-bearing on credits becomes a bill. The D-204 (2) hard stop and "when credits end, stop or drop to the free tier, never a card" answer it, and each adoption names its exit. | Owner chat, Dec 3 2026; `wrangler.jsonc` `AI_MODEL: ""`; `server/_core/modelRouter.ts`; `server/ai.ts`; `client/src/pages/TrustPrivacy.tsx` service-provider list | Refreshes D-204. Affects tasks: OPS-ai-model-on. | adopted |
 | D-467 | 2026-12-04 | **The referrer journey is not yet 10/10: three confusing screens and six untested steps become four fix rows ahead of `JOURNEY-referrer-10`, and referrer pages stop showing the seeker allowance pill (Claude Code session as CTO/CPO under D-434/D-447; rated 8/10).** (1) **Proof run 1, Dec 4 2026** (API `8be76b71f`, web `0d8b6e085`): Live QA navigate [47258701847](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47258701847), a11y [47258978721](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47258978721) and journeys [47259469746](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47259469746) are green for the referrer, and the signed-out entry from a message link passes at 320, 390 and 1280 on slow 4G. (2) **Findings:** the sign-in footer shows the seeker balance line to a referrer (F1); the header pill "3 referrals left" sits beside "Monthly capacity remaining 3/3" and reads as referrer capacity (F2); section labels in the numeral style render as "REFERRALREQUEST" at 390 (F3). Mark referred, both pauses, the own link, 320 signed in, referrer slow network and UI-pressed decisions were never exercised; a real work-inbox code stays the founder's own check. (3) **Decision on F2:** hide the pill on referrer surfaces rather than relabel it, because no referrer action spends it. Display only; no money logic changes. (4) **Order:** `JOURNEY-ref-signin-footer`, `JOURNEY-ref-allowance-pill`, `JOURNEY-ref-label-spacing` and `QA-referrer-journey-live`, then the re-run. Warm referrer outreach waits for "referrer journey 10/10" (D-462). Why 8, not 10: hiding the pill costs a two-role person a glance at their allowance on referrer pages; and the live Referred step is proved only to its confirmation, so the founder's first outreach outcome remains the real test. | `design/goal-ui/captures/journey-referrer-10/PROOF.md`; the three Live QA runs above; `server/db.ts` `repliedWithin3DaysPct`; `shared/passReasons.ts` | Builds on D-430, D-437, D-462. Affects tasks: JOURNEY-ref-signin-footer, JOURNEY-ref-allowance-pill, JOURNEY-ref-label-spacing, QA-referrer-journey-live, JOURNEY-referrer-10. | adopted |
 | D-468 | 2026-12-04 | **"Use my location" fills the location box with the nearest city, matched on our server from the bundled gazetteer; the position is rounded on the phone, used once and never stored (decided under D-200/D-434 by Claude Code · db76, rated 8/10).** (1) **Match on the server, not the phone.** The client gets no city list, since 26,000 places would add about 400 kB to every phone download. `LOC-gazetteer` keeps each city's latitude and longitude (2 decimals) and its feature code, and drops neighbourhood entries (`PPLX`). (2) **Privacy by construction.** Latitude and longitude are rounded to 1 decimal (within about 8 km) on the device and again on the server, and sent once in a `POST /api/locations/near` body, never a URL. No row, log, Sentry field, analytics property or storage key holds them. Only the place the person accepts is saved, like a typed place (D-441). (3) **Which place.** The nearest place of at least 100,000 people within 30 km. Otherwise, the nearest place within 50 km. Otherwise none. (4) **Where it shows.** The button "Use my location" appears beside the `LOC-typeahead` picker on phones only (D-435 (6)), with the browser's own prompt only after the tap. Denied, unavailable, none and error each say what happened and "Type a city instead". (5) **Switch and release.** `NEAR_ME_ENABLED` starts off. Release needs the owner's yes on one Privacy sentence ("What we collect" does not mention device location; owner-reserved legal text) and his real-phone tap. The build does not wait for that answer (D-399). Why 8, not 10: one nearest city is coarser than a radius search, and the Privacy answer is still open. Packet: `docs/plans/MOBILE-near-me.md`. | Row notes for MOBILE-near-me and MOBILE-device-native; D-435 (3) and (6), D-441, D-452, D-464; `client/src/pages/TrustPrivacy.tsx` "What we collect"; `server/sentry.ts` body scrubbing; `server/jobExplorerRoutes.ts` rate-limit pattern | Builds on D-435, D-441, D-464. Affects tasks: MOBILE-near-me, MOBILE-near-me-release, LOC-gazetteer. | adopted |
+| D-469 | 2026-12-05 | **Workday job boards are not read; `SEARCH-workday-boards` retires with no runtime change (CEO ruling on its block under D-452 (4), D-200).** (1) **The block:** `Cline · 3b7b` found Workday's published site terms prohibit automated data extraction, and a representative tenant robots.txt request answered HTTP 422, so no tenant JSON endpoint was shown to be permitted. (2) **Ruling:** D-452 (4) already decides this: a source is read only when both its robots.txt and its published terms allow automated access, and "a source we may not read is a permanent no, not a workaround target". Workday is therefore treated like Rippling and SmartRecruiters in D-452 (5): not read, by any endpoint, crawler or proxy. (3) **No dead end:** a company whose jobs are only on Workday keeps a link to its own careers page (D-432 (1), D-452 (6)), and its jobs still count when the company publishes them through a permitted source (its own careers pages or schema.org `JobPosting`, `SEARCH-jobs-more-sources`). The existing Workday host detection (D-012 (1): an ATS host never counts as the employer) stays as it is. (4) **Reopen only on new evidence:** Workday publishing terms or a documented feed that permits automated reading, recorded as a new decision. (5) **Queue:** the row closes as retired (no build, no switch, no release); D-426's v1.1 list drops it. | Block report on `agent/reports/log` (Cline · 3b7b, Dec 4 2026); D-452 (4)-(6) | Builds on D-452; amends D-426 (v1.1 list). Affects tasks: SEARCH-workday-boards. | adopted |
+| D-470 | 2026-12-05 | **No agent is turned away at the picker: a second run on one clone queues instead of answering WAIT, a hung run stops holding the lock, a spent GitHub read allowance no longer stops every session, and there is no cap on sessions or on tasks handed out (owner, Dec 5 2026; the mechanisms are a CEO call under D-109 and changeable).** (1) **The owner's words**, in the decision session: "let agents pick taks dont make them wait . have no limits in giving agents their tasks". This repeats D-109, D-309 ("any number of agents can pick any number of tasks"), D-324 ("0 waits 0 blocks") and D-358, so what follows fixes the waits still measured, not the rule. (2) **Evidence, measured Dec 5 on main `85e668496`.** (a) **The picker's rules are not the limit.** Seven previews in a row with a growing `--avoid` list each returned work (UNBLOCK `FLYWHEEL-supply-reward`, then six TAKE OVER: `SESSION-per-device-signout`, `SHARE-storage`, `REASONS-coach-migration`, `PUSH-contracts`, `SHARE-impact-card-ui`, `SEEKER-wait-contracts`); none answered WAIT or NOTHING TO PICK. The board holds 129 open rows. (b) **The per-clone run lock turned three sessions away in 27 hours.** Block reports from `Cline` (`SHARE-impact-card-release`), `GPT-6.1 Sol · 6873` (`MOBILE-device-native-release`) and `Cline GPT-6 · 63e0` (`SEARCH-jobs-results-release`) each say the claim answered `NEXT: WAIT` on the first try and on six 25-second retries, with live picker pid 18888 holding the lock; each session then ended with no task. In `scripts/next-task.mjs` a refused run exits at once, and a live pid holds the lock at any age, so one hung run stops every session on that clone. (c) **The shared GitHub read allowance ran out.** One preview run made 75 REST reads in 28 seconds; every session reads with the owner's one account, which GitHub allows 5,000 reads an hour, so the whole team gets about 66 runs an hour. It was spent at 11:35 UTC and every picker read answered 403, which the picker prints as STOP for every session. A repeat read with `If-None-Match` answered 304 five times without the counter moving, and GraphQL has its own allowance (16 of 5,000 used). (3) **Rulings.** (a) **No cap.** There is no limit on the number of sessions, on tasks per session, per model or per day, and no session waits for another to finish before it is handed work (confirms D-309, D-324). The only holds are the existing safety ones, and each already falls through to other work: red `main` holds landings; the landing slot is one at a time; a red or blocked task holds its own lane; an unfinished dependency holds review, fix and landing; owner-reserved matters stay the owner's. D-461's order stands: order decides which task comes first, never whether a session gets one. (b) **Queue, not WAIT.** A run that finds another live run on its clone waits its turn inside the same command, sleeping without any Git or GitHub read, and then runs; oldest first. One run at a time per clone stays (D-324: 114 concurrent runs made the owner's Mac unusable). (c) **A hung run stops holding the lock.** A live run that has held it for more than 15 minutes is taken over by the next in line, and a run releases only its own lock. This amends `PICKER-single-flight`'s rule that a live pid is never taken over because of age; two runs at once on one clone is a load cost, not a correctness risk, because origin's first push decides a claim. (d) **A spent allowance is not a stop.** The picker reuses an unchanged answer through a conditional read, which GitHub does not count, from a cache in the Git common directory; on a spent allowance it reads what it needs through GraphQL, waits inside the command when the reset is 10 minutes away or less, and otherwise names the reset time. D-085 is unchanged: a saved answer is used only on GitHub's own 304, and an unknown read still stops the run. (e) **Until (b)-(d) land:** a session that sees `NEXT: WAIT` with "another picker run is in progress on this clone" runs the same command again until it is served. There is no retry cap, it is not a block and it is never reported `blocked`; a session that sees the bare 403 STOP reruns after the hour resets. (f) **Queue.** Rows `PICKER-run-queue` and `PICKER-read-allowance` are registered at the top of open work, an owner exception to FIFO like D-415 (4)(b), because every other row is picked through them. (4) **Left with the owner.** Every session shares one GitHub account, so separate tokens from that account share the same 5,000; a GitHub App on the repository or a second account for the agents raises the ceiling. (d) makes the ceiling last longer and does not replace this. (5) **Not changed:** review, required CI, landing, Tier 1 and owner-reserved rules, and every product, price, legal and money rule. | Owner, decision session, Dec 5 2026; block reports on `agent/reports/log` (Dec 4-5 2026); `scripts/next-task.mjs` `acquireRunLock` and `github()` on main `85e668496`; GitHub `rate_limit` readings and seven `--avoid` previews, Dec 5 2026 | Builds on D-109, D-309, D-324, D-358; amends D-324 / D-321 (11) (`PICKER-single-flight` live-pid rule); keeps D-085. Affects tasks: PICKER-run-queue, PICKER-read-allowance. | adopted |
 
 ### December 2 employer-talent acceptance ruling (D-200)
 
@@ -2025,3 +2027,165 @@ here. Advance only this row's `syncedTo` to D-457, preserving status, carrier,
 order, dependencies and ownership. No owner policy, migration, runtime, source
 permission, spending, identity, money or release change. Affects tasks:
 SEARCH-careers-site-detect.
+
+## December 4 impact-card release execution ruling (decided under D-200)
+
+Official architect takeover `Codex GPT-6 · 203a`, claim `92e46f919`, preserved
+published draft `d954c2d37` and integrated main `d1e10ff9b`. D-106's route,
+shared builders and loader exist; the kit card was retired and the released
+`GoalReferrerHome` does not mount a replacement. Source inspection also found
+raw caught-error logging in `server/impactCardRoutes.ts:23-25`, no server-side
+Sentry call in that catch, and the retired noun in `shareImpact.acceptRateLabel`.
+The client schema strips unknown fields, confirmed by executing a seeker-name
+canary; it is not a strict server serialization boundary.
+
+**Ruling:** the [release packet](plans/SHARE-impact-card-release.md) supplies a
+file-owned safety child (fixed scrubbed load-failure reporting) and goal-home UI
+child (account-scoped read/copy/recovery plus the one shared requests-wording
+correction) immediately before the retained release, at its current D-450/D-461
+queue position. Both children stay dark. The parent owns production flag/config
+pins and composed proof, not a change to aggregate calculations or access.
+Ready-card proof uses fictional non-demo records only in the guarded local
+MySQL E2E database, with providers/email off and run-owned cleanup. Canonical
+Live QA uses the existing demo accounts and proves sandbox activity stays
+excluded. No production fixtures or new non-demo QA account are authorized.
+An eligible real account's optional ready capture needs its own authorization;
+local ready pixels and canonical integration pixels are labelled separately.
+
+Keep the three-distinct-answered-request floor, company/link verification,
+private no-store response, no-seeker payload and voluntary user-owned copying.
+No post, payout, reward, money, legal, login, schema, provider or dependency
+change. Release still needs both child outputs, exact required CI, canonical
+API/web identities/readiness, 1280/390/320 proof, rollback and a scoped 24-hour
+watch. Both switches remain off in this planning PR. No runtime fix or release
+is claimed. The packet includes the D-437 audience/device/entry/accessibility/
+language/network precheck, not a completed 10/10 rating.
+
+Recommendation 9/10: finish the missing presentation and existing safety gap
+without manufacturing production impact. Strongest counterargument: local
+fixtures do not prove a real user's ready card; keep that evidence limit
+explicit and prove canonical auth/suppression separately. Existing focused
+loader/route/shared/home checks passed 4 files / 59 tests in this session.
+Affects tasks: SHARE-impact-card-safety, SHARE-impact-card-ui,
+SHARE-impact-card-release. All three sync through D-468; unrelated order,
+status and holders remain unchanged.
+
+## December 4 seeker-journey evidence and execution repair (D-200/D-223/D-462)
+
+Official takeover `GPT-6.1 Sol · 0c45`, claim `afc606fa2`, preserved published
+precheck `184d4650b` and integrated main `284246b60`. The [audit proof](../design/goal-ui/captures/journey-seeker-10/PROOF.md)
+records inspected navigation 47348582770, API journeys 47330552045,
+accessibility 47330076062 and network 47329308441, with exact distinct API/web
+identities and real captures. Current navigation remains affected by #2089;
+#2030 already records the quote-recovery dead end. Both keep their existing
+owners. Existing `SEARCH-universal` owns company-only search wording.
+
+The current runners do not prove the seeker's complete UI send/quoted charge,
+sent state, My Requests and withdrawal at 320/390/1280. API creation is not UI
+proof, keyboard reaching Send is not submitting, and `/landed` explicitly has
+no hires. Register one file-owned `QA-seeker-journey-live` child immediately
+before retained acceptance in the [existing GROWTH packet](plans/GROWTH-playbook.md).
+It reuses the existing secret-backed workflow and D-393 identities/guards;
+no credentials leave Actions, no real payment/provider/admin access, no new
+dependency or flag, and only run-owned sandbox cleanup. Canonical irreversible
+outcome actions remain unpressed; local fictional terminal-state proof is
+labelled separately and cannot satisfy the final live-outcome requirement.
+
+The existing parent retains its ID, scope and `todo` status but uses fresh
+carrier `agent/queue/journey-seeker-10-acceptance` after the QA child and
+`SEARCH-universal` outputs (D-373 (6)). This docs-only audit must not be counted
+as completed acceptance. Preserve every other row/order/holder. Both rows are
+checked through D-468. Rating 9/10: exposes the missing user proof without
+inventing production outcomes; strongest counterargument is extra runner
+maintenance, addressed by reusing the existing workflow/contracts. Wide seeker
+outreach stays gated. This is execution of decided D-462 work, not a new owner
+policy, runtime repair, QA implementation, release or 10/10 claim.
+Affects tasks: QA-seeker-journey-live, JOURNEY-seeker-10.
+
+## December 4 board-discovery source and migration ruling (D-200/D-223)
+
+Official independent unblock `GPT-6.1 Sol · 9af1`, lock `ed90405ee`, checked
+main `4599c22e06813e189537a74f67b97b30b9a513ed` through D-468. Builder
+`GPT-6.1 Sol · a23a` retains `SEARCH-board-discovery` and
+`agent/queue/search-board-discovery`; published head
+`d76164ac5f23f3b593831368993be362936c4525` on [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112)
+contains pure candidate/extraction and Common Crawl collection/page parsing,
+not storage, SQL, transport or scheduling. Its [exact CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47369607582)
+passes typecheck, tests, build and e2e; green preparation is not runtime proof.
+The [source question](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#issuecomment-7413587478)
+and [unblock acknowledgment](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112#issuecomment-7417661063)
+are evidence, not a provider reply or owner grant.
+
+**Source disposition under existing D-452, not a policy change:** primary and
+independent source reads on December 4, 2026 checked [Common Crawl index robots](https://index.commoncrawl.org/robots.txt),
+whose comment explicitly allows talking to the CDX API despite the crawler
+disallow, [Terms of Use](https://commoncrawl.org/terms-of-use) (updated March 7,
+2024, sections 1–3) and [index-access FAQ](https://commoncrawl.org/faq).
+Proceed only with bounded HTTPS metadata/URL-index requests, sequentially,
+identified and cached; no archived content/WARC or PII harvesting. Underlying
+rights and each ATS's own permission still apply. No numeric permitted QPS was
+found. Adopt application ceilings, not provider promises: one deployment-wide
+request, at least 5 seconds between dispatches, 100 total Common Crawl requests
+per UTC month (metadata/counts/retries included), ten data-page dispatches per
+scope/month, and existing 4 MiB/page, 3,000-line, 8 KiB/line bounds. Persist
+budget, pinned cursor, fencing and source-wide cooldown: 403/429 stops for at
+least 24 hours; 503 stops for at least one hour; longer Retry-After wins.
+Uncertain requests consume budget; failures never advance a page. Capped or
+unparsed traversal is not complete. No paid Athena, compute or credit spend.
+
+[Both](https://query.wikidata.org/robots.txt) [Wikidata query hosts](https://query-next.wikidata.org/robots.txt)
+disallow `/sparql`. Wikimedia's [Robot policy](https://wikitech.wikimedia.org/wiki/Robot_policy)
+rule 4 says to honor every directive; the [API Usage Guidelines](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines)
+require that policy for large-scale automatic use. The [SPARQL API page](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/API),
+including its query-next endpoint, supplies no endpoint-specific exception.
+Wikidata company enumeration therefore remains fail-closed:
+`source_unavailable` / `policy_disallowed`, zero query requests, until
+authoritative endpoint-specific permission or a separately evidence-checked
+free permissible dump/API path exists. CC0, another host/User-Agent or the
+existing one-company lookup confers no enumeration permission. Pure Wikidata
+fixtures/schema can proceed; Common Crawl and SQL work do not wait for it.
+The unavailable source stays explicit and unverified; no global/full D-465
+completion claim, founder inquiry or legal-text amendment is authorized.
+
+**Execution:** the [packet](plans/SEARCH-board-discovery.md) preserves the
+original ID, carrier, source scope and every existing owned path (D-223 (5));
+it is neither contracts-only, done nor converted into release. Add one SQL/e2e
+prerequisite before it, with no migration number reserved here, then additional-
+provider catalog, scheduler/index integration and release rows immediately
+after it. Original contracts/parser/transport/durable store/Drizzle/readiness/
+orchestration stay with its builder. Production SQL apply/checksum/schema proof
+precedes schema-dependent landing; building ahead is not landing authority.
+Seven candidate providers are not seven catalog providers: four need typed
+proof/catalog dispatch using the existing readers before admission. Shared
+registry mounting is coordinated under D-314, not taken from the builder.
+Unrelated rows/order/holders remain unchanged. `BOARD_DISCOVERY_ENABLED` stays
+false; independent index/careers switches retain their own release gates.
+
+Recommendation **9/10**: removes the permission/migration dead end without
+stealing published work or weakening source rules. Strongest counterargument:
+a small CDX subset is not global coverage; report capped/incomplete scopes,
+source unavailability, actual proven boards/indexed jobs and read failures,
+never an invented baseline. Human: seekers want real jobs without repeated
+search effort; referrers fear namesake employer claims. Effort reduction and
+uncertainty reduction (`docs/PSYCHOLOGY.md`, Fogg; Hirsh, Mar & Peterson 2012)
+help only with independent identity proof and honest limits. The packet's
+all-audience/language/device/entry/accessibility/network 10/10 precheck and
+signed-in release evidence remain requirements, not scores achieved here.
+No money, price, login, legal, runtime, settings, migration application,
+spending or activation change. All five rows sync through D-468; no new D-ID
+or owner-authored decision is asserted. Affects tasks: SEARCH-board-discovery,
+SEARCH-board-discovery-migration, SEARCH-board-discovery-providers,
+SEARCH-board-discovery-integration, SEARCH-board-discovery-release.
+
+Continuation, December 5, 2026: official unblock takeover `GPT-6.1 Sol · cc84`
+(`829f1822e`) preserves the prior ruling and [PR #2116](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2116),
+integrating current main `4ab03d53676158498eff1e73c71575d093b85c01` in
+`d4846699b`. Current BRIEF/AGENTS/PRD, continuity/collaboration, queue, prior
+#2112/#2116 outcomes and decisions through D-468 were inspected. Independent
+reads of the linked policy/robots/API sources above confirm the same bounded
+disposition: CDX clients have an explicit exception; Wikidata enumeration has
+no established robots exception. No SPARQL query or content harvest was made.
+The three-provider catalog/proof dispatch and seven-provider candidate schemas
+were inspected directly; the added SQL/provider/integration/release carriers
+remain necessary. Finish this docs-only ruling through required CI and the
+unblock report; no source, migration, activation or full-coverage proof follows.

@@ -103,7 +103,7 @@ const pageRow = jobsResultsJobSchema.omit({ referrerPresence: true }).extend({
   publishedAt: z.union([
     z.date().transform(date => date.toISOString()),
     z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/)
-      .transform(value => `${value.replace(" ", "T")}Z`).pipe(jobsResultsJobSchema.shape.publishedAt),
+      .transform(value => `${value.replace(" ", "T")}Z`).pipe(jobsResultsJobSchema.shape.publishedAt.unwrap()),
     jobsResultsJobSchema.shape.publishedAt,
   ]),
 });
