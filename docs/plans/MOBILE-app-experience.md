@@ -155,7 +155,47 @@ component/browser evidence, unchanged desktop pixels, affected auth/shell
 suites, typecheck/build/full Vitest, and both existing real-API candidate
 journeys against an isolated local MySQL 8 instance before release acceptance.
 
+## MOBILE-device-native-release precheck (D-437)
+
+The seeker pasting a job from another app and the referrer sharing their own link
+or committing a decision want fewer taps without accidental actions or false
+completion. Human: Fogg B=MAP effort reduction ([principle](../PSYCHOLOGY.md)),
+never pressure. A 10/10 repair preserves DESIGN.md controls, keyboard focus and
+screen-reader names, 44px phone targets, existing English copy and slow/offline
+recovery. Phone-only controls must follow resizing at 320/390 and leave capable
+1280 desktops and switch-off behaviour unchanged. Empty, denied, cancelled or
+unsupported native actions retain manual paste/copy and honest recovery; haptics
+mark only the final commit tap, never completion. The retained
+[native-on desktop capture](../../design/goal-ui/captures/mobile-device-native/ask-paste-1280.png)
+and [switch-off capture](../../design/goal-ui/captures/mobile-device-native/switch-off-ask-1280.png)
+show the baseline Paste regression in `client/src/components/goal/GoalPasteButton.tsx`.
+
+## MOBILE-install-release device handoff (D-459, D-434, D-473)
+
+D-473 parks `MOBILE-install-release` at `owner` for the founder's real-phone check.
+The existing candidate remains in draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099),
+head `d336d8d1d9c9674cbd5df754d31f4b6e9fb62a19`.
+Its [CI run 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299)
+passed typecheck, all three unit shards, build and 201 journeys, including all
+seven install scenarios at 320/390 and the desktop control. The Android event
+is simulated in headless Chromium; these results establish candidate behaviour.
+`MOBILE_INSTALL_PROMPT` remains false on main. The founder's installation and
+reopening from its icon are unverified.
+
+Founder step: open canonical `https://skipwait.me` in Android Chrome or iPhone
+Safari, add it to the home screen through the browser, then open its icon.
+Record the OS/browser and whether installation and reopening worked. After
+confirmation with that evidence, return this row to `todo` and resume #2099 on
+its existing carrier. Integrate current main and satisfy required CI, canonical
+signed-in seeker/referrer journeys and the 24-hour Sentry watch before reporting
+release acceptance. Real Android prompt delivery, the installed badge, slow
+network and other languages remain unverified as recorded in the candidate's
+capture receipt. This handoff applies the existing device gate; it changes no
+runtime, switch or release requirement.
+
 ## Status
+- MOBILE-install-release: owner — GPT-6.1 Sol · 95af — 2026-12-05 — preserved draft [#2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099), exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299) green (7 install scenarios, 201 journeys); founder install/reopen, canonical release journeys and 24-hour Sentry watch unverified; main switch off.
+- MOBILE-device-native-release: in progress — GPT-6.1 Sol · 6873 — 2026-12-04 — dormant phone-only/share/haptic repairs and local 320/390/1280 fixture proof in draft PR https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2101; focused143/neighbors74/typecheck green; full gate pending; switch+manifest off; founder Android, canonical journeys and 24h Sentry unverified.
 - MOBILE-app-shell-release: done — Claude Code · 331c took over 2026-12-03 (after Claude Code · fd49 and Cline · 885a) — branch agent/queue/mobile-app-shell-release. `MOBILE_APP_SHELL` is true in `shared/mobileApp.ts`, with false as the rollback; the pins failed red first (2 failing with the switch off). Two defects the journeys found are fixed, each red first: (1) on a phone, a tab restored its scroll through the page's smooth scrolling, so returning to Find glided several hundred pixels on every switch; it is now instant (`mobileAppShell.ts`); (2) signed-out `/jobs` in the shell lost the website header's Sign in (the `company-jobs` e2e caught it at 320/360/390); the page's own account slot now sits beside Roles and Openings (`DiscoveryFrame.tsx`). On detail screens the phone top bar trades the Give a referral door for the back arrow so it fits 320 px (`GoalShell.tsx`, from Claude Code · fd49). `e2e/mobile-app-shell-release.e2e.ts` runs the built bundle with the released switch against MySQL 8 at 390x664 and 320x568, and passed locally: signed out (landing → search → Find; `/jobs` back to Find; My referrals asks to sign in), seeker (request from Find → My referrals by tab with no reload; pull to refresh online and offline; Inbox; Find returns to its scroll; Alerts and Roles back arrows; the conversation keeps its own back link), and referrer (home → Queue by tab → accept → conversation → its own back link; Impact back to Queue). Every phone screen has 0 px horizontal overflow, bottom-bar targets of at least 44 px, no footer landmark, and a visible keyboard focus ring on the tabs. At 1280, 15 routes (signed out, seeker, referrer) are byte-identical with the switch on and off. `e2e/mobile-v2-release.e2e.ts` also passes with the shell on. [Captures](../../design/goal-ui/captures/mobile-app-shell-release/). Still unverified: a physical phone (touch pull, safe areas, view transitions), a slow network, other languages, the live demo-account journeys on skipwait.me, and the 24-hour Sentry watch after release. Known and unchanged: at 320 px a verified referrer's five bottom-bar items wrap "My referrals" onto two lines.
 - Dec 3 2026: the owner repeated "the mobile site design should be like a mobile app not a desktop compressed version". D-459 registers `MOBILE-app-shell-release`, `MOBILE-device-native-release` and `MOBILE-install-release` ahead of other new work: the shell had no release row and every switch is still off (Claude Code · a746).
 - MOBILE-install: built behind `MOBILE_INSTALL_PROMPT` (off) — Cline GPT-6 · e0bf and GPT-6.1 Sol · 875d built it; Claude Code · e451 took over 2026-12-02 on `agent/queue/mobile-install`, merged main, listed the sheet in the goal boundary and coverage catalogue, and captured it. Real Chromium with the switch on locally: after a confirmed success the sheet shows once on phones (Safari steps at 390/320, Android prompt at 390/320), never again after a dismissal, never on desktop (1280), and waits while another dialog (the cookie notice) is open. [Captures](../../design/goal-ui/captures/mobile-install/). Still unverified: a physical Android install and iOS Add to Home Screen, and the app badge on an installed app; those are the release check.
