@@ -1,4 +1,6 @@
-import { MySqlDialect } from "drizzle-orm/mysql-core";
+import { MySqlDialect, type MySqlTransactionConfig } from "drizzle-orm/mysql-core";
+import { MySql2Session } from "drizzle-orm/mysql2";
+import { createPool } from "mysql2/promise";
 import { type SQL } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { jobFunctionSchema } from "../shared/jobFunctions";
@@ -151,6 +153,11 @@ describe("job explorer store", () => {
     expect((await test.store.results(query({ offset }))).nextOffset).toBe(expected);
   });
 
+  it.each(["2026-12-01 12:00:00", "2026-12-01 12:00:00.123456"])("parses raw MySQL UTC timestamps from the installed driver's string output: %s", async publishedAt => {
+    const result = await fixture({ rows: [{ ...row(), publishedAt }] }).store.results(query());
+    expect(result.jobs[0]?.publishedAt).toBe(publishedAt.includes(".") ? "2026-12-01T12:00:00.123456Z" : "2026-12-01T12:00:00Z");
+  });
+
   it("throws an explicit unavailable error instead of returning an empty catalog without a database", async () => {
     const store = createJobExplorerStore({ database: async () => null });
     await expect(store.results(query())).rejects.toBeInstanceOf(JobExplorerUnavailableError);
@@ -160,6 +167,9 @@ describe("job explorer store", () => {
     { rows: [{ ...row(), applyUrl: "javascript:alert(1)" }] },
     { rows: [{ ...row(), applyUrl: "https://user:secret@acme.example/job" }] },
     { rows: [{ ...row(), locations: "broken-json" }] },
+    { rows: [{ ...row(), publishedAt: "2026-02-30 12:00:00" }] },
+    { rows: [{ ...row(), publishedAt: "2026-12-01 24:00:00" }] },
+    { rows: [{ ...row(), publishedAt: "not-a-date" }] },
     { rows: [{ ...row(), email: "private@example.test" }] },
     { facets: [[{ value: "London", count: "NaN" }], [], [], [], []] },
   ])("rejects malformed or unsafe persisted output rather than hiding it as zero jobs", async options => {
@@ -175,8 +185,25 @@ describe("job explorer store", () => {
     expect(database).not.toHaveBeenCalled();
   });
 
-  it("declares one repeatable-read, read-only consistent snapshot", () => {
-    expect(JOB_EXPLORER_SNAPSHOT_CONFIG).toEqual({ isolationLevel: "repeatable read", accessMode: "read only", withConsistentSnapshot: true });
+  it("declares one repeatable-read, read-only snapshot established by its first SELECT", () => {
+    expect(JOB_EXPLORER_SNAPSHOT_CONFIG).toEqual({ isolationLevel: "repeatable read", accessMode: "read only" });
+  });
+
+  it("the installed driver emits valid read-only transaction SQL rather than incompatible combined options", async () => {
+    const pool = createPool({ host: "127.0.0.1", user: "unused", connectionLimit: 1 });
+    class TransactionStatements extends MySql2Session {
+      statements(config: MySqlTransactionConfig) {
+        return { isolation: this.getSetTransactionSQL(config), start: this.getStartTransactionSQL(config) };
+      }
+    }
+    try {
+      const statements = new TransactionStatements(pool, new MySqlDialect(), undefined, { mode: "default" })
+        .statements(JOB_EXPLORER_SNAPSHOT_CONFIG);
+      expect(statements.isolation && render(statements.isolation)).toMatchObject({ sql: "set transaction isolation level repeatable read", params: [] });
+      expect(statements.start && render(statements.start)).toMatchObject({ sql: "start transaction read only", params: [] });
+    } finally {
+      await pool.end();
+    }
   });
 
   it("passes the snapshot configuration to the existing DB connection and executes all seven reads there", async () => {
