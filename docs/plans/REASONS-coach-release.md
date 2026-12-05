@@ -5,6 +5,7 @@
 Status: GPT-6.1 Sol · 7ba1 — December 1, 2026 — packet and five-child v1 split on `agent/architect/reasons-coach-release`, [claim bee3d1731](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/bee3d1731a59ae4dc262992c212b3def217fa6e2); runtime, migration, funding, activation and live acceptance remain unverified.
 
 ### Child status
+- `REASONS-coach-migration`: locally verified candidate — Codex GPT-6 · 5489 — 2026-12-06 — [takeover 9c9eb3f41](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/9c9eb3f419b35de624a5df71559b626fcf947451); recovered published SQL/test handoff; 32 MySQL scenarios, official runner apply/replay, 25 focused tests, typecheck/build and structural guards pass; full-suite/required CI and production acceptance pending.
 - `REASONS-coach-contracts`: implemented — GPT-6.1 Sol · 6051 — 2026-12-03 — [takeover 7d3fe3fa2](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/7d3fe3fa20f5fb840771ac6fa4d7cf2b70585f71); strict contracts, integer liability and five-table manifest pass focused local proof; required CI, migration, durable enforcement and activation remain unverified.
 - Source baseline: main `e3818548e61c99c898bf8dce2d5c90fb3caf8434`, integrated at
   `264cdf89d105f1b0ada56ad2375f6bff0f6e6b38`; fetched main
@@ -268,6 +269,48 @@ shared docs follow D-314, preserving others' changes. No whole-folder source own
 Out: generic model router/LLM, customer credit ledger, billing, authentication,
 composer business logic, new dependencies, legal text, provider signup/settings,
 secrets publication, spending, production activation by any build child.
+
+### Migration handoff: 0138 (December 6, 2026)
+
+- **Read receipt:** current main `27d24e590`, `instructions.md`, BRIEF/PRD/AGENTS,
+  continuity/collaboration, this packet and decisions D-431–D-477 checked. Official
+  takeover `9c9eb3f41` follows `24e8`; the published `a3f3` recovery commits
+  `59b7e03c5` (tests) and `ce766c0e2` (SQL) were integrated with history intact.
+  No predecessor's dirty files were read or changed. PR #811 refuses new comments
+  (HTTP 403, 2,500-comment cap); the task PR is the coordination/handoff record.
+- **10/10 precheck:** the seeker keeps optional help and unchanged Send; referrers
+  get authentic reasons. Across devices, languages, keyboard/screen-reader use,
+  countries and slow/offline/error paths this migration adds no UI or provider I/O.
+  Only a fresh control table gets an uninitialized disabled singleton. Empty
+  existing control stays empty; roots, counters, funds and replay receipts never
+  reset. Unknown or incompatible storage refuses before any DDL. Retain all tables
+  on rollback; reconcile unexpected shape by a separately reviewed forward fix.
+- **Allocation:** all 1,073 distinct published origin tips and open PRs checked;
+  0138 belongs to the recovered coach candidate, with main ending at 0137. No
+  conflicting reservation found. Five empty additive InnoDB/ASCII-binary tables
+  match `REASONS_COACH_STORAGE`; the sole seed is disabled and unfunded.
+- **Observed local proof:** missing-migration discovery red first; MySQL 8.0.46
+  passes 32 scenarios with exact columns/defaults/collations, ordered keys,
+  enforced checks, restrictive FKs, full unsigned amounts and millisecond UTC.
+  Apply/replay preserves byte snapshots; all five compatible partial installs
+  resume, missing singleton is not reseeded, drift/disabled constraints refuse.
+  The recovered harness's reserved alias, ENUM inherited-collation expectation
+  and same-name FK replacement fixtures were corrected, preserving assertions.
+  The official deploy runner also passes `1 applied`, then `0 applied`; its local
+  checksum ledger matches SQL SHA-256
+  `f6dea630e5b19149620341435079cdb0ff41d8a807ffd16e416561f25d3cf726`.
+  Direct local readback is exactly `(id=1, enabled=0, pool=NULL, revision=0,
+  root=NULL, highWater=NULL)` and zero funding rows. Typecheck, production build,
+  25 focused contract/route tests, token audit, migration lint, deploy-trigger
+  coverage, task scope and parsed-decision assignment validation pass.
+- **Decision check:** D-094/D-204/D-264 remain the questions-only/free-only ceiling;
+  D-428 authorizes dark build, not spend. D-434/D-437 require audience/release proof,
+  not synthetic proof relabeled as live. D-457 preserves revenue; no wallet touched.
+  D-470 queues the claim rather than rejecting it. D-472–D-477 do not change this
+  migration's contracts. No new product or funding decision is introduced.
+- **Remaining:** exact required CI, guarded production apply/checksum/readback and
+  migration acceptance before schema-dependent runtime landing; durable-store,
+  provider, UI, funding/legal/account-stop and activation gates remain unchanged.
 
 ## 6. Execution, migration and operator sequence
 1. Contracts child writes §7 schema/formula tests red, then the manifest; dark

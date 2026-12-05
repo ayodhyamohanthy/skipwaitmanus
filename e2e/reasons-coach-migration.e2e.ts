@@ -9,7 +9,7 @@ const pool = "00000000-0000-4000-8000-000000000001";
 const otherPool = "00000000-0000-4000-8000-000000000002";
 const day = "2026-12-01", at = "2026-12-01 01:02:03.123", dispatched = "2026-12-01 01:02:03.456", completed = "2026-12-01 01:02:04.789";
 interface TableRow extends RowDataPacket { name: string; engine: string; collation: string }
-interface ColumnRow extends RowDataPacket { name: string; type: string; nullable: string; defaultValue: string | null; charset: string | null; collation: string | null; extra: string; generated: string }
+interface ColumnRow extends RowDataPacket { name: string; type: string; nullable: string; defaultValue: string | null; charset: string | null; collation: string | null; extra: string; generationExpression: string }
 interface IndexRow extends RowDataPacket { name: string; position: number; columnName: string; nonUnique: number; kind: string; prefix: number | null; visible: string; expression: string | null }
 interface ForeignKeyRow extends RowDataPacket { name: string; position: number; columnName: string; targetTable: string; targetColumn: string; deleteRule: string; updateRule: string }
 interface CheckRow extends RowDataPacket { name: string; enforced: string }
@@ -71,13 +71,14 @@ async function assertMetadata(db: Connection) {
   expect(actualTables.map(table => table.name)).toEqual([...tables, "users"].sort());
   for (const [table, contract] of Object.entries(REASONS_COACH_STORAGE.tables)) {
     expect(actualTables.find(row => row.name === table)).toEqual({ name: table, engine: REASONS_COACH_STORAGE.engine, collation: REASONS_COACH_STORAGE.collation });
-    const [columns] = await db.execute<ColumnRow[]>("SELECT COLUMN_NAME AS name,COLUMN_TYPE AS type,IS_NULLABLE AS nullable,COLUMN_DEFAULT AS defaultValue,CHARACTER_SET_NAME AS charset,COLLATION_NAME AS collation,EXTRA AS extra,GENERATION_EXPRESSION AS generated FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION", [table]);
+    const [columns] = await db.execute<ColumnRow[]>("SELECT COLUMN_NAME AS name,COLUMN_TYPE AS type,IS_NULLABLE AS nullable,COLUMN_DEFAULT AS defaultValue,CHARACTER_SET_NAME AS charset,COLLATION_NAME AS collation,EXTRA AS extra,GENERATION_EXPRESSION AS generationExpression FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION", [table]);
     expect(columns).toEqual(Object.entries(contract.columns).map(([name, definition]) => {
       const type = definition.match(/^(.+?)(?: CHARACTER SET| NOT NULL| NULL)/)?.[1];
       if (!type) throw new Error(`Unrecognized manifest column: ${table}.${name}`);
       const character = definition.match(/ CHARACTER SET (\w+) COLLATE (\w+)/);
       const defaultMatch = definition.match(/ DEFAULT (?:'([^']*)'|(NULL)|([0-9]+))$/);
-      return { name, type, nullable: definition.includes("NOT NULL") ? "NO" : "YES", defaultValue: defaultMatch?.[1] ?? defaultMatch?.[3] ?? null, charset: character?.[1] ?? null, collation: character?.[2] ?? null, extra: "", generated: "" };
+      const inheritedCharacter = type.startsWith("enum(") ? [REASONS_COACH_STORAGE.charset, REASONS_COACH_STORAGE.collation] : [];
+      return { name, type, nullable: definition.includes("NOT NULL") ? "NO" : "YES", defaultValue: defaultMatch?.[1] ?? defaultMatch?.[3] ?? null, charset: character?.[1] ?? inheritedCharacter[0] ?? null, collation: character?.[2] ?? inheritedCharacter[1] ?? null, extra: "", generationExpression: "" };
     }));
     const [indexes] = await db.execute<IndexRow[]>("SELECT INDEX_NAME AS name,SEQ_IN_INDEX AS position,COLUMN_NAME AS columnName,NON_UNIQUE AS nonUnique,INDEX_TYPE AS kind,SUB_PART AS prefix,IS_VISIBLE AS visible,EXPRESSION AS expression FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY INDEX_NAME,SEQ_IN_INDEX", [table]);
     expect(indexes).toEqual(contract.indexes.flatMap(index => index.columns.map((columnName, position) => ({ name: index.name, position: position + 1, columnName, nonUnique: index.unique ? 0 : 1, kind: "BTREE", prefix: null, visible: "YES", expression: null }))).sort((a, b) => a.name.localeCompare(b.name) || a.position - b.position));
@@ -210,6 +211,10 @@ test("coach receipt owner-key uniqueness crosses pools and days; all foreign key
 });
 
 const driftCases: readonly (readonly [string, string])[] = [
+  ["table collation", "ALTER TABLE reasonsCoachControl DEFAULT CHARACTER SET ascii COLLATE ascii_general_ci"],
+  ["extra column", "ALTER TABLE reasonsCoachGlobalDays ADD COLUMN unexpected INT NULL"],
+  ["invisible index", "ALTER TABLE reasonsCoachUserDays ALTER INDEX coach_user_principal_day_idx INVISIBLE"],
+  ["trigger", "CREATE TRIGGER coach_unexpected BEFORE INSERT ON reasonsCoachGlobalDays FOR EACH ROW SET NEW.requestCount=1"],
   ["column type", "ALTER TABLE reasonsCoachFundingPools MODIFY dailyCeilingMicros INT UNSIGNED NOT NULL DEFAULT 0"],
   ["column default", "ALTER TABLE reasonsCoachGlobalDays ALTER requestCount SET DEFAULT 1"],
   ["column nullability", "ALTER TABLE reasonsCoachReceipts MODIFY inputHmac CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL"],
@@ -218,8 +223,8 @@ const driftCases: readonly (readonly [string, string])[] = [
   ["missing uniqueness", "ALTER TABLE reasonsCoachFundingPools DROP INDEX coach_funding_account_unique, ADD KEY coach_funding_account_unique (fundingAccountRef)"],
   ["disabled check", "ALTER TABLE reasonsCoachUserDays ALTER CHECK coach_user_count_ck NOT ENFORCED"],
   ["replaced check", "ALTER TABLE reasonsCoachGlobalDays DROP CHECK coach_global_count_ck, ADD CONSTRAINT coach_global_count_ck CHECK (requestCount <= 201)"],
-  ["foreign key action", "ALTER TABLE reasonsCoachUserDays DROP FOREIGN KEY coach_user_day_fk, ADD CONSTRAINT coach_user_day_fk FOREIGN KEY (dayUtc) REFERENCES reasonsCoachGlobalDays(dayUtc) ON DELETE CASCADE ON UPDATE RESTRICT"],
-  ["foreign key target", "CREATE TABLE alternateUsers (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB; ALTER TABLE reasonsCoachReceipts DROP FOREIGN KEY coach_receipt_account_fk, ADD CONSTRAINT coach_receipt_account_fk FOREIGN KEY (accountId) REFERENCES alternateUsers(id) ON DELETE RESTRICT ON UPDATE RESTRICT"],
+  ["foreign key action", "ALTER TABLE reasonsCoachUserDays DROP FOREIGN KEY coach_user_day_fk; ALTER TABLE reasonsCoachUserDays ADD CONSTRAINT coach_user_day_fk FOREIGN KEY (dayUtc) REFERENCES reasonsCoachGlobalDays(dayUtc) ON DELETE CASCADE ON UPDATE RESTRICT"],
+  ["foreign key target", "CREATE TABLE alternateUsers (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB; ALTER TABLE reasonsCoachReceipts DROP FOREIGN KEY coach_receipt_account_fk; ALTER TABLE reasonsCoachReceipts ADD CONSTRAINT coach_receipt_account_fk FOREIGN KEY (accountId) REFERENCES alternateUsers(id) ON DELETE RESTRICT ON UPDATE RESTRICT"],
 ];
 for (const [label, drift] of driftCases) {
   test(`coach budget replay refuses ${label} drift without rewriting schema or rows`, async () => {
@@ -230,6 +235,42 @@ for (const [label, drift] of driftCases) {
       const before = await snapshot(db);
       await expect(db.query(sql)).rejects.toThrow();
       expect(await snapshot(db)).toEqual(before);
+    });
+  });
+}
+
+for (const lastTable of ["reasonsCoachFundingPools", "reasonsCoachControl", "reasonsCoachGlobalDays", "reasonsCoachUserDays", "reasonsCoachReceipts"]) {
+  test(`coach budget resumes compatible partial install through ${lastTable} without resetting rows`, async () => {
+    const sql = migration();
+    const ddl = sql.match(/^CREATE TABLE IF NOT EXISTS \w+ \([\s\S]*?^\) ENGINE=InnoDB[^;]*;/gm);
+    if (!ddl || ddl.length !== 5) throw new Error("Expected five bounded CREATE statements");
+    await isolatedDatabase(async db => {
+      for (const statement of ddl) {
+        await db.query(statement);
+        if (statement.startsWith(`CREATE TABLE IF NOT EXISTS ${lastTable} (`)) break;
+      }
+      if (lastTable !== "reasonsCoachFundingPools") await db.query("INSERT INTO reasonsCoachControl (id) VALUES (1)");
+      const before = await snapshot(db);
+      await db.query(sql);
+      const complete = await snapshot(db);
+      for (const [table, contents] of Object.entries(before)) expect(complete[table]).toEqual(contents);
+      await assertMetadata(db);
+      await db.query(sql);
+      expect(await snapshot(db)).toEqual(complete);
+    });
+  });
+}
+
+for (const setting of ["foreign_key_checks", "unique_checks"]) {
+  test(`coach budget refuses disabled ${setting} before creating tables`, async () => {
+    const sql = migration();
+    await isolatedDatabase(async db => {
+      const before = await snapshot(db);
+      await db.query(`SET SESSION ${setting}=0`);
+      try {
+        await expect(db.query(sql)).rejects.toThrow();
+        expect(await snapshot(db)).toEqual(before);
+      } finally { await db.query(`SET SESSION ${setting}=1`); }
     });
   });
 }
