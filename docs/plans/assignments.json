@@ -3720,7 +3720,7 @@
       "title": "Lock private company answer-time and admin cohort contracts; shared switch starts off (v1, D-438)",
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-438",
       "epic": "ROADMAP",
       "tier": 1,
