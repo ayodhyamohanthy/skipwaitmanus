@@ -170,9 +170,9 @@ mark only the final commit tap, never completion. The retained
 and [switch-off capture](../../design/goal-ui/captures/mobile-device-native/switch-off-ask-1280.png)
 show the baseline Paste regression in `client/src/components/goal/GoalPasteButton.tsx`.
 
-## MOBILE-install-release device handoff (D-459, D-434)
+## MOBILE-install-release device handoff (D-459, D-434, D-473)
 
-`MOBILE-install-release` waits at `owner` for the founder's real-phone check.
+D-473 parks `MOBILE-install-release` at `owner` for the founder's real-phone check.
 The existing candidate remains in draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099),
 head `d336d8d1d9c9674cbd5df754d31f4b6e9fb62a19`.
 Its [CI run 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299)

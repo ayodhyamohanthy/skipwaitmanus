@@ -631,7 +631,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-472",
+      "syncedTo": "D-473",
       "status": "owner",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -646,7 +646,7 @@
         "docs/plans/MOBILE-app-experience.md",
         "design/goal-ui/captures/mobile-install-release/**"
       ],
-      "note": "D-459/D-434 device gate: the founder adds canonical skipwait.me to a real phone's home screen (Android Chrome or iPhone Safari), opens its icon and records OS/browser and result. Existing draft PR #2099 at d336d8d1d has green CI 47295037299 (7 install scenarios, 201 journeys); this is candidate proof only. On founder confirmation with evidence, return this row to todo and resume the existing carrier. Current-main integration, required CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main switch stays false; rollback is false."
+      "note": "Built and journeyed in draft PR #2099 (Claude Code · db76: switch on, 7/7 phone journeys + 201/201 suite green locally). Parked at owner (D-473) because the sole remaining pre-landing gate is the owner's one real-phone home-screen install (D-459, D-434); once the owner confirms, flip back or merge #2099 after exact-head CI. Rollback: the constant back to false."
     },
     {
       "row": "ROADMAP",
@@ -1509,6 +1509,104 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FLYWHEEL-supply-contracts",
+      "title": "Supply reward: Zod contracts, SUPPLY_REWARD_V2_ENABLED switch (off), banded supply_reward spend bucket and non-refund rules (D-450, D-457, D-473)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 1,
+      "lane": "flywheel-supply-contracts",
+      "branch": "agent/queue/flywheel-supply-contracts",
+      "status": "todo",
+      "syncedTo": "D-473",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/supplyReward.ts",
+        "shared/supplyReward.test.ts",
+        "shared/planFamily.ts",
+        "shared/acceptedAskCost.ts",
+        "shared/acceptedAskCost.test.ts",
+        "docs/plans/FLYWHEEL.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-473 (2), packet §8.3-8.5. Declares SUPPLY_REWARD_V2_ENABLED = false, extends SPENDING_ORDER with supply_reward between free and purchased, validates supply:<grantId> cycleKey in acceptedAskCostSchema, and locks strict aggregate schemas for /api/supply-rewards/me. Red-first unit tests."
+    },
+    {
+      "id": "FLYWHEEL-supply-migration",
+      "title": "Supply reward: additive supplyRewardGrants table and Drizzle schema, verified apply-twice before runtime (D-473)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 1,
+      "lane": "flywheel-supply-migration",
+      "branch": "agent/queue/flywheel-supply-migration",
+      "status": "todo",
+      "syncedTo": "D-473",
+      "dependsOn": [
+        "FLYWHEEL-supply-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/deploy/",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/supplyRewardMigration.test.ts",
+        "docs/plans/FLYWHEEL.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-473 (2)(a), packet §8.1. Next free deploy SQL number on main at build time; unique (inviterCanonicalPersonId, companyKey), unique (joinerCanonicalPersonId), unique (invitationId); schemaReconcile parity, apply-twice and drizzle-kit serializability test."
+    },
+    {
+      "id": "FLYWHEEL-supply-backend",
+      "title": "Supply reward: pending grant at verification, first-decision unlock (3/company, cap 3/month, 90d expiry), non-refundable banded spend and private summary API (D-473)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 1,
+      "lane": "flywheel-supply-backend",
+      "branch": "agent/queue/flywheel-supply-backend",
+      "status": "todo",
+      "syncedTo": "D-473",
+      "dependsOn": [
+        "FLYWHEEL-supply-contracts",
+        "FLYWHEEL-supply-migration"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/supplyReward.ts",
+        "server/supplyReward.test.ts",
+        "server/bandedSpend.ts",
+        "server/bandedSpend.test.ts",
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "docs/plans/FLYWHEEL.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-473 (2)(b)-(e), packet §8.2-8.4. Refuses self/own-employer/sandbox (D-414); unlocks 3 units on invited employee's first approve/review/pass decision (cap 3 companies/UTC month, 90-day expiry, zero referrer pay D-055); spends after included/free and before purchased across any band; refundBandedDebitTx restores 0 units on withdrawal/expiry; mounts GET /api/supply-rewards/me (404 while switch off) and 10% monthly share helper."
+    },
+    {
+      "id": "FLYWHEEL-supply-ui",
+      "title": "Supply reward: honest pre-share terms and private 'people you brought in' summary on GoalShareHub behind SUPPLY_REWARD_V2_ENABLED (D-473)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FLYWHEEL.md",
+      "tier": 2,
+      "lane": "flywheel-supply-ui",
+      "branch": "agent/queue/flywheel-supply-ui",
+      "status": "todo",
+      "syncedTo": "D-473",
+      "dependsOn": [
+        "FLYWHEEL-supply-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
+        "client/src/pages/goal/seeker-small/shareHubGoal.test.tsx",
+        "docs/plans/FLYWHEEL.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-473 (2)(e), packet §8.4. Renders honest unlock/cap/90-day/non-refundable terms and aggregate 'People you brought in' card (loading, zero, populated, offline, error/retry at 1280/390/320) only while SUPPLY_REWARD_V2_ENABLED is true; switch off keeps today's 1-credit copy untouched."
+    },
+    {
       "id": "FLYWHEEL-supply-reward",
       "title": "Bringing a verified employee earns 3 extra referral requests once per company (cap 3 a month) and a private 'people you brought in' line; behind SUPPLY_REWARD_V2_ENABLED, off (D-450)",
       "row": "ROADMAP",
@@ -1517,18 +1615,19 @@
       "lane": "flywheel-supply-reward",
       "branch": "agent/queue/flywheel-supply-reward",
       "status": "todo",
-      "syncedTo": "D-457",
-      "dependsOn": [],
+      "syncedTo": "D-473",
+      "dependsOn": [
+        "FLYWHEEL-supply-backend",
+        "FLYWHEEL-supply-ui"
+      ],
       "owns": [
         "shared/supplyReward.ts",
         "shared/supplyReward.test.ts",
-        "server/supplyReward.ts",
-        "server/supplyReward.test.ts",
-        "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
-        "client/src/pages/goal/seeker-small/shareHubGoal.test.tsx",
-        "docs/plans/FLYWHEEL.md"
+        "design/goal-ui/captures/supply-reward/**",
+        "docs/plans/FLYWHEEL.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "Amount approved by the owner (D-457): 3 extra referral requests once per company per canonical person, at most 3 companies a month. Monetization guardrails (D-457 (3)): unlock on the invited employee's first decision on any request, not verification alone; reward requests carry no cash value, can't be refunded, transferred or converted, and expire 90 days after unlock; review the switch if reward sends exceed 10% of paid extra-referral sends in a month. Built behind SUPPLY_REWARD_V2_ENABLED (off); its release turns it on after acceptance proof (ledger keyed per person and company, own-employer guard D-414, monthly cap, replay adds nothing, the live 1-credit path stays the rollback). No other price or plan changes.",
+      "note": "Retained release row after D-473 split (packet §8.5). Amount 3 approved by the owner (D-457). Flips SUPPLY_REWARD_V2_ENABLED = true after composed MySQL concurrency, replay, monthly cap, 90-day expiry, non-refund and own-employer proof, 1280/390/320 captures, live check and 24 h Sentry watch. Rollback: SUPPLY_REWARD_V2_ENABLED = false (restores the live 1-credit path).",
       "epic": "ROADMAP"
     },
     {
@@ -15609,6 +15708,27 @@
       ],
       "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
     },
-    {"row": "ROADMAP", "packet": "docs/plans/OPS-catalog-probe-resilience.md", "syncedTo": "D-461", "status": "done", "epic": "ROADMAP", "id": "OPS-catalog-probe-resilience", "title": "Public price book keeps rendering when a whole Chargebee probe round fails: last-known-good availability and a 12 s probe abort", "tier": 1, "lane": "ops-catalog-probe", "branch": "agent/instinct/catalog-probe-resilience", "dependsOn": [], "owns": ["server/plansCatalogRoutes.ts", "server/plansCatalogRoutes.test.ts", "server/chargebeeSubscriptionApi.ts", "server/billingAvailability.ts", "server/billingAvailability.test.ts", "docs/plans/OPS-catalog-probe-resilience.md"], "note": "Dec 4 2026 incident: three 503s on /api/plans/catalog. No price, plan or availability rule changes."}
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-catalog-probe-resilience.md",
+      "syncedTo": "D-461",
+      "status": "done",
+      "epic": "ROADMAP",
+      "id": "OPS-catalog-probe-resilience",
+      "title": "Public price book keeps rendering when a whole Chargebee probe round fails: last-known-good availability and a 12 s probe abort",
+      "tier": 1,
+      "lane": "ops-catalog-probe",
+      "branch": "agent/instinct/catalog-probe-resilience",
+      "dependsOn": [],
+      "owns": [
+        "server/plansCatalogRoutes.ts",
+        "server/plansCatalogRoutes.test.ts",
+        "server/chargebeeSubscriptionApi.ts",
+        "server/billingAvailability.ts",
+        "server/billingAvailability.test.ts",
+        "docs/plans/OPS-catalog-probe-resilience.md"
+      ],
+      "note": "Dec 4 2026 incident: three 503s on /api/plans/catalog. No price, plan or availability rule changes."
+    }
   ]
 }
