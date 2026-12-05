@@ -34,6 +34,14 @@ Owner, Dec 3 2026: "idea is to generate demand and supply". Each side becomes th
 
 **Agent (D-443):** a seeker's agent can list interests and accept one under the seeker's grant, with the same quote and spend path; an agent never searches candidates for a referrer.
 
+## RSEARCH-contracts checkpoint (D-475)
+
+**Read receipt:** current main `5542d59be`; claim `01e371e9a`; decisions read: D-460, D-475 and D-476; prior repo-only outcome: no existing RSEARCH implementation. The feature and its release are not implemented. D-475 reopens the dark build and supersedes D-461's queue hold; `REFERRER_SEARCH_ENABLED` and release remain off.
+
+**Contracts 10/10 precheck:** plain privacy language and consent; an anonymous job-facts allow-list only; no own-employer visibility across every verified employer alias of the canonical person; blocked or unknown proof stays hidden; the existing quote is shown before the existing request creator is called; decline is silent; replay is idempotent with no duplicate interest, delivery or charge; enforce the 7-day unanswered-interest expiry, 90-day post-decline quiet period and 5-interests-per-referrer-per-day bound. Contracts remain locale-neutral and UI work must later prove every supported screen, device, language and loading, empty, error and offline state. This is a source-contract precheck, not runtime or screen proof.
+
+**Implementation target:** later work targets exactly `shared/referrerSearch.ts`, `shared/referrerSearch.test.ts`, `.env.example` (documentation-only source constant, not environment configuration), this packet, and the task's own `assignments.json` row later. This checkpoint changes only this packet; no code now.
+
 ## Rows (each behind `REFERRER_SEARCH_ENABLED`, off)
 
 1. `RSEARCH-contracts` (Tier 1 privacy): Zod contracts for opt-in visibility, the anonymous card (allow-listed fields), the filter allow-list, and the interest state machine (sent, accepted, declined, expired, withdrawn). Red-first tests: no protected field can enter a card or filter; the own-employer exclusion; acceptance goes through the existing creator.
@@ -47,6 +55,8 @@ Owner, Dec 3 2026: "idea is to generate demand and supply". Each side becomes th
 **Metrics:** weekly active seekers and referrers and their 4-week retention, referrers who verify after seeing a candidate count (supply), seekers who opt in (demand), interests sent, interest acceptance rate, and the referral rate of accepted interests compared with seeker-initiated requests.
 
 ## Status
+
+RSEARCH-contracts: in progress — GPT-6.1 Sol · 9cd2 — 2026-12-05 — branch agent/queue/rsearch-contracts
 
 - Dec 3 2026: the owner approved the design ("let referrer search anonymously and send interest if its 8/10"): searching is invisible to seekers, an interest names only the company, and the word is "interest", not "offer".
 
