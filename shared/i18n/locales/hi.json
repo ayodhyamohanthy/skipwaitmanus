@@ -1,0 +1,433 @@
+{
+  "shell": {
+    "brand": "SkipWait",
+    "unverifiedEntry": {
+      "label": "रेफ़रल दें",
+      "hint": "केवल कामकाजी ईमेल",
+      "icon": "building-2",
+      "href": "/sign-in?intent=referrer&returnTo=/referrer-setup",
+      "visibleTo": "हर उस व्यक्ति के लिए जो सत्यापित रेफ़रल देने वाला नहीं है। यह मोड बदलने वाले नियंत्रण की जगह लेता है। इसे कभी सोशल साइन-इन के साथ न दिखाएँ।"
+    },
+    "nav": {
+      "seeking": [
+        { "id": "find", "label": "रेफ़रल खोजें", "railLabel": "खोजें", "icon": "search", "href": "/explore" },
+        { "id": "asks", "label": "मेरे अनुरोध", "railLabel": "मेरे अनुरोध", "icon": "send", "href": "/requests" },
+        { "id": "inbox", "label": "इनबॉक्स", "railLabel": "इनबॉक्स", "icon": "messages-square", "href": "/inbox" }
+      ],
+      "giving": [
+        { "id": "queue", "label": "रेफ़रल की कतार", "railLabel": "कतार", "icon": "inbox", "href": "/queue" },
+        { "id": "inbox", "label": "इनबॉक्स", "railLabel": "इनबॉक्स", "icon": "messages-square", "href": "/inbox" },
+        { "id": "impact", "label": "आपका योगदान", "railLabel": "योगदान", "icon": "hand-helping", "href": "/referrer/impact" }
+      ]
+    },
+    "creditsPill": {
+      "value": 2,
+      "label": "2 क्रेडिट",
+      "shortLabel": "2",
+      "ariaLabel": "2 क्रेडिट उपलब्ध हैं। क्रेडिट का विवरण खोलें",
+      "icon": "coins",
+      "visibleIn": "केवल रेफ़रल खोजने वाले मोड में। रेफ़रल देने वालों से कभी शुल्क नहीं लिया जाता, इसलिए रेफ़रल देने वाले मोड में क्रेडिट का संकेतक नहीं है।",
+      "fixtureMath": "अक्तूबर के 3 मुफ़्त मासिक क्रेडिट इस्तेमाल हो चुके हैं (5 अनुरोध भेजे गए, 2 क्रेडिट वापस आए)। दिखाए गए 2 क्रेडिट खरीदे गए थे और इनकी वैधता कभी समाप्त नहीं होती। मुफ़्त क्रेडिट 1 Nov को रीसेट होंगे।"
+    },
+    "alerts": { "ariaLabel": "सूचनाएँ", "icon": "bell" },
+    "account": { "ariaLabel": "खाते का मेन्यू", "seekerInitials": "AR", "referrerInitials": "MK" }
+  },
+  "screenA": {
+    "id": "find",
+    "mode": "seeking",
+    "persona": "Free प्लान पर नौकरी खोजने वाला व्यक्ति, जिसके पास 2 क्रेडिट हैं और खुले अनुरोधों की 3 जगहों में से 2 इस्तेमाल हो रही हैं। वह सत्यापित रेफ़रल देने वाला नहीं है, इसलिए ऊपरी बार में रेफ़रल दें का विकल्प है और मोड बदलने का नियंत्रण नहीं है।",
+    "route": "/explore",
+    "navActive": "find",
+    "pageTitle": "रेफ़रल खोजें",
+    "heading": "आपको कहाँ रेफ़रल चाहिए?",
+    "subheading": "किसी सत्यापित कर्मचारी से अनुरोध करें। उनके स्वीकार करने तक आपका नाम और रेज़्यूमे निजी रहते हैं।",
+    "search": { "label": "कंपनियाँ खोजें", "placeholder": "कंपनी, कार्यक्षेत्र या उद्योग…", "value": "" },
+    "filters": {
+      "ariaLabel": "कंपनियाँ फ़िल्टर करें",
+      "chips": [
+        { "id": "all", "label": "सभी कंपनियाँ", "selected": true, "kind": "reset" },
+        { "id": "open", "label": "अनुरोध ले रहे हैं", "selected": false, "kind": "toggle", "matches": "openToReferrals is true" },
+        { "id": "engineering", "label": "इंजीनियरिंग", "selected": false, "kind": "function", "matches": ["Engineering"] },
+        { "id": "product-design", "label": "प्रोडक्ट और डिज़ाइन", "selected": false, "kind": "function", "matches": ["Product", "Design"] }
+      ]
+    },
+    "results": { "summary": "7 कंपनियाँ · 2 अनुरोध ले रही हैं", "total": 7, "open": 2, "notOpen": 5 },
+    "readout": {
+      "value": "2",
+      "label": "अभी अनुरोध ले रही हैं",
+      "context": "दिखाई गई 7 कंपनियों में से",
+      "usedBy": "केवल Signal में। Triage Desk और Ledger वही तथ्य दिखाते हैं जो results.summary में है।"
+    },
+    "availability": {
+      "open": { "label": "अनुरोध ले रहे हैं", "marker": "solid dot", "meaning": "वहाँ कम से कम एक सत्यापित कर्मचारी नया अनुरोध ले सकता है और उसने अनुरोध लेना रोका नहीं है।" },
+      "notOpen": { "label": "अभी अनुरोध नहीं ले रहे", "marker": "ring", "meaning": "वहाँ अभी कोई सत्यापित कर्मचारी नया अनुरोध नहीं ले सकता।" },
+      "colourRule": "उपलब्धता के लिए गहरी स्याही का रंग (अनुरोध ले रहे हैं) और हल्की स्याही का रंग (अभी अनुरोध नहीं ले रहे) इस्तेमाल करें। हरा या नीला कभी नहीं।"
+    },
+    "rowDisplays": ["initials", "name", "functions", "availability"],
+    "functionsSeparator": " · ",
+    "sort": "वर्णमाला के क्रम में, ताकि अनुरोध ले रही कंपनियों को ऊपर न रखा जाए।",
+    "companies": [
+      { "slug": "fernhill-bank", "initials": "FB", "name": "Fernhill Bank", "industry": "बैंकिंग", "location": "विश्वभर", "functions": ["वित्त", "संचालन", "मानव संसाधन"], "open": false },
+      { "slug": "kestrel-pay", "initials": "KP", "name": "Kestrel Pay", "industry": "वित्तीय तकनीक", "location": "Bengaluru", "functions": ["इंजीनियरिंग", "प्रोडक्ट", "डेटा"], "open": true, "selected": true, "domain": "kestrelpay.com" },
+      { "slug": "larkspur-retail", "initials": "LR", "name": "Larkspur Retail", "industry": "खुदरा व्यापार", "location": "Mumbai", "functions": ["मार्केटिंग", "डिज़ाइन", "संचालन"], "open": false },
+      { "slug": "monsoon-analytics", "initials": "MA", "name": "Monsoon Analytics", "industry": "डेटा प्लेटफ़ॉर्म", "location": "Hyderabad", "functions": ["डेटा", "इंजीनियरिंग", "बिक्री"], "open": false },
+      { "slug": "orbit-freight", "initials": "OF", "name": "Orbit Freight", "industry": "लॉजिस्टिक्स", "location": "Pune", "functions": ["संचालन", "डेटा", "इंजीनियरिंग"], "open": false },
+      { "slug": "quillmint", "initials": "Q", "name": "Quillmint", "industry": "डेवलपर टूल", "location": "विश्वभर · रिमोट", "functions": ["इंजीनियरिंग", "प्रोडक्ट", "डिज़ाइन"], "open": true },
+      { "slug": "tidewell-health", "initials": "TH", "name": "Tidewell Health", "industry": "स्वास्थ्य तकनीक", "location": "India · रिमोट", "functions": ["इंजीनियरिंग", "डिज़ाइन", "संचालन"], "open": false }
+    ],
+    "notOpenAction": { "rendered": false, "label": "रेफ़रल देने वाला जुड़ने पर सूचना पाएँ", "icon": "bell", "note": "सूचना मिलना रेफ़रल मिलना नहीं है।", "where": "अभी अनुरोध न ले रही कंपनी के विवरण में। सूची की पंक्तियों में नहीं।" },
+    "footnote": "उपलब्धता बदल सकती है। किसी रेफ़रल की गारंटी नहीं है।",
+    "askDrawer": {
+      "title": "रेफ़रल का अनुरोध करें",
+      "context": "Kestrel Pay · सीनियर बैकएंड इंजीनियर, भुगतान",
+      "verifiedLine": { "icon": "badge-check", "text": "Kestrel Pay के सत्यापित कर्मचारियों को जाएगा", "tone": "trust" },
+      "privacyNote": "रेफ़रल देने वाले आपकी नौकरी का लिंक और कारण देखते हैं। आपका नाम और रेज़्यूमे तभी साझा होते हैं जब कोई स्वीकार करता है।",
+      "jobLink": {
+        "label": "नौकरी का लिंक",
+        "value": "https://kestrelpay.com/careers/senior-backend-engineer-payments",
+        "display": "kestrelpay.com/careers/senior-backend-engineer-payments",
+        "placeholder": "नौकरी की पोस्टिंग का लिंक पेस्ट करें…",
+        "matchHint": { "icon": "check", "text": "Kestrel Pay की करियर साइट से मेल खाता है", "tone": "ink" },
+        "inputAttributes": "type=url inputmode=url autocapitalize=none spellcheck=false"
+      },
+      "resume": {
+        "label": "रेज़्यूमे", "fileName": "Resume_Backend_2026.pdf", "updated": "12 Oct को अपडेट किया गया", "action": "बदलें", "hint": "रेफ़रल देने वाले के स्वीकार करने के बाद साझा होगा",
+        "icons": { "file": "file-text", "hint": "lock" }
+      },
+      "whyMe": {
+        "label": "मैं क्यों उपयुक्त हूँ",
+        "helper": "तीन कारण, हर कारण अधिकतम 140 अक्षर। कौशलों की सूची से बेहतर है किसी ठोस परिणाम का उदाहरण।",
+        "maxChars": 140,
+        "counterFormat": "{count}/140",
+        "bullets": [
+          { "n": 1, "state": "filled", "text": "Series B के एक ऋणदाता के लिए भुगतान मिलान सेवा बनाई; 6 महीनों में निपटान की विसंगतियाँ 1.2% से घटकर 0.3% हुईं।", "count": 120, "counter": "120/140" },
+          { "n": 2, "state": "partial", "text": "रोज़ ₹40 crore का लेनदेन करने वाली 14 Go सेवाओं की ऑन-कॉल ज़िम्मेदारी संभालता हूँ; p99 लेटेंसी 41% घटाई, इस्तेमाल किया", "count": 86, "counter": "86/140", "focused": true, "caret": "टेक्स्ट कर्सर अंतिम अक्षर के बाद रखें। इस फ़ील्ड के चारों ओर फ़ोकस रिंग दिखाएँ।" },
+          { "n": 3, "state": "empty", "text": "", "placeholder": "तीसरा कारण: पोस्टिंग में माँगा गया कोई कौशल, या इस टीम में रुचि की वजह…", "count": 0, "counter": "0/140" }
+        ]
+      },
+      "cost": {
+        "line": "आपके 2 क्रेडिट में से 1 इस्तेमाल होगा",
+        "detail": "यदि किसी के समीक्षा के लिए लेने से पहले आप अनुरोध वापस लेते हैं, या 7 दिनों में कोई इसे समीक्षा के लिए नहीं लेता, तो क्रेडिट वापस आ जाता है। एक बार समीक्षा के लिए लेने के बाद क्रेडिट खर्च माना जाता है, भले ही वे मना कर दें।",
+        "receipt": [
+          { "label": "आपका बैलेंस", "value": "2 क्रेडिट" },
+          { "label": "यह अनुरोध", "value": "−1 क्रेडिट" },
+          { "label": "भेजने के बाद", "value": "1 क्रेडिट" }
+        ],
+        "usedBy": "Ledger में रसीद और विवरण दिखते हैं। Triage Desk और Signal में संक्षिप्त पंक्ति और विवरण दिखते हैं। दोनों में तथ्य समान हैं।",
+        "placement": "ड्रॉअर के निचले हिस्से में, अनुरोध भेजें के ठीक बगल में या ऊपर, और ड्रॉअर खुलते ही दिखाई दे।",
+        "source": "Help.tsx की पंक्ति 13 (लागू नियम)। Free प्लान: हर कैलेंडर महीने 3 क्रेडिट, एक समय में 3 खुले अनुरोध (shared/planCatalog.ts)।"
+      },
+      "primaryAction": { "label": "अनुरोध भेजें", "busyLabel": "आपका अनुरोध भेजा जा रहा है…" },
+      "secondaryAction": { "label": "ड्राफ़्ट सहेजें", "doneLabel": "ड्राफ़्ट सहेजा गया" },
+      "closeLabel": "बंद करें",
+      "shortcut": {
+        "action": "अनुरोध भेजें", "keys": ["command", "corner-down-left"], "windowsKeys": ["Ctrl", "corner-down-left"],
+        "note": "केवल डेस्कटॉप पर, और लिंक तथा कारणों की जाँच सफल होने के बाद ही। कुंजियों के चिह्न केवल Triage Desk में दिखाएँ।"
+      }
+    }
+  },
+  "screenB": {
+    "id": "queue",
+    "mode": "giving",
+    "persona": "Kestrel Pay में सत्यापित रेफ़रल देने वाला (kestrelpay.com का कामकाजी ईमेल सत्यापित है)। ऊपरी बार में मोड बदलने का नियंत्रण दिखता है, जिसमें रेफ़रल देना चुना हुआ है। क्रेडिट का संकेतक नहीं है: रेफ़रल देने वालों से कभी शुल्क नहीं लिया जाता।",
+    "route": "/queue",
+    "navActive": "queue",
+    "pageTitle": "रेफ़रल की कतार",
+    "heading": "रेफ़रल की कतार",
+    "subheading": "Kestrel Pay के पदों के लिए अनुरोध। आपके स्वीकार करने तक नाम और रेज़्यूमे छिपे रहते हैं।",
+    "verifiedMark": { "icon": "badge-check", "label": "सत्यापित · Kestrel Pay", "tone": "trust" },
+    "summary": "5 प्रतीक्षारत",
+    "neverCharged": "रेफ़रल देने वालों से कभी शुल्क नहीं लिया जाता।",
+    "position": {
+      "text": "1 / 5", "ariaLabel": "अनुरोध 1, कुल 5",
+      "previous": { "label": "पिछला अनुरोध", "icon": "chevron-up" },
+      "next": { "label": "अगला अनुरोध", "icon": "chevron-down" },
+      "usedBy": "Triage Desk की विशिष्ट सुविधा। बाकी दोनों में वैकल्पिक।"
+    },
+    "states": {
+      "New": { "tone": "neutral-strong", "meaning": "आपने इसे अभी खोला नहीं है।" },
+      "Under review": { "tone": "neutral", "meaning": "आपने इसे खोला है और निर्णय ले रहे हैं। यह केवल आपको दिखता है।" }
+    },
+    "sort": "जो सबसे पहले बंद होगा वह ऊपर, ताकि सबसे पुराने अनुरोध पहले दिखें।",
+    "closingSoonRule": "2 या उससे कम दिन बचे हों: अंबर रंग का टेक्स्ट। रेफ़रल देने वाले की कतार में कभी गहरा लाल रंग न हो।",
+    "rows": [
+      { "id": "r1", "ref": "R-8F3K2", "role": "प्रोडक्ट डिज़ाइनर, व्यापारी ऑनबोर्डिंग", "function": "डिज़ाइन", "daysLeft": 2, "timeLeft": "2 दिन बाकी", "closes": "20 Oct", "received": "13 Oct", "state": "New", "closingSoon": true, "selected": true },
+      { "id": "r2", "ref": "R-2M7QD", "role": "Android इंजीनियर, व्यापारी ऐप", "function": "इंजीनियरिंग", "daysLeft": 3, "timeLeft": "3 दिन बाकी", "closes": "21 Oct", "received": "14 Oct", "state": "Under review", "closingSoon": false },
+      { "id": "r3", "ref": "R-K4T9X", "role": "डेटा विश्लेषक, जोखिम", "function": "डेटा", "daysLeft": 4, "timeLeft": "4 दिन बाकी", "closes": "22 Oct", "received": "15 Oct", "state": "New", "closingSoon": false },
+      { "id": "r4", "ref": "R-5HW2C", "role": "प्रोडक्ट मैनेजर, भुगतान", "function": "प्रोडक्ट", "daysLeft": 6, "timeLeft": "6 दिन बाकी", "closes": "24 Oct", "received": "17 Oct", "state": "New", "closingSoon": false },
+      { "id": "r5", "ref": "R-Q8N3V", "role": "साइट रिलायबिलिटी इंजीनियर", "function": "इंजीनियरिंग", "daysLeft": 6, "timeLeft": "6 दिन बाकी", "closes": "24 Oct", "received": "17 Oct", "state": "Under review", "closingSoon": false }
+    ],
+    "detail": {
+      "rowId": "r1",
+      "eyebrow": "डिज़ाइन · Kestrel Pay",
+      "role": "प्रोडक्ट डिज़ाइनर, व्यापारी ऑनबोर्डिंग",
+      "ref": "R-8F3K2",
+      "timeLeft": { "text": "2 दिन बाकी", "icon": "clock", "tone": "amber" },
+      "closes": "20 Oct को बंद होगा",
+      "received": "13 Oct को मिला",
+      "jobLink": {
+        "label": "नौकरी की पोस्टिंग", "display": "kestrelpay.com/careers/product-designer-merchant-onboarding", "value": "https://kestrelpay.com/careers/product-designer-merchant-onboarding", "icon": "external-link"
+      },
+      "compensation": { "label": "वेतन", "value": "₹28–34 LPA", "note": "नौकरी खोजने वाले ने साझा किया" },
+      "whyMe": {
+        "label": "मैं क्यों उपयुक्त हूँ",
+        "bullets": [
+          "एक भुगतान स्टार्टअप में 2 मिलियन छोटे व्यापारियों के लिए KYC ऑनबोर्डिंग को नए सिरे से डिज़ाइन किया; प्रक्रिया पूरी करने की दर 61% से बढ़कर 78% हुई।",
+          "हिन्दी और तमिल में व्यापारियों के 40 इंटरव्यू लिए और उनसे सेवा की रूपरेखा बनाई, जिसका संचालन टीम आज भी इस्तेमाल करती है।",
+          "आपकी पोस्टिंग में डिज़ाइन सिस्टम का काम माँगा गया है: मैं 300 कंपोनेंट वाली Figma लाइब्रेरी संभालता हूँ, जिसका इस्तेमाल 5 प्रोडक्ट टीमें करती हैं।"
+        ]
+      },
+      "quality": {
+        "label": "अनुरोध की गुणवत्ता", "icon": "check",
+        "chips": ["नौकरी का आधिकारिक लिंक", "उपयुक्तता का ठोस प्रमाण", "रेज़्यूमे संलग्न है", "अनुरोध की मज़बूती: मज़बूत"],
+        "note": "ये अनुरोध की जाँच हैं, व्यक्ति का मूल्यांकन कभी नहीं।",
+        "source": "shared/askQuality.ts की जाँच और इनबॉक्स का askStrength फ़ील्ड"
+      },
+      "locked": {
+        "icon": "lock", "title": "आपके स्वीकार करने के बाद पहचान और रेज़्यूमे साझा होंगे", "documents": "2 दस्तावेज़", "documentsIcon": "file-text",
+        "rule": "केवल संख्या दिखाएँ। फ़ाइलों के नाम, प्रीव्यू या लिंक नहीं।"
+      },
+      "acceptNote": "स्वीकार करने पर आप दोनों के नाम और उनका रेज़्यूमे साझा होते हैं। रेफ़रल बाद में, Kestrel Pay की अपनी प्रक्रिया से होता है।",
+      "primaryAction": { "label": "स्वीकार करें और जुड़ें", "key": "A", "busyLabel": "स्वीकार किया जा रहा है…" },
+      "secondaryAction": { "label": "निजी रूप से मना करें", "key": "P" },
+      "acceptConfirm": {
+        "rendered": false, "title": "यह अनुरोध स्वीकार करें?", "body": "आप दोनों को एक-दूसरे का नाम दिखेगा और आपको रेज़्यूमे मिलेगा।",
+        "checkbox": "मैं केवल Kestrel Pay की आधिकारिक प्रक्रिया से रेफ़रल दूँगा और बदले में कुछ भी स्वीकार नहीं करूँगा।", "cancel": "रद्द करें", "confirm": "स्वीकार करें"
+      },
+      "pass": {
+        "title": "निजी रूप से मना करें",
+        "description": "नौकरी खोजने वाले को आपके कारण के साथ एक विनम्र संदेश दिखता है। आपका नाम कभी नहीं दिखता।",
+        "reasons": [
+          { "code": "not_my_team", "label": "मेरी टीम या कार्यक्षेत्र का नहीं है", "key": "1" },
+          { "code": "needs_experience", "label": "पद के लिए अधिक अनुभव चाहिए", "key": "2" },
+          { "code": "not_enough_context", "label": "पर्याप्त जानकारी नहीं है", "key": "3" },
+          { "code": "at_capacity", "label": "अभी और अनुरोध नहीं ले सकता", "key": "4" },
+          { "code": "role_closed", "label": "इस पद पर भर्ती बंद हो गई है", "key": "5" },
+          { "code": "only_refer_known", "label": "मैं केवल परिचित लोगों को रेफ़रल देता हूँ", "key": "6" },
+          { "code": "prefer_not_to_say", "label": "कारण नहीं बताना चाहता", "key": "7" }
+        ],
+        "defaultSelected": null,
+        "preferNotToSayNote": "कारण नहीं बताना चाहता चुनने पर नौकरी खोजने वाले को कोई कारण नहीं दिखता।",
+        "cancel": "रद्द करें", "confirm": "मना करें",
+        "confirmStyle": "स्याही के रंग की रूपरेखा, ठोस काला कभी नहीं: स्वीकार करें और जुड़ें ही एकमात्र काला बटन रहे। कारण चुनने के बाद ही सक्षम हो।",
+        "source": "shared/passReasons.ts (बिलकुल वही लेबल, बिलकुल वही क्रम)",
+        "after": { "rendered": false, "title": "आपने निजी रूप से मना कर दिया।", "body": "अनुरोध दूसरे सत्यापित कर्मचारियों के लिए सक्रिय रहता है। आपकी पहचान कभी उजागर नहीं हुई।" }
+      }
+    },
+    "keyboard": {
+      "desktopOnly": true,
+      "shownAsKeycapsIn": "केवल Triage Desk में। कुंजियाँ हर डिज़ाइन दिशा में काम करती हैं।",
+      "keys": [
+        { "keys": ["J", "K"], "icons": ["arrow-down", "arrow-up"], "does": "अगला या पिछला अनुरोध" },
+        { "keys": ["A"], "does": "स्वीकार करने का पुष्टि संवाद खोलता है। अपने आप कभी स्वीकार नहीं करता।" },
+        { "keys": ["P"], "does": "मना करने के कारण खोलता है। अपने आप कभी मना नहीं करता।" },
+        { "keys": ["1", "2", "3", "4", "5"], "does": "कारण खुले हों तो मना करने का कारण चुनता है" },
+        { "keys": ["Esc"], "does": "खुला मेन्यू या शीट बंद करता है" }
+      ]
+    }
+  },
+  "screenC": {
+    "id": "asks",
+    "mode": "seeking",
+    "persona": "स्क्रीन A वाला वही नौकरी खोजने वाला व्यक्ति: Free प्लान, 2 क्रेडिट, सत्यापित रेफ़रल देने वाला नहीं है।",
+    "route": "/requests",
+    "navActive": "asks",
+    "pageTitle": "मेरे रेफ़रल",
+    "heading": "मेरे रेफ़रल",
+    "subheading": "हर अनुरोध की स्थिति और उसके बाद का अगला चरण।",
+    "slots": { "text": "खुले अनुरोध 2 / 3 · Free प्लान", "open": 2, "cap": 3, "plan": "Free" },
+    "primaryAction": { "label": "रेफ़रल का अनुरोध करें", "icon": "plus", "href": "/explore" },
+    "sections": [ { "id": "active", "label": "सक्रिय", "count": 4 }, { "id": "closed", "label": "बंद", "count": 2 } ],
+    "stepper": {
+      "steps": ["भेजा गया", "समीक्षा जारी है", "स्वीकार किया गया", "रेफ़रल दिया गया"],
+      "ariaLabel": "प्रगति",
+      "nodeIcons": { "done": "circle-check", "current": "circle-dot", "upcoming": "circle-dashed", "expired": "circle-x", "withdrawn": "circle-minus" },
+      "rules": "stage से पहले के चरण पूरे हैं, stage वाला चरण वर्तमान है और बाद के चरण आगामी हैं। रेफ़रल दिए गए अनुरोध में चारों चरण पूरे दिखते हैं और केवल रेफ़रल दिया गया वाला बिंदु पन्ना-हरा होता है। समाप्त अनुरोध अपने पूरे किए गए चरण बनाए रखता है, फिर अगले चरण की जगह अंतिम स्थिति का चिह्न दिखाता है (वैधता समाप्त के लिए गहरा लाल, वापस लिया गया के लिए हल्की स्याही का रंग); बाद के चरण आगामी और हल्के रंग में रहते हैं।"
+    },
+    "statuses": [
+      { "label": "प्रतीक्षारत", "tone": "amber", "glyph": "circle-dashed", "meaning": "भेज दिया गया है; किसी सत्यापित कर्मचारी के समीक्षा के लिए लेने की प्रतीक्षा है।" },
+      { "label": "समीक्षा जारी है", "tone": "amber", "glyph": "circle-ellipsis", "meaning": "एक सत्यापित कर्मचारी ने इसे समीक्षा के लिए लिया है और निर्णय ले रहा है।" },
+      { "label": "स्वीकार किया गया", "tone": "neutral", "glyph": "circle-dot", "meaning": "स्वीकार किया गया है, अभी रेफ़रल नहीं दिया गया। दोनों ओर नाम साझा हो गए हैं।" },
+      { "label": "रेफ़रल दिया गया", "tone": "emerald", "glyph": "circle-check", "meaning": "कंपनी की अपनी प्रक्रिया से जमा किया गया।" },
+      { "label": "वैधता समाप्त", "tone": "crimson", "glyph": "circle-x", "meaning": "7 दिनों के भीतर किसी ने समीक्षा के लिए नहीं लिया।" },
+      { "label": "वापस लिया गया", "tone": "neutral-muted", "glyph": "circle-minus", "meaning": "नौकरी खोजने वाले ने इसे वापस ले लिया।" }
+    ],
+    "readout": {
+      "askId": "ask-quillmint", "value": "6 दिन", "label": "बाकी हैं, जिनमें Quillmint का कोई सत्यापित कर्मचारी आपका अनुरोध समीक्षा के लिए ले सकता है",
+      "context": "यदि कोई नहीं लेता, तो यह 24 Oct को बंद हो जाएगा और आपका क्रेडिट वापस आ जाएगा।",
+      "usedBy": "केवल Signal में। बाकी दोनों में यही तथ्य Quillmint की पंक्ति और विवरण में दिखते हैं।"
+    },
+    "focusedAskId": "ask-quillmint",
+    "asks": [
+      {
+        "id": "ask-quillmint", "ref": "R-7KD2M", "section": "active", "focused": true, "company": "Quillmint", "initials": "Q",
+        "role": "बैकएंड इंजीनियर, सिंक", "status": "Waiting", "statusLine": "किसी सत्यापित कर्मचारी की प्रतीक्षा में", "stage": 0, "terminal": null,
+        "date": { "label": "भेजा गया", "value": "17 Oct" }, "closes": "24 Oct", "daysLeft": 6,
+        "nextStep": "अभी कुछ करने की ज़रूरत नहीं है। यदि 24 Oct तक कोई समीक्षा के लिए नहीं लेता, तो यह बंद हो जाएगा और आपका क्रेडिट वापस आ जाएगा।",
+        "credit": { "state": "spent-returnable", "label": "1 क्रेडिट खर्च हुआ", "detail": "24 Oct तक कोई समीक्षा के लिए नहीं लेता तो वापस आ जाएगा" },
+        "action": {
+          "label": "वापस लें", "style": "secondary",
+          "confirm": { "rendered": false, "title": "यह अनुरोध वापस लें?", "body": "यह रेफ़रल देने वालों की कतार से हट जाएगा, आपके खुले अनुरोध की जगह खाली हो जाएगी और क्रेडिट वापस आ जाएगा।", "keep": "बनाए रखें", "withdraw": "वापस लें" }
+        },
+        "events": [
+          { "date": "17 Oct", "text": "Quillmint के सत्यापित कर्मचारियों को भेजा गया", "credit": "1 क्रेडिट खर्च हुआ", "state": "past" },
+          { "date": "18 Oct", "text": "किसी सत्यापित कर्मचारी के समीक्षा के लिए लेने की प्रतीक्षा में", "state": "current" },
+          { "date": "24 Oct", "text": "कोई समीक्षा के लिए नहीं लेता तो बंद हो जाएगा और आपका क्रेडिट वापस आ जाएगा", "state": "future" }
+        ]
+      },
+      {
+        "id": "ask-monsoon", "ref": "R-3PX8T", "section": "active", "company": "Monsoon Analytics", "initials": "MA",
+        "role": "प्लेटफ़ॉर्म इंजीनियर, पाइपलाइन", "status": "Under review", "statusLine": "एक सत्यापित कर्मचारी इसकी समीक्षा कर रहा है", "stage": 1, "terminal": null,
+        "date": { "label": "समीक्षा के लिए लिया गया", "value": "15 Oct" },
+        "nextStep": "अभी कुछ करने की ज़रूरत नहीं है। उनके निर्णय लेने पर हम आपको बताएँगे।",
+        "credit": { "state": "spent", "label": "1 क्रेडिट खर्च हुआ", "detail": "समीक्षा के लिए लिया जा चुका है, इसलिए मना करने पर भी क्रेडिट खर्च माना जाएगा" },
+        "action": null,
+        "events": [
+          { "date": "14 Oct", "text": "Monsoon Analytics के सत्यापित कर्मचारियों को भेजा गया", "credit": "1 क्रेडिट खर्च हुआ", "state": "past" },
+          { "date": "15 Oct", "text": "एक सत्यापित कर्मचारी ने समीक्षा के लिए लिया", "credit": "अब से मना करने पर भी क्रेडिट खर्च माना जाएगा", "state": "past" }
+        ]
+      },
+      {
+        "id": "ask-tidewell", "ref": "R-9WQ4F", "section": "active", "company": "Tidewell Health", "initials": "TH",
+        "role": "बैकएंड इंजीनियर, दावे", "status": "Accepted", "statusLine": "स्वीकार किया गया, अभी रेफ़रल नहीं दिया गया", "stage": 2, "terminal": null,
+        "date": { "label": "स्वीकार किया गया", "value": "16 Oct" },
+        "nextStep": "रेफ़रल देने वाला आपका अनुरोध Tidewell Health की प्रक्रिया से जमा करेगा, फिर उसे रेफ़रल दिया गया के रूप में चिह्नित करेगा।",
+        "credit": { "state": "spent", "label": "1 क्रेडिट खर्च हुआ" },
+        "action": { "label": "रेफ़रल देने वाले को संदेश भेजें", "icon": "messages-square", "style": "secondary" },
+        "events": [
+          { "date": "12 Oct", "text": "Tidewell Health के सत्यापित कर्मचारियों को भेजा गया", "credit": "1 क्रेडिट खर्च हुआ", "state": "past" },
+          { "date": "14 Oct", "text": "एक सत्यापित कर्मचारी ने समीक्षा के लिए लिया", "state": "past" },
+          { "date": "16 Oct", "text": "स्वीकार किया गया · दोनों ओर नाम साझा हुए", "state": "past" }
+        ]
+      },
+      {
+        "id": "ask-orbit", "ref": "R-6TN5B", "section": "active", "company": "Orbit Freight", "initials": "OF",
+        "role": "सीनियर सॉफ़्टवेयर इंजीनियर, रूटिंग", "status": "Referred", "statusLine": "Orbit Freight की प्रक्रिया से रेफ़रल दिया गया", "stage": 3, "terminal": null,
+        "date": { "label": "रेफ़रल दिया गया", "value": "27 Sep" },
+        "portalReference": { "label": "संदर्भ", "value": "JR-48213", "note": "रेफ़रल देने वाले ने जोड़ा" },
+        "nextStep": "Orbit Freight की भर्ती टीम के संदेशों के लिए अपना ईमेल देखते रहें। नियुक्ति का निर्णय कंपनियाँ लेती हैं; खबर मिलने पर अपडेट जोड़ें।",
+        "credit": { "state": "spent", "label": "1 क्रेडिट खर्च हुआ" },
+        "action": { "label": "अपडेट जोड़ें", "style": "secondary" },
+        "events": [
+          { "date": "22 Sep", "text": "Orbit Freight के सत्यापित कर्मचारियों को भेजा गया", "credit": "1 क्रेडिट खर्च हुआ", "state": "past" },
+          { "date": "23 Sep", "text": "एक सत्यापित कर्मचारी ने समीक्षा के लिए लिया", "state": "past" },
+          { "date": "24 Sep", "text": "स्वीकार किया गया · दोनों ओर नाम साझा हुए", "state": "past" },
+          { "date": "27 Sep", "text": "रेफ़रल दिया गया के रूप में चिह्नित · संदर्भ JR-48213", "state": "past" }
+        ]
+      },
+      {
+        "id": "ask-larkspur", "ref": "R-4CJ7R", "section": "closed", "company": "Larkspur Retail", "initials": "LR",
+        "role": "बैकएंड इंजीनियर, चेकआउट", "status": "Expired", "statusLine": "7 दिनों में किसी ने समीक्षा के लिए नहीं लिया", "stage": 0, "terminal": "expired",
+        "date": { "label": "वैधता समाप्त", "value": "10 Oct" },
+        "nextStep": "अपने कारण बेहतर बनाएँ और फिर अनुरोध करें, या अनुरोध ले रही किसी कंपनी को आज़माएँ।",
+        "credit": { "state": "returned", "label": "1 क्रेडिट वापस आया", "detail": "10 Oct को वापस आया" },
+        "action": { "label": "फिर अनुरोध करें", "style": "secondary" },
+        "events": [
+          { "date": "3 Oct", "text": "Larkspur Retail को भेजा गया · कोई सत्यापित कर्मचारी उपलब्ध नहीं", "credit": "1 क्रेडिट खर्च हुआ", "state": "past" },
+          { "date": "10 Oct", "text": "7 दिनों तक किसी के समीक्षा के लिए न लेने पर बंद हुआ", "credit": "1 क्रेडिट वापस आया", "state": "past" }
+        ]
+      },
+      {
+        "id": "ask-fernhill", "ref": "R-2VH9K", "section": "closed", "company": "Fernhill Bank", "initials": "FB",
+        "role": "सॉफ़्टवेयर इंजीनियर, कोर बैंकिंग", "status": "Withdrawn", "statusLine": "किसी के समीक्षा के लिए लेने से पहले आपने इसे वापस ले लिया", "stage": 0, "terminal": "withdrawn",
+        "date": { "label": "वापस लिया गया", "value": "7 Oct" },
+        "nextStep": "और कुछ करने की ज़रूरत नहीं है। आपके खुले अनुरोध की जगह और क्रेडिट उसी दिन वापस मिल गए।",
+        "credit": { "state": "returned", "label": "1 क्रेडिट वापस आया", "detail": "7 Oct को वापस आया" },
+        "action": null,
+        "events": [
+          { "date": "6 Oct", "text": "Fernhill Bank को भेजा गया", "credit": "1 क्रेडिट खर्च हुआ", "state": "past" },
+          { "date": "7 Oct", "text": "समीक्षा के लिए लिए जाने से पहले वापस लिया गया", "credit": "1 क्रेडिट वापस आया", "state": "past" }
+        ]
+      }
+    ],
+    "rowDisplays": ["company", "role", "status", "date (label और मोनोस्पेस में value)", "stepper", "nextStep", "वापस आने पर credit (Ledger में हर क्रेडिट की स्थिति दिखती है)"]
+  },
+  "otherStates": {
+    "rendered": false,
+    "note": "निर्माण चरण के लिए सहेजी गई लागू कॉपी। तीनों डिज़ाइन नमूनों में नहीं दिखाई गई।",
+    "queueEmpty": { "title": "अभी कोई अनुरोध नहीं है।", "body": "इस शांत समय का आनंद लें।" },
+    "asksEmpty": { "title": "अभी कोई रेफ़रल अनुरोध नहीं है।", "body": "एक कंपनी चुनें, सत्यापित रेफ़रल देने वाला खोजें और रेफ़रल का अनुरोध लिखें।" },
+    "directoryNoResults": { "title": "अभी कोई मेल खाती कंपनी नहीं मिली", "body": "खोज का दायरा बढ़ाकर देखें।", "action": "फ़िल्टर हटाएँ" },
+    "directoryError": { "title": "हम कंपनियाँ लोड नहीं कर सके।", "action": "फिर कोशिश करें" },
+    "asksError": { "title": "हम आपके अनुरोध लोड नहीं कर सके", "body": "आपके अनुरोध अभी भी सक्रिय हैं और कुछ भी खोया नहीं है।", "action": "फिर कोशिश करें" },
+    "balanceError": { "text": "बैलेंस लोड नहीं हुआ", "action": "फिर कोशिश करें", "rule": "बैलेंस लोड न होने पर कभी 0 न दिखाएँ।" }
+  },
+  "shareImpact": {
+    "heading": "आपका योगदान, साझा करने के लिए",
+    "intro": "आपके परिचय या अगली पोस्ट के लिए एक कार्ड। केवल आपका स्क्रीन नाम होगा - नौकरी खोजने वाला कोई व्यक्ति कभी नहीं दिखेगा।",
+    "verifiedLine": "{screenName} · {company} में सत्यापित",
+    "referredBig": "{count} रेफ़रल",
+    "referredBigOne": "{count} रेफ़रल",
+    "referredBigZero": "कोई रेफ़रल नहीं",
+    "referredLine": "इस महीने {company} में।",
+    "medianReplyValue": "{hours} घंटे",
+    "medianReplyLabel": "पहले जवाब का माध्यिका समय, अब तक का",
+    "acceptRateValue": "{pct}%",
+    "acceptRateLabel": "स्वीकार किए गए अनुरोध, अब तक के",
+    "copyText": "कार्ड को टेक्स्ट के रूप में कॉपी करें",
+    "copyLinkedIn": "LinkedIn के लिए कॉपी करें",
+    "copied": "कॉपी हो गया।",
+    "note": "ये आँकड़े वास्तविक हैं और आपके अपने हैं। नौकरी खोजने वालों के नाम कभी नहीं दिखते, और साझा करना हमेशा आपकी मर्ज़ी है।"
+  },
+  "shareWin": {
+    "heading": "यह खुशी साझा करें?",
+    "intro": "{company} में आपका अनुरोध स्वीकार कर लिया गया। चाहें तो लोगों को बताएँ – यह हमेशा आपकी मर्ज़ी है।",
+    "badgeAccepted": "स्वीकार किया गया",
+    "badgeReferred": "रेफ़रल दिया गया",
+    "quote": "वहाँ काम करने वाला कोई व्यक्ति मेरी सिफ़ारिश कर रहा है। skipwait.me से अनुरोध किया – उनके हाँ कहने तक मेरा नाम निजी रहा।",
+    "footer": "skipwait.me · जुड़ने का एक अधिक अपनापन भरा रास्ता",
+    "copyText": "कार्ड को टेक्स्ट के रूप में कॉपी करें",
+    "copyLinkedIn": "LinkedIn के लिए कॉपी करें",
+    "copied": "कॉपी हो गया।",
+    "note": "कुछ भी अपने आप पोस्ट नहीं होता। कार्ड में रेफ़रल देने वाले का नाम कभी नहीं आता – जब तक वे कुछ और न कहें, उनकी मदद आप दोनों के बीच रहती है।"
+  },
+  "companySignal": {
+    "intro": "यहाँ अनुरोध करने वाले क्या उम्मीद रख सकते हैं – वास्तविक गतिविधि के आधार पर, हर महीने अपडेट किया जाता है।",
+    "usualFirstReply": "पहले जवाब का सामान्य समय",
+    "answeredThisMonth": "इस महीने जवाब दिए गए अनुरोध",
+    "referrersInside": "यहाँ रेफ़रल देने वाले",
+    "source": "skipwait.me · वास्तविक गतिविधि से निकाले गए औसत",
+    "disclaimer": "केवल औसत, कभी रैंकिंग नहीं, कभी बिक्री के लिए नहीं। आँकड़े रेफ़रल देने वालों की वास्तविक गतिविधि से आते हैं – कोई कंपनी बेहतर आँकड़े खरीद नहीं सकती। सही जानकारी देने के लिए गतिविधि बहुत कम हो तो हम उसकी जगह “अभी पर्याप्त डेटा नहीं है” दिखाते हैं।",
+    "insufficient": "अभी पर्याप्त डेटा नहीं है",
+    "day": "दिन",
+    "days": "दिन"
+  },
+  "claimCompany": {
+    "label": "कंपनियों के लिए",
+    "title": "अपनी कंपनी का ऐक्सेस पाएँ",
+    "intro": "देखें कि आपकी कंपनी के रेफ़रल अनुरोध वास्तव में कैसे आगे बढ़ते हैं - और अपने कर्मचारियों को लोगों की मदद करने का अधिक अपनापन भरा रास्ता दें।",
+    "benefitsTitle": "आपको क्या मिलता है",
+    "benefits": [
+      { "title": "कुल गतिविधि", "body": "जवाब दिए गए अनुरोध, पहले जवाब का सामान्य समय, रेफ़रल देने वाले कर्मचारी - केवल इस महीने के कंपनी-स्तर के कुल आँकड़े।" },
+      { "title": "आपके कर्मचारी, सत्यापित", "body": "कर्मचारी अपने कामकाजी ईमेल से जुड़ते हैं। आपको केवल संख्या दिखती है, उनकी बातचीत कभी नहीं।" },
+      { "title": "गतिविधि से अर्जित सार्वजनिक संकेत", "body": "जब 3+ कर्मचारी और 3+ जवाब दिए गए अनुरोध पात्र होते हैं, तो जवाब देने की आपकी सक्रियता कंपनी के पेज पर दिखती है। यह कभी बिक्री के लिए नहीं है, कभी रैंकिंग नहीं है।" }
+    ],
+    "privacyTitle": "हम आपको क्या कभी नहीं दिखाते",
+    "privacy": "नौकरी खोजने वालों के नाम नहीं। रेज़्यूमे नहीं। किसी एक रेफ़रल देने वाले के आँकड़े नहीं। कंपनियाँ कुल आँकड़े देखती हैं - लोग इंसान ही रहते हैं, संभावित ग्राहक नहीं बन जाते।",
+    "verify": "अपना डोमेन सत्यापित करें",
+    "fine": "हम आपके कामकाजी ईमेल पर सत्यापन लिंक भेजते हैं। कंपनी का ऐक्सेस पाना मुफ़्त है। यहाँ कुछ खरीदना नहीं है।",
+    "emailLabel": "कामकाजी ईमेल",
+    "send": "मुझे ईमेल से सत्यापन लिंक भेजें",
+    "sent": "अपना कामकाजी ईमेल देखें। लिंक की वैधता 10 मिनट में समाप्त हो जाती है। इसे इस खाते में साइन-इन रहते हुए खोलें।",
+    "confirm": "कंपनी के ऐक्सेस की पुष्टि करें",
+    "confirmNote": "यह कामकाजी ईमेल इनबॉक्स तक पहुँच की पुष्टि करता है, कंपनी के स्वामित्व की नहीं। इससे केवल कंपनी-स्तर के कुल आँकड़ों का ऐक्सेस मिलता है।",
+    "dashboard": "कंपनी का डैशबोर्ड",
+    "period": "इस महीने · केवल कुल आँकड़े",
+    "answered": "जवाब दिए गए अनुरोध",
+    "reply": "पहले जवाब का सामान्य समय",
+    "employees": "सत्यापित कर्मचारी",
+    "publicTitle": "आपका सार्वजनिक संकेत - नौकरी खोजने वालों को क्या दिखता है",
+    "insufficient": "अभी पर्याप्त डेटा नहीं है",
+    "thin": "इस महीने 3 से कम सत्यापित रेफ़रल देने वाले या 3 से कम जवाब दिए गए अनुरोध हों तो सभी आँकड़े छिपे रहते हैं। यह संकेत वास्तविक जवाबों से अर्जित होता है - इसे खरीदा नहीं जा सकता और यह कभी रैंकिंग नहीं है।",
+    "peopleTitle": "आपके कर्मचारी",
+    "people": "उनके नाम, अनुरोध और बातचीत उनके लिए निजी रहते हैं - कंपनियाँ संख्या देखती हैं, व्यक्तियों को नहीं।",
+    "footer": "नौकरी खोजने वालों की जानकारी कंपनियों को कभी नहीं दिखाई जाती: नाम नहीं, रेज़्यूमे नहीं, संपर्क विवरण नहीं। कंपनी का ऐक्सेस पाना मुफ़्त है।",
+    "signin": "कंपनी का ऐक्सेस पाने के लिए साइन-इन करें। इससे आप रेफ़रल देने वाले के रूप में पंजीकृत नहीं होते। यदि आप ईमेल के लिंक से आए हैं, तो साइन-इन के बाद वह लिंक फिर खोलें।",
+    "view": "कंपनी का डैशबोर्ड देखें",
+    "back": "कंपनी के पेज पर वापस जाएँ",
+    "error": "हम कंपनी का सत्यापन पूरा नहीं कर सके। फिर कोशिश करें।",
+    "loading": "कंपनी के कुल आँकड़े लोड हो रहे हैं…",
+    "open": "अनुरोध ले रहे हैं",
+    "closed": "अभी अनुरोध नहीं ले रहे हैं"
+  }
+}
