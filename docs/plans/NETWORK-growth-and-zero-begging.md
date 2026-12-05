@@ -82,7 +82,14 @@ Owner, Dec 5 2026:
   1. `PREP-contracts-backend` (Tier 2, `todo`, dependsOn: `[]`) — `shared/insiderPrepNote.ts`, `shared/insiderPrepNote.test.ts`, `server/insiderPrepNote.ts`, `server/insiderPrepNote.test.ts`, `server/_core/index.ts`, `AGENTS.md`.
   2. `PREP-ui-release` (Tier 2, `todo`, dependsOn: `["PREP-contracts-backend"]`) — `client/src/components/referrer/InsiderPrepNoteCard.tsx`, `client/src/components/referrer/insiderPrepNoteCard.test.tsx`, `client/src/pages/conversation/ReferrerConversation.tsx`, `client/src/pages/conversation/SeekerConversation.tsx`, `docs/plans/GOAL_UI_COVERAGE.md`, flips `INSIDER_PREP_NOTE_ENABLED = true` after 1280/390/320 proof.
 
+## D-477 UI Addendum (`PITCH-ui`, `CIRCLE-ui`, `DRIVE-ui`, `DM-KIT-contracts-ui`)
+
+- **`PITCH-ui`:** adopt `webapp/src/components/skipwait/PitchBuilder.tsx` layout (`"Peer-level readiness: n/3 strong signals"`, `"Zero-begging check"` badge, toggleable 3-slot builder for shipped work / measurable scope / team fit, and non-destructive anti-begging lint hints) rendered exclusively with `--g-*` Goal tokens.
+- **`CIRCLE-ui` & `DRIVE-ui`:** adopt `webapp/src/components/skipwait/CirclesAndDrivesSection.tsx` card structure (Create Circle + kind selector + Join-by-code side-by-side form, aggregate-only circle company-coverage cards with `"Share group link"`, Co-hosted Referral Drive card with per-role `Ask ->` actions) backed by real server `/api/circles` & `/api/drives` data (`D-019(e)` privacy, zero hardcoded sample pods/drives per `D-086`/`D-087`).
+- **`DM-KIT-contracts-ui`:** adopt `webapp/src/components/skipwait/ReferrerDmKit.tsx` 3-snippet layout (`Polite DM Auto-Reply`, `Bio / Featured One-Liner`, `Email Signature & Slack Status`) + pure client-side SVG matrix bound to the referrer's real alias link, using `--g-*` Goal tokens.
+
 ## Status
 
 - Packet written and 18 file-owned build/release rows registered across `PITCH-*`, `DM-KIT-*`, `CIRCLE-*`, `DRIVE-*`, `PAYFORWARD-*` and `PREP-*` (D-476) — Claude Code — 2026-12-05. Every switch starts `false`.
+- `PITCH-ui`, `CIRCLE-ui`, `DRIVE-ui`: synced to `D-477` UI layout conventions (zero hardcoded sample data, `--g-*` Goal tokens only) — Antigravity — 2026-12-05.
 - DM-KIT-contracts-ui: in progress — GPT-6.1 Sol · 1fee — 2026-12-05 — branch `agent/queue/dm-kit-contracts-ui`; implementation and release acceptance unverified.
