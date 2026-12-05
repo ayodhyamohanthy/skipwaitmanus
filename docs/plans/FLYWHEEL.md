@@ -64,7 +64,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 **What a smart critic says:** none of these turns until a few companies have referrers. Facebook didn't go viral on day one; it went dense at one campus first. Our first move stays founder seeding at 5 companies, and the loops above keep the wheel turning once seeded.
 
 ## 6. Status
-- FLYWHEEL-supply-reward: in progress — GPT-6.1 Sol · 2b87 — 2026-12-05 — branch `agent/queue/flywheel-supply-reward`; source audit below identifies missing end-to-end money contracts; no implementation or activation claimed.
+- FLYWHEEL-supply-reward: blocked — GPT-6.1 Sol · 2b87 — 2026-12-05 — [draft #2121](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2121), source audit `fdb10bb9da`; executable first-decision/dated-grant/spend/recovery contracts required; implementation and release unverified.
 
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
