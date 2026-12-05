@@ -16808,6 +16808,457 @@
         "AGENTS.md"
       ],
       "note": "D-179, D-475 (6)(e). Flips ATS_RECEIPT_PROOF_ENABLED = true after valid/forged DKIM fixture proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: false."
+    },
+    {
+      "id": "PITCH-contracts",
+      "title": "Dignified Zero-Begging Pitch Builder: 3-slot factual brief schema, anti-begging tone lint and PITCH_BUILDER_ENABLED = false (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 2,
+      "lane": "pitch-contracts",
+      "branch": "agent/queue/pitch-contracts",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/pitchBuilder.ts",
+        "shared/pitchBuilder.test.ts",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-476 (2)(a). Replaces LinkedIn begging with a 3-slot factual composer (shipped work, measurable scope, why this team), deterministic 3/3 readiness meter and non-intrusive tone suggestions."
+    },
+    {
+      "id": "PITCH-ui",
+      "title": "Dignified Zero-Begging Pitch Builder: interactive 3-slot composer helper and 3/3 readiness meter in /ask and AskDrawer (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 2,
+      "lane": "pitch-ui",
+      "branch": "agent/queue/pitch-ui",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [
+        "PITCH-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/ask/PitchBuilder.tsx",
+        "client/src/components/ask/pitchBuilder.test.tsx",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-476 (2)(a). Goal UI primitives only, preserves single black primary commit, never overwrites user text without an explicit tap."
+    },
+    {
+      "id": "PITCH-release",
+      "title": "Turn on Dignified Zero-Begging Pitch Builder (PITCH_BUILDER_ENABLED true) after 1280/390/320 captures and 24 h Sentry watch (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 2,
+      "lane": "pitch-release",
+      "branch": "agent/queue/pitch-release",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [
+        "PITCH-contracts",
+        "PITCH-ui"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/pitchBuilder.ts",
+        "shared/pitchBuilder.test.ts",
+        "design/goal-ui/captures/pitch-builder/**",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md"
+      ],
+      "note": "D-476 (2)(a). Flips PITCH_BUILDER_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false."
+    },
+    {
+      "id": "DM-KIT-contracts-ui",
+      "title": "Referrer DM Auto-Reply & Bio/Signature/QR Kit: 1-tap LinkedIn DM reply, bio line, email signature and client SVG QR card (REFERRER_DM_KIT_ENABLED = false) (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 2,
+      "lane": "dm-kit-contracts-ui",
+      "branch": "agent/queue/dm-kit-contracts-ui",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/referrerDmKit.ts",
+        "shared/referrerDmKit.test.ts",
+        "client/src/components/referrer-home/ReferrerDmKit.tsx",
+        "client/src/components/referrer-home/referrerDmKit.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-476 (2)(b). Converts incoming LinkedIn/WhatsApp DMs into SkipWait users via the referrer's /refer/<company>/<alias> link; pure local SVG QR with zero third-party requests."
+    },
+    {
+      "id": "DM-KIT-release",
+      "title": "Turn on Referrer DM Auto-Reply & Bio/QR Kit (REFERRER_DM_KIT_ENABLED true) after 1280/390/320 captures and 24 h Sentry watch (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 2,
+      "lane": "dm-kit-release",
+      "branch": "agent/queue/dm-kit-release",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [
+        "DM-KIT-contracts-ui"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/referrerDmKit.ts",
+        "shared/referrerDmKit.test.ts",
+        "design/goal-ui/captures/referrer-dm-kit/**",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md"
+      ],
+      "note": "D-476 (2)(b). Flips REFERRER_DM_KIT_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false."
+    },
+    {
+      "id": "CIRCLE-contracts",
+      "title": "Trusted Referral Circles: Zod contracts for alumni/friends/cohort/layoff pods, aggregate-only coverage rules and REFERRAL_CIRCLES_ENABLED = false (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 1,
+      "lane": "circle-contracts",
+      "branch": "agent/queue/circle-contracts",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/referralCircles.ts",
+        "shared/referralCircles.test.ts",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-476 (2)(c). Pulls whole cohorts/alumni/friend groups onto SkipWait with one invite link while exposing only aggregate company coverage and enforcing own-employer exclusion (D-414)."
+    },
+    {
+      "id": "CIRCLE-migration",
+      "title": "Trusted Referral Circles: additive referralCircles and referralCircleMembers tables verified apply-twice on MySQL 8 (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 1,
+      "lane": "circle-migration",
+      "branch": "agent/queue/circle-migration",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [
+        "CIRCLE-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/deploy/*_referral_circles.sql",
+        "e2e/referral-circles-migration.e2e.ts",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-476 (2)(c). Next free deploy SQL number at build time; verified apply-twice before runtime models."
+    },
+    {
+      "id": "CIRCLE-backend",
+      "title": "Trusted Referral Circles: create/join/revoke API, canonical own-employer privacy filter, aggregate insider coverage and erasure cleanup (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 1,
+      "lane": "circle-backend",
+      "branch": "agent/queue/circle-backend",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [
+        "CIRCLE-contracts",
+        "CIRCLE-migration"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/referralCirclesStore.ts",
+        "server/referralCirclesRoutes.ts",
+        "server/referralCircles.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "server/_core/index.ts",
+        "AGENTS.md",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-476 (2)(c). Never exposes individual employee names or seeker identities before acceptance; zero paid/priority circle boosts (D-006, D-055)."
+    },
+    {
+      "id": "CIRCLE-ui",
+      "title": "Trusted Referral Circles: /circles goal hub, 1-link group invite flow and aggregate company coverage view (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 1,
+      "lane": "circle-ui",
+      "branch": "agent/queue/circle-ui",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [
+        "CIRCLE-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/circles/GoalCircles.tsx",
+        "client/src/pages/goal/circles/circlesGoal.test.tsx",
+        "client/src/App.tsx",
+        "functions/_middleware.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/GOAL_UI_MIGRATION.md",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-476 (2)(c). Goal UI screen at /circles with 1-tap WhatsApp/Slack/LinkedIn cohort invite copy and 0px overflow at 320/390/1280."
+    },
+    {
+      "id": "CIRCLE-release",
+      "title": "Turn on Trusted Referral Circles (REFERRAL_CIRCLES_ENABLED true) after composed MySQL privacy proof, 1280/390/320 captures and 24 h Sentry watch (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 1,
+      "lane": "circle-release",
+      "branch": "agent/queue/circle-release",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [
+        "CIRCLE-backend",
+        "CIRCLE-ui"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/referralCircles.ts",
+        "shared/referralCircles.test.ts",
+        "design/goal-ui/captures/referral-circles/**",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md"
+      ],
+      "note": "D-476 (2)(c). Flips REFERRAL_CIRCLES_ENABLED = true after composed privacy & cross-user tests, captures and 24 h Sentry watch. Rollback: false."
+    },
+    {
+      "id": "DRIVE-contracts-migration",
+      "title": "Shareable Team Referral Drives: multi-role drive contracts (REFERRAL_DRIVES_ENABLED = false) and additive referralDrives SQL verified apply-twice (D-177, D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 1,
+      "lane": "drive-contracts-migration",
+      "branch": "agent/queue/drive-contracts-migration",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/referralDrives.ts",
+        "shared/referralDrives.test.ts",
+        "drizzle/deploy/*_referral_drives.sql",
+        "e2e/referral-drives-migration.e2e.ts",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-177, D-476 (2)(d). Lets verified employees publish a 30-day multi-role team referral drive (career_portal_confirmed or employee_shared, zero bonus/money fields)."
+    },
+    {
+      "id": "DRIVE-backend",
+      "title": "Shareable Team Referral Drives: verified-employee publish/unpublish API, colleague co-host enrollment and employer-admin takedown (D-177, D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 1,
+      "lane": "drive-backend",
+      "branch": "agent/queue/drive-backend",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [
+        "DRIVE-contracts-migration"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/referralDrivesStore.ts",
+        "server/referralDrivesRoutes.ts",
+        "server/referralDrives.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "server/_core/index.ts",
+        "AGENTS.md",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-177, D-476 (2)(d). Stores zero internal email threads/recipients; colleague co-hosts verify via work-email code and share incoming requests."
+    },
+    {
+      "id": "DRIVE-ui",
+      "title": "Shareable Team Referral Drives: public /drive/:driveSlug page, colleague Co-host CTA via referrerSignInHref and referrer drive composer (D-177, D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 2,
+      "lane": "drive-ui",
+      "branch": "agent/queue/drive-ui",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [
+        "DRIVE-contracts-migration"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/drives/GoalReferralDrive.tsx",
+        "client/src/pages/goal/drives/GoalCreateDrive.tsx",
+        "client/src/pages/goal/drives/referralDrives.test.tsx",
+        "client/src/App.tsx",
+        "functions/_middleware.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/GOAL_UI_MIGRATION.md",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-177, D-476 (2)(d). Goal UI drive page with 1-tap Request referral per role and Co-host this drive for teammates."
+    },
+    {
+      "id": "DRIVE-release",
+      "title": "Turn on Shareable Team Referral Drives (REFERRAL_DRIVES_ENABLED true) after 1280/390/320 captures, colleague co-host proof and 24 h Sentry watch (D-177, D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 2,
+      "lane": "drive-release",
+      "branch": "agent/queue/drive-release",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [
+        "DRIVE-backend",
+        "DRIVE-ui"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/referralDrives.ts",
+        "shared/referralDrives.test.ts",
+        "design/goal-ui/captures/referral-drives/**",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md"
+      ],
+      "note": "D-177, D-476 (2)(d). Flips REFERRAL_DRIVES_ENABLED = true after composed proof, captures and 24 h Sentry watch. Rollback: false."
+    },
+    {
+      "id": "PAYFORWARD-contracts-backend",
+      "title": "Hired-to-Insider Pay-It-Forward loop: start-date reminder & new-employer D-057 verification bridge (PAY_FORWARD_INSIDER_ENABLED = false) (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 1,
+      "lane": "payforward-contracts-backend",
+      "branch": "agent/queue/payforward-contracts-backend",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/payForwardInsider.ts",
+        "shared/payForwardInsider.test.ts",
+        "server/payForwardInsider.ts",
+        "server/payForwardInsider.test.ts",
+        "server/_core/index.ts",
+        "AGENTS.md",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-476 (2)(e). Turns hired seekers into active verified referrers at their new company via in-portal D-057 OTP or a single D-060 start-date reminder."
+    },
+    {
+      "id": "PAYFORWARD-ui-release",
+      "title": "Mount Hired-to-Insider Pay-It-Forward card + shareable milestone on /landed and flip PAY_FORWARD_INSIDER_ENABLED true after 1280/390/320 proof (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 2,
+      "lane": "payforward-ui-release",
+      "branch": "agent/queue/payforward-ui-release",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [
+        "PAYFORWARD-contracts-backend",
+        "D-048-K-kit-request-states"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/payForwardInsider.ts",
+        "shared/payForwardInsider.test.ts",
+        "client/src/pages/goal/seeker-small/PayForwardInsiderCard.tsx",
+        "client/src/pages/goal/seeker-small/payForwardInsiderCard.test.tsx",
+        "client/src/pages/goal/seeker-small/GoalLanded.tsx",
+        "design/goal-ui/captures/pay-forward-insider/**",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md"
+      ],
+      "note": "D-476 (2)(e). Mounts Goal UI PayForwardInsiderCard on GoalLanded, captures 1280/390/320, flips PAY_FORWARD_INSIDER_ENABLED = true and watches Sentry 24 h."
+    },
+    {
+      "id": "PREP-contracts-backend",
+      "title": "Post-Refer 3-Bullet Insider Prep Note: structured non-confidential interview context contract and message delivery (INSIDER_PREP_NOTE_ENABLED = false) (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 2,
+      "lane": "prep-contracts-backend",
+      "branch": "agent/queue/prep-contracts-backend",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/insiderPrepNote.ts",
+        "shared/insiderPrepNote.test.ts",
+        "server/insiderPrepNote.ts",
+        "server/insiderPrepNote.test.ts",
+        "server/_core/index.ts",
+        "AGENTS.md",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-476 (2)(f). Optional 3-bullet insider prep note (first-screen focus, what to highlight, public team resource) for accepted/referred requests only."
+    },
+    {
+      "id": "PREP-ui-release",
+      "title": "Mount Post-Refer 3-Bullet Insider Prep Note in Referrer/Seeker conversation and flip INSIDER_PREP_NOTE_ENABLED true after 1280/390/320 proof (D-476)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+      "tier": 2,
+      "lane": "prep-ui-release",
+      "branch": "agent/queue/prep-ui-release",
+      "status": "todo",
+      "syncedTo": "D-476",
+      "dependsOn": [
+        "PREP-contracts-backend"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/insiderPrepNote.ts",
+        "shared/insiderPrepNote.test.ts",
+        "client/src/components/referrer/InsiderPrepNoteCard.tsx",
+        "client/src/components/referrer/insiderPrepNoteCard.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "design/goal-ui/captures/insider-prep-note/**",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/NETWORK-growth-and-zero-begging.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md"
+      ],
+      "note": "D-476 (2)(f). Mounts InsiderPrepNoteCard after Mark as referred, proves 1280/390/320 layout, flips INSIDER_PREP_NOTE_ENABLED = true and watches Sentry 24 h."
     }
   ]
 }
