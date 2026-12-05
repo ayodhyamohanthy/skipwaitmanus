@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, useIsDesktop, useOnlineStatus } from "@/components/goal";
+import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
+import { useAuth } from "@/_core/auth";
 import type { JobsResultsFilters as Filters, JobsResultsJob } from "@shared/jobsResults";
 import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
 import { JobsResultsFilters } from "./JobsResultsFilters";
@@ -14,6 +15,7 @@ import { applySeo } from "@/lib/seo";
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
 
 export default function JobsResultsPage() {
+  const { isSignedIn, openSignIn } = useAuth();
   const [, go] = useLocation();
   const nav = useJobsResultsNavigation();
   const desktop = useIsDesktop();
@@ -50,9 +52,10 @@ export default function JobsResultsPage() {
   const retry = () => { if (online) void (results.isFetchNextPageError ? results.fetchNextPage() : results.refetch()); };
   const reset = () => changeFilters({ q: "", location: undefined });
   const paused = !online || results.fetchStatus === "paused";
+  const account = isSignedIn ? <a href={GOAL_NAV.asks.href} className="text-g-ink hover:underline">{GOAL_NAV.asks.label}</a> : <GoalButton size="sm" variant="ghost" onClick={() => openSignIn()}>Sign in</GoalButton>;
 
   return (
-    <DiscoveryFrame screen="job-explorer" page="discovery-jobs-results" current="/jobs">
+    <DiscoveryFrame screen="job-explorer" page="discovery-jobs-results" current="/jobs" account={account}>
       <header className="min-w-0 max-w-2xl">
         <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">Compare jobs and referral options.</p>
