@@ -57,7 +57,8 @@ Sources checked Dec 4 2026: https://download.geonames.org/export/dump/readme.txt
 
 
 ## Status
-- LOC-job-places: in progress — GPT-6.1 Sol · aeb4 — 2026-12-05 — branch agent/queue/loc-job-places
+- LOC-job-places: in progress — GPT-6.1 Sol OpenCode de11ad · 6d5d — 2026-12-05 — takeover 87c4607b7; published history preserved, current main integrated; location resolver and runtime verification pending.
+- LOC-typeahead: scope unblocked — Claude Code · bc3f — 2026-12-05 — the block at `9e334b24b` (owns omitted the files that mount `GET /api/locations` and replace the fixed location list) is answered: owns now adds `server/_core/index.ts` (the one `registerLocationRoutes` mount line), `client/src/pages/Explore.tsx` (the `LocationBox` datalist on /explore) and `client/src/pages/goal/discovery/GoalJobs.tsx` (the /jobs location filter). The landing box needs no client file: one-box queries reach the location through `splitTrailingLocation` on the server. No other scope, behaviour or switch changes; the build still waits for LOC-gazetteer (dependsOn).
 - LOC-gazetteer: in progress — Cline · 34d0 — 2026-12-05 — official takeover `d9ebc90a8`, isolated continuation `agent/session/34d0-loc-gazetteer` for carrier `agent/queue/loc-gazetteer`; 35,833 places rebuild byte-identically, 4 suites/36 tests, production build, packaged lookup and fresh no-JavaScript 1280/390 attribution captures pass; typecheck pending, broad local suite interrupted after unrelated failures, exact-head CI/landing unverified.
 
 - Dec 3 2026: D-464 adds worldwide locations like LinkedIn: LOC-gazetteer (bundled GeoNames-derived places, free, server-side), LOC-typeahead (any place in the box and in queries) and LOC-job-places (jobs matched up the city, region and country hierarchy), ahead of JOURNEY-seeker-10 (Claude Code · a746).

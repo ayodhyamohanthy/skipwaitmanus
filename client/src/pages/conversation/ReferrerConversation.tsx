@@ -19,10 +19,14 @@ import { Link } from "wouter";
 import { GoalAppShell, GoalButton, GoalErrorState, GoalNextStep, GoalNum, GoalPassReasons, GoalSheet, GoalStatus, GoalTextInput, GoalVerifiedMark, useOnlineStatus, type GoalStatusValue } from "@/components/goal";
 import { companyName, isAccepted, referrerPendingCopy, stageOf, type StageLabel } from "@/components/thread/threadModel";
 import { formatDayTime } from "@/lib/displayPrefs";
+import { hapticTick } from "@/lib/deviceNative";
 import type { ThreadMessage, ThreadRequest, ThreadRole } from "@/lib/threadApi";
 import { functionEyebrow } from "@shared/jobFunctions";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
+import { buildReferralPacket, REFERRAL_PACKET_ENABLED } from "@shared/referralPacket";
+import { ReferralPacket } from "@/components/referrer/ReferralPacket";
+import { CareersPageLink } from "@/pages/explore/CareersPageLink";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 
 export const GOAL_PAGE = { goalLine: "Would you refer this person?" } as const;
@@ -156,6 +160,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
   // An accepted referrer's file without a link: their document access has ended (D-019(e)).
   const accessEnded = role === "referrer-claimed" && accepted && request.attachments.some(file => !file.url);
   const offline = online ? undefined : "You’re offline";
+  const packet = REFERRAL_PACKET_ENABLED && online && !loading && !failure && !props.messageError && !passed && !steppedBack && role === "referrer-claimed"
+    ? buildReferralPacket(request, viewerId) : null;
 
   const heading = steppedBack
     ? "You stepped back."
@@ -205,6 +211,10 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
 
         <div className="relative mt-4">
           <GoalNextStep reason={reason}>
+            {packet ? <>
+              <ReferralPacket key={request.id} packet={packet} />
+              <CareersPageLink company={{ name: company, domain: request.companyDomain }} className="mt-1" />
+            </> : null}
             {passed || steppedBack || colleagueHolds || (!deciding && (stage === "Declined" || stage === "Expired" || stage === "Withdrawn")) ? (
               <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>All requests</Link></GoalButton>
             ) : null}
@@ -232,7 +242,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                 </label>
                 <div className="mt-3 flex items-center gap-2">
                   <GoalButton variant="ghost" flush size="sm" onClick={close}>Cancel</GoalButton>
-                  <GoalButton variant="outline" size="sm" busy={busy} busyLabel="Accepting…" disabledReason={!attested ? "Confirm the official process first" : offline} onClick={() => { void run(props.onAccept, "We could not accept this request"); }}>Accept</GoalButton>
+                  <GoalButton variant="outline" size="sm" busy={busy} busyLabel="Accepting…" disabledReason={!attested ? "Confirm the official process first" : offline} onClick={() => { hapticTick(); void run(props.onAccept, "We could not accept this request"); }}>Accept</GoalButton>
                 </div>
               </div>
             ) : null}
@@ -244,7 +254,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                 <GoalTextInput id="referrer-reference-id" className="mt-2" value={reference} maxLength={40} onChange={event => setReference(event.target.value)} placeholder="e.g. TC-4410" autoComplete="off" />
                 <div className="mt-3 flex items-center gap-2">
                   <GoalButton variant="ghost" flush size="sm" onClick={close}>Cancel</GoalButton>
-                  <GoalButton variant="outline" size="sm" busy={busy} busyLabel="Saving…" disabledReason={offline} onClick={() => { void run(() => props.onMarkReferred(reference.trim() || undefined), "We could not mark this as referred"); }}>Confirm</GoalButton>
+                  <GoalButton variant="outline" size="sm" busy={busy} busyLabel="Saving…" disabledReason={offline} onClick={() => { hapticTick(); void run(() => props.onMarkReferred(reference.trim() || undefined), "We could not mark this as referred"); }}>Confirm</GoalButton>
                 </div>
               </div>
             ) : null}
