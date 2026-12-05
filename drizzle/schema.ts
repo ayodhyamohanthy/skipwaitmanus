@@ -848,6 +848,48 @@ export const referralRequests = mysqlTable("referralRequests", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [index("referral_requests_referrer_idx").on(table.referrerId), index("referral_requests_seeker_idx").on(table.jobSeekerId), index("referral_requests_status_idx").on(table.status), index("referral_requests_saved_idx").on(table.savedAt), index("referral_requests_coverage_queue_idx").on(table.waitingForCoverage, table.coverageQueuedAt), index("referral_requests_first_look_idx").on(table.firstLookUntil), index("referral_requests_coverage_held_idx").on(table.coverageHeldAt), uniqueIndex("referral_requests_seeker_idempotency_unique").on(table.jobSeekerId, table.idempotencyKey)]);
 
+// SHARE-storage (0134): hash-only generations; the canonical-person row serializes rolling quotas.
+const requestShareAscii = customType<{ data: string; driverData: string; config: { kind: "char" | "varchar"; length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ kind, length }) => `${kind}(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+
+export const requestShareQuotas = mysqlTable("requestShareQuotas", {
+  canonicalPersonId: int("canonicalPersonId").notNull().primaryKey(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  foreignKey({ name: "requestShareQuotas_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("requestShareQuotas_person_ck", sql`canonicalPersonId > 0`),
+]);
+
+export const requestShareLinks = mysqlTable("requestShareLinks", {
+  id: int("id", { unsigned: true }).notNull().autoincrement().primaryKey(),
+  requestId: int("requestId").notNull(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  operationId: requestShareAscii("operationId", { kind: "char", length: 36 }).notNull(),
+  tokenHash: requestShareAscii("tokenHash", { kind: "char", length: 64 }).notNull(),
+  activeRequestKey: requestShareAscii("activeRequestKey", { kind: "varchar", length: 64 }),
+  state: mysqlEnum("state", ["active", "revoked", "expired"]).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+  revokedAt: datetime("revokedAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("requestShareLinks_tokenHash_uq").on(table.tokenHash),
+  uniqueIndex("requestShareLinks_activeRequest_uq").on(table.activeRequestKey),
+  uniqueIndex("requestShareLinks_operation_uq").on(table.canonicalPersonId, table.operationId),
+  index("requestShareLinks_person_created_idx").on(table.canonicalPersonId, table.createdAt, table.id),
+  index("requestShareLinks_request_idx").on(table.requestId, table.id),
+  index("requestShareLinks_expiry_idx").on(table.state, table.expiresAt, table.id),
+  foreignKey({ name: "requestShareLinks_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "requestShareLinks_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("requestShareLinks_ids_ck", sql`requestId > 0 AND canonicalPersonId > 0`),
+  check("requestShareLinks_expiry_ck", sql`expiresAt = DATE_ADD(createdAt, INTERVAL 7 DAY)`),
+  check("requestShareLinks_lifecycle_ck", sql`(state = 'active' AND activeRequestKey IS NOT NULL
+      AND activeRequestKey = CONCAT('share:', requestId) AND revokedAt IS NULL)
+    OR (state = 'revoked' AND activeRequestKey IS NULL
+      AND revokedAt IS NOT NULL AND revokedAt >= createdAt)
+    OR (state = 'expired' AND activeRequestKey IS NULL AND revokedAt IS NULL)`),
+]);
+
 export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   id: int("id").autoincrement().primaryKey(),
   referralRequestId: int("referralRequestId").notNull(),

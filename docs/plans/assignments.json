@@ -2863,7 +2863,7 @@
       "lane": "share-storage",
       "branch": "agent/queue/share-storage",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-473",
       "dependsOn": [
         "SHARE-migration",
         "XP-request-role-title"
@@ -2875,6 +2875,7 @@
         "server/requestShareEligibility.ts",
         "server/requestShareStore.test.ts",
         "server/requestShareEligibility.test.ts",
+        "server/requestShareSchema.test.ts",
         "e2e/request-sharing-store.e2e.ts",
         "docs/plans/SHARE-waiting-request.md",
         "docs/plans/assignments.json"
