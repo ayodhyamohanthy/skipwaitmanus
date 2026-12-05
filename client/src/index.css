@@ -303,12 +303,28 @@ input, textarea { caret-color: var(--primary); }
   --g-drawer-w: 480px; --g-list-w: 360px; --g-detail-max: 680px; --g-asks-list-w: 440px;
   --g-decision-bar-h: 72px; --g-subheader-h-phone: 48px; --g-control-h: 40px; --g-control-h-phone: 48px; --g-touch: 44px;
 }
+/* Hindi typography is scoped to the active language; numeric mono tokens stay unchanged. */
+html[lang="hi"] {
+  --g-font-sans: "Noto Sans Devanagari", "Instrument Sans", system-ui, sans-serif;
+  --font-ui: "Noto Sans Devanagari", "Instrument Sans", sans-serif;
+  --font-sans: "Noto Sans Devanagari", "Instrument Sans", sans-serif;
+}
 @media (prefers-reduced-motion: reduce) { :root { --g-dur-hover: 0ms; --g-dur-menu: 0ms; --g-dur-drawer-in: 0ms; --g-dur-drawer-out: 0ms; } }
 
 /* Phone goal shell: focus and scrollIntoView stop above the sticky bottom bar (issue 642). */
 @media (width < 40.0625rem) {
   html:has([data-goal-bottom-bar]) { scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* MOBILE-app-shell (D-435 (1)), behind MOBILE_APP_SHELL: phone screens fill the dynamic viewport, the bottom bar
+   clears the home indicator, and tab/back moves cross-fade in 200 ms (none for reduced motion). */
+@media (width < 40.0625rem) {
+  [data-mobile-app-shell] { min-height: 100dvh; }
+  [data-mobile-app-shell] [data-goal-bottom-bar] { height: calc(3.5rem + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  [data-mobile-app-shell] > main { padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
 
 /* Scope: neutralise the unlayered kit/global rules (index.css:167-168,173,182,186; kit.css:9) inside goal UI only.
    Applied by GoalShell's root and by every portalled goal surface (drawer, sheet, popover content) and the dev gallery. */

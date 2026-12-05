@@ -2,6 +2,9 @@
 
 One page. DECISIONS.md owns rulings; this owns what the product is, who it serves, and what ships next. Update in the same PR as the slice that changes it (D-088).
 
+## Where it is going (D-446)
+Job referrals are the wedge, as books were for Amazon. The long-range vision is the world's platform for introductions from verified insiders, built on four assets: verified work identity, private consent-based request rails, a private outcome record and agent access. Nothing beyond job referrals starts before the D-426 go-live gate (10 real companies with a verified referrer), and no product copy promises it.
+
 ## Who it serves
 Job seekers and job referrers (owner, Oct 21 02:50 IST, D-089). Every product, design and growth choice is judged by their happiness: task success, trust, effort saved. Anything that would annoy either side is reported, not shipped.
 
@@ -25,14 +28,23 @@ Every slice is tagged with the loop it feeds. Referrer supply is the bottleneck.
 ## Roadmap (status board)
 | Slice | Loop | Owner lane | Status |
 | --- | --- | --- | --- |
+| Erasure completion recovery (D-436) | L6 | contracts → migration → runtime → retained release | [Repair packet](plans/PRIVACY-erasure-recovery.md) follows reproduced premature/duplicate completion notices. All repair implementation and migration remain unverified; completion stays off and existing provider/live-test gates remain. |
 | GO-LIVE-1b (PR #359) | - | QA + build | landed (#359); passes stay off (`PASS_SALES_ENABLED = false`, D-146) |
 | W0 goal shell (PR #361) | L6 | build | live (#361) |
 | W1 comps: /explore + ask drawer (w1-comps) | L1 | build | live (#362), reviewed in #472; the redesign to the doctrine is D-048-p3-live-review-find (D-150) |
 | Demand list (D-086) | L1 | release | Released under D-374: bonus lead removed; k-anonymous public counts enabled on /explore and company pages; unlisted demand queue enabled for admins. Both switches on (`COMPANY_DEMAND_PUBLIC_ENABLED` and `COMPANY_DEMAND_ADMIN_ENABLED`). |
 | BYOR one-time link (idea 2) | L2 | build | landed (`D-090-BYOR`, PR #632, reviewed); flags `BYOR_LINK_ENABLED`/`VITE_BYOR_LINK` stay OFF until its release row |
+| Seeker-owned public request sharing (D-427/D-430) | L2 | packet-backed v1 build/release | [Six contract/migration/storage/API/UI/QA children](plans/SHARE-waiting-request.md), then the retained release parent. Company/safe role only; native work-code verification and queue decide private review. Runtime, migration and activation remain unimplemented/unverified. |
 | Employee request-inbox link (idea 1) | L4 | packet written (`docs/plans/D-089-request-inbox.md`, D-327): screen name on the referral link, direct-request marker, one switch starting off | build after idea 2 and the demand list; its two build rows (`D-089.server`, `D-089.ui`) are registered (D-327, Nov 12) and queue behind their dependencies; the release row flips the switch only after both rows, QA and the owner's look at the captures |
-| Sourced bonus pages (idea 3) | L5 | packet written (`docs/plans/D-099-bonus-pages.md`, D-163) | build after ideas 2 and 1 and the demand list |
+| Sourced employer referral-programme fact (idea 3) | L5 | slice A landed (#1594): migration 0127, eight routes, `/admin/bonuses` and reporting; slice B adds the one neutral sourced fact on `/explore/:slug`, with no directory-list line | Both flags remain off. Local fictional-company UI/real-route QA covers publish, report, decision and withdrawal, with 1280/390 captures; production activation and feature acceptance remain unverified. |
+| Accepted referral packet (D-456) | L4 | default-off client build | [Existing accepted-view fields](plans/TOP-features.md) become copyable name/job-link/original reasons plus one authorized résumé link beside Mark as referred. Other contact fields are absent and omitted. Active accepting-account/file proof required; no API, schema, money or privacy expansion. Production activation and median accept-to-Referred comparison remain unverified. |
 | Bedrock AI provider plan | - | build | plan with owner; AWS access needed |
+| Optional reasons coach (D-094/D-426/D-430) | L6 | packet-backed v1 build/release | [Five contracts/migration/durable-store/provider-route/UI-QA children](plans/REASONS-coach-release.md), then retained release. Existing coach stays dark; questions only, no automatic edits or Send dependency. Durable free-only admission, sole-provider/data-terms proof, migration and activation remain unimplemented/unverified. |
+| Search reach dashboard (D-429/D-430) | L1 | packet-backed Base build/release | [Four contract/migration/backend/UI children](plans/REACH-dashboard.md), then the retained parent release. Private admin counts distinguish recorded resolutions, reachable supply and unknowns; no query/identity persistence or anonymous fingerprint. REACH-backend adds the replay-safe admission route, the administrator-only weekly report, discovery witnesses and the `reach-telemetry-retention` job, all behind `REACH_TELEMETRY_ENABLED=false` (both routes 404, no witness). The UI, collection and live acceptance remain unimplemented/unverified; founder pitching waits for D-430. |
+| Board discovery (D-465) | L1 | original build preserved; four added rows | [Migration-first packet](plans/SEARCH-board-discovery.md): SQL prerequisite, provider catalog, integration and release without taking the original carrier/scope. Wikidata enumeration refused; switch off. Planning, not runtime/migration/release proof; request cost and money paths unchanged. |
+| Meanwhile companies (D-456) | L1/L6 | dark build | [TOP-features packet](plans/TOP-features.md): an optional company-page sample of up to three same-industry/shared-function companies with current capacity and matching open jobs from recently verified catalog reads. The original request is unchanged; no employee data or guaranteed outcome. `MEANWHILE_ENABLED=false`; runtime verification, required CI and activation remain separate. |
+| Company SEO doors (D-426/D-430) | L1/L2 | packet-backed v1 build/release | [Five contract/migration/backend/edge/web children](plans/SEO-company-pages.md), then the retained release. Real public jobs, honest presence/demand and existing request/invite actions share canonical initial HTML/client metadata and eligible-only sitemaps. New collection/delivery starts off; runtime, migration and live acceptance remain unimplemented/unverified. |
+| Optional browser updates (D-427/D-435) | L4/L6 | packet-backed v1 build/release | [Six contract/migration/backend/integration/web/QA children](plans/PUSH-notifications.md), then retained release. Explicit device consent, quiet hours and canonical-person caps; payload-free transport and safe authenticated preview preserve privacy. Email stays the record. Runtime, migration, legal/key/device readiness and activation remain unimplemented/unverified. |
 
 ## Demand-list release contract (D-086, D-227, D-366, D-374)
 - For listed companies, show a live count from three distinct people; for one or two say “A few people are asking for a referral at {Company}.” At zero, the demand section renders nothing. That does not imply anything about company coverage or the availability of jobs.
@@ -51,6 +63,15 @@ Requests do not expire (`ASK_NO_EXPIRY_ENABLED=true`), and old waiting requests 
 - Story (D-323): a trust and matching product, never "paid referrals". All marketing wording, and the answer to "does this fit my employer's referral rules?", come from `docs/POSITIONING.md`; the landing and guide wording is queued as `STORY-trust-landing` and `STORY-employer-rules-answer`.
 - Referrer supply is not a launch gate (D-366 (5), owner, Nov 19); required CI, release verification and money/privacy safeguards still apply.
 - Loops L1 to L4. Measure: asks per company, companies with a verified referrer, asks answered within 5 days, reports-as-annoying.
+- Worldwide-company requests (D-423/D-431) use `DISCOVERED_REQUEST_ENABLED=true` in the release source: a discovered pick reaches `/ask` with an optional job link, sign-in preserves it, and Send revalidates the exact official domain before admitting the company. Requests reuse the existing no-cost waiting/delivery/reconfirmation path; coverage appearing before send is refused for explicit price review. The admin overview lists actual additions, not claimed employer participation. The demo seeker's open-company request waits without notifying anyone or spending. Protected sandbox CI, canonical release proof and the 24-hour Sentry watch are tracked separately in `plans/SEARCH-every-company.md`; false remains the rollback.
+
+## Private referrer continuity (D-057/D-433)
+
+The [employment service](plans/D-057-referrer-continuity-employment.md) preserves the same account through an intent-bound work-email proof or a personal-login-backed gap. Its transaction includes versioned employment, credential retirement, private aggregate history and a mandatory D-433 hand-back adapter; it never moves a wallet. Both creation switches stay off. Existing auth/access/delivery integration, UI, real-MySQL scheduling and canonical release acceptance remain separate, unverified child work (loops L4/L6).
+
+## Private outcome reports (v1.1, D-426)
+
+The [OUTCOME packet](plans/OUTCOME-tracking.md) registers six contract/migration/storage/API/UI/QA children before its retained release (loop L3). Participants independently report only after proven referral, private by default, with correction/removal and explicit partner sharing. Only seeker-consented reports can enter company buckets, requiring three distinct seekers and three accepted referrers. Reports never change referral lifecycle, billing, access or notifications. New behavior starts off; runtime, migration and canonical acceptance remain unimplemented/unverified.
 
 ## Skippy (in-product assistant, code name Skippie; D-136 to D-143, D-201)
 Skippy is a chat front door to what the product already does. It asks, shows an approve or deny card, then acts through the same server functions as the normal pages. User-facing name Skippy (founder's final word, Oct 22). Code and routes keep the name Skippie for now.
@@ -65,7 +86,7 @@ Skippy is a chat front door to what the product already does. It asks, shows an 
 - **Before any seeker-facing launch:** confirm provider data terms, set the global spend cap, pass the red-team injection test, founder sees a demo on the live URL, run a trademark and name-clearance search for "Skippy" (also a known food brand).
 
 ## Pricing
-The admin catalog sync prepares the D-367 plan and per-level extra-referral prices in INR/USD from the frozen family. Its create-only, hash-confirmed apply does not enable checkout or sales; BANDED-release owns test-site acceptance and activation (D-370).
+The admin catalog sync prepares the D-367 plan and per-level extra-referral prices in INR/USD from the frozen family. Its create-only, hash-confirmed apply does not enable checkout or sales. BANDED-release #1664 separately enabled production sales under D-370; current state and remaining checkout/payment proof are recorded in `docs/PRICING.md`.
 
 Banded sales are enabled by the merged release configuration (`BANDED_SALES_ENABLED=true`, PR #1664); legacy packs and passes remain off (`CREDIT_PACKS_ON_SALE=false`, `PASS_SALES_ENABLED=false`). The quote/charge contract uses included allowance at the request's level, then monthly free allowance, then purchased allowance at that level; outside-band requests use only free allowance. Stale source or cycle confirmations return 409 without a committed request or charge. Catalog sync remains provisioning only; current live verification and future price or switch changes retain their separate gates.
 
@@ -85,10 +106,14 @@ all money/privacy rules apply (D-370); this is no price change or Group sales ac
 
 ## Mobile sign-in (D-414)
 
-The [mobile flow](plans/MOBILE-app-flow.md) has a dormant one-screen sign-in presentation behind
-`MOBILE_SIGNIN_V2 = false` in `GoalSignInPage.tsx`. A carried role skips the role choice; Switch returns to it.
+The [mobile flow](plans/MOBILE-app-flow.md) gives phones a one-screen sign-in presentation behind
+`MOBILE_SIGNIN_V2 = true` in `GoalSignInPage.tsx` (released by MOBILE-v2-release, D-435 (4); rollback is false; desktop unchanged). A carried role skips the role choice; Switch returns to it.
 Seekers keep email link/code and visible Google, with other social providers, password and available passkeys
 in a sheet. Referrers keep the existing work-email code flow only. Authentication endpoints and methods,
 desktop layout and the switch-off presentation are unchanged. Local 390x664/320x568 entry captures and
 1280 desktop captures establish preview layout, not live activation. The switch stays off until the
 landing/search-start and sign-in-completion comparison plus a real-phone check meet the packet's release gate.
+
+## Worth-adopting Vibecode UI alignment (D-477)
+
+[Packet `SHELL-sidebar-240`](plans/SHELL-sidebar-240.md) and addenda in [`OFFER-early-bird-claim.md`](plans/OFFER-early-bird-claim.md), [`SEARCH-universal.md`](plans/SEARCH-universal.md), [`WARM-path-finder.md`](plans/WARM-path-finder.md) and [`NETWORK-growth-and-zero-begging.md`](plans/NETWORK-growth-and-zero-begging.md) align SkipWait's Goal UI with the approved Vibecode `webapp/` structures: `240px` labeled desktop sidebar + bottom-left utility slots + mobile bottom bar (`SHELL-sidebar-240`), 4-column `Free` + `PLAN_FAMILY` `/plans` layout with inline INR/USD toggle (`PLANS-four-col-toggle`), `Ask a verified insider.` `/ask` layout (`ASK-insider-layout`), dual search + location bar + `Try:` chips (`SEARCH-dual-bar-chips`), and `parseLinkedInConnectionsInBrowser` / Circles / Drives layouts (`WARM-ui`, `CIRCLE-ui`, `DRIVE-ui`, `PITCH-ui`). All underlying auth, Chargebee checkout, R2 privacy and default-off feature switches stay intact (`D-030`, `D-055`, `D-086`, `D-153`, `D-176`, `D-219`).

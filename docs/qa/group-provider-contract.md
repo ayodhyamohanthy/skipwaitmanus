@@ -77,6 +77,22 @@ available route requires catalog, gateway, settings or commercial changes, those
 need their existing owner authorization first. No conclusion that every possible Chargebee
 architecture is impossible is made; no compliant complete route has been established here.
 
+### December 6 current-main integration
+
+Official MAKE GREEN takeover `GPT-6.1 Sol · 2a10` integrates main `130bab955`
+without changing the published provider implementation. The sole registry conflict
+retains main's D-475 stamp and disabled-build authorization, not the older D-419 stamp.
+The provider/event suites and shared contracts are the focused verification targets;
+historical results above are not fresh proof of this composition.
+
+The [Chargebee gifting guide](https://www.chargebee.com/docs/billing/2.0/subscriptions/gift-subscriptions),
+read again on 2026-12-06, still explicitly excludes Razorpay, requires gift plans,
+and activates a claimed gift as non-renewing. Thus gifting still cannot silently
+replace D-413's approved catalog, claim-start terms and buyer-funded renewal.
+The exact remaining contract in section 2 is unchanged. No provider request,
+configuration change, payment, new SKU or activation is part of this integration.
+
+
 ## 3. Component mapping (packet §6.2)
 
 The request consumes the strict shared `ProviderComponent` schema, never a recipient list.

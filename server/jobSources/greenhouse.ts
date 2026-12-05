@@ -75,9 +75,8 @@ export async function fetchJobBoard(
   return { ok: false, reason: "invalid_input" };
 }
 
-// Region/country tokens: a comma part matching one of these means the label
-// is hierarchical ("Los Angeles, California, United States"), not a
-// multi-city list, so it must not be comma-split.
+// Region/country suffixes stay with their city. Recognized office cities
+// still split when a city name is also a region, such as New York.
 const REGION_TOKENS = new Set(
   (
     "al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy|dc|" +
@@ -86,11 +85,43 @@ const REGION_TOKENS = new Set(
   ).split("|"),
 );
 
-const LOCATION_ALIASES: Record<string, string> = {
-  bangalore: "Bengaluru",
-  nyc: "New York",
-  "new york city": "New York",
-  sf: "San Francisco",
+type LocationCity = { name: string; aliases: string[]; regions: string[]; countries: string[] };
+const US_COUNTRIES = ["us", "usa", "united states"];
+// Explicit office aliases only: unknown places and conflicting qualifiers
+// remain intact rather than guessing which namesake city an employer means.
+const LOCATION_CITIES: LocationCity[] = [
+  { name: "Chicago", aliases: ["chi"], regions: ["il", "illinois"], countries: US_COUNTRIES },
+  { name: "Seattle", aliases: ["sea"], regions: ["wa", "washington"], countries: US_COUNTRIES },
+  { name: "Atlanta", aliases: ["atl"], regions: ["ga", "georgia"], countries: US_COUNTRIES },
+  { name: "South San Francisco", aliases: ["ssf"], regions: ["ca", "california"], countries: US_COUNTRIES },
+  { name: "San Francisco", aliases: ["sf"], regions: ["ca", "california"], countries: US_COUNTRIES },
+  { name: "New York", aliases: ["ny", "nyc", "new york city"], regions: ["ny", "new york"], countries: US_COUNTRIES },
+  { name: "Washington, DC", aliases: ["dc", "washington dc", "washington d.c.", "washington, d.c.", "washington, district of columbia"], regions: [], countries: US_COUNTRIES },
+  { name: "Toronto", aliases: ["tor"], regions: ["on", "ontario"], countries: ["ca", "canada"] },
+  { name: "Melbourne", aliases: ["mebourne"], regions: ["vic", "victoria"], countries: ["au", "australia"] },
+  { name: "Bengaluru", aliases: ["bangalore"], regions: ["karnataka"], countries: ["in", "india"] },
+];
+const LOCATION_ALIASES = new Map(LOCATION_CITIES.flatMap(city =>
+  [city.name, ...city.aliases].map(name => [name.toLowerCase(), city] as const),
+));
+
+function canonicalOfficeLocation(value: string): string {
+  const usPrefix = /^us\s*[-:]\s*/i.test(value);
+  const label = value.replace(/^us\s*[-:]\s*/i, "").replace(/-hq$/i, "").trim();
+  const [name, ...qualifiers] = label.split(/\s*,\s*/);
+  const city = LOCATION_ALIASES.get(label.toLowerCase()) ?? LOCATION_ALIASES.get(name.toLowerCase());
+  if (!city || (usPrefix && !city.countries.includes("us"))) return value;
+  if (!LOCATION_ALIASES.has(label.toLowerCase()) &&
+      qualifiers.some(part => !city.regions.includes(part.toLowerCase()) && !city.countries.includes(part.toLowerCase()))) return value;
+  return city.name;
+}
+
+const LOCATION_PLACEHOLDERS: Record<string, true> = {
+  "-": true,
+  na: true,
+  "n/a": true,
+  none: true,
+  tbd: true,
 };
 
 export function parseGreenhouseLocation(raw: string | null | undefined): {
@@ -99,39 +130,57 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
 } {
   if (!raw || !raw.trim()) return { locations: [], workMode: "unknown" };
   let text = raw.trim();
-  let workMode: "onsite" | "hybrid" | "remote" = "onsite";
-  if (/\bhybrid\b/i.test(text)) {
-    workMode = "hybrid";
-    text = text.replace(/[(,]?\s*\bhybrid\b\s*[)]?/gi, " ").trim();
+  if (LOCATION_PLACEHOLDERS[text.toLowerCase()] === true) {
+    return { locations: [], workMode: "unknown" };
   }
-  if (/\bremote\b/i.test(text)) {
-    const rest = text.replace(/[(,]?\s*\bremote\b\s*[)]?/gi, " ").replace(/^\s*[-–/]\s*/, "").trim();
-    if (!rest) {
-      return { locations: ["Remote"], workMode: workMode === "hybrid" ? "hybrid" : "remote" };
-    }
-    if (workMode !== "hybrid") workMode = "remote";
-    text = rest.replace(/^from\s+/i, "").replace(/^the\s+(?=(?:US|USA|United States)\b)/i, "");
+  const hasHybrid = /\bhybrid\b/i.test(text);
+  const hasRemote = /\bremote\b/i.test(text);
+  const workMode = hasHybrid ? "hybrid" : hasRemote ? "remote" : "onsite";
+  // Remove a mode and its adjoining conjunction, not the place's parentheses.
+  // Prefer the following conjunction so "Chicago or Remote or Seattle" keeps
+  // the separator between the two cities. Retain commas for list detection.
+  text = text
+    .replace(/\(\s*(?:remote|hybrid)\s*\)/gi, " ")
+    .replace(/\b(?:remote|hybrid)\s+(?:or|and)\s+/gi, "")
+    .replace(/\s+(?:or|and)\s+\b(?:remote|hybrid)\b/gi, "")
+    .replace(/\b(?:remote|hybrid)\b/gi, " ")
+    .replace(/\(\s*\)/g, " ")
+    .replace(/\(\s+/g, "(").replace(/\s+\)/g, ")")
+    .trim();
+  if (!text) return { locations: hasRemote ? ["Remote"] : [], workMode };
+  if (hasRemote) {
+    text = text.replace(/^from\s+/i, "").replace(/^the\s+(?=(?:US|USA|United States)\b)/i, "");
   }
-  // Delimiter precedence: ";" / " / " / " or " always separate locations
-  // ("New York, NY; Pittsburgh, PA"). A comma split applies only inside one
-  // of those parts, only at 2+ commas, and never when a comma part is a
-  // region/country token ("Los Angeles, California, United States" is one
-  // hierarchical label). True multi-city labels ("Seattle, San Francisco,
-  // New York City") still split; "London, UK" stays whole.
+  // Split city lists, retaining adjacent state/country suffixes. Two unknown
+  // comma parts may be a city and its region, so do not guess that boundary.
   const rawParts: string[] = [];
   for (const segment of text.split(/\s*;\s*|\s+\/\s+|\s+or\s+/i)) {
-    const commaParts = segment.split(/\s*,\s*/).filter(Boolean);
-    if (commaParts.length >= 3 && !commaParts.slice(1).some((p) => REGION_TOKENS.has(p.toLowerCase()))) {
-      rawParts.push(...commaParts);
-    } else {
+    const commaParts = segment.split(/\s*,\s*/).map(part => part.trim()).filter(Boolean);
+    if (commaParts.length === 2 && commaParts.some(part => !LOCATION_ALIASES.has(canonicalOfficeLocation(part).toLowerCase()))) {
       rawParts.push(segment);
+      continue;
     }
+    let group = "";
+    for (const part of commaParts) {
+      const previousCity = LOCATION_ALIASES.get(canonicalOfficeLocation(group).toLowerCase());
+      const partKey = part.toLowerCase();
+      const nextCity = LOCATION_ALIASES.get(partKey);
+      const stateCode = part.length === 2 && REGION_TOKENS.has(partKey);
+      const regionSuffix = REGION_TOKENS.has(partKey) || previousCity?.regions.includes(partKey) || previousCity?.countries.includes(partKey);
+      if (group && regionSuffix && (stateCode || !previousCity || !nextCity || previousCity === nextCity)) {
+        group += `, ${part}`;
+      } else {
+        if (group) rawParts.push(group);
+        group = part;
+      }
+    }
+    if (group) rawParts.push(group);
   }
   const parts = rawParts
-    .map((p) => p.trim().replace(/^[–-]\s*/, "").replace(/\s*[–-]$/, ""))
+    .map((p) => p.trim().replace(/^[,;\/–-]+\s*|\s*[,;\/–-]+$/g, ""))
     .filter(Boolean)
-    .map((p) => LOCATION_ALIASES[p.toLowerCase()] ?? p);
-  return { locations: parts, workMode };
+    .map(canonicalOfficeLocation);
+  return { locations: Array.from(new Set(parts)), workMode };
 }
 
 
@@ -142,7 +191,9 @@ export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
     const parsed = parseGreenhouseLocation(rawLocation);
     // Boards that label the location with only a work-mode word ("Hybrid")
     // carry the real cities in the offices list (Cloudflare: 346/454 jobs).
-    const locations = parsed.locations.length === 0 && job.offices?.length ? job.offices.map((o) => o.name) : parsed.locations;
+    const locations = parsed.locations.length === 0 && job.offices?.length
+      ? Array.from(new Set(job.offices.flatMap((office) => parseGreenhouseLocation(office.name).locations)))
+      : parsed.locations;
     const workMode = parsed.workMode;
     const updatedAt = job.updated_at ? new Date(job.updated_at) : null;
     return {

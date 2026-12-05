@@ -1,6 +1,6 @@
 name: Live QA (signed in)
 
-# OPS-live-qa-runner (D-373 (3), docs/plans/OPS-live-qa-runner.md section 3): signs in as the demo seeker and referrer on
+# OPS-live-qa-runner (D-373 (3), D-416): signs in as the selected demo seeker, referrer or employer on
 # https://skipwait.me only, captures their routes at 1280 and 390, and uploads the screenshots and summary. Navigate
 # mode opens the account menu and checks Sign out without selecting it; no form, no money, never /admin. Passwords
 # come from repository secrets (section 4), reach the script only through env, and are masked first. Never runs on push or pull_request.
@@ -11,20 +11,20 @@ on:
         description: "Which demo accounts to check"
         required: false
         type: choice
-        options: [both, seeker, referrer]
+        options: [both, seeker, referrer, employer, all]
         default: both
       mode:
-        description: "navigate (default) or journeys (demo accounts only, no money)"
+        description: "navigate, journeys (demo only, no money), passkey (demo seeker), a11y (read-only axe and keyboard journeys), network, or referrer-journey (demo referrer through the UI, no money)"
         required: false
         type: choice
-        options: [navigate, journeys]
+        options: [navigate, journeys, passkey, a11y, network, referrer-journey]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
     types: [completed]
     branches: [main]
   # QA-auto-issues (D-409): also every 6 hours, so a break no deploy caused (a provider outage, an expired secret) is
-  # caught before a user meets it. Scheduled runs use navigate mode for both demo accounts.
+  # caught before a user meets it. Scheduled runs check navigation and accessibility for both demo accounts.
   schedule:
     - cron: "17 */6 * * *"
 
@@ -37,9 +37,9 @@ concurrency:
 
 jobs:
   live-qa:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    # QA-auto-issues (D-409): this job alone may open, comment on and close its own bug issues.
+    # QA-auto-issues (D-409): each QA job may update only its own keyed bug issues.
     permissions:
       contents: read
       issues: write
@@ -66,17 +66,19 @@ jobs:
         env:
           SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          EMPLOYER: ${{ secrets.REVIEWER_EMPLOYER_PASSWORD }}
         shell: bash
         run: |
-          for value in "$SEEKER" "$REFERRER"; do
+          for value in "$SEEKER" "$REFERRER" "$EMPLOYER"; do
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
       - name: Sign in and capture
         id: qa
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'journeys' }}
+        if: ${{ github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey') }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          REVIEWER_EMPLOYER_PASSWORD: ${{ secrets.REVIEWER_EMPLOYER_PASSWORD }}
           LIVE_QA_ROLES: ${{ inputs.roles || 'both' }}
           LIVE_QA_TRIGGER: ${{ github.event_name }}
         run: node scripts/live-qa-signed-in.mjs
@@ -90,10 +92,18 @@ jobs:
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
           LIVE_QA_TRIGGER: ${{ github.event_name }}
         run: node scripts/live-qa-journeys.mjs
+      # DEVICE-SIGNIN-seeker-release (D-437 (3)): the seeker passkey journey on skipwait.me with Chrome's virtual
+      # authenticator, as the demo seeker only. Manual dispatch only; it removes every passkey it adds.
+      - name: Sign in and run the passkey journey
+        id: passkey
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'passkey' }}
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+        run: node scripts/live-qa-passkey.mjs
       # QA-auto-issues (D-409): one bug issue per failing role and page (labels bug, automated), a comment when it fails
       # again, closed when a later run of that role passes. Navigate runs only; the summary is already redacted.
       - name: File bugs for failures
-        if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.mode != 'journeys') }}
+        if: ${{ always() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey')) }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -104,4 +114,165 @@ jobs:
         with:
           name: live-qa-${{ steps.qa.outputs.web_sha || github.run_id }}
           path: live-qa/
+          retention-days: 14
+
+  # QA-a11y-gate (D-438): keyboard and axe evidence only; no send, decision, payment or administrator.
+  a11y:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'a11y')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Dispatch can prove this runner on its task branch before protected landing; the site remains canonical.
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        shell: bash
+        run: |
+          for value in "$SEEKER" "$REFERRER"; do
+            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+          done
+      - name: Scan accessibility and walk with the keyboard
+        id: a11y
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-a11y.mjs
+      - name: File accessibility bugs
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/qa-file-bugs.mjs live-qa/a11y/summary.json
+      - name: Upload accessibility evidence
+        if: ${{ always() && hashFiles('live-qa/a11y/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-a11y-${{ steps.a11y.outputs.web_sha || github.run_id }}
+          path: live-qa/a11y/
+          retention-days: 14
+
+
+  # QA-referrer-journey-live (D-462 G1-G6): the demo referrer's journey through the UI on run-owned sandbox requests;
+  # Mark as referred stops at its confirmation. Dispatch only: each run makes, decides and withdraws demo requests.
+  referrer-journey:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'referrer-journey'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Drive the referrer journey
+        id: referrer_journey
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: pnpm exec tsx scripts/live-qa-referrer-journey.mjs
+      - name: File referrer journey bugs
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/qa-file-bugs.mjs live-qa/referrer-journey/summary.json
+      - name: Upload referrer journey evidence
+        if: ${{ always() && hashFiles('live-qa/referrer-journey/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-referrer-journey-${{ steps.referrer_journey.outputs.web_sha || github.run_id }}
+          path: live-qa/referrer-journey/
+          retention-days: 14
+
+  # QA-slow-network: phone budgets and a cleaned-up demo-seeker offline retry.
+  network:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'network')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo password
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+      - name: Measure slow-network and offline journeys
+        id: network
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+        run: node scripts/live-qa-network.mjs
+      - name: File network bugs
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/qa-file-bugs.mjs live-qa/network/summary.json
+      - name: Upload network evidence
+        if: ${{ always() && hashFiles('live-qa/network/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-network-${{ steps.network.outputs.web_sha || github.run_id }}
+          path: live-qa/network/
           retention-days: 14

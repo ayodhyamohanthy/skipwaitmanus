@@ -1,10 +1,10 @@
 # SkipWait brief — read this first (every AI model)
 
-Sources of truth: `docs/DECISIONS.md` (the register; it wins over every other doc where grounded in the owner's latest word, and frozen decisions hold until the owner reopens them, D-225), `AGENTS.md` (rules and the live system map) and `docs/KIT_V4_BUILD_PLAN.md` §3b (the queue). If this brief disagrees, they win; fix it in the same push (D-073). Read them in full first.
+Sources: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225), `AGENTS.md` (rules/map), `docs/KIT_V4_BUILD_PLAN.md` §3b (queue). Read them in full. If this brief disagrees, they win; fix it in the same push (D-073).
 
 ## What SkipWait is
 - skipwait.me: a job seeker sends one ask (an official careers-site or ATS job link, a resume, a short note); only that employer's work-email-verified employees can see, accept and refer.
-- Goal (D-010, D-026): the go-to global site for job referrals, getting people referred faster. Compass: referrals are the product; credits are the revenue engine; quality is the moat; never risk anyone's money.
+- Goal (D-010, D-026): the go-to global site for job referrals, getting people referred faster. Compass: referrals are the product; credits are the revenue engine; quality is the moat; never risk anyone's money. Gauges: `docs/MAGIC_GAUGE.md`, `docs/AGENT_READY.md` (D-442/3).
 
 ## Rules you must not break
 - **Frozen to Nov 17 (D-059; P0s, new data or the owner's newer word only, e.g. D-132):** D-004, D-005, D-006, D-010, D-012(3), D-019, D-023, D-026, D-030 with D-049/D-057, D-031, D-039, D-041, D-042, D-044, D-055.
@@ -17,8 +17,8 @@ Sources of truth: `docs/DECISIONS.md` (the register; it wins over every other do
   - Charges follow the banded quote: included, monthly free, then purchased at the request level (D-367). Uncovered requests wait free; charge once at first visibility, hold on shortfall (D-034/D-047). Refunds return eligible original sources; employee declines stay charged (D-147). No request expiry; confirm after 30 days before delivery/spend (D-174/D-193/D-411). D-038 timers still run.
   - Say it in referral-only words (D-173, D-180): no page says "credit(s)" or the noun "ask"; requested, accepted and submitted stay distinct. Import money lines from `shared/moneyCopy.ts`. Never call referrals simply "free".
   - Catalog: 3 free referrals a month at any level with a verified card (D-219; D-079 switch off), no welcome credits, no reverse trial (D-051); legacy packs paused (D-219, D-214); passes unsold (`PASS_SALES_ENABLED = false`); Pro/Max gone (D-067). Banded sync provisions prices only (D-367). "India price", no GST (D-007).
-  - Pricing (D-219, docs/PRICING.md): frozen banded seeker plans with per-level extra referrals; D-132's credit model is superseded (code off). Nothing goes live without the owner's word (D-123). Writing rule (D-153, frozen): intent first: say what users can do, get and pay; promise only what works.
-  - Seeker payments run only through Chargebee (Razorpay for INR, PayPal for USD; D-004). Never make a real payment (D-065): use test modes, mocks and fixtures. Read `docs/PAYMENTS_TEST_RUNBOOK.md` before touching payments, refunds or credits.
+  - Pricing (D-219, docs/PRICING.md): frozen banded seeker plans and per-level extras are on sale (#1664, D-370); D-132's credit model stays off. Release readbacks are not complete checkout/payment proof. Writing rule (D-153, frozen): intent first; promise only what works.
+  - Seeker payments run only through Chargebee; banded INR/USD use Razorpay (D-367), legacy USD recovery may use PayPal. Never make a real payment (D-065): use test modes, mocks and fixtures. Read `docs/PAYMENTS_TEST_RUNBOOK.md` before touching payments, refunds or credits.
 - **Privacy and trust.** A referrer sees no seeker name or resume, and no seeker can message a verified referrer, until that referrer accepts (D-019(e), D-012(3)). A block hides two people from each other everywhere, including delivery. No public per-referrer metrics, invented numbers, sample data, dark patterns, false urgency or pressure on referrers. Agents never reword Terms, Privacy, Refund or Cancellation (live legal text); list those lines for the owner in plan §6.
 - **Basics always work (D-019).** Payments, logins and the seeker, referrer and admin flows. A broken basic is a P0: restore it, verify live, report. Changing how a basic works needs the owner.
 - **No half-baked flows.** Ship a flow end to end or not at all: every failure is logged, alerted and shown in plain words; every screen handles loading, empty, error and offline; every money change is idempotent, reconciled, recoverable. A user with a pending action gets one idempotent email with a direct link, at most one a day (D-060).
@@ -34,8 +34,11 @@ Sources of truth: `docs/DECISIONS.md` (the register; it wins over every other do
 - Never override a decision; recommend a better one with evidence. Value-adding features are pre-approved (D-091); the owner's word is still needed for real cash, posts in his name, prices or credit rules going live, new charges and anything that could upset users (D-123). Record decisions once in the register at highest ID + 1 across main/open branches; sync affected docs in the same push (D-068).
 
 ## How to pick work
-- **`build`, `resume`, `continue`, `next` (D-225):** follow [the preflight](BUILD_CONTINUITY.md): fetch main, read current instructions/decisions and prior repo-only outcome, check goal/ownership; run `node scripts/next-task.mjs --claim "<your model name>"`, do only its task. Use its session-tagged name, never another's. Newer decisions beat packets: `--report blocked` with the ID; named work waits for packet `re-sync (D-nnn)` (D-202). `docs/plans/assignments.json` order: red main; own unfinished work (unowned pending above it first); unowned pending; new work. Red/blocked work holds lane/dependents; unmet dependencies hold landing only (D-315); red main holds landings (D-324). No push or `--heartbeat` for 2 hours frees a claim. `--report` to CEO on stop, landing, PR or blocker; `--status` shows the board. See `docs/DELEGATION.md` §4a.
-- D-074: use your `docs/plans/` packet and only its named paths. Every PR lands on green required CI alone (auto-merge on); no review or model-name rule (D-370, D-373). D-235: one packet at a time; after handoff, preflight/pick without new `build`. Push every commit and before stopping. Test passwords stay in repo secrets; signed-in QA runs in Actions (D-373).
+- **`build`/`resume`/`continue`/`next` (D-225):** [Preflight](BUILD_CONTINUITY.md): fetch main, read instructions/decisions/prior repo-only outcome, check goal/ownership; run `node scripts/next-task.mjs --claim "<your model name>"`, do only its task. Use only its session-tagged name. Newer decisions win: `--report blocked` with ID; named work waits for `re-sync (D-nnn)` (D-202). `docs/plans/assignments.json`: red main; own unfinished (unowned pending above first); unowned pending; new. Red/blocked holds lane/dependents; unmet dependencies hold landing only (D-315); red main holds landings (D-324). No push/`--heartbeat` for 2h frees a claim. `--report` stops/landings/PRs/blocks to CEO; `--status` board. See `docs/DELEGATION.md` §4a.
+- [Sharing](plans/SHARE-waiting-request.md) (D-427/D-430): six children + release; off/planning.
+- [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
+- [Board discovery](plans/SEARCH-board-discovery.md): original kept; +4 rows, migration first; Wikidata enumeration refused; off/planning only.
+- D-074/D-235: follow the packet's paths, push each commit, then preflight/pick after handoff. D-370/D-373: protected PR auto-merge on green required CI, no review/model gate; QA passwords stay in Actions secrets.
 
 ## How to ship
 - Stack: Express, React, TypeScript, Azure MySQL (Drizzle), Tailwind, React Query; Cloudflare Containers and Pages; pnpm 10, Node 22+.
@@ -44,10 +47,10 @@ Sources of truth: `docs/DECISIONS.md` (the register; it wins over every other do
 - **Green before `main` (D-082/D-370).** Integrate current main; land through protected PR auto-merge (merge commit) with exact required CI and main CI green. Only main's fix lands while it is red. No independent review, landing slot, direct main push or bypass. Docs-only changes use focused checks and required CI; moving main alone needs no full local re-gate. Never weaken a test or use `--no-verify`.
 - **Release proof.** Deploys are path-filtered and wait for target main CI before migrations/uploads. Red, missing, skipped or superseded evidence refuses release. Retry/recovery: [`docs/DEPLOY.md`](DEPLOY.md). Verify web/API against expected deployed SHA, readiness and active revision; inspect changed UI at 1280/390. Clean task branches after live check (`node scripts/branch-cleanup.mjs --apply --only <id>`). Mark done only with exact release evidence.
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
-- Owner actions: plan §6. System map: `AGENTS.md`.
+- Actions: §6. Map: `AGENTS.md`. [Outcomes off](plans/OUTCOME-tracking.md).
 
-## Group Plan (Oct 31)
+## Group Plan
 
-Group Plan: bulk referrals, later single seats, institution-only 10%, verified-payment activation/emails.
-[Slices](plans/GROUP-plan-split.md) preserve candidate approval; commercial terms await the owner. Build disabled;
+Bulk referrals, later single seats, institution-only 10%, verified-payment activation/emails.
+[Slices](plans/GROUP-plan-split.md) preserve candidate approval; D-413 records commercial terms. Build disabled;
 registration is not shipment.

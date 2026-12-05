@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // W0 (D-048 phase 3): the app frame renders inside GoalShell - one navigation
-// (Find, My asks, Inbox, + Referral queue for a verified referrer), the credits
-// count on every signed-in route (D-222), the account menu carried over unchanged.
+// (Find, My referrals, Inbox, + Referral queue for a verified referrer), the seeker
+// allowance on seeker surfaces (D-467), the account menu carried over unchanged.
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -37,10 +37,10 @@ vi.mock("wouter", () => ({
 describe("AppShell on GoalShell (W0)", () => {
   afterEach(() => { cleanup(); state.path = "/requests"; state.signedIn = true; state.referrer = "unverified"; state.credits = { state: "ready", count: 9 }; });
 
-  it("renders the one navigation for a seeker: Find, My asks, Inbox - no Queue", () => {
+  it("renders the one navigation for a seeker: Find, My referrals, Inbox - no Queue", () => {
     render(<AppShell><p>page</p></AppShell>);
     const rail = screen.getAllByRole("navigation", { name: "Primary" })[0];
-    for (const [name, href] of [["Find", "/explore"], ["My asks", "/requests"], ["Inbox", "/inbox"]]) {
+    for (const [name, href] of [["Find", "/explore"], ["My referrals", "/requests"], ["Inbox", "/inbox"]]) {
       expect(within(rail).getByRole("link", { name }).getAttribute("href")).toBe(href);
     }
     expect(within(rail).queryByRole("link", { name: /Queue/ })).toBeNull();
@@ -52,16 +52,16 @@ describe("AppShell on GoalShell (W0)", () => {
     expect(within(screen.getByRole("banner")).getAllByTestId("beta-badge").length).toBe(1);
   });
 
-  it("keeps Queue, the plain count and no Give a referral for verified and code-required sessions", () => {
+  it("keeps Queue, the seeker count and no Give a referral for verified and code-required sessions on My referrals", () => {
     for (const referrer of ["verified", "code_required"] as const) {
-      state.path = "/verify"; state.referrer = referrer;
+      state.path = "/requests"; state.referrer = referrer;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
       const rail = screen.getAllByRole("navigation", { name: "Primary" })[0];
       expect(within(rail).getByRole("link", { name: "Queue" }).getAttribute("href")).toBe("/queue");
       expect(screen.queryByTestId("goal-give-referral")).toBeNull();
       const pills = screen.getAllByTestId("goal-credits-pill");
       expect(pills[0].textContent).toBe("9 referrals left");
-      expect(pills.every(pill => pill.tagName === "SPAN")).toBe(true);
+      expect(pills.every(pill => pill.tagName === "A")).toBe(true);
       unmount();
     }
   });
@@ -69,7 +69,7 @@ describe("AppShell on GoalShell (W0)", () => {
   it("marks the current route active with aria-current", () => {
     render(<AppShell><p>page</p></AppShell>);
     const rail = screen.getAllByRole("navigation", { name: "Primary" })[0];
-    expect(within(rail).getByRole("link", { name: "My asks" }).getAttribute("aria-current")).toBe("page");
+    expect(within(rail).getByRole("link", { name: "My referrals" }).getAttribute("aria-current")).toBe("page");
     expect(within(rail).getByRole("link", { name: "Find" }).getAttribute("aria-current")).toBeNull();
   });
 
@@ -84,19 +84,28 @@ describe("AppShell on GoalShell (W0)", () => {
     expect(screen.queryByText(/0 credits/)).toBeNull();
   });
 
-  it("shows the count on referrer surfaces too, as plain text (D-222, superseding the D-055 hide)", () => {
-    state.path = "/queue"; state.referrer = "verified";
-    render(<AppShell><p>page</p></AppShell>);
-    const pills = screen.getAllByTestId("goal-credits-pill");
-    expect(pills.length).toBeGreaterThan(0);
-    for (const pill of pills) expect(pill.tagName).not.toBe("A");
+  it.each(["/referrer-home", "/queue", "/referrer/impact"])("hides the seeker allowance on %s for every verification state", path => {
+    for (const referrer of ["verified", "code_required", "checking", "unverified"] as const) {
+      state.path = path; state.referrer = referrer;
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
+      expect(screen.getByRole("link", { name: "Alerts" })).toBeTruthy();
+      unmount();
+    }
   });
 
-  it("shows the count on the four referrer routes the old pattern missed, and on a seeker route (F-credits, D-222)", () => {
+  it("hides the count on referrer surfaces (D-467)", () => {
+    state.path = "/queue"; state.referrer = "verified";
+    render(<AppShell><p>page</p></AppShell>);
+    expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
+    expect(screen.queryByRole("link", { name: /Open plan details/ })).toBeNull();
+  });
+
+  it("hides the count on referrer setup routes and preserves it on a seeker route (D-467)", () => {
     for (const route of ["/referrer-home", "/referrer-setup", "/verify", "/post-opportunity"]) {
       state.path = route;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
-      expect(screen.getAllByTestId("goal-credits-pill").length).toBeGreaterThan(0);
+      expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
       unmount();
     }
     // And the pill still shows on a seeker route.
@@ -166,50 +175,43 @@ describe("AppShell on GoalShell (W0)", () => {
   });
 });
 
-// D-222 (owner, Oct 27): the signed-in person's own remaining-referral count stays
-// visible on every signed-in shell route. On referrer routes it is plain text: no
-// link, no plan or purchase path (D-055). Honest states only, never "credits", no
-// money glyph (docs/plans/D-222-referral-count.md).
-describe("D-222: the person's own referrals-left count on every signed-in shell route", () => {
+// D-467: allowance is a seeker-surface fact, not referrer capacity. The same
+// account keeps truthful ready/loading/error states while acting as a seeker.
+describe("D-467: the person's allowance follows the surface", () => {
   const REFERRER_ROUTES = ["/queue", "/referrer", "/referrer/impact", "/referrer-home", "/referrer-setup", "/verify", "/post-opportunity"];
   afterEach(() => { cleanup(); state.path = "/requests"; state.signedIn = true; state.referrer = "unverified"; state.credits = { state: "ready", count: 9 }; });
-  it("on every referrer route the count is plain text with no link, no /plans path and no purchase affordance", () => {
+  it("on every referrer route the allowance and its purchase affordance are absent", () => {
     state.referrer = "verified";
     for (const route of REFERRER_ROUTES) {
       state.path = route;
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
-      const pills = screen.getAllByTestId("goal-credits-pill");
-      expect(pills.length, route).toBe(2);
-      for (const pill of pills) {
-        expect(pill.tagName, route).toBe("SPAN");
-        expect(pill.getAttribute("href"), route).toBeNull();
-        expect(pill.closest("a"), route).toBeNull();
-        expect(pill.querySelector("a, button"), route).toBeNull();
-        expect(pill.outerHTML, route).not.toMatch(/plans|pricing|premium|upgrade|buy/i);
-        expect(pill.textContent, route).toBe("9 referrals left");
-      }
+      expect(screen.queryAllByTestId("goal-credits-pill"), route).toHaveLength(0);
+      expect(screen.queryByRole("link", { name: /Open plan details/ }), route).toBeNull();
+      expect(screen.queryByText("9 referrals left"), route).toBeNull();
+      expect(screen.queryByRole("button", { name: "Retry" }), route).toBeNull();
+      expect(screen.getByRole("banner").textContent, route).not.toMatch(/plans|pricing|premium|upgrade|buy/i);
+      expect(screen.getByRole("link", { name: "Alerts" }).getAttribute("href"), route).toBe("/alerts");
       unmount();
     }
   });
-  it("a referrer who is still being checked, or not verified, sees the same plain count on a referrer route", () => {
+  it("a pending verification does not flash the allowance on a referrer route", () => {
     for (const referrer of ["checking", "unverified"] as const) {
       state.referrer = referrer; state.path = "/verify";
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
-      const pills = screen.getAllByTestId("goal-credits-pill");
-      expect(pills.length).toBe(2);
-      for (const pill of pills) expect(pill.tagName).toBe("SPAN");
+      expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
+      expect(screen.queryByText("9 referrals left")).toBeNull();
       unmount();
     }
   });
-  it("the phone form keeps the unit and its accessible text still says left, on both route kinds", () => {
-    state.referrer = "verified"; state.path = "/queue";
+  it("the phone form keeps its unit and accessible text for a two-role seeker", () => {
+    state.referrer = "verified"; state.path = "/requests";
     render(<AppShell><p>page</p></AppShell>);
     const plain = screen.getAllByTestId("goal-credits-pill");
     // Desktop and phone pills: both read the full words to assistive tech.
-    expect(plain.map(pill => pill.textContent)).toEqual(["9 referrals left", "9 referrals left"]);
+    expect(plain.map(pill => pill.textContent)).toEqual(["9 referrals left", "9 referrals"]);
     const compactVisible = plain[1].querySelector("[aria-hidden='true']");
     expect(compactVisible).toBeNull();
-    expect(plain[1].querySelector(".sr-only")?.textContent).toBe(" left");
+    expect(plain[1].getAttribute("aria-label")).toBe("9 referrals left. Open plan details");
     cleanup();
     state.referrer = "unverified"; state.path = "/requests";
     render(<AppShell><p>page</p></AppShell>);
@@ -217,20 +219,20 @@ describe("D-222: the person's own referrals-left count on every signed-in shell 
     for (const pill of linked) expect(pill.getAttribute("aria-label")).toBe("9 referrals left. Open plan details");
   });
 
-  it("says 1 referral left in the singular", () => {
+  it("says 1 referral left in the singular on seeker surfaces", () => {
     state.credits = { state: "ready", count: 1 };
-    for (const path of ["/requests", "/queue"]) {
-      state.path = path; state.referrer = path === "/queue" ? "verified" : "unverified";
+    for (const path of ["/requests", "/explore"]) {
+      state.path = path; state.referrer = "verified";
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
       expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).toBe("1 referral left");
       unmount();
     }
   });
 
-  it("shows an honest 0 referrals left at zero on seeker and referrer routes, never a bare numeral", () => {
+  it("shows an honest 0 referrals left on seeker routes for either role, never a bare numeral", () => {
     state.credits = { state: "ready", count: 0 };
-    for (const path of ["/requests", "/verify"]) {
-      state.path = path; state.referrer = path === "/verify" ? "verified" : "unverified";
+    for (const path of ["/requests", "/explore"]) {
+      state.path = path; state.referrer = "verified";
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
       const pills = screen.getAllByTestId("goal-credits-pill");
       expect(pills[0].textContent, path).toBe("0 referrals left");
@@ -239,10 +241,10 @@ describe("D-222: the person's own referrals-left count on every signed-in shell 
     }
   });
 
-  it("shows Balance didn't load with Retry on a referrer route, never a false zero", () => {
+  it("shows Balance didn't load with Retry on a seeker route, never a false zero", () => {
     const onRetry = vi.fn();
     state.credits = { state: "error", onRetry };
-    state.path = "/referrer-home"; state.referrer = "verified";
+    state.path = "/requests"; state.referrer = "verified";
     render(<AppShell><p>page</p></AppShell>);
     expect(screen.getAllByText("Balance didn't load").length).toBeGreaterThan(0);
     screen.getAllByRole("button", { name: "Retry" })[0].click();
@@ -250,10 +252,10 @@ describe("D-222: the person's own referrals-left count on every signed-in shell 
     expect(screen.queryByText(/\b0 referrals?\b/)).toBeNull();
   });
 
-  it("shows loading as a busy placeholder with no numeral on both route kinds", () => {
+  it("shows loading as a busy placeholder with no numeral on seeker routes for either role", () => {
     state.credits = { state: "loading" };
-    for (const path of ["/requests", "/queue"]) {
-      state.path = path; state.referrer = path === "/queue" ? "verified" : "unverified";
+    for (const path of ["/requests", "/explore"]) {
+      state.path = path; state.referrer = "verified";
       const { unmount } = render(<AppShell><p>page</p></AppShell>);
       const pills = screen.getAllByTestId("goal-credits-pill");
       for (const pill of pills) {
@@ -278,7 +280,7 @@ describe("D-222: the person's own referrals-left count on every signed-in shell 
     state.credits = { state: "error", onRetry: vi.fn() };
     render(<AppShell><p>page</p></AppShell>);
     const header = screen.getByRole("banner");
-    for (const token of ["sticky", "top-0", "self-start", "max-gdesk:h-[72px]"]) expect(header.className).toContain(token);
+    for (const token of ["sticky", "top-0", "self-start", "max-gdesk:h-[88px]"]) expect(header.className).toContain(token);
   });
 
   it("never says credit and carries no icon or money glyph, in any state, on either route kind", () => {
@@ -287,7 +289,9 @@ describe("D-222: the person's own referrals-left count on every signed-in shell 
       for (const path of ["/requests", "/queue"]) {
         state.credits = credits; state.path = path; state.referrer = path === "/queue" ? "verified" : "unverified";
         const { unmount } = render(<AppShell><p>page</p></AppShell>);
-        for (const pill of screen.getAllByTestId("goal-credits-pill")) {
+        const pills = screen.queryAllByTestId("goal-credits-pill");
+        expect(pills).toHaveLength(path === "/queue" ? 0 : 2);
+        for (const pill of pills) {
           expect(`${pill.textContent} ${pill.getAttribute("aria-label") ?? ""}`, `${credits.state} ${path}`).not.toMatch(/credit/i);
           expect(pill.querySelector("svg"), `${credits.state} ${path}`).toBeNull();
           expect(pill.textContent ?? "", `${credits.state} ${path}`).not.toMatch(/[$₹€£¥]/);

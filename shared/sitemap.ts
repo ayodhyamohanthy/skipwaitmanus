@@ -4,6 +4,8 @@
  *  - the Pages Function fallback (functions/sitemap.xml.ts, API fetch).
  * Both build the XML through buildSitemapXml so they can never drift.
  */
+import { MOBILE_LANDING_V2 } from "./landingContent";
+
 export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; priority: string }> = [
   { path: "/", changefreq: "daily", priority: "1.0" },
   { path: "/wall", changefreq: "hourly", priority: "0.9" },
@@ -17,6 +19,8 @@ export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; pr
   { path: "/job-referral-platforms", changefreq: "monthly", priority: "0.6" },
   { path: "/choosing-a-job-referral-platform", changefreq: "monthly", priority: "0.6" },
   { path: "/how-employees-refer-candidates", changefreq: "monthly", priority: "0.6" },
+  // Follows shared/publicRoutes.ts: /how-it-works is listed only while MOBILE_LANDING_V2 is on (D-414 rule 5).
+  ...(MOBILE_LANDING_V2 ? [{ path: "/how-it-works", changefreq: "monthly", priority: "0.6" }] : []),
   { path: "/about", changefreq: "monthly", priority: "0.4" },
   { path: "/contact", changefreq: "monthly", priority: "0.4" },
   { path: "/privacy", changefreq: "monthly", priority: "0.3" },

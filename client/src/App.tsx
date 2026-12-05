@@ -1,4 +1,6 @@
-import React, { lazy, Suspense } from "react";
+import React, { Suspense } from "react";
+// SENTRY-dec3: every lazy page reloads once on its own when its file is gone after a deploy.
+import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/_core/auth";
 import { useEffect } from "react";
@@ -18,6 +20,7 @@ import { AppShell } from "./components/AppShell";
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
 const Verify = lazy(() => import("./pages/Verify"));
 const Ask = lazy(() => import("./pages/Ask"));
+const ShareTarget = lazy(() => import("./pages/ShareTarget"));
 const Skippy = lazy(() => import("./pages/Skippy"));
 const Explore = lazy(() => import("./pages/Explore"));
 const ExploreCompany = lazy(() => import("./pages/ExploreCompany"));
@@ -97,6 +100,7 @@ const TalentDiscovery = lazy(() => import("./pages/TalentDiscovery"));
 const EmployerBilling = lazy(() => import("./pages/EmployerBilling"));
 const EmployerOpportunities = lazy(() => import("./pages/EmployerOpportunities"));
 const AdminPartners = lazy(() => import("./pages/AdminPartners"));
+const AdminBonuses = lazy(() => import("./pages/AdminBonuses"));
 const AdminSchema = lazy(() => import("./pages/AdminSchema"));
 const JobExplorer = lazy(() => import("./pages/JobExplorer"));
 const ComponentShowcase = lazy(() => import("./pages/ComponentShowcase"));
@@ -144,6 +148,7 @@ function Router() {
             <AppShell><Verify /></AppShell>
           </Route>
           <Route path="/ask" component={Ask} />
+          <Route path="/share-target" component={ShareTarget} />
           <Route path="/explore" component={Explore} />
           <Route path="/explore/:slug" component={ExploreCompany} />
           <Route path="/alerts">
@@ -260,6 +265,7 @@ function Router() {
           <Route path="/employer/opportunities" component={EmployerOpportunities} />
           <Route path="/admin" component={AdminOverview} />
           <Route path="/admin/partners" component={AdminPartners} />
+          <Route path="/admin/bonuses" component={AdminBonuses} />
           <Route path="/post-opportunity" component={PostOpportunity} />
           <Route path="/admin/activity" component={AdminActivity} />
           <Route path="/admin/approvals" component={AdminApprovalQueue} />

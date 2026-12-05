@@ -10,6 +10,13 @@ import { assertGoalPage } from "@/test/goalPageContract";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { GOAL_PAGE as HOME_GOAL } from "./goal/referrer-home/GoalReferrerHome";
 import { GOAL_PAGE as SETUP_GOAL } from "./goal/referrer-home/GoalReferrerSetup";
+import type * as ColleagueInviteContract from "@shared/colleagueInvite";
+
+const colleagueInvite = vi.hoisted(() => ({ enabled: false }));
+vi.mock("@shared/colleagueInvite", async importOriginal => ({
+  ...await importOriginal<typeof ColleagueInviteContract>(),
+  get COLLEAGUE_INVITE_ENABLED() { return colleagueInvite.enabled; },
+}));
 
 const authState = vi.hoisted(() => ({ isSignedIn: true, userId: "11", getToken: vi.fn().mockResolvedValue("test-token") }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => authState }));
@@ -52,7 +59,7 @@ function stubHome(options: HomeStub = {}) {
 }
 const HOUR = 3600000;
 
-beforeEach(() => { onlineManager.setOnline(true); authState.isSignedIn = true; });
+beforeEach(() => { onlineManager.setOnline(true); authState.isSignedIn = true; colleagueInvite.enabled = false; });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -80,7 +87,7 @@ describe("Goal /referrer-home", () => {
     expect(screen.getByText(HOME_GOAL.goalLine)).toBeTruthy();
     expect(screen.getByText("Referral requests waiting for your review")).toBeTruthy();
     expect(screen.getByText("Expiring soon")).toBeTruthy();
-    expect((await screen.findByRole("link", { name: /Private referral request · Ref-1031/ })).getAttribute("href")).toBe("/queue?request=31");
+    expect((await screen.findByRole("link", { name: /^Private referral request\s*Ref-1031/ })).getAttribute("href")).toBe("/queue?request=31");
     expect(screen.getByText("Your private record")).toBeTruthy();
     expect(screen.getByText("Never ranked. Never public.")).toBeTruthy();
     expect(screen.getByTestId("goal-verified-mark")).toBeTruthy();
@@ -92,6 +99,19 @@ describe("Goal /referrer-home", () => {
     const userCopy = (container.textContent ?? "").replace(REFERRER_MONEY_SENTENCE, "");
     expect(userCopy).not.toMatch(/\basks?\b/i);
     expect(container.textContent).not.toMatch(/\bcredits?\b/i);
+  });
+
+  it("keeps the current invite while off, then offers only the verified company's colleague link when on", async () => {
+    const fetch = stubHome();
+    const first = renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByRole("link", { name: "Invite someone inside" })).toBeTruthy();
+    expect(fetch.mock.calls.some(([path]) => path === "/api/referrer/colleague-invite")).toBe(false);
+    first.unmount();
+    colleagueInvite.enabled = true;
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByRole("heading", { name: "Bring a colleague at Wipro" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Invite someone inside" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Open company sign-in" }).getAttribute("href")).toBe("https://skipwait.me/referrer?company=wipro.com");
   });
 
   it("keeps requests behind work-email sign-in via the referrer OTP href", () => {
@@ -209,8 +229,10 @@ describe("Goal /referrer-home", () => {
     const now = Date.now();
     stubHome({ fresh: [ask(31, now - 2 * DAY, { jobTitle: "Senior Product Designer", jobFunction: "design" })] });
     renderWithQuery(<ReferrerHome />);
-    const link = await screen.findByRole("link", { name: /Private referral request · Ref-1031/ });
+    const link = await screen.findByRole("link", { name: /^Senior Product Designer\s*Ref-1031/ });
     expect(link.textContent).toContain("Senior Product Designer");
+    // WCAG 2.5.3 label in name (#2065): the row is named by the text a person sees, never a different aria-label.
+    expect(link.hasAttribute("aria-label")).toBe(false);
     const meta = link.querySelector('[data-testid="goal-referrer-row-meta"]') as HTMLElement | null;
     expect(meta).toBeTruthy();
     expect((meta?.textContent ?? "").startsWith("Ref-1031")).toBe(true);
@@ -230,8 +252,9 @@ describe("Goal /referrer-home", () => {
     const now = Date.now();
     stubHome({ fresh: [ask(31, now - 2 * DAY)] });
     renderWithQuery(<ReferrerHome />);
-    const link = await screen.findByRole("link", { name: /Private referral request · Ref-1031/ });
+    const link = await screen.findByRole("link", { name: /^Private referral request\s*Ref-1031/ });
     expect(link.querySelector("strong")?.textContent).toBe("Private referral request");
+    expect(link.hasAttribute("aria-label")).toBe(false);
     const meta = link.querySelector('[data-testid="goal-referrer-row-meta"]') as HTMLElement | null;
     expect((meta?.textContent ?? "").startsWith("Ref-1031")).toBe(true);
     expect((link.textContent ?? "").match(/Ref-1031/g)?.length).toBe(1);

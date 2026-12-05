@@ -28,6 +28,13 @@ const BAND_ALT: Record<string, string> = {
   d: "A new joiner shaking hands across a table",
   e: "Two colleagues walking into a bright office together",
 };
+// BUG-2077: the photo sits below the fold, and in the desktop half of the prerendered snapshot that every route is served
+// with, so it loads lazily: phones and deep-linked pages no longer download it ahead of the app. Its size keeps the
+// space reserved, so nothing moves when it arrives.
+const BAND_SIZE: Record<string, { width: number; height: number }> = {
+  d: { width: 1600, height: 1067 },
+  e: { width: 1600, height: 1200 },
+};
 
 function SearchCTA() {
   const [, setLocation] = useLocation();
@@ -48,14 +55,16 @@ function SearchCTA() {
     const term = q.trim();
     setLocation(term ? `/explore?q=${encodeURIComponent(term)}` : "/explore");
   };
+  // BUG-1989: the same real GET form, search field and marked black commit as the prerendered snapshot, so
+  // the page keeps one identifiable next step after mount for people, screen readers and agents.
   return (
-    <form onSubmit={submit} className="mt-8 flex max-w-[560px] flex-col gap-2 rounded-[14px] border border-g-hairline p-1.5 gdesk:flex-row gdesk:items-center" data-testid="goal-next-step">
+    <form action="/explore" method="get" onSubmit={submit} className="mt-8 flex max-w-[560px] flex-col gap-2 rounded-[14px] border border-g-hairline p-1.5 gdesk:flex-row gdesk:items-center" data-testid="goal-next-step">
       <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-g-surface-hover px-4">
         <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-g-ink-3" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="9" cy="9" r="6" /><path d="m14 14 3.5 3.5" strokeLinecap="round" /></svg>
         <span className="sr-only">Search companies</span>
-        <input ref={inputRef} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search companies" className="w-full min-w-0 bg-transparent text-g-small text-g-ink outline-none placeholder:text-g-ink-3" />
+        <input ref={inputRef} type="search" name="q" autoComplete="off" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search companies" className="w-full min-w-0 bg-transparent text-g-small text-g-ink outline-none placeholder:text-g-ink-3" />
       </label>
-      <button type="submit" className="h-12 w-full shrink-0 rounded-[10px] bg-g-ink px-5 text-g-small font-semibold text-g-ink-inverse hover:bg-g-primary-hover gdesk:h-11 gdesk:w-auto">Find your company <span aria-hidden="true">&rarr;</span></button>
+      <button type="submit" data-g-primary="true" className="h-12 w-full shrink-0 rounded-[10px] bg-g-ink px-5 text-g-small font-semibold text-g-ink-inverse hover:bg-g-primary-hover gdesk:h-11 gdesk:w-auto">Find your company <span aria-hidden="true">&rarr;</span></button>
     </form>
   );
 }
@@ -112,7 +121,7 @@ export default function GoalLandingV9() {
             <p className="mt-4 max-w-[440px] text-g-body leading-[1.6] opacity-70">{GOAL_LANDING_BAND_LEAD}</p>
           </Reveal>
           <Reveal className="justify-self-center">
-            <img src={`/brand/banner-take-${V9_BAND_PHOTO}.jpg`} alt={BAND_ALT[V9_BAND_PHOTO]} className="w-full max-w-[520px] rounded-[16px] object-cover" data-testid="goal-v9-banner" />
+            <img src={`/brand/banner-take-${V9_BAND_PHOTO}.jpg`} alt={BAND_ALT[V9_BAND_PHOTO]} width={BAND_SIZE[V9_BAND_PHOTO].width} height={BAND_SIZE[V9_BAND_PHOTO].height} loading="lazy" decoding="async" className="w-full max-w-[520px] rounded-[16px] object-cover" data-testid="goal-v9-banner" />
           </Reveal>
         </div>
       </section>

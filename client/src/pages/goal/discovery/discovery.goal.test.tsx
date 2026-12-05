@@ -20,6 +20,10 @@ vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: a
 vi.mock("wouter", () => ({ Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>, useLocation: () => ["/", go] }));
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
 vi.mock("sonner", () => ({ toast: vi.fn() }));
+// Preserve the existing page as the explicit JOBS_RESULTS_V2=false rollback contract.
+vi.mock("@shared/jobsResults", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/jobsResults")>(), JOBS_RESULTS_V2: false,
+}));
 
 type Json = Record<string, unknown>;
 const ok = (body: Json) => ({ ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) });
@@ -201,7 +205,7 @@ describe("goal /wall", () => {
 });
 
 describe("goal /jobs", () => {
-  it("meets the goal-page contract through the default route with save and paste as quiet actions", async () => {
+  it("keeps the old goal-page contract through the rolled-back route with save and paste as quiet actions", async () => {
     stubJobs();
     const { container } = render(<JobExplorer />);
     await screen.findByRole("heading", { level: 3, name: "Senior Product Designer" });
@@ -322,7 +326,7 @@ describe("goal /jobs", () => {
     expect(fetch).toHaveBeenCalledWith("/api/jobs?query=engineer");
     expect(fetch.mock.calls.some(([url]) => String(url) === "/api/search?q=engineer")).toBe(true);
     expect(screen.queryByText("No jobs match. Try a broader search.")).toBeNull();
-    expect(screen.getByText("No referrers yet")).toBeTruthy();
+    expect(screen.getByText(/Request now · goes to .+ employees as they join/)).toBeTruthy();
     expect(screen.getByText("Referrers here")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Apply on the careers site for Platform Engineer" }).getAttribute("href")).toBe("https://careers.synthetic.example/jobs/901");
     assertGoalPage(container, JOBS_GOAL);
