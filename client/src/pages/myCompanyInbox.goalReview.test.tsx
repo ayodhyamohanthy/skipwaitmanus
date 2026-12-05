@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import MyCompanyInbox from "./MyCompanyInbox";
 import { PASS_REASON_OPTIONS } from "@shared/passReasons";
+import { setDeviceNativeForTests } from "@/lib/deviceNative";
 
 const { go, getToken, authState } = vi.hoisted(() => ({
   authState: { signedIn: true },
@@ -187,11 +188,22 @@ async function openFirstAsk(waitForPreview = true) {
   if (waitForPreview) await waitFor(() => expect(accept.getAttribute("aria-disabled")).not.toBe("true"));
 }
 
+const originalVibrate = navigator.vibrate;
+function nativeHaptics(enabled = true, phone = true) {
+  setDeviceNativeForTests(enabled);
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query === "(max-width: 640px)", addEventListener() {}, removeEventListener() {} }));
+  const vibrate = vi.fn().mockReturnValue(true);
+  Object.defineProperty(navigator, "vibrate", { configurable: true, value: vibrate });
+  return vibrate;
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   authState.signedIn = true;
+  setDeviceNativeForTests(null);
+  Object.defineProperty(navigator, "vibrate", { configurable: true, value: originalVibrate });
 });
 
 describe("Quillmint company inbox goal review", () => {
@@ -216,6 +228,7 @@ describe("Quillmint company inbox goal review", () => {
   });
 
   it("allows exactly one primary Accept commit for the selected ask", async () => {
+    const vibrate = nativeHaptics();
     let resolveReview!: (value: unknown) => void;
     const reviewPromise = new Promise(resolve => {
       resolveReview = resolve;
@@ -228,6 +241,7 @@ describe("Quillmint company inbox goal review", () => {
     expect(document.querySelectorAll("#ask-role")).toHaveLength(1);
     fireEvent.click(accept);
     fireEvent.click(accept);
+    expect(vibrate).toHaveBeenCalledExactlyOnceWith(10);
     await waitFor(() => expect(
       fetchMock.mock.calls.filter(
         ([url, init]) =>
@@ -244,6 +258,15 @@ describe("Quillmint company inbox goal review", () => {
         ).length
       ).toBe(1)
     );
+  });
+
+  it.each([{ enabled: false, phone: true }, { enabled: true, phone: false }])("accepts without a tick when native=$enabled and phone=$phone", async ({ enabled, phone }) => {
+    const vibrate = nativeHaptics(enabled, phone);
+    stubFetch();
+    await openFirstAsk();
+    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
+    expect(vibrate).not.toHaveBeenCalled();
   });
 
   it("does not let j or k change the selected ask while the pass sheet is open", async () => {
@@ -336,6 +359,7 @@ describe("Quillmint company inbox goal review", () => {
   });
 
   it.each(PASS_REASON_OPTIONS)("posts pass code $code without an acceptance attestation or credit request", async option => {
+    const vibrate = nativeHaptics();
     const fetchMock = stubFetch();
     await openFirstAsk();
     expect(document.body.textContent).not.toContain("PRIVATE SEEKER NAME");
@@ -348,9 +372,11 @@ describe("Quillmint company inbox goal review", () => {
     const decision = fetchMock.mock.calls.find(([url]) => String(url).includes("/one-click-review"));
     expect(JSON.parse(String(decision?.[1]?.body))).not.toHaveProperty("ethicsConfirmed");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/credits/"))).toBe(false);
+    expect(vibrate).not.toHaveBeenCalled();
   });
 
   it("offers an explicit retry after a failed preview instead of a blank Why me section", async () => {
+    const vibrate = nativeHaptics();
     stubFetch({
       previewAttempts: {
         first: { __error: "Preview temporarily unavailable" },
@@ -363,6 +389,8 @@ describe("Quillmint company inbox goal review", () => {
       await screen.findByRole("button", { name: "Try preview again" })
     ).toBeTruthy();
     expect(screen.queryByText("Why me")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    expect(vibrate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Try preview again" }));
     await waitFor(() => expect(screen.getByText("Why me")).toBeTruthy());
     expect(screen.getByText(/Quillmint-scale product launches/)).toBeTruthy();
