@@ -12,8 +12,16 @@ export const JOB_CATALOG_ENABLED = true;
 
 export const JOB_CATALOG_PAGE_SIZE = 50;
 
-/** Supported providers (D-174-job-catalog, D-174-job-sources-more). */
-export const jobCatalogProviderSchema = z.enum(["greenhouse", "ashby", "lever"]);
+/** Catalog providers supported by the existing and D-465 source readers. */
+export const jobCatalogProviderSchema = z.enum([
+  "greenhouse",
+  "ashby",
+  "lever",
+  "workable",
+  "personio",
+  "teamtailor",
+  "recruitee",
+]);
 export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
 
 export const jobSourceStatusSchema = z.enum(["verified", "unverified", "failing"]);

@@ -1,10 +1,11 @@
 // SEARCH-jobs-index (D-432 (3)): the worldwide jobs index contract. A company whose public
-// Greenhouse, Ashby or Lever board passes the D-424 (3) ownership proof joins the directory from its
+// permitted catalog board passes the D-424 (3) ownership proof joins the directory from its
 // official domain (D-423) with one machine-verified job source; the existing catalog sync then fills
 // catalogJobs, so a job-title search reaches those jobs. Background only: a page view never crawls.
 // Off until its release check; nothing here names a person, a query or an account.
 import { z } from "zod";
 import { discoveredCompanySchema } from "./companies";
+import { jobCatalogProviderSchema } from "./jobCatalog";
 
 /** Off: the sweep returns "flag_off" before it reads a candidate or contacts a board. */
 export const JOBS_INDEX_ENABLED = false;
@@ -34,19 +35,43 @@ export const JOBS_INDEX_COMPANY_ADDED_ACTION = "jobs_index.company_added";
 export const JOBS_INDEX_SOURCE_ADDED_ACTION = "jobs_index.source_added";
 export const JOBS_INDEX_CHECKED_ACTION = "jobs_index.checked";
 
-export const JOBS_INDEX_PROVIDERS = ["greenhouse", "ashby", "lever"] as const;
-export const jobsIndexProviderSchema = z.enum(JOBS_INDEX_PROVIDERS);
+export const JOBS_INDEX_PROVIDERS = jobCatalogProviderSchema.options;
+export const jobsIndexProviderSchema = jobCatalogProviderSchema;
 export type JobsIndexProvider = z.infer<typeof jobsIndexProviderSchema>;
 
-/** The public board page each provider serves, the only hosts an evidence URL may name. */
+/** Exact hosts for path boards, or suffixes under one company DNS label for tenant boards. */
 export const JOBS_INDEX_BOARD_HOSTS: Readonly<Record<JobsIndexProvider, readonly string[]>> = {
   greenhouse: ["job-boards.greenhouse.io"],
   ashby: ["jobs.ashbyhq.com"],
   lever: ["jobs.lever.co", "jobs.eu.lever.co"],
+  workable: ["apply.workable.com"],
+  personio: ["jobs.personio.de", "jobs.personio.com"],
+  teamtailor: ["teamtailor.com"],
+  recruitee: ["recruitee.com"],
 };
 
 /** A board slug, never a URL (the same shape server/discoveredJobBoards.ts reads). */
 export const JOBS_INDEX_BOARD_TOKEN = /^[a-z0-9][a-z0-9-]{0,62}$/;
+// Match discovery's infrastructure exclusions for the four added providers, without importing
+// boardDiscovery (it already imports this module) or changing existing providers' token grammar.
+const RESERVED_BOARD_TOKENS = new Set([
+  "www", "api", "app", "apply", "jobs", "careers", "help", "support", "status", "blog",
+  "static", "cdn", "assets", "login", "embed", "j", "v0", "v1", "posting-api", "postings",
+]);
+
+/** Canonical root on the observed host; regional hosts are checked, never inferred or rewritten. */
+function canonicalBoardRoot(provider: JobsIndexProvider, token: string, host: string): string | null {
+  if (!JOBS_INDEX_BOARD_TOKEN.test(token)) return null;
+  if (provider === "greenhouse" || provider === "ashby" || provider === "lever") {
+    return JOBS_INDEX_BOARD_HOSTS[provider].includes(host) ? `https://${host}/${token}` : null;
+  }
+  if (RESERVED_BOARD_TOKENS.has(token)) return null;
+  if (provider === "workable") {
+    return host === "apply.workable.com" ? `https://${host}/${token}/` : null;
+  }
+  if (token.endsWith("-")) return null;
+  return JOBS_INDEX_BOARD_HOSTS[provider].some(suffix => host === `${token}.${suffix}`) ? `https://${host}` : null;
+}
 
 /** Special-use names (RFC 2606, RFC 6761 and friends) are never a company's official domain. */
 const RESERVED_TLDS = new Set(["test", "example", "invalid", "localhost", "local", "internal", "onion", "arpa"]);
@@ -81,10 +106,11 @@ export const jobsIndexBoardSourceSchema = z.strictObject({
     ctx.addIssue({ code: "custom", path: ["evidenceUrl"], message: "Use the board's own page" });
     return;
   }
-  const sameBoard = url.protocol === "https:" && url.port === "" && url.username === "" && url.password === "" && url.search === ""
-    && JOBS_INDEX_BOARD_HOSTS[source.provider].includes(url.hostname)
-    && url.pathname === `/${source.boardToken}` && url.hash === `#${JOBS_INDEX_EVIDENCE_MARKER}`;
-  if (!sameBoard) ctx.addIssue({ code: "custom", path: ["evidenceUrl"], message: "Use the board's own page with the index marker" });
+  const root = canonicalBoardRoot(source.provider, source.boardToken, url.hostname);
+  // Compare the raw input: URL parsing alone erases :443 and normalizes traversal segments.
+  if (root === null || source.evidenceUrl !== jobsIndexEvidenceUrl(root)) {
+    ctx.addIssue({ code: "custom", path: ["evidenceUrl"], message: "Use the board's own canonical root with the index marker" });
+  }
 });
 export type JobsIndexBoardSource = z.infer<typeof jobsIndexBoardSourceSchema>;
 
@@ -93,7 +119,10 @@ export function boardSourceFromUrl(provider: JobsIndexProvider, boardUrl: string
   let url: URL;
   try { url = new URL(boardUrl); } catch { return null; }
   if (url.hash !== "") return null;
-  const parsed = jobsIndexBoardSourceSchema.safeParse({ provider, boardToken: url.pathname.slice(1), evidenceUrl: jobsIndexEvidenceUrl(boardUrl) });
+  const boardToken = provider === "personio" || provider === "teamtailor" || provider === "recruitee"
+    ? url.hostname.split(".")[0]
+    : provider === "workable" ? url.pathname.slice(1, -1) : url.pathname.slice(1);
+  const parsed = jobsIndexBoardSourceSchema.safeParse({ provider, boardToken, evidenceUrl: jobsIndexEvidenceUrl(boardUrl) });
   return parsed.success ? parsed.data : null;
 }
 
