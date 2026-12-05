@@ -4,7 +4,7 @@
 
 ## Status
 SESSION-revocation-migration: focused-verified locally — GPT-6.1 Sol · a035 — 2026-12-02; 21 migration checks, typechecks and 27 Vitest pass; exact-head CI/production pending.
-SESSION-per-device-signout: todo — declaration/readiness and auth implementation follow recorded production migration proof.
+SESSION-per-device-signout: in progress — GPT-6.1 Sol · 5833 — 2026-12-05; takeover `88125a0e7`, integrated `6f8a0cca8`; no runtime yet; production migration proof being checked.
 
 ## 10/10 precheck (D-437 (4))
 **What a person expects:**
@@ -17,6 +17,10 @@ SESSION-per-device-signout: todo — declaration/readiness and auth implementati
 - Being signed out unexpectedly.
 - A signed-out device that still works.
 - A stolen cookie that outlives a password reset.
+
+**Sign-out precheck (acceptance, unverified):** For seekers, referrers and administrators, prove laptop and phone legacy/renewed sessions together: same-device logout blocks replay and renewal, the other device persists, and password-reset, suspension, admin and explicit all-device cutoffs remain. DB/network failures refuse completion with a visible retry; logs contain no tokens, PII or hosted `sid`. Desktop 1280 and phone 390/320 journeys stay unchanged for keyboard/screen-reader users and every supported language, entry path and country, including slow/offline networks; empty/error states never claim unconfirmed sign-out. Declaration/readiness and auth implementation wait until production migration apply/checksum/schema proof is read.
+
+**Human:** A seeker returning to a request, a referrer returning to review, or an administrator returning to manage the service wants continuity and control, fears lost progress or lingering access, and expects logout on one device to leave the other usable. Apply [Fogg's effort reduction and Hirsh, Mar & Peterson's (2012) uncertainty reduction](../PSYCHOLOGY.md#principles-we-use-and-what-each-means-here): avoid repeated sign-in work and state whether logout completed or needs a retry. They would thank us for predictable control and honest recovery.
 
 ### Migration-only 10/10 precheck (D-437/D-438)
 Acceptance defined before implementation in checkpoint `01c33210a`; local migration evidence follows below, not production or journey proof:
