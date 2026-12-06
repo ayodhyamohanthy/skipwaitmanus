@@ -173,3 +173,51 @@ journeys and 1280/390 captures, canonical API/readiness and the 24 h Sentry watc
 The receipt's `worldwideTimeoutRetry` remains **PENDING**; the separate deterministic
 retry test proves the production code path, not a provider journey.
 `CAREERS_SITE_ENABLED=false`; UI, canonical and release acceptance remain unverified.
+
+## December 6 cc3a — exact-head CI recovery and bounded source research
+
+Official make-green takeover `0a833c3dd`, session `GPT-6.1 Sol · cc3a`, preserves
+the draft PR and all prior repairs/receipts. Current main `af18cfb00` is merged
+with both sides of the packet conflict retained. The prior complete CI
+[47545398289](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47545398289)
+passed on `9379478af`, not on the later takeover markers or this integration.
+No source, UI, switch, dependency, schema, money, sign-in or provider rule changed
+in this continuation. The new clone immediately linked existing `node_modules`;
+no install ran and no predecessor's unpublished work was copied.
+
+Local verification before the final documentation update: the worldwide lookup
+caller suite passed **27/27**; brief/register contracts passed **61/61**. Design
+tokens (**510 files**), deploy-trigger coverage and changed-document whitespace
+passed. A larger focused Vitest invocation and typecheck each **timed out after
+300 seconds**, without a final summary; neither is a pass. Observed machine load
+was 375. Chromium could not start: the managed browser reported no DevTools
+endpoint within 30 seconds. No screenshot or canonical UI proof is claimed.
+
+The final focused rerun passed **9 files / 217 tests** (seven careers/client
+suites plus brief/register contracts). The audit harness passed **10/11**;
+its existing-receipt child exceeded its unchanged 60-second subprocess timeout
+and returned no exit status, failing the `status === 1` assertion. No test or
+timeout was weakened. This separate harness run is **NOT PASS**; its earlier
+11/11 receipts remain historical. Required CI and release acceptance remain
+separate from these local results.
+
+Bounded real-source research found [openDAQ's own careers page](https://opendaq.com/careers/)
+with two complete JobPosting pages from its single sitemap. The exact detector
+through `createPermissionAudit(careerIo)` completed in **6,393 ms**, six guarded
+requests, **zero audit errors**. The [retained research receipt](jobposting-research-2026-12-06-cc3a.json)
+records the paths, policy/response hashes, timing and two parsed job links; it is
+not a full-matrix receipt or an exact committed-candidate release audit.
+
+Source permission remains a separate gate: [openDAQ's terms](https://opendaq.com/legal/),
+read December 6, allow professional research but restrict redistribution and
+reuse without permission. This proves the research/parser path, **not production
+republication permission**; do not treat it as an approved production source.
+A NativeLink candidate had no JobPosting in its actual job HTML. A CERN careers
+candidate selected from official SmartRecruiters links timed out without a
+retained detector receipt; it was not retried, and proves no restricted-board
+coverage. No prohibition, redirect guard, one-hour backoff or pacing was relaxed.
+
+The complete permitted source matrix, actual browser/device journeys, public
+HTML parity, canonical release/readiness and the 24-hour Sentry watch remain
+unverified. `CAREERS_SITE_ENABLED=false`; #2145 stays draft. Exact-head green CI
+will certify this integration only, not authorize activation or a release claim.
