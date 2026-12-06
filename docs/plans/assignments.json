@@ -1765,8 +1765,13 @@
         "shared/supplyReward.ts",
         "shared/supplyReward.test.ts",
         "shared/planFamily.ts",
+        "shared/planFamily.test.ts",
         "shared/acceptedAskCost.ts",
         "shared/acceptedAskCost.test.ts",
+        "client/src/components/assistants/format.ts",
+        "client/src/components/assistants/format.test.ts",
+        "server/skippieSeekerCost.ts",
+        "server/skippieSeekerCost.test.ts",
         "docs/plans/FLYWHEEL.md",
         "docs/plans/assignments.json"
       ],
