@@ -541,7 +541,7 @@ const JOB_APPLYING_PLATFORMS: Guide = {
     {
       heading: "Where skipwait.me fits",
       paragraphs: [
-        "You can browse companies and their open jobs without an account. The jobs come from companies' own career sites. To ask for a referral you pick a company or paste a job link, then send a short private note. Your name and resume stay hidden until an employee accepts. If nobody at the company has joined yet, the request waits, nothing is spent, and it reaches the first employee there who verifies a work email.",
+        "You can browse companies and their open jobs without an account. Most jobs come from companies' own career sites. To ask for a referral you pick a company or paste a job link, then send a short private note. Your name and resume stay hidden until an employee accepts. If nobody at the company has joined yet, the request waits, nothing is spent, and is delivered when one can.",
         "Referrers are never paid, and nobody can buy a referral. No referral or interview is guaranteed. There is a free monthly allowance of requests.",
       ],
     },
