@@ -139,10 +139,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
   });
 });
 
-describe("the guides are pages, not link stubs", () => {
-  // A component can only add structured data from a useEffect, which
-  // renderToStaticMarkup never runs, so the prerender has to write it too. When
-  // it did not, the guides shipped with no FAQPage markup at all.
+describe("the organization is named for search engines", () => {
   it("names the organization with its alternate names and profile links, and says what skipwait is", () => {
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
     const shell = readFileSync(path.join(__dirname, "../client/index.html"), "utf8");
@@ -152,7 +149,12 @@ describe("the guides are pages, not link stubs", () => {
     expect(org?.sameAs).toEqual(["https://www.linkedin.com/company/skipwaitme", "https://x.com/skipwaitme", "https://dev.to/skipwaitme", "https://www.reddit.com/user/skipwaitme", "https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]);
     expect(home).toContain("Skipwait is a job referral platform where verified employees refer candidates.");
   });
+});
 
+describe("the guides are pages, not link stubs", () => {
+  // A component can only add structured data from a useEffect, which
+  // renderToStaticMarkup never runs, so the prerender has to write it too. When
+  // it did not, the guides shipped with no FAQPage markup at all.
   it("marks up every guide with the questions it also prints on the page", () => {
     for (const guide of GUIDES) {
       const html = readFileSync(path.join(dist, fileFor(guide.route)), "utf8");
