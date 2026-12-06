@@ -64,6 +64,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 **What a smart critic says:** none of these turns until a few companies have referrers. Facebook didn't go viral on day one; it went dense at one campus first. Our first move stays founder seeding at 5 companies, and the loops above keep the wheel turning once seeded.
 
 ## 6. Status
+- FLYWHEEL-colleague-invite-release unblock: Codex GPT-6 Cline5 · 6f89 — 2026-12-07 — `03fdc0d93`; D-407 published-carrier continuation recorded; release source, canonical captures and 24-hour watch remain unverified.
 - FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
 - FLYWHEEL-supply-contracts: in progress — GPT-6.1 Sol · 96b3 — 2026-12-06 — contracts/419 compatibility tests, typecheck/build/audits pass; full suite incomplete (exit 143); isolation 195 pass/6 fail vs baseline 199/2, two matched failures; final three-file check 27/5, all four disputed cases still fail; exact-head CI/runtime pending; switch false.
 
@@ -175,6 +176,47 @@ reason to rerun a red check before repair. The next exact-head CI is required;
 the original failure is retained, not called green.
 After that correction, the unchanged catalogue check passes all four tests
 locally. No runtime delta or repeat local production build is introduced.
+
+## 7a. Colleague-invite release continuation (D-475, D-407)
+
+The published release carrier is `agent/queue/flywheel-colleague-invite-release`
+at `2e482074a`; it has no pull request and the shared switch remains false.
+The prior `05ee` checkout retains four modified tracked release files and an
+untracked contract test; `ffaa` reported block `e1b3b6635` after takeover.
+D-407 makes those local files,
+a session's unavailable tools and the row's unfinished acceptance remaining
+work, not a global hold. Preserve both checkouts and continue from origin only
+after the normal picker grants the build/takeover; no forced claim or copying
+of another session's files is required by this ruling.
+
+Before the release lands, demonstrate the production default and explicit
+false rollback, privacy/company/session gates and zero reward/ledger writes,
+then pass exact-head required CI with current main. Use the existing Live QA
+runner's secret-backed referrer sign-in for canonical acceptance; capture
+1280/390/320, verify exact web/API identity and complete the scoped 24-hour
+Sentry watch after release. A local CLI/browser timeout proves neither a
+missing production secret nor successful monitoring. If a session lacks that
+capability, it reports the exact limitation and uses `--avoid`; it does not
+hold every builder or label the watch green. A demonstrated external failure
+keeps only its affected release step held. Do not mark the row done, activate
+the flag in this docs ruling or erase the required proof.
+
+Read receipt: unblock `03fdc0d93`, main `f48f9473d`, decisions through D-478;
+current BRIEF/PRD/AGENTS, continuity/collaboration/delegation, board, original
+PR #2124, report `e1b3b6635`, both release checkouts and the Live QA workflow
+were inspected. This is a technical continuation of D-407/D-475, not a new
+product or owner-reserved decision. Loop L4 and the §7 human/precheck apply.
+
+Unblock validation: all 770 registered rows pass decision/packet validation;
+only this row's note and `syncedTo` differ, with order, ownership, dependencies
+and all other rows unchanged. An actual-row pure-picker fixture returns
+UNBLOCK for the standing report and TAKEOVER on the same carrier after the
+authorized ruling. The existing card/route tests pass 20 checks; home and
+unblock-report tests pass 35 checks on a thread-pool rerun after a fork-worker
+startup timeout. No test or source is edited. Separate picker diagnostics
+pass 8 read-allowance checks but fail 2 of 8 queue timing/order checks; those
+failures are retained, not represented as a passing full gate. Runtime
+release proof remains the next builder's work.
 
 ## 8. Supply-reward executable contract and child rows (CEO ruling D-473, Dec 5 2026)
 

@@ -1740,7 +1740,7 @@
       "lane": "flywheel-colleague-invite-release",
       "branch": "agent/queue/flywheel-colleague-invite-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [
         "FLYWHEEL-colleague-invite"
       ],
@@ -1755,7 +1755,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5): FLYWHEEL-colleague-invite merged dark in PR #2124. Flip COLLEAGUE_INVITE_ENABLED = true, keep rollback test for false, verify on referrer-home at 1280/390/320 with zero reward/ledger writes, and watch Sentry 24 h."
+      "note": "D-475 (5), D-407 continuation: PR #2124 merged dark; published release carrier 2e482074a has no PR and flag false. Preserve prior unpublished checkouts and resume from origin through the normal picker; no handoff wait for local-only work. Flip COLLEAGUE_INVITE_ENABLED = true only with default/false-rollback, authenticated same-company and zero reward/ledger-write tests, current-main required CI, canonical referrer 1280/390/320 captures, exact release identity and scoped 24 h Sentry watch. Local tool failures use --avoid, not a task-wide block; all live acceptance remains unverified."
     },
     {
       "id": "FLYWHEEL-supply-contracts",
