@@ -724,12 +724,12 @@
       "id": "JOURNEY-referrer-10",
       "title": "Prove the referrer journey 10/10 live on phone and desktop before warm referrer outreach: message link, work-email code, first request, decide, refer (D-462)",
       "lane": "journey-referrer-10",
-      "branch": "agent/queue/journey-referrer-10-rerun",
+      "branch": "agent/queue/journey-referrer-10-acceptance",
       "owns": [
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-referrer-10/**"
       ],
-      "note": "Gate for warm referrer outreach (D-462). Signed in as the demo referrer through the existing live QA path (OPS-live-qa-runner once landed; never a password in a session): open https://skipwait.me/sign-in?intent=referrer from a message, verify by code, land on home, see a delivered request, accept and mark referred, pass privately, pause, use the own link. At 390, 320 and 1280, keyboard and screen reader, slow network. Pass = no dead end, no confusing screen, no untrue sentence (D-430). Every failure becomes its own fix row ahead of this one; re-run until clean, then report 'referrer journey 10/10' so the founder starts outreach. Run 1 (Dec 4 2026): every QA-drivable step passed; 3 findings and 6 untested steps became the four rows above (design/goal-ui/captures/journey-referrer-10/PROOF.md). D-475: PR #2069 recorded run 1 and spawned the 4 fix rows (all now merged); moved to fresh carrier agent/queue/journey-referrer-10-rerun to execute the clean 10/10 re-run."
+      "note": "Gate for warm referrer outreach (D-462); status remains todo. The December 6 audit on agent/queue/journey-referrer-10-rerun is evidence, not completed acceptance: design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md. UI run 47603184132 passed 43/44 checks but Inbox usable at 5305 ms exceeds the 5000 ms slow-4G limit; existing automated issue #2178 enters the synthetic bug queue, with no duplicate fix row. Navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass on web 042d9c1d8 / API ede804342, with no remaining run-owned request. D-373 (6): this fresh carrier preserves the unfinished re-run after the audit merge; order, four dependencies and owns are unchanged. First obtain the fix-containing canonical release for #2178, then complete the remaining 320/390/1280, direct/shared entry, keyboard, actual screen-reader, slow/offline and supported-language proof. Real work-inbox verification/code consumption and a confirmed real employer referral remain founder evidence; Mark as referred was reached only to confirmation, never falsely submitted on the demo. No dead end, confusing screen or untrue sentence may remain before reporting referrer journey 10/10. Never repeat an unchanged failed run merely for green or start warm outreach from the audit. Run 1 and its four merged fix rows remain preserved in the historical proof."
     },
     {
       "row": "ROADMAP",
