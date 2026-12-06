@@ -25,7 +25,7 @@ export async function fetchUniversalSearch(query: string, location: string = "")
   const loc = location.trim();
   let response: Response;
   try {
-    response = await fetch(`/api/search?${new URLSearchParams(loc ? { q, loc } : { q }).toString()}`, { credentials: "same-origin" });
+    response = await fetch(`/api/search?${new URLSearchParams(loc ? { q, loc, locationDetails: "1" } : { q }).toString()}`, { credentials: "same-origin" });
   } catch {
     throw new Error(SEARCH_ERROR);
   }

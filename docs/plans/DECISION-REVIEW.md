@@ -1546,3 +1546,28 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Actions: preserve the red result from [UI run 47603184132](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47603184132): 43/44 checks, no remaining run-owned request, but Inbox usable at 5,305 ms on slow 4G versus 5,000 ms allowed. Automated [#2178](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2178) already enters the existing synthetic bug queue; no duplicate task, softened budget or retry-for-green. Strongest counterargument: one run cannot identify the performance cause, so its assigned fixer must inspect that boundary before changing code. Real work-inbox verification and a confirmed real referral stay founder-only evidence, not demo substitutes.
 - Cursor: D-465 after this twenty-entry slice. Prior history and outstanding product/owner checks remain; this is not a platform-wide 10/10 verdict.
+
+### 2026-12-06, GPT-6.1 Sol · a280 (location hierarchy build and remaining review slice)
+
+- Read receipt: main `39c8b9fd3`, brief/instructions/PRD, continuity/collaboration/delegation/gate, queue/roadmap, SEARCH packet and D-464–D-477. Official takeover `af6cba896`; prior published carrier contains claims and one status line, no implementation or PR. Main integrated and pushed as `6ceacaba6`; only this session's shared-clone wait was cancelled, then an isolated clone claimed normally with linked dependencies and no install. Earlier dirty worktrees remain untouched.
+- No numbered entry is newer than the preceding review. The first five open feedback rows rest on D-031/D-204 (active, 10/10: existing free infrastructure), D-048/D-150 (active, 9/10: preserve the real Goal UI and verify viewports), D-436 (active, 10/10 as the erasure requirement) and D-472 (active, 9/10: the existing API/UI/release owns independent diagnostics/identity consent and screenshots). These are requirements, not new acceptance proof.
+- Remaining entries from the D-465 cursor (13 exist; D-478 does not):
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-465 | Active · 9/10 | Proven boards and complete permitted descriptions can improve useful searches; existing discovery/description releases must prove source permissions, identity and honest limits. |
+| D-466 | Active · 8/10 | Existing free infrastructure avoids another bill; AI activation still needs its recorded hard stop and founder-reserved provider/legal inputs. |
+| D-467 | Active · 9/10 | Audience-specific journey proof catches misleading allowance and spacing; the existing referrer re-run and defect fixes still own the actual first-decision bar. |
+| D-468 | Active · 8/10 | Device-rounded, one-use server matching limits exposure; near-me release retains legal and real-phone proof. This task reads no position. |
+| D-469 | Active · 10/10 as a source constraint | A prohibited Workday reader stays absent; existing official careers links preserve the next action. |
+| D-470 | Active · 9/10 | Official claiming succeeded from isolated preparation without disturbing the live holder; queue/quota fixes do not waive origin ownership or CI. |
+| D-471 | Active · 9/10 | A durable maximum-fields preview is honest; existing OPEN read/interest tests must prove consent ceilings and withholding. |
+| D-472 | Active · 9/10 | In-place feedback reduces reporting effort; existing migration/API/UI/release still must prove private screenshots and independent anonymity choices. |
+| D-473 | Active · 8/10 | Capped outcome-earned rewards protect revenue; supply release retains replay, expiry, non-refundability and the 10% review metric. |
+| D-474 | Active · 9/10 | Honest early-bird framing can explain value; the existing offer release must prove frozen prices, no false urgency and referrer suppression. |
+| D-475 | Active · 9/10 | Runnable dark children remove artificial dispatch gaps; each existing release retains its own proof and founder-only action. |
+| D-476 | Active · 9/10 | Factual requests and voluntary networks reduce begging; the existing child releases must prove consent, privacy and real usefulness without automatic contact messaging. |
+| D-477 | Active · 9/10 | Adopted navigation/search patterns can lower effort; their existing rows must prove responsive truth and no fake fixtures, without importing auth or payment bypasses. |
+
+- Action: execute D-464's already-permitted compute-on-read path, extending the packet's incomplete targets to actual search readers and the existing heading consumer under D-370. Preserve raw source text, conservative ambiguity, remote geography and protected CI. Strongest counterargument: resolving location vocabulary adds read work; match distinct values only when a filter exists and retain the separate migration boundary. No new policy, owner question, queue order, price, money, identity, legal, dependency, provider or switch change.
+- Cursor: D-478 when it exists; all 13 available entries in this slice are rated, not declared implemented. Earlier history and outstanding product proof remain; this is not platform-wide 10/10 acceptance.
