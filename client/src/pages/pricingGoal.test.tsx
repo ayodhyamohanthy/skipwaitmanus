@@ -178,4 +178,11 @@ describe("goal /pricing money boundary (packet §7)", () => {
     expect(source).toMatch(/return <GoalPricing \/>/);
     expect(source).not.toMatch(/goalSurfaceOn|components\/kit|PolicyPageShell|PolicySection/);
   });
+
+  it("highlights BETA Early bird pricing framing and featured Mid to Senior border cleanly without fetches", () => {
+    render(<Pricing />);
+    expect(screen.getByText(/BETA · Early bird pricing/)).toBeTruthy();
+    const midCard = screen.getByRole("heading", { name: "Mid to Senior" }).closest("article");
+    expect(midCard?.className).toContain("border-2 border-g-ink");
+  });
 });
