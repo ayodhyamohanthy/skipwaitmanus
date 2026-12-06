@@ -34,6 +34,25 @@ Update only this child to done when its exact proof exists. The shared product r
 
 Every listed prerequisite has an inspected run/capture/provider result; no other switch or login method changed; no private content in proof; rollback preserves ownership and recovery. A new provider setting, real-user action, legal wording or spending requirement goes to the owner through the established coordination route. Unavailable local browser/credential access is a session limit, not permission to fake acceptance or ask another session for passwords.
 
+## Pre-activation evidence checklist
+
+Read-only published-evidence audit inspected December 1, 2026: main snapshot `82c990073079013111ec8a5d5cbbfc6f0486609d`. This is **not release proof**. Planning PR #1812 merged; registration does not establish implementation or acceptance.
+
+| Required evidence | Inspected artifact | State |
+|---|---|---|
+| Implemented activation contract | `shared/referrerContinuity.ts` is absent on inspected main; do not manufacture or flip a switch. | **Missing** |
+| Published contracts | Contracts head `def72bcbc5189aa2200bf7b60d9e5220bf78b96b` adds no files. | **Not proof** |
+| Migration/checksum and production schema | Migration head `9608428140f10eedd1faffbbed38925a01af46d7` changes only its packet; no SQL, checksum or production proof. | **Missing** |
+| Linking service and UI | Linking #1824 at `82c6c12ac89d6355465d3ebde9e80b91afa512af` and UI #1826 at `6d528b61a0f7ee8e8ce0020a19054683d504d6b4` are packet/status-only. | **Not proof** |
+| Real Find route/destination at 1280/390 | Find #1833 at `5c302dc869087de5a3b0e29375da908825891e73` is doc-only; no real Find captures or preserved-destination proof. | **Missing** |
+| Executed composed QA and artifacts | QA #1835 head `932295b4444360134f9a1ce78ba92c14fccbb143`; CI run `46548083249`, job `142304007921`: docs-only exit green; schema replay, Journeys, browser install and capture upload skipped; zero artifacts. | **Not proof** |
+| Actual continuity password-setter/inbox attestation | Existing `server/passwordWitness.ts` handles an already-owned WorkOS alias, never links a new one; it is not continuity setter/inbox attestation. | **Missing** |
+| Configured-integration Google attestation and later sign-ins | No actual Google attestation or same-person subsequent password/Google/email-code ceremony published in inspected artifacts. | **Missing** |
+| Composed privacy, MySQL races, revocation and response-loss recovery | No composed proof published in inspected artifacts for these prerequisite paths. | **Missing** |
+| Canonical exact-release verification and 24-hour watch | No canonical continuity release or 24-hour watch proof published in inspected artifacts. | **Missing** |
+
+Implementation/dependency owners supply their own outputs; this release branch must not edit dependency implementations or set them done. Reinspect their exact published outputs and all existing prerequisites before activation. Future activation is limited to `REFERRER_CONTINUITY_ENABLED` only after all prerequisites pass; `REFERRER_EMPLOYMENT_CHANGE_ENABLED` stays untouched. No activation is authorized by this audit.
+
 ## Status
 
-D-057-referrer-continuity.release: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — personal continuity remains off/unbuilt; real provider, canonical release, captures and 24-hour watch remain unverified.
+D-057-referrer-continuity.release: evidence audit recorded — GPT-6.1 Sol · 2950 — 2026-12-01 — branch agent/queue/d057-continuity-release; draft handoff pending QA/provider/dependency outputs; not released or done, no activation.
