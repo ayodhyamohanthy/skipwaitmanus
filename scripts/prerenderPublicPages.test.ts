@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { landingSnapshot, PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
 import { breadcrumbsHtml, homeLinks, renderPublicPage } from "./prerenderSeo";
-import { GOAL_LANDING_H1, GOAL_LANDING_HERO_LEAD, LANDING_EXPLORE, LANDING_SUMMARY } from "../shared/landingContent";
+import { GOAL_LANDING_H1_NAMES, GOAL_LANDING_H1_PREFIX, GOAL_LANDING_HERO_LEAD, LANDING_EXPLORE, LANDING_SUMMARY } from "../shared/landingContent";
 import { breadcrumbsFor, canonicalUrl, PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 
@@ -126,7 +126,9 @@ describe("crawlable landing and public snapshots", () => {
   it("writes the goal landing's headline, hero, role entry points, and every explore link", () => {
     const html = landingSnapshot(policyLinks);
     // The h1 carries the goal page's display classes; pin the text, not the bare tag.
-    expect(html).toContain(`>${GOAL_LANDING_H1}</h1>`);
+    expect(html).toContain(`${GOAL_LANDING_H1_NAMES}</span></h1>`);
+    expect(html).toContain(`>${GOAL_LANDING_H1_PREFIX} <span aria-hidden="true" data-testid="hero-logo-slot"`);
+    expect(html.match(/<img src="\/brand\/companies\/[a-z]+\.svg" alt="" decoding="async" style="animation-delay/g)).toHaveLength(16); // 8 logos in the desktop h1 and 8 in the phone h1
     expect(html).toContain(GOAL_LANDING_HERO_LEAD);
     expect(html).toContain('href="/explore"');
     expect(html).toContain('href="/sign-in?intent=referrer"');
@@ -172,7 +174,7 @@ describe("crawlable landing and public snapshots", () => {
     const availability = /open to referral requests?|available referrers?|availability|people at these companies|open doors? at launch/i;
     for (const publicRoute of PUBLIC_ROUTES) expect(publicRoute.description, publicRoute.route).not.toMatch(availability);
     const snapshot = landingSnapshot(policyLinks);
-    expect(snapshot).toContain(`>${GOAL_LANDING_H1}</h1>`);
+    expect(snapshot).toContain(`${GOAL_LANDING_H1_NAMES}</span></h1>`);
     expect(snapshot).not.toMatch(availability);
     const home = readFileSync(join(__dirname, "..", "client/src/pages/Home.tsx"), "utf8");
     expect(home).not.toMatch(/available referrers/i);
