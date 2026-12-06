@@ -92,3 +92,4 @@ Owner, Dec 5 2026:
 
 - Packet written and 18 file-owned build/release rows registered across `PITCH-*`, `DM-KIT-*`, `CIRCLE-*`, `DRIVE-*`, `PAYFORWARD-*` and `PREP-*` (D-476) — Claude Code — 2026-12-05. Every switch starts `false`.
 - `PITCH-ui`, `CIRCLE-ui`, `DRIVE-ui`: synced to `D-477` UI layout conventions (zero hardcoded sample data, `--g-*` Goal tokens only) — Antigravity — 2026-12-05.
+- `PITCH-contracts`: implemented — Gemini · d477 — 2026-12-06 — branch `agent/queue/pitch-contracts`; exports `PITCH_BUILDER_ENABLED = false`, `pitchBuilderInputSchema`, `evaluatePitchReadiness`, and `composePeerPitch` with red-first unit tests.
