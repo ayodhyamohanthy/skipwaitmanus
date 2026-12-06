@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { validateBandedSchema } from "./bandedSchemaValidation";
+import { validateGroupPlanSchema } from "./groupPlanSchema";
+import { GROUP_PLAN_COLUMNS, GROUP_PLAN_FOREIGN_KEYS, GROUP_PLAN_INDEXES, GROUP_PLAN_TABLES } from "./groupPlanSchemaMetadata";
 
 // Columns the running code expects. Each entry is applied idempotently at boot
 // when missing (MySQL 8.0 has no ADD COLUMN IF NOT EXISTS, so check
@@ -8,6 +10,7 @@ import { validateBandedSchema } from "./bandedSchemaValidation";
 // New tables are created idempotently (IF NOT EXISTS) so a drifted live DB
 // self-heals without manual migration runs. Keep in sync with drizzle/schema.ts.
 export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
+  ...GROUP_PLAN_TABLES,
   // OPEN-schema (0131): declaration metadata only, never executed by reconciliation.
   { table: "openReferralConsents", createSql: `CREATE TABLE IF NOT EXISTS openReferralConsents (
   id INT NOT NULL AUTO_INCREMENT,
@@ -369,6 +372,7 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
+  ...GROUP_PLAN_COLUMNS,
   // OPEN-schema (0131): no timestamp defaults or runtime column migration.
   { table: "openReferralConsents", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
   { table: "openReferralConsents", column: "canonicalPersonId", definition: "INT NOT NULL" },
@@ -676,6 +680,7 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
 // skipped, and mismatched uniqueness is dropped and recreated.
 // Keep in sync with drizzle/schema.ts.
 export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: string; nonUnique?: boolean }> = [
+  ...GROUP_PLAN_INDEXES,
   // OPEN-schema (0131): include supporting indexes created by InnoDB for FKs.
   { table: "openReferralConsents", name: "PRIMARY", columns: "`id`" },
   { table: "openReferralConsents", name: "open_consent_person_id", columns: "`canonicalPersonId`,`id`", nonUnique: true },
@@ -854,6 +859,7 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
 // pass and would sit at /api/health/ready 503 forever. Nothing reads the column.
 // The live table it implies is undocumented source/prod drift, not a requirement.
 export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; referencedTable: string; referencedColumn: string }> = [
+  ...GROUP_PLAN_FOREIGN_KEYS,
   // OPEN-schema (0131): signed existing parent keys, no cascades.
   { table: "openReferralConsents", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
   { table: "openReferralConsents", column: "actorUserId", referencedTable: "users", referencedColumn: "id" },
@@ -1101,6 +1107,7 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
         })),
       );
       checks.push(...await validateBandedSchema(db, DESIRED_INDEXES));
+      checks.push(...await validateGroupPlanSchema(db));
       for (const check of checks) results.push({ statement: check.key, ok: check.ok, ...(!check.ok ? { errorCode: "SCHEMA_MISMATCH" } : {}) });
       const failed = checks.filter(check => !check.ok);
       if (failed.length) lastError = `Schema validation failed (${failed.length} checks)`;
