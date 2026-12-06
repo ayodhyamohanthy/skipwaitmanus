@@ -14,7 +14,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
       <div data-testid="goal-policy" data-skipwait-screen={guide.route}>
         <GoalBreadcrumbs path={route.route} />
         <header className="mt-6">
-          <h1 className="text-g-display text-g-ink">{route.title}</h1>
+          <h1 className="text-g-display text-g-ink">{route.h1 ?? route.title}</h1>
           <p className="mt-3 text-g-body text-g-ink-2">{guide.intro}</p>
         </header>
         {guide.sections.map(section => (

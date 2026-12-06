@@ -10,6 +10,8 @@ How it works, in plain facts:
 - Seekers get a free monthly allowance of referral requests; paid plans add more. Current prices and plan contents are only on the pricing page below.
 
 ## Public pages
+- [Referral vs job boards](https://skipwait.me/skipwait-vs-job-boards): how a referral differs from applying on a job board, and why to use both
+- [What is skipwait.me](https://skipwait.me/what-is-skipwait): skipwait.me lets job seekers send a private referral request to verified employees, who decide whether to help. Nobody is paid.
 - [Find a referral](https://skipwait.me/explore): search companies, job titles or a job link
 - [Jobs](https://skipwait.me/jobs): open roles from companies' own careers sites
 - [Pricing](https://skipwait.me/pricing): current plans and prices
