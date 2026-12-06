@@ -2176,6 +2176,57 @@ outreach stays gated. This is execution of decided D-462 work, not a new owner
 policy, runtime repair, QA implementation, release or 10/10 claim.
 Affects tasks: QA-seeker-journey-live, JOURNEY-seeker-10.
 
+### December 6 seeker-journey continuation (D-200/D-407/D-412/D-462)
+
+Official unblock `Codex GPT-6 · 6756`, claim `be5d31cfd`, evidence baseline
+main `9bbe35a94`.
+
+Retain the red [Live QA 47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039)
+from runner `f825f0c4a660fb694fd23065d6338782ff6974b3`: `Drive the seeker UI journey`
+exited 1 at 06:13:15Z. Artifact `15973352510` contains only `summary.json`:
+`signIn.ok=false`, `status=null`, `cleanup=null`, no captures and all 36 steps
+missing, with stable API `8082ea9fa181c40550d895583d4d8b96aef92869` and web
+`61f4a039c91033f20106666d1ad2d22738ca86ae`. This proves setup failed before UI.
+The failed runner set `signIn.ok` only after both reviewer sign-ins, exact-email
+`auth.me` checks, referrer access/sandbox, free-wallet and mine reads; its catch
+discarded the cause. The earlier identity-mismatch attribution is unsupported.
+The nonempty-credential check passed before release recording; neither a product
+login defect nor a missing secret/reset need is established by this summary.
+
+[PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) retains the
+existing builder and `agent/queue/qa-seeker-journey-live`. Commit
+[`7a23198f`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/7a23198fffcea03bc0c22fbd70e0eb2074695e6a)
+adds closed audience/status/failure diagnostics and 401/wrong-identity refusal
+tests without identity values or an auth behavior fix. Head
+`a999ae3f6d3f65bc5fb68c7218764518e668acf6` repairs the old workflow-mode test regex
+without dropping assertions; [CI 47623927325](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325)
+passed at 07:46:05Z. The PR is still draft/behind. No second canonical run was
+found, and there is no evidence requiring a founder-only action. Pending CI
+and local test/build timeouts are not continuing task-wide blocks (D-407/D-412).
+
+Preserve the runtime work, integrate latest main including this ruling into that
+carrier, and pass applicable focused checks and exact required CI. Then **one
+fresh existing Actions `seeker-journey` run** on the corrected diagnostic-bearing
+carrier is permitted as a bounded correction follow-up, not a blind rerun or a
+proven login fix. Verify stable canonical API/web readiness and exact demo
+actor/company/free-wallet guards before writes; credentials stay in Actions.
+No auth weakening, new account, reset, secret change, payment, admin/flag or
+irreversible outcome action. Preserve safe closed diagnostics, actual steps and
+cleanup; stop on a new failure and fix/test its concrete boundary through the
+existing owner/bug process before any further attempt. Only an evidenced
+credential/setting fault uses its approved owner-only route.
+
+QA completion remains runner + guard tests + complete attempted-run evidence +
+cleanup proof landed. `JOURNEY-seeker-10` still needs its passing full journey
+and truthful authorized live outcome; wide seeker outreach stays gated. Checked
+through D-477; row identity, status, tier, carrier, owns, dependencies and order
+stay unchanged. Rating 9/10: makes the next attempt diagnostic and bounded while
+preserving safety. Strongest counterargument: diagnostics cannot repair an
+unknown setup failure; fail-closed guards, one attempt and retained evidence
+contain that uncertainty. This executes D-462, with no new numbered policy or
+claim of implementation, release or completed journey.
+Affects tasks: QA-seeker-journey-live.
+
 ## December 4 board-discovery source and migration ruling (D-200/D-223)
 
 Official independent unblock `GPT-6.1 Sol · 9af1`, lock `ed90405ee`, checked
