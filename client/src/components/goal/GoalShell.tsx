@@ -1,12 +1,12 @@
-// GoalShell (spec §4.1): rail + top bar on desktop, top bar + bottom bar on
-// phones. The wordmark is a wordmark, not a black block (BRIEF.md §116).
-// Nothing here fetches: credits, verification and menu arrive as props.
+// GoalShell (D-048 §4.1, amended by D-477): 240px labeled desktop sidebar + top bar,
+// top bar + bottom bar on phones. Nothing here fetches: credits, verification, menu and
+// optional feature slots (Offer, Feedback, Warm Paths, Agents) arrive as props.
 import { ArrowLeft, Bell } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { BetaBadge } from "@/components/BetaNotice";
-import { goalNavFor, type GoalNavId } from "./nav";
+import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav";
 import { GoalMoreMenu } from "./GoalMoreMenu";
 import { GoalNum } from "./GoalNum";
 import { GoalButton } from "./GoalButton";
@@ -33,6 +33,15 @@ export type GoalShellProps = {
   giveReferralHref?: string;
   hideBottomBar?: boolean;
   drawer?: ReactNode;
+  /** Optional current pathname for highlighting sidebar items such as /ask or /referrer-home (D-477). */
+  currentPath?: string;
+  /** Reserved bottom-left sidebar slot for Claim offer pill (OFFER-claim-button-shell). */
+  claimOfferSlot?: ReactNode;
+  /** Reserved bottom-left sidebar slot for Give Feedback trigger (FEEDBACK-ui). */
+  feedbackSlot?: ReactNode;
+  /** Flagged sidebar routes shown only when explicitly enabled (`D-153` zero dead ends). */
+  warmPathsHref?: string | null;
+  agentsHref?: string | null;
   children: ReactNode;
 };
 
@@ -79,15 +88,29 @@ function CreditsPill({ credits, compact, linked }: { credits: GoalShellCredits; 
   );
 }
 
-function GiveReferralLink({ href, variant }: { href: string; variant: "rail" | "bar" }) {
+function GiveReferralLink({ href, variant, active }: { href: string; variant: "rail" | "bar"; active?: boolean }) {
+  if (variant === "rail") {
+    const ReferIcon = GOAL_SIDEBAR_EXTRAS.refer.icon;
+    return (
+      <a
+        data-testid="goal-give-referral"
+        href={href}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "flex h-10 w-full items-center gap-3 rounded-g-tile px-3 text-g-small font-medium transition-colors duration-(--g-dur-hover) ease-g-out",
+          active ? "bg-g-ink font-semibold text-g-surface" : "text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink",
+        )}
+      >
+        <ReferIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+        <span className="truncate">{GOAL_SIDEBAR_EXTRAS.refer.label}</span>
+      </a>
+    );
+  }
   return (
     <a
       data-testid="goal-give-referral"
       href={href}
-      className={cn(
-        "group inline-flex flex-col text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink",
-        variant === "rail" ? "items-center rounded-g-control py-1.5" : "min-h-11 justify-center",
-      )}
+      className="group inline-flex min-h-11 flex-col justify-center text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink"
     >
       <span className="text-g-meta tracking-normal underline decoration-g-control-edge underline-offset-[3px] group-hover:decoration-g-ink">Give a referral</span>
       <span className="text-g-badge whitespace-nowrap text-g-ink-3 no-underline">Work email only</span>
@@ -110,24 +133,65 @@ function Avatar({ initials }: { initials: string }) {
   );
 }
 
-function AccountSlot({ account }: { account: GoalShellProps["account"] }) {
-  return account.menu ? <>{account.menu}</> : <Avatar initials={account.initials} />;
+function AccountSlot({ account, variant }: { account: GoalShellProps["account"]; variant?: "sidebar" | "topbar" }) {
+  const inner = account.menu ? <>{account.menu}</> : <Avatar initials={account.initials} />;
+  if (variant !== "sidebar") return inner;
+  if (!account.menu && !account.initials) return null;
+  return (
+    <div className="flex w-full items-center gap-2 rounded-g-tile border border-g-hairline bg-g-surface px-2.5 py-2">
+      {inner}
+    </div>
+  );
 }
 
-export function GoalShell({ active, verifiedReferrer, pageTitle, credits, referralCountLinked = true, account, languagePicker, alertsHref, showAlerts = true, giveReferralHref = referrerSignInHref(), hideBottomBar = false, drawer, children }: GoalShellProps) {
+export function GoalShell({
+  active,
+  verifiedReferrer,
+  pageTitle,
+  credits,
+  referralCountLinked = true,
+  account,
+  languagePicker,
+  alertsHref,
+  showAlerts = true,
+  giveReferralHref = referrerSignInHref(),
+  hideBottomBar = false,
+  drawer,
+  currentPath,
+  claimOfferSlot,
+  feedbackSlot,
+  warmPathsHref = null,
+  agentsHref = null,
+  children,
+}: GoalShellProps) {
   const items = goalNavFor(verifiedReferrer);
+  const resolvedPath = currentPath ?? (typeof window !== "undefined" ? window.location.pathname : "");
+  const isAskRoute = resolvedPath.startsWith("/ask");
+  const isReferrerHome = resolvedPath.startsWith("/referrer") && !resolvedPath.startsWith("/referrer/impact");
+  const isWarmRoute = resolvedPath.startsWith("/warm-paths");
+  const isAgentsRoute = resolvedPath.startsWith("/agents");
+  const isFindCurrent = active === "find" && !isAskRoute && !isReferrerHome && !isWarmRoute && !isAgentsRoute;
   // D-467: decide by the surface, never by whether this person can also refer.
-  const visibleCredits = referralCountLinked && active !== "queue" ? credits : null;
+  const onReferrerSurface = !referralCountLinked || active === "queue";
+  const visibleCredits = !onReferrerSurface ? credits : null;
   const balanceError = visibleCredits?.state === "error";
   // MOBILE-app-shell (D-435 (1)): phone-only app behaviour behind MOBILE_APP_SHELL (off).
   const app = useMobileAppShell();
+  const sidebarLinkClass = (isCurrent: boolean) => cn(
+    "flex h-10 w-full items-center gap-3 rounded-g-tile px-3 text-g-small font-medium transition-colors duration-(--g-dur-hover) ease-g-out",
+    isCurrent ? "bg-g-ink font-semibold text-g-surface" : "text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink",
+  );
+  const AskIcon = GOAL_SIDEBAR_EXTRAS.ask.icon;
+  const ReferIcon = GOAL_SIDEBAR_EXTRAS.refer.icon;
+  const WarmIcon = GOAL_SIDEBAR_EXTRAS.warmPaths.icon;
+  const AgentsIcon = GOAL_SIDEBAR_EXTRAS.agents.icon;
   return (
     <div
       data-testid="goal-shell"
       data-mobile-app-shell={app.enabled ? "" : undefined}
       className={cn(
         "g-scope grid min-h-screen max-gdesk:grid-cols-[minmax(0,1fr)]",
-        drawer ? "gdesk:grid-cols-[var(--g-rail-w)_minmax(0,1fr)_var(--g-drawer-w)]" : "gdesk:grid-cols-[var(--g-rail-w)_minmax(0,1fr)]",
+        drawer ? "gdesk:grid-cols-[240px_minmax(0,1fr)_var(--g-drawer-w)]" : "gdesk:grid-cols-[240px_minmax(0,1fr)]",
         "gdesk:grid-rows-[var(--g-topbar-h)_minmax(0,1fr)]",
         balanceError
           ? hideBottomBar
@@ -138,29 +202,61 @@ export function GoalShell({ active, verifiedReferrer, pageTitle, credits, referr
             : "max-gdesk:grid-rows-[56px_minmax(calc(100vh-56px-56px),auto)_56px]",
       )}
     >
-      {/* Desktop rail */}
-      <nav aria-label="Primary" className="max-gdesk:hidden gdesk:sticky gdesk:top-0 gdesk:h-screen gdesk:self-start gdesk:row-span-2 gdesk:col-start-1 gdesk:row-start-1 flex flex-col items-center border-r border-g-hairline bg-g-surface-sunken px-2 pb-5">
-        <span className="flex h-14 items-center"><a href="/" className="text-[14px]/5 font-bold tracking-[-0.02em] text-g-ink">skipwait.me</a></span>
-        <div className="mt-2 flex w-full flex-col items-center gap-1">
-          {items.map(item => (
-            <a
-              key={item.id}
-              href={item.href}
-              aria-current={item.id === active ? "page" : undefined}
-              className={cn(
-                "flex size-[88px] h-14 flex-col items-center justify-center gap-1 rounded-g-tile text-g-badge text-g-ink-3 transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink",
-                item.id === active && "bg-g-surface-selected font-semibold text-g-ink",
-              )}
-            >
-              <item.icon aria-hidden="true" className="size-5" strokeWidth={1.75} />
-              {item.railLabel}
-            </a>
-          ))}
+      {/* Desktop 240px labeled sidebar (D-477) */}
+      <nav aria-label="Primary" className="max-gdesk:hidden gdesk:sticky gdesk:top-0 gdesk:h-screen gdesk:self-start gdesk:row-span-2 gdesk:col-start-1 gdesk:row-start-1 flex flex-col border-r border-g-hairline bg-g-surface-sunken px-3 py-4">
+        <div className="max-gdesk:hidden flex h-10 items-center justify-between gap-2 px-3">
+          <a href="/" className="text-[15px]/5 font-bold tracking-[-0.02em] text-g-ink">skipwait.me</a>
+          <BetaBadge tone="goal" />
         </div>
-        <div className="mt-auto flex w-full flex-col items-center gap-4">
+        <div className="mt-3 flex w-full flex-col gap-1">
+          <a href={GOAL_NAV.find.href} aria-current={isFindCurrent ? "page" : undefined} className={sidebarLinkClass(isFindCurrent)}>
+            <GOAL_NAV.find.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{GOAL_NAV.find.railLabel}</span>
+          </a>
+          <a href={GOAL_SIDEBAR_EXTRAS.ask.href} aria-current={isAskRoute ? "page" : undefined} className={sidebarLinkClass(isAskRoute)}>
+            <AskIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{GOAL_SIDEBAR_EXTRAS.ask.label}</span>
+          </a>
+          {verifiedReferrer ? (
+            <a href={GOAL_SIDEBAR_EXTRAS.refer.verifiedHref} aria-current={isReferrerHome ? "page" : undefined} className={sidebarLinkClass(isReferrerHome)}>
+              <ReferIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{GOAL_SIDEBAR_EXTRAS.refer.label}</span>
+            </a>
+          ) : (
+            <GiveReferralLink href={giveReferralHref} variant="rail" />
+          )}
+          <a href={GOAL_NAV.asks.href} aria-current={active === "asks" ? "page" : undefined} className={sidebarLinkClass(active === "asks")}>
+            <GOAL_NAV.asks.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+            <span className="truncate capitalize">{GOAL_NAV.asks.railLabel}</span>
+          </a>
+          {verifiedReferrer ? (
+            <a href={GOAL_NAV.queue.href} aria-current={active === "queue" ? "page" : undefined} className={sidebarLinkClass(active === "queue")}>
+              <GOAL_NAV.queue.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{GOAL_NAV.queue.railLabel}</span>
+            </a>
+          ) : null}
+          <a href={GOAL_NAV.inbox.href} aria-current={active === "inbox" ? "page" : undefined} className={sidebarLinkClass(active === "inbox")}>
+            <GOAL_NAV.inbox.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{GOAL_NAV.inbox.railLabel}</span>
+          </a>
+          {warmPathsHref ? (
+            <a href={warmPathsHref} aria-current={isWarmRoute ? "page" : undefined} className={sidebarLinkClass(isWarmRoute)}>
+              <WarmIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{GOAL_SIDEBAR_EXTRAS.warmPaths.label}</span>
+            </a>
+          ) : null}
+          {agentsHref ? (
+            <a href={agentsHref} aria-current={isAgentsRoute ? "page" : undefined} className={sidebarLinkClass(isAgentsRoute)}>
+              <AgentsIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{GOAL_SIDEBAR_EXTRAS.agents.label}</span>
+            </a>
+          ) : null}
+        </div>
+        <div className="mt-auto flex w-full flex-col gap-1.5 border-t border-g-hairline pt-3">
+          {!onReferrerSurface ? claimOfferSlot : null}
+          {feedbackSlot}
           <GoalMoreMenu variant="rail" />
-          {!verifiedReferrer ? <GiveReferralLink href={giveReferralHref} variant="rail" /> : null}
-          <AccountSlot account={account} />
+          <AccountSlot account={account} variant="sidebar" />
         </div>
       </nav>
 
@@ -181,7 +277,6 @@ export function GoalShell({ active, verifiedReferrer, pageTitle, credits, referr
         <h1 className="max-gdesk:hidden text-g-meta text-g-ink-3">{pageTitle}</h1>
         <span className="ml-auto flex items-center gap-2">
           {languagePicker}
-          <span className="inline-flex max-gdesk:hidden"><BetaBadge tone="goal" /></span>
           <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={referralCountLinked} /></span>
           <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>
           {showAlerts ? (
