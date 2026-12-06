@@ -302,7 +302,25 @@ and Sentry for 24 hours. Roll back to false on policy/budget/proof drift, preser
 candidates, monthly cursors, consumed budget and cooldown; never blind-retry sends.
 Status: docs/registry ruling takeover — GPT-6.1 Sol · cc84 — December 5, 2026 — [PR #2116](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2116), main `4ab03d536` integrated in `d4846699b`, source-policy disposition independently checked; exact-head CI/landing, runtime, migration and release remain unverified; switch off.
 
+## Continuation read receipt — 2026-12-06
+
+GPT-6.1 Sol · b873: checked main `af18cfb00` after the primary preflight at
+`8c9fed53`; read `docs/BRIEF.md`, `docs/PRD.md`, `AGENTS.md`, `COLLABORATION.md`,
+`docs/BUILD_CONTINUITY.md`, this packet, the `SEARCH-board-discovery` assignment
+and `docs/DECISIONS.md` D-473–D-477, including D-475's fresh store carrier.
+Prior published outcome `b5b7119d0` (7982) is a takeover marker only, after
+main integration `f81b3fcbe`; no prior-session continuity is claimed.
+Next contract/store paths from `docs/plans/assignments.json` are
+`shared/boardDiscovery.ts`, `shared/boardDiscovery.test.ts`,
+`server/boardDiscoveryStore.ts`, `server/boardDiscoveryStore.test.ts`,
+`drizzle/schema.ts` and `server/schemaReconcile.ts`: strict 0137 models,
+durable monthly budget/cursor/backoff and SELECT-only readiness remain work.
+Section 1's existing 10/10 precheck and L1 proven-jobs → demand-to-supply goal
+govern that build; this checkpoint supplies integration/docs only.
+
 ## Status
 
 SEARCH-board-discovery-migration: `0137_board_discovery.sql` and isolated MySQL proof implemented — GPT-6.1 Sol · 51d5 — 2026-12-05 — PR #2123, branch `agent/queue/search-board-discovery-migration`; local MySQL 8.0.46 proof 32/32, typecheck, migration lint, deploy-trigger, token and scope checks passed. SQL SHA-256 `23d95497465e2f0c2d058a4b6b7b313358221b2b6b7adfd6b47225fdec25211b`. Exact-head required CI pending; production apply/checksum/schema/readiness remain unverified. Generated-id safe-integer enforcement remains for future strict store reads.
+
+SEARCH-board-discovery: GPT-6.1 Sol · b873 — 2026-12-06 — integrated main `af18cfb00` on takeover `31acb2956`; focused parser suites passed 187/187 tests across 2 files (exit 0); original `pnpm check` completed with no diagnostics; whitespace checks passed; runtime, production SQL proof, required CI and release remain unverified.
 
