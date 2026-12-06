@@ -105,7 +105,7 @@ export default function GoalLandingV9() {
       <section className="border-b border-g-hairline">
         <div className="mx-auto max-w-[1120px] px-5 pb-16 pt-14 gdesk:px-8 gdesk:pb-14 gdesk:pt-12">
           <Kicker>{GOAL_LANDING_KICKER}</Kicker>
-          <h1 className="mt-4 max-w-[1056px] text-[32px] font-semibold leading-[1.08] tracking-[-0.035em] gdesk:text-[48px]">{GOAL_LANDING_H1_PREFIX} <HeroLogoSlot /><span className="sr-only">{GOAL_LANDING_H1_NAMES}</span></h1>
+          <h1 className="mt-4 max-w-[1056px] text-[32px] font-semibold leading-[1.08] tracking-[-0.035em] gdesk:text-[clamp(26px,calc((100vw_-_64px)/22),48px)]">{GOAL_LANDING_H1_PREFIX} <HeroLogoSlot /><span className="sr-only">{GOAL_LANDING_H1_NAMES}</span></h1>
           <p className="mt-4 max-w-[720px] text-[18px] font-medium leading-[1.4] text-g-ink">{GOAL_LANDING_BENEFIT}</p>
           <p className="mt-1 max-w-[720px] text-[12px] leading-[1.45] text-g-ink-3">{GOAL_LANDING_H1_SOURCE_TEXT.split(GOAL_LANDING_H1_SOURCE_WORD)[0]}<a href={GOAL_LANDING_H1_SOURCE_HREF} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{GOAL_LANDING_H1_SOURCE_WORD}</a>{GOAL_LANDING_H1_SOURCE_TEXT.split(GOAL_LANDING_H1_SOURCE_WORD)[1]}</p>
           <p className="mt-4 max-w-[720px] text-g-body leading-[1.55] text-g-ink-2">{GOAL_LANDING_HERO_LEAD}</p>
