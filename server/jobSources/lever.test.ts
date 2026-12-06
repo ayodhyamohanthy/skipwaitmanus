@@ -106,10 +106,9 @@ describe("lever source fetch (D-174-job-sources-more)", () => {
     };
     const store: CatalogSyncStore = {
       async loadSources() { return [row]; },
-      async upsertJobs() {},
-      async closeMissing() { return 0; },
-      async markFetchOk(...a) {
+      async applyFetch(_expected, publication) {
         row.status = statusAfterSuccessfulFetch(row.status);
+        return { applied: true, closed: 0, count: publication.notModified ? row.lastCount ?? 0 : publication.jobs.length };
       },
       async markFetchFailed() {},
     };

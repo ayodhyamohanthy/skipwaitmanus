@@ -335,8 +335,10 @@ second-read 304 proof and canonical release verification remain outstanding.
 
 #### December 7 continuation scope (GPT-6.1 Sol · eabb)
 
-Preserve `d7edf8f26` and recovery `90b908a0e`; main `5d66be8e` and D-478
-checked. Primary-supplied 0136 production evidence records apply
+Preserve `d7edf8f26` and recovery `90b908a0e`; the primary's refreshed preflight
+records main `44f25d35b` and unchanged decisions through D-478. Published carrier
+`7311742e7` is retained by empty reclaim `ce7f828e0` (identical tree).
+Primary-supplied 0136 production evidence records apply
 [run 47345572552 / job 145087978472](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47345572552/job/145087978472)
 and checksum validation
 [run 47684908991 / job 146196473853](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47684908991/job/146196473853),
@@ -345,15 +347,81 @@ no standalone current metadata read is claimed. 10/10 means trustworthy current
 jobs on first and repeat visits, in every country and supported language, on any
 device or entry path, with keyboard/screen-reader access and honest empty,
 error, slow and offline states; composed proof of the unchanged UI remains
-unverified. Newly found risk: overlapping cron/page-open refreshes can store
-inconsistent jobs and ETag. Plan a database source-row lock and atomic full
-commit of jobs plus validator/count/freshness; HTTP stays outside the lock and
-stale outcomes never set freshness. Add red-first
-`@server/jobSources/syncAtomic.test.ts` and `@e2e/job-catalog-sync.e2e.ts`;
-use `@server/jobSources/catalogSyncStore.ts` if needed to keep sync under 300
-lines, and adapt `@server/jobSources/locationFiltering.test.ts` for interface
-compatibility. No new migration, dependency or activation; atomicity, sandbox
-304, exact required CI and canonical acceptance remain unverified.
+unverified. The repair addresses overlapping cron/page-open publications through
+the required `CatalogSyncStore.applyFetch` boundary. `sync.ts` owns orchestration;
+`catalogSyncStore.ts` owns persistence. Typed `CatalogFetchPublication` separates
+full lists from 304, and `CatalogFetchOutcome` separates applied from superseded
+responses; there is no optional non-atomic fallback. Public API contracts stay
+unchanged.
+
+HTTP and normalization finish before the transaction. The store locks the source
+row `FOR UPDATE`, then compares its pre-fetch snapshot: source/company IDs,
+provider, board token, evidence URL, status, opaque ETag, count and nullable
+`lastFetchedAt`. ETag bytes are compared exactly in JavaScript, including case
+and strong/weak form, independently of SQL collation; nullable fields normalize
+omitted values to null. A missing or changed snapshot makes delayed full/304
+successes and failures write nothing. A matching full response atomically commits
+all job upserts, missing-job closures and validator/count/freshness; a matching
+304 updates only source metadata and preserves every job. MySQL timestamps have
+second precision and are not revision tokens: equal stored snapshots can still
+match within one second, while every accepted full publication stays atomic.
+
+Runtime-worker evidence, confirmed by the primary: the three second-upsert,
+closure and metadata rollback regressions went from red to green; earlier focused
+runs passed **251 unique focused tests across 11 files** (263 executions; 12 Lever
+cases overlap). The earlier `pnpm check` exit **0** predates a subsequent type-only
+annotation change. The primary's reader review confirms the boundary.
+New coverage lives in `@server/jobSources/syncAtomic.test.ts` and
+`@server/jobSources/catalogSyncStore.test.ts`; existing store fixtures were
+adapted to the required boundary.
+
+Recovered final proof matches current bytes: **27/27** suite-source hashes and
+**1,199/1,199** composed-proof hashes match, verified by the worker and reviewed
+by the primary. The isolated MySQL **8.0.46** Playwright run of
+`@e2e/job-catalog-sync.e2e.ts` reports **12 passed, exit 0**, with zero unexpected,
+skipped or flaky cases. It proves the real source-row lock barrier, rollback on
+the second upsert/closure/metadata write, stale cron/page-open 304 handling,
+failure and source rebound.
+
+The composed local provider proof ran December 6, **19:23–19:24 UTC** through the
+default guarded Stripe Greenhouse provider and production Drizzle store against
+isolated localhost MySQL: the first **200** stored **751 jobs**; the second
+**304** transferred **0 body bytes**, preserved the all-column job fingerprint
+and source tag/count, kept the source verified and advanced freshness by one
+application-clock hour. This was an advanced application clock, not a one-hour
+wait, scheduler run or production acceptance. Read-only SQL confirms zero
+leftover fixture databases.
+
+Current root typecheck **TIMED OUT / NOT PASS** at **900 seconds** via SIGTERM,
+exit **143**, with zero TypeScript diagnostics. Strict typing of both new
+unit-fixture files and the e2e file passed (exit **0**, source hashes unchanged).
+The current 11-file Vitest run reports **249 passed / 2 failed**; the completed
+two-file single-worker retry reports **22 passed / 2 failed**. Both runs fail on
+the same **20-second timeouts**: `server/jobCatalogRoutes.test.ts` (Bengaluru
+through India) and `server/jobSources/locationFiltering.test.ts` (Chicago alias).
+No retry remains running; the cause is not yet established. Full suite/build
+reconciliation, exact-candidate required CI and canonical acceptance remain
+pending. No new migration, dependency or activation is claimed.
+
+Focused publication checks: design-token audit (**513 files**), deploy-migration
+lint and deploy-trigger coverage passed. The scope command returned exit **0**
+but its queue and scope checks reported `spawnSync git ENOBUFS`: **fail-open,
+not a scope pass**. Its scope comparison reads committed HEAD only, so it does
+not cover the uncommitted files. Manual diff-scope assertions cover the three
+authored documentation targets; uncommitted runtime changes still need their
+own scope validation after publication.
+
+Documentation scope: `@AGENTS.md` adds only the catalog-refresh owning row;
+`@docs/PRD.md` adds only source-freshness product truth; only this task's `owns`
+in `@docs/plans/assignments.json` gains those two paths and the explicitly
+authorized `@server/jobSources/catalogSyncStore.test.ts`.
+
+Primary-reported December 7 baseline, **before the transaction repair**:
+typecheck exited 0 and 175 focused tests passed. A real public Stripe board
+probe recorded 200 then 304 and 2.815 s elapsed; the 304 wrote no jobs and
+preserved the job fingerprint (temporary results reported by the primary).
+These results do not verify the repaired implementation or final head.
+Current repair evidence and the remaining gates are recorded above.
 
 
 ### SEARCH-board-discovery (Tier 2, D-465 (4), switch `BOARD_DISCOVERY_ENABLED`, off)
@@ -663,7 +731,7 @@ the 24-hour watch remain pending until their actual results are recorded.
 
 - SEARCH-careers-site-release: published branch checkpoint, not release-ready — GPT-6.1 Sol · c794 — 2026-12-04 — exact `385cd6833640589ba341d6650ab807cb88cff7ad` ([CI passed](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47378586107), [proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)); complete committed scope passes with five full-edit notices; audit failed/INCOMPLETE, local full-suite TIMEOUT/NOT PASS retained; switch false, no PR; skipped captures/plans are not UI proof, signed-in/canonical/24 h acceptance unverified; CI does not cover the later docs head.
 
-- SEARCH-board-conditional-reads: in progress — GPT-6.1 Sol · eabb — 2026-12-07 — [draft #2271](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2271); published implementation/recovery preserved; atomicity, sandbox 304, exact required CI and canonical acceptance unverified.
+- SEARCH-board-conditional-reads: in progress — GPT-6.1 Sol · eabb — 2026-12-07 — [draft #2271](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2271); MySQL/provider proof and strict unit/e2e typing passed; focused 249 passed/2 failed, completed retry 22 passed/2 failed (same 20-second Bengaluru/India and Chicago-alias timeouts, cause unestablished); root typecheck 900-second TIMEOUT/143, not passed; full suite/build, exact-candidate CI and canonical acceptance pending.
 - SEARCH-board-conditional-reads: in progress — Codex GPT-6 · 0409 — 2026-12-06 — official takeover 0f6f4bbb9; recovery d7edf8f26 preserved for integration; current tests, sandbox 304 and canonical acceptance remain unverified.
 - SEARCH-full-description: unblock — Cline · 5f37 — December 6, 2026 — lock `3c5432830`, inspected published checkpoint `c4c990bb1`; workspace-only continuation ruling preserves all unpublished files; runtime, source permission, required CI, captures and release remain unverified.
 

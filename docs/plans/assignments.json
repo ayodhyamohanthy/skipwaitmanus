@@ -1314,8 +1314,11 @@
         "server/jobSources/sync.test.ts",
         "server/jobSources/syncAtomic.test.ts",
         "server/jobSources/catalogSyncStore.ts",
+        "server/jobSources/catalogSyncStore.test.ts",
         "server/jobSources/locationFiltering.test.ts",
         "e2e/job-catalog-sync.e2e.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],

@@ -23,16 +23,22 @@ beforeEach(() => database.getDb.mockReset());
 const verified: CatalogSourceRow = { id: 7, companyId: 3, provider: "greenhouse", boardToken: "stripe", status: "verified" };
 const unverified: CatalogSourceRow = { id: 8, companyId: 4, provider: "greenhouse", boardToken: "missing", status: "unverified" };
 
-function fakeStore(): CatalogSyncStore & { calls: Record<string, unknown[][]> } {
-  const calls: Record<string, unknown[][]> = { loadSources: [], upsertJobs: [], closeMissing: [], markFetchOk: [], markFetchFailed: [] };
+function fakeStore() {
+  const calls: {
+    loadSources: Array<[]>;
+    applyFetch: Array<Parameters<CatalogSyncStore["applyFetch"]>>;
+    markFetchFailed: Array<Parameters<CatalogSyncStore["markFetchFailed"]>>;
+  } = { loadSources: [], applyFetch: [], markFetchFailed: [] };
   return {
     calls,
     async loadSources() { calls.loadSources.push([]); return [verified]; },
-    async upsertJobs(...a: unknown[]) { calls.upsertJobs.push(a); },
-    async closeMissing(...a: unknown[]) { calls.closeMissing.push(a); return 2; },
-    async markFetchOk(...a: unknown[]) { calls.markFetchOk.push(a); },
-    async markFetchFailed(...a: unknown[]) { calls.markFetchFailed.push(a); },
-  };
+    async applyFetch(...args: Parameters<CatalogSyncStore["applyFetch"]>) {
+      calls.applyFetch.push(args);
+      const [expected, publication] = args;
+      return { applied: true, closed: publication.notModified ? 0 : 2, count: publication.notModified ? expected.lastCount ?? 0 : publication.jobs.length };
+    },
+    async markFetchFailed(...args: Parameters<CatalogSyncStore["markFetchFailed"]>) { calls.markFetchFailed.push(args); },
+  } satisfies CatalogSyncStore & { calls: typeof calls };
 }
 
 const boardPayload = {
@@ -54,20 +60,24 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     expect(store.calls.loadSources).toHaveLength(0);
   });
 
-  it("a successful full fetch upserts every job and closes the missing", async () => {
+  it("publishes every normalized job and the validator through one atomic store operation", async () => {
     const store = fakeStore();
     const outcome = await syncOneSource(verified, store, new Date("2026-10-25T11:00:00Z"), okFetch as never);
     expect(outcome.ok).toBe(true);
-    const [jobs] = store.calls.upsertJobs[0] as [Array<{ externalId: string; level: number; locations: string[]; snippet: string }>];
+    expect(store.calls.applyFetch).toHaveLength(1);
+    const [expected, publication, now] = store.calls.applyFetch[0];
+    expect(publication.notModified).toBe(false);
+    if (publication.notModified) throw new Error("Expected a full board publication");
+    const jobs = publication.jobs;
     expect(jobs.map((j) => j.externalId)).toEqual(["1", "2"]);
     expect(jobs[0].level).toBe(assignJobLevel({ title: "Software Engineer", description: "Build things.", url: "https://boards.greenhouse.io/stripe/jobs/1" }).level);
     expect(jobs[0].snippet).toBe("Build things.");
     expect(jobs[1].locations).toEqual(["Remote"]);
     expect(jobs[1].workMode).toBe("remote");
-    const [sourceId, seen] = store.calls.closeMissing[0] as [number, string[]];
-    expect(sourceId).toBe(7);
-    expect(seen.sort()).toEqual(["1", "2"]);
-    expect(store.calls.markFetchOk[0]).toEqual([verified, 2, new Date("2026-10-25T11:00:00Z"), null]);
+    expect(expected).toEqual(verified);
+    expect(now).toEqual(new Date("2026-10-25T11:00:00Z"));
+    expect(publication.etag).toBeNull();
+    expect(outcome).toEqual({ ok: true, closed: 2, count: 2 });
   });
 
   it("keeps a failing source in the daily load set - one timeout is not permanent (F3)", () => {
@@ -78,14 +88,13 @@ describe("catalog refresh (D-174-job-catalog)", () => {
 
   it("restores a failing source after the next successful fetch (F3)", async () => {
     const row: CatalogSourceRow = { ...verified };
-    const okCalls: unknown[][] = [];
+    const okCalls: CatalogSourceRow[] = [];
     const store: CatalogSyncStore = {
       async loadSources() { return [row]; },
-      async upsertJobs() {},
-      async closeMissing() { return 0; },
-      async markFetchOk(...a: unknown[]) {
-        okCalls.push([{ ...(a[0] as CatalogSourceRow) }, a[1], a[2]]);
+      async applyFetch(expected, publication) {
+        okCalls.push(expected);
         row.status = statusAfterSuccessfulFetch(row.status);
+        return { applied: true, closed: 0, count: publication.notModified ? row.lastCount ?? 0 : publication.jobs.length };
       },
       async markFetchFailed(source) { if (source.status === "verified") row.status = "failing"; },
     };
@@ -97,7 +106,7 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     expect(recovered.ok).toBe(true);
     expect(row.status).toBe("verified");
     expect(okCalls).toHaveLength(1);
-    expect(okCalls[0][0]).toMatchObject({ id: 7, status: "failing" });
+    expect(okCalls[0]).toMatchObject({ id: 7, status: "failing" });
   });
 
   it("never promotes an unverified source on a successful fetch (F3)", () => {
@@ -111,9 +120,7 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     const notFound = async () => new Response("nope", { status: 404 });
     const outcome = await syncOneSource(verified, store, new Date(), notFound as never);
     expect(outcome.ok).toBe(false);
-    expect(store.calls.upsertJobs).toHaveLength(0);
-    expect(store.calls.closeMissing).toHaveLength(0);
-    expect(store.calls.markFetchOk).toHaveLength(0);
+    expect(store.calls.applyFetch).toHaveLength(0);
     expect(store.calls.markFetchFailed).toHaveLength(1);
   });
 
@@ -121,7 +128,7 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     const store = fakeStore();
     const notFound = async () => new Response("nope", { status: 404 });
     await syncOneSource(unverified, store, new Date(), notFound as never);
-    expect(store.calls.upsertJobs).toHaveLength(0);
+    expect(store.calls.applyFetch).toHaveLength(0);
     expect(store.calls.markFetchFailed).toHaveLength(1);
     expect(store.calls.markFetchFailed[0][0]).toMatchObject({ id: 8, status: "unverified" });
   });
@@ -136,33 +143,33 @@ describe("conditional source refresh", () => {
     const store = fakeStore();
     const fetchImpl = vi.fn(async () => new Response(null, { status: 304, headers: { etag: '"old"' } }));
     expect(await syncOneSource(row, store, now, fetchImpl)).toEqual({ ok: true, closed: 0, count: 17 });
-    expect(store.calls.upsertJobs).toHaveLength(0);
-    expect(store.calls.closeMissing).toHaveLength(0);
     expect(store.calls.markFetchFailed).toHaveLength(0);
-    expect(store.calls.markFetchOk).toEqual([[row, 17, now, 'W/"old"']]);
+    expect(store.calls.applyFetch).toEqual([[row, { notModified: true }, now]]);
     expect(fetchImpl).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ headers: expect.objectContaining({ "if-none-match": source.etag }) }));
   });
 
-  it.each([null, '"new"', "*", `"${"a".repeat(254)}"`])("commits the usable 200 validator only after the full list and closures: %s", async etag => {
-    const order: string[] = [];
+  it.each([null, '"new"', "*", `"${"a".repeat(254)}"`])("publishes the usable 200 validator together with the full list: %s", async etag => {
     const store = fakeStore();
-    store.upsertJobs = async jobs => { order.push("upsert"); expect(jobs).toHaveLength(2); };
-    store.closeMissing = async (_id, seen) => { order.push("close"); expect(seen).toEqual(["1", "2"]); return 1; };
-    store.markFetchOk = async (...args) => { order.push("commit"); expect(args).toEqual([source, 2, now, etag === '"new"' ? etag : null]); };
     const fetchImpl = async () => new Response(JSON.stringify(boardPayload), { headers: etag ? { etag } : {} });
-    expect(await syncOneSource(source, store, now, fetchImpl)).toEqual({ ok: true, closed: 1, count: 2 });
-    expect(order).toEqual(["upsert", "close", "commit"]);
+    expect(await syncOneSource(source, store, now, fetchImpl)).toEqual({ ok: true, closed: 2, count: 2 });
+    expect(store.calls.applyFetch).toEqual([[source, { notModified: false, jobs: expect.any(Array), etag: etag === '"new"' ? etag : null }, now]]);
+    const publication = store.calls.applyFetch[0][1];
+    if (publication.notModified) throw new Error("Expected a full board publication");
+    expect(publication.jobs).toHaveLength(2);
   });
 
-  it.each(["upsertJobs", "closeMissing"] as const)("%s failure never commits the new validator or successful freshness", async operation => {
+  it("propagates a failed atomic publication without marking a successful HTTP read as failing", async () => {
     const store = fakeStore();
-    store[operation] = vi.fn(async () => { throw new Error("write failed"); });
+    store.applyFetch = vi.fn(async () => { throw new Error("write failed"); });
     await expect(syncOneSource(source, store, now, async () => new Response(JSON.stringify(boardPayload), { headers: { etag: '"new"' } })))
       .rejects.toThrow("write failed");
-    expect(store.calls.markFetchOk).toHaveLength(0);
     expect(store.calls.markFetchFailed).toHaveLength(0);
     expect(source.etag).toBe('W/"old"');
-    if (operation === "upsertJobs") expect(store.calls.closeMissing).toHaveLength(0);
+  });
+
+  it("reports no persisted count or freshness for a superseded response", async () => {
+    const store: CatalogSyncStore = { ...fakeStore(), applyFetch: async () => ({ applied: false, closed: 0, count: 0 }) };
+    expect(await syncOneSource(source, store, now, okFetch)).toEqual({ ok: false, closed: 0, count: 0 });
   });
 
   it.each(["network", "provider", "json", "payload", "stream"])("%s failure changes neither jobs, validator nor successful timestamp", async failure => {
@@ -174,9 +181,7 @@ describe("conditional source refresh", () => {
       return new Response(failure === "json" ? "not json" : '{"jobs":[{"id":"bad"}]}', { headers: { etag: '"bad"' } });
     };
     expect(await syncOneSource(source, store, now, fetchImpl)).toEqual({ ok: false, closed: 0, count: 0 });
-    expect(store.calls.upsertJobs).toHaveLength(0);
-    expect(store.calls.closeMissing).toHaveLength(0);
-    expect(store.calls.markFetchOk).toHaveLength(0);
+    expect(store.calls.applyFetch).toHaveLength(0);
     expect(store.calls.markFetchFailed).toHaveLength(1);
     expect(source).toMatchObject({ etag: 'W/"old"', lastCount: 17 });
   });
@@ -194,10 +199,6 @@ describe("conditional source refresh", () => {
     await syncOneSource(rows[0], store, now, async () => new Response(null, { status: 304 }));
     expect(fixture.rows(catalogJobs)).toEqual(jobsBefore);
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ status: "verified", lastFetchedAt: now, lastCount: 17, etag: source.etag });
-    await store.markFetchOk(source, 2, now, '"replacement"');
-    expect(fixture.rows(companyJobSources)[0]).toMatchObject({ lastCount: 2, etag: '"replacement"' });
-    await store.markFetchOk(source, 2, now, "*");
-    expect(fixture.rows(companyJobSources)[0].etag).toBeNull();
   });
 
   it("a full response without ETag clears the obsolete tag and the next read is unconditional", async () => {
