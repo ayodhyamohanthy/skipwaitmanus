@@ -1,9 +1,8 @@
 import { Gift, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
+import { z } from "zod";
 import { readCookieConsent } from "@/components/CookieConsent";
-import { BANDED_OFFER_PATH } from "@/components/plans/bandedSales";
-import { parseSummary } from "@/components/plans/billingApi";
 import { readApiJson } from "@/lib/apiResponse";
 import { cn } from "@/lib/utils";
 import {
@@ -12,6 +11,15 @@ import {
   shouldShowClaimOffer,
 } from "@shared/earlyBirdOffer";
 import { bandedOfferResponseSchema } from "@shared/subscriptionManagement";
+
+const BANDED_OFFER_ENDPOINT = "/api/chargebee/banded/offer";
+
+const summaryPaidCheckSchema = z.object({
+  summary: z.object({
+    plan: z.string(),
+    subscriptionStatus: z.string().nullish(),
+  }),
+});
 
 export type ClaimOfferButtonVariant = "sidebar" | "compact" | "floating";
 
@@ -82,20 +90,21 @@ export function useClaimOfferPaidPlanBlocked({
         const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
         const [summaryRes, offerRes] = await Promise.all([
           fetch("/api/credits/summary?role=job_seeker", { credentials: "include", headers }),
-          fetch(BANDED_OFFER_PATH, { credentials: "include", headers }),
+          fetch(BANDED_OFFER_ENDPOINT, { credentials: "include", headers }),
         ]);
         if (!summaryRes.ok) {
           if (!cancelled) setSignedInBlocked(true);
           return;
         }
         const summaryJson = await readApiJson<Record<string, unknown>>(summaryRes, "Could not verify plan");
-        const summary = parseSummary(summaryJson);
-        if (!summary) {
+        const parsedSummary = summaryPaidCheckSchema.safeParse(summaryJson);
+        if (!parsedSummary.success) {
           if (!cancelled) setSignedInBlocked(true);
           return;
         }
-        const status = (summary.subscriptionStatus ?? "").toLowerCase();
-        if (summary.plan !== "free" && (status === "active" || status === "non_renewing")) {
+        const { plan, subscriptionStatus } = parsedSummary.data.summary;
+        const status = (subscriptionStatus ?? "").toLowerCase();
+        if (plan !== "free" && (status === "active" || status === "non_renewing")) {
           if (!cancelled) setSignedInBlocked(true);
           return;
         }

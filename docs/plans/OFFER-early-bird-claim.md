@@ -80,5 +80,5 @@ Matching the owner's reference screenshot (`18.50.33`):
 
 - `OFFER-early-bird-contracts`: done — merged in [PR #2168](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2168) (`shared/earlyBirdOffer.ts`, `EARLY_BIRD_OFFER_ENABLED = false`).
 - `OFFER-claim-button-shell`: in progress — Gemini · d477 — 2026-12-06 — branch `agent/queue/offer-claim-button-shell`; implements `GoalClaimOfferButton`, `LandingClaimOfferPill` and `useShellClaimOfferSlots`, mounted in `GoalShell` / `GoalAppShell` / `AppShell` (`claimOfferSlot` + `phoneClaimOfferSlot`), `GoalLandingV9`, and `GoalMobileLanding` behind `EARLY_BIRD_OFFER_ENABLED = false`.
-- `OFFER-early-bird-pricing-ui`: synced to D-477 (4-col Free + INR/USD toggle atop `PLANS-four-col-toggle`) — Antigravity — 2026-12-05.
+- `OFFER-early-bird-pricing-ui`: done — merged in [PR #2232](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2232) (`PlansV2`, `PlansV2Connected`, `BandedPlanAction`, `GoalPricing`; static/live `BETA · Early bird pricing` presentation, checkmarks, `Claim <Plan>` CTA copy).
 - `OFFER-early-bird-release`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.
