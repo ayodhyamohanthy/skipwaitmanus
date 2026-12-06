@@ -399,7 +399,7 @@ Handoff: [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/211
 
 ### SEARCH-full-description (Tier 2, D-465 (6), switch `JOB_FULL_DESCRIPTION_ENABLED`, off)
 
-**Status:** GPT-6.1 Sol · e30b — Dec 7 converter checkpoint; Dec 6 takeover `98f326548`, main integrated at `e4da7e6c8`; 204 focused tests pass (105 content + 99 shared, overlapping prior 177) and final typecheck passes after TS2802 correction; flag false; provider/API/UI/captures/CI/release pending.
+**Status:** GPT-6.1 Sol · e30b — Dec 7 store import checkpoint on `ddc3ad3de`; Dec 6 takeover `98f326548`, main integrated at `e4da7e6c8`; 272 integrated store/content/contract tests pass; prior typechecks passed, whole-app recheck pending; old compatibility timeout retained; flag false; MySQL/provider/API/UI/captures/CI/release pending.
 
 Planned dark path under construction: the job detail panel (`/jobs`, catalog-backed company pages) must show the stored summary at once, then the full description from that job's own posting:
 1. Public `GET /api/jobs/:id/description` accepts only positive safe-integer numeric catalog IDs, never a user-supplied URL, provider token or standalone discovered-job string ID. Before any provider read or cached response, require an open catalog job, a listed company and a verified source belonging to that same company. Off must answer 404 before store/provider work; cached content never bypasses current eligibility.
@@ -530,6 +530,52 @@ Local proof recorded December 7 on shared checkpoint `a4ebb2e13`, with existing 
 These are pure converter/contract checks, with no provider I/O, mounted API/UI,
 schema/config/dependency change or activation. `JOB_FULL_DESCRIPTION_ENABLED`
 stays false; provider/API/UI/captures/required CI/build/release proof remains pending.
+
+#### December 7 e30b read-only store import checkpoint
+
+Import only reviewed `@server/jobDescriptionStore.ts` (80 lines) and
+`@server/jobDescriptionStore.test.ts` (234 lines) from isolated base `a4ebb2e13`
+into authoritative converter head `ddc3ad3de`, using byte-identical patches and
+source/destination SHA-256 checks. This packet's short receipt and two current
+e30b status lines are the only other edits; the existing precheck still applies.
+Run store + converter + shared-description suites together with one worker;
+record the actual integrated result below, with no new whole-app typecheck.
+
+Exports: strict `jobDescriptionRecordSchema`, inferred `JobDescriptionRecord`,
+`JobDescriptionDatabase.execute(SQL): Promise<object>`, `JobDescriptionStore.get(number)`,
+`createJobDescriptionStore({database?})` and `JobDescriptionStoreUnavailableError`.
+Validate positive safe IDs before lazy database acquisition; one bound-ID SELECT
+joins `c.id=j.companyId` and `s.id=j.sourceId AND s.companyId=j.companyId`, then
+requires open/listed/verified before `LIMIT 1`. Strict raw mysql2 tuple/one-row
+validation rechecks company ownership, eligibility and requested ID; preserves
+bounded opaque source fields, derives provider/name/URL constraints from shared
+contracts, and rejects unsafe or padded URLs. Only an empty valid query is null;
+missing database is typed failure and executor failures propagate. Internal source
+metadata is never a public response. No fetch, cache, API mount or activation.
+
+Earlier isolated evidence remains: expected missing-module red; five suites
+**273 passed / 1 timeout**, then existing-store-only **28 passed / the same timeout**
+at `server/jobExplorerStore.test.ts:142` (location hierarchy/gazetteer, 20 seconds).
+That existing test has no source import path to the description store. Scratch
+`pnpm check` passed; these focused/type checks are not full compatibility green.
+Actual earlier logs remain `search-description-e30b-store-{red,green,typecheck}.log`
+under the approved local `opencode` directory. Do not retry or alter that existing
+test, location dependencies or Vitest timeouts in this checkpoint.
+
+Integrated local proof on `ddc3ad3de`, December 7:
+- `pnpm vitest run server/jobDescriptionStore.test.ts server/jobDescriptionContent.test.ts shared/jobDescription.test.ts --maxWorkers=1`
+  passed **272 tests in three files**, exit 0 (68 store + 105 converter + 99 shared;
+  overlapping earlier checkpoints, not an additive total), duration 11.04 seconds.
+  Actual output: approved local `search-description-e30b-store-integrated-green.log`.
+- Both source/destination SHA-256 pairs matched and `cmp` passed for each reviewed
+  store file. `git diff --check` and the exact three-file scope assertion passed.
+  No new whole-app typecheck or existing compatibility-test retry ran here.
+
+Next proof: use the existing native MySQL **8.0.46** binary with a fresh owned
+datadir/socket and reviewed `0120` catalog migration, never an existing database.
+Real MySQL, transport/backend/API/provider/UI integration, whole-app validation,
+required CI and canonical acceptance remain pending. `JOB_FULL_DESCRIPTION_ENABLED`
+stays false; no production or activation proof is claimed.
 
 #### Takeover/read receipt (in progress; no new decision)
 
@@ -835,7 +881,7 @@ The production build also passed. Integrated full CI, canonical captures and
 the 24-hour watch remain pending until their actual results are recorded.
 
 ## Status
-- SEARCH-full-description: converter checkpoint — GPT-6.1 Sol · e30b — Dec 7 progress — Dec 6 claim `98f326548`, merge `e4da7e6c8`; 204 focused tests pass (105 content + 99 shared, overlapping prior 177) and final typecheck passes after TS2802 correction; flag false; provider/API/UI/captures/CI/release pending.
+- SEARCH-full-description: store import checkpoint — GPT-6.1 Sol · e30b — Dec 7 on `ddc3ad3de`; Dec 6 claim `98f326548`, merge `e4da7e6c8`; 272 integrated store/content/contract tests pass; prior typechecks passed, whole-app recheck pending; old compatibility timeout retained; flag false; MySQL/provider/API/UI/captures/CI/release pending.
 - SEARCH-careers-site-release: make green — GPT-6.1 Sol · cc3a — 2026-12-06 — takeover `0a833c3dd` on [draft #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), integrating main `af18cfb00` and preserving both packet updates; switch false, exact-head CI/source matrix/UI/canonical/24 h acceptance unverified.
 - SEARCH-careers-site-release: in progress — GPT-6.1 Sol · ea07 — 2026-12-05 — [draft PR #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), source `7495dffa8`, [CI 47531757638 green](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47531757638); 57-attempt audit incomplete (complete JobPosting/restricted-linked-unread missing); switch false, UI/canonical/24 h acceptance unverified.
 - SEARCH-careers-site-release: in progress — Cline GPT-6 · 63e0 — 2026-12-05 — continuation `a10d7b489`, integrated main `c5b761ecc` at `4bc078c40`; 156 focused tests/typecheck/build pass; audit provenance and receipt preservation repaired, source matrix/canonical captures/24 h acceptance remain unverified, switch false.
