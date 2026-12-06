@@ -22,8 +22,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { LANDING_REFERRAL_COST, ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
 import { CREDIT_PACKS_ON_SALE, FREE_PLAN } from "../shared/planCatalog";
-import { LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
-import { LANDING_FAQ, GOAL_FOOTER_COLS, GOAL_LANDING_BAND_H2, GOAL_LANDING_BAND_LEAD, GOAL_LANDING_COMPARE_COLUMN, GOAL_LANDING_COMPARE_H2, GOAL_LANDING_COMPARE_ROWS, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD, GOAL_LANDING_EXPLORE_NOTE, GOAL_LANDING_FAIR_H2, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_FIGURES_TEXT, GOAL_LANDING_FOOTER_BLURB, GOAL_LANDING_H1, GOAL_LANDING_HERO_LEAD, GOAL_LANDING_KICKER, GOAL_LANDING_QUOTE, GOAL_LANDING_QUOTE_LEAD, GOAL_LANDING_QUOTE_REST, GOAL_LANDING_STEPS_H2, GOAL_LANDING_TRUST_H2_PARTS, goalLandingFairRules, goalLandingSteps, goalLandingTrust, LANDING_EMPLOYER_LINK, LANDING_EXPLORE, LANDING_GUIDES, MOBILE_LANDING_V2 } from "../shared/landingContent";
+import { HOME_FAQ, LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
+import { GOAL_FOOTER_COLS, GOAL_LANDING_BAND_H2, GOAL_LANDING_BAND_LEAD, GOAL_LANDING_COMPARE_COLUMN, GOAL_LANDING_COMPARE_H2, GOAL_LANDING_COMPARE_ROWS, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD, GOAL_LANDING_EXPLORE_NOTE, GOAL_LANDING_FAIR_H2, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_FIGURES_TEXT, GOAL_LANDING_FOOTER_BLURB, GOAL_LANDING_H1, GOAL_LANDING_HERO_LEAD, GOAL_LANDING_KICKER, GOAL_LANDING_QUOTE, GOAL_LANDING_QUOTE_LEAD, GOAL_LANDING_QUOTE_REST, GOAL_LANDING_STEPS_H2, GOAL_LANDING_TRUST_H2_PARTS, goalLandingFairRules, goalLandingSteps, goalLandingTrust, LANDING_EMPLOYER_LINK, LANDING_EXPLORE, LANDING_GUIDES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { publicRoute } from "../shared/publicRoutes";
 import { GUIDES } from "../client/src/content/guides";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
@@ -286,8 +286,8 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const policyLinks = PUBLIC_PAGES.map(page => ({ route: page.route, title: require(page.route).title }));
   const home = require("/");
   const landing = landingSnapshot(policyLinks);
-  // The landing prints LANDING_FAQ (desktop and phone), so the FAQPage markup below describes visible text only.
-  write("/", renderPublicPage(template, home, landing, { extraJsonLd: [faqJsonLd(LANDING_FAQ)] }), landing.length);
+  // The landing prints HOME_FAQ (desktop and phone), so the FAQPage markup below describes visible text only.
+  write("/", renderPublicPage(template, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)] }), landing.length);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main().catch(error => { console.error(error); process.exit(1); });

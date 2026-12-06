@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main } from "./prerender-public-pages";
 import { PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { GUIDES } from "../client/src/content/guides";
-import { GOAL_LANDING_H1, LANDING_FAQ, MOBILE_LANDING } from "../shared/landingContent";
+import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
+import { GOAL_LANDING_H1, MOBILE_LANDING } from "../shared/landingContent";
 import { JSDOM } from "jsdom";
 
 /**
@@ -117,7 +118,8 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
     expect(home).toContain(GOAL_LANDING_H1);
     expect(home).toContain('"@type":"FAQPage"');
-    for (const entry of LANDING_FAQ) {
+    expect(HOME_FAQ.length).toBeGreaterThanOrEqual(3);
+    for (const entry of HOME_FAQ) {
       expect(home, `printed question: ${entry.question}`).toContain(`>${entry.question}</h3>`);
     }
     const dom = new JSDOM(home);

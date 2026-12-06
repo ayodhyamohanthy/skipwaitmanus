@@ -1,7 +1,10 @@
 import { LANDING_FAQ, LANDING_FAQ_HEADING } from "@shared/landingContent";
 
+/** The cost answer carries the full credit rule (D-063) and is long; it lives on /pricing and in the fair rules, so the home block keeps the three short answers. */
+export const HOME_FAQ = LANDING_FAQ.filter(item => item.question !== "What does it cost?");
+
 /**
- * Visible questions on the landing. The same LANDING_FAQ entries are also written as FAQPage
+ * Visible questions on the landing. The same HOME_FAQ entries are also written as FAQPage
  * structured data by the prerender, so the markup only ever describes text a visitor can read.
  */
 export function LandingFaq() {
@@ -13,7 +16,7 @@ export function LandingFaq() {
         </p>
         <h2 className="mt-4 text-[26px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">{LANDING_FAQ_HEADING}</h2>
         <div className="mt-8 gdesk:mt-10">
-          {LANDING_FAQ.map(item => (
+          {HOME_FAQ.map(item => (
             <div key={item.question} className="border-t border-g-hairline py-5">
               <h3 className="text-[17px] font-semibold gdesk:text-[20px]">{item.question}</h3>
               <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">{item.answer}</p>
