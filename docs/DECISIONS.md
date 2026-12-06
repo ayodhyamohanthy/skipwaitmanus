@@ -2332,3 +2332,27 @@ and MySQL proof belongs to the packet/PR; protected CI and composed acceptance
 remain separate. Loop L6; measure successful additions and recovery, never an
 invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
 journey and entry/review docs use D-370's edit scope without changing other rows.
+
+## December 7 best referral bets implementation-boundary execution receipt (D-456/D-475)
+
+First integration-scope registration for `MATCH-best-bets`, holder
+`GPT-6.1 Sol · 1967`, checked through D-478. D-475 (4) reopens the D-456 dark
+build; this receipt adds no owner decision or completion/activation proof.
+
+Registered contract: authenticated self-only `GET /api/best-bets`, `private,
+no-store`, rejecting query parameters and caller-supplied actor input. Runtime
+registration and client share `BEST_BETS_ENABLED = false` in `shared/bestBets.ts`;
+off returns 404 before identity/storage reads and shows no UI. No résumé read or
+provider call: use saved role/title, experience-band and location preferences.
+Only listed, source-bound open catalog jobs with one-hour freshness qualify;
+rank deterministically by fit, then current capacity as a tie-break, at most 10,
+with no guarantee of a referral or outcome.
+
+Register mounts on `/explore` (the seeker home destination; `HomeSignedIn`
+redirects there) and `/jobs`, retaining the original referral draft through
+`/start` and existing cost/access checks. Reuse read-only own-employer/block
+exclusions; no identity, money or privacy expansion, schema, migration or new
+environment override. This is a source switch, with no Worker/env-validator
+wiring. Loop L6; measure requests from best bets and referral rate versus search.
+Runtime, local tests, required CI and canonical activation remain **UNVERIFIED /
+in progress**; `MATCH-best-bets-release` retains its own flip gates.

@@ -16269,7 +16269,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "MATCH-best-bets",
@@ -16287,9 +16287,26 @@
         "shared/bestBets.test.ts",
         "client/src/components/home/BestBets.tsx",
         "client/src/components/home/BestBets.test.tsx",
-        "docs/plans/TOP-features.md"
+        "docs/plans/TOP-features.md",
+        "server/bestBetsStore.ts",
+        "server/bestBetsStore.test.ts",
+        "server/bestBetsRoutes.ts",
+        "server/bestBetsRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/bestBets.integration.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "design/goal-ui/captures/match-best-bets/**",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "AGENTS.md",
+        ".env.example"
       ],
-      "note": "Switch BEST_BETS_ENABLED off. Deterministic matching, no paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+      "note": "D-475 (4) reopens this dark build under D-456; the D-461 go-live parking hold is superseded. BEST_BETS_ENABLED stays default-off as the shared source constant in shared/bestBets.ts, with no environment override. Saved-profile-only role/title, experience-band and location preferences; deterministic fit-first ranking with current capacity only as a tie-break, no resume/provider call or paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search. First integration-scope registration checked through D-478; runtime/local tests/required CI/canonical activation remain unverified/in progress. MATCH-best-bets-release retains its own flip gates."
     },
     {
       "id": "MATCH-best-bets-release",
