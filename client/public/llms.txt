@@ -12,6 +12,7 @@ How it works, in plain facts:
 ## Public pages
 - [For employees who want to refer](https://skipwait.me/for-employees): verify a work email and review private referral requests; referrers are never paid
 - [How to apply for jobs](https://skipwait.me/how-to-apply-for-jobs): where to apply for jobs, and how a referral from a verified employee fits next to job boards and careers pages
+- [Job applying platforms](https://skipwait.me/job-applying-platforms): the types of platforms where people apply for jobs, how to get an application read, and where a referral fits
 - [Referral vs job boards](https://skipwait.me/skipwait-vs-job-boards): how a referral differs from applying on a job board, and why to use both
 - [What is skipwait.me](https://skipwait.me/what-is-skipwait): skipwait.me lets job seekers send a private referral request to verified employees, who decide whether to help. Nobody is paid.
 - [Find a referral](https://skipwait.me/explore): search companies, job titles or a job link
