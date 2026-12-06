@@ -30,8 +30,8 @@ export async function jobPlaceFilter(
     locations.add(value.locations);
   }
   const clauses: SQL[] = [];
-  for (const [mode, locations] of byMode) {
-    const list = [...locations];
+  for (const [mode, locations] of Array.from(byMode.entries())) {
+    const list = Array.from(locations);
     for (let offset = 0; offset < list.length; offset += 200) {
       const clause = and(eq(columns.workMode, mode), inArray(columns.locations, list.slice(offset, offset + 200)));
       if (clause) clauses.push(clause);

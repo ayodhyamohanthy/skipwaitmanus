@@ -14,9 +14,9 @@ export interface JobPlaceResolver {
 type Place = Readonly<GazetteerPlace>;
 type PlaceContext = { readonly place: Place; readonly ancestors: readonly Place[]; readonly terms: ReadonlySet<string> };
 
-const marks = /\p{M}/gu;
-const nonLetters = /[^\p{L}\p{N}]+/gu;
-const remoteWord = /(^|[^\p{L}\p{N}])remote($|[^\p{L}\p{N}])/iu;
+const marks = new RegExp("\\p{M}", "gu");
+const nonLetters = new RegExp("[^\\p{L}\\p{N}]+", "gu");
+const remoteWord = new RegExp("(^|[^\\p{L}\\p{N}])remote($|[^\\p{L}\\p{N}])", "iu");
 const fold = (value: string): string => value.normalize("NFKD").replace(marks, "").toLowerCase().replace(nonLetters, " ").trim();
 const normalizedTerms = (value: string): readonly string[] => Array.from(new Set([
   fold(value), ...locationTerms(value).map(fold),
@@ -24,8 +24,8 @@ const normalizedTerms = (value: string): readonly string[] => Array.from(new Set
 
 function parseLocation(value: string): { readonly remote: boolean; readonly parts: readonly string[] } {
   const remote = remoteWord.test(value);
-  const text = value.replace(remoteWord, " ").replace(/^\s*in\b[\s,]*/iu, "");
-  const parts = text.split(",").flatMap(part => part.split(/\s+in\s+/iu)).map(part => part.trim()).filter(Boolean);
+  const text = value.replace(remoteWord, " ").replace(/^\s*in\b[\s,]*/i, "");
+  const parts = text.split(",").flatMap(part => part.split(/\s+in\s+/i)).map(part => part.trim()).filter(Boolean);
   return { remote, parts };
 }
 
@@ -47,7 +47,7 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     if (place.kind === "country") byCountry.set(place.countryCode, place);
     if (place.kind === "region") byRegion.set(place.regionCode, place);
     const terms = [place.name, place.asciiName, ...place.aliases, ...(place.kind === "country" ? [place.countryCode] : [])];
-    for (const term of new Set(terms.map(fold).filter(Boolean))) {
+    for (const term of Array.from(new Set(terms.map(fold).filter(Boolean)))) {
       const candidates = byTerm.get(term) ?? [];
       candidates.push(place);
       byTerm.set(term, candidates);
