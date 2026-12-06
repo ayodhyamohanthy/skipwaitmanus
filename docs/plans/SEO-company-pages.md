@@ -177,6 +177,55 @@ For each child, first sync its contract/scope with current main and inspect actu
 
 The parent first lands executable composed QA while the feature stays off if necessary; only its separately verified release commit sets `COMPANY_SEO_ENABLED=true`. Rollback sets that one switch false, restores ordinary directory pass-through, stops new cache creation/refresh and removes this inventory from sitemap publication, retaining the table and ordinary request recovery. No dependency or new service is approved by this packet.
 
+### December 6 backend continuation: read receipt and 10/10 precheck
+
+`GPT-6.1 Sol · e880` continues D-475's reopened backend on
+`agent/queue/seo-company-backend-routes`, integrating main `b6762a744` in
+`9fbcb333a`. The primary read decisions through D-477 and the complete execution
+addenda, current entry docs, this packet and the previous repo-only outcome.
+[#1994](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1994) delivered storage
+only; the inherited baseline rerun passed 70 store + 45 snapshot + 72 shared =
+187 tests. The primary identified migration 0133's production receipt in
+[deploy 46822603727](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46822603727);
+this checkpoint does not independently reverify it or revise migration status.
+The goal remains identical truthful public facts for company discovery and loops
+L1/L2, with no authority, money or identity change; `COMPANY_SEO_ENABLED=false`.
+
+10/10 requires seekers and assistants, on any device, entry path, country and
+supported language, to receive the same current public facts. Referrers and
+private people never enter this inventory. Missing, expired, corrupt and outage
+states stay explicit; concurrency, replay and failed transactions recover without
+losing successful evidence. The new store e2e exercises the exported MySQL factory
+against immutable 0133 in per-test local disposable databases; missing MySQL fails,
+never skips. Keyboard, screen-reader, phone, slow/offline-network journeys and
+live screenshots remain edge/web/parent release obligations, unverified here.
+
+Human: a seeker finding a company page wants real jobs and fears a dead end or
+private-data leak. Reduce uncertainty (Hirsh, Mar & Peterson 2012, cited in
+[`docs/PSYCHOLOGY.md`](../PSYCHOLOGY.md)) through explicit freshness/failure rules;
+they should thank us if shown exactly how those rules work. This storage-only
+checkpoint claims no new audience funnel results or completed UI journey.
+
+The store checkpoint adds 13 database cases covering concurrent committed
+reservations, reverse completion, mutation-free replay/conflict, trigger-induced
+rollback/retry, factory restart, exact BIGINT reads/overflow, six-hour expiry,
+corrupt evidence, stable/changed lastmod and binary keyset continuation. Fictional
+`.com` fixtures pass 21 production serializer checks during test discovery before
+any database connection; these checks establish valid fixtures, not SQL execution.
+`drizzle(connectionPool.pool)` retains the production factory's database type
+without a cast. No local MySQL/Docker is installed; database execution remains
+unverified and missing MySQL is a hard failure in the existing MySQL 8 CI path.
+
+Local evidence logs in the approved session temporary directory:
+`seo-company-baseline-e880-2i9gbzby.log` (187 baseline tests, exit 0) and
+`seo-company-store-e880-discovery-fixed.log` (21 serializer checks, 13 discovered,
+exit 0). The explicit e2e typecheck uses an external temporary config extending
+the repository config and including the e2e file, because `pnpm check` excludes it.
+`NODE_OPTIONS=--max-old-space-size=6144 pnpm exec tsc -p <external-config>` passed
+with exit 0 and no diagnostics (`seo-company-store-e880-e2e-types.log`);
+`git diff --check` passed. These are fixture/discovery/compiler results; none
+establish MySQL transaction behavior or release acceptance.
+
 ## 7. Red-first tests and controls
 
 Builders write behavioural tests before logic; a missing new feature is the expected initial failure, not a reason to weaken an existing test.
@@ -233,6 +282,6 @@ Primary technical references read December 1, 2026 (rationale, not product accep
 ## Status
 
 - SEO-company-migration: landing — GPT-6.1 Sol · da20 — 2026-12-02 — [#1909](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1909): integrated main `dbcb8a91a`, preserved 0133 and its 16 MySQL cases; prior [CI 46780627592](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46780627592) passed; integrated-head CI and production checksum/readiness remain unverified.
-- SEO-company-backend: in progress — GPT-6.1 Sol · f62b — 2026-12-03 — snapshot/storage/SELECT-only readiness checkpoint: 70 store + 45 snapshot + 72 shared + 19 reconcile + 20 deploy-guard = 226 tests passed; all 12 missing-SEO-column cases reproduced red before readiness additions; four TS2737 errors fixed with BigInt constructors; pnpm check and pnpm build passed; routes/refresh/real-MySQL storage proof/full gate/activation UNVERIFIED; COMPANY_SEO_ENABLED remains false.
+- SEO-company-backend: in progress — GPT-6.1 Sol · e880 — 2026-12-06 — main `b6762a744` integrated in `9fbcb333a`; inherited storage/snapshot/shared baseline 187 passed; 13 MySQL cases discovered, 21 production serializer fixture checks passed, explicit e2e typecheck and `git diff --check` passed (exit 0; local evidence logs above); runtime MySQL/routes/refresh/full gate/release UNVERIFIED; `COMPANY_SEO_ENABLED=false`.
 - SEO-company-pages architecture: GPT-6.1 Sol · 0e35, 2026-12-01 — claim `e9eb10e0c`; packet/five-row split, 244 focused tests, registry invariants, decision-ID check and typecheck passed; implementation, migration, activation and live acceptance unverified.
 - SEO-company-contracts: done — GPT-6.1 Sol · 32af — 2026-12-01 — source `af4130853`, PR #1880, CI `46677209287` (11,131 tests passed/18 skipped); local full gate 600s timeout/incomplete, separate build/focused/audits passed; SEO off, parent runtime/live acceptance unverified.

@@ -33,7 +33,7 @@ Pilot at a few directory companies for two weeks, decided up front. Pass: opt-in
 | OPEN-seeker-optin | 1 | OPEN-schema | `server/openToReferralsStore.ts`, `server/openToReferralsSeekerRoutes.ts`, `client/src/components/requests/OpenToReferralsPrompt.tsx`, `client/src/pages/explore/useAskComposer.tsx` (mount only), their tests |
 | OPEN-referrer-cards | 1 | OPEN-schema | `server/openToReferralsCards.ts`, `server/openToReferralsReferrerRoutes.ts`, `client/src/components/referrer-home/OpenCandidates.tsx`, `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx` (mount only), their tests |
 | OPEN-interest-inbox | 1 | OPEN-seeker-optin, OPEN-referrer-cards | `server/openToReferralsInterest.ts`, `client/src/components/requests/InterestedInYou.tsx`, `client/src/pages/MyRequests.tsx` (tabs), their tests |
-| OPEN-metrics | 2 | OPEN-schema | `server/openToReferralsMetrics.ts`, an admin read route and panel, their tests |
+| OPEN-metrics | 2 | OPEN-schema | `shared/openToReferralsMetrics.ts`, `shared/openToReferralsMetrics.test.ts`, `server/openToReferralsMetrics.ts`, `server/openToReferralsMetrics.test.ts`; admin route/panel scope added before later integration |
 | OPEN-release | 1 | all above | `shared/openToReferrals.ts` (switch and allowlist only), captures under `design/goal-ui/captures/open-to-referrals/` |
 
 Contracts first (AGENTS.md "Lock contracts before logic"): the contracts row writes the Zod schemas, the exact DDL blueprint the migration copies (consents, targets, interests; unique open interest per referrer-seeker pair; weekly cap enforced in the write transaction, race-safe), the card field list and the event names. The migration is additive with no backfill and is accepted in production before schema-dependent code lands. Every route: verified identity first, ownership predicates on every read and write, cross-user access tests, rate limits, `private, no-store`. Every UI: loading, empty, error and offline states, captures at 1280 and 390.
@@ -240,7 +240,156 @@ broad run without claiming a full pass. Exact-head required CI, real-MySQL journ
 and canonical release readiness remain required. No test timeout or assertion was
 changed to hide that result.
 
+### OPEN-seeker-optin continuation receipt — December 5, 2026
+
+Primary `GPT-6.1 Sol · 6bde` read D-425–D-468 against preflight main
+`217dc274a4a7c3754e7c0b26a081e0bd8bc68490`, plus `docs/BRIEF.md`,
+`docs/PRD.md`, `AGENTS.md`, `docs/BUILD_CONTINUITY.md`, `COLLABORATION.md`,
+`docs/DELEGATION.md`, `DESIGN.md`, `docs/MAGIC_GAUGE.md` and `docs/AGENT_READY.md`.
+Prior claim `cf251395b` and takeover `c862bbc7f` contain only empty markers;
+integration `80764f649` matches that main's content. Remote PR search is pending.
+The bound goal is explicit private seeker consent for chosen directory companies
+and open roles. D-460/D-461 govern separate RSEARCH rows; D-425 remains this row's
+scope. Full implementation, preview binding and acceptance are **UNVERIFIED**.
+`OPEN_TO_REFERRALS_ENABLED = false`; the pilot list is empty.
+
+**D-437 10/10 precheck (to prove):**
+
+- Keyboard and screen-reader completion at 1280 desktop and 390/320 phone widths;
+  readable in every supported language (currently English), with controlled
+  country selection for any country, never free text.
+- Consent starts unchecked; the D-471 maximum-fields anonymous preview precedes
+  the grant. Exclude own employer across every canonical alias, blocked pairs and
+  unsafe viewer cohorts; bind idempotency to the canonical owner and validated body.
+- Immediate serialized revocation invalidates grants and closes open interests;
+  stale roles refuse without partial effects.
+- Loading, empty, error, slow-network and offline states retain choices; only a
+  user-requested retry, revalidated before writing, can submit them. Switch off
+  means no data reads or UI. No price, login, legal or migration change.
+
+**Human:** After a sent request or in Settings, a seeker wants more genuine
+opportunities, fears employer exposure and loss of control, and expects to choose
+who may find them. Self-determination (Ryan & Deci 2000) and uncertainty reduction
+(Hirsh, Mar & Peterson 2012), as named in `docs/PSYCHOLOGY.md`, support explicit
+choices, a maximum-fields preview and immediate revocation: what they would thank us for.
+
+**Historical Technical ruling needed — resolved by D-471:** This checkpoint
+asked how a company's exact preview could represent variants that differ by
+viewing referrer, and bind approval so later reads cannot widen it. The prior
+actual-variant promise is superseded by D-471's maximum-fields preview above.
+Primary checked `shared/openToReferrals.ts:47–55` and all six models in
+`drizzle/schema.ts:1813–1938`, finding no separately stored approved variant or
+field ceiling; `bodyHash` bound validated-input replay, not a stored preview.
+D-471 resolves the ruling: the consent row plus its targets and `bodyHash` is the
+durable approved ceiling, and cohort/viewer filters may only remove fields.
+No new storage is required and no technical-ruling block remains. Runtime
+implementation and acceptance remain unverified.
+
+**Historical Recommendation only, not adopted — superseded by D-471:** The prior
+proposal called for multiple-viewer preview semantics, a shared viewer-filtered
+cohort evaluator, typed actor/selection/policy/expiry-bound confirmation and a
+durable approved field set per company/role (or an explicitly chosen viewer).
+D-471 does not adopt the extra stored field set or preview token: preview and
+grant share one validator, grant revalidates under locks, and existing consent
+and target rows set the disclosure ceiling. The shared viewer-filtered evaluator
+remains required for card reads and interest writes. Immutable 0131 is unchanged;
+this historical recommendation grants no migration or production-write permission.
+
+## OPEN-metrics aggregate boundary — December 5, 2026
+
+D-425 through D-473 checked; D-471 changes preview/card rows, while D-472/D-473
+add no metrics scope change. This step owns the two shared and two server metrics
+files plus this packet and the OPEN-metrics assignment only. No mounted route,
+Drizzle reader, UI, migration, new event collection or activation is supplied.
+`OPEN_TO_REFERRALS_ENABLED` remains false; the pilot allowlist remains empty.
+
+10/10 precheck: an administrator deciding whether the pilot helps real seekers
+and referrers sees each numerator, denominator, timing sample, gap and missing
+source. No empty history becomes a success. The later private admin route/panel
+must prove administrator denial before reads, no-store, keyboard/screen-reader
+names and phone/desktop loading, empty, error and offline recovery, in each
+supported language and network condition. Human: uncertainty reduction
+(`docs/PSYCHOLOGY.md`, Hirsh, Mar & Peterson 2012): show what is measured and what
+still needs evidence; the administrator should thank us for the same disclosure
+if they inspect the calculation. Growth loop L4; no money, messaging or routing
+change. Fixture arithmetic proves no signed-in or live journey.
+
+Exports: shared strict `openReferralMetricsQuerySchema`,
+`openReferralMetricsSnapshotSchema`, `openReferralMetricsReportSchema`,
+`openReferralMetricSchema`, `OPEN_REFERRAL_METRICS_REASONS` and inferred
+`OpenReferralMetricsQuery`, `OpenReferralMetricsSnapshot`,
+`OpenReferralMetricsReport`, `OpenReferralMetric`, `OpenReferralMetricsReason`,
+`OpenReferralMetricsTiming`. Server exports `OpenReferralMetricsSource` with
+`loadSnapshot(query): Promise<OpenReferralMetricsSnapshot>`,
+`buildOpenReferralMetrics(query, snapshot)` and `getOpenReferralMetrics(query, source)`.
+The latter validates before source work and propagates source failures for the
+future route to log and present; it never manufactures an empty report.
+
+Exact source boundary for the next step (a consistent MySQL snapshot, no seeded
+fallback):
+
+- Query: explicit `startAt`, `endExclusive` (exactly 14 UTC days, midnight start)
+  and 1–5 unique directory `companyIds`. Never infer a pilot/deployment date.
+- `people`: one canonical `personId` with explicit `none`/`sandbox`/`operator`
+  exclusion covering every alias. Resolve request seekers and transition actors
+  through their user-to-canonical-person mapping; missing classification is
+  unavailable. Excluded people participate in neither side's metrics.
+- `consents`: all append-only history before the end, projecting `id`,
+  `canonicalPersonId -> personId`, `consent -> granted`, source, policyVersion,
+  createdAt. `targets`: consentId/companyId/catalogJobId for that history.
+  The greatest consent id wins, including settings revokes after after-request
+  grants. The cohort is distinct people with a current-policy scoped grant active
+  at period start or granted during it; `activeAtEnd` is a separate count.
+- `interests`: id, consentId, seekerPersonId, referrerPersonId, companyId,
+  catalogJobId, `referralRequestId -> requestId`, createdAt. Include historic
+  request links before the period so they cannot enter the ordinary baseline.
+  Replay rows and repeated targets/roles add no person. Request links count the
+  seeker's decision; they establish no referrer approval.
+- `requests`: id, canonical seekerPersonId, resolved directory companyId,
+  createdAt, `coverageVisibleAt -> firstVisibleAt` (null stays null). Include
+  records needed for all scoped transition activity in the two pre-pilot weeks
+  and the reporting period, plus interest-linked requests. `transitions`: id,
+  referralRequestId -> requestId, canonical actorPersonId, operationKey, action,
+  resultingStatus, createdAt. Normalize other actions/statuses to `other`.
+  Deduplicate (requestId, operationKey); first actual `approve`, or `review`
+  resulting in `approved`, is acceptance. Passes never supply acceptance timing.
+- `prompts`: null until durable eligible exposure and exact request-to-consent
+  attribution exist; future rows need personId/requestId/consentId/createdAt.
+  Consent source `after_request` alone proves neither exposure nor attribution.
+- `privacyComplaints`: null until an actual structured OPEN privacy source
+  exists; future rows need id/personId/companyId/createdAt and exact kind
+  `open_referrals_privacy`. Safety reports currently have neither the category
+  nor OPEN linkage. Erasure requests are never complaint evidence.
+- `pilot`: null until the named companies/start are recorded; supplied metadata
+  must match the query. Every unavailable dataset is null, not an empty array.
+  Arrays represent supplied observations only, never independently verified
+  completeness or production proof. No outbox input exists: cards_viewed names
+  the seeker consent and cannot identify an active viewing referrer.
+
+Six metrics expose measured/unavailable discriminants, closed reasons, counts,
+samples, gaps and individual threshold gates: attributed opt-in (>=30%), seekers
+receiving interest (>=20%), actual acceptance faster than the ordinary median
+(>=50% of recipients), weekly referrer activity, opt-out after interest (>10%
+kills), and structured privacy complaints (any kills). Timing medians are nullable;
+negative/missing durations are omitted with gaps. Interest-to-acceptance is
+labelled `interest_created`; OPEN and ordinary speed comparisons both use
+`first_visibility`, never unlike clocks. Ordinary timing uses only non-OPEN
+requests created in the reporting period with actual acceptance transitions.
+Activity counts distinct actors creating interests or deciding requests
+(approve/review/pass), with current and previous weeks and both pre-pilot weeks;
+its gate compares the current week to the preceding two weeks' mean.
+
+The report is labelled `supplied_snapshot`. Its verdict has no pass branch:
+`kill` requires the structured complaint or opt-out threshold; otherwise it is
+`unavailable`. Missing pilot, exposure, attribution, privacy source, the six OPEN
+tables' absent erasure integration and unverified release evidence are explicit.
+The source reader must preserve nulls/gaps and later prove query completeness;
+this contract cannot certify it. Route/UI, exact-release CI and signed-in
+1280/390 journeys remain the following step, after their exact paths enter scope.
+
 ## Status
+- OPEN-metrics: takeover — GPT-6.1 Sol · d626 — 2026-12-05 — `agent/queue/open-metrics` at `6bbdcfcb1`: strict aggregate contract and source-injected pure calculator; red-first 2 missing-module suites, then focused 16/16, `pnpm check` and whitespace check passed. Drizzle reads, private admin route/panel, required CI and signed-in/live proof remain unimplemented/unverified; feature off, no commit or publication by this worker.
+- OPEN-seeker-optin: current-main integration/implementation under way — Codex GPT-6 · de10 — 2026-12-06 — `agent/session/de10-open-seeker-optin`: integrating `origin/main` `27d24e590`; historical preview block resolved by D-471 maximum-fields preview; runtime/UI/CI and acceptance UNVERIFIED; `OPEN_TO_REFERRALS_ENABLED = false`, pilot list empty.
 - OPEN-contracts: built — Cline GPT-6 · b421 — 2026-12-01 — `agent/queue/open-contracts`: strict shared contracts, 55 contract tests and six-table migration blueprint; 64 focused tests, typecheck and repository audits passed; full gate and protected PR CI pending, feature off.
 - OPEN-migration: make green — GPT-6.1 Sol · 1af9 — December 2, 2026 — [#1876](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1876): replay metadata and FK drift setup repaired without changing the six-table DDL; all 17 isolated real-MySQL 8.0.46 scenarios pass, including partial/replay, drift refusal, concurrent pair uniqueness and quota rollback. Required CI and production checksum acceptance pending; feature off.
 - OPEN-schema: built — Codex GPT-6 · 6f78 — 2026-12-03 — `agent/queue/open-schema`: recovered six 0131 models and read-only readiness declarations; red-first 15 failures, focused 250/250, typecheck/build/audits passed; full local suite hit an unchanged picker timeout, protected CI/MySQL journeys/live readiness pending; feature off.

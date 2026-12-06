@@ -23,7 +23,7 @@
 - [x] **7. Public pages search can index** (LinkedIn profiles, Amazon product pages, Pinterest). A company page for every company with its live jobs, readable without JavaScript. Done Dec 3: a crawler fetch of `/explore/openai` returns "Get referred at OpenAI" with its jobs (D-443).
 - [ ] **8. Pages that answer the exact question** (TripAdvisor, Yelp). "Get referred at <Company>" pages with honest referrer presence, published only when they are useful. Rows: `SEO-company-*`, `SEO-company-pages`. Metric: search impressions and clicks per company page.
 - [x] **9. Be the answer inside AI assistants** (today's version of Google search). Public MCP and `llms.txt` (D-448). Done.
-- [ ] **10. Get listed where assistants find tools** (app-store featuring for Apple and Google). Agents prepare the listing text for MCP registries and AI tool directories; **founder** submits, because the listing is in the company's name. Row: `GROWTH-assistant-listings`. Metric: calls to the public MCP each week.
+- [ ] **10. Get listed where assistants find tools** (app-store featuring for Apple and Google). Agents prepare the listing text, JSON manifests and verification checks for MCP registries and AI tool directories (`GROWTH-assistant-listings-draft`, `todo`, D-475); **founder** submits, because the listing is in the company's name (`GROWTH-assistant-listings`, `owner`). Metric: calls to the public MCP each week.
 - [ ] **11. Let others build on you** (Microsoft's developers, Stripe, Shopify apps). Agent API under the person's own grant. Row: `AGENT-release`. Metric: active agent grants.
 
 ## D. Win the first 30 seconds, then the next day
@@ -118,6 +118,40 @@ product result is reported, never suppressed or rerun merely to obtain green.
 The QA row is done when the runner, guard tests, complete attempted-run evidence
 and cleanup proof land; the parent requires a fully passing journey after fixes.
 
+#### December 6 execution continuation
+
+The [D-200/D-407/D-412/D-462 ruling](../DECISIONS.md#december-6-seeker-journey-continuation-d-200d-407d-412d-462)
+retains [red run 47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039)
+and its summary-only artifact: setup failed before UI, all 36 steps and cleanup
+proof are missing. `signIn.ok=false` does not isolate an identity mismatch,
+product login defect or missing secret. The existing builder keeps
+[PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) and its carrier;
+`7a23198f` adds safe diagnostics, not an auth fix. Head `a999ae3` has green
+[CI 47623927325](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325).
+Main `9bbe35a94` also has green [CI 47623171168](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623171168);
+CI waits and local timeouts are not continuing task-wide blocks.
+
+1. Preserve the runtime work; integrate latest main including this ruling into
+   the existing carrier, then pass applicable focused checks and exact required CI.
+2. Permit **one fresh existing Actions `seeker-journey` run** on the corrected
+   diagnostic-bearing carrier as a bounded correction follow-up. Before writes,
+   verify stable canonical API/web identities/readiness and exact demo actor,
+   sandbox company and free-wallet guards. Credentials stay in Actions; no auth
+   weakening, new account/reset/secret change, payment, admin/flag or irreversible
+   outcome action. The original red run remains evidence, not a result to erase.
+3. Inspect and retain closed audience/status/failure diagnostics, actual steps
+   and cleanup without private logs or identity values. Stop at a new failure;
+   fix/test that concrete boundary through existing owners/bugs before any further
+   attempt. Infer no secret/reset need from the old summary; only an evidenced
+   credential/setting fault uses its approved owner-only route.
+
+The existing 10/10 precheck, Human line and runner + guard tests + complete
+attempted-run evidence + cleanup proof completion bar remain. The parent still
+needs a passing full journey and truthful authorized live outcome; outreach stays
+gated. Rating 9/10: bounded evidence gathering preserves the guards. Counterargument:
+diagnostics cannot repair an unknown setup failure; fail closed, attempt once and
+retain the evidence rather than claiming a login fix or chasing green.
+
 ### Retained JOURNEY-seeker-10 acceptance
 
 This audit lands on `agent/queue/journey-seeker-10`; remaining acceptance uses
@@ -133,4 +167,5 @@ changes no runtime or founder-reserved rule and is not a 10/10 verdict.
 
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
 - JOURNEY-seeker-10: audit takeover — GPT-6.1 Sol · 0c45 — 2026-12-04 — [inspected runs and captures](../../design/goal-ui/captures/journey-seeker-10/PROOF.md); #2030/#2089 and UI/320/outcome gaps keep certification open; missing runner registered, remaining acceptance retained on a fresh carrier.
-- JOURNEY-referrer-10: in progress — Claude Code · db76 — 2026-12-04 — run 1 not yet 10/10: every QA-drivable step passed; 3 findings and 6 untested steps are rows `JOURNEY-ref-signin-footer`, `JOURNEY-ref-allowance-pill`, `JOURNEY-ref-label-spacing` and `QA-referrer-journey-live` (D-467), then re-run. Warm referrer outreach waits. Proof: `design/goal-ui/captures/journey-referrer-10/PROOF.md`.
+- QA-seeker-journey-live — Codex GPT-6 · 6756 — 2026-12-06 — documented bounded continuation after [47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039) failed during setup before UI; [PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) head `a999ae3` has [green CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325), but a fresh canonical attempt, actual UI steps and cleanup proof remain unverified.
+- JOURNEY-referrer-10: audit only — GPT-6.1 Sol · 0b50 — 2026-12-06 — [four-run evidence and retained captures](../../design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md): UI 43/44 fails Inbox slow-4G budget ([#2178](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2178)); navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass with cleanup. Acceptance remains `todo` on `agent/queue/journey-referrer-10-acceptance`; real inbox/code, real referral outcome and the listed evidence gaps remain unverified. No 10/10 verdict or warm outreach.
