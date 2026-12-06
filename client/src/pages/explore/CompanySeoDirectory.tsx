@@ -1,0 +1,66 @@
+import type { ReactNode } from "react";
+import { Link } from "wouter";
+import { companySeoLookupSchema, type CompanySeoDocument } from "@shared/companySeo";
+import { GoalAppShell, GoalButton, GoalEmptyState, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
+import { CompanyNotFoundError, useCompany, type PublicCompany } from "@/lib/companyDirectory";
+import { useCompanySeo, useCompanySeoMetadata } from "@/lib/companySeo";
+
+export type DirectorySeoDocument = Exclude<CompanySeoDocument, { state: "not_found" }>;
+interface Props {
+  slug: string;
+  renderPage(company: PublicCompany, document: DirectorySeoDocument, refetch: () => void): ReactNode;
+}
+
+export function CompanySeoDirectory(props: Props) {
+  const lookup = companySeoLookupSchema.safeParse({ version: 1, kind: "directory", slug: props.slug });
+  return lookup.success ? <DirectoryDoor key={props.slug} {...props} /> : <DirectoryProblem notFound />;
+}
+
+function DirectoryDoor({ slug, renderPage }: Props) {
+  const query = useCompanySeo({ version: 1, kind: "directory", slug });
+  const directory = useCompany(slug);
+  const notFound = query.document?.state === "not_found" || directory.error instanceof CompanyNotFoundError;
+  const document = notFound && query.document?.state !== "not_found" ? undefined : query.document;
+  useCompanySeoMetadata(document, `/explore/${encodeURIComponent(slug)}`);
+  if (notFound) return <DirectoryProblem notFound />;
+  if (document && document.state !== "not_found" && document.identity.kind === "directory") {
+    // SEO carries no optional directory facts. Empty values mean not supplied, not inferred.
+    const company: PublicCompany = {
+      industry: "", location: "", functions: [], blurb: "", domains: [document.identity.domain],
+      ...directory.data,
+      slug, initials: Array.from(document.name.trim()).slice(0, 2).join("").toUpperCase(),
+      name: document.name,
+      referrerPresence: document.presence === "unknown" ? undefined : document.presence,
+    };
+    return renderPage(company, document, query.refetch);
+  }
+  return <DirectoryProblem pending={query.isPending} retry={query.refetch} />;
+}
+
+function DirectoryProblem({ notFound = false, pending = false, retry }: { notFound?: boolean; pending?: boolean; retry?: () => void }) {
+  const online = useOnlineStatus();
+  return <GoalAppShell active="find" pageTitle="Find a referral">
+    <div className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6">
+      <Link href="/explore" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">All companies</Link>
+      {notFound ? <GoalEmptyState className="px-0" title="This door doesn’t lead anywhere." body="The company may have moved, or the link was mistyped." />
+        : pending && online ? <div role="status" aria-label="Loading company" className="mt-6"><GoalSkeletonRows density="company" count={3} /></div>
+        : <div role="alert" className="mt-6">
+          <h1 className="text-g-heading text-g-ink">We couldn’t confirm this company’s current jobs.</h1>
+          <p className="mt-2 text-g-body text-g-ink-2">{online ? "Try again or search for another company." : "You’re offline. Connect to check current jobs, or return to search."}</p>
+          {retry ? <GoalButton variant="outline" className="mt-3" disabledReason={!online ? "Go online to try again" : undefined} onClick={retry}>Try again</GoalButton> : null}
+        </div>}
+    </div>
+  </GoalAppShell>;
+}
+
+export function CompanySeoSourceState({ document, retry }: { document: DirectorySeoDocument; retry: () => void }) {
+  const online = useOnlineStatus();
+  return <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
+    <h2 className="text-g-heading text-g-ink">Jobs at {document.name}</h2>
+    <p role="status" className="mt-3 text-g-body text-g-ink-2">{document.state === "empty" ? "No listed jobs were found in the latest careers-source check." : "We couldn’t check the careers sources. This does not mean there are no jobs."}</p>
+    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+      <GoalButton variant="ghost" flush disabledReason={!online ? "Go online to check careers sources" : undefined} onClick={retry}>Retry careers check</GoalButton>
+      <a href={document.officialWebsite} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Open {document.name}’s website<span className="sr-only"> (opens in a new tab)</span></a>
+    </div>
+  </section>;
+}

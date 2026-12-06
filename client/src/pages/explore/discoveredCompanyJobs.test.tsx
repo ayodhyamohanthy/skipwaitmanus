@@ -201,6 +201,58 @@ describe("DiscoveredCompanyJobs", () => {
     wrap(<DiscoveredCompanyJobs company={zalando} />);
     expect(await screen.findByText("Zalando’s careers board lists no open jobs right now.")).toBeTruthy();
   });
+
+  it("keeps the current snapshot while pending, then replaces it with the full paginated board and server filters", async () => {
+    const pending = Promise.withResolvers<Response>();
+    const firstPage = Array.from({ length: 50 }, (_, index) => job(index + 1));
+    const fetchMock = stub(url => url.searchParams.get("offset") === "50"
+      ? json(200, listed([job(51)], { offset: 50, total: 51, matched: 51 }))
+      : pending.promise);
+    wrap(<DiscoveredCompanyJobs company={zalando} embedded initialContent={<a href="https://zalando.de/jobs/snapshot">Current snapshot role</a>} />);
+    expect(screen.getByRole("link", { name: "Current snapshot role" }).getAttribute("href")).toBe("https://zalando.de/jobs/snapshot");
+    await act(async () => { pending.resolve(json(200, listed(firstPage, { nextOffset: 50, total: 51, matched: 51 }))); });
+    fireEvent.click(await screen.findByRole("button", { name: "Load more jobs" }));
+    await screen.findByText("Software Engineer 51");
+    expect(screen.queryByRole("link", { name: "Current snapshot role" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Jobs at Zalando" })).toBeNull();
+    expect(screen.queryByText(/Request now · goes to Zalando employees as they join/)).toBeNull();
+    expect(screen.getByLabelText("Date posted")).toBeTruthy();
+    expect(screen.getByLabelText("On-site or remote")).toBeTruthy();
+    expect(screen.getByTestId("discovered-jobs-count").textContent).toBe("Showing 51 of 51 jobs");
+    expect(jobCalls(fetchMock).map(url => url.searchParams.get("offset"))).toEqual([null, "50"]);
+  });
+
+  it.each(["degraded", "error"] as const)("shows the refresh failure with current snapshot content for %s, then accepts a healthy empty result", async state => {
+    let answer = state === "degraded" ? json(200, empty("degraded")) : json(503, {});
+    stub(() => answer);
+    wrap(<DiscoveredCompanyJobs company={zalando} embedded initialContent={<a href="https://zalando.de/jobs/snapshot">Current snapshot role</a>} />);
+    await screen.findByText(/couldn’t refresh Zalando’s/);
+    expect(screen.getByRole("link", { name: "Current snapshot role" })).toBeTruthy();
+    expect(screen.queryByText(/lists no open jobs|No listed jobs we can read/)).toBeNull();
+    answer = json(200, listed([], { facets: { locations: {}, workModes: {}, levels: {}, functions: {} } }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText("Zalando’s careers board lists no open jobs right now.");
+    expect(screen.queryByRole("link", { name: "Current snapshot role" })).toBeNull();
+  });
+
+  it("does not preserve initial jobs when the ordinary lookup successfully finds no readable board", async () => {
+    stub(() => json(200, empty("none")));
+    wrap(<DiscoveredCompanyJobs company={zalando} embedded initialContent={<a href="https://zalando.de/jobs/snapshot">Current snapshot role</a>} />);
+    await screen.findByText("No listed jobs we can read yet for Zalando. Its jobs may be on its own careers site.");
+    expect(screen.queryByRole("link", { name: "Current snapshot role" })).toBeNull();
+  });
+
+  it("does not navigate away from an embedded role when session storage refuses its exact handoff", async () => {
+    stub(() => json(200, listed([job(1)])));
+    wrap(<DiscoveredCompanyJobs company={zalando} embedded />);
+    const request = await screen.findByRole("button", { name: "Request a referral for Software Engineer 1" });
+    const storage = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Storage blocked"); });
+    try {
+      fireEvent.click(request);
+      expect(go).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert").textContent).toContain("Nothing was sent");
+    } finally { storage.mockRestore(); }
+  });
 });
 
 describe("/explore with a worldwide company picked", () => {

@@ -37,6 +37,9 @@ import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
 import { CompanyJobs } from "./explore/CompanyJobs";
 import { CareersPageLink } from "./explore/CareersPageLink";
 import { CompanyBonusLine } from "./explore/CompanyBonusLine";
+import { COMPANY_SEO_ENABLED, companySeoDemandLine, companySeoMetadata, type CompanySeoJob } from "@shared/companySeo";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { CompanySeoDirectory, CompanySeoSourceState, type DirectorySeoDocument } from "./explore/CompanySeoDirectory";
 
 const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.14em] text-g-ink-3";
 
@@ -49,6 +52,14 @@ function BackLink() {
 }
 
 export default function ExploreCompany() {
+  const [, params] = useRoute("/explore/:slug");
+  const slug = params?.slug ?? "";
+  return COMPANY_SEO_ENABLED
+    ? <CompanySeoDirectory slug={slug} renderPage={(company, document, retry) => <CompanyPage key={slug} company={company} seoDocument={document} retrySeo={retry} />} />
+    : <LegacyCompanyDoor key={slug} />;
+}
+
+function LegacyCompanyDoor() {
   const [, params] = useRoute("/explore/:slug");
   const [, go] = useLocation();
   const slug = params?.slug ?? "";
@@ -102,7 +113,7 @@ export default function ExploreCompany() {
   );
 }
 
-function CompanyPage({ company }: { company: PublicCompany }) {
+function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompany; seoDocument?: DirectorySeoDocument; retrySeo?: () => void }) {
   const [drawerOpen, setDrawerOpen] = useState(() => {
     if (typeof window === "undefined") return false;
     const params = new URLSearchParams(window.location.search);
@@ -110,8 +121,8 @@ function CompanyPage({ company }: { company: PublicCompany }) {
   });
   const composer = useAskComposer(company, { companyDoor: true });
   useEffect(() => {
-    applySeo({ title: `Referrals at ${company.name}`, description: `Request a private introduction to someone at ${company.name}. ${ASK_COST_SENTENCE}`, path: `/explore/${company.slug}` });
-  }, [company.name, company.slug]);
+    if (!seoDocument) applySeo({ title: `Referrals at ${company.name}`, description: `Request a private introduction to someone at ${company.name}. ${ASK_COST_SENTENCE}`, path: `/explore/${company.slug}` });
+  }, [company.name, company.slug, seoDocument]);
 
   const handleOpenChange = (open: boolean) => {
     setDrawerOpen(open);
@@ -141,6 +152,15 @@ function CompanyPage({ company }: { company: PublicCompany }) {
     }
     setDrawerOpen(true);
   };
+
+  const pickPublicJob = (job: CompanySeoJob) => {
+    // Public snapshot IDs are opaque, not catalog IDs. Keep the existing composer and exact role URL.
+    composer.selectPost(null);
+    composer.selectJob(null);
+    composer.onUrlChange(job.applyUrl);
+    setDrawerOpen(true);
+  };
+  const demand = seoDocument ? companySeoDemandLine(seoDocument) : null;
 
   return (
     <GoalAppShell
@@ -202,7 +222,7 @@ function CompanyPage({ company }: { company: PublicCompany }) {
             </span>
             <div className="min-w-0">
               <p className="truncate text-g-meta text-g-ink-3">{company.functions.join(" · ")}</p>
-              <h1 className="text-balance text-g-display text-g-ink">{`Get referred at ${company.name}.`}</h1>
+              <h1 className="text-balance text-g-display text-g-ink">{seoDocument ? companySeoMetadata(seoDocument).h1 : `Get referred at ${company.name}.`}</h1>
             </div>
           </div>
           <CompanyBonusLine company={company} signedIn={composer.signedIn} />
@@ -217,7 +237,7 @@ function CompanyPage({ company }: { company: PublicCompany }) {
         {import.meta.env.VITE_COMPANY_CLAIM === "true" ? <p className="mt-3 text-g-meta text-g-ink-3"><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Claim this company</Link> if you work here.</p> : null}
 
         {/* D-086.mount: below the hero and outside the next-step block; renders nothing while the switch is off. */}
-        <CompanyDemandLine slug={company.slug} companyName={company.name} />
+        {seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} />}
 
         <Responsiveness slug={company.slug} />
         <CompanyOpenings
@@ -233,10 +253,11 @@ function CompanyPage({ company }: { company: PublicCompany }) {
             setDrawerOpen(true);
           }}
         />
-        {COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} onPasteJobLink={openHeroAsk} onPickJob={composer.selectJob ? job => { composer.selectJob(job); setDrawerOpen(true); } : undefined} /> : null}
+        {seoDocument && seoDocument.state !== "ready" && retrySeo ? <CompanySeoSourceState document={seoDocument} retry={retrySeo} />
+          : COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={composer.selectJob ? job => { composer.selectJob(job); setDrawerOpen(true); } : undefined} /> : null}
         {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
         {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
-        <p className="mt-4 text-g-meta text-g-ink-3"><Link href="/post-opportunity" className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Share a role`}</Link></p>
+        <p className="mt-4 text-g-meta text-g-ink-3"><Link href={seoDocument ? referrerSignInHref(`/explore/${company.slug}`) : "/post-opportunity"} className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? ${seoDocument ? "Verify your work email" : "Share a role"}`}</Link></p>
 
         <section className="mt-10" aria-label="Before you ask">
           <h2 className={EYEBROW}>Before you ask</h2>

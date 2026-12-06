@@ -17,6 +17,7 @@ import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
 import { AppShell } from "./components/AppShell";
+import { CompanySeoRouteLoading } from "./pages/explore/CompanySeoLoading";
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
 const Verify = lazy(() => import("./pages/Verify"));
 const Ask = lazy(() => import("./pages/Ask"));
@@ -24,6 +25,7 @@ const ShareTarget = lazy(() => import("./pages/ShareTarget"));
 const Skippy = lazy(() => import("./pages/Skippy"));
 const Explore = lazy(() => import("./pages/Explore"));
 const ExploreCompany = lazy(() => import("./pages/ExploreCompany"));
+const ExploreDiscoveredCompany = lazy(() => import("./pages/ExploreDiscoveredCompany"));
 const Alerts = lazy(() => import("./pages/Alerts"));
 const ProfileSetup = lazy(() => import("./pages/ProfileSetup"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -131,7 +133,7 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
 function Router() {
   return (
     <RouteErrorBoundary>
-      <Suspense fallback={<LoadingScreen />}>
+      <Suspense fallback={<CompanySeoRouteLoading fallback={<LoadingScreen />} />}>
         <Switch>
           <Route path="/" component={Home} />
           <Route path="/fast/:linkCode" component={FastTrackLink} />
@@ -151,6 +153,7 @@ function Router() {
           <Route path="/share-target" component={ShareTarget} />
           <Route path="/explore" component={Explore} />
           <Route path="/explore/:slug" component={ExploreCompany} />
+          <Route path="/companies/:domain" component={ExploreDiscoveredCompany} />
           <Route path="/alerts">
             <AppShell><Alerts /></AppShell>
           </Route>
