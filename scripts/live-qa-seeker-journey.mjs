@@ -10,7 +10,7 @@ import { SANDBOX_COMPANY, directoryCompany, freeWallet, identityProblem, ledgerE
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import { evaluateBudget, throttleSlow4G, offlineProblems } from "./liveQaNetwork.mjs";
 import { keyboardStep } from "./liveQaA11y.mjs";
-import { UI_STEPS, VIEWPORTS, allowCreate, allowMutation, canonicalTarget, cleanupOwned, completenessProblems, displayedQuoteProblems, freeQuote, ownedRequests, quotedDebitProblems, stepResult } from "./liveQaSeekerJourney.mjs";
+import { UI_STEPS, VIEWPORTS, allowCreate, allowMutation, canonicalTarget, cleanupOwned, completenessProblems, displayedQuoteProblems, freeQuote, journeyFailureCodeSchema, ownedRequests, quotedDebitProblems, signInAttemptSchema, stepResult } from "./liveQaSeekerJourney.mjs";
 
 const TIMEOUT = 30_000;
 const options = { timeout: TIMEOUT, maxRedirects: 0, failOnStatusCode: false };
@@ -33,11 +33,15 @@ async function releaseOf(fetchText) {
 }
 export async function runSeekerJourney({ passwords = {}, launch, fetchText, outDir = "live-qa/seeker-journey", persist = writeFile, makeDir = mkdir, appendSummary = async () => {}, setOutput = async () => {} } = {}) {
   const redact = redactor(Object.values(passwords));
-  const role = { role: "seeker-journey", signIn: { ok: false, status: null }, routes: [] };
-  const summary = { origin: ORIGIN, mode: "seeker-journey", release: { api: null, web: null }, stableRelease: false, roles: [role], network: [], cleanup: null, certification: "Attempted UI proof only; no received-referral or hired outcome is asserted." };
+  const role = { role: "seeker-journey", signIn: { ok: false, status: null, attempts: [] }, routes: [] };
+  const summary = { origin: ORIGIN, mode: "seeker-journey", release: { api: null, web: null }, stableRelease: false, roles: [role], network: [], cleanup: null, failureCode: null, certification: "Attempted UI proof only; no received-referral or hired outcome is asserted." };
   const state = { beforeIds: new Set(), notes: new Set(), note: "", armed: false, quote: null, attachmentId: null, key: null, postSeen: 0, requestIds: [] };
   let browser, seeker, referrer, uploadId = null, uploadRead = Promise.resolve(), attachmentRead = Promise.resolve();
   const contexts = [];
+  const fail = (failureCode, message) => {
+    summary.failureCode = journeyFailureCodeSchema.parse(summary.failureCode ?? failureCode);
+    throw Error(message);
+  };
   const mine = async () => {
     const rows = seekerRequests(await get(seeker, "/api/company-referrals/mine"));
     if (!rows) throw Error("Owner list is malformed");
@@ -50,12 +54,14 @@ export async function runSeekerJourney({ passwords = {}, launch, fetchText, outD
   };
   const identify = async audience => {
     const context = audience === "seeker" ? seeker : referrer;
-    const me = trpcJson(await get(context, "/api/trpc/auth.me"));
-    if (identityProblem(audience, me?.email)) throw Error("Exact demo identity was not verified");
-    if (!directoryCompany(await get(seeker, "/api/companies/wipro"))) throw Error("Sandbox company changed");
+    let me;
+    try { me = trpcJson(await get(context, "/api/trpc/auth.me")); }
+    catch { return fail("identity_unverified", "Exact demo identity was not verified"); }
+    if (identityProblem(audience, me?.email)) return fail("identity_unverified", "Exact demo identity was not verified");
+    if (!directoryCompany(await get(seeker, "/api/companies/wipro"))) return fail("sandbox_company_unavailable", "Sandbox company changed");
     if (audience === "referrer") {
       const access = await get(referrer, "/api/company-referrals/access");
-      if (access.verifiedCompanyAccess !== true || access.codeRequired === true || access.workEmailDomain !== SANDBOX_COMPANY.domain) throw Error("Sandbox referrer proof is missing");
+      if (access.verifiedCompanyAccess !== true || access.codeRequired === true || access.workEmailDomain !== SANDBOX_COMPANY.domain) return fail("sandbox_referrer_unverified", "Sandbox referrer proof is missing");
     }
     return me.email;
   };
@@ -88,22 +94,46 @@ export async function runSeekerJourney({ passwords = {}, launch, fetchText, outD
     if (entry.fails.length) throw Error("UI step failed; cleanup will reconcile only this run");
   };
   try {
-    if (process.env.GITHUB_ACTIONS !== "true" || process.env.GITHUB_EVENT_NAME !== "workflow_dispatch") throw Error("Canonical mutations run only in manually dispatched Actions");
-    if (!passwords.seeker || !passwords.referrer) throw Error("Both existing demo secrets are required");
+    if (process.env.GITHUB_ACTIONS !== "true" || process.env.GITHUB_EVENT_NAME !== "workflow_dispatch") return fail("invalid_dispatch_context", "Canonical mutations run only in manually dispatched Actions");
+    if (!passwords.seeker || !passwords.referrer) return fail("demo_credentials_missing", "Both existing demo secrets are required");
     summary.release = await releaseOf(fetchText);
-    if (!summary.release.api || !summary.release.web) throw Error("Stable ready release identities are required");
+    if (!summary.release.api || !summary.release.web) return fail("release_unavailable", "Stable ready release identities are required");
     browser = await launch();
     for (const audience of ["seeker", "referrer"]) {
       const context = await browser.newContext({ viewport: VIEWPORTS[0], serviceWorkers: "block" });
       contexts.push(context);
       if (audience === "seeker") seeker = context; else referrer = context;
-      const reply = await context.request.post(`${ORIGIN}/api/auth/reviewer/sign-in`, { ...options, data: { email: ACCOUNTS[audience].email, password: passwords[audience] } });
-      if (reply.status() !== 200 || identityProblem(audience, trpcJson(await get(context, "/api/trpc/auth.me"))?.email)) throw Error("Demo sign-in failed");
+      const attempt = signInAttemptSchema.parse({ audience, status: null, identityVerified: false, failureCode: null });
+      role.signIn.attempts.push(attempt);
+      let reply;
+      try { reply = await context.request.post(`${ORIGIN}/api/auth/reviewer/sign-in`, { ...options, data: { email: ACCOUNTS[audience].email, password: passwords[audience] } }); }
+      catch {
+        attempt.failureCode = "sign_in_request_failed";
+        return fail("sign_in_request_failed", "Demo sign-in request failed");
+      }
+      attempt.status = reply.status();
+      role.signIn.status = attempt.status;
+      if (attempt.status !== 200) {
+        attempt.failureCode = "sign_in_rejected";
+        return fail("sign_in_rejected", "Demo sign-in was rejected");
+      }
+      let me;
+      try { me = trpcJson(await get(context, "/api/trpc/auth.me")); }
+      catch {
+        attempt.failureCode = "identity_unverified";
+        return fail("identity_unverified", "Exact demo identity was not verified");
+      }
+      if (identityProblem(audience, me?.email)) {
+        attempt.failureCode = "identity_unverified";
+        return fail("identity_unverified", "Exact demo identity was not verified");
+      }
+      attempt.identityVerified = true;
     }
     await identify("referrer");
-    if ((freeWallet(await get(seeker, "/api/credits/summary"))?.free ?? 0) < 1) throw Error("The free-only sandbox wallet is required");
+    if ((freeWallet(await get(seeker, "/api/credits/summary"))?.free ?? 0) < 1) return fail("free_only_wallet_unavailable", "The free-only sandbox wallet is required");
     state.beforeIds = new Set((await mine()).map(row => row.id));
-    role.signIn = { ok: true, status: 200 };
+    role.signIn.ok = true;
+    role.signIn.status = 200;
     seeker.on("response", response => {
       const pathname = new URL(response.url()).pathname;
       if (response.request().method() !== "POST" || response.status() !== 201) return;
@@ -227,7 +257,10 @@ export async function runSeekerJourney({ passwords = {}, launch, fetchText, outD
       } catch { entry.fails.push("Slow-4G measurement failed"); }
       await page.close();
     }
-  } catch { role.routes.push({ route: "/setup#seeker-journey", width: 0, fails: ["The seeker journey could not complete; missing UI steps remain failures"], captures: [], snapshots: [] }); }
+  } catch {
+    summary.failureCode = journeyFailureCodeSchema.parse(summary.failureCode ?? "journey_step_failed");
+    role.routes.push({ route: "/setup#seeker-journey", width: 0, fails: ["The seeker journey could not complete; missing UI steps remain failures"], captures: [], snapshots: [] });
+  }
   finally {
     state.armed = false;
     if (seeker && referrer && role.signIn.ok) {

@@ -12,6 +12,16 @@ export const stepSchema = z.strictObject({
   audience: z.literal("seeker"), action: z.string().min(1), assertion: z.string().min(1),
   status: z.number().int().nullable(), captures: z.array(z.string()), snapshots: z.array(z.string()), fails: z.array(z.string()),
 });
+const signInFailureCodeSchema = z.enum(["sign_in_request_failed", "sign_in_rejected", "identity_unverified"]);
+export const signInAttemptSchema = z.strictObject({
+  audience: z.enum(["seeker", "referrer"]), status: z.number().int().min(100).max(599).nullable(),
+  identityVerified: z.boolean(), failureCode: signInFailureCodeSchema.nullable(),
+});
+export const journeyFailureCodeSchema = z.enum([
+  "invalid_dispatch_context", "demo_credentials_missing", "release_unavailable", "sign_in_request_failed",
+  "sign_in_rejected", "identity_unverified", "sandbox_company_unavailable", "sandbox_referrer_unverified",
+  "free_only_wallet_unavailable", "journey_step_failed",
+]);
 const bodySchema = z.strictObject({
   companySlug: z.literal(SANDBOX_COMPANY.slug), targetRoleUrl: z.literal(SANDBOX_COMPANY.jobUrl),
   candidateMessage: z.string(), attachmentIds: z.array(id).length(1),

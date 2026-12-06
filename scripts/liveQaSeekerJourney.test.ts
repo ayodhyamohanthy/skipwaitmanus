@@ -110,7 +110,57 @@ describe("complete evidence and secret confinement", () => {
     const launch = vi.fn(), persisted: string[] = [];
     const result = await runSeekerJourney({ passwords: { seeker: "seeker-secret-canary", referrer: "referrer-secret-canary" }, launch, fetchText: async () => "{}", makeDir: async () => {}, persist: async (_path: string, text: string) => { persisted.push(text); } });
     expect(result.code).toBe(1);
+    expect(result.summary.failureCode).toBe("invalid_dispatch_context");
     expect(launch).not.toHaveBeenCalled();
     expect(persisted.join("")).not.toMatch(/seeker-secret-canary|referrer-secret-canary|cookie|Bearer/);
+  });
+
+  it("records a closed sign-in failure without persisting credentials or identity values", async () => {
+    vi.stubEnv("GITHUB_ACTIONS", "true");
+    vi.stubEnv("GITHUB_EVENT_NAME", "workflow_dispatch");
+    const secret = "seeker-secret-canary";
+    const context = { request: { post: vi.fn().mockResolvedValue({ status: () => 401 }) }, close: vi.fn().mockResolvedValue(undefined) };
+    const browser = { newContext: vi.fn().mockResolvedValue(context), close: vi.fn().mockResolvedValue(undefined) };
+    const persisted: string[] = [];
+    const result = await runSeekerJourney({
+      passwords: { seeker: secret, referrer: "referrer-secret-canary" }, launch: vi.fn().mockResolvedValue(browser),
+      fetchText: async (url: string) => url.endsWith("/api/health/ready")
+        ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) })
+        : `<meta name="git-commit" content="${"b".repeat(40)}">`,
+      makeDir: async () => {}, persist: async (_path: string, text: string) => { persisted.push(text); },
+    });
+    expect(result.code).toBe(1);
+    expect(result.summary.failureCode).toBe("sign_in_rejected");
+    expect(result.summary.roles[0].signIn).toEqual({
+      ok: false, status: 401,
+      attempts: [{ audience: "seeker", status: 401, identityVerified: false, failureCode: "sign_in_rejected" }],
+    });
+    expect(JSON.stringify(result.summary) + persisted.join("")).not.toContain(secret);
+    expect(JSON.stringify(result.summary) + persisted.join("")).not.toContain("referrer-secret-canary");
+  });
+  it("records an unverified identity without exposing its email", async () => {
+    vi.stubEnv("GITHUB_ACTIONS", "true");
+    vi.stubEnv("GITHUB_EVENT_NAME", "workflow_dispatch");
+    const context = {
+      request: {
+        post: vi.fn().mockResolvedValue({ status: () => 200 }),
+        get: vi.fn().mockResolvedValue({ status: () => 200, json: async () => ({ result: { data: { json: { email: "not-the-demo-identity@example.test" } } } }) }),
+      },
+      close: vi.fn().mockResolvedValue(undefined),
+    };
+    const browser = { newContext: vi.fn().mockResolvedValue(context), close: vi.fn().mockResolvedValue(undefined) };
+    const result = await runSeekerJourney({
+      passwords: { seeker: "seeker-secret-canary", referrer: "referrer-secret-canary" }, launch: vi.fn().mockResolvedValue(browser),
+      fetchText: async (url: string) => url.endsWith("/api/health/ready")
+        ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) })
+        : `<meta name="git-commit" content="${"b".repeat(40)}">`,
+      makeDir: async () => {}, persist: async () => {},
+    });
+    expect(result.code).toBe(1);
+    expect(result.summary.failureCode).toBe("identity_unverified");
+    expect(result.summary.roles[0].signIn.attempts).toEqual([
+      { audience: "seeker", status: 200, identityVerified: false, failureCode: "identity_unverified" },
+    ]);
+    expect(JSON.stringify(result.summary)).not.toContain("not-the-demo-identity@example.test");
   });
 });
