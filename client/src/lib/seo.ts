@@ -25,11 +25,11 @@ function upsertCanonical(href: string) {
   link.href = href;
 }
 
-export function applySeo(input: { title?: string; description?: string; path?: string; jsonLd?: unknown }) {
+export function applySeo(input: { title?: string; fullTitle?: string; description?: string; path?: string; jsonLd?: unknown }) {
   if (typeof document === "undefined") return;
   const path = input.path ?? (typeof location !== "undefined" ? location.pathname : "/");
   const url = `${SITE}${path}`;
-  const title = input.title ? `${input.title}${SUFFIX}` : "skipwait.me — Job Referrals";
+  const title = input.fullTitle ?? (input.title ? `${input.title}${SUFFIX}` : "skipwait.me — Job Referrals");
   document.title = title;
   if (input.description) {
     upsertMeta("name", "description", input.description);
