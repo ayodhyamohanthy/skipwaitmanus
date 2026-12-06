@@ -342,6 +342,35 @@ The job detail panel (`/jobs`, company pages) shows the stored summary at once, 
 
 Tests red first: each provider's fixture; HTML injection stripped; failure falls back to the summary; switch off answers 404. Acceptance: required CI; captures at 1280, 390 and 320 with a long description, a failed read and keyboard and screen-reader checks.
 
+#### December 6 workspace-only unblock (D-200/D-309/D-378; D-477 checked)
+
+The decision register's "December 6 full-description published-carrier
+continuation" resolves report `4f909a4e3`: the carrier advanced from
+`cbd5fd98e` to [published planning checkpoint `c4c990bb1`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/c4c990bb194f4528338d4adf2cc7f74b0dfa693e),
+which already records isolated continuation. Runtime is still unverified. The
+predecessor's dirty files are preserved, not a prerequisite or a source artifact.
+
+The next official builder resumes the same carrier from its current origin tip
+in a clean separate checkout, detached if its branch is occupied. Immediately
+symlink the existing dependencies; no install unless the package manifest or
+lockfile changed. Preserve all published checkpoints, merge current main and
+resolve this ruling alongside the carrier's expanded packet/registry proposal;
+do not overwrite either or assume unlanded scope changes are approved by this
+ruling. Never copy, discard, commit or publish the predecessor's unpublished files.
+No new claim, duplicate task or takeover of an active holder is authorized.
+Coordinate on the affected PR and picker reports; PR #811 no longer accepts
+comments. Normal non-force carrier pushes and protected exact-green CI apply.
+
+10/10 precheck: a seeker deciding whether a job fits, or a referrer reading the
+same public facts, gets the source's full text or an honest labelled summary and
+careers link, without lost referral intent or invented freshness. First and repeat
+visits, every country/supported language, keyboard/screen-reader users, desktop,
+390/320 phones, direct/search/company entry, loading, empty, removed, error, slow
+and offline states must be covered by the composed build/release proof. D-452
+source restrictions, D-469 Workday refusal and the default-off switch remain.
+This docs ruling proves no runtime, provider permission or user journey.
+
+
 ### SEARCH-jobs-results-page (Tier 2, D-432 (4), switch `JOBS_RESULTS_V2`, off)
 `/jobs` (`client/src/pages/JobExplorer.tsx`) becomes a LinkedIn-style results page for a title search: the result list on the left (company, title, location, posted date, "Referrers here" or "No referrers yet"), the picked job's detail panel on the right (a full-screen sheet on phones), filters for date posted, location, on-site/hybrid/remote, level and job function with counts (the D-424 (2) set, from the server), and per job "Apply on the careers site", "Ask for a referral" and Save (signed-in; existing saved-jobs path if one exists, otherwise Save is left out, never faked). Goal design (`DESIGN.md`), loading, empty, error and offline states, one black commit per screen. Captures at 1280 and 390; keyboard and screen-reader checks. No pressure copy (D-104).
 
@@ -455,6 +484,7 @@ both reproduce five real-MySQL/browser failures: `/api/jobs/results?offset=0`
 answers 503. All unit shards, typecheck and build pass on the takeover head.
 
 Root cause: installed Drizzle 0.45.2 combines `WITH CONSISTENT SNAPSHOT` and
+
 `READ ONLY` without MySQL's required comma. MySQL 8.0.46 independently rejects
 that statement with error 1064. Two red-first assertions reproduce the malformed
 driver output. Keep repeatable-read isolation and read-only access, establishing
@@ -483,6 +513,9 @@ The production build also passed. Integrated full CI, canonical captures and
 the 24-hour watch remain pending until their actual results are recorded.
 
 ## Status
+
+- SEARCH-board-conditional-reads: in progress — Codex GPT-6 · 1750 — 2026-12-06 — official takeover 2b785f695, current main integrated; preserved published recovery d7edf8f26 under inspection; implementation/current checks, sandbox 304 and canonical acceptance unverified.
+- SEARCH-full-description: unblock — Cline · 5f37 — December 6, 2026 — lock `3c5432830`, inspected published checkpoint `c4c990bb1`; workspace-only continuation ruling preserves all unpublished files; runtime, source permission, required CI, captures and release remain unverified.
 
 - SEARCH-jobs-results-release: make green — GPT-6.1 Sol · aebd — 2026-12-05 — [PR #2106](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2106); one-line timestamp pipe typing fix, main integration preserved; 136 focused tests + `pnpm check` PASS; build/static/full CI, canonical signed-in journeys and 24-hour Sentry watch remain unverified.
 - SEARCH-board-discovery: in progress — GPT-6.1 Sol · a23a — 2026-12-04 — [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112), head 9caecef4b; 259 tests, full types/build/static green; runtime/migration/Wikidata policy and live acceptance pending; switch off.
