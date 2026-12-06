@@ -66,6 +66,17 @@ Ruling on the `OPEN-seeker-optin` block. Binding on OPEN-seeker-optin, OPEN-refe
 
 Tests the seeker row adds for this: preview and grant refuse the same bodies for the same reasons; a role closed between preview and grant gives 409 with no consent or target row; the preview response contains no count and no variant flag; the consent box cannot be ticked before the preview renders and unticks on a selection change. Tests the cards row adds: a profile edited after the grant does not change the card; a field outside the schema never leaves the server; a grant under an older policy version returns no card.
 
+Pure evaluator boundary: `server/openToReferralsCards.ts` exports strict
+`openReferralCohortSnapshotSchema` and `evaluateOpenReferralCohort(snapshot)`.
+The caller supplies complete history and canonical-alias eligibility/work-email,
+block and open-role data before pagination; consent alone supplies profile/targets.
+Results are internal, one per latest consent, ordered by canonical person id.
+Non-withheld results expose `eligibleRoleIds` for the write's chosen-target check;
+matched results retain all `matchedRoles` and select the lowest eligible matched
+role id for display. `projectOpenReferralCard(cardRef, evaluation)` returns only
+a strict shared card or null. Grant bindings, locked fresh re-evaluation and role
+membership enforcement remain the runtime callers' responsibility.
+
 ### Exact additive DDL blueprint for OPEN-migration
 
 The migration row allocates its next-free file number against current main and open PRs. Copy these six table definitions, wrapped with the repository's information-schema guards, without executing them in this contracts row. Existing referenced keys are signed `INT`; match those types. All new event times use JS-generated UTC `DATETIME(3)`, never DB/app clock comparisons. No backfill, seed, historical mutation, foreign-key deletion cascade into existing tables, or feature activation.
@@ -388,6 +399,7 @@ this contract cannot certify it. Route/UI, exact-release CI and signed-in
 1280/390 journeys remain the following step, after their exact paths enter scope.
 
 ## Status
+- OPEN-referrer-cards: shared pure evaluator implemented — GPT-6.1 Sol · 2f67 — 2026-12-06 — `agent/queue/open-referrer-cards`: latest-consent, canonical-alias and filtered k-anonymity evaluator plus strict card projection; red-first missing-module suite, then focused 40/40 with `--maxWorkers=1`. Routes, durable storage/grants, interest writes, UI, required CI and signed-in/live acceptance remain unimplemented/unverified; feature off, pilot list empty.
 - OPEN-metrics: takeover — GPT-6.1 Sol · d626 — 2026-12-05 — `agent/queue/open-metrics` at `6bbdcfcb1`: strict aggregate contract and source-injected pure calculator; red-first 2 missing-module suites, then focused 16/16, `pnpm check` and whitespace check passed. Drizzle reads, private admin route/panel, required CI and signed-in/live proof remain unimplemented/unverified; feature off, no commit or publication by this worker.
 - OPEN-seeker-optin: current-main integration/implementation under way — Codex GPT-6 · de10 — 2026-12-06 — `agent/session/de10-open-seeker-optin`: integrating `origin/main` `27d24e590`; historical preview block resolved by D-471 maximum-fields preview; runtime/UI/CI and acceptance UNVERIFIED; `OPEN_TO_REFERRALS_ENABLED = false`, pilot list empty.
 - OPEN-contracts: built — Cline GPT-6 · b421 — 2026-12-01 — `agent/queue/open-contracts`: strict shared contracts, 55 contract tests and six-table migration blueprint; 64 focused tests, typecheck and repository audits passed; full gate and protected PR CI pending, feature off.
