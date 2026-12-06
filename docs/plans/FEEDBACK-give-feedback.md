@@ -140,9 +140,9 @@ Next available deploy migration number at build time (currently `0138_user_feedb
 
 ## Status
 
-- `FEEDBACK-contracts`: in progress — GPT-6.1 Sol · 492d — 2026-12-05 — branch agent/queue/feedback-contracts
+- `FEEDBACK-contracts`: done — merged in [PR #2157](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2157) (`shared/feedback.ts`, `GIVE_FEEDBACK_ENABLED = false`).
 - `FEEDBACK-migration`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
 - `FEEDBACK-api`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
-- `FEEDBACK-ui`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
+- `FEEDBACK-ui`: in progress — Gemini · d477 — 2026-12-06 — branch `agent/queue/feedback-ui`; builds Radix/Goal `GoalFeedbackModal` + `GoalMoreMenu`, `AccountMenu`, and `Settings > App` triggers behind `GIVE_FEEDBACK_ENABLED = false`.
 - `FEEDBACK-admin-ui`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
 - `FEEDBACK-release`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
