@@ -53,7 +53,7 @@ export const GOAL_SURFACES = {
   "admin-approvals": ["/admin/approvals", "/admin/approvals/:kind/:id"],
   "admin-ops": ["/admin/flow-health", "/admin/schema", "/admin/smoke", "/admin/skippie", "/admin/partners"],
   "developers": ["/developers", "/developer-console"],
-  "policy": ["/privacy", "/terms", "/refunds", "/shipping", "/cancellations", "/about", "/contact", "/guidelines", "/what-is-skipwait", "/for-employees", "/skipwait-vs-job-boards", "/job-referral-platforms", "/choosing-a-job-referral-platform", "/how-employees-refer-candidates"],
+  "policy": ["/privacy", "/terms", "/refunds", "/shipping", "/cancellations", "/about", "/contact", "/guidelines", "/what-is-skipwait", "/for-employees", "/how-to-apply-for-jobs", "/skipwait-vs-job-boards", "/job-referral-platforms", "/choosing-a-job-referral-platform", "/how-employees-refer-candidates"],
   "system": ["/offline", "/emails", "/app-states"],
   "links": ["/fast/:linkCode", "/refer/:companySlug/:vanityAlias", "/share-card/:token"],
   "discovery": ["/explore", "/wall", "/jobs"],
