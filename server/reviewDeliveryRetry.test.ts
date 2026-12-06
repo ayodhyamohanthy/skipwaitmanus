@@ -261,6 +261,20 @@ describe("review-delivery-retry: failures are recorded and the fifth alerts the 
     expect(alerts).toHaveLength(1);
   });
 
+  it("a suppressed address is terminal: no backoff, no later retry, no failure count, no owner alert even on the fifth attempt", async () => {
+    seed({ deliveries: [delivery(61, REQUEST_ID, REFERRER, { attemptCount: 4 }), delivery(62, REQUEST_ID, COLLEAGUE, { attemptCount: 0 })] });
+    sendResult = async () => ({ sent: false, reason: "suppressed" });
+    const output = await run();
+    expect(output).toMatchObject({ failed: 0 });
+    expect(rowOf(61)).toMatchObject({ status: "revoked", nextAttemptAt: null, lastError: "suppressed" });
+    expect(rowOf(62)).toMatchObject({ status: "revoked", nextAttemptAt: null });
+    expect(alerts).toEqual([]);
+    expect(rowOf(61)?.ownerAlertStatus ?? null).toBeNull();
+    await runLater(3 * 60 * MINUTE_MS);
+    expect(sent).toHaveLength(2);
+    expect(alerts).toEqual([]);
+  });
+
   it("an earlier failure does not alert", async () => {
     seed({ deliveries: [delivery(61, REQUEST_ID, REFERRER, { attemptCount: 3 })] });
     sendResult = async () => ({ sent: false, reason: "delivery_failed" });
