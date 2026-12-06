@@ -1,139 +1,243 @@
-// Run from the repository root: node --import tsx design/goal-ui/captures/d048-k-kit-plans-legacy/capture.mjs before
-// Local synthetic browser proof only. No real identity, API write or payment.
+// Syntax only while runtime work is in progress. Once ready, from repo root:
+// node --import tsx design/goal-ui/captures/d048-k-kit-plans-legacy/capture.mjs after all
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
-import { planCatalogResponse } from "../../../../shared/billingCatalog.ts";
-import { bandedOfferResponseSchema } from "../../../../shared/subscriptionManagement.ts";
+import { chromium, expect } from "playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { addDiagnostic, apiFixture, baselineNames, cases, checkoutReceipt, clockTime, consoleDiagnostic, fixtureController, localFontFixture, pendingKey, safeMessage, safePath } from "./captureFixtures.mjs";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, "../../../..");
-const phase = process.argv[2] ?? "before";
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, "../../../..");
+const phase = process.argv[2] ?? "before", selection = process.argv[3] ?? (phase === "before" ? "baseline" : "all");
 assert.ok(["before", "after"].includes(phase), "phase must be before or after");
-const base = "http://127.0.0.1:33146";
-const pendingKey = "skipwait.pending-chargebee-checkout";
-const account = { id: 79, openId: "synthetic-plans", name: "Synthetic Seeker", email: "seeker@synthetic.example", role: "user", loginMethod: "fixture" };
-const summary = { plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: 3, purchasedCreditsRemaining: 0, totalAvailable: 3, subscriptionStatus: null, subscriptionCurrentTermEnd: null };
-const catalog = planCatalogResponse({ region: "INTL", available: () => false, usdRecurringConfirmed: false, sessionsStaffed: false, indiaGstRegistered: false });
-const offer = bandedOfferResponseSchema.parse({ onSale: false });
-// Optional recovery cases reuse the real storage contract without changing a
-// shared harness: append a case name when running after the baseline exists.
-const cases = [
-  { name: "pending-no-receipt", route: "/plans?payment=pending", ready: "We’re confirming your payment." },
-  { name: "rollback", route: "/plans", rollback: true, ready: "Choose how much help you need" },
-  { name: "referrer", route: "/plans?role=referrer", ready: "Choose your referrers." },
-  { name: "activated", route: "/plans?payment=pending", recovery: "activated", ready: "Your pass is active." },
-  { name: "review", route: "/plans?payment=pending", recovery: "requires_review", ready: "We’re confirming your pass with the payment provider." },
-  { name: "cancelled", route: "/plans?payment=pending", recovery: "cancelled", ready: "That checkout expired before payment." },
-  { name: "network-exhausted", route: "/plans?payment=pending", recovery: "network-exhausted", ready: "We’re confirming your payment." },
-];
-const selection = process.argv[3];
-assert.ok(!selection || cases.some(sample => sample.name === selection), "unknown capture case");
-const selected = cases.filter(sample => selection ? sample.name === selection : !sample.recovery);
-const results = [];
+assert.ok(["baseline", "all", ...cases.map(sample => sample.name)].includes(selection), "unknown capture selection");
+const selected = cases.filter(sample => selection === "all" || (selection === "baseline" ? baselineNames.includes(sample.name) : sample.name === selection));
+const base = "http://127.0.0.1:33146", after = phase === "after";
+const receiptFile = path.join(here, `${phase}${selection === "baseline" ? "" : `-${selection}`}-receipt.json`);
+if (!after) assert.equal(await access(receiptFile).then(() => true, () => false), false, "before evidence already exists; never overwrite it");
+if (!after) for (const sample of selected) for (const width of [1280, 390, 320]) {
+  assert.equal(await access(path.join(here, `before-${sample.name}-${width}.png`)).then(() => true, () => false), false, "before screenshot already exists; never overwrite it");
+}
+const sha256 = data => createHash("sha256").update(data).digest("hex");
+const sourcePaths = ["client/src/pages/Plans.tsx", "client/src/components/plans/PendingCheckoutReturn.tsx", "client/src/components/plans/PlanCards.tsx", "client/src/components/plans/PlansCredits.tsx", "capture.mjs", "captureFixtures.mjs"];
+const sourceHashes = async () => Object.fromEntries(await Promise.all(sourcePaths.map(async source => [source, sha256(await readFile(path.join(source.startsWith("client/") ? root : here, source)))])));
 const receipt = {
-  task: "D-048-K-kit-plans-legacy", phase, base, synthetic: true,
+  task: "D-048-K-kit-plans-legacy", phase, selection, base, synthetic: true,
   commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),
-  generatedAt: new Date().toISOString(),
-  fixtureSources: ["shared/billingCatalog.ts#planCatalogResponse", "shared/subscriptionManagement.ts#bandedOfferResponseSchema", "docs/evidence/D-048-K-inplace/captureFixtures.mjs", "design/goal-ui/captures/premium/capture.mjs", "client/src/components/plans/PlansKitSections.tsx#readPendingCheckout"],
-  scope: "Local running Vite server; all API traffic intercepted; third-party requests blocked; rollback flag overridden only in the browser's module response.",
-  expectedLocalDiagnostics: ["SDK-free auth fallback when VITE_WORKOS_CLIENT_ID is absent", "A synthetic 404 for any unmatched API is a capture-fixture gap, never a production failure or a successful empty response"],
-  results,
+  sourceHashes: await sourceHashes(), generatedAt: new Date().toISOString(),
+  scope: "Local Vite; all APIs intercepted; no provider or production requests; false rollback flag and installed font responses overridden only in each browser context.",
+  comparison: "The committed before receipt is immutable. After uses full ledger/slots fixtures and real installed fonts; image hashes are artifact integrity, not pixel parity. referrer is unchanged V2; legacy-referrer separately covers the migrated rollback page.",
+  clock: after ? clockTime.toISOString() : "real", results: [],
 };
-const receiptFile = path.join(here, `${phase}${selection ? `-${selection}` : ""}-receipt.json`);
 const save = () => writeFile(receiptFile, JSON.stringify(receipt, null, 2) + "\n");
+const recoveryCalls = controller => controller.calls.filter(call => call.path === "/api/chargebee/subscription-recovery");
+const cancellationCalls = controller => controller.calls.filter(call => call.path === "/api/chargebee/subscription-cancel");
+// Node-side polling only advances the page's deterministic clock, never sleeps
+// through the product's 2.5s/7.5s retry windows or uses an unbounded wait.
+async function until(page, predicate, message, step = 25) {
+  await expect.poll(async () => { if (after) await page.clock.runFor(step); return predicate(); }, { timeout: 20000, message }).toBe(true);
+}
+async function keyboardActivate(page, locator) {
+  await locator.focus(); await expect(locator).toBeFocused(); await page.keyboard.press("Enter");
+}
+async function verifyActive(page) {
+  await until(page, () => page.getByRole("heading", { name: "Start", exact: true }).isVisible(), "active Start plan");
+  for (const [label, value] of [["Open referral slots used", "25"], ["Credits used", "25"], ["Plan credits expiring", "0"]]) {
+    const meter = page.getByRole("meter", { name: label, exact: true });
+    await expect(meter).toHaveAttribute("aria-valuenow", value);
+  }
+  await expect(page.getByText("2 of 8", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 of 12", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your plan is active", { exact: true })).toBeVisible();
+}
+async function prepare(page, sample, controller, result) {
+  if (sample.ready) await until(page, () => page.getByRole("heading", { name: sample.ready, exact: !sample.rollback }).first().isVisible(), `${sample.name} heading`);
+  else await until(page, () => page.locator("main").first().isVisible(), `${sample.name} main`);
+  if (!after) return;
+  if (sample.hold) {
+    await until(page, () => controller.holds.includes(sample.hold), `${sample.hold} read is deferred`);
+    await page.clock.runFor(500);
+    if (sample.hold === "auth") assert.equal(controller.calls.filter(call => ["/api/credits/summary", "/api/company-referrals/mine"].includes(call.path)).length, 0, "no account reads before auth settles");
+    assert.equal(await page.getByRole("heading", { name: "Start", exact: true }).count(), 0, "no invented active plan while loading");
+    assert.equal(await page.getByRole("meter").count(), 0, "no invented account usage while loading");
+    result.deferredRead = sample.hold;
+  }
+  if (sample.active && !sample.verified) await verifyActive(page);
+  if (sample.cancel) {
+    assert.equal(cancellationCalls(controller).length, 0);
+    await keyboardActivate(page, page.getByRole("button", { name: "Cancel renewal", exact: true }));
+    const confirm = page.getByRole("button", { name: "Yes, cancel renewal", exact: true });
+    await until(page, () => confirm.isVisible(), "cancellation confirmation");
+    assert.equal(cancellationCalls(controller).length, 0, "opening confirmation must not write");
+    if (sample.cancel !== "confirm") {
+      await keyboardActivate(page, confirm);
+      if (sample.cancel === "success") await until(page, () => page.getByText("Renewal is off", { exact: true }).isVisible(), "confirmed renewal cancellation");
+      else {
+        const alert = page.getByRole("alert").filter({ hasText: "We couldn’t reach skipwait.me. Check your connection and try again." });
+        await until(page, () => alert.isVisible(), "honest cancellation network error");
+        await expect(page.getByText("Your plan is active", { exact: true })).toBeVisible();
+      }
+      assert.equal(cancellationCalls(controller).length, 1);
+    }
+  }
+  if (sample.catalogFailure) await until(page, () => page.getByRole("button", { name: "Try again", exact: true }).isVisible(), "catalog outage retry", 1000);
+  if (sample.recovery) {
+    await until(page, () => recoveryCalls(controller).length >= 1, "initial recovery request");
+    if (sample.recovery === "network-exhausted") {
+      for (const [delay, count] of [[2500, 2], [7500, 3]]) {
+        await page.clock.runFor(delay);
+        await until(page, () => recoveryCalls(controller).length === count, `recovery attempt ${count}`, 1000);
+      }
+    }
+    // Terminal, exhausted and in-flight states must all ignore later focus.
+    for (let index = 0; index < 3; index += 1) await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.clock.runFor(15000);
+    result.focusAfterRecovery = true;
+  }
+}
+async function assertCallsAndReceipt(page, sample, controller, result) {
+  const expectedRecovery = sample.recovery === "network-exhausted" ? 3 : sample.recovery ? 1 : 0;
+  assert.equal(recoveryCalls(controller).length, expectedRecovery, "recovery retry budget, including focus");
+  const stored = checkoutReceipt(sample), clear = ["activated", "cancelled"].includes(sample.recovery);
+  const saved = await page.evaluate(key => JSON.parse(sessionStorage.getItem(key) ?? "null"), pendingKey);
+  assert.deepEqual(saved, clear ? null : stored, "only activation or cancellation clears the receipt");
+  for (const call of recoveryCalls(controller)) assert.deepEqual(call.body, { hostedPageId: stored.hostedPageId, role: stored.role });
+  const expectedCancellation = ["success", "failure"].includes(sample.cancel) ? 1 : 0;
+  assert.equal(cancellationCalls(controller).length, expectedCancellation);
+  const billingWrites = controller.calls.filter(call => call.method !== "GET" && call.path.startsWith("/api/chargebee/"));
+  assert.equal(billingWrites.length, expectedRecovery + expectedCancellation, "no checkout, purchase or other billing write");
+  if (sample.verified) {
+    assert.equal(billingWrites.length, 0, "legacy referrer never purchases or cancels");
+    assert.equal(await page.getByRole("button", { name: /cancel renewal|checkout|buy|upgrade|gift/i }).count(), 0);
+  }
+  result.recoveryCalls = expectedRecovery; result.cancellationCalls = expectedCancellation; result.receiptRetained = saved !== null;
+}
+async function accessibility(page, result) {
+  let control = page.locator("main a[href]:visible, main button:enabled:visible").first();
+  const inPage = await control.count() > 0;
+  if (!inPage) control = page.locator("a[href]:visible, button:enabled:visible").first();
+  await control.focus(); await expect(control).toBeFocused();
+  await page.keyboard.press("Tab"); assert.equal(await control.evaluate(el => el === document.activeElement), false, "Tab must move focus");
+  await page.keyboard.press("Shift+Tab"); await expect(control).toBeFocused();
+  result.keyboard = { scope: inPage ? "page" : "shell while loading", tabMoves: true, reverseTabReturns: true, focus: await control.evaluate(el => ({ visible: el.matches(":focus-visible"), outline: getComputedStyle(el).outlineStyle, outlineWidth: getComputedStyle(el).outlineWidth, shadow: getComputedStyle(el).boxShadow })) };
+  // axe uses browser timers internally. Recovery budgets have settled before
+  // this scan; recheck their counts afterward rather than stall axe's timers.
+  await page.clock.resume();
+  try {
+    const scan = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    result.axe = { violations: scan.violations.map(rule => ({ id: rule.id, impact: rule.impact, nodes: rule.nodes.map(node => ({ target: node.target, summary: safeMessage(node.failureSummary) })) })), incomplete: scan.incomplete.map(rule => ({ id: rule.id, nodes: rule.nodes.length })) };
+  } finally {
+    const pauseAt = await page.evaluate(() => Date.now() + 60000);
+    await page.clock.pauseAt(new Date(pauseAt));
+  }
+}
+async function afterSnapshot(page, sample, controller, result) {
+  if (sample.cancel === "confirm") {
+    await keyboardActivate(page, page.getByRole("button", { name: "Keep plan", exact: true }));
+    await until(page, () => page.getByRole("button", { name: "Cancel renewal", exact: true }).isVisible(), "Keep plan dismisses confirmation");
+    assert.equal(cancellationCalls(controller).length, 0); result.keepPlanWithoutWrite = true;
+  }
+  if (sample.catalogFailure) {
+    const reads = controller.calls.filter(call => call.path === "/api/plans/catalog").length;
+    controller.catalogHealthy = true;
+    await keyboardActivate(page, page.getByRole("button", { name: "Try again", exact: true }));
+    await until(page, async () => controller.calls.filter(call => call.path === "/api/plans/catalog").at(-1)?.status === 200 && !(await page.getByRole("button", { name: "Try again", exact: true }).isVisible()), "catalog retry recovers");
+    assert.equal(controller.calls.filter(call => call.path === "/api/plans/catalog").length, reads + 1);
+    result.catalogRetryRecovered = true;
+  }
+}
+
 await mkdir(here, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome", headless: true, timeout: 60000 });
 try {
   for (const sample of selected) for (const width of [1280, 390, 320]) {
     const viewport = { width, height: width === 1280 ? 900 : width === 390 ? 844 : 568 };
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1, locale: "en-US", timezoneId: "UTC", colorScheme: "light", reducedMotion: "reduce", serviceWorkers: "block" });
-    const result = { name: sample.name, route: sample.route, viewport, rollback: Boolean(sample.rollback), initialReceipt: sample.recovery ? { hostedPageId: "hp-synthetic-plans", role: "job_seeker", kind: "plan" } : null, apiCalls: [], unmatchedApi: [], blockedExternal: [], console: [], pageErrors: [], failedRequests: [], httpErrors: [], moduleOverrides: [] };
-    results.push(result);
-    let recoveryCalls = 0;
+    const controller = fixtureController(), result = { name: sample.name, route: sample.route, viewport, rollback: Boolean(sample.rollback), unchangedV2: Boolean(sample.unchangedV2), diagnostics: [], fontFixtures: [], moduleOverrides: [], initialReceipt: checkoutReceipt(sample) };
+    receipt.results.push(result);
+    let closing = false;
     try {
-      await context.addInitScript(({ pendingKey, initialReceipt }) => {
-        localStorage.setItem("skipwait:cookie-consent", "essential");
-        sessionStorage.removeItem(pendingKey);
-        if (initialReceipt) sessionStorage.setItem(pendingKey, JSON.stringify(initialReceipt));
-      }, { pendingKey, initialReceipt: result.initialReceipt });
+      await context.addInitScript(({ pendingKey, stored }) => { localStorage.setItem("skipwait:cookie-consent", "essential"); sessionStorage.removeItem(pendingKey); if (stored) sessionStorage.setItem(pendingKey, JSON.stringify(stored)); }, { pendingKey, stored: result.initialReceipt });
       await context.route("**/*", async route => {
-        const request = route.request(), url = new URL(request.url()), method = request.method();
-        if (url.origin !== base) { result.blockedExternal.push(`${method} ${url.origin}${url.pathname}`); return route.abort("blockedbyclient"); }
-        if (sample.rollback && url.pathname === "/src/lib/planFamilyFlag.ts") {
-          result.moduleOverrides.push("PLAN_FAMILY_V2_CLIENT=false (browser only)");
-          return route.fulfill({ status: 200, contentType: "text/javascript", body: "export const PLAN_FAMILY_V2_CLIENT = false;" });
-        }
-        if (!url.pathname.startsWith("/api/")) return route.continue();
-        const call = { method, path: url.pathname, query: url.search, fixture: true };
-        result.apiCalls.push(call);
-        let body, status = 200;
-        if (method === "GET" && url.pathname.startsWith("/api/trpc/")) {
-          const names = url.pathname.slice("/api/trpc/".length).split(",");
-          if (names.every(name => ["auth.me", "profile.mine", "profile.level"].includes(name))) {
-            const values = names.map(name => ({ result: { data: { json: name === "auth.me" ? account : null } } }));
-            body = url.searchParams.has("batch") ? values : values[0];
+        const request = route.request(), url = new URL(request.url());
+        try {
+          if (url.origin !== base) { addDiagnostic(result, { kind: "blocked-external", expected: false, path: safePath(url) }); return await route.abort("blockedbyclient"); }
+          if (sample.rollback && url.pathname === "/src/lib/planFamilyFlag.ts") {
+            result.moduleOverrides.push("PLAN_FAMILY_V2_CLIENT=false (browser only)");
+            return await route.fulfill({ status: 200, contentType: "text/javascript", body: "export const PLAN_FAMILY_V2_CLIENT = false;" });
           }
-        } else if (method === "GET") {
-          const bodies = {
-            "/api/dev-auth/session": { signedIn: true, account },
-            "/api/plans/catalog": catalog,
-            "/api/chargebee/banded/offer": offer,
-            "/api/credits/summary": { summary },
-            "/api/company-referrals/access": { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null },
-            "/api/company-referrals/mine": { requests: [] },
-            "/api/notifications": { notifications: [] },
-            "/api/account/preferences": { preferences: { timeZone: "UTC", dateFormat: "mdy", language: "en" } },
-            "/api/work-items": { items: [] },
-          };
-          body = bodies[url.pathname];
-        } else if (method === "POST" && ["/api/account/signup-language", "/api/csp-report"].includes(url.pathname)) { status = 204; body = null; }
-        else if (method === "POST" && url.pathname === "/api/chargebee/subscription-recovery" && sample.recovery) {
-          recoveryCalls += 1;
-          call.body = request.postDataJSON();
-          if (sample.recovery === "network-exhausted") { call.expectedNetworkFailure = true; return route.abort("failed"); }
-          body = { status: sample.recovery, ...(sample.recovery === "activated" ? { summary: { subscriptionCurrentTermEnd: "2027-01-05T00:00:00.000Z" } } : {}) };
+          if (after) {
+            const font = await localFontFixture(url);
+            if (font) {
+              const { body, ...evidence } = font;
+              if (!result.fontFixtures.some(row => row.source === evidence.source)) result.fontFixtures.push(evidence);
+              return await route.fulfill({ status: 200, contentType: font.contentType, body });
+            }
+          }
+          if (!url.pathname.startsWith("/api/")) {
+            if (!["GET", "HEAD"].includes(request.method())) {
+              addDiagnostic(result, { kind: "blocked-non-api-write", expected: false, method: request.method(), path: safePath(url) });
+              return await route.abort("blockedbyclient");
+            }
+            return await route.continue();
+          }
+          const fixture = await apiFixture(request, sample, phase, controller);
+          if (fixture.abort) return await route.abort(fixture.abort);
+          await route.fulfill({ status: fixture.status, contentType: "application/json", body: fixture.status === 204 ? "" : JSON.stringify(fixture.body) });
+        } catch (error) {
+          if (closing) return;
+          addDiagnostic(result, { kind: "fixture-error", expected: false, path: safePath(url), message: safeMessage(error.message) });
+          await route.fulfill({ status: 500, contentType: "application/json", body: "{\"error\":\"Capture fixture failed\"}" });
         }
-        if (body === undefined) { result.unmatchedApi.push(`${method} ${url.pathname}`); status = 404; body = { error: "Missing local capture fixture" }; }
-        call.status = status;
-        await route.fulfill({ status, contentType: "application/json", body: status === 204 ? "" : JSON.stringify(body) });
       });
       const page = await context.newPage();
-      page.on("console", message => result.console.push({ type: message.type(), text: message.text() }));
-      page.on("pageerror", error => result.pageErrors.push(error.message));
-      page.on("requestfailed", request => result.failedRequests.push({ method: request.method(), url: request.url(), error: request.failure()?.errorText }));
-      page.on("response", response => { if (response.status() >= 400) result.httpErrors.push({ status: response.status(), url: response.url() }); });
-      await page.goto(`${base}${sample.route}`, { waitUntil: "networkidle", timeout: 60000 });
-      await page.getByRole("heading", { name: sample.ready, exact: !sample.rollback }).first().waitFor({ timeout: 60000 });
-      if (sample.recovery === "network-exhausted") {
-        await page.waitForFunction(() => true);
-        await new Promise(resolve => {
-          const timer = setInterval(() => { if (recoveryCalls >= 3) { clearInterval(timer); resolve(); } }, 100);
-          setTimeout(() => { clearInterval(timer); resolve(); }, 20000);
-        });
-      }
+      page.on("console", message => { if (closing) return; const diagnostic = consoleDiagnostic(message); if (diagnostic) addDiagnostic(result, diagnostic); });
+      page.on("pageerror", error => { if (!closing) addDiagnostic(result, { kind: "page-error", expected: false, message: safeMessage(error.message) }); });
+      page.on("requestfailed", request => {
+        if (closing) return;
+        const url = new URL(request.url()), expected = controller.calls.some(call => call.method === request.method() && call.path === url.pathname && call.expectedFailure);
+        addDiagnostic(result, { kind: "request-failed", path: safePath(url), expected, error: request.failure()?.errorText });
+      });
+      page.on("response", response => {
+        if (closing || response.status() < 400) return;
+        const url = new URL(response.url()), expected = controller.calls.some(call => call.path === url.pathname && call.status === response.status() && call.expectedFailure);
+        addDiagnostic(result, { kind: "http-error", path: safePath(url), status: response.status(), expected });
+      });
+      if (after) { await page.clock.install({ time: clockTime }); await page.clock.pauseAt(new Date(clockTime.getTime() + 60000)); }
+      await page.goto(`${base}${sample.route}`, { waitUntil: sample.hold || sample.recovery === "deferred" ? "domcontentloaded" : "networkidle", timeout: 60000 });
+      await prepare(page, sample, controller, result);
+      await assertCallsAndReceipt(page, sample, controller, result);
       await page.evaluate(() => document.fonts.ready);
+      if (after) await accessibility(page, result);
+      await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
       await page.mouse.move(0, 0);
-      result.proof = await page.evaluate(key => ({ title: document.title, text: document.body.innerText, horizontalOverflowPx: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth), finalReceipt: sessionStorage.getItem(key), goalPages: [...document.querySelectorAll("[data-goal-page]")].map(el => el.getAttribute("data-goal-page")), primaries: document.querySelectorAll("[data-g-primary]").length }), pendingKey);
-      result.recoveryCalls = recoveryCalls;
+      result.proof = await page.evaluate(() => ({ horizontalOverflowPx: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth), heading: document.querySelector("main h1, main h2")?.textContent, goalPages: [...document.querySelectorAll("[data-goal-page]")].map(el => el.getAttribute("data-goal-page")), primaries: document.querySelectorAll("main [data-g-primary]").length }));
       result.screenshot = `${phase}-${sample.name}-${width}.png`;
-      const image = await page.screenshot({ path: path.join(here, result.screenshot), fullPage: true, animations: "disabled" });
-      result.sha256 = createHash("sha256").update(image).digest("hex");
-      result.unexpectedConsole = result.console.filter(message => ["error", "warning"].includes(message.type) && !message.text.includes("[auth] VITE_WORKOS_CLIENT_ID is not set") && !message.text.includes("Failed to load resource") );
-      result.expectedMissingLocalApi = result.httpErrors.filter(row => new URL(row.url).pathname.startsWith("/api/") && result.unmatchedApi.some(entry => entry.endsWith(new URL(row.url).pathname)));
-      await save();
-      console.log(`${sample.name} ${width}: captured; overflow=${result.proof.horizontalOverflowPx}; pageErrors=${result.pageErrors.length}; unmatchedApi=${result.unmatchedApi.length}; unexpectedConsole=${result.unexpectedConsole.length}`);
-      assert.equal(result.pageErrors.length, 0, "page error; see receipt");
-      assert.equal(result.unmatchedApi.length, 0, "missing local API fixture; see receipt");
-      if (!sample.recovery) assert.equal(recoveryCalls, 0, "baseline must not recover a nonexistent checkout");
-      if (sample.rollback) assert.equal(result.moduleOverrides.length, 1, "rollback module override did not apply");
-    } catch (error) { result.captureError = error.message; await save(); throw error; }
-    finally { await context.close(); }
+      result.sha256 = sha256(await page.screenshot({ path: path.join(here, result.screenshot), fullPage: true, animations: "disabled" }));
+      if (after) await afterSnapshot(page, sample, controller, result);
+      await assertCallsAndReceipt(page, sample, controller, result);
+      assert.equal(result.proof.horizontalOverflowPx, 0, "horizontal overflow");
+      assert.deepEqual(controller.unmatched, [], "missing API fixture, never an expected production failure");
+      if (sample.rollback) assert.equal(result.moduleOverrides.length, 1, "rollback flag override did not apply");
+      if (after) {
+        assert.deepEqual(result.axe.violations.map(rule => rule.id), [], "WCAG accessibility violations");
+        assert.deepEqual(result.diagnostics.filter(row => row.expected === false), [], "unexpected console/network error");
+      }
+      result.passed = true;
+    } catch (error) { result.passed = false; result.failure = safeMessage(error.message); }
+    finally {
+      closing = true; controller.releaseAll(); result.apiCalls = controller.calls; result.unmatchedApi = controller.unmatched;
+      result.diagnostics = result.diagnostics.map(({ key, ...diagnostic }) => diagnostic);
+      await context.close(); await save();
+      console.log(`${sample.name} ${width}: ${result.passed ? "PASS" : `FAIL ${result.failure}`}`);
+    }
   }
-  receipt.complete = true;
+  receipt.sourceHashesAfter = await sourceHashes();
+  receipt.sourcesStable = JSON.stringify(receipt.sourceHashes) === JSON.stringify(receipt.sourceHashesAfter);
+  receipt.complete = true; receipt.passed = receipt.sourcesStable && receipt.results.every(row => row.passed);
   await save();
+  if (!receipt.passed) process.exitCode = 1;
 } finally { await browser.close(); }
