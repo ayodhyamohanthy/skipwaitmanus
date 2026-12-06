@@ -29,7 +29,7 @@ Account erasure (`server/privacyErasureSteps.ts`) deletes `seekerJobAlerts` and 
 
 ## 4. Five file-owned rows
 
-1. **`ALERTS-contracts` (Tier 2, `todo`, dependsOn: `[]`)**
+1. **`ALERTS-contracts` (Tier 2, `done`, dependsOn: `[]`)**
    - Owns: `shared/seekerJobAlerts.ts`, `shared/seekerJobAlerts.test.ts`, `docs/plans/ALERTS-referrer-joins.md`, `docs/plans/assignments.json`.
 2. **`ALERTS-migration` (Tier 1, `todo`, dependsOn: `["ALERTS-contracts"]`)**
    - Owns: `drizzle/deploy/*_seeker_job_alerts.sql`, `e2e/seeker-job-alerts-migration.e2e.ts`, `docs/plans/ALERTS-referrer-joins.md`, `docs/plans/assignments.json`.
@@ -46,7 +46,7 @@ Account erasure (`server/privacyErasureSteps.ts`) deletes `seekerJobAlerts` and 
 ## Status
 
 - Packet written and 4 build children + retained release row registered (D-475) — Claude Code — 2026-12-05. Switch `ALERTS_DIGEST_ENABLED` starts `false`.
-- ALERTS-contracts: built — Codex GPT-6 Cline2 · 04db — 2026-12-06 — [PR #2250](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2250), `aab83bafb`; 55 red-first contract tests, typecheck, build, token audit, migration lint and deploy-trigger checks pass locally; CI test shards/typecheck/build pass, composed journeys and protected landing pending. Digest remains off.
+- ALERTS-contracts: done — implementation: Codex GPT-6 Cline2 · 04db; reconciliation/verification: GPT-6.1 Sol · 00cf — 2026-12-07 — [PR #2250](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2250), head `aab83bafb`, merged `ee3e57321` (2026-12-06); [required CI 47671744176](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47671744176) passed; local `pnpm vitest run shared/seekerJobAlerts.test.ts`: 55/55 passed; migration, backend/UI and retained release/activation remain unverified.
 
 ## Contract integration notes
 
