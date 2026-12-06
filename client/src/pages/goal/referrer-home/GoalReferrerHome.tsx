@@ -9,7 +9,9 @@ import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, Goal
 import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPreferences, type InboxRow, type ReferrerHomeData, type ReferrerHomeView } from "@/components/referrer-home/referrerData";
 import { GoalReferralLinkPanel } from "@/components/referrer-home/GoalReferralLinkPanel";
 import { ColleagueInviteCard } from "@/components/referrer-home/ColleagueInviteCard";
+import { ReferrerDmKit } from "@/components/referrer-home/ReferrerDmKit";
 import { COLLEAGUE_INVITE_ENABLED } from "@shared/colleagueInvite";
+import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
@@ -255,6 +257,8 @@ export default function GoalReferrerHome() {
                 )}
                 {/* D-089.ui (§4.8, D-414 (2)): the referral-link panel, only while REQUEST_INBOX_LINK_ENABLED is on. */}
                 {REQUEST_INBOX_LINK_ENABLED ? <GoalReferralLinkPanel /> : null}
+                {/* D-476 (DM-KIT): only mounts while REFERRER_DM_KIT_ENABLED is on. */}
+                {REFERRER_DM_KIT_ENABLED ? <ReferrerDmKit companyName={company?.name ?? home.data?.access.domain ?? "your company"} /> : null}
                 <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Your private referral record">
                   <h2 className="text-g-label font-semibold text-g-ink">Your private record</h2>
                   <dl className="mt-3 grid grid-cols-2 gap-3">
