@@ -62,7 +62,7 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
     {
       heading: "Referral versus applying on job boards",
       paragraphs: [
-        "Mass applying puts one more application in a pile that software screens before any person reads it. A referral puts one request in front of a verified employee. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: Jobvite, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
+        "Mass applying puts one more application in a pile that software screens before any person reads it. A referral puts one request in front of a verified employee. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: a 2019 Jobvite article, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
         "A referral is an introduction, never a promise of an interview or a job.",
       ],
     },
@@ -365,7 +365,7 @@ const SKIPWAIT_VS_JOB_BOARDS: Guide = {
         "Who decides. Mass applying: the employer's screening process. Referral: a verified employee decides whether to help, and the employer still runs its own process after that.",
         "Privacy. Mass applying: the employer sees your application straight away. Referral on skipwait.me: your name stays hidden until a referrer accepts.",
         "Cost. Job boards are usually free to apply on. On skipwait.me you get 3 free referrals every month, and the cost of a request is shown before you send it.",
-        "Speed. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: Jobvite, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
+        "Speed. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: a 2019 Jobvite article, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
       ],
     },
     {
@@ -469,7 +469,7 @@ const HOW_TO_APPLY: Guide = {
       heading: "Where skipwait.me fits",
       paragraphs: [
         "skipwait.me is a job referral website, so it covers the third way. You pick a company or paste a link to a job, and send a short private note. Only employees who verified a work email at that company can see it, and each one decides for themselves whether to help. Nobody is paid, and nobody can buy a referral.",
-        "You can browse companies and their open jobs without an account. Most jobs shown come from companies' own careers sites. Sending a referral request needs a seeker account, and you get a free monthly allowance of requests.",
+        "You can browse companies and their open jobs without an account. Many jobs shown come from companies' own careers sites. Sending a referral request needs a seeker account, and you get a free monthly allowance of requests.",
       ],
     },
     {
