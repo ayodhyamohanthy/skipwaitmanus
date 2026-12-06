@@ -396,8 +396,62 @@ const SKIPWAIT_VS_JOB_BOARDS: Guide = {
   ],
 };
 
+const FOR_EMPLOYEES: Guide = {
+  route: "/for-employees",
+  summary: "How employees review private referral requests for their own company, for free.",
+  intro:
+    "If you work at a company, you can review private referral requests from job seekers who want to join it. You verify your work email once, you choose which requests to take, and you are never paid.",
+  sections: [
+    {
+      heading: "How it works for employees",
+      paragraphs: [],
+      points: [
+        "Verify a company email. You sign in with a one-time code sent to your work email, which ties you to your company's email domain.",
+        "Review requests when it feels right. Only verified employees at your company can see a request. You see the role and the seeker's short note, not their name, until you accept.",
+        "Decide for yourself. You can pass on any request, and you can accept the ones you want to help with.",
+        "Refer through your company's own process. Accepting is a decision to help, and the referral itself goes through your employer's official referral process.",
+      ],
+    },
+    {
+      heading: "What never changes",
+      paragraphs: [],
+      points: [
+        "Referring is free and referrers are never paid.",
+        "Nobody can buy a referral from you.",
+        "Before accepting, you confirm that you will refer only through your company's official process and accept nothing in return.",
+        "A referral is an introduction, never a promise of an interview or a job.",
+      ],
+    },
+    {
+      heading: "Why it is private",
+      paragraphs: [
+        "A seeker's name stays hidden until a referrer accepts. A request is visible only to verified employees at the company it is for, and skipwait.me is not a public job board.",
+      ],
+    },
+    {
+      heading: "What a request looks like",
+      paragraphs: [
+        "A seeker picks a company or pastes a link to a job, and sends a short note about why they are applying. You see the role and that note. The seeker's resume is shared only after you accept. If no verified employee at the company can see a request yet, it waits and is delivered when one can.",
+        "Take as many or as few as you like. Passing is always an option.",
+      ],
+    },
+    {
+      heading: "Getting started",
+      paragraphs: [
+        "Use \u201cJoin as a referrer\u201d in the site footer and verify your work email with the one-time code.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "How do I refer people at my company on skipwait.me?", answer: "Verify your company email with a one-time code, then review the private referral requests for your company and accept the ones you want to help with." },
+    { question: "Do referrers get paid?", answer: "No. Referring is always free and referrers are never paid, and nobody can buy a referral." },
+    { question: "Will a seeker see my name?", answer: "A seeker's name stays hidden from you until you accept, and you decide whether to accept." },
+    { question: "Do I have to accept requests?", answer: "No. You can pass on any request." },
+  ],
+};
+
 /** Every guide, in the order the sitemap lists them. */
-export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES];
+export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES];
 
 const GUIDE_BY_ROUTE: ReadonlyMap<string, Guide> = new Map(GUIDES.map(guide => [guide.route, guide]));
 

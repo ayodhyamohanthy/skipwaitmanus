@@ -18,6 +18,7 @@ export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; pr
   { path: "/referrer", changefreq: "weekly", priority: "0.6" },
   { path: "/employer", changefreq: "monthly", priority: "0.4" },
   { path: "/what-is-skipwait", changefreq: "monthly", priority: "0.8" },
+  { path: "/for-employees", changefreq: "monthly", priority: "0.6" },
   { path: "/skipwait-vs-job-boards", changefreq: "monthly", priority: "0.7" },
   { path: "/job-referral-platforms", changefreq: "monthly", priority: "0.6" },
   { path: "/choosing-a-job-referral-platform", changefreq: "monthly", priority: "0.6" },
