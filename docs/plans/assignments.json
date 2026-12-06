@@ -2818,9 +2818,16 @@
       ],
       "owns": [
         "server/openToReferralsCards.ts",
+        "server/openToReferralsCursor.ts",
         "server/openToReferralsReferrerRoutes.ts",
+        "server/openToReferralsReferrerRoutes.test.ts",
+        "server/openToReferralsReferrerService.ts",
+        "server/openToReferralsReferrerService.test.ts",
+        "server/openToReferralsReferrerStore.ts",
         "server/openToReferralsReferrer.test.ts",
+        "server/_core/index.ts",
         "client/src/components/referrer-home/OpenCandidates.tsx",
+        "client/src/components/referrer-home/OpenCandidateInterest.tsx",
         "client/src/components/referrer-home/openCandidates.test.tsx",
         "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
         "docs/plans/OPEN-to-referrals.md",
@@ -17955,6 +17962,42 @@
         "scripts/indexnowPing.mjs",
         "scripts/indexnowPing.test.ts",
         ".github/workflows/indexnow-ping.yml"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-referral-wording",
+      "title": "Landing copy: say referral credits, not bare credits, in the home FAQ and link summaries",
+      "tier": 3,
+      "lane": "ops-seo-referral-wording",
+      "branch": "agent/instinct/seo-referral-wording",
+      "dependsOn": [],
+      "owns": [
+        "shared/landingContent.ts",
+        "scripts/prerenderOutput.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-sameas-blogs",
+      "title": "Entity SEO: add Hashnode and Medium profiles to Organization sameAs",
+      "tier": 3,
+      "lane": "ops-seo-sameas-blogs",
+      "branch": "agent/instinct/seo-sameas-blogs",
+      "dependsOn": [],
+      "owns": [
+        "client/index.html",
+        "scripts/prerenderOutput.test.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
