@@ -13,6 +13,8 @@ import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
 import { clearReferralDraft, readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 import { clearPendingResumeFiles } from "@/lib/pendingResume";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
+import { EXTENSION_JOB_URL_ERROR, readExtensionJobUrl } from "@shared/extensionHandoff";
+import { jobLinkPreviewSchema, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
 
 /** Dot + text status line: emerald when the employer is known, amber when the link still needs care. */
 function StatusLine({ tone, children }: { tone: "pass" | "warn"; children: React.ReactNode }) {
@@ -32,29 +34,50 @@ export default function GoalStart() {
   const fastTrackCompanySlug = referralParams.get("referCompany")?.trim() || "";
   const fastTrackAlias = referralParams.get("referAlias")?.trim() || "";
   const requestIdRef = useRef(0);
-  const [name] = useState(() => readReferralDraft()?.name || "");
-  const [preview, setPreview] = useState<any>();
+  const [initialDraft] = useState(() => readReferralDraft());
+  const [extensionUrl] = useState(() => readExtensionJobUrl(typeof window === "undefined" ? "" : window.location.search));
+  const [name] = useState(initialDraft?.name || "");
+  const [preview, setPreview] = useState<JobLinkPreview>();
   const [previewing, setPreviewing] = useState(false);
   const [confirmedDomain, setConfirmedDomain] = useState("");
   const [previewError, setPreviewError] = useState("");
   const [retryNonce, setRetryNonce] = useState(0);
-  const initialDraft = readReferralDraft();
-  const [targetUrl, setTargetUrl] = useState(() => initialDraft?.targetUrl || "");
+  const [targetUrl, setTargetUrl] = useState(() => initialDraft?.targetUrl || extensionUrl || "");
   const [draftSavedAt, setDraftSavedAt] = useState(() => initialDraft?.updatedAt || 0);
   const validTargetUrl = isValidTargetRoleUrl(targetUrl);
   const reviewedEmployer = validTargetUrl ? reviewedEmployerFromTargetRoleUrl(targetUrl) : undefined;
   const showTargetUrlError = Boolean(targetUrl.trim()) && !validTargetUrl;
+  const invalidHandoff = referralParams.has("jobUrl") && !extensionUrl && !initialDraft && !targetUrl.trim();
   useEffect(() => { if (targetUrl) saveReferralDraft({ name, targetUrl }); }, [name, targetUrl]);
   const clearAndStartNew = async () => { if (isSignedIn) { const token = await getToken(); const response = await fetch("/api/documents/draft", { method: "DELETE", credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} }); if (!response.ok) { setPreviewError("We could not clear the saved resume. Try again."); return; } } await clearPendingResumeFiles().catch(() => undefined); clearReferralDraft(); localStorage.removeItem("bridge-target-url"); localStorage.removeItem("bridge-target-compensation"); localStorage.removeItem("bridge-seeker-attachments"); localStorage.removeItem("skipwait-job-source"); setTargetUrl(""); setDraftSavedAt(0); setPreview(undefined); setPreviewError(""); };
   const draftAge = draftSavedAt ? (() => { const minutes = Math.max(0, Math.floor((Date.now() - draftSavedAt) / 60000)); return minutes < 1 ? "just now" : minutes < 60 ? `${minutes}m ago` : minutes < 1440 ? `${Math.floor(minutes / 60)}h ago` : `${Math.floor(minutes / 1440)}d ago`; })() : "";
   const fromSampleRole = typeof window !== "undefined" && window.localStorage.getItem("skipwait-job-source") === "sample";
   useEffect(() => {
-    const requestId=++requestIdRef.current; const controller=new AbortController(); setPreview(undefined); setConfirmedDomain(""); setPreviewError("");
-    if (!validTargetUrl) { setPreviewing(false); return()=>controller.abort(); }
-    const expectedCanonical=normalizeTargetRoleUrl(targetUrl); setPreviewing(true);
-    const timer=setTimeout(async()=>{ try { const response=await fetch("/api/job-link/preview",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:targetUrl}),signal:controller.signal}); const payload=response.ok?await response.json():undefined; if(requestId!==requestIdRef.current) return; if(payload?.canonicalUrl===expectedCanonical) setPreview(payload); else { setPreview(undefined); setPreviewError("We couldn't verify this job link. Check your connection, then try again."); } } catch { if(requestId===requestIdRef.current){ setPreview(undefined); setPreviewError("We couldn't verify this job link. Check your connection, then try again."); } } finally { if(requestId===requestIdRef.current)setPreviewing(false); } },450);
-    return()=>{clearTimeout(timer);controller.abort()};
-  },[targetUrl,validTargetUrl,retryNonce]);
+    const requestId = ++requestIdRef.current;
+    const controller = new AbortController();
+    setPreview(undefined);
+    setConfirmedDomain("");
+    setPreviewError("");
+    if (!validTargetUrl) { setPreviewing(false); return () => controller.abort(); }
+    const expectedCanonical = normalizeTargetRoleUrl(targetUrl);
+    setPreviewing(true);
+    const timer = setTimeout(async () => {
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch("/api/job-link/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: targetUrl }), signal: controller.signal });
+        const payload = response.ok ? jobLinkPreviewSchema.safeParse(await response.json()) : null;
+        if (requestId !== requestIdRef.current) return;
+        if (payload?.success && payload.data.canonicalUrl === expectedCanonical) setPreview(payload.data);
+        else setPreviewError("We couldn't verify this job link. Check your connection, then try again.");
+      } catch {
+        if (requestId === requestIdRef.current) setPreviewError("We couldn't verify this job link. Check your connection, then try again.");
+      } finally {
+        clearTimeout(timeout);
+        if (requestId === requestIdRef.current) setPreviewing(false);
+      }
+    }, extensionUrl === targetUrl ? 0 : 450);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [targetUrl, validTargetUrl, retryNonce, extensionUrl]);
   const previewHasSafeEmployer = Boolean(preview?.companyDomain) && ["direct-domain", "verified"].includes(preview?.employerConfidence);
   // Company identification runs in the background (#57): Continue is enabled
   // as soon as the link is valid. Only a finished lookup that could not safely
@@ -91,7 +114,7 @@ export default function GoalStart() {
           ) : null}
 
           <div className={draftSavedAt && targetUrl ? "mt-3" : "mt-8"}>
-            <GoalField label="Target Role URL" htmlFor="goal-start-url" error={showTargetUrlError ? TARGET_ROLE_URL_ERROR : undefined}>
+            <GoalField label="Target Role URL" htmlFor="goal-start-url" error={showTargetUrlError ? TARGET_ROLE_URL_ERROR : invalidHandoff ? EXTENSION_JOB_URL_ERROR : undefined}>
               <GoalTextInput
                 id="goal-start-url"
                 autoFocus
@@ -108,7 +131,7 @@ export default function GoalStart() {
                 onBlur={() => setTargetUrl(current => completeTargetRoleUrl(current))}
                 onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); begin(); } }}
                 placeholder="https://company.com/careers/role"
-                invalid={showTargetUrlError}
+                invalid={showTargetUrlError || invalidHandoff}
               />
             </GoalField>
           </div>
@@ -128,11 +151,10 @@ export default function GoalStart() {
               {preview.status === "unreachable" && previewHasSafeEmployer
                 ? <>Company identified as {preview.companyDomain}; we couldn&apos;t verify this page is still open. Check the link before sending.</>
                 : preview.companyDomain
-                  ? <>Company identified: {preview.companyName || preview.companyDomain}</>
+                  ? <>Company identified: {preview.companyName || preview.companyDomain}{preview.roleTitle && preview.fetched !== false ? <> · {preview.roleTitle}</> : null}</>
                   : <>{preview.reason} {preview.recoveryAction}</>}
             </StatusLine>
           ) : null}
-
           {reviewedEmployer && !preview ? (
             <StatusLine tone="pass">Company identified: {reviewedEmployer.name}</StatusLine>
           ) : null}

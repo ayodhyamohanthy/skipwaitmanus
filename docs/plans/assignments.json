@@ -15884,7 +15884,7 @@
       "lane": "extension-handoff",
       "branch": "agent/queue/extension-handoff",
       "status": "todo",
-      "syncedTo": "D-477",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -15892,6 +15892,7 @@
         "shared/extensionHandoff.test.ts",
         "client/src/pages/goal/start/GoalStart.tsx",
         "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+        "client/src/pages/startGoal.test.tsx",
         "client/src/lib/askPrefill.ts",
         "client/src/lib/askPrefill.test.ts",
         "client/src/pages/ask.startHandoff.test.tsx",

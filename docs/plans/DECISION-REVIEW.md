@@ -1708,3 +1708,36 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action within existing authority: all-or-nothing bounded parsing, exact/ambiguity-safe matching, complete-domain exclusion and fixed non-PII errors. Correct the packet's secure-byte-wipe claim: JavaScript releases references, not guaranteed physical erasure. Strongest counterargument: a pure utility cannot prevent a later consumer from serializing contacts; WARM-ui and the retained browser-network release must prove that boundary. No D-ID, legal text, spending, migration, money rule or activation change.
 - Cursor: D-074. Historical lane-only D-072 was read but not counted; prior history and outstanding product/owner proof remain, not a platform-wide 10/10 claim.
+
+### 2026-12-06, GPT-6.1 Sol · dbca (extension receiver and next review slice)
+
+- Read receipt: main `92e826703`, current instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, board/roadmap, psychology, prior documentation-only extension carrier and D-468–D-478. Official takeover is `EXTENSION-handoff`; integrated head `7c5d62989`. The shared-clone run timed out in its FIFO wait; an isolated clone won the ordinary origin claim. New worktrees use the existing dependency symlink, with no installation.
+- No numbered entry is newer than the preceding review. D-478 remains active, 9/10: the existing private-score floor/corroboration/release checks remain necessary and unrelated to URL admission. The first five open feedback rows rest on D-031/D-204 (10/10 as free-infrastructure constraints), D-048/D-150 (9/10: existing releases own viewport proof), D-436 (10/10 as erasure requirement) and D-472 (9/10: independent identity/diagnostic choices still need API/UI proof). Extension work rests on D-427/D-428/D-475 (9/10: build before the founder's separate store payment/publication).
+- Next twenty active entries from D-074, rated on surviving clauses under current amendments, not completed acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-074 | Active, roles/gates amended · 9/10 | The existing packet and ordinary claim govern; no former role or independent-review gate is revived. |
+| D-075 | Active, order amended · 8/10 | Current version/FIFO ownership wins; no obsolete money or kit step is restored. |
+| D-076 | Active, decline/expiry clauses amended · 9/10 | Existing ledger/timer tests own recovery; this handoff never sends or charges. |
+| D-077 | Active, navigation/copy amended · 9/10 | Preserve the current goal screens and active-access rules; no UI redesign. |
+| D-078 | Active, email method amended · 9/10 | Existing sign-in remains authoritative; prefill grants no authentication. |
+| D-079 | Active, release held · 9/10 | Current free-allowance/card switch and provider proof are untouched. |
+| D-080 | Active, prerequisite satisfied · 10/10 as a constraint | The existing session gate, not a job URL, supplies identity authority. |
+| D-081 | Active, method amendments apply · 10/10 as a constraint | Work-email-only referrer entry and existing password-domain rules remain. |
+| D-082 | Active, gates amended · 10/10 as a requirement | Protected exact required CI still precedes landing; no direct-main push. |
+| D-083 | Active, eligibility amended · 10/10 as a requirement | The origin-arbitrated takeover preserves every predecessor commit. |
+| D-084 | Active, catalog amended · 9/10 | Off-sale legacy recovery remains; no checkout or activation change. |
+| D-085 | Active, hold/role rules amended · 9/10 | An isolated clone still uses ordinary claims and the exact session identity. |
+| D-086 | Active, wording amended · 9/10 | No demand count or company coverage is inferred from a handoff. |
+| D-087 | Active, ordering amended · 10/10 as a constraint | Loop L6; no automated contact messaging or fabricated metrics. |
+| D-088 | Active · 9/10 | Existing-flow code, callers, tests and entry docs move together; packaging has its own row. |
+| D-089 | Active, ordering amended · 9/10 | Keep referral routing and chosen links through the current sign-in handoff. |
+| D-090 | Active, ordering/expiry amended · 9/10 | Existing invite acceptance and native verification remain; a URL adds no rights. |
+| D-091 | Active, reserved list amended · 9/10 | Implement only the assigned receiver; store fees/publication stay founder-reserved. |
+| D-092 | Active · 9/10 | Unicode domains/paths and global public addresses need deterministic admission proof. |
+| D-093 | Active, rollout gated · 9/10 | Preserve current supported-language behavior and accessible fields; no unreviewed language is enabled. |
+
+- Action within existing authority: reuse the installed `ipaddr.js` classification and existing canonicalizer, require one unambiguous query value, preserve saved work and visible preview recovery. Strongest counterargument: receiver tests cannot prove an unpacked extension, store delivery or a real employer outcome; existing package/QA/store rows retain those obligations. No new D-ID, reserved decision or queue order change.
+- Cursor: D-094. This is not a platform-wide 10/10 acceptance claim.
+
