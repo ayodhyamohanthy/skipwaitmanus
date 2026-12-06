@@ -16,6 +16,8 @@ import { MIN_CREDITS, RESUME } from "./live-qa-journeys.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import { installReadOnlyGuard } from "./live-qa-a11y.mjs";
 import { PHONE, evaluateBudget, throttleSlow4G } from "./liveQaNetwork.mjs";
+import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket.ts";
+import { checkReferralPacket } from "./liveQaReferralPacket.mjs";
 import {
   JOURNEY_NOTE, JOURNEY_WIDTHS, PASS_REASON_LABEL, captureName, exitCodeOf, isAllowedReferrerWrite, journeyCleanup,
   markdownOf, ownLinkPrivacyProblems, requestLinkSelector, stepOf,
@@ -100,10 +102,10 @@ async function createJourneyRequest(api, key) {
   return created.requestId;
 }
 
-/** Inject only I/O for fixture proof; the origin, demo accounts and allowed operations are fixed. */
-export async function runReferrerJourney({ passwords = {}, launch, fetchText, mkdir: makeDir = mkdir, writeFile: write = writeFile, appendSummary = async () => {}, setOutput = async () => {}, log = () => {}, outDir = "live-qa", now = Date.now() } = {}) {
+/** Inject I/O and the expected packet flag for fixture proof; CLI uses the real source switch. */
+export async function runReferrerJourney({ passwords = {}, launch, fetchText, mkdir: makeDir = mkdir, writeFile: write = writeFile, appendSummary = async () => {}, setOutput = async () => {}, log = () => {}, outDir = "live-qa", now = Date.now(), packetEnabled = REFERRAL_PACKET_ENABLED } = {}) {
   const summary = {
-    origin: ORIGIN, mode: "referrer-journey", release: await releaseOf(fetchText),
+    origin: ORIGIN, mode: "referrer-journey", release: await releaseOf(fetchText), packetExpectedEnabled: packetEnabled,
     roles: [{ role: "referrer-journey", signIn: { ok: false, status: null, message: "demo accounts were not signed in" }, routes: [] }],
     requests: { made: [], steppedBack: [], passed: [], withdrawn: [], swept: [], remaining: [], referred: [] },
   };
@@ -116,10 +118,11 @@ export async function runReferrerJourney({ passwords = {}, launch, fetchText, mk
 
   const fail = (route, step, width, text) => { const entry = stepOf(route, step, width); entry.fails.push(text); role.routes.push(entry); return entry; };
   /** Captures the current screen at all three widths (the action's own width carries its result), then restores it. */
-  const shoot = async (page, step, route, { snapshot = false, fails = [], at = null, check = null } = {}) => {
+  const shoot = async (page, step, route, { snapshot = false, fails = [], at = null, check = null, notes = [] } = {}) => {
     const original = page.viewportSize();
     for (const viewport of JOURNEY_WIDTHS) {
       const entry = stepOf(route, step, viewport.width);
+      entry.notes.push(...notes);
       role.routes.push(entry);
       if (at === null || at === viewport.width) entry.fails.push(...fails);
       try {
@@ -191,10 +194,15 @@ export async function runReferrerJourney({ passwords = {}, launch, fetchText, mk
   };
   const button = (scope, name) => scope.getByRole("button", { name, exact: true });
 
+  const packetProof = stage => ({
+    check: current => checkReferralPacket(current, { enabled: packetEnabled, stage }),
+    notes: [packetEnabled ? "Referral packet source flag: on; accepted-access boundary checked."
+      : "Referral packet source flag: off; DOM-absence baseline only, not enabled-state proof."],
+  });
   const acceptJourney = async (page, id) => {
     if (!await openRequest(page, id)) { fail(CONVERSATION, "open", DESKTOP.width, "this run's request could not be opened from the inbox"); return; }
     const accept = button(page, "Accept & connect");
-    await shoot(page, "open", CONVERSATION, { snapshot: true, at: DESKTOP.width, fails: await shown(accept) ? [] : ["the pending request did not offer Accept & connect"] });
+    await shoot(page, "open", CONVERSATION, { snapshot: true, at: DESKTOP.width, fails: await shown(accept) ? [] : ["the pending request did not offer Accept & connect"], ...packetProof("pending") });
     let fails = [];
     await accept.click();
     const group = page.getByRole("group", { name: "Accept this request" });
@@ -210,7 +218,8 @@ export async function runReferrerJourney({ passwords = {}, launch, fetchText, mk
     const markReferred = button(page, "Mark as referred");
     if (!await shown(markReferred)) fails.push("Accept did not move the request to Accepted");
     else if (await statusOf(id) !== "approved") fails.push("the demo seeker does not see the request as accepted");
-    await shoot(page, "accepted", CONVERSATION, { snapshot: true, at: PHONE_WIDTH.width, fails });
+    if (packetEnabled) await referrerContext.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
+    await shoot(page, "accepted", CONVERSATION, { snapshot: true, at: PHONE_WIDTH.width, fails, ...packetProof("accepted") });
     if (fails.length) return;
     fails = [];
     await markReferred.click();
@@ -231,7 +240,7 @@ export async function runReferrerJourney({ passwords = {}, launch, fetchText, mk
     if (!await gone(markReferred)) fails.push("Step back did not release the accepted request");
     else if (await statusOf(id) === "approved") fails.push("the request is still accepted after Step back");
     else requests.steppedBack.push(id);
-    await shoot(page, "stepped-back", CONVERSATION, { at: NARROW.width, fails });
+    await shoot(page, "stepped-back", CONVERSATION, { at: NARROW.width, fails, ...packetProof("ended") });
   };
 
   const passJourney = async (page, id) => {
