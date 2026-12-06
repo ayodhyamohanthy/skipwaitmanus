@@ -46,8 +46,41 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
   route: "/job-referral-platforms",
   summary: "What the category is, the three models behind it, and what a referral actually changes.",
   intro:
-    "A job referral platform puts your application in front of someone who already works at the employer. That person decides whether to pass it on. This page explains the models that exist, what each one costs, and what a referral actually changes about your chances.",
+    "A job referral website connects you with an employee at the company you want to join, so a person reads your request instead of software screening an application first. These sites differ on three things that matter: whether the employee is verified, whether you stay private, and what happens to what you paid if nobody answers. skipwait.me is built around those three.",
   sections: [
+    {
+      heading: "How to compare job referral websites",
+      paragraphs: ["Four checks, and how skipwait.me handles each."],
+      points: [
+        "Are the employees verified? You want to reach someone who really works there. On skipwait.me every referrer proves their company email before they can see a request.",
+        "Is the first ask private? You may be employed and searching quietly. On skipwait.me your name stays hidden until a referrer accepts.",
+        "Can anyone buy a referral? Paid yes-answers are worth little. On skipwait.me referrers are never paid, and a verified employee can always pass.",
+        "What happens if nobody picks it up? You should not pay for silence. On skipwait.me a referral is used only when a verified employee can see your request, and a request nobody has picked up can be withdrawn.",
+        "What does it cost? Know before you send. On skipwait.me the cost is shown before you send, and you get 3 free referrals every month. See the pricing page.",
+      ],
+    },
+    {
+      heading: "Referral versus applying on job boards",
+      paragraphs: [
+        "Mass applying puts one more application in a pile that software screens before any person reads it. A referral puts one request in front of a verified employee. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: Jobvite, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
+        "A referral is an introduction, never a promise of an interview or a job.",
+      ],
+    },
+    {
+      heading: "How to get a job referral when you don't know anyone",
+      paragraphs: [],
+      points: [
+        "Pick the company and the role.",
+        "Send one thoughtful request with your resume and a short note.",
+        "A verified employee decides whether to help. If they accept, the conversation opens privately.",
+      ],
+    },
+    {
+      heading: "For employees who want to refer",
+      paragraphs: [
+        "Referring is free and referrers are never paid. Before accepting, a referrer confirms they will refer only through their company's official process and accept nothing in return.",
+      ],
+    },
     {
       heading: "The short definition",
       paragraphs: [
@@ -116,6 +149,10 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
     { question: "Is a job referral platform the same as a job board?", answer: "No. A job board lists openings and takes your application. A referral platform routes that application to a specific person who already works at the company and lets them decide whether to pass it on." },
     { question: "Does a referral guarantee an interview?", answer: "No. The employee chooses whether to help, and the employer still runs its own process. A referral improves the chance that a human actually reads your application; it does not bypass the employer's requirements." },
     { question: "What does a job referral platform cost a job seeker?", answer: "Most offer a free monthly allowance. Where there is a charge, it is usually per referral request, and the important detail is whether it is consumed when you send the request or only once an employee picks it up." },
+    { question: "How does skipwait.me verify employees?", answer: "Every referrer proves their company email before they can see a single request." },
+    { question: "Does skipwait.me pay employees for referrals?", answer: "No. Referring is always free and referrers are never paid. Nobody can buy a referral, and a verified employee can always pass." },
+    { question: "How do I get a job referral if I don't know anyone at the company?", answer: "Send a request on skipwait.me: pick the company and role, add your resume and a short note, and a verified employee decides whether to help. A referral is an introduction, never a promise of an interview or a job." },
+    { question: "What does skipwait.me cost?", answer: "You get 3 free referrals every month. The cost of a request is shown before you send it, and prices are listed on the pricing page." },
   ],
 };
 
@@ -257,8 +294,110 @@ const HOW_EMPLOYEES_REFER_CANDIDATES: Guide = {
   ],
 };
 
+const WHAT_IS_SKIPWAIT: Guide = {
+  route: "/what-is-skipwait",
+  summary: "The plain answer: a job referral website where verified employees read your request and decide.",
+  intro:
+    "skipwait.me is a job referral website. You send a private request to verified employees at the company you want to join. A verified employee reads it, decides for themselves, and can open a private conversation. Referrers are never paid, nobody can buy a referral, and you get 3 free referrals every month.",
+  sections: [
+    {
+      heading: "How it works",
+      paragraphs: [],
+      points: [
+        "Pick a company, or paste a link to a job you want.",
+        "Send a private referral request. Your name and resume stay hidden until an employee accepts.",
+        "A verified employee at that company reviews it and decides. If someone accepts, they refer you through the company's own process. If no verified employee at the company can see it yet, it waits without being charged and is delivered when one can.",
+      ],
+    },
+    {
+      heading: "Who it is for",
+      paragraphs: [
+        "Job seekers who already know the company or role they want and would rather have a person read their request than a screening tool. It also suits people who are employed and searching quietly, because your name stays private until a referrer accepts.",
+      ],
+    },
+    {
+      heading: "What it costs",
+      paragraphs: [
+        "Job seekers get 3 free referral requests every month. Extra requests use your balance, and the cost is shown before you send. The pricing page lists current plans and prices.",
+      ],
+    },
+    {
+      heading: "The rules that do not change",
+      paragraphs: [],
+      points: [
+        "Every referrer proves their company email before seeing a request.",
+        "Your name stays hidden until a referrer accepts.",
+        "Referrers are never paid, and nobody can buy a referral. A verified employee can always pass.",
+        "A referral is used only when a verified employee can see your request.",
+        "A referral is an introduction, never a promise of an interview or a job.",
+      ],
+    },
+    {
+      heading: "A job referral website versus a job board",
+      paragraphs: [
+        "A job board lists openings and takes your application. A job referral website routes your request to a person who already works at the employer and lets that person choose whether to pass it on. Use both: apply through the company's site and ask for a referral for the same role.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "What is skipwait.me?", answer: "skipwait.me is a job referral website. You send a private request to verified employees at the company you want to join, and a verified employee decides whether to open a private conversation. Referrers are never paid." },
+    { question: "How do I get a job referral if I don't know anyone at the company?", answer: "Send a request on skipwait.me. Pick the company and role, add your resume and a short note, and a verified employee decides whether to help. A referral is an introduction, never a promise of an interview or a job." },
+    { question: "How does skipwait.me verify employees?", answer: "Every referrer proves their company email before they can see a single request." },
+    { question: "Does skipwait.me pay employees for referrals?", answer: "No. Referring is always free and referrers are never paid. Nobody can buy a referral: you send a request, and a verified employee decides on their own and can always pass." },
+    { question: "Is my request private?", answer: "Yes. Your name stays private until a referrer chooses to accept." },
+    { question: "What does skipwait.me cost?", answer: "You get 3 free referrals every month. The cost of a request is shown before you send it, and prices are listed on the pricing page." },
+    { question: "What happens if no one picks up my request?", answer: "A referral is used only when a verified employee can see your request. Until then it waits without being charged, and it is delivered when one can." },
+    { question: "Does a referral guarantee an interview or a job?", answer: "No. A referral is an introduction. The employer's own process decides what happens next." },
+  ],
+};
+
+const SKIPWAIT_VS_JOB_BOARDS: Guide = {
+  route: "/skipwait-vs-job-boards",
+  summary: "Referral versus job boards: who reads your application, how long it takes, and when to use each.",
+  intro:
+    "A job board lists openings and takes your application. A job referral website like skipwait.me routes a request to a verified employee at the company, who decides whether to help. They do different jobs, and you can use both for the same role.",
+  sections: [
+    {
+      heading: "Mass applying versus a referral request",
+      paragraphs: [],
+      points: [
+        "Who reads it. Mass applying: your application joins a pile that software often screens before any person reads it. Referral: one request is read by a verified employee at the company.",
+        "Who decides. Mass applying: the employer's screening process. Referral: a verified employee decides whether to help, and the employer still runs its own process after that.",
+        "Privacy. Mass applying: the employer sees your application straight away. Referral on skipwait.me: your name stays hidden until a referrer accepts.",
+        "Cost. Job boards are usually free to apply on. On skipwait.me you get 3 free referrals every month, and the cost of a request is shown before you send it.",
+        "Speed. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: Jobvite, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
+      ],
+    },
+    {
+      heading: "Use both",
+      paragraphs: [
+        "Apply through the company's own site, and ask for a referral for the same role. A job board is the place to find openings. A referral request is the way to have someone inside look at your application.",
+        "A referral is an introduction, never a promise of an interview or a job.",
+      ],
+    },
+    {
+      heading: "When a job board is the right tool",
+      paragraphs: [
+        "Use a job board to find out what is open and to apply the normal way. Use a referral request when you have picked a company and a role and want a verified employee there to look at it. You can browse companies and their open jobs on skipwait.me without an account.",
+      ],
+    },
+    {
+      heading: "What skipwait.me is not",
+      paragraphs: [
+        "skipwait.me is not a public job board. A referral request is visible only to verified employees at the company behind the role you pick, and referrers are never paid.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "Is a job referral website the same as a job board?", answer: "No. A job board lists openings and takes your application. A job referral website routes your request to a verified employee at the company, who decides whether to help." },
+    { question: "Should I use a referral or a job board?", answer: "Use both. Apply through the company's site and ask for a referral for the same role." },
+    { question: "Does a referral guarantee an interview or a job?", answer: "No. A referral is an introduction. The employer's own process decides what happens next." },
+    { question: "Does skipwait.me cost anything?", answer: "You get 3 free referrals every month. The cost of a request is shown before you send it, and prices are listed on the pricing page." },
+  ],
+};
+
 /** Every guide, in the order the sitemap lists them. */
-export const GUIDES: readonly Guide[] = [JOB_REFERRAL_PLATFORMS, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES];
+export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES];
 
 const GUIDE_BY_ROUTE: ReadonlyMap<string, Guide> = new Map(GUIDES.map(guide => [guide.route, guide]));
 

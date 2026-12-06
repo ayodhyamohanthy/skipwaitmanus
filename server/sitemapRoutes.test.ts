@@ -20,8 +20,8 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
     expect(res.text).toContain("<loc>https://skipwait.me/jobs?job=7</loc>");
     expect(res.text).toContain("<lastmod>2026-10-20</lastmod>");
     expect(res.text).toContain("<loc>https://skipwait.me/explore/wipro</loc>");
-    // 20 static routes, plus /how-it-works while MOBILE_LANDING_V2 is on, plus one job and one company.
-    expect(res.text.match(/<loc>/g)).toHaveLength((MOBILE_LANDING_V2 ? 21 : 20) + 2);
+    // 22 static routes, plus /how-it-works while MOBILE_LANDING_V2 is on, plus one job and one company.
+    expect(res.text.match(/<loc>/g)).toHaveLength((MOBILE_LANDING_V2 ? 23 : 22) + 2);
     expect(res.text.includes("<loc>https://skipwait.me/how-it-works</loc>")).toBe(MOBILE_LANDING_V2);
   });
 
