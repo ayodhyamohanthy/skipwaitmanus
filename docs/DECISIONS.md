@@ -2312,3 +2312,22 @@ typecheck, production build, design tokens, migration lint, deployment triggers
 and assignment validation pass locally. Browser/full-suite/protected-CI and
 canonical activation proof remain unverified at this checkpoint. Loop L4;
 metric remains median acceptance-to-Referred time after a separate release.
+
+## December 6 Group order foundation execution receipt (D-413/D-475)
+
+Official takeover `98a52d669`, GPT-6.1 Sol · 5dee, preserves the existing
+`GROUP-orders` carrier and [#1634](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1634).
+Main `ff4badbb4` is integrated by `e5c03709f`; BRIEF/PRD/AGENTS, continuity,
+collaboration/delegation, board/packet, 0128 schema/readiness, prior published
+outcome and D-413/D-475–D-477 were inspected. The earlier dependency-only draft
+contains no runtime implementation; the shared contracts and schema now exist.
+
+This executes the existing buyer-owned draft/immutable order contract, with
+transactional awaiting-payment allocations and safe initial/later additions.
+Buyer projections expose no candidate identity binding or account lookup.
+No payment, candidate account, wallet/grant, provider/email, price, policy,
+schema, legal text or switch is changed. Group creation stays off. Exact local
+and MySQL proof belongs to the packet/PR; protected CI and composed acceptance
+remain separate. Loop L6; measure successful additions and recovery, never an
+invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
+journey and entry/review docs use D-370's edit scope without changing other rows.
