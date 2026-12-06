@@ -62,7 +62,7 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
     {
       heading: "Referral versus applying on job boards",
       paragraphs: [
-        "Mass applying puts one more application in a pile that software screens before any person reads it. A referral puts one request in front of a verified employee. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: Jobvite, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
+        "Mass applying puts one more application in a pile that software screens before any person reads it. A referral puts one request in front of a verified employee. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: a 2019 Jobvite article, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
         "A referral is an introduction, never a promise of an interview or a job.",
       ],
     },
@@ -365,7 +365,7 @@ const SKIPWAIT_VS_JOB_BOARDS: Guide = {
         "Who decides. Mass applying: the employer's screening process. Referral: a verified employee decides whether to help, and the employer still runs its own process after that.",
         "Privacy. Mass applying: the employer sees your application straight away. Referral on skipwait.me: your name stays hidden until a referrer accepts.",
         "Cost. Job boards are usually free to apply on. On skipwait.me you get 3 free referrals every month, and the cost of a request is shown before you send it.",
-        "Speed. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: Jobvite, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
+        "Speed. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: a 2019 Jobvite article, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
       ],
     },
     {
@@ -469,7 +469,7 @@ const HOW_TO_APPLY: Guide = {
       heading: "Where skipwait.me fits",
       paragraphs: [
         "skipwait.me is a job referral website, so it covers the third way. You pick a company or paste a link to a job, and send a short private note. Only employees who verified a work email at that company can see it, and each one decides for themselves whether to help. Nobody is paid, and nobody can buy a referral.",
-        "You can browse companies and their open jobs without an account. Most jobs shown come from companies' own careers sites. Sending a referral request needs a seeker account, and you get a free monthly allowance of requests.",
+        "You can browse companies and their open jobs without an account. Many jobs shown come from companies' own careers sites. Sending a referral request needs a seeker account, and you get a free monthly allowance of requests.",
       ],
     },
     {
@@ -506,8 +506,56 @@ const HOW_TO_APPLY: Guide = {
   ],
 };
 
+const JOB_APPLYING_PLATFORMS: Guide = {
+  route: "/job-applying-platforms",
+  summary: "Where to apply for jobs online, how to get your application read, and where a referral fits.",
+  intro:
+    "Most people apply for jobs through the same few kinds of sites. Knowing what each kind of platform is for helps you decide where to spend your time.",
+  sections: [
+    {
+      heading: "The main types of job applying platforms",
+      paragraphs: [],
+      points: [
+        "Job boards. They list openings from many employers in one place, so you can search and filter. They are good for seeing what is open.",
+        "Company career sites. Each employer lists its own openings and takes applications straight into its hiring system. This is the official route, and every route ends here.",
+        "Professional networks. You can see who works at a company and message people directly. How much help you get depends on who answers.",
+        "Referral platforms. A referral platform connects you with employees at the company who can put your name forward. skipwait.me is one: a private request goes only to employees who verified a work email at that company, and each decides for themselves.",
+      ],
+    },
+    {
+      heading: "How to apply online and get your application read",
+      paragraphs: [],
+      points: [
+        "Pick fewer roles and match them closely. Mass applying puts one more application in a pile that software screens before any person reads it. Read the posting and show the match in your first lines.",
+        "Apply through the company's own career site, so your application lands in the system the employer actually uses.",
+        "Add a person. Ask someone who works there to refer you. A referral puts one request in front of an employee who chooses to help, and the application still goes through the official process.",
+      ],
+    },
+    {
+      heading: "Applying vs getting referred",
+      paragraphs: [
+        "Applying is how you enter the process. A referral is how someone inside tells the team your application is worth a look. They work together, and a referral never replaces the application.",
+        "Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: a 2019 Jobvite article, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
+      ],
+    },
+    {
+      heading: "Where skipwait.me fits",
+      paragraphs: [
+        "You can browse companies and their open jobs without an account. Many jobs come from companies' own career sites. To ask for a referral you pick a company or paste a job link, then send a short private note. Your name and resume stay hidden until an employee accepts. If nobody at the company has joined yet, the request waits, nothing is spent, and is delivered when one can.",
+        "Referrers are never paid, and nobody can buy a referral. No referral or interview is guaranteed. There is a free monthly allowance of requests.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "What are the best job applying platforms?", answer: "There is no single best one. Use a job board to see what is open, the company's own career site to apply, and a referral platform such as skipwait.me to ask an employee to put your name forward." },
+    { question: "How do I stop my job applications being ignored?", answer: "Apply to fewer roles that match closely, apply through the company's own career site, and ask someone who works there to refer you. A referral puts your request in front of a person who chooses to help." },
+    { question: "Are there job sites besides the big job boards?", answer: "Yes: company career sites, professional networks and referral platforms. skipwait.me is a job referral website where verified employees decide whether to refer you." },
+    { question: "Does it cost anything to ask for a referral?", answer: "skipwait.me gives a free monthly allowance of referral requests, and paid plans add more. Referrers are never paid, and nobody can buy a referral. Current prices are on the pricing page." },
+  ],
+};
+
 /** Every guide, in the order the sitemap lists them. */
-export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, HOW_TO_APPLY, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES];
+export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, HOW_TO_APPLY, JOB_APPLYING_PLATFORMS, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES];
 
 const GUIDE_BY_ROUTE: ReadonlyMap<string, Guide> = new Map(GUIDES.map(guide => [guide.route, guide]));
 
