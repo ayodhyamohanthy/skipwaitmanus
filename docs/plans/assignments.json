@@ -2155,7 +2155,7 @@
       "lane": "privacy-erasure-recovery-contracts",
       "branch": "agent/queue/privacy-erasure-recovery-contracts",
       "status": "todo",
-      "syncedTo": "D-438",
+      "syncedTo": "D-477",
       "dependsOn": [
         "PRIVACY-erasure-workflow"
       ],

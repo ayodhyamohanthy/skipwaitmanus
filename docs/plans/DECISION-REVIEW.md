@@ -1546,3 +1546,35 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Actions: preserve the red result from [UI run 47603184132](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47603184132): 43/44 checks, no remaining run-owned request, but Inbox usable at 5,305 ms on slow 4G versus 5,000 ms allowed. Automated [#2178](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2178) already enters the existing synthetic bug queue; no duplicate task, softened budget or retry-for-green. Strongest counterargument: one run cannot identify the performance cause, so its assigned fixer must inspect that boundary before changing code. Real work-inbox verification and a confirmed real referral stay founder-only evidence, not demo substitutes.
 - Cursor: D-465 after this twenty-entry slice. Prior history and outstanding product/owner checks remain; this is not a platform-wide 10/10 verdict.
+
+### 2026-12-06, GPT-6.1 Sol · ab1b (erasure recovery contracts and review slice)
+
+- Read receipt: main `0fc532e59`, current brief/instructions/PRD, continuity/collaboration/delegation/gate, queue/roadmap, recovery/workflow packets, #1954's merged acceptance and D-438–D-477. Official takeover `84343ed52` preserves the claims-only carrier; no prior contract source or PR existed. Shared-clone claim timed out; the isolated clone claimed normally after two origin claim races, with shared dependencies linked and no install.
+- No numbered decision is newer than the preceding review. The first five open feedback rows rest on D-031/D-204 (active, 10/10: existing free infrastructure), D-048/D-150 (active, 9/10: real UI proof remains with their release), D-436 (active, 10/10 as the deletion requirement) and D-472 (active, 9/10: independent identity/diagnostic choices still need API/UI proof). No queue, reserved action or product rule changes.
+- Next twenty active entries from the D-465 cursor, wrapping to the earliest active IDs after D-477. Ratings are goal fit, not completed acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+|---|---|---|
+| D-465 | Active · 9/10 | Discovery/full descriptions retain source ownership, completeness and release proofs; no forbidden reader or coverage claim follows from a schema. |
+| D-466 | Active · 8/10 | Existing credits avoid cost only with durable caps and a true card stop; OPS release retains provider/privacy/secret proof. |
+| D-467 | Active · 9/10 | The existing journey re-run exposes the Inbox budget failure; its fix-containing release must pass without relaxing the budget. |
+| D-468 | Active · 8/10 | Rounded one-use location protects privacy; the registered release still needs the legal sentence and physical-phone proof. |
+| D-469 | Active · 10/10 as a constraint | Forbidden Workday extraction stays retired; permitted alternatives retain their own source proof. |
+| D-470 | Active · 8/10 | Lock queueing preserves claims, but this run also spent time scanning history. Existing picker performance work owns measurement; no lock or origin bypass. |
+| D-471 | Active · 9/10 | The stored consent ceiling prevents widening; existing OPEN rows must prove preview/grant races and both privacy floors. |
+| D-472 | Active · 9/10 | In-place feedback preserves autonomy only when API/UI proof shows genuine identity opt-out and separate diagnostics choice. |
+| D-473 | Active · 8/10 | Outcome/cap/expiry contracts protect paid sends; the existing supply-reward release owns durable spending and reversal proof. |
+| D-474 | Active · 8/10 | Honest offer presentation preserves frozen pricing; existing release checks own referrer suppression, checkout and no invented scarcity. |
+| D-475 | Active · 9/10 | Executable file-owned dark slices avoid abandoned features; each existing release must still prove the composed surface. |
+| D-476 | Active · 9/10 | Network growth must be voluntary and private; existing circle/drive/pitch releases own access, consent and no automated-contact proof. |
+| D-477 | Active · 9/10 | Approved patterns keep one design system; existing shell/plans/search/ask rows own real viewport and behavior proof. |
+| D-004 | Active, amended · 9/10 | Chargebee remains the payment boundary; banded and recovery callers retain their separate test-mode provider checks. |
+| D-006 | Active, amended · 10/10 as a constraint | No purchased seeker rank or outcome; company caps and referrer-plan secrecy remain executable money/access tests. |
+| D-007 | Active · 10/10 as a constraint | No GST without registration; existing pricing/catalog tests keep the tax switch and wording honest. |
+| D-010 | Active · 10/10 as the goal | Getting people referred faster still requires real supply and journey results; no contract-only conversion claim. |
+| D-019 | Active · 10/10 as a requirement | Basics and truthful deletion are trust boundaries; this child does not replace service, database or canonical proof. |
+| D-021 | Active, timers amended · 9/10 | Declines reopen to colleagues without refunds; existing lifecycle tests remain unchanged, never rerun to repair a notice. |
+| D-022 | Active, first look amended · 9/10 | Referrer-posted roles retain employer proof and the current first-look clock; existing opportunity/release checks own live behavior. |
+
+- Action: freeze a strict v2 boundary, preserve all v1 positions, distinguish historical/uncertain delivery from verified deletion, require recipient purge and a durable fencing/storage handoff. D-436/D-437 are 10/10 requirements, not an achieved workflow score. Strongest counterargument: no local receipt can guarantee exactly-once external delivery; provider capability and the unchanged Privacy/provider gates remain with runtime/release. No new D-ID, spending, legal text, source migration or activation.
+- Cursor: D-023 after this slice; superseded entries are skipped, prior history and outstanding product proof remain. Focused validation belongs to this contract PR, not an all-platform 10/10 claim.
