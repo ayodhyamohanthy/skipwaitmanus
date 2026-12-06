@@ -5,7 +5,7 @@
 How it works, in plain facts:
 - Anyone can browse companies and their open jobs without an account.
 - Sending a referral request needs a seeker account (email or a social sign-in). The seeker's name and resume stay hidden until an employee accepts.
-- A request to a company where no verified employee has joined yet still goes through. It waits, nothing is spent, and it reaches the first employee there who verifies a work email.
+- A request to a company where no verified employee has joined yet still goes through. It waits, nothing is spent, and is delivered when one can.
 - Employees ("referrers") sign in only with a one-time code sent to their work email. Referring is free.
 - Seekers get a free monthly allowance of referral requests; paid plans add more. Current prices and plan contents are only on the pricing page below.
 
@@ -38,7 +38,7 @@ How it works, in plain facts:
 - What is skipwait.me? A job referral website. A job seeker sends a private referral request to employees who verified a work email at a company. The employee decides whether to refer, and is never paid.
 - Does it guarantee a referral or an interview? No. Nothing is guaranteed or bought.
 - Who sees my request? Only employees who verified a work email at that company. They see the role and your note. Your name and resume stay hidden until one of them accepts.
-- What if nobody at the company has joined yet? The request still goes through. It waits, nothing is spent, and it reaches the first employee there who verifies a work email.
+- What if nobody at the company has joined yet? The request still goes through. It waits, nothing is spent, and is delivered when one can.
 - How do employees sign in? With a one-time code sent to their work email. Referring is free.
 - Does it replace job boards? No. A referral is a way in alongside applying on a job board or a company careers site. See https://skipwait.me/skipwait-vs-job-boards
 - What does it cost? A free monthly allowance of referral requests; paid plans add more. Current prices are only on https://skipwait.me/pricing
