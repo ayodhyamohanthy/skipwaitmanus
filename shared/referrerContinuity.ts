@@ -40,7 +40,7 @@ export const personalPasswordConfirmSchema = z.strictObject({
 export const employmentChangeStartSchema = z.strictObject({
   operationId: continuityOperationIdSchema, email: workEmail, expectedEmploymentVersion: employmentVersion,
 });
-export const employmentChangeConfirmSchema = z.strictObject({ intentId: continuityIntentIdSchema, email: workEmail, receipt: continuityChallengeSchema });
+export const employmentChangeConfirmSchema = z.strictObject({ intentId: continuityIntentIdSchema, email: workEmail, code: z.string().length(6).regex(/^\d{6}$/) });
 export const employmentGapSchema = z.strictObject({ operationId: continuityOperationIdSchema, expectedEmploymentVersion: employmentVersion });
 export type PersonalLoginStart = z.infer<typeof personalLoginStartSchema>;
 export type ContinuityIntentAction = z.infer<typeof continuityIntentActionSchema>;
