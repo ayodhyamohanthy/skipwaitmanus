@@ -22,6 +22,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { LANDING_REFERRAL_COST, ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
 import { CREDIT_PACKS_ON_SALE, FREE_PLAN } from "../shared/planCatalog";
+import { HOME_FAQ, LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
 import { GOAL_FOOTER_COLS, GOAL_LANDING_BAND_H2, GOAL_LANDING_BAND_LEAD, GOAL_LANDING_COMPARE_COLUMN, GOAL_LANDING_COMPARE_H2, GOAL_LANDING_COMPARE_ROWS, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD, GOAL_LANDING_EXPLORE_NOTE, GOAL_LANDING_FAIR_H2, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_FIGURES_TEXT, GOAL_LANDING_FOOTER_BLURB, GOAL_LANDING_H1, GOAL_LANDING_HERO_LEAD, GOAL_LANDING_KICKER, GOAL_LANDING_QUOTE, GOAL_LANDING_QUOTE_LEAD, GOAL_LANDING_QUOTE_REST, GOAL_LANDING_STEPS_H2, GOAL_LANDING_TRUST_H2_PARTS, goalLandingFairRules, goalLandingSteps, goalLandingTrust, LANDING_EMPLOYER_LINK, LANDING_EXPLORE, LANDING_GUIDES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { publicRoute } from "../shared/publicRoutes";
 import { GUIDES } from "../client/src/content/guides";
@@ -126,10 +127,11 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
     `<div class="flex items-baseline gap-6 border-t border-g-hairline py-5"><span class="font-g-mono text-[13px] text-g-ink-3">${String(index + 1).padStart(2, "0")}</span><p class="text-g-body leading-[1.6] text-g-ink-2">${escapeHtml(rule)}</p></div>`
   ).join("");
   const fair = `<section id="rules" class="border-b border-g-hairline"><div class="${wrapCls}">${kicker("Fair rules")}<h2 class="${h2Cls}">${escapeHtml(GOAL_LANDING_FAIR_H2)}</h2><div class="mt-10">${fairRules}</div></div></section>`;
+  const faqSection = renderToStaticMarkup(<LandingFaq />);
   const footerCols = GOAL_FOOTER_COLS.map(col =>
     `<nav aria-label="${escapeHtml(col.title)}"><h3 class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">${escapeHtml(col.title)}</h3><ul class="mt-4 space-y-2.5">${col.links.map(([href, label]) => `<li><a href="${href}" class="text-g-small opacity-70 hover:opacity-100">${escapeHtml(label)}</a></li>`).join("")}</ul></nav>`
   ).join("");
-  const footer = `<footer class="bg-g-ink text-g-ink-inverse"><div class="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16"><div><img src="/brand/lockup-dark.svg" alt="SkipWait.me" class="h-[22px] w-auto" /><p class="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">${escapeHtml(GOAL_LANDING_FOOTER_BLURB)}</p></div>${footerCols}</div><div class="border-t border-g-ink-3/30"><div class="mx-auto flex max-w-[1120px] items-center justify-between px-5 py-5 text-[13px] opacity-60 gdesk:px-8"><span>skipwait.me</span><span>Made with care, in beta.</span></div></div></footer>`;
+  const footer = `<footer class="bg-g-ink text-g-ink-inverse"><div class="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16"><div><img src="/brand/lockup-dark.svg" alt="SkipWait.me" class="h-[22px] w-auto" /><p class="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">${escapeHtml(GOAL_LANDING_FOOTER_BLURB)}</p></div>${footerCols}</div><div class="border-t border-g-ink-3/30" data-testid="footer-featured-on"><div class="mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-6 gap-y-4 px-5 py-6 gdesk:px-8"><span class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">Featured on</span><a href="https://startupbase.io/products/skipwait-me?utm_source=startupbase&amp;utm_medium=badge&amp;utm_campaign=launch-badge-light" target="_blank" rel="noopener noreferrer"><img src="https://statics.startupbase.io/site/badges/launched-on-sb.svg" alt="Launched on StartupBase" height="55" style="height:55px;width:auto" /></a><a href="https://startupfa.me/s/skipwaitme?utm_source=skipwait.me" target="_blank" rel="noreferrer noopener"><img alt="SkipWait.me - Featured on Startup Fame" width="171" height="54" src="https://startupfa.me/badge?t=classic&amp;theme=default" /></a></div></div><div class="border-t border-g-ink-3/30"><div class="mx-auto flex max-w-[1120px] items-center justify-between px-5 py-5 text-[13px] opacity-60 gdesk:px-8"><span>skipwait.me</span><span>Made with care, in beta.</span></div></div></footer>`;
   // Crawler-only link graph: routes the goal landing does not render visually
   // (the explore directory, the guides, the employer pitch, the policy index).
   // Screen-reader-only so the first paint matches the live page; the links
@@ -138,9 +140,10 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   const exploreLinks = LANDING_EXPLORE.map(item => `<li><a href="${item.href}">${escapeHtml(item.label)}</a></li>`).join("");
   const guides = LANDING_GUIDES.map(item => `<li><a href="${item.href}">${escapeHtml(item.label)}</a> — ${escapeHtml(item.summary)}</li>`).join("");
   const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Guides</h2><ul>${guides}</ul><p><a href="${LANDING_EMPLOYER_LINK.href}">${escapeHtml(LANDING_EMPLOYER_LINK.label)}</a> — ${escapeHtml(LANDING_EMPLOYER_LINK.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
-  const desktop = `<main data-skipwait-snapshot="landing" class="min-h-screen bg-white font-g-sans text-g-ink">${header}${hero}${band}${compare}${stepsSection}${quote}${trustSection}${employee}${fair}${footer}${crawlerLinks}</main>`;
+  const desktop = `<main data-skipwait-snapshot="landing" class="min-h-screen bg-white font-g-sans text-g-ink">${header}${hero}${band}${compare}${stepsSection}${quote}${trustSection}${employee}${fair}${faqSection}${footer}${crawlerLinks}</main>`;
   if (!mobileLandingEnabled) return `${desktop}${landingEarlyRevealScript()}`;
-  const mobile = renderToStaticMarkup(<Router ssrPath="/"><GoalMobileLanding /></Router>);
+  // The snapshot holds the desktop and the phone landing at once; only the desktop headline stays an h1, so the page has one.
+  const mobile = renderToStaticMarkup(<Router ssrPath="/"><GoalMobileLanding /></Router>).replace(/<h1(\s[^>]*)?>([\s\S]*?)<\/h1>/, "<p$1>$2</p>");
   const mobileBoot = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing-mobile"] input[name="q"]');if(!i)return;i.addEventListener("input",function(){window.__swLandingQuery=i.value;});i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});})();</script>`;
   return `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${mobileBoot}${landingEarlyRevealScript()}</div>`;
 }
@@ -283,9 +286,8 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const policyLinks = PUBLIC_PAGES.map(page => ({ route: page.route, title: require(page.route).title }));
   const home = require("/");
   const landing = landingSnapshot(policyLinks);
-  // The goal landing prints no FAQ, so the home page carries no FAQPage markup
-  // either: structured data may only describe text a visitor can actually read.
-  write("/", renderPublicPage(template, home, landing), landing.length);
+  // The landing prints HOME_FAQ (desktop and phone), so the FAQPage markup below describes visible text only.
+  write("/", renderPublicPage(template, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)] }), landing.length);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main().catch(error => { console.error(error); process.exit(1); });

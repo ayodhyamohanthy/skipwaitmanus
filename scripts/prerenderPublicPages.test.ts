@@ -26,6 +26,12 @@ describe("static public pages for crawlers (Razorpay website review)", () => {
 describe("every public page carries its own title, description and canonical", () => {
   const html = renderPublicPage(template, route("/terms"), "<main>terms text</main>");
 
+  it("uses a route's seoTitle verbatim instead of the suffixed title", () => {
+    const page = renderPublicPage(template, route("/what-is-skipwait"), "<main>what is</main>");
+    expect(page).toContain("<title>What is skipwait.me? A verified job referral website</title>");
+    expect(page).not.toContain("What is skipwait.me — skipwait.me");
+  });
+
   it("replaces the shared shell head instead of inheriting it", () => {
     expect(html).toContain("<title>Terms of Service — skipwait.me</title>");
     expect(html).toContain(`<meta name="description" content="${route("/terms").description}" />`);
@@ -67,7 +73,7 @@ describe("structured data reaches crawlers that never run JavaScript", () => {
     const html = renderPublicPage(template, route("/about"), "<main>about</main>");
     expect(html).toContain('"@type":"WebPage"');
     expect(html).toContain('"@type":"BreadcrumbList"');
-    expect(html).toContain('"name":"About skipwait.me"');
+    expect(html).toContain('"name":"About us"');
     expect(html).toMatch(/<script type="application\/ld\+json" data-skipwait-jsonld="prerender">.*<\/script><\/head>/);
   });
 

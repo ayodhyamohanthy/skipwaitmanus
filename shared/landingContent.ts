@@ -10,7 +10,7 @@
  * Nothing here may state an outcome, count, or identity that the product does
  * not produce itself.
  */
-import { CREDIT_RULE, FREE_ASKS_CHIP, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
+import { CREDIT_RULE, FREE_ASKS_CHIP, REFERRERS_NEVER_PAID, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
 
 /** The first-pack claim, from the catalog the server sells (POSTMERGE-oct22 #534). */
@@ -31,7 +31,7 @@ export const LANDING_H1 = `${LANDING_H1_LINES[0]} ${LANDING_H1_LINES[1]}.`;
 export const LANDING_HERO_LEAD_PARTS = ["Connect with people inside the companies you want to join.", "A real introduction. Not another application into the unknown."] as const;
 export const LANDING_HERO_LEAD = LANDING_HERO_LEAD_PARTS.join(" ");
 /** The search snippet (160 characters at most): how it works, then both money facts (D-063). */
-export const LANDING_SUMMARY = `Verified employees privately decide whether to refer you. ${MONEY_SENTENCE_SHORT}`;
+export const LANDING_SUMMARY = `skipwait.me is a job referral platform where verified employees refer candidates. ${FREE_ASKS_CHIP}. ${REFERRERS_NEVER_PAID}`;
 
 export const LANDING_SEEKER_STEPS: readonly LandingStep[] = [
   { title: "Start with the role", body: "Paste the job link for the company you want to join." },
@@ -83,6 +83,11 @@ export const LANDING_EMPLOYER_LINK: LandingLink = {
  * crawler reach the same three pages.
  */
 export const LANDING_GUIDES: readonly LandingLink[] = [
+  { href: "/for-employees", label: "Refer people at your company", summary: "Verify your work email and review private referral requests, for free." },
+  { href: "/how-to-apply-for-jobs", label: "How to apply for jobs", summary: "Job boards, careers pages and referrals, and how to use them together." },
+  { href: "/job-applying-platforms", label: "Job applying platforms", summary: "Where to apply for jobs, and how to get your application read." },
+  { href: "/skipwait-vs-job-boards", label: "Referral vs job boards", summary: "How a referral differs from applying on a job board, and why to use both." },
+  { href: "/what-is-skipwait", label: "What is skipwait.me", summary: "The plain answer: a job referral website where verified employees decide." },
   { href: "/job-referral-platforms", label: "What a job referral platform is", summary: "The three models, how each charges, and what a referral changes." },
   { href: "/choosing-a-job-referral-platform", label: "Choosing one", summary: "Four checks, five red flags, and a shortlist template." },
   { href: "/how-employees-refer-candidates", label: "How referrals actually happen", summary: "What the employee reads, and what comes back to you." },
@@ -97,7 +102,7 @@ export const LANDING_FAQ_HEADING = "Common questions, answered plainly.";
  */
 export const LANDING_FAQ: readonly { question: string; answer: string }[] = [
   { question: "Is skipwait.me a public job board?", answer: "No. A referral request is visible only to verified employees at the company behind the role link you paste, and your resume stays private." },
-  { question: "Who can review my request?", answer: "Only employees who verified a company email at that employer. They see the role, your resume, and your short note — never your contact details." },
+  { question: "Who can review my request?", answer: "Only employees who verified a company email at that employer. They see the role and your short note. Your name and resume stay hidden until a referrer accepts." },
   { question: "What does it cost?", answer: `${MONEY_SENTENCE} Extra credits are sold in one-time packs (from ${FIRST_PACK_INR} in India, ${FIRST_PACK_USD} elsewhere) and never expire. ${CREDIT_RULE}` },
   { question: "Does a referral guarantee an interview?", answer: "No. Employees choose whether to help, and a referral never guarantees an interview, an offer, or a job. You can withdraw an unclaimed request at any time." },
 ];
@@ -174,6 +179,7 @@ export function goalLandingFairRules(costCopy: { fairRule: string }): string[] {
 export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, string]> }> = [
   { title: "Product", links: [["/explore", "Explore companies"], ["/jobs", "Browse roles"], ["/pricing", "Pricing"], ["/plans", "Plans"]] },
   { title: "People", links: [["/referrer", "Join as a referrer"], ["/help", "Help"], ["/contact", "Contact"]] },
+  { title: "Guides", links: [["/what-is-skipwait", "What is skipwait.me"], ["/how-to-apply-for-jobs", "How to apply for jobs"], ["/job-applying-platforms", "Job applying platforms"], ["/skipwait-vs-job-boards", "Referral vs job boards"], ["/job-referral-platforms", "Job referral platforms"]] },
   { title: "Legal", links: [["/terms", "Terms"], ["/privacy", "Privacy"], ["/refunds", "Refunds"], ["/cancellations", "Cancellation"]] },
 ];
 
