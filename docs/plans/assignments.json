@@ -17717,6 +17717,7 @@
         "client/src/pages/goal/home/GoalMobileLanding.tsx",
         "client/src/pages/goal/home/LandingFaq.tsx",
         "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
         "client/src/pages/landingMobileChoice.test.tsx",
         "scripts/prerender-public-pages.tsx",
         "scripts/prerenderOutput.test.ts",
