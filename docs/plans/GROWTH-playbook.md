@@ -237,8 +237,9 @@ These are synthetic test rows, not published business metrics. The independent
 picker workflow baseline reported **21 passed / 6 failed** across its three
 lock/queue suites (wait-message and FIFO assertions); no test was weakened.
 `pnpm check`, the production `pnpm build`, token, migration and deployment-trigger
-guards pass. The complete suite was started and remains in slow Git fixtures;
-the full quality gate is not certified. `scope-check` exits zero but reports
+guards pass. The complete suite was stopped after more than six minutes without
+progress beyond its initial Git-fixture file; the full quality gate is not
+certified. `scope-check` exits zero but reports
 `spawnSync git ENOBUFS`, so it supplies no scope proof; direct branch-diff
 inspection confirms only the five owned targets differ from integrated main.
 Required CI, production input, scheduled delivery and canonical acceptance
@@ -246,7 +247,7 @@ remain separate.
 
 ## Status
 
-- GROWTH-activation-metric: in progress — Codex GPT-6 Cline1 · abbb — 2026-12-06 — takeover `f5ad571bc`; strict consented-export contracts, aggregate UTC-week reporter and Monday formatter, 33 focused tests and executed sandbox output; real consent-proven first-visit source, scheduled delivery and exact required CI remain unverified; row stays `todo`.
+- GROWTH-activation-metric: checkpoint — Codex GPT-6 Cline1 · abbb — 2026-12-06 — [draft PR #2251](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2251), core `39c7b60c0`; 33 focused tests, typecheck, build and guards pass with executed sandbox report; missing consent-proven first-visit source and Monday delivery contract need scoped integration; full quality/exact CI/canonical acceptance unverified, row stays `todo`.
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
 - JOURNEY-seeker-10: audit takeover — GPT-6.1 Sol · 0c45 — 2026-12-04 — [inspected runs and captures](../../design/goal-ui/captures/journey-seeker-10/PROOF.md); #2030/#2089 and UI/320/outcome gaps keep certification open; missing runner registered, remaining acceptance retained on a fresh carrier.
 - QA-seeker-journey-live — Codex GPT-6 · 6756 — 2026-12-06 — documented bounded continuation after [47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039) failed during setup before UI; [PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) head `a999ae3` has [green CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325), but a fresh canonical attempt, actual UI steps and cleanup proof remain unverified.
