@@ -212,7 +212,7 @@ export default function GoalLanding() {
       </section>
 
       <footer>
-        <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">
+        <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">
           <div>
             <GoalBrandMark iconClassName="h-5 w-auto" />
             <p className="mt-4 max-w-[260px] text-g-small leading-[1.6] text-g-ink-2">A warmer way in. Private job referrals from verified employees.</p>

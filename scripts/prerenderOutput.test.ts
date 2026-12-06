@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main } from "./prerender-public-pages";
 import { PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { GUIDES } from "../client/src/content/guides";
-import { GOAL_LANDING_H1 } from "../shared/landingContent";
+import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
+import { GOAL_LANDING_H1, MOBILE_LANDING } from "../shared/landingContent";
 import { JSDOM } from "jsdom";
 
 /**
@@ -113,14 +114,23 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     }
   });
 
-  it("gives each responsive home view one headline and no unprinted FAQ markup", () => {
+  it("gives the home page one h1 across its responsive views and FAQPage markup that matches its printed questions", () => {
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
     expect(home).toContain(GOAL_LANDING_H1);
-    expect(home).not.toContain('"@type":"FAQPage"');
+    expect(home).toContain('"@type":"FAQPage"');
+    expect(HOME_FAQ.length).toBeGreaterThanOrEqual(3);
+    for (const entry of HOME_FAQ) {
+      expect(home, `printed question: ${entry.question}`).toContain(`>${entry.question}</h3>`);
+    }
     const dom = new JSDOM(home);
     const views = dom.window.document.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
     expect(views.length).toBeGreaterThan(0);
-    for (const view of views) expect(view.querySelectorAll("h1").length).toBe(1);
+    // The page holds both views, so only the desktop headline is an h1: one h1 for the whole document.
+    expect(dom.window.document.querySelectorAll("h1").length).toBe(1);
+    for (const view of views) {
+      expect(view.querySelectorAll("h1").length).toBe(view.getAttribute("data-skipwait-snapshot") === "landing" ? 1 : 0);
+    }
+    expect(dom.window.document.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.textContent).toContain(MOBILE_LANDING.h1);
     dom.window.close();
   });
 
@@ -147,7 +157,7 @@ describe("the organization is named for search engines", () => {
     const org = blocks.flatMap(block => (block["@graph"] ?? [block]) as Record<string, unknown>[]).find(node => node["@type"] === "Organization");
     expect(org?.alternateName).toEqual(["Skipwait", "SkipWait", "Skip Wait", "skipwait.me"]);
     expect(org?.sameAs).toEqual(["https://www.linkedin.com/company/skipwaitme", "https://x.com/skipwaitme", "https://dev.to/skipwaitme", "https://www.reddit.com/user/skipwaitme", "https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]);
-    expect(home).toContain("Skipwait is a job referral platform where verified employees refer candidates.");
+    expect(home).toContain("skipwait.me is a job referral platform where verified employees refer candidates.");
   });
 });
 

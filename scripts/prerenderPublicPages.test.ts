@@ -73,7 +73,7 @@ describe("structured data reaches crawlers that never run JavaScript", () => {
     const html = renderPublicPage(template, route("/about"), "<main>about</main>");
     expect(html).toContain('"@type":"WebPage"');
     expect(html).toContain('"@type":"BreadcrumbList"');
-    expect(html).toContain('"name":"About skipwait.me"');
+    expect(html).toContain('"name":"About us"');
     expect(html).toMatch(/<script type="application\/ld\+json" data-skipwait-jsonld="prerender">.*<\/script><\/head>/);
   });
 
