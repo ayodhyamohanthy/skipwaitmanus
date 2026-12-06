@@ -83,6 +83,9 @@ export const LANDING_EMPLOYER_LINK: LandingLink = {
  * crawler reach the same three pages.
  */
 export const LANDING_GUIDES: readonly LandingLink[] = [
+  { href: "/for-employees", label: "Refer people at your company", summary: "Verify your work email and review private referral requests, for free." },
+  { href: "/skipwait-vs-job-boards", label: "Referral vs job boards", summary: "How a referral differs from applying on a job board, and why to use both." },
+  { href: "/what-is-skipwait", label: "What is skipwait.me", summary: "The plain answer: a job referral website where verified employees decide." },
   { href: "/job-referral-platforms", label: "What a job referral platform is", summary: "The three models, how each charges, and what a referral changes." },
   { href: "/choosing-a-job-referral-platform", label: "Choosing one", summary: "Four checks, five red flags, and a shortlist template." },
   { href: "/how-employees-refer-candidates", label: "How referrals actually happen", summary: "What the employee reads, and what comes back to you." },
