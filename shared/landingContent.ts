@@ -23,14 +23,14 @@ export type LandingLink = { href: string; label: string; summary: string };
 export const LANDING_TITLE = "Get referred by a verified employee";
 /**
  * The hero headline, one line per row; the page breaks between them and adds the brand dot after the last.
- * D-063: asking is free only for a monthly allowance, so the headline never says "free".
+ * Legacy lines, no longer the hero h1. D-063: asking is free only for a monthly allowance, so no headline says "free".
  */
 export const LANDING_H1_LINES = ["Private job referrals.", "A warmer way in"] as const;
 export const LANDING_H1 = `${LANDING_H1_LINES[0]} ${LANDING_H1_LINES[1]}.`;
 /** The hero paragraph, one sentence group per row (the page breaks between them on wide screens). */
 export const LANDING_HERO_LEAD_PARTS = ["Connect with people inside the companies you want to join.", "A real introduction. Not another application into the unknown."] as const;
 export const LANDING_HERO_LEAD = LANDING_HERO_LEAD_PARTS.join(" ");
-/** The search snippet (160 characters at most): how it works, then both money facts (D-063). */
+/** The search snippet (160 characters at most): the sourced benefit, then what the site is. D-063: the full credit rule is not in the snippet; it stays in the FAQ copy. */
 export const LANDING_SUMMARY = `Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.`;
 
 export const LANDING_SEEKER_STEPS: readonly LandingStep[] = [
