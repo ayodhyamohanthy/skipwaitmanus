@@ -568,6 +568,10 @@
         "server/ai.test.ts",
         "server/_core/modelRouter.ts",
         "server/_core/modelRouter.test.ts",
+        "server/routers.ts",
+        "server/routers.ai.test.ts",
+        "server/privateReferralRoutes.ts",
+        "server/privateReferralRoutes.integration.test.ts",
         "docs/plans/OPS-ai-model-on.md",
         "docs/plans/assignments.json"
       ],

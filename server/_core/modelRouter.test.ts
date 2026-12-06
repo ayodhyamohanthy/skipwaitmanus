@@ -1,5 +1,39 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { modelRouterConfigured, routeChat } from "./modelRouter";
+import type { DurableLimitStore } from "./durableRateLimit";
+import { createMemoryDurableLimitStore, type MemoryDurableLimitStore } from "./memoryDurableLimitStore";
+
+const usageMocks = vi.hoisted(() => ({
+  store: vi.fn<() => Promise<import("./durableRateLimit").DurableLimitStore | null>>(),
+  legacy: { forgeApiUrl: "", forgeApiKey: "" },
+  listLLMModels: vi.fn(),
+  invokeLLM: vi.fn(),
+}));
+vi.mock("./durableRateLimit", async importOriginal => {
+  const original = await importOriginal<typeof import("./durableRateLimit")>();
+  return { ...original, mysqlDurableLimitStore: usageMocks.store,
+    // Inject storage while retaining the real limiter's transactions and admission logic.
+    async consumeDurableLimits(limits: Parameters<typeof original.consumeDurableLimits>[0], options: Parameters<typeof original.consumeDurableLimits>[1] = {}) {
+      const store = options.store === undefined ? await usageMocks.store() : options.store;
+      return original.consumeDurableLimits(limits, { ...options, store });
+    },
+  };
+});
+vi.mock("./env", () => ({ ENV: usageMocks.legacy }));
+vi.mock("./llm", () => ({ listLLMModels: usageMocks.listLLMModels, invokeLLM: usageMocks.invokeLLM }));
+
+const IDENTITY = { canonicalPersonId: 41001 };
+const T0 = Date.UTC(2026, 11, 6, 12);
+let usageStore: MemoryDurableLimitStore;
+// Proposed typed input extension; a variable lets the current API run and fail on behavior.
+function usageInput(canonicalPersonId: number | null | undefined = IDENTITY.canonicalPersonId) {
+  return { system: "Draft only facts", user: "Private candidate note", fallback: FALLBACK, canonicalPersonId };
+}
+function expectCapFallback(result: string) {
+  expect(result).toContain(FALLBACK);
+  expect(result).toMatch(/midnight UTC/i);
+}
 
 const AI_KEYS = ["AI_PROVIDER_BASE_URL", "AI_PROVIDER_API_KEY", "AI_MODEL"] as const;
 const CONFIGURED = { AI_PROVIDER_BASE_URL: "https://api.example.test/v1/", AI_PROVIDER_API_KEY: "sk_router_test_key", AI_MODEL: "model-from-config" };
@@ -17,6 +51,13 @@ function stubFetch(handler: () => Promise<unknown>) {
 }
 
 beforeEach(() => {
+  usageStore = createMemoryDurableLimitStore();
+  usageMocks.store.mockReset().mockResolvedValue(usageStore);
+  usageMocks.legacy.forgeApiUrl = "";
+  usageMocks.legacy.forgeApiKey = "";
+  usageMocks.listLLMModels.mockReset().mockResolvedValue({ data: [{ id: "gpt-5-mini" }] });
+  usageMocks.invokeLLM.mockReset().mockResolvedValue({ choices: [{ message: { content: "legacy provider draft" } }] });
+  vi.spyOn(Date, "now").mockReturnValue(T0);
   for (const key of AI_KEYS) delete process.env[key];
   Object.assign(process.env, CONFIGURED);
 });
@@ -24,6 +65,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const key of AI_KEYS) delete process.env[key];
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("model router", () => {
@@ -35,7 +77,7 @@ describe("model router", () => {
 
   it("builds the request entirely from configuration, so a swap needs no code change", async () => {
     const calls = stubFetch(async () => completion("  swapped model answer  "));
-    await expect(routeChat({ system: "be brief", user: "draft my pitch", maxTokens: 64, fallback: FALLBACK })).resolves.toBe("swapped model answer");
+    await expect(routeChat({ ...IDENTITY, system: "be brief", user: "draft my pitch", maxTokens: 64, fallback: FALLBACK })).resolves.toBe("swapped model answer");
     expect(calls).toHaveLength(1);
     const body = JSON.parse(String(calls[0].init.body)) as Record<string, unknown>;
     expect(calls[0].url).toBe("https://api.example.test/v1/chat/completions");
@@ -45,29 +87,172 @@ describe("model router", () => {
 
   it("passes a deadline to the provider so a hung model cannot hang a request", async () => {
     const calls = stubFetch(async () => completion("ok"));
-    await routeChat({ system: "s", user: "u", fallback: FALLBACK });
+    await routeChat({ ...IDENTITY, system: "s", user: "u", fallback: FALLBACK });
     expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
   });
 
   it("falls back instead of throwing when the provider answers with an error", async () => {
     stubFetch(async () => ({ ok: false, status: 503, text: async () => "upstream unavailable" }));
-    await expect(routeChat({ system: "s", user: "u", fallback: FALLBACK })).resolves.toBe(FALLBACK);
+    await expect(routeChat({ ...IDENTITY, system: "s", user: "u", fallback: FALLBACK })).resolves.toBe(FALLBACK);
   });
 
   it("falls back when the provider call itself fails", async () => {
     stubFetch(async () => { throw new Error("ECONNREFUSED"); });
-    await expect(routeChat({ system: "s", user: "u", fallback: FALLBACK })).resolves.toBe(FALLBACK);
+    await expect(routeChat({ ...IDENTITY, system: "s", user: "u", fallback: FALLBACK })).resolves.toBe(FALLBACK);
   });
 
   it("treats a blank completion as no answer at all", async () => {
     stubFetch(async () => completion("   \n "));
-    await expect(routeChat({ system: "s", user: "u", fallback: FALLBACK })).resolves.toBe(FALLBACK);
+    await expect(routeChat({ ...IDENTITY, system: "s", user: "u", fallback: FALLBACK })).resolves.toBe(FALLBACK);
   });
 
   it("does not contact a provider when the configuration is incomplete", async () => {
     delete process.env.AI_PROVIDER_API_KEY;
     const calls = stubFetch(async () => completion("should never be used"));
-    await expect(routeChat({ system: "s", user: "u", fallback: FALLBACK })).resolves.toBe(FALLBACK);
+    await expect(routeChat({ ...IDENTITY, system: "s", user: "u", fallback: FALLBACK })).resolves.toBe(FALLBACK);
     expect(calls).toEqual([]);
+  });
+});
+
+describe("durable AI admission", () => {
+  const attempt = vi.fn<typeof fetch>();
+  beforeEach(() => {
+    attempt.mockReset().mockImplementation(async () => Response.json({ choices: [{ message: { content: "provider draft" } }] }));
+    vi.stubGlobal("fetch", attempt);
+  });
+
+  it("commits both hashed UTC-day buckets in one transaction before contacting the provider", async () => {
+    const transaction = vi.spyOn(usageStore, "transaction");
+    const atDispatch: number[][] = [];
+    attempt.mockImplementation(async () => {
+      atDispatch.push(Array.from(usageStore.rows.values(), row => row.hitCount));
+      return Response.json({ choices: [{ message: { content: "provider draft" } }] });
+    });
+    await expect(routeChat(usageInput())).resolves.toBe("provider draft");
+    expect(atDispatch).toEqual([[1, 1]]);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(usageStore.rows.size).toBe(2);
+    for (const [key, row] of usageStore.rows) {
+      expect(key).toMatch(new RegExp(`^ai-[a-z0-9-]+:[a-f0-9]{64}\\|${Date.UTC(2026, 11, 6)}$`));
+      expect(key).not.toMatch(/41001|Private candidate note|Draft only facts/);
+      expect(row.expiresAt).toBe(Date.UTC(2026, 11, 7));
+    }
+  });
+
+  it("allows 20 attempts for a canonical person, then keeps an editable fallback with the UTC reset", async () => {
+    for (let i = 0; i < 20; i++) await expect(routeChat(usageInput())).resolves.toBe("provider draft");
+    expectCapFallback(await routeChat(usageInput()));
+    expect(attempt).toHaveBeenCalledTimes(20);
+    expect(Array.from(usageStore.rows.values(), row => row.hitCount)).toEqual([20, 20]);
+  });
+
+  it("persists the 200-attempt global cap across a restart and refuses a new person's first attempt", async () => {
+    for (let i = 0; i < 199; i++) await expect(routeChat(usageInput(42000 + Math.floor(i / 20)))).resolves.toBe("provider draft");
+    vi.resetModules();
+    const restarted = await import("./modelRouter");
+    await expect(restarted.routeChat(usageInput(42009))).resolves.toBe("provider draft");
+    expectCapFallback(await restarted.routeChat(usageInput(43000)));
+    expect(attempt).toHaveBeenCalledTimes(200);
+    expect(Array.from(usageStore.rows.values(), row => row.hitCount).sort((a, b) => a - b)).toEqual([...Array.from({ length: 10 }, () => 20), 200]);
+    vi.mocked(Date.now).mockReturnValue(Date.UTC(2026, 11, 7));
+    await expect(restarted.routeChat(usageInput(43000))).resolves.toBe("provider draft");
+    expect(attempt).toHaveBeenCalledTimes(201);
+  });
+
+  it("does not consume the global bucket when the person's bucket refuses admission", async () => {
+    for (let i = 0; i < 20; i++) await routeChat(usageInput());
+    for (let i = 0; i < 5; i++) await routeChat(usageInput());
+    for (let i = 0; i < 180; i++) await routeChat(usageInput(44000 + Math.floor(i / 20)));
+    expect(attempt).toHaveBeenCalledTimes(200);
+    expectCapFallback(await routeChat(usageInput(45000)));
+    expect(Array.from(usageStore.rows.values(), row => row.hitCount).sort((a, b) => a - b)).toEqual([...Array.from({ length: 10 }, () => 20), 200]);
+  });
+
+  it.each([{ attempts: 40, people: 1, admitted: 20 }, { attempts: 240, people: 12, admitted: 200 }])("atomically admits $admitted of $attempts concurrent attempts across $people people", async ({ attempts, people, admitted }) => {
+    const results = await Promise.all(Array.from({ length: attempts }, (_, i) => routeChat(usageInput(46000 + i % people))));
+    expect(attempt).toHaveBeenCalledTimes(admitted);
+    expect(results.filter(result => result === "provider draft")).toHaveLength(admitted);
+    for (const result of results.filter(result => result !== "provider draft")) expectCapFallback(result);
+    const counts = Array.from(usageStore.rows.values(), row => row.hitCount).sort((a, b) => a - b);
+    expect(counts).toHaveLength(people + 1);
+    expect(counts.at(-1)).toBe(admitted);
+    expect(counts.slice(0, -1).every(count => count > 0 && count <= 20)).toBe(true);
+    expect(counts.slice(0, -1).reduce((sum, count) => sum + count, 0)).toBe(admitted);
+  });
+
+  it("retains admission across a router restart and resets exactly at midnight UTC", async () => {
+    for (let i = 0; i < 19; i++) await routeChat(usageInput());
+    vi.resetModules();
+    const restarted = await import("./modelRouter");
+    vi.mocked(Date.now).mockReturnValue(Date.UTC(2026, 11, 7) - 1);
+    await expect(restarted.routeChat(usageInput())).resolves.toBe("provider draft");
+    expectCapFallback(await restarted.routeChat(usageInput()));
+    expect(attempt).toHaveBeenCalledTimes(20);
+    vi.mocked(Date.now).mockReturnValue(Date.UTC(2026, 11, 7));
+    await expect(restarted.routeChat(usageInput())).resolves.toBe("provider draft");
+    expect(attempt).toHaveBeenCalledTimes(21);
+    const today = Array.from(usageStore.rows).filter(([key]) => key.endsWith(`|${Date.UTC(2026, 11, 7)}`));
+    expect(today.map(([, row]) => row.hitCount)).toEqual([1, 1]);
+  });
+
+  it.each([null, undefined, 0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1])("refuses invalid canonical identity %s before any storage or provider access", async canonicalPersonId => {
+    const input = { ...usageInput(), canonicalPersonId };
+    await expect(routeChat(input)).resolves.toBe(FALLBACK);
+    expect(usageMocks.store).not.toHaveBeenCalled();
+    expect(attempt).not.toHaveBeenCalled();
+  });
+
+  it.each(["missing", "lookup failure", "transaction failure"])("fails closed with the deterministic fallback on %s storage", async failure => {
+    if (failure === "missing") usageMocks.store.mockResolvedValue(null);
+    else if (failure === "lookup failure") usageMocks.store.mockRejectedValue(new Error("store lookup failed"));
+    else {
+      const brokenStore: DurableLimitStore = { async transaction() { throw new Error("transaction failed"); } };
+      usageMocks.store.mockResolvedValue(brokenStore);
+    }
+    await expect(routeChat(usageInput())).resolves.toBe(FALLBACK);
+    expect(attempt).not.toHaveBeenCalled();
+    expect(usageMocks.invokeLLM).not.toHaveBeenCalled();
+  });
+
+  it.each(["provider error", "network failure", "timeout"])("keeps a failed attempt spent after %s", async failure => {
+    if (failure === "provider error") attempt.mockResolvedValueOnce(new Response("upstream unavailable", { status: 503 }));
+    else attempt.mockRejectedValueOnce(failure === "timeout" ? new DOMException("deadline elapsed", "TimeoutError") : new Error("ECONNRESET"));
+    await expect(routeChat(usageInput())).resolves.toBe(FALLBACK);
+    for (let i = 0; i < 19; i++) await routeChat(usageInput());
+    expectCapFallback(await routeChat(usageInput()));
+    expect(attempt).toHaveBeenCalledTimes(20);
+    expect(Array.from(usageStore.rows.values(), row => row.hitCount)).toEqual([20, 20]);
+  });
+
+  it("does not retry through a second provider after a configured provider fails", async () => {
+    usageMocks.legacy.forgeApiUrl = "https://legacy.example.test";
+    usageMocks.legacy.forgeApiKey = "test-only-legacy-key";
+    attempt.mockResolvedValueOnce(new Response("upstream unavailable", { status: 503 }));
+    await expect(routeChat(usageInput())).resolves.toBe(FALLBACK);
+    expect(attempt).toHaveBeenCalledTimes(1);
+    expect(usageMocks.listLLMModels).not.toHaveBeenCalled();
+    expect(usageMocks.invokeLLM).not.toHaveBeenCalled();
+  });
+
+  it("applies the same durable caps to the legacy-only provider path", async () => {
+    delete process.env.AI_MODEL;
+    usageMocks.legacy.forgeApiUrl = "https://legacy.example.test";
+    usageMocks.legacy.forgeApiKey = "test-only-legacy-key";
+    for (let i = 0; i < 20; i++) await expect(routeChat(usageInput())).resolves.toBe("legacy provider draft");
+    expectCapFallback(await routeChat(usageInput()));
+    expect(usageMocks.invokeLLM).toHaveBeenCalledTimes(20);
+    expect(attempt).not.toHaveBeenCalled();
+    expect(Array.from(usageStore.rows.values(), row => row.hitCount)).toEqual([20, 20]);
+  });
+
+  it("keeps a structured fallback valid JSON with its original fields and the cap reset notice", async () => {
+    const fallback = { items: [{ title: "Set your direction", body: "Edit your profile", action: "Review profile" }] };
+    const input: ReturnType<typeof usageInput> & { fallbackFormat: "json" } = { ...usageInput(), fallback: JSON.stringify(fallback), fallbackFormat: "json" };
+    for (let i = 0; i < 20; i++) await routeChat(input);
+    const raw = await routeChat(input);
+    expect(attempt).toHaveBeenCalledTimes(20);
+    const result = z.object({ items: z.array(z.object({ title: z.string(), body: z.string(), action: z.string() })), notice: z.string() }).parse(JSON.parse(raw));
+    expect(result.items).toEqual(fallback.items);
+    expect(result.notice).toMatch(/midnight UTC/i);
   });
 });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const aiMocks = vi.hoisted(() => ({ runCareerCopilot: vi.fn(), draftReferralPitch: vi.fn(), draftHiringManagerEmail: vi.fn(), summarizeReferralFit: vi.fn() }));
+const aiMocks = vi.hoisted(() => ({ runCareerCopilot: vi.fn(), draftReferralPitch: vi.fn(), draftHiringManagerEmail: vi.fn(), summarizeReferralFit: vi.fn(), createProactiveBrief: vi.fn(), matchReferrers: vi.fn() }));
 const dbMocks = vi.hoisted(() => ({ getProfileByUserId: vi.fn(), getAiWorkspaceContext: vi.fn() }));
 
 vi.mock("./ai", () => aiMocks);
@@ -11,6 +11,14 @@ import type { TrpcContext } from "./_core/context";
 
 function context(): TrpcContext {
   return { user: { id: 12, openId: "copilot-user", name: "Avery Morgan", email: "avery@example.com", loginMethod: "manus", role: "user", createdAt: new Date(), updatedAt: new Date(), lastSignedIn: new Date() }, req: { protocol: "https", headers: {} } as TrpcContext["req"], res: {} as TrpcContext["res"] };
+}
+
+const CANONICAL_PERSON_ID = 41001;
+const clientIdentity = { canonicalPersonId: 99999 };
+function canonicalContext(accountId = 12): TrpcContext {
+  const base = context();
+  if (!base.user) throw new Error("Authenticated fixture required");
+  return { ...base, user: { ...base.user, id: accountId, canonicalPersonId: CANONICAL_PERSON_ID } };
 }
 
 describe("Bridge AI contracts", () => {
@@ -35,5 +43,42 @@ describe("Bridge AI contracts", () => {
     const caller = appRouter.createCaller(context());
     await expect(caller.ai.draftHiringManagerEmail({ candidateName: "Avery", targetRoleUrl: "https://company.com/jobs/product-designer", accomplished: "improved activation", measuredBy: "24%", byDoing: "redesigning onboarding" })).resolves.toEqual({ draft: "Subject: Referral — Avery\n\nHi Hiring Manager," });
     expect(aiMocks.draftHiringManagerEmail).toHaveBeenCalledWith({ candidateName: "Avery", targetRoleUrl: "https://company.com/jobs/product-designer", accomplished: "improved activation", measuredBy: "24%", byDoing: "redesigning onboarding" });
+  });
+
+  it("passes the authenticated canonical person to Copilot across two account aliases, ignoring client identity", async () => {
+    for (const accountId of [12, 13]) {
+      const caller = appRouter.createCaller(canonicalContext(accountId));
+      await caller.ai.copilot({ message: "Help with my next step", ...clientIdentity });
+    }
+    expect(aiMocks.runCareerCopilot).toHaveBeenCalledTimes(2);
+    for (const call of [1, 2]) expect(aiMocks.runCareerCopilot).toHaveBeenNthCalledWith(call, expect.objectContaining({ canonicalPersonId: CANONICAL_PERSON_ID }));
+  });
+
+  it("passes the authenticated canonical person to the proactive brief", async () => {
+    await appRouter.createCaller(canonicalContext()).ai.briefing();
+    expect(aiMocks.createProactiveBrief).toHaveBeenCalledWith(expect.objectContaining({ canonicalPersonId: CANONICAL_PERSON_ID }));
+  });
+
+  it("passes the authenticated canonical person to administrator matching, ignoring client identity", async () => {
+    const ctx = canonicalContext();
+    if (!ctx.user) throw new Error("Authenticated fixture required");
+    ctx.user.role = "admin";
+    await appRouter.createCaller(ctx).ai.matchReferrers({ jobTitle: "Product Designer", company: "Northstar", ...clientIdentity });
+    expect(aiMocks.matchReferrers).toHaveBeenCalledWith(expect.objectContaining({ canonicalPersonId: CANONICAL_PERSON_ID }));
+  });
+
+  it("passes the authenticated canonical person to referral pitch drafts, ignoring client identity", async () => {
+    await appRouter.createCaller(canonicalContext()).ai.draftReferralPitch({ jobTitle: "Product Designer", company: "Northstar", referrerName: "Mira", notes: "I shipped workflow design", ...clientIdentity });
+    expect(aiMocks.draftReferralPitch).toHaveBeenCalledWith(expect.objectContaining({ canonicalPersonId: CANONICAL_PERSON_ID }));
+  });
+
+  it("passes the authenticated canonical person to hiring-manager drafts, ignoring client identity", async () => {
+    await appRouter.createCaller(canonicalContext()).ai.draftHiringManagerEmail({ candidateName: "Avery", targetRoleUrl: "https://company.com/jobs/product-designer", ...clientIdentity });
+    expect(aiMocks.draftHiringManagerEmail).toHaveBeenCalledWith(expect.objectContaining({ canonicalPersonId: CANONICAL_PERSON_ID }));
+  });
+
+  it("passes the authenticated canonical person to fit summaries, ignoring client identity", async () => {
+    await appRouter.createCaller(canonicalContext()).ai.referralFit({ candidateName: "Avery", jobTitle: "Product Designer", company: "Northstar", personalPitch: "I shipped workflow design", ...clientIdentity });
+    expect(aiMocks.summarizeReferralFit).toHaveBeenCalledWith(expect.objectContaining({ canonicalPersonId: CANONICAL_PERSON_ID }));
   });
 });
