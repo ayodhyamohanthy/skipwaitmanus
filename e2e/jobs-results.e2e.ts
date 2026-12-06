@@ -5,6 +5,7 @@ import { eq, inArray } from "drizzle-orm";
 import { test, expect } from "playwright/test";
 import { catalogJobs, companies, companyJobSources } from "../drizzle/schema";
 import { jobsResultsQuerySchema, jobsResultsResponseSchema } from "../shared/jobsResults";
+import { searchResponseSchema } from "../shared/search";
 import { createJobExplorerStore, JOB_EXPLORER_SNAPSHOT_CONFIG } from "../server/jobExplorerStore";
 import * as db from "../server/db";
 
@@ -65,6 +66,24 @@ test("real catalog results paginate and keep one read-only snapshot across concu
     expect(lastPage.jobs.at(-1)?.publishedAt).toBeNull();
     expect(lastPage.nextOffset).toBeNull();
 
+    for (const location of ["India", "Karnataka", "Bangalore", "Remote in India"]) {
+      const scoped = await request.get("/api/jobs/results", { params: { q, location } });
+      expect(scoped.status()).toBe(200);
+      const result = jobsResultsResponseSchema.parse(await scoped.json());
+      expect(result.total).toBe(28);
+      expect(result.jobs.every(job => job.locations.includes("Bengaluru"))).toBe(true);
+      expect(result.facets.workModes).toEqual({ remote: 28 });
+      // The location facet removes only its own filter, across the complete catalog.
+      expect(result.facets.locations).toEqual({ Bengaluru: 28, Remote: 28, London: 27 });
+    }
+    const remote = await request.get("/api/jobs/results", { params: { q, location: "Remote" } });
+    expect(jobsResultsResponseSchema.parse(await remote.json()).total).toBe(55);
+    const absent = await request.get("/api/jobs/results", { params: { q, location: "Orbit Station" } });
+    const missing = jobsResultsResponseSchema.parse(await absent.json());
+    expect(missing.total).toBe(0);
+    expect(missing.jobs).toEqual([]);
+    expect(missing.facets.locations).toEqual({ Bengaluru: 28, Remote: 28, London: 27 });
+
     let firstRead = true;
     const snapshot = createJobExplorerStore({ database: async () => ({
       readSnapshot: read => fx.transaction(async tx => read({
@@ -89,6 +108,25 @@ test("real catalog results paginate and keep one read-only snapshot across concu
     expect(refreshed.jobs).toEqual([]);
     expect(refreshed.facets.workModes).toEqual({ onsite: 55 });
     expect(inserted).toHaveLength(55);
+
+    // A city's ancestor must be matched before the universal search's candidate cap.
+    const owner = companyIds[0];
+    const source = sourceIds[0];
+    if (!owner || !source) throw new Error("Missing catalog fixture owner");
+    const hierarchyQuery = `hierarchy-${suffix}`;
+    await fx.insert(catalogJobs).values(Array.from({ length: 205 }, (_, index) => ({
+      companyId: owner, sourceId: source, externalId: `${hierarchyQuery}-${index}`, title: `${hierarchyQuery} Engineer`,
+      rawLocation: index === 204 ? "Bengaluru" : "London", locations: JSON.stringify([index === 204 ? "Bengaluru" : "London"]),
+      workMode: "onsite" as const, department: null, jobFunction: "Engineering", level: 6,
+      applyUrl: `https://snapshot.example/jobs/${hierarchyQuery}-${index}`, snippet: "Local hierarchy fixture.", publishedAt: null,
+    })));
+    const universal = await request.get("/api/search", { params: { q: hierarchyQuery, loc: "Karnataka", locationDetails: "1" } });
+    expect(universal.status()).toBe(200);
+    const result = searchResponseSchema.parse(await universal.json());
+    expect(result.jobs[0]?.locations).toEqual(["Bengaluru"]);
+    expect(result.jobs[0]?.locationMatch).toBe(true);
+    expect(result.jobs.filter(job => job.locationMatch)).toHaveLength(1);
+    expect(result.jobs).toHaveLength(20);
   } finally {
     if (companyIds.length) {
       await fx.delete(catalogJobs).where(inArray(catalogJobs.companyId, companyIds));

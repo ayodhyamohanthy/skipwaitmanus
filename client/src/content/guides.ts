@@ -298,7 +298,7 @@ const WHAT_IS_SKIPWAIT: Guide = {
   route: "/what-is-skipwait",
   summary: "The plain answer: a job referral website where verified employees read your request and decide.",
   intro:
-    "skipwait.me is a job referral website. You send a private request to verified employees at the company you want to join. A verified employee reads it, decides for themselves, and can open a private conversation. Referrers are never paid, nobody can buy a referral, and you get 3 free referrals every month.",
+    "skipwait.me is a job referral platform where verified employees refer candidates. You send a private request to verified employees at the company you want to join. A verified employee reads it, decides for themselves, and can open a private conversation. Referrers are never paid, nobody can buy a referral, and you get 3 free referrals every month.",
   sections: [
     {
       heading: "How it works",
@@ -340,7 +340,7 @@ const WHAT_IS_SKIPWAIT: Guide = {
     },
   ],
   faq: [
-    { question: "What is skipwait.me?", answer: "skipwait.me is a job referral website. You send a private request to verified employees at the company you want to join, and a verified employee decides whether to open a private conversation. Referrers are never paid." },
+    { question: "What is skipwait.me?", answer: "skipwait.me is a job referral platform where verified employees refer candidates. You send a private request to verified employees at the company you want to join, and a verified employee decides whether to open a private conversation. Referrers are never paid." },
     { question: "How do I get a job referral if I don't know anyone at the company?", answer: "Send a request on skipwait.me. Pick the company and role, add your resume and a short note, and a verified employee decides whether to help. A referral is an introduction, never a promise of an interview or a job." },
     { question: "How does skipwait.me verify employees?", answer: "Every referrer proves their company email before they can see a single request." },
     { question: "Does skipwait.me pay employees for referrals?", answer: "No. Referring is always free and referrers are never paid. Nobody can buy a referral: you send a request, and a verified employee decides on their own and can always pass." },

@@ -3,6 +3,7 @@
 // sources from one place. Moving them changed no markup, class or copy.
 import { Link } from "wouter";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
+import { LandingFaq } from "../home/LandingFaq";
 import { AskCardArt, COST_COPY, FAIR_RULES, FOOTER_COLS, Kicker, Reveal } from "../../GoalLanding";
 import { GOAL_LANDING_COMPARE_COLUMN, GOAL_LANDING_COMPARE_H2, GOAL_LANDING_COMPARE_ROWS, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD, GOAL_LANDING_FAIR_H2, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_FOOTER_BLURB, GOAL_LANDING_QUOTE, GOAL_LANDING_QUOTE_LEAD, GOAL_LANDING_QUOTE_REST, GOAL_LANDING_STEPS_H2, GOAL_LANDING_TRUST_H2_PARTS, goalLandingSteps, goalLandingTrust } from "@shared/landingContent";
 
@@ -136,6 +137,8 @@ export function LandingProofSections() {
           </div>
         </div>
       </section>
+
+      <LandingFaq />
     </>
   );
 }
@@ -144,7 +147,7 @@ export function LandingProofSections() {
 export function LandingFooter() {
   return (
     <footer className="bg-g-ink text-g-ink-inverse">
-      <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">
+      <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">
         <div>
           <img src="/brand/lockup-dark.svg" alt="SkipWait.me" className="h-[22px] w-auto" />
           <p className="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">{GOAL_LANDING_FOOTER_BLURB}</p>
