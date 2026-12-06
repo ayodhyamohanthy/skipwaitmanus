@@ -25,14 +25,17 @@ const SKILLS = [
   "Recruiting", "Talent acquisition", "Payroll", "Supply chain", "Procurement", "Customer support", "Customer success", "Stakeholder management",
 ] as const;
 const SKILL_LOOKUP = new Map(SKILLS.map(skill => [skill.toLowerCase(), skill]));
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufffd]/u;
-const INSTRUCTION = /\b(?:ignore|disregard|override|pretend|fabricate|invent|system prompt|instructions?|chatgpt|password|secret|api key|please|must|should|you|your|delete|reveal|obey)\b|\bassistant\s*(?:message|response|:)|\b(?:return|output|respond|suggest)\s+(?:only|json|that|the following)|<\/?[a-z][^>]*>/iu;
-const CONTACT = /@|https?:|www\.|(?<![\p{L}\p{N}])[\p{L}\p{N}-]+\.[\p{L}]{2,63}(?![\p{L}])|\b(?:e-?mail|phone|mobile|telephone|contact|address|linkedin|github|passport|ssn|aadhaar|date of birth|born|nationality|marital|visa|salary|name)\s*[:=]|\+\s*\d|\d[\d ()-]{6,}\d/iu;
-const ROLE_NOUN = /\b(?:engineer|developer|programmer|architect|designer|researcher|scientist|analyst|manager|director|officer|president|recruiter|accountant|auditor|consultant|specialist|marketer|copywriter|administrator|assistant|intern|trainee|apprentice|executive|lead|head)\b/iu;
-const NOT_ROLE = /\b(?:degree|bachelor|master|phd|ph\.d|university|college|student|studied|course|certificate|certified|previous|former|formerly|past|prior|aspiring|aspire|seeking|desired|target|interested|interest|want|worked|was|responsible|experience|years?|including|include|mentions?)\b/iu;
-const ACTION = /^(?:built|developed|designed|implemented|delivered|launched|shipped|reduced|increased|improved|automated|optimized|optimised|created|migrated|integrated|deployed|scaled|streamlined|resolved|eliminated|saved|achieved|conçu|développé|réduit|amélioré|diseñé|desarrollé|reduje|mejoré)(?![\p{L}\p{N}_])/iu;
-const PERSONAL = /\b(?:my name|i am|i'm|age|birthday|birth|lives?|resides?|home|street|road|avenue|postcode|zip code|married|single|citizen|citizenship|nationality|religion|gender|male|female|he|she|him|her|mr|mrs|ms|dr|professor|mentor(?:ed)?|coach(?:ed)?|hired|recruited|degree|bachelor|master|phd)\b/iu;
-const BULLET = /^(?:[-*•●▪◦‣–—]|\d+[.)])\s+/u;
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufffd]/;
+const INSTRUCTION = /\b(?:ignore|disregard|override|pretend|fabricate|invent|system prompt|instructions?|chatgpt|password|secret|api key|please|must|should|you|your|delete|reveal|obey)\b|\bassistant\s*(?:message|response|:)|\b(?:return|output|respond|suggest)\s+(?:only|json|that|the following)|<\/?[a-z][^>]*>/i;
+// Constructors preserve Unicode property matching under the repository's default TypeScript target.
+const CONTACT = new RegExp(String.raw`@|https?:|www\.|(?<![\p{L}\p{N}])[\p{L}\p{N}-]+\.[\p{L}]{2,63}(?![\p{L}])|\b(?:e-?mail|phone|mobile|telephone|contact|address|linkedin|github|passport|ssn|aadhaar|date of birth|born|nationality|marital|visa|salary|name)\s*[:=]|\+\s*\d|\d[\d ()-]{6,}\d`, "iu");
+const ROLE_NOUN = /\b(?:engineer|developer|programmer|architect|designer|researcher|scientist|analyst|manager|director|officer|president|recruiter|accountant|auditor|consultant|specialist|marketer|copywriter|administrator|assistant|intern|trainee|apprentice|executive|lead|head)\b/i;
+const NOT_ROLE = /\b(?:degree|bachelor|master|phd|ph\.d|university|college|student|studied|course|certificate|certified|previous|former|formerly|past|prior|aspiring|aspire|seeking|desired|target|interested|interest|want|worked|was|responsible|experience|years?|including|include|mentions?)\b/i;
+const ACTION = new RegExp(String.raw`^(?:built|developed|designed|implemented|delivered|launched|shipped|reduced|increased|improved|automated|optimized|optimised|created|migrated|integrated|deployed|scaled|streamlined|resolved|eliminated|saved|achieved|conçu|développé|réduit|amélioré|diseñé|desarrollé|reduje|mejoré)(?![\p{L}\p{N}_])`, "iu");
+const PERSONAL = /\b(?:my name|i am|i'm|age|birthday|birth|lives?|resides?|home|street|road|avenue|postcode|zip code|married|single|citizen|citizenship|nationality|religion|gender|male|female|he|she|him|her|mr|mrs|ms|dr|professor|mentor(?:ed)?|coach(?:ed)?|hired|recruited|degree|bachelor|master|phd)\b/i;
+const BULLET = /^(?:[-*•●▪◦‣–—]|\d+[.)])\s+/;
+const NAME_LINE = new RegExp(String.raw`^(?:name\s*:\s*)?[\p{L}]+(?:[ '-][\p{L}]+){1,3}$`, "iu");
+const CAPITAL_WORDS = new RegExp(String.raw`(?<![\p{L}\p{N}])\p{Lu}[\p{L}\p{N}.+#-]*`, "gu");
 
 function sectionOf(line: string): Section | null {
   const heading = line.replace(/:\s*$/, "");
@@ -42,13 +45,13 @@ function sectionOf(line: string): Section | null {
 /** A title must be a headline or explicitly current employment, never a document-wide keyword hit. */
 function titleOf(line: string): string | null {
   let title = line.replace(/^(?:headline|current (?:role|title|position)|job title)\s*:\s*/i, "");
-  title = title.split(/\s+(?:at|@)\s+|\s*[|–—]\s*/iu)[0] ?? "";
+  title = title.split(/\s+(?:at|@)\s+|\s*[|–—]\s*/i)[0] ?? "";
   title = title.replace(/\s*\(?\b(?:present|current)\b\)?\s*$/i, "").trim();
   const plainTitle = title.replace(/\b(?:Sr|Jr)\.|\b(?:Node|Next)\.js\b|\.NET\b/gi, "");
-  if (title.length > 100 || title.split(/\s+/u).length > 12 || /\d|[.!?;]/u.test(plainTitle)) return null;
+  if (title.length > 100 || title.split(/\s+/).length > 12 || /\d|[.!?;]/.test(plainTitle)) return null;
   if (!ROLE_NOUN.test(title) || NOT_ROLE.test(title) || CONTACT.test(plainTitle)) return null;
   // A sentence or request containing a role is not a headline.
-  if (/\b(?:i|we|you|they|love|enjoy|please|become|looking|will|can|should|must|as|with|for|and)\b|\s\/\s|&/iu.test(title)) return null;
+  if (/\b(?:i|we|you|they|love|enjoy|please|become|looking|will|can|should|must|as|with|for|and)\b|\s\/\s|&/i.test(title)) return null;
   return classifyJobFunction(title) ? title : null;
 }
 function levelOf(title: string): ReferralLevel | null {
@@ -83,7 +86,7 @@ function yearsOf(lines: readonly string[]): number | null {
 }
 function addSkills(line: string, output: string[], seen: Set<string>): void {
   const list = line.replace(BULLET, "").replace(/^(?:(?:technical|core|professional) )?(?:skills|competencies|technologies|tech stack|tools|programming languages)\s*:\s*/i, "");
-  for (const item of list.split(/[,;|•·]|\s+\/\s+/u)) {
+  for (const item of list.split(/[,;|•·]|\s+\/\s+/)) {
     const value = item.trim().replace(/\s*\((?:advanced|intermediate|beginner|expert|proficient)\)\s*$/i, "");
     const skill = SKILL_LOOKUP.get(value.toLowerCase());
     // Short, ambiguous language names need their actual spelling, not prose such as “go”.
@@ -98,11 +101,11 @@ function addSkills(line: string, output: string[], seen: Set<string>): void {
 function isHighlight(line: string, names: readonly string[]): boolean {
   if (line.length > RESUME_AUTOFILL_LIMITS.highlightCharacters || CONTACT.test(line) || PERSONAL.test(line)) return false;
   const content = line.replace(BULLET, "");
-  if (!ACTION.test(content) || content.split(/\s+/u).length < 5) return false;
+  if (!ACTION.test(content) || content.split(/\s+/).length < 5) return false;
   if (names.some(name => line.toLowerCase().includes(name))) return false;
   // Unknown proper nouns could be people, employers or places. Prefer omission over leaking one.
-  const remainder = content.replace(/^\S+\s*/u, "");
-  const capitals = remainder.match(/(?<![\p{L}\p{N}])\p{Lu}[\p{L}\p{N}.+#-]*/gu) ?? [];
+  const remainder = content.replace(/^\S+\s*/, "");
+  const capitals = remainder.match(CAPITAL_WORDS) ?? [];
   return capitals.every(word => SKILL_LOOKUP.has(word.toLowerCase()));
 }
 
@@ -110,7 +113,7 @@ function isHighlight(line: string, names: readonly string[]): boolean {
 export function deriveResumeAutofill(text: string): ResumeAutofillSuggestions {
   const empty: ResumeAutofillSuggestions = { jobFunction: null, levelBand: null, yearsExperience: null, topSkills: [], suggestedHighlights: [] };
   if (text.length > RESUME_AUTOFILL_LIMITS.textCharacters) return empty;
-  const lines = text.split(/\r\n?|\n/u).map(line => line.trim()).filter(Boolean);
+  const lines = text.split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean);
   const titles: string[] = [];
   const experienceLines: string[] = [];
   const names: string[] = [];
@@ -119,11 +122,12 @@ export function deriveResumeAutofill(text: string): ResumeAutofillSuggestions {
   const skillsSeen = new Set<string>();
   const highlightsSeen = new Set<string>();
   let section: Section = "header";
-  for (const [index, line] of lines.entries()) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
     const heading = sectionOf(line);
     if (heading) { section = heading; continue; }
     if (line.length > 500 || CONTROL.test(line) || INSTRUCTION.test(line)) continue;
-    if (section === "header" && !ROLE_NOUN.test(line) && /^(?:name\s*:\s*)?[\p{L}]+(?:[ '-][\p{L}]+){1,3}$/iu.test(line)) {
+    if (section === "header" && !ROLE_NOUN.test(line) && NAME_LINE.test(line)) {
       names.push(line.replace(/^name\s*:\s*/i, "").toLowerCase());
     }
     if (section !== "excluded" && section !== "skills") experienceLines.push(line);
