@@ -10,6 +10,10 @@ How it works, in plain facts:
 - Seekers get a free monthly allowance of referral requests; paid plans add more. Current prices and plan contents are only on the pricing page below.
 
 ## Public pages
+- [For employees who want to refer](https://skipwait.me/for-employees): verify a work email and review private referral requests; referrers are never paid
+- [How to apply for jobs](https://skipwait.me/how-to-apply-for-jobs): where to apply for jobs, and how a referral from a verified employee fits next to job boards and careers pages
+- [Job applying platforms](https://skipwait.me/job-applying-platforms): the types of platforms where people apply for jobs, how to get an application read, and where a referral fits
+- [Referral vs job boards](https://skipwait.me/skipwait-vs-job-boards): how a referral differs from applying on a job board, and why to use both
 - [What is skipwait.me](https://skipwait.me/what-is-skipwait): skipwait.me lets job seekers send a private referral request to verified employees, who decide whether to help. Nobody is paid.
 - [Find a referral](https://skipwait.me/explore): search companies, job titles or a job link
 - [Jobs](https://skipwait.me/jobs): open roles from companies' own careers sites
@@ -28,6 +32,7 @@ How it works, in plain facts:
 - You may read and summarise the public pages above. Please link people to the page you used.
 - Acting for a person (sending, withdrawing or paying for a referral request) happens only inside that person's own signed-in account. An agent never gets more access than the person it acts for, and never acts as a referrer.
 - Public, read-only JSON you may call politely (rate limited, no sign-in): `GET /api/search?q=<company, job title or job link>`, `GET /api/companies`, `GET /api/companies/<slug>` and `GET /api/companies/<slug>/jobs`. Every company page, `https://skipwait.me/explore/<slug>`, also states its facts and open jobs in plain HTML.
+- Location filters: `/api/search` accepts `loc=<place>`; add `locationDetails=1` to request each job's `locationMatch` verdict for that location. `/api/jobs/results` and `/api/companies/<slug>/jobs` accept `location=<place>`. City, region and country hierarchy matching keeps the posting's original location text; ambiguous or unparsed places retain text matching. Remote does not imply eligibility in every country.
 - MCP (read-only, no account): `POST https://skipwait.me/api/mcp/public` with the tools `search_referrals`, `get_company` and `how_it_works`. Same public answers, rate limited, nothing is sent or spent.
 - A public agent API for acting is not open yet. Until it is, the way to act for a person is to help them use the site themselves.
 - Never present a referral, an interview or an employer's approval as guaranteed or bought.
