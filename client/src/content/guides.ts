@@ -563,10 +563,13 @@ const REFERRAL_REQUEST_MESSAGE_TEMPLATE: Guide = {
     "A good referral request is short, specific and easy to say yes or no to. Below is a template you can copy, why each line is there, and a version for email and one for a direct message.",
   sections: [
     {
-      heading: "The template",
+      heading: "A referral request template that does not make the referrer do the work",
       paragraphs: [
+        "Put the job link first, keep it to three lines, and send one follow-up after about 3 days. That is all the referrer needs to decide.",
         "Subject (for email): Referral request for [role title] at [company].",
-        "Hi [first name], I came across your profile while researching [company]. I am applying for the [role title] role ([link to the job]) and my background in [one specific thing that matches the role] looks like a good fit. Would you be open to referring me? I have attached my resume and a two-line summary below so it is quick to review. If it is not a fit or you would rather not, no problem at all. Thank you for reading. [Your name]",
+        "Line 1: Hi [first name], I am applying for the [role title] role at [company]: [link to the job].",
+        "Line 2: My background in [one specific thing that matches the role] looks like a good fit, and my resume is attached with a two-line summary you can paste into a referral form.",
+        "Line 3: Would you be open to referring me? If it is not a fit or you would rather not, no problem at all. Thank you for reading. [Your name]",
       ],
     },
     {
@@ -608,7 +611,7 @@ const REFERRAL_REQUEST_MESSAGE_TEMPLATE: Guide = {
   faq: [
     { question: "How long should a referral request message be?", answer: "A few sentences. Name the role, link the job, give one reason you fit and attach your resume. Anything longer is harder to say yes to." },
     { question: "Should I attach my resume to the first message?", answer: "Yes. It saves the employee a round trip and shows you respect their time. Keep the file small and the filename clear." },
-    { question: "What if they do not reply?", answer: "One polite follow-up after a week or so is reasonable. After that, move on. They may be busy or the company's rules may not let them refer." },
+    { question: "What if they do not reply?", answer: "One polite follow-up after about 3 days is reasonable. After that, move on. They may be busy or the company's rules may not let them refer." },
     { question: "Does a referral guarantee an interview?", answer: "No. A referral is an introduction. The company still decides whether to interview or hire you." },
   ],
 };
@@ -619,6 +622,13 @@ const HOW_TO_ASK_FOR_A_REFERRAL: Guide = {
   intro:
     "Asking for a referral is a small favour from someone who does not owe you anything. Follow these steps and you make it easy for them to say yes, and fine for them to say no.",
   sections: [
+    {
+      heading: "How do you ask someone to refer you to their company?",
+      paragraphs: [
+        "Send a short message that names one role, links the job, gives one reason you fit, attaches your resume and makes it fine to say no.",
+        "That is the whole ask. The steps below show how to do each part, and /referral-request-message-template has wording you can copy.",
+      ],
+    },
     {
       heading: "Step 1: pick one role first",
       paragraphs: [
@@ -652,9 +662,16 @@ const HOW_TO_ASK_FOR_A_REFERRAL: Guide = {
       ],
     },
     {
+      heading: "Should I ask for a referral first, or apply first?",
+      paragraphs: [
+        "Check how the company handles referrals, and when you are unsure, apply to the official job and ask in the same week. A referral usually attaches to an application for that specific role.",
+        "Ask the employee which they prefer. Some companies want the application in first, and some let the employee submit the referral and then ask you to apply.",
+      ],
+    },
+    {
       heading: "Step 5: follow up once, then thank them",
       paragraphs: [
-        "If you hear nothing, one short follow-up after about a week is reasonable. If they decline or go quiet, thank them and move on to someone else.",
+        "If you hear nothing, one short follow-up after about 3 days is reasonable. If they decline or go quiet, thank them and move on to someone else.",
         "If they refer you, thank them right away and keep them updated. A referral is an introduction, never a promise of an interview or a job, so be gracious about the result either way.",
       ],
     },
@@ -668,7 +685,7 @@ const HOW_TO_ASK_FOR_A_REFERRAL: Guide = {
   faq: [
     { question: "Is it okay to ask a stranger for a referral?", answer: "It can be, if the message is short, specific and easy to decline. A private request through a referral service avoids the cold message." },
     { question: "How do I ask for a referral politely?", answer: "Name one role, link it, say why you fit, attach your resume and tell them it is fine to say no. Then thank them whatever they decide." },
-    { question: "Should I apply before I ask for a referral?", answer: "Check the company's process. Many ask you to apply through their site so the referral can attach to your application. Ask the employee what they prefer." },
+    { question: "Should I apply before I ask for a referral?", answer: "Check the company's process. Many ask you to apply through their site so the referral can attach to your application. Ask the employee what they prefer, and if you are unsure, apply and ask in the same week." },
     { question: "What if the answer is no?", answer: "Thank them and move on. An employee may not be able to refer because of company rules, and a no says little about you." },
   ],
 };
@@ -698,6 +715,13 @@ const HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE: Guide = {
         "Industry communities, meetups and online groups for your field.",
         "Open-source projects and public work that employees follow.",
         "Alumni groups and mentoring programs from your school.",
+      ],
+    },
+    {
+      heading: "Does messaging strangers for job referrals work?",
+      paragraphs: [
+        "Sometimes. It depends on how easy you make it for the referrer to say yes.",
+        "A stranger has no reason to help you, so the message has to do the work: one role, the job link, one matching strength and a clear way to decline. Expect many people not to reply.",
       ],
     },
     {
