@@ -338,3 +338,38 @@ describe("GET /api/search", () => {
     });
   });
 });
+
+describe("company-first search (SEARCH-company-first-jobs / D-360 (3))", () => {
+  const tcsJobs = [
+    job({ id: 11, title: "Software Engineer", companySlug: "tcs", companyName: "TCS", locations: ["Bengaluru, India"], publishedAt: "2026-11-28T00:00:00.000Z" }),
+    job({ id: 12, title: "Data Analyst", companySlug: "tcs", companyName: "TCS", locations: ["Pune, India"], publishedAt: "2026-11-29T00:00:00.000Z" }),
+    job({ id: 13, title: "TCS Academy Trainer", companySlug: "tcs", companyName: "TCS", locations: ["Mumbai, India"] }),
+    job({ id: 14, title: "Product Designer", companySlug: "acme", companyName: "Acme", locations: ["Remote"] }),
+    job({ id: 15, title: "Engineer at TCS partner", companySlug: "acme", companyName: "Acme", locations: ["Remote"] }),
+  ];
+
+  it("a query naming a company returns that company's own career jobs even when the title does not contain the name", () => {
+    const hits = searchCatalogJobs(tcsJobs, "tcs", SEARCH_JOB_LIMIT);
+    expect(hits.filter(row => row.companySlug === "tcs").map(row => row.id)).toEqual([13, 12, 11]);
+    // another company's job that only mentions the name is still returned, but not as the named company's
+    expect(hits.some(row => row.id === 15)).toBe(true);
+    expect(hits.find(row => row.id === 15)?.companySlug).toBe("acme");
+    // nothing invented: a company with no open jobs contributes none
+    expect(searchCatalogJobs([tcsJobs[3]!], "tcs", SEARCH_JOB_LIMIT)).toEqual([]);
+  });
+
+  it("matches the folded company name, not just substrings, and keeps own-company jobs first", () => {
+    expect(searchCatalogJobs(tcsJobs, "TCS", SEARCH_JOB_LIMIT).every(row => row.companySlug === "tcs" || row.id === 15)).toBe(true);
+    const first = searchCatalogJobs(tcsJobs, "tcs", SEARCH_JOB_LIMIT)[0];
+    expect(first?.companySlug).toBe("tcs");
+  });
+
+  it("applies location ranking to a named company's own jobs (D-441)", async () => {
+    const rows = tcsJobs.filter(row => row.companySlug === "tcs");
+    const searchJobs = vi.fn(async (_q: string, _limit: number, location?: string) =>
+      location ? rows.filter(row => row.locations.some(place => place.toLowerCase().includes(location.toLowerCase()))) : rows);
+    const local = await rankedSearchJobs({ searchJobs }, "tcs", "Pune");
+    expect(local[0]?.id).toBe(12);
+    expect(local.some(row => row.id === 12)).toBe(true);
+  });
+});

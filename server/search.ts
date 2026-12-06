@@ -95,14 +95,29 @@ function publishedTime(row: CatalogJobRow): number {
 
 /** Open jobs only, ranked by rankJobTitle, newest first inside a rank, id descending as the stable tiebreak. */
 export function searchCatalogJobs(rows: readonly CatalogJobRow[], query: string, limit: number): CatalogJobRow[] {
+  const q = normalize(query);
   return rows
     .filter(row => row.closedAt === null)
-    .map(row => ({ row, rank: rankJobTitle(row.title, row.locations, query) }))
-    .filter((hit): hit is { row: CatalogJobRow; rank: number } => hit.rank !== undefined)
-    .sort((a, b) => a.rank - b.rank || publishedTime(b.row) - publishedTime(a.row) || b.row.id - a.row.id)
+    .map(row => ({
+      row,
+      rank: rankJobTitle(row.title, row.locations, query),
+      // SEARCH-company-first-jobs (D-360 (3)): a query naming a company returns that company's own
+      // career jobs even when the job title does not contain the name; a folded name or slug match.
+      // Another company's job that only mentions the name is kept, ranked after, never relabelled.
+      own: q.length > 0 && (normalize(row.companyName) === q || normalize(row.companySlug) === q),
+    }))
+    .filter((hit): hit is { row: CatalogJobRow; rank: number | undefined; own: boolean } => hit.rank !== undefined || hit.own)
+    .sort((a, b) =>
+      Number(b.own) - Number(a.own)
+      || (a.rank ?? OWN_COMPANY_RANK) - (b.rank ?? OWN_COMPANY_RANK)
+      || publishedTime(b.row) - publishedTime(a.row)
+      || b.row.id - a.row.id)
     .slice(0, Math.max(0, limit))
     .map(hit => hit.row);
 }
+
+/** Rank tier for a named company's own job whose title/location does not match: after location (3), before no match. */
+const OWN_COMPANY_RANK = 4;
 
 /**
  * D-441: with a location, jobs there come first (ranked as usual), then jobs elsewhere fill the answer,
@@ -332,7 +347,7 @@ async function searchCatalogJobRows(query: string, candidateLimit: number, locat
       isNull(catalogJobs.closedAt),
       eq(companyJobSources.status, "verified"),
       eq(companiesTable.status, "listed"),
-      or(like(catalogJobs.title, pattern), like(catalogJobs.locations, pattern)),
+      or(like(catalogJobs.title, pattern), like(catalogJobs.locations, pattern), like(companiesTable.name, pattern)),
       ...(places.length > 0 ? [or(...places)] : []),
     ))
     .limit(Math.min(Math.max(candidateLimit, 1), 200));
