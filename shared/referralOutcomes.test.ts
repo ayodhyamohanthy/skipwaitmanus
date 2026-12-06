@@ -4,7 +4,7 @@ import {
   REFERRAL_OUTCOMES_ENABLED, companyOutcomesSchema, projectReferralOutcomes,
   referralOutcomeErrorSchema, referralOutcomeRecordSchema, referralOutcomeReportSchema,
   referralOutcomeStateSchema, referralOutcomeValueSchema, referralOutcomeWriteResultSchema,
-  referralOutcomeWriteSchema, sharedReferralOutcomeSchema,
+  referralOutcomeWriteSchema, sharedReferralOutcomeSchema, referralOutcomeParamsSchema, referralOutcomeQuerySchema,
 } from "./referralOutcomes";
 
 const operationId = "f31f8692-9be2-4a12-b130-d714c62fe798";
@@ -38,6 +38,18 @@ describe("private outcome wire contracts", () => {
     expect(referralOutcomeWriteSchema.parse(JSON.parse(JSON.stringify({ ...input, value })))).toEqual({ ...input, value });
     expect(referralOutcomeReportSchema.parse({ ...report, value })).toEqual({ ...report, value });
     expect(sharedReferralOutcomeSchema.parse({ ...shared, value })).toEqual({ ...shared, value });
+  });
+
+  it("rejects unexpected route filters and noncanonical or overflowing request IDs", () => {
+    expect(referralOutcomeParamsSchema.parse({ id: "19" })).toEqual({ id: 19 });
+    expect(referralOutcomeQuerySchema.parse({})).toEqual({});
+    for (const id of ["0", "01", "-1", "1.5", "2147483648", "19\n", 19]) {
+      expect(referralOutcomeParamsSchema.safeParse({ id }).success).toBe(false);
+    }
+    expect(referralOutcomeParamsSchema.safeParse({ id: "19", actor: 71 }).success).toBe(false);
+    for (const key of ["start", "end", "value", "role", "total"]) {
+      expect(referralOutcomeQuerySchema.safeParse({ [key]: "private" }).success).toBe(false);
+    }
   });
 
   it("requires explicit privacy booleans, including on removal", () => {
@@ -143,6 +155,10 @@ describe("private outcome wire contracts", () => {
 });
 
 describe("public company outcome allowlist", () => {
+  it("rejects duplicate buckets and overflowing counts instead of an ambiguous projection", () => {
+    expect(companyOutcomesSchema.safeParse({ ...company, counts: [...company.counts, ...company.counts] }).success).toBe(false);
+    expect(companyOutcomesSchema.safeParse({ ...company, counts: [{ value: "hired", count: 2147483648 }] }).success).toBe(false);
+  });
   it("permits only exact positive buckets, counts at least three, and a real UTC calendar day", () => {
     expect(companyOutcomesSchema.parse(JSON.parse(JSON.stringify(company)))).toEqual(company);
     for (const asOf of ["2028-02-29", "1000-01-01", "9999-12-31"]) {
@@ -163,6 +179,14 @@ describe("public company outcome allowlist", () => {
 });
 
 describe("independent participant projection", () => {
+  it("rejects contradictory stored IDs and same-person context, without mutating caller data", () => {
+    const row = record();
+    const before = JSON.stringify(row);
+    expect(projectReferralOutcomes([row, row], context).own).toEqual(report);
+    expect(JSON.stringify(row)).toBe(before);
+    expect(() => projectReferralOutcomes([row, record({ shareWithPartner: true })], context)).toThrow("outcome_projection_conflict");
+    expect(() => projectReferralOutcomes([], { ...context, partnerPersonId: context.reporterPersonId })).toThrow();
+  });
   it("represents absent and hidden reports identically", () => {
     expect(projectReferralOutcomes([], { ...context, canReport: false })).toEqual(empty);
     const hidden = record({ reporterPersonId: 8, actorUserId: 81, reporterRole: "referrer" });

@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 import {
-  canonicalReferralOutcomeBody, companyOutcomesSchema, projectCompanyOutcomes,
+  canonicalReferralOutcomeBody, companyOutcomesSchema, projectCompanyOutcomes, companyOutcomeCandidateSchema,
   referralOutcomeRecordSchema, referralOutcomeWriteSchema,
 } from "../shared/referralOutcomes";
 
@@ -130,6 +131,33 @@ describe("whole-body operation binding without browser crypto", () => {
 
 // Candidates carry authoritative storage facts; this helper never establishes permission.
 describe("company projection of latest consenting seeker reports", () => {
+  it("documents the default-off source flag without a Worker or client environment bypass", () => {
+    const example = readFileSync(new URL("../.env.example", import.meta.url), "utf8");
+    expect(example.match(/^REFERRAL_OUTCOMES_ENABLED=false$/gm)).toHaveLength(1);
+    for (const path of ["../src/worker.ts", "../wrangler.jsonc", "../wrangler.toml"]) {
+      expect(readFileSync(new URL(path, import.meta.url), "utf8")).not.toContain("REFERRAL_OUTCOMES_ENABLED");
+    }
+  });
+
+  it("fails closed on malformed or contradictory facts rather than inventing counts", () => {
+    const row = trio()[0];
+    for (const facts of [{ eligible: undefined }, { acceptedReferrerPersonId: 0 }, { companyId: "1" }]) {
+      expect(companyOutcomeCandidateSchema.safeParse({ ...row, ...facts }).success).toBe(false);
+    }
+    expect(() => project([row, { ...row, eligible: false }])).toThrow("outcome_projection_conflict");
+    expect(() => projectCompanyOutcomes([], { companyId: 0, asOf })).toThrow();
+    expect(() => projectCompanyOutcomes([], { companyId: 1, asOf: "2026-02-29" })).toThrow();
+    for (const facts of [{ acceptedReferrerPersonId: null }, { acceptedReferrerPersonId: row.report.reporterPersonId }]) {
+      expect(project([trio()[1], trio()[2], { ...row, ...facts }])).toEqual(suppressed);
+    }
+  });
+
+  it("is input-order-independent and never mutates candidates", () => {
+    const rows = trio();
+    const before = JSON.stringify(rows);
+    expect(project(rows)).toEqual(project([...rows].reverse()));
+    expect(JSON.stringify(rows)).toBe(before);
+  });
   it.each([0, 1, 2])("withholds a %i-seeker cohort without a hidden-bucket marker", count => {
     expect(project(trio().slice(0, count))).toEqual(suppressed);
   });

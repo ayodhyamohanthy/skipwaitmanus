@@ -43,7 +43,9 @@ independently. The switch stays off; planning is not runtime or migration proof.
 retained release. Reports require proven referral, remain private unless
 explicitly shared, and never alter lifecycle, money, document access or email.
 Only seeker-consented company buckets meeting three-seeker/three-referrer floors
-are public. New behavior starts off; planning is not runtime/migration/live proof.
+are public. `shared/referralOutcomes.ts` supplies strict contracts, canonical replay
+bytes and latest-first privacy projections, with `REFERRAL_OUTCOMES_ENABLED=false`.
+No route, database model, migration or activation is supplied by that child.
 
 ## Public request-sharing execution (D-427/D-430)
 

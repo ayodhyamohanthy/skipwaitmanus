@@ -15441,7 +15441,7 @@
       "lane": "outcome-contracts",
       "branch": "agent/queue/outcome-contracts",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-477",
       "dependsOn": [],
       "owns": [
         "shared/referralOutcomes.ts",

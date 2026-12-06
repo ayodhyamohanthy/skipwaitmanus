@@ -2331,3 +2331,24 @@ and MySQL proof belongs to the packet/PR; protected CI and composed acceptance
 remain separate. Loop L6; measure successful additions and recovery, never an
 invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
 journey and entry/review docs use D-370's edit scope without changing other rows.
+
+## December 6 private outcome contract execution receipt (D-200/D-426)
+
+Official takeover `Cline GPT-6.1 Sol · 1886`, `331d7129f`, preserves the
+published tests-only checkpoint `48fc7d91d`; main `760b554e9` is integrated at
+`7a399fc8f`. Current build instructions, BRIEF/PRD/AGENTS, continuity,
+collaboration/gate, prior carrier and decisions D-432–D-477 were checked.
+No newer entry changes this child's independent reporting/privacy contract.
+
+`shared/referralOutcomes.ts` supplies strict wire/storage validators, canonical
+whole-body replay bytes and deterministic private/company projections. Removal
+and nonconsent are selected before filtering; public buckets retain the distinct
+three-seeker and three-accepted-referrer floors. The packet locks the additive
+DDL handoff without allocating or executing SQL. This follows the existing
+L3 scope and asserts no new product ruling or D-ID. The source switch stays
+false; no route, database model, lifecycle, money, identity, document, email,
+provider, legal text or production behavior is changed. Red-first import
+failures and 54 passing contract checks are observed; remaining local/required
+CI evidence belongs to the packet and PR. Storage/API/UI/QA/release acceptance
+remains separate. Scope includes source-constant documentation and entry/review
+doc truth under D-370; all unrelated queue rows/order are preserved.
