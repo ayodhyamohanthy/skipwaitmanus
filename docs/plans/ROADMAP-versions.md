@@ -190,6 +190,12 @@ real-device proof or feature activation is supplied by this planning handoff.
 ### WARM-path-finder (architect, Tier 1, v2)
 Packet first: the seeker's own connections export, matched in memory against directory companies and deleted after the match; explicit consent; the seeker sends each invite link themselves; nothing is stored or sent automatically.
 
+### D-477 UI alignment rows (v1, behind `SHELL-sidebar-240.md` & `SEARCH-universal.md`)
+- **`SHELL-sidebar-240` (Tier 2, `todo`):** `240px` labeled desktop `GoalShell` sidebar (`Find`, `Ask`, `Refer`, `My Referrals`, verified `Queue`, `Inbox`, flagged `Warm Paths` / `Agents` when enabled), bottom-left utility slots (`Claim offer BETA`, `Give Feedback`, `More`, bordered `AccountSlot`/`Sign in`) and phone bottom bar.
+- **`PLANS-four-col-toggle` (Tier 1, `todo`):** `/plans` 4-column `Free` + `PLAN_FAMILY` grid, `BETA · Early bird pricing` header pill, inline `₹ INR / $ USD` toggle and `Mid to Senior` highlight (`D-219` prices & referrer read-only `D-055` unchanged).
+- **`ASK-insider-layout` (Tier 2, `todo`):** `Ask a verified insider.` numbered 3-step card layout and `Before you send:` privacy/cost box in `Ask.tsx`.
+- **`SEARCH-dual-bar-chips` (Tier 2, `todo`, depends on `SEARCH-universal`):** dual search + location pill and honest `Try:` chips on `/` and `/explore` (no `D-176` availability tags).
+
 ## Status
 - ROADMAP-versions: written by Claude Code · c9d4, 2026-12-01 (D-426); queue reordered in the same pull request.
 - BYOR-release: make-green — GPT-6.1 Sol · 9807 — 2026-12-02 — [PR #1927](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1927): independent empty-board oracle aligned with D-314/D-399, four overlap/lane regressions added. Local 196/198 passed (both original assertions/new cases green; two unchanged Git-fixture tests timed out); typecheck, build, token audit, migration lint and deploy-trigger checks passed. Exact-head CI, D-393 scenarios, complete C5 captures, canonical release and 24-hour Sentry acceptance remain **UNVERIFIED**; draft/auto-merge off preserves the live light-4 landing hold.
