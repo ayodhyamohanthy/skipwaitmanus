@@ -29,8 +29,10 @@ export interface JobExplorerStoreOptions {
   database?: () => Promise<JobExplorerDatabase | null>;
   now?: () => Date;
 }
+// REPEATABLE READ establishes one snapshot at the first SELECT below. Avoid combining
+// WITH CONSISTENT SNAPSHOT with READ ONLY: this Drizzle version omits MySQL's comma.
 export const JOB_EXPLORER_SNAPSHOT_CONFIG = {
-  isolationLevel: "repeatable read", accessMode: "read only", withConsistentSnapshot: true,
+  isolationLevel: "repeatable read", accessMode: "read only",
 } as const;
 
 type Dimension = keyof JobsResultsFacets;
@@ -96,7 +98,14 @@ const pageRow = jobsResultsJobSchema.omit({ referrerPresence: true }).extend({
     try { return JSON.parse(text); }
     catch { ctx.addIssue({ code: "custom", message: "Invalid stored locations JSON" }); return z.NEVER; }
   }).pipe(jobsResultsJobSchema.shape.locations),
-  publishedAt: z.union([z.date().transform(date => date.toISOString()), jobsResultsJobSchema.shape.publishedAt]),
+  // Raw Drizzle execute() preserves MySQL TIMESTAMP strings rather than mapping Dates.
+  // Parse that exact UTC storage format at this boundary; malformed dates still fail closed.
+  publishedAt: z.union([
+    z.date().transform(date => date.toISOString()),
+    z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/)
+      .transform(value => `${value.replace(" ", "T")}Z`).pipe(jobsResultsJobSchema.shape.publishedAt.unwrap()),
+    jobsResultsJobSchema.shape.publishedAt,
+  ]),
 });
 
 function rows<T extends z.ZodType>(schema: T, result: object): z.output<T>[] {

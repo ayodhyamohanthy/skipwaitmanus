@@ -26,6 +26,40 @@ describe("finding the careers page on the official site", () => {
     expect(readsAsCareersPage("<title>Example</title><h1>Page not found</h1><nav><a href=\"/careers\">Careers</a></nav>")).toBe(false);
     expect(readsAsCareersPage("<p>Careers</p>")).toBe(false);
   });
+  it("does not read career-page-builder product headings as an employer's careers page", () => {
+    expect(readsAsCareersPage("<title>Career page builder & multiposting tool</title><h1>Streamline hiring with a career page builder</h1>")).toBe(false);
+  });
+  it("does not nominate a career-page-builder product link as the employer's careers page", () => {
+    const html = '<a href="/career-page-multiposting">Career page builder</a><a href="/careers">Careers</a>';
+    expect(careersLinksOf(html, "https://example.com/", "example.com")).toEqual(["https://example.com/careers"]);
+  });
+  it.each(["Career-page builder", "Career page multiposting", "Career page software", "Careers software"])("does not use the product heading %s as careers evidence", heading => {
+    expect(readsAsCareersPage(`<title>${heading}</title>`)).toBe(false);
+    expect(readsAsCareersPage(`<h1>${heading}</h1>`)).toBe(false);
+    expect(readsAsCareersPage(`<meta property="og:title" content="${heading}">`)).toBe(false);
+  });
+  it.each([
+    ["/features/career-page-builder", "Careers"],
+    ["/features/career-page-multiposting", "Jobs"],
+    ["/features/career-page/software", "Careers"],
+    ["/product/jobs", "Job board software"],
+    ["/careers", "Career page builder"],
+  ])("ignores the product link %s even when its label or path names careers", (path, label) => {
+    expect(careersLinksOf(`<a href="${path}">${label}</a>`, "https://example.com/", "example.com")).toEqual([]);
+  });
+  it("does not let an aria-label for a careers product supply employer-careers evidence", () => {
+    expect(careersLinksOf('<a href="/features" aria-label="Career page software">Careers</a>', "https://example.com/", "example.com")).toEqual([]);
+  });
+  it.each([
+    ["/careers", "Careers at Example Software"],
+    ["/en/jobs", "Software engineering jobs"],
+    ["/de/karriere", "Karriere bei Example"],
+    ["/fr/carrieres", "Carrières chez Example"],
+    ["/ja/recruit", "採用情報"],
+  ])("preserves the employer careers link and heading %s", (path, label) => {
+    expect(readsAsCareersPage(`<h1>${label}</h1>`)).toBe(true);
+    expect(careersLinksOf(`<a href="${path}">${label}</a>`, "https://example.com/", "example.com")).toEqual([`https://example.com${path}`]);
+  });
   it("finds the homepage's Careers link and ranks it before a footer Jobs link", () => {
     const html = `<nav><a href="/about">About</a><a href="/company/careers">Careers</a></nav>
       <footer><a class="x" href="https://www.example.com/jobs?ref=footer">Jobs</a><a href="mailto:jobs@example.com">Email</a></footer>`;
@@ -84,6 +118,46 @@ describe("finding the careers page on the official site", () => {
 });
 
 describe("detecting the applicant-tracking system from the careers page", () => {
+  it.each([
+    ["marketing landing page", '<a href="https://landing.recruitee.com/career-page-builder">Career page builder</a>'],
+    ["marketing landing root", '<a href="https://landing.recruitee.com/">Jobs</a>'],
+    ["tracking script", '<script src="https://tagging-server.recruitee.com/analytics.js"></script>'],
+    ["extensionless tracking endpoint", '<img src="https://tagging-server.recruitee.com/g/collect?id=example">'],
+  ])("does not treat Recruitee's %s as a tenant board", (_label, html) => {
+    expect(detectAts(html, page)).toEqual([]);
+  });
+  it.each([
+    "https://examplehiring.recruitee.com/assets/analytics.js?v=1",
+    "https://examplehiring.recruitee.com/media/logo.svg",
+    "https://examplehiring.recruitee.com/media/intro.webm",
+    "https://examplehiring.recruitee.com/fonts/site.woff2",
+    "https://example.teamtailor.com/assets/site.css",
+    "https://example.workable.com/assets/site.mjs",
+    "https://example.jobs.personio.de/media/team.jpg",
+    "https://example.bamboohr.com/js/analytics.js",
+    "https://careers-example.icims.com/media/intro.mp4",
+    "https://example.applytojob.com/media/team.png",
+    "https://example.breezy.hr/media/interview.mp3",
+    "https://job-boards.greenhouse.io/example/assets/site.css",
+    "https://jobs.lever.co/example/media/logo.webp",
+    "https://jobs.ashbyhq.com/example/assets/site.js",
+  ])("does not promote the unrelated static asset %s to a tenant board", url => {
+    expect(detectAts(`<link href="${url}">`, page)).toEqual([]);
+  });
+  it.each([
+    ["https://landing.teamtailor.com/jobs/1-engineer", "teamtailor", "landing", "https://landing.teamtailor.com"],
+    ["https://tagging-server.workable.com/", "workable", "tagging-server", "https://apply.workable.com/tagging-server/"],
+  ])("keeps %s as a tenant: Recruitee's infrastructure names are source-specific", (url, provider, slug, boardUrl) => {
+    expect(detectAts(`<a href="${url}">Jobs</a>`, page)).toEqual([{ provider, slug, boardUrl, count: 1 }]);
+  });
+  it.each([
+    ["tenant board link", '<a href="https://examplehiring.recruitee.com/">Careers</a>'],
+    ["tenant job iframe", '<iframe src="https://examplehiring.recruitee.com/o/engineer"></iframe>'],
+  ])("still detects a Recruitee %s", (_label, html) => {
+    expect(detectAts(html, page)).toEqual([{
+      provider: "recruitee", slug: "examplehiring", boardUrl: "https://examplehiring.recruitee.com", count: 1,
+    }]);
+  });
   it("decodes a page's escaped links once, never twice", () => {
     expect(detectAts(`<script>{"url":"https:\\/\\/jobs.lever.co\\/acme"}</script>`, page).map(board => board.slug)).toEqual(["acme"]);
     expect(detectAts(`<a href="https://jobs.lever.co&amp;#47;acme">Jobs</a>`, page)).toEqual([]);

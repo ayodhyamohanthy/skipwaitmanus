@@ -113,3 +113,7 @@ in a sheet. Referrers keep the existing work-email code flow only. Authenticatio
 desktop layout and the switch-off presentation are unchanged. Local 390x664/320x568 entry captures and
 1280 desktop captures establish preview layout, not live activation. The switch stays off until the
 landing/search-start and sign-in-completion comparison plus a real-phone check meet the packet's release gate.
+
+## Worth-adopting Vibecode UI alignment (D-477)
+
+[Packet `SHELL-sidebar-240`](plans/SHELL-sidebar-240.md) and addenda in [`OFFER-early-bird-claim.md`](plans/OFFER-early-bird-claim.md), [`SEARCH-universal.md`](plans/SEARCH-universal.md), [`WARM-path-finder.md`](plans/WARM-path-finder.md) and [`NETWORK-growth-and-zero-begging.md`](plans/NETWORK-growth-and-zero-begging.md) align SkipWait's Goal UI with the approved Vibecode `webapp/` structures: `240px` labeled desktop sidebar + bottom-left utility slots + mobile bottom bar (`SHELL-sidebar-240`), 4-column `Free` + `PLAN_FAMILY` `/plans` layout with inline INR/USD toggle (`PLANS-four-col-toggle`), `Ask a verified insider.` `/ask` layout (`ASK-insider-layout`), dual search + location bar + `Try:` chips (`SEARCH-dual-bar-chips`), and `parseLinkedInConnectionsInBrowser` / Circles / Drives layouts (`WARM-ui`, `CIRCLE-ui`, `DRIVE-ui`, `PITCH-ui`). All underlying auth, Chargebee checkout, R2 privacy and default-off feature switches stay intact (`D-030`, `D-055`, `D-086`, `D-153`, `D-176`, `D-219`).
