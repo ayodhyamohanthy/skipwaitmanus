@@ -535,13 +535,13 @@ const JOB_APPLYING_PLATFORMS: Guide = {
       heading: "Applying vs getting referred",
       paragraphs: [
         "Applying is how you enter the process. A referral is how someone inside tells the team your application is worth a look. They work together, and a referral never replaces the application.",
-        "Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: Jobvite, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
+        "Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: a 2019 Jobvite article, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
       ],
     },
     {
       heading: "Where skipwait.me fits",
       paragraphs: [
-        "You can browse companies and their open jobs without an account. Most jobs come from companies' own career sites. To ask for a referral you pick a company or paste a job link, then send a short private note. Your name and resume stay hidden until an employee accepts. If nobody at the company has joined yet, the request waits, nothing is spent, and is delivered when one can.",
+        "You can browse companies and their open jobs without an account. Many jobs come from companies' own career sites. To ask for a referral you pick a company or paste a job link, then send a short private note. Your name and resume stay hidden until an employee accepts. If nobody at the company has joined yet, the request waits, nothing is spent, and is delivered when one can.",
         "Referrers are never paid, and nobody can buy a referral. No referral or interview is guaranteed. There is a free monthly allowance of requests.",
       ],
     },
