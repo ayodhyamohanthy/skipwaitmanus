@@ -15461,7 +15461,7 @@
       "lane": "outcome-contracts",
       "branch": "agent/queue/outcome-contracts",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "owns": [
         "shared/referralOutcomes.ts",
@@ -15644,8 +15644,8 @@
       "tier": 2,
       "lane": "alerts-contracts",
       "branch": "agent/queue/alerts-contracts",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
