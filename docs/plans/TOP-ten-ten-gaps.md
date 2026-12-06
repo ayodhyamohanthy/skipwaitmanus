@@ -94,15 +94,15 @@ one source switch, which remains false until `CLARIFY-release` passes.
   - Switch `RESUME_AUTOFILL_ENABLED = false` (`shared/resumeAutofill.ts`).
   - `POST /api/profile/resume-autofill` (authenticated, owner-checked against the user's own uploaded `resumeUploadSessions` / `referralAttachments`, 20/hour per user, `private, no-store`) extracts plain text from the owned PDF via `pdf-parse` (bounded size/timeout, untrusted-data parser) and deterministically derives suggested `{ jobFunction, levelBand, yearsExperience, topSkills, suggestedHighlights }` — never auto-saving to `profiles` or `referralRequests` without the user's explicit click!
 - **Backend-only 10/10 acceptance (`AUTOFILL-contracts-backend`):**
-  - Scope: this checklist bounds the existing backend slice, not new product policy. Technical source/export choices remain under inspection; reuse confirmed domain contracts without inventing field enum values.
-  - [ ] Define strict typed, validated suggestion-only request/response contracts; reject invalid/unknown input.
-  - [ ] Authenticate and verify owned-upload/attachment evidence before any file read or parse; reject missing or unowned evidence.
-  - [ ] Keep `RESUME_AUTOFILL_ENABLED = false`; the disabled endpoint returns `404` before reads, parsing or side effects.
-  - [ ] Enforce PDF byte/page/text/time bounds and abortable containment for untrusted parsing, including malformed/over-limit input and cancellation.
-  - [ ] Extract factual suggestions conservatively; omit uncertain fields and unsupported claims.
-  - [ ] Admit at most 20 requests/hour per user before costly work; use `private, no-store` on successes and errors, with no personal data in logs.
-  - [ ] No external model, caller-controlled network fetch, profile/referral/identity writes, migration or activation in this slice.
-  - Proof boundary: preserve current manual entry/UI. `AUTOFILL-ui` and `AUTOFILL-release` own audience journeys, 1280/390/320 captures, canonical checks and the 24 h watch. All timing targets (including under 2 seconds and typing-time savings), implementation/tests and future proof are **UNVERIFIED**; no feature or test completion is claimed.
+  - Scope: the implemented backend reuses the existing function and referral-level contracts; no new product policy.
+  - [x] Strict typed, validated suggestion-only request/response contracts; invalid/unknown input refused.
+  - [x] Authenticated owned-attachment evidence before file reads/parsing; missing/unowned evidence refused.
+  - [x] `RESUME_AUTOFILL_ENABLED = false`; disabled endpoint returns `404` before reads, parsing or side effects.
+  - [x] PDF byte/page/text/time bounds, killable parsing, malformed/over-limit refusal and cancellation.
+  - [x] Conservative factual suggestions; uncertain fields and unsupported claims omitted.
+  - [x] Durable 20/account/UTC-hour admission before costly work; private/no-store success and errors, closed telemetry.
+  - [x] No external model, caller-controlled fetch, profile/referral/identity write, migration or activation.
+  - Proof: [exact CI 47679838090](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47679838090) passes on integrated `7392e9dae` (typecheck, production build, all unit shards, aggregate gate and E2E). Local native reruns timed out under host saturation; direct actual-Node worker checks and Node-target bundling passed. `AUTOFILL-ui`/`AUTOFILL-release` still own real upload-to-apply journeys, 1280/390/320 captures, canonical checks and the 24 h watch. Two-second wall-time usefulness and typing-time savings are **UNVERIFIED**; the controlled-clock deadline check proves termination, not speed. Manual entry is unchanged.
 - **Backend contract:** strict `{ attachmentId }` input refers to a completed owned `referralAttachments` row, including an upload finalized by the existing session flow. Output has nullable `jobFunction`/`levelBand`/`yearsExperience`, up to 12 stated skills and three original factual highlights (240 characters each); `levelBand` reuses `early | mid | senior | executive`. Unknown fields and caller URLs/text/owner IDs are refused. The endpoint never stores suggestions or changes any profile/request.
 - **Bounds and recovery:** 5 MiB, 10 total pages and 100,000 extracted characters; killable heap-limited parsing with a two-second deadline, client-disconnect cancellation and at most two concurrent parser children per API process. Durable admission uses the existing MySQL limiter, 20 checks per signed-in account per UTC hour; failures consume an attempt. Admission/storage/parser failure leaves manual entry intact. Missing/unowned files share 404; unsupported PDFs and limits have closed, private errors. No raw resume, filename or parser exception is sent to telemetry.
 - **Rows:**
@@ -179,5 +179,5 @@ In D-179 (`docs/plans/D-179-ats-referral-validation.md`), the founder asked to t
 ## Status
 
 - Packet authored and 15 file-owned build/release rows registered across `CLARIFY-*`, `AUTOFILL-*`, `AGENT-PAY-*`, `UNFURL-*` and `ATS-CONFIRM-*` (D-475) — Claude Code — 2026-12-05. Every switch starts `false`.
-- AUTOFILL-contracts-backend: takeover — GPT-6.1 Sol · 83c7 — 2026-12-06 — prior `be4002b4c` acceptance checkpoint preserved; backend contracts, contained parser, factual extraction and private owner-only route on `agent/queue/autofill-contracts-backend`; local/required-CI and composed UI/release acceptance remain unverified.
+- AUTOFILL-contracts-backend: backend verified — GPT-6.1 Sol · 83c7 — 2026-12-06 — [PR #2262](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2262), integrated `7392e9dae`, [exact CI green](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47679838090); protected landing and UI/timing/canonical release acceptance pending. Picker report attempts failed; latest returned `STOP: authoritative ref refresh failed`, with no marker written; PR comments carry the delivered evidence.
 - CLARIFY-contracts: GPT-6.1 Sol · 6bf5, 2026-12-06 — takeover `40ecf8c7c`, main integration `f534cdf30`; 83 focused/config tests and scoped TypeScript passed (71 contract cases rechecked after the final code edit); full `pnpm check` timed out without diagnostics, exact required CI and backend/migration/UI/release unverified.
