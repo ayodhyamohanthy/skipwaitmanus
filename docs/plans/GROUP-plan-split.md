@@ -284,6 +284,46 @@ cannot be edited. Caller-supplied buyer/candidate ids are never trusted. Foreign
 Tests use two buyers, two candidates, same-key changed bodies, concurrent additions and failed-addition rollback;
 one paid seat appears once and existing seats never change. No account-existence lookup in buyer responses.
 
+#### GROUP-orders implementation boundary (December 6, 2026)
+
+- `createGroupPlanStore(db)` uses the migrated 0128 Drizzle models, not process-local state. Its
+  `withGroup` boundary resolves the session user to an unsuspended canonical buyer, scopes site/environment,
+  then locks group → order → sorted allocation IDs. Recipients are never looked up as accounts.
+- `createGroupPlanOrders(store)` exports `createDraft`, `updateDraft`, `confirmDraft`, `readOrder` and
+  `readAllocation`. `createDraft` accepts the strict shared initial/addition selection request plus a UUID
+  request key. A later addition needs an existing buyer-owned paid order; one recipient is sufficient.
+  New writes check `GROUP_PLAN_ENABLED`; owned recovery reads remain possible while creation is off.
+- A draft stores explicit `unconfirmed` policy/catalog markers, zero non-payable amounts and no allocation.
+  `draftFingerprint` binds every selected recipient, plan, extra quantity, currency and intent; update requires
+  the current witness. A reused create key with different current selections conflicts, including after an edit.
+- `confirmDraft` takes the buyer's strict quote-id/fingerprint confirmation and a **server-authorized**
+  `GROUP-quote` result as separate arguments. The latter is never an HTTP body: quote eligibility, current
+  policy/catalog and institution approval remain the quote/checkout owners' responsibility. This service
+  revalidates the complete quote digest, then binds scope, order, selections and issue/expiry window under
+  its group lock. A changed selection/policy/catalog needs a new quote and confirmation, not an overwritten order.
+- Confirmation freezes the order and inserts exact per-recipient amount shares in one transaction; allocations
+  remain unbound and `awaiting_payment`. No payment, wallet, founding place, candidate proof or email is created.
+  Same-quote replay returns existing allocation IDs without another insert, including after expiry/payment.
+  A different-key concurrent reservation for the same still-live group recipient refuses before any second seat.
+- Buyer projections omit canonical/alias/payment-component IDs and account state. Paid-seat counts derive only
+  from allocations in paid/claimed/activating/active states with both stored payment witnesses; no client count.
+  Foreign nested IDs return the same 404. Raw store errors must use the existing sanitized API error boundary.
+- `e2e/group-plan-orders.e2e.ts` adds local-MySQL proof to the existing journey collection: buyer/candidate/site
+  isolation, canonical aliases, stale/tampered/expired confirmation, concurrent initial/addition replay,
+  same-recipient races, immutable quoted/paid originals, and rollback after a real allocation insert failure.
+  Its synthetic paid receipts are fixtures, not a provider/payment acceptance claim. No new dependency or SQL.
+- 10/10 precheck: every audience/entry/device/language receives the same ownership and retry guarantees; no
+  account-existence answer or partial addition leaks through. Human: autonomy and uncertainty reduction
+  (`docs/PSYCHOLOGY.md`), preserving candidate control and the buyer's original paid seats. UI accessibility,
+  slow/offline presentation, actual payment/provider recovery and canonical release remain their existing rows.
+
+Local proof on the implementation checkpoint: seven focused suites pass **198 tests**; all **six MySQL
+8.0.46 journeys** pass, including the real insert-failure rollback and simultaneous additions. Focused static
+typechecking of both modules, their unit tests and the journey file passes; `pnpm build` passes. The first
+combined check timed out at repository-wide `pnpm check --incremental false` with no diagnostics; it is not
+recorded as a full typecheck pass. Exact-head required CI and composed Group acceptance remain unverified.
+
+
 Quote owns `server/groupPlanQuote.ts`, its tests and the shared quote schema only. Derive item prices and
 units from `shared/planFamily.ts`, `shared/bandedCatalog.ts` and the parser, not copied amounts. Export
 `quoteGroupPlan` with a server-supplied approved-policy witness or `group_terms_unconfirmed`.
@@ -466,7 +506,7 @@ payment, claimed allocation, activated benefits, provider-accepted email and com
 - GROUP-provider: todo — §6.2.
 - GROUP-migration: implementation pushed — GPT-6.1 Sol · 27e6 — 2026-11-30 — nine-table migration and five MySQL scenarios in [#1685](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1685), implementation `a78f200ecb`; local typecheck/lint/blueprint parity pass, and CI [46417293605](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46417293605) typecheck/build pass. MySQL execution, merge and production checksum acceptance remain unverified: GitHub API returned 403 rate-limit exceeded at 12:20:38 UTC. Official report/next claim require that API and were not retried; no manual marker, global task block or Group activation.
 - GROUP-schema: in progress — GPT-6.1 Sol · 6383 — 2026-12-06 — [#1649](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1649): nine exact-0128 Drizzle models, SELECT-only definition/key/FK/CHECK readiness and lossless MySQL BIGINT transport; local focused 265/265, all seven MySQL 8.0.46 scenarios, application/static-test typechecks, build and migration lint pass; production 0128 checksum/apply accepted by [46419612119](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46419612119). Required CI and canonical runtime acceptance remain unverified; Group switches stay off.
-- GROUP-orders: todo — §6.4.
+- GROUP-orders: implemented locally — GPT-6.1 Sol · 5dee — 2026-12-06 — [#1634](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1634), takeover `98a52d669`, integration `e5c03709f`; 198 focused tests, six MySQL journeys, focused source/test typecheck and build pass; full local typecheck timed out without diagnostics, exact-head CI/composed acceptance pending, Group switches off.
 - GROUP-quote: build-ahead checkpoint — Cline GPT-6 · 73d8 — 2026-11-25 — branch `agent/queue/group-quote`, claim `0fd637d10`, main `3a5499212`, decisions through D-402. Read BRIEF, AGENTS, BUILD_CONTINUITY, COLLABORATION, PRD, DECISIONS, PRICING, PAYMENTS_TEST_RUNBOOK, this packet and GROUP-bulk-oct31. Parser #1606 and split #1609 merged; GROUP-contracts draft #1629 has no shared schema yet. Catalog-derived integer pricing and deterministic largest-remainder allocation implemented; red-first missing-module reproduction, then 45/45 focused tests passed. Token audit, migration lint, deploy-trigger check and diff check passed. Typecheck/build pending (BigInt literal target error repaired using constructors). Full `quoteGroupPlan`, approved-policy/fingerprint boundary, recipient and stale-policy/application tests await shared contracts. No commercial default, payable intent, provider call or activation. Local disk exhaustion reproduced; own partial clone removed, sparse checkout retained. Draft only; row remains todo.
 - GROUP-checkout: todo — §6.5; disabled.
 - GROUP-payments: todo — §6.5.
