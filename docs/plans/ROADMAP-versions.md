@@ -191,9 +191,9 @@ real-device proof or feature activation is supplied by this planning handoff.
 Packet first: the seeker's own connections export, matched in memory against directory companies and deleted after the match; explicit consent; the seeker sends each invite link themselves; nothing is stored or sent automatically.
 
 ### D-477 UI alignment rows (v1, behind `SHELL-sidebar-240.md` & `SEARCH-universal.md`)
-- **`SHELL-sidebar-240` (Tier 2, `todo`):** `240px` labeled desktop `GoalShell` sidebar (`Find`, `Ask`, `Refer`, `My Referrals`, verified `Queue`, `Inbox`, flagged `Warm Paths` / `Agents` when enabled), bottom-left utility slots (`Claim offer BETA`, `Give Feedback`, `More`, bordered `AccountSlot`/`Sign in`) and phone bottom bar.
-- **`PLANS-four-col-toggle` (Tier 1, `todo`):** `/plans` 4-column `Free` + `PLAN_FAMILY` grid, `BETA · Early bird pricing` header pill, inline `₹ INR / $ USD` toggle and `Mid to Senior` highlight (`D-219` prices & referrer read-only `D-055` unchanged).
-- **`ASK-insider-layout` (Tier 2, `todo`):** `Ask a verified insider.` numbered 3-step card layout and `Before you send:` privacy/cost box in `Ask.tsx`.
+- **`SHELL-sidebar-240` (Tier 2, `done` — PR #2181):** `240px` labeled desktop `GoalShell` sidebar (`Find`, `Ask`, `Refer`, `My Referrals`, verified `Queue`, `Inbox`, flagged `Warm Paths` / `Agents` when enabled), bottom-left utility slots (`Claim offer BETA`, `Give Feedback`, `More`, bordered `AccountSlot`/`Sign in`) and phone bottom bar.
+- **`PLANS-four-col-toggle` (Tier 1, `done` — PR #2180):** `/plans` 4-column `Free` + `PLAN_FAMILY` grid, `BETA · Early bird pricing` header pill, inline `₹ INR / $ USD` toggle and `Mid to Senior` highlight (`D-219` prices & referrer read-only `D-055` unchanged).
+- **`ASK-insider-layout` (Tier 2, `done` — PR #2182):** `Ask a verified insider.` numbered 3-step card layout and `Before you send:` privacy/cost box in `Ask.tsx`.
 - **`SEARCH-dual-bar-chips` (Tier 2, `todo`, depends on `SEARCH-universal`):** dual search + location pill and honest `Try:` chips on `/` and `/explore` (no `D-176` availability tags).
 
 ## Status

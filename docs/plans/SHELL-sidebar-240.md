@@ -58,3 +58,6 @@ The owner inspected the Vibecode `webapp/` prototype (`GoalShell.tsx`, `Index.ts
 ## Status
 
 - Packet written and `SHELL-sidebar-240`, `PLANS-four-col-toggle`, `ASK-insider-layout` registered (`D-477`) — Antigravity — 2026-12-05.
+- `PLANS-four-col-toggle`: done — landed on `main` via [PR #2180](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2180) (`2026-12-06`).
+- `SHELL-sidebar-240`: done — landed on `main` via [PR #2181](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2181) (`2026-12-06`).
+- `ASK-insider-layout`: done — landed on `main` via [PR #2182](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2182) (`2026-12-06`).
