@@ -249,6 +249,16 @@ describe("D-441 location ranking", () => {
     expect(reads).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["India", "Karnataka"])("ranks city-only source strings under their %s ancestor", async location => {
+    const reads = async () => rows;
+    const result = await runUniversalSearch("engineer", deps({ searchJobs: reads }), undefined, location, true);
+    expect(result.jobs.map(hit => hit.id)).toEqual([2, 3, 1, 4]);
+    expect(result.jobs.map(hit => hit.locationMatch)).toEqual([true, true, false, false]);
+    expect(result.jobs[0]?.locations).toEqual(["Bengaluru"]);
+    const legacy = await runUniversalSearch("engineer", deps({ searchJobs: reads }), undefined, location);
+    expect(legacy.jobs.every(hit => !("locationMatch" in hit))).toBe(true);
+  });
+
   it("a phrase ending with a place searches the rest with that place first (\"engineer bengaluru\")", async () => {
     const reads = vi.fn(searchJobs);
     const result = await runUniversalSearch("engineer bengaluru", deps({ searchJobs: reads }));
@@ -272,6 +282,17 @@ describe("D-441 location ranking", () => {
     expect(search).toHaveBeenLastCalledWith("engineer", expect.anything(), "Pune");
     expect((await request(app).get(`/api/search?q=engineer&loc=${"x".repeat(81)}`)).status).toBe(400);
     expect((await request(app).get("/api/search?q=engineer&city=Pune")).status).toBe(400);
+  });
+
+  it("negotiates hierarchy verdicts explicitly and refuses invalid representations", async () => {
+    const app = express();
+    registerSearchRoutes(app, { search: (q, key, location, details) => runUniversalSearch(q, deps({ searchJobs: async () => rows }), key, location, details) });
+    const detailed = await request(app).get("/api/search").query({ q: "engineer", loc: "Karnataka", locationDetails: "1" });
+    expect(detailed.status).toBe(200);
+    expect(detailed.body.jobs[0]).toMatchObject({ id: 2, locationMatch: true });
+    const legacy = await request(app).get("/api/search").query({ q: "engineer", loc: "Karnataka" });
+    expect(legacy.body.jobs.every((hit: object) => !("locationMatch" in hit))).toBe(true);
+    expect((await request(app).get("/api/search?q=engineer&locationDetails=all")).status).toBe(400);
   });
 });
 
