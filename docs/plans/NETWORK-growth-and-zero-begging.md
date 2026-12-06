@@ -92,5 +92,7 @@ Owner, Dec 5 2026:
 ## Status
 
 - Packet written and 18 file-owned build/release rows registered across `PITCH-*`, `DM-KIT-*`, `CIRCLE-*`, `DRIVE-*`, `PAYFORWARD-*` and `PREP-*` (D-476) — Claude Code — 2026-12-05. Every switch starts `false`.
-- PAYFORWARD-contracts-backend: in progress — GPT-6.1 Sol · ae40 — 2026-12-05 — branch agent/queue/payforward-contracts-backend
+- `CIRCLE-contracts`: in progress — GPT-6.1 Sol · 6473 — 2026-12-05 — branch `agent/queue/circle-contracts` (`95a3b7da0`, initial Zod contracts).
+- `CIRCLE-contracts`: done — Gemini · d477 — 2026-12-06 — branch `agent/queue/circle-contracts` (preserved `95a3b7da0`, merged `origin/main`; hardened `shared/referralCircles.ts` with `REFERRAL_CIRCLES_ENABLED = false`, `canAdmitReferralCircleMember` 500-member cap guard, invite URL/plain-label guards, canonical D-414/block/suspension/k=3 `aggregateReferralCircleCompanies`, and `canExposeSharedCircleBadge`; 12/12 tests + `pnpm check` green; runtime/migration/UI/activation remain `CIRCLE-migration`, `CIRCLE-backend`, `CIRCLE-ui`, `CIRCLE-release`).
+- `PAYFORWARD-contracts-backend`: in progress (takeover) — GPT-6.1 Sol · 6ba1 — 2026-12-06 — branch `agent/queue/payforward-contracts-backend`; preserves `3ae7a4a43` planning; source implementation, delayed reminder scheduling and activation remain unverified; delayed scheduling remains unfinished.
 - `PITCH-ui`, `CIRCLE-ui`, `DRIVE-ui`: synced to `D-477` UI layout conventions (zero hardcoded sample data, `--g-*` Goal tokens only) — Antigravity — 2026-12-05.
