@@ -399,7 +399,7 @@ Handoff: [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/211
 
 ### SEARCH-full-description (Tier 2, D-465 (6), switch `JOB_FULL_DESCRIPTION_ENABLED`, off)
 
-**Status:** GPT-6.1 Sol · e30b — Dec 6 takeover `98f326548`, main integrated at `e4da7e6c8`; local contract checkpoint: 177 tests and final typecheck pass, flag off; runtime/provider/CI/captures/release unverified.
+**Status:** GPT-6.1 Sol · e30b — Dec 7 converter checkpoint; Dec 6 takeover `98f326548`, main integrated at `e4da7e6c8`; 204 focused tests pass (105 content + 99 shared, overlapping prior 177) and final typecheck passes after TS2802 correction; flag false; provider/API/UI/captures/CI/release pending.
 
 Planned dark path under construction: the job detail panel (`/jobs`, catalog-backed company pages) must show the stored summary at once, then the full description from that job's own posting:
 1. Public `GET /api/jobs/:id/description` accepts only positive safe-integer numeric catalog IDs, never a user-supplied URL, provider token or standalone discovered-job string ID. Before any provider read or cached response, require an open catalog job, a listed company and a verified source belonging to that same company. Off must answer 404 before store/provider work; cached content never bypasses current eligibility.
@@ -475,6 +475,61 @@ Local proof on merge `e4da7e6c8`, using existing dependencies:
   and `search-description-e30b-contract-typecheck-final.log`. `git diff --check`
   passed. Logs live in the approved temporary `opencode` directory, outside the
   repository; these are local results, not required CI or canonical release proof.
+
+#### December 7 e30b safe-content converter checkpoint and local proof
+
+Continue shared checkpoint `a4ebb2e13`; modify only
+`@server/jobDescriptionContent.ts`, `@server/jobDescriptionContent.test.ts` and
+this packet's converter proof/two current e30b status lines. D-465 (6) supplies
+safe-content authority; D-370 permits the necessary helper separation. The
+workspace-only ruling grants no expansion or provider permission.
+The person-first 10/10 precheck above applies: preserve original Unicode wording
+and complete reading order, or return one closed failure without partial claims.
+
+Export `parseJobDescriptionContent(input: string, format: 'html' | 'encoded_html' |
+'text' = 'html'): JobDescriptionContentResult`, with `{ok:true, blocks}` or
+`{ok:false, reason:'no_description'|'invalid_content'|'over_cap'}`. Reuse shared
+text/count/aggregate limits and validate emitted blocks with their strict schema.
+Use a bounded forward tokenizer (quoted attributes, comments, 8,192-character
+tags, 16,384 tokens, depth 64; raw input at most 1,000,000 UTF-16 code units),
+drop forbidden subtrees/attributes, then decode text entities. No repeated
+regex stripping or executable HTML output. Whole-markup encoding unwraps at
+most twice, stopping at real tags; plain text retains literal markup and uses
+blank-line paragraphs. Nested lists flatten into consecutive list runs; parent
+tails and paragraph fragments remain in order with no duplicated words.
+
+Run the new regression before module creation and retain that actual red log,
+then converter/shared-contract suites and final `pnpm check` with existing
+dependencies and one Vitest worker. Record actual results below. This pure
+checkpoint performs no I/O, provider, route/UI, schema, config or dependency
+change; the flag stays false. Source/route/UI/CI/canonical acceptance is separate.
+
+Local proof recorded December 7 on shared checkpoint `a4ebb2e13`, with existing dependencies:
+- Before module creation, `pnpm vitest run server/jobDescriptionContent.test.ts --maxWorkers=1`
+  exited 1: `Cannot find module './jobDescriptionContent'`, one failed suite and
+  no tests. Actual output is retained in `search-description-e30b-content-red.log`.
+- Final corrected-source `pnpm vitest run server/jobDescriptionContent.test.ts shared/jobDescription.test.ts --maxWorkers=1`
+  passed **204 tests in two files**, exit 0 (105 converter + 99 shared contract;
+  the shared cases overlap the previous 177-test checkpoint, not an additive total).
+  This run followed all three TS2802 corrections: `Array.from` for both Sets,
+  explicit `Generator<Token, void, void>`, and `Array.from(tokenize(input))`.
+  Its existing log records start `18:32:25` and duration `22.36s`; no converter
+  or test source changed afterward. Actual output is retained in
+  `search-description-e30b-content-green.log`; this receipt did not repeat tests.
+- Initial `pnpm check` exited 2 with three TS2802 errors for Set/generator
+  iteration under the repository's existing compiler target. Only the new
+  converter's iteration was changed to bounded array traversal; tests and config
+  were preserved. Corrected-source `pnpm check` passed, exit 0, no diagnostics.
+  Both the initial failure and final pass are retained in
+  `search-description-e30b-content-typecheck.log`; this receipt did not repeat it.
+- `git diff --check` passed. The three logs live under the approved local
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/` directory,
+  outside the repository. The converter preserves finite supported typography/
+  NBSP entities and numeric Unicode; unsupported entities remain literal text.
+
+These are pure converter/contract checks, with no provider I/O, mounted API/UI,
+schema/config/dependency change or activation. `JOB_FULL_DESCRIPTION_ENABLED`
+stays false; provider/API/UI/captures/required CI/build/release proof remains pending.
 
 #### Takeover/read receipt (in progress; no new decision)
 
@@ -780,7 +835,7 @@ The production build also passed. Integrated full CI, canonical captures and
 the 24-hour watch remain pending until their actual results are recorded.
 
 ## Status
-- SEARCH-full-description: contract checkpoint — GPT-6.1 Sol · e30b — Dec 6 — claim `98f326548`, merge `e4da7e6c8`; 177 targeted tests and final typecheck pass, flag off; runtime/provider/CI/captures/release unverified.
+- SEARCH-full-description: converter checkpoint — GPT-6.1 Sol · e30b — Dec 7 progress — Dec 6 claim `98f326548`, merge `e4da7e6c8`; 204 focused tests pass (105 content + 99 shared, overlapping prior 177) and final typecheck passes after TS2802 correction; flag false; provider/API/UI/captures/CI/release pending.
 - SEARCH-careers-site-release: make green — GPT-6.1 Sol · cc3a — 2026-12-06 — takeover `0a833c3dd` on [draft #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), integrating main `af18cfb00` and preserving both packet updates; switch false, exact-head CI/source matrix/UI/canonical/24 h acceptance unverified.
 - SEARCH-careers-site-release: in progress — GPT-6.1 Sol · ea07 — 2026-12-05 — [draft PR #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), source `7495dffa8`, [CI 47531757638 green](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47531757638); 57-attempt audit incomplete (complete JobPosting/restricted-linked-unread missing); switch false, UI/canonical/24 h acceptance unverified.
 - SEARCH-careers-site-release: in progress — Cline GPT-6 · 63e0 — 2026-12-05 — continuation `a10d7b489`, integrated main `c5b761ecc` at `4bc078c40`; 156 focused tests/typecheck/build pass; audit provenance and receipt preservation repaired, source matrix/canonical captures/24 h acceptance remain unverified, switch false.
