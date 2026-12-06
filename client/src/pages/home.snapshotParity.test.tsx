@@ -119,7 +119,7 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
       const primaries = Array.from(scope?.querySelectorAll('[data-g-primary="true"]') ?? []);
       expect(primaries, source).toHaveLength(1);
       expect(primaries[0]?.matches('button[type="submit"]'), source).toBe(true);
-      expect(flat(primaries[0]?.textContent ?? null), source).toContain("Findyourcompany");
+      expect(flat(primaries[0]?.textContent ?? null), source).toContain("Getreferred");
       const form = primaries[0]?.closest("form");
       expect(form?.getAttribute("action"), source).toBe("/explore");
       expect(form?.getAttribute("method"), source).toBe("get");
