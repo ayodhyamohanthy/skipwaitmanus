@@ -351,8 +351,47 @@ const WHAT_IS_SKIPWAIT: Guide = {
   ],
 };
 
+const SKIPWAIT_VS_JOB_BOARDS: Guide = {
+  route: "/skipwait-vs-job-boards",
+  summary: "Referral versus job boards: who reads your application, how long it takes, and when to use each.",
+  intro:
+    "A job board lists openings and takes your application. A job referral website like skipwait.me routes a request to a verified employee at the company, who decides whether to help. They do different jobs, and you can use both for the same role.",
+  sections: [
+    {
+      heading: "Mass applying versus a referral request",
+      paragraphs: [],
+      points: [
+        "Who reads it. Mass applying: your application joins a pile that software often screens before any person reads it. Referral: one request is read by a verified employee at the company.",
+        "Who decides. Mass applying: the employer's screening process. Referral: a verified employee decides whether to help, and the employer still runs its own process after that.",
+        "Privacy. Mass applying: the employer sees your application straight away. Referral on skipwait.me: your name stays hidden until a referrer accepts.",
+        "Cost. Job boards are usually free to apply on. On skipwait.me you get 3 free referrals every month, and the cost of a request is shown before you send it.",
+        "Speed. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: Jobvite, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
+      ],
+    },
+    {
+      heading: "Use both",
+      paragraphs: [
+        "Apply through the company's own site, and ask for a referral for the same role. A job board is the place to find openings. A referral request is the way to have someone inside look at your application.",
+        "A referral is an introduction, never a promise of an interview or a job.",
+      ],
+    },
+    {
+      heading: "What skipwait.me is not",
+      paragraphs: [
+        "skipwait.me is not a public job board. A referral request is visible only to verified employees at the company behind the role you pick, and referrers are never paid.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "Is a job referral website the same as a job board?", answer: "No. A job board lists openings and takes your application. A job referral website routes your request to a verified employee at the company, who decides whether to help." },
+    { question: "Should I use a referral or a job board?", answer: "Use both. Apply through the company's site and ask for a referral for the same role." },
+    { question: "Does a referral guarantee an interview or a job?", answer: "No. A referral is an introduction. The employer's own process decides what happens next." },
+    { question: "Does skipwait.me cost anything?", answer: "You get 3 free referrals every month. The cost of a request is shown before you send it, and prices are listed on the pricing page." },
+  ],
+};
+
 /** Every guide, in the order the sitemap lists them. */
-export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES];
+export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES];
 
 const GUIDE_BY_ROUTE: ReadonlyMap<string, Guide> = new Map(GUIDES.map(guide => [guide.route, guide]));
 
