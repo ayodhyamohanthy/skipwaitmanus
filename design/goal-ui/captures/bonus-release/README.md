@@ -34,3 +34,27 @@ pnpm vitest run shared/referralBonus.test.ts server/referralBonusRoutes.test.ts 
 ```
 
 These suites own exact freshness boundaries, flags-off reads, source/domain rejection variants, malformed public data and failure rendering. Discovery does not execute those suites. Remaining release proof: passing real browser journeys and reviewed captures, exact candidate checks/required CI, migration acceptance, canonical web/API release identity, an approved real employer source where a production fact is entered, both production switches' read-back, `/bonuses` remaining absent, and 24 hours of feature-scoped Sentry monitoring after activation. Rollback sets both production switches false and re-verifies the original company/referral flow.
+
+## Takeover preflight 2026-12-06
+
+`GPT-6.1 Sol · 2761` resumed the existing `agent/queue/d099-bonus-release` work at clean candidate `020e01697d974265e86fc4f103524709d0ecc36d`. Its second merge parent is the actual integrated main, `b6762a74475497c88ce30e4bbc6f882046492e15`; the earlier pre-claim main was `2b688ad88085e60e339b6dbf7ec03afd2fdce393`. [Checkpoint ca12359dc](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/ca12359dc10813198861e5ea729132cc74fd458b) and authored harness checkpoint `49d90cd5e` remain ancestors. The task's existing worktree had no `node_modules` directory or symlink; validation uses its own frozen-lockfile install with Node 22.23.2 and pnpm 10.34.7.
+
+Read `AGENTS.md`, `docs/BRIEF.md`, `docs/PRD.md`, the decision register and this packet before the bounded takeover step. Decisions through D-477 preserve the goal: a trustworthy optional employer-source fact on the company page, with no bonus lead (D-374). This step changes only the release Status line and this receipt; no runtime/API exports, schema, dependency declarations or production switches change. Browser execution and database setup are outside this step.
+
+Validation on this integrated candidate (2026-12-06):
+
+| Command | Exit | Result |
+|---|---|---|
+| `CI=1 pnpm install --frozen-lockfile` | 0 | Pinned install completed in 3m 27.4s; worktree `node_modules` is a directory, not a shared symlink. Existing policy skipped dependency build scripts. |
+| Focused Vitest command below | 0 | 9 files, 108 tests passed; reported duration 42.03s. |
+| `pnpm check` | 143 | Intentionally interrupted on the primary's instruction after exact-candidate CI typecheck/build passed. Sent SIGTERM only to this worktree's compiler after verifying its exact command, parent PID and working directory; no TypeScript diagnostic was emitted. This is neither a local pass nor a type error. |
+| `pnpm build` | 0 | Client/PWA, 21 prerendered pages, server bundle, gazetteer copy and postbuild completed; Vite build stage took 2m 34s and reported large-chunk warnings. |
+| `git diff --check` | 0 | No whitespace errors in the two documentation changes. |
+
+```sh
+pnpm vitest run shared/referralBonus.test.ts server/referralBonusRoutes.test.ts client/src/components/bonus/reportBonusFigure.test.tsx client/src/pages/adminBonuses.test.tsx client/src/pages/explore.bonusLine.test.tsx server/configContract.test.ts scripts/seoRouteCoverage.test.ts server/sitemapCoverage.test.ts server/sitemapRoutes.test.ts
+```
+
+The primary reported successful typecheck and production build at exact checkpoint `020e01697d974265e86fc4f103524709d0ecc36d` in [PR #2174 CI run 47591442556](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47591442556), then requested interruption of the redundant local baseline compiler. Any subsequent source repair requires fresh validation.
+
+The added existing suites cover configuration, route-table agreement and sitemap output. Private raw logs stay outside the repository. Browser/MySQL journeys and reviewed captures, remaining required CI, canonical activation/read-back and the post-activation 24-hour Sentry interval are still unverified.
