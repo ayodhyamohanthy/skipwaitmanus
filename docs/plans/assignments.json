@@ -15966,8 +15966,8 @@
       "tier": 1,
       "lane": "warm-contracts",
       "branch": "agent/queue/warm-contracts",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -15976,7 +15976,7 @@
         "docs/plans/WARM-path-finder.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3), packet §2.1. Pure client-memory RFC-4180 LinkedIn CSV parser (handles 3-line preamble, BOM, quotes, 25k-row cap), directory matcher, zero PII network serializer."
+      "note": "PR #2245: caller-memory CSV parser and exact directory/alias matching, ambiguity and own-employer exclusions, waiting order, safe errors and 5 MB/25k bounds. 99 focused tests + ES5 compile; isolated CI fixture 111.59 ms on f395e9c93. Final required CI gates landing. WARM-ui/release retain consent/composed-browser/activation acceptance; source switch false."
     },
     {
       "id": "WARM-ui",
