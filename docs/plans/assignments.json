@@ -15966,7 +15966,7 @@
       "lane": "growth-perf-budget",
       "branch": "agent/queue/growth-perf-budget",
       "status": "todo",
-      "syncedTo": "D-451",
+      "syncedTo": "D-477",
       "dependsOn": [],
       "owns": [
         "e2e/perfBudget.e2e.ts",

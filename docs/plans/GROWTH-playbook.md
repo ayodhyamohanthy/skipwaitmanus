@@ -163,8 +163,80 @@ fixes; preserve the 320, real-outcome, screen-reader and exact-release evidence
 gaps until actually closed. Wide seeker outreach remains gated. Registration
 changes no runtime or founder-reserved rule and is not a 10/10 verdict.
 
+## GROWTH-perf-budget execution (D-451, checked through D-477)
+
+**Human:** a seeker cold-loads search or My Requests, or a busy referrer opens
+Home, Queue or Inbox, and waits to know whether there is useful content. They
+want a quick next step, fear a broken page or wasted effort, and expect an honest
+answer. Use reduced effort (Fogg Behavior Model, B = MAP) and uncertainty
+reduction (Hirsh, Mar & Peterson 2012), cited in
+[PSYCHOLOGY.md](../PSYCHOLOGY.md#principles-we-use-and-what-each-means-here).
+They should thank us for measuring the actual wait and exposing failures.
+
+**10/10 precheck, not a passed verdict:** first and repeat visits, direct/shared
+entry, every audience, country and supported language must reach useful,
+data-ready content with accessible names and keyboard/screen-reader semantics.
+Loading shells must not count as success; valid empty content is distinct from
+loading, error, offline or a sign-in/access gate. Failures must remain visible
+and retryable without a false ready result. This benchmark changes no product
+UI, accessibility or language behavior. It measures only 390 px; it does not
+prove 320/1280 layouts, other languages, offline recovery, real-device performance
+or the wider signed-in journey acceptance.
+
+The bounded scope is `scripts/perf-budget.mjs`, `scripts/perfBudget.test.ts`,
+`e2e/perfBudget.e2e.ts`, `e2e/perfBudgetReady.ts`,
+`scripts/perfBudgetReady.test.ts`, `.github/workflows/ci.yml`, this packet and
+only this row's `syncedTo` stamp in `docs/plans/assignments.json`. D-451 remains
+the authority; checking through D-477 changes no policy, ownership or queue order.
+
+1. Measure cold navigation to the real data-ready page on exactly six routes:
+   public `/` and `/explore`; seeker `/requests`; referrer `/referrer-home`,
+   `/queue` and `/inbox`. Reuse the existing local test-fixture auth only;
+   establish the right audience before timing and validate it at readiness.
+   Require a successful document response, the intended route and its useful
+   content after required data settles; a shell, redirect, loading indicator,
+   access gate or API error cannot produce a ready measurement.
+2. Reuse `PHONE` (390 x 844) and the slow-4G helper in
+   `scripts/liveQaNetwork.mjs`: 150 ms latency, 200000 bytes/s down,
+   93750 bytes/s up, CPU slowdown 4 and cache disabled. The per-route budget
+   stays **2500 ms**; the separate 4 s LCP and 5 s action budgets are not this
+   contract. Use the production build against local CI MySQL with synthetic
+   fixtures, not canonical performance proof or real employee/request data.
+3. Persist `PERF_BUDGET_MODE = 'report'` as a source constant in
+   `scripts/perf-budget.mjs`. Invalid measurements, missing/duplicate routes,
+   bad HTTP responses, wrong route/audience, auth failures and false readiness
+   always fail. Valid measurements over 2500 ms report their overruns in this
+   mode; they never acquire a larger threshold or a passing timing claim.
+4. Retain `report.json`, `summary.md` and `screenshots/*.png` inside each
+   `e2e/.results/**/perf-budget/` output folder. The CI upload follows Journeys
+   on success or failure when the change is not docs-only and a report exists.
+   It allow-lists those files with hidden-file inclusion and 14-day retention,
+   named `perf-budget-${run_id}-${run_attempt}`; no raw signed-in traces,
+   credentials, new secrets, environment variables or dependencies are added.
+5. After actual CI measurements identify the worst overrun, route its fix
+   through its own existing queue process/row; this row makes no product fixes.
+   Promotion requires actual CI evidence that all six valid routes meet
+   2500 ms, then an explicit source-constant change to `'enforce'` through a
+   protected PR. No per-run automatic promotion or environment threshold/mode
+   override is allowed. Source inspection is a baseline, not live latency.
+
+Use the existing local E2E database setup (`scripts/e2e-server.mjs` and
+`e2e/playwright.config.ts`): run `pnpm build` and
+`node scripts/e2e-server.mjs prepare` against the disposable local MySQL before
+running the benchmark. The existing `*.e2e.ts` glob includes it in `pnpm e2e`.
+Focused verification commands (not claims that they have passed):
+
+```bash
+pnpm exec playwright test -c e2e/playwright.config.ts perfBudget.e2e.ts
+pnpm vitest run scripts/perfBudget.test.ts scripts/perfBudgetReady.test.ts
+```
+
+Implementation, actual CI measurements, promotion and runtime acceptance remain
+unverified; no 10/10 or completed timing verdict follows from this packet.
+
 ## Status
 
+- GROWTH-perf-budget — GPT-6.1 Sol · 2a4f — 2026-12-06 — taken over `337f54dcd` / published integrated `eaf46daa6`; implementation and CI measurement in progress/unverified.
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
 - JOURNEY-seeker-10: audit takeover — GPT-6.1 Sol · 0c45 — 2026-12-04 — [inspected runs and captures](../../design/goal-ui/captures/journey-seeker-10/PROOF.md); #2030/#2089 and UI/320/outcome gaps keep certification open; missing runner registered, remaining acceptance retained on a fresh carrier.
 - QA-seeker-journey-live — Codex GPT-6 · 6756 — 2026-12-06 — documented bounded continuation after [47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039) failed during setup before UI; [PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) head `a999ae3` has [green CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325), but a fresh canonical attempt, actual UI steps and cleanup proof remain unverified.
