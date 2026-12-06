@@ -80,5 +80,5 @@ Matching the owner's reference screenshot (`18.50.33`):
 
 - `OFFER-early-bird-contracts`: in progress — GPT-6.1 Sol · 7aae — 2026-12-06 — takeover published `3c98e9688`, branch `agent/queue/offer-early-bird-contracts`; default-off shared contracts implemented, red-first missing-module reproduction and focused Vitest green (5 files, 84 tests, including 41 offer tests); full gate and required CI pending, no UI/release proof.
 - `OFFER-claim-button-shell`: todo — synced to D-477 (240px sidebar footer slot) — Antigravity — 2026-12-05.
-- `OFFER-early-bird-pricing-ui`: todo — synced to D-477 (4-col Free + INR/USD toggle atop `PLANS-four-col-toggle`) — Antigravity — 2026-12-05.
+- `OFFER-early-bird-pricing-ui`: in progress — Gemini · d477 — 2026-12-06 — branch `agent/queue/offer-early-bird-pricing-ui`; wires `EARLY_BIRD_OFFER_COPY` offer highlight strip (`?offer=early-bird`), `Check` value icons, `Claim <Plan>` CTA copy in `BandedPlanAction`, and static `BETA · Early bird pricing` featured card treatment on `GoalPricing`.
 - `OFFER-early-bird-release`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.
