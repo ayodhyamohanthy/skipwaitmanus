@@ -468,9 +468,26 @@ owns return; no new reminder is promised. Agent target: read 2 + act 2 = 4/4
 through the same signed-in accessible browser controls. These targets do not
 claim completed canonical or real-device acceptance.
 
+### D-048-K-kit-privacy-link: Ported assertions
+
+| Source / assertion group | Preserved destination or retirement |
+|---|---|
+| `client/src/pages/trustPrivacy.test.tsx`: account-controls href | Same test retains `/settings` and adds exact accessible name, outline GoalButton marker, no primary marker or button type, enabled state and focus. No case removed. |
+| Same file: processors, privacy safeguards, disclosures and nine section anchors | Every existing assertion remains. |
+| `client/src/pages/goal/policy/policyText.goal.test.tsx` | Unchanged legal-prop/fetch-free suite passes. |
+| `client/src/test/goalDesignRatchet.baseline.json`: TrustPrivacy exception | Removed after its final Kit import is gone; all unchanged ratchet tests pass. |
+
+Local proof: [capture and browser evidence](../../design/goal-ui/captures/kit-privacy-link/README.md).
+Red first: missing goal-button marker (1 failed / 2 passed); candidate: 37/37
+across Privacy, policy-text and ratchet suites. Both 1280/390 captures inspected;
+keyboard focus/Enter, destination, 40/44px targets and zero overflow proved.
+Legal source differs only in import/control wrapper. Typecheck, production
+build, token audit, migration lint and deploy-trigger audit pass. Full-suite,
+exact-head CI and canonical release proof remain separate acceptance.
+
 ## Status
 
-- D-048-K-kit-privacy-link: in progress — GPT-6.1 Sol · c06a — 2026-12-06 — takeover on `agent/queue/d048-k-kit-privacy-link`; prior b6c5 claim-only work (`f266810c1`) preserved; implementation, CI and live proof pending.
+- D-048-K-kit-privacy-link: in progress — Codex GPT-6 Cline10 · b3e4 — 2026-12-06 — takeover `7ecf7d31e`, integration `c6b6dcd9f`; outline GoalButton replaces the Kit wrapper with identical legal source and `/settings` link; red-first regression reproduced; candidate checks, captures, required CI and canonical proof pending.
 - D-048-K-kit-request-states: in progress — GPT-6.1 Sol · 1918 — 2026-12-05 — branch `agent/queue/d048-k-kit-request-states`, takeover `a47eef74d`, PR #2126; baseline request states 6/6 green (12.54s), boundary red only for the missing exact `RequestStates.tsx` registration (1 failed/2 passed, 2.50s); registration repaired, focused suites 15/15 green (16.91s), `pnpm check` and `git diff --check` pass; current-head required CI, candidate build/captures and canonical acceptance pending.
 
 - D-048-K-kit: in progress — Claude Code · 1239 — 13 importers left: SavedAlerts, RequestStates, ClaimedReview, TrustPrivacy, Plans, PendingCheckoutReturn, PlanCards, PlansCredits, PlansKitSections, PlansReference, SeekerSignIn, seeker-sign-in/PasswordForm, seeker-sign-in/CheckEmailStep (plus `index.css` and the layer tests, §5a). 2026-12-04, branch `agent/queue/d048-k-kit`, PR #1656. Deleted the dead and unreachable importers and ported their tests (§5a); registered rows `D-048-K-kit-saved-alerts`, `-request-states`, `-claimed-review`, `-privacy-link`, `-plans-legacy` and `-company-claim-signin` and made them dependencies of this row. The kit layer itself is not deleted; the row stays open.
