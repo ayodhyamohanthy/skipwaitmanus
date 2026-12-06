@@ -5,7 +5,21 @@ export type TransactionalEmailInput = { to: string; subject: string; html?: stri
  * (REL-review-email-retry), so a retry can record why a send failed. It is
  * absent on success, when not configured, and on a network error or timeout.
  */
-export type TransactionalEmailResult = { sent: boolean; reason: "sent" | "not_configured" | "delivery_failed"; providerStatus?: number };
+export type TransactionalEmailResult = { sent: boolean; reason: "sent" | "not_configured" | "delivery_failed" | "suppressed"; providerStatus?: number };
+
+/**
+ * Addresses that can never receive mail: the reviewer/demo accounts on reviewer.skipwait.me
+ * (no mailbox), and the reserved test domains. Sending to them only produces hard bounces,
+ * which hurt the sending domain's reputation for every real user.
+ */
+const UNDELIVERABLE_DOMAINS: readonly string[] = ["reviewer.skipwait.me", "example.com", "example.org", "example.net", "localhost"];
+const UNDELIVERABLE_SUFFIXES: readonly string[] = [".invalid", ".localhost"];
+
+export function isUndeliverableRecipient(address: string): boolean {
+  const domain = address.trim().toLowerCase().split("@").pop() ?? "";
+  if (!domain) return true;
+  return UNDELIVERABLE_DOMAINS.includes(domain) || UNDELIVERABLE_SUFFIXES.some(suffix => domain.endsWith(suffix));
+}
 
 export type EmailDeliveryDependencies = { fetchImpl?: typeof fetch };
 
@@ -72,6 +86,7 @@ export function createTransactionalEmailSender(dependencies: EmailDeliveryDepend
   const zepto = createZeptoMailSender(dependencies);
   const resend = createResendSender(dependencies);
   return async (input: TransactionalEmailInput): Promise<TransactionalEmailResult> => {
+    if (isUndeliverableRecipient(input.to)) return { sent: false, reason: "suppressed" };
     const primary = await zepto(input);
     if (primary.sent) return primary;
     if (primary.reason === "not_configured") return resend(input);
