@@ -163,7 +163,7 @@ fixes; preserve the 320, real-outcome, screen-reader and exact-release evidence
 gaps until actually closed. Wide seeker outreach remains gated. Registration
 changes no runtime or founder-reserved rule and is not a 10/10 verdict.
 
-## GROWTH-perf-budget execution (D-451, checked through D-477)
+## GROWTH-perf-budget execution (D-451, checked through D-478)
 
 **Human:** a seeker cold-loads search or My Requests, or a busy referrer opens
 Home, Queue or Inbox, and waits to know whether there is useful content. They
@@ -186,8 +186,8 @@ or the wider signed-in journey acceptance.
 The bounded scope is `scripts/perf-budget.mjs`, `scripts/perfBudget.test.ts`,
 `e2e/perfBudget.e2e.ts`, `e2e/perfBudgetReady.ts`,
 `scripts/perfBudgetReady.test.ts`, `.github/workflows/ci.yml`, this packet and
-only this row's `syncedTo` stamp in `docs/plans/assignments.json`. D-451 remains
-the authority; checking through D-477 changes no policy, ownership or queue order.
+only this row's sync/status/handoff note in `docs/plans/assignments.json`. D-451 remains
+the authority; checking through D-478 changes no policy, ownership or queue order.
 
 1. Measure cold navigation to the real data-ready page on exactly six routes:
    public `/` and `/explore`; seeker `/requests`; referrer `/referrer-home`,
