@@ -44,11 +44,11 @@ describe("provider status on a refused send (REL-review-email-retry)", () => {
 });
 
 describe("undeliverable recipients are never sent to", () => {
-  it("suppresses the reviewer demo accounts and reserved test domains without calling the provider", async () => {
+  it("suppresses the reviewer demo accounts and reserved domains without calling the provider", async () => {
     process.env.ZEPTOMAIL_API_KEY = "test-key"; process.env.ZEPTOMAIL_FROM_EMAIL = "noreply@skipwait.me";
     const fetchImpl = vi.fn(async () => new Response("{}", { status: 200 }));
     const send = createTransactionalEmailSender({ fetchImpl: fetchImpl as unknown as typeof fetch });
-    for (const to of ["seeker@reviewer.skipwait.me", "REFERRER@Reviewer.SkipWait.me", "x@example.com", "x@host.invalid"]) {
+    for (const to of ["seeker@reviewer.skipwait.me", "REFERRER@Reviewer.SkipWait.me", "x@host.invalid"]) {
       expect(await send({ to, subject: "s", text: "t" })).toEqual({ sent: false, reason: "suppressed" });
     }
     expect(fetchImpl).not.toHaveBeenCalled();

@@ -12,7 +12,7 @@ export type TransactionalEmailResult = { sent: boolean; reason: "sent" | "not_co
  * (no mailbox), and the reserved test domains. Sending to them only produces hard bounces,
  * which hurt the sending domain's reputation for every real user.
  */
-const UNDELIVERABLE_DOMAINS: readonly string[] = ["reviewer.skipwait.me", "example.com", "example.org", "example.net", "localhost"];
+const UNDELIVERABLE_DOMAINS: readonly string[] = ["reviewer.skipwait.me", "localhost"];
 const UNDELIVERABLE_SUFFIXES: readonly string[] = [".invalid", ".localhost"];
 
 export function isUndeliverableRecipient(address: string): boolean {
