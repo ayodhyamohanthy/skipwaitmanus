@@ -37,19 +37,19 @@ vi.mock("wouter", () => ({
 describe("AppShell on GoalShell (W0)", () => {
   afterEach(() => { cleanup(); state.path = "/requests"; state.signedIn = true; state.referrer = "unverified"; state.credits = { state: "ready", count: 9 }; });
 
-  it("renders the one navigation for a seeker: Find, My referrals, Inbox - no Queue", () => {
+  it("renders the 240px labeled desktop sidebar for a seeker: Find, Ask, Refer, My referrals, Inbox - no Queue", () => {
     render(<AppShell><p>page</p></AppShell>);
     const rail = screen.getAllByRole("navigation", { name: "Primary" })[0];
-    for (const [name, href] of [["Find", "/explore"], ["My referrals", "/requests"], ["Inbox", "/inbox"]]) {
+    for (const [name, href] of [["Find", "/explore"], ["Ask", "/ask"], ["My referrals", "/requests"], ["Inbox", "/inbox"]]) {
       expect(within(rail).getByRole("link", { name }).getAttribute("href")).toBe(href);
     }
+    expect(within(rail).getByRole("link", { name: "Refer" }).getAttribute("href")).toContain("intent=referrer");
     expect(within(rail).queryByRole("link", { name: /Queue/ })).toBeNull();
-    // A non-referrer gets the quiet Give a referral link (D-070).
+    // A non-referrer gets the quiet Refer / Give a referral door (D-070, D-477).
     expect(screen.getAllByTestId("goal-give-referral")[0].getAttribute("href")).toContain("intent=referrer");
-    // Owner (Oct 21, #402): the beta badge survives in the top bar; the 104px
-    // rail cannot hold wordmark + badge without clipping the wordmark.
-    expect(within(rail).queryByTestId("beta-badge")).toBeNull();
-    expect(within(screen.getByRole("banner")).getAllByTestId("beta-badge").length).toBe(1);
+    // D-477: the 240px desktop sidebar hosts wordmark + Beta badge at the top-left (no clipping).
+    expect(within(rail).getAllByTestId("beta-badge").length).toBe(1);
+    expect(within(screen.getByRole("banner")).queryByTestId("beta-badge")).toBeNull();
   });
 
   it("keeps Queue, the seeker count and no Give a referral for verified and code-required sessions on My referrals", () => {
