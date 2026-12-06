@@ -497,6 +497,45 @@ IDs are unique and never reused: immediately before committing a new entry, fetc
 | D-476 | 2026-12-05 | **Zero-Begging Referral Experience & Whole-Network Multiplying Loops (`PITCH-*`, `DM-KIT-*`, `CIRCLE-*`, `DRIVE-*`, `PAYFORWARD-*`, `PREP-*`): make getting referred a dignified walk and pull entire circles of friends, colleagues and alumni onto SkipWait (owner instruction, Dec 5 2026; rated 9.5/10).** (1) **The owner's words.** "our platform should have everything what a global job referral platform should have. think from user back approach think what all users will love to have and make job referral a easy walk rather than begging on linkedin . also our platform should be designed in such. away it encourages people to bring their entire network contacts colleagues friends." (2) **Six user-back features (`docs/plans/NETWORK-growth-and-zero-begging.md`, 18 file-owned `todo` rows, every switch starting `false`):** (a) **Dignified Zero-Begging Referral-Ready Builder (`PITCH-contracts`, `PITCH-ui`, `PITCH-release`):** 3-slot factual composer helper (*shipped work · measurable scope · team fit*) with live anti-begging tone lint (catches desperate/cold-DM phrasing and suggests calm peer language without auto-overwriting) + deterministic `Referral-Ready: 3/3` meter (goal gradient + IKEA effect). (b) **Referrer DM Auto-Reply, Bio Badge, Email Signature & SVG QR Kit (`DM-KIT-contracts-ui`, `DM-KIT-release`):** 1-tap copyable LinkedIn DM auto-responder, Featured/Bio line, email signature, Slack status and client-rendered SVG QR card bound to `/refer/<company>/<alias>`, converting every incoming LinkedIn DM into a SkipWait user (Hotmail/Calendly loop L4). (c) **Trusted Referral Circles (`CIRCLE-contracts`, `CIRCLE-migration`, `CIRCLE-backend`, `CIRCLE-ui`, `CIRCLE-release`):** opt-in invite-link pods for college alumni, ex-company cohorts, friends, guilds and layoff support groups (`/circles/join/<code>`, max 500 members), showing **aggregate-only** verified insider company coverage + open circle requests (own-employer excluded across canonical people per `D-414`, individual identities/resumes locked until acceptance per `D-019(e)`), plus optional `Shared circle: <Name>` trust badge on matching requests (Rajkumar et al. *Science* 2022). (d) **Shareable Team Hiring & Referral Drives (`DRIVE-contracts-migration`, `DRIVE-backend`, `DRIVE-ui`, `DRIVE-release`, completing `D-177`):** verified employees publish a multi-role hiring drive (`/drive/:driveSlug`) with edge OG unfurling and a `Co-host this drive` button (`referrerSignInHref()`) so teammates at the same company verify and share the queue. (e) **Hired Seeker -> Verified Insider Pay-It-Forward Loop (`PAYFORWARD-contracts-backend`, `PAYFORWARD-ui-release`):** turns `/landed` and offer outcomes into 1-tap new-employer work-email verification (`D-057`) + user-copied milestone card (Loops L3 -> L4). (f) **Post-Refer 3-Bullet Insider Prep Note (`PREP-contracts-backend`, `PREP-ui-release`):** optional 60-second structured interview-focus note from the accepting referrer (*first-screen focus · what to highlight · public team resource*) with explicit non-confidentiality guardrails. **Unchanged:** frozen prices (`shared/planFamily.ts`), `D-055` referrers never paid, `D-087` zero automated contact messaging, `D-019(e)` privacy, and required CI. | Owner chat, Dec 5 2026; `docs/PSYCHOLOGY.md` (IKEA effect, goal gradient, Fogg B=MAP, social currency, reciprocity, relatedness); `docs/plans/D-177-recruiter-posts-referral-drives.md`; `GoalLanded.tsx`; `GoalReferrerHome.tsx` | Builds on D-019(e), D-055, D-057, D-087, D-089, D-177, D-323, D-414, D-450, D-454, D-475. Affects tasks: none (registers 18 new `todo` rows). | adopted - owner instruction (Claude Code) |
 | D-477 | 2026-12-05 | **Adopt worth-it Vibecode `webapp/` UI & UX patterns into SkipWait's Goal UI while keeping WorkOS auth, Chargebee pricing, R2 privacy, `--g-*` tokens, and zero-fake-data rules (owner instruction, Dec 5 2026; rated 9/10).** (1) **Owner direction.** Reviewed the exported Vibecode `webapp/` bundle and approved landing its four highest-leverage UX patterns into production SkipWait: (a) **`GoalShell.tsx` (`SHELL-sidebar-240`, `docs/plans/SHELL-sidebar-240.md`):** widen desktop rail `--g-rail-w` from `104px` to `240px` labeled sidebar (`#fafafa`, right hairline) with wordmark + `BETA` badge header, labeled rows (`Find` `/explore`, `Ask` `/ask`, `Refer` via `referrerSignInHref()`/`/queue`, `My Referrals` `/requests`, verified `Queue` `/queue`, `Inbox` `/inbox`, and flagged `Warm Paths` `/warm-paths` + `Agents` `/agents` shown only when enabled per `D-153`), bottom-left `Claim offer BETA` and `Give Feedback` slots (when enabled, hidden on referrer surfaces/`D-055`), legal `More` disclosure and bordered `AccountSlot`/`Sign in` box, plus `56px` mobile bottom bar; active row uses `bg-g-ink text-g-surface` (never `data-g-primary`). (b) **Hero, dual Universal Search + Location bar & `Try:` chips (`SEARCH-dual-bar-chips`, `docs/plans/SEARCH-universal.md`, after `SEARCH-universal`):** adopt the dual search + location pill (`Job title, company or job link` + divider + `City, country or Remote` + `Search`) and quick `Try:` chips (`Wipro`, `Stripe`, `Engineer in Bengaluru`, `Remote roles`) under `D-449`'s `"Get referred by people who work there."` hero. (c) **4-column `/plans` + INR/USD toggle (`PLANS-four-col-toggle`, `docs/plans/SHELL-sidebar-240.md` & `docs/plans/OFFER-early-bird-claim.md`):** `Free` `$0`/`₹0` column beside the 3 `PLAN_FAMILY` columns, `BETA · Early bird pricing` pill header, inline `₹ INR / $ USD` toggle honoring `?currency=`, and highlighted `Mid to Senior` card (`border-2 border-g-ink`) with frozen `D-219` prices, real Chargebee checkout, referrer read-only `D-055` enforcement and static fetch-free `/pricing` (`GoalPricing.tsx`). (d) **`/ask` layout & `Network`/`Warm Paths` patterns (`ASK-insider-layout`, `WARM-ui`, `CIRCLE-ui`, `DRIVE-ui`, `PITCH-ui`):** `Private referral request` / `Ask a verified insider.` numbered step cards and `Before you send:` box inside `Ask.tsx` (preserving `"Get referred."` goal contract & `useAskComposer`), plus browser-memory `Connections.csv` parser (`parseLinkedInConnectionsInBrowser`, `0 bytes uploaded` badge, consent check, clear button) and `CirclesAndDrivesSection` / `PitchBuilder` UX adapted to `--g-*` tokens and real server APIs. (2) **Explicitly rejected from Vibecode.** Demo `localStorage`/header auth (`D-030` WorkOS stays sole auth), `/api/credits/claim-sandbox-plan` checkout bypass, hardcoded 8-company/spot/circle/drive fixtures and `"Try with sample Connections.csv"` / sample PDF buttons (`D-086`/`D-087`), and `(Verified insiders)` / `(Pool + Meanwhile)` / `[Insiders]` / `[Open pool]` availability badges on browse/search lists (`D-176`). | Vibecode `webapp/` export (`GoalShell.tsx`, `Index.tsx`, `Pricing.tsx`, `Network.tsx`, `Seeker.tsx`, `CirclesAndDrivesSection.tsx`, `PitchBuilder.tsx`); owner prompt Dec 5 2026; `DESIGN.md`, `GoalShell.tsx`, `PlansV2.tsx`, `Ask.tsx` | Amends `DESIGN.md` desktop rail width (`104px` -> `240px` labeled sidebar); builds on `D-030`, `D-055`, `D-086`, `D-087`, `D-150`, `D-153`, `D-176`, `D-180`, `D-219`, `D-449`, `D-472`, `D-474`, `D-475`, `D-476`. Affects tasks: OFFER-claim-button-shell, OFFER-early-bird-pricing-ui, WARM-ui, CIRCLE-ui, DRIVE-ui, PITCH-ui. | adopted - owner instruction (Claude Code) |
 
+### December 6 full-description published-carrier continuation (D-200/D-309/D-378)
+
+Official unblock `Cline · 5f37`, lock `3c5432830`, checked main
+`27d24e590c46305b9aabe6ffeb60f1741681efb5`, decisions through D-477 and
+blocked report `4f909a4e3`. The report names work head `cbd5fd98e` and an
+occupied dirty worktree. The carrier has since advanced to published checkpoint
+[`c4c990bb1`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/c4c990bb194f4528338d4adf2cc7f74b0dfa693e),
+whose receipt already describes isolated continuation. It contains planning,
+not full-description runtime; no carrier PR existed at inspection. The earlier
+worktree still has unpublished files, which were inspected read-only and remain
+untouched. This is a stale workspace block, not a missing owner decision.
+
+**Ruling:** the official builder may continue the current published tip of
+`agent/queue/search-full-description` in a separate clean checkout, detached if
+that branch is occupied. Immediately link the existing dependency directory;
+install only if `package.json` or `pnpm-lock.yaml` changed. Never copy, discard,
+commit or publish the predecessor's uncommitted files. Preserve `c4c990bb1` and
+all later published work, merge current main (including this ruling), reconcile
+packet/registry conflicts explicitly and push normally to that same carrier.
+An isolated checkout grants no second task claim or right to duplicate an active
+holder. This unblock session changes documentation only, not the builder's work.
+
+Keep D-465's summary-first full-description scope, D-452's permitted/free-source
+checks and D-469's Workday exclusion. Re-read the published checkpoint's proposed
+contracts and integration paths; this ruling neither imports its unlanded scope
+changes into main nor certifies them. Keep `JOB_FULL_DESCRIPTION_ENABLED=false`
+and the separate release row; provider rechecks, red-first tests, typecheck/build,
+required CI and signed-in 1280/390/320 accessibility/failure acceptance remain.
+No runtime, source-permission, migration, activation or live proof is supplied.
+
+Recommendation 9/10: resume the existing dark build without risking another
+writer's files. Strongest counterargument: unpublished effort can be duplicated;
+coordinate on the ruling/task PR and reconcile any publication before integration.
+PR #811 rejects new comments at its 2,500-comment limit, so use the affected PR
+and picker reports. Only this build row's note and decision stamp change; its
+status, order, scope, dependencies, carrier and release gate remain unchanged.
+Affects tasks: SEARCH-full-description. No new owner policy or numbered decision.
+
+
 ### December 2 employer-talent acceptance ruling (D-200)
 
 `Cline GPT-6 · 583d` took the official `D-048-R-employer-talent` unblock
@@ -2108,6 +2147,57 @@ maintenance, addressed by reusing the existing workflow/contracts. Wide seeker
 outreach stays gated. This is execution of decided D-462 work, not a new owner
 policy, runtime repair, QA implementation, release or 10/10 claim.
 Affects tasks: QA-seeker-journey-live, JOURNEY-seeker-10.
+
+### December 6 seeker-journey continuation (D-200/D-407/D-412/D-462)
+
+Official unblock `Codex GPT-6 · 6756`, claim `be5d31cfd`, evidence baseline
+main `9bbe35a94`.
+
+Retain the red [Live QA 47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039)
+from runner `f825f0c4a660fb694fd23065d6338782ff6974b3`: `Drive the seeker UI journey`
+exited 1 at 06:13:15Z. Artifact `15973352510` contains only `summary.json`:
+`signIn.ok=false`, `status=null`, `cleanup=null`, no captures and all 36 steps
+missing, with stable API `8082ea9fa181c40550d895583d4d8b96aef92869` and web
+`61f4a039c91033f20106666d1ad2d22738ca86ae`. This proves setup failed before UI.
+The failed runner set `signIn.ok` only after both reviewer sign-ins, exact-email
+`auth.me` checks, referrer access/sandbox, free-wallet and mine reads; its catch
+discarded the cause. The earlier identity-mismatch attribution is unsupported.
+The nonempty-credential check passed before release recording; neither a product
+login defect nor a missing secret/reset need is established by this summary.
+
+[PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) retains the
+existing builder and `agent/queue/qa-seeker-journey-live`. Commit
+[`7a23198f`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/7a23198fffcea03bc0c22fbd70e0eb2074695e6a)
+adds closed audience/status/failure diagnostics and 401/wrong-identity refusal
+tests without identity values or an auth behavior fix. Head
+`a999ae3f6d3f65bc5fb68c7218764518e668acf6` repairs the old workflow-mode test regex
+without dropping assertions; [CI 47623927325](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325)
+passed at 07:46:05Z. The PR is still draft/behind. No second canonical run was
+found, and there is no evidence requiring a founder-only action. Pending CI
+and local test/build timeouts are not continuing task-wide blocks (D-407/D-412).
+
+Preserve the runtime work, integrate latest main including this ruling into that
+carrier, and pass applicable focused checks and exact required CI. Then **one
+fresh existing Actions `seeker-journey` run** on the corrected diagnostic-bearing
+carrier is permitted as a bounded correction follow-up, not a blind rerun or a
+proven login fix. Verify stable canonical API/web readiness and exact demo
+actor/company/free-wallet guards before writes; credentials stay in Actions.
+No auth weakening, new account, reset, secret change, payment, admin/flag or
+irreversible outcome action. Preserve safe closed diagnostics, actual steps and
+cleanup; stop on a new failure and fix/test its concrete boundary through the
+existing owner/bug process before any further attempt. Only an evidenced
+credential/setting fault uses its approved owner-only route.
+
+QA completion remains runner + guard tests + complete attempted-run evidence +
+cleanup proof landed. `JOURNEY-seeker-10` still needs its passing full journey
+and truthful authorized live outcome; wide seeker outreach stays gated. Checked
+through D-477; row identity, status, tier, carrier, owns, dependencies and order
+stay unchanged. Rating 9/10: makes the next attempt diagnostic and bounded while
+preserving safety. Strongest counterargument: diagnostics cannot repair an
+unknown setup failure; fail-closed guards, one attempt and retained evidence
+contain that uncertainty. This executes D-462, with no new numbered policy or
+claim of implementation, release or completed journey.
+Affects tasks: QA-seeker-journey-live.
 
 ## December 4 board-discovery source and migration ruling (D-200/D-223)
 
