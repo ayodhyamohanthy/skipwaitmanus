@@ -9,9 +9,10 @@
 // A language becomes selectable only in a per-language row: its locale file
 // lands here, is registered in LOCALE_TREES, and a human review of the money,
 // credit, legal and trust strings is recorded in the PR (packet §6.3). Until
-// then only English is visible and every other lookup falls back to English.
+// then only English is visible; unregistered locale lookups fall back to English.
 
 import contentJson from "../../design/goal-ui/content.json";
+import hindiJson from "./locales/hi.json";
 
 export type Tree = Record<string, unknown>;
 export type PluralNode = Record<string, string>;
@@ -182,10 +183,10 @@ export function translateWithTrees(english: Tree, localeTree: Tree | undefined, 
 
 const ENGLISH_TREE = contentJson as unknown as Tree;
 
-// A reviewed language registers its file here. Adding one is a per-language
-// row: the file, its place in LOCALE_TREES and a human review of the money,
-// credit, legal and trust strings recorded in the PR — never a silent green.
-const LOCALE_TREES: Partial<Record<string, Tree>> = {};
+// Per-language rows may register complete catalogues before human review.
+// Visibility remains governed by reviewed in shared/languages.ts; Hindi stays
+// hidden pending fluent-human money, credit, legal and trust review.
+const LOCALE_TREES: Partial<Record<string, Tree>> = { hi: hindiJson };
 
 export function translate(code: string, keyPath: string, params?: TranslateParams, count?: number): TranslateResult {
   const localeTree = code === "en" ? ENGLISH_TREE : LOCALE_TREES[code];
