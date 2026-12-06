@@ -535,6 +535,52 @@ and picker reports. Only this build row's note and decision stamp change; its
 status, order, scope, dependencies, carrier and release gate remain unchanged.
 Affects tasks: SEARCH-full-description. No new owner policy or numbered decision.
 
+### December 6 company SEO copy and partial-merge continuation (D-200/D-202/D-378)
+
+Official unblock `Codex GPT-6 · e7bf` checked builder `Codex GPT-6 · ec45`'s
+blocked report `24ace6e69`, naming source `691998ce7` and superseded “No referrers
+yet” wording. The builder published docs-only `91675c50e4ab20c7d33af092bef6a7a3d3901dde`
+in draft [PR #2197](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2197).
+Main `4e91d180115abbd9db036ad8637ee5b5a09c2df9` already carries the same D-439
+presence correction through PR #2188; neither checkpoint implements the web feature.
+
+**Ruling:** D-439 resolves the old copy conflict. The builder keeps the current
+claim, `agent/queue/seo-company-web` carrier and PR #2197, merges current main
+including this ruling, and preserves `91675c50e4` and later published work. Advance
+its stamp to D-477 and clear only the copy/stale-packet block; no duplicate web
+implementation, handoff or takeover.
+
+The dependency audit at that main found partial merges. Backend
+[PR #2176](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2176)
+(`730da63162`, an ancestor of main) adds only store e2e and packet evidence after
+PR #1994's storage checkpoint. Lookup routes, trusted-source admission, refresh
+and the public publication collection/cursor schema remain missing; internal
+`listCurrent` is not that feed. Edge
+[PR #2188](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2188) adds the
+renderer/selector and tests/docs, not `src/companySeoEdge.ts`, Worker delivery or
+server/Pages sitemap wiring. Its escaped `CompanySeoDocument` bootstrap JSON
+establishes no DOM element-ID contract.
+
+Under D-373 (6)/D-475, give those unfinished rows fresh carriers
+`agent/queue/seo-company-backend-runtime` and `agent/queue/seo-company-edge-runtime`
+so partial merges cannot satisfy dependency gates. Preserve their published
+checkpoints; both stay `todo` with the same IDs/order/lanes/tiers/dependencies/owns.
+Only their branch/note fields and backend's D-475 → D-477 stamp change; edge is
+already D-477. Dec 6 ref/PR checks found the old work branches absent and neither
+new name published. New runtime work still requires an official picker claim;
+this ruling takes none and assigns no builder. Isolated dark build-ahead remains
+allowed under D-315; actual missing output/acceptance still holds landing.
+
+Required CI, migration/dependency gates, source permissions, privacy, money,
+authentication and parent activation/acceptance remain unchanged.
+`COMPANY_SEO_ENABLED=false`; runtime integration, web completion and live journeys
+remain unverified. Recommendation 9/10: remove the stale-copy loop and restore real
+dependency gates. Strongest counterarguments: docs do not prove integration, and
+unpublished work may be duplicated. Never copy or discard another writer's dirty
+files; subsequent official owners reconcile any new publication before integration.
+Affects tasks: SEO-company-web, SEO-company-backend, SEO-company-edge.
+No new owner policy or numbered decision.
+
 
 ### December 2 employer-talent acceptance ruling (D-200)
 
