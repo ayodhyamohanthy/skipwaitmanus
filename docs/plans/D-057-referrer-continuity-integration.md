@@ -68,6 +68,8 @@ Branch outcome: the task branch is at `a86b5501302b622685ea793e0c6eea57b582b988`
 
 Current integration is incomplete. Passkey behavior must use the actual D-408 implementation and remain off until its release; this row must not duplicate it or claim it from a guard stub. D-437's per-device revocation/session rows remain distinct; this row must enforce actual selected-session validity for continuity operations. Resolver, logout/revocation, D-433 hand-back and current-employment/access caller routes remain unfinished. Required CI, merge with current main, real-MySQL contention, browser journeys and live acceptance are unverified.
 
+**Resolver cutover step 1 only — session read receipt (2026-12-06).** `Codex GPT-6 · cb60` checked current main `042d9c1d8` (predecessor `b6762a744`): primary read `docs/BRIEF.md`, `docs/BUILD_CONTINUITY.md`, this integration packet and `docs/DECISIONS.md` D-468–D-477 in full; latest `AGENTS.md`/`docs/PRD.md` read via the preflight agent. Prior branch had claim/takeover markers and main merges only (latest prior holder `GPT-6.1 Sol · 6ea5`, `a8b0f1f1f`), with no implementation delta. D-469–D-477 and the Dec 6 full-description ruling do not alter resolver scope; no new policy. Existing 10/10 precheck and pending QA remain.
+
 ## Existing-flow cutover
 
 1. Ordinary first-time verified-email resolution and explicit attachment share `identityEmailOwners` under the same lock order, preserving exact-subject precedence and unverified-email isolation. A personal password/Google alias and later first-time D-406 email-code credential resolve to the same canonical user, not a new person. Backfilled owner conflicts are explicit refusal; no empty-account merge. Every identity mutation preserves the founder through the existing helper, including sibling/verified-alias cases. Do not add another founder definition.
@@ -116,7 +118,7 @@ Unchanged by the split: every rule in this packet, D-245/D-398/D-400/D-406/D-408
 ## Status
 
 - D-057-referrer-continuity.session-provenance: done in this pull request — Claude Code · db76, 2026-12-04, from GPT-6.1 Sol · d212's commits `1e3a11d9d` and `a86b55013` on `agent/queue/d057-continuity-integration`. Session tokens carry `credential_open_id`; a legacy token reads its account as the credential, and a malformed claim signs out. Step-up renewal keeps `auth_time`, the session chain and the credential. Before, it minted a fresh sign-in time, so an old session looked freshly authenticated. Merged with main and fixed against it: `GateIdentity` gains the `authTime` devAuth already projects, and the renewed cookie keeps a passkey or work-code `amr`. The session-scoped logout test and a current-employment gate stub were unfinished work for `.revocation` and `.employment-access`, so main's logout test is back. `pnpm check` is clean, and the 15 session-related server test files pass (348 tests).
-- D-057-referrer-continuity.resolver: todo
+- D-057-referrer-continuity.resolver: in progress — Codex GPT-6 · cb60, 2026-12-06, official takeover preserved the published carrier and merged current main ([`e90cedf6d`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/e90cedf6dcdcefaa12291a3a29716e8b3d7ba1e1)); implementation and focused/full/CI/live proof remain unverified.
 - D-057-referrer-continuity.routes: todo
 - D-057-referrer-continuity.google-callback: todo
 - D-057-referrer-continuity.otp-canonical: todo
