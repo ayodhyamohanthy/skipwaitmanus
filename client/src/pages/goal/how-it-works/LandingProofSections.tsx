@@ -3,6 +3,7 @@
 // sources from one place. Moving them changed no markup, class or copy.
 import { Link } from "wouter";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
+import { LandingFaq } from "../home/LandingFaq";
 import { AskCardArt, COST_COPY, FAIR_RULES, FOOTER_COLS, Kicker, Reveal } from "../../GoalLanding";
 import { GOAL_LANDING_COMPARE_COLUMN, GOAL_LANDING_COMPARE_H2, GOAL_LANDING_COMPARE_ROWS, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD, GOAL_LANDING_FAIR_H2, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_FOOTER_BLURB, GOAL_LANDING_QUOTE, GOAL_LANDING_QUOTE_LEAD, GOAL_LANDING_QUOTE_REST, GOAL_LANDING_STEPS_H2, GOAL_LANDING_TRUST_H2_PARTS, goalLandingSteps, goalLandingTrust } from "@shared/landingContent";
 
@@ -136,6 +137,8 @@ export function LandingProofSections() {
           </div>
         </div>
       </section>
+
+      <LandingFaq />
     </>
   );
 }
