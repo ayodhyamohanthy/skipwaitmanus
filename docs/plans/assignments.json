@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-12-01",
+  "updated": "2026-12-06",
   "rules": "Order is priority. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -461,7 +461,7 @@
       "lane": "offer-early-bird-contracts",
       "branch": "agent/queue/offer-early-bird-contracts",
       "status": "todo",
-      "syncedTo": "D-474",
+      "syncedTo": "D-477",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -470,7 +470,7 @@
         "docs/plans/OFFER-early-bird-claim.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner, Dec 5 (D-474): bottom-left 'Claim offer' button and BETA early bird pricing presentation keeping exact frozen prices. Declares EARLY_BIRD_OFFER_ENABLED = false, CLAIM_OFFER_HREF = '/plans?offer=early-bird', copy helpers sourced strictly from PLAN_FAMILY / FREE_REFERRALS_PER_MONTH (zero hardcoded price literals), and shouldShowClaimOffer (hiding on referrer surfaces D-055, on /plans, and for active paid subscribers). Red-first unit tests."
+      "note": "D-474–D-477: exports default-off EARLY_BIRD_OFFER_ENABLED, CLAIM_OFFER_HREF, frozen EARLY_BIRD_OFFER_COPY (heading/cardBadge/rateLock/summary/freeAllowance), readonly ClaimOfferVisibility and fail-closed shouldShowClaimOffer. Catalog-derived issued-membership caps/application status and qualified free allowance; no live availability, sales activation, billing or UI change. .env.example documents the source constant only. Red-first contract tests; full gate and required CI remain pending, status stays todo."
     },
     {
       "id": "OFFER-claim-button-shell",
@@ -481,7 +481,7 @@
       "lane": "offer-claim-button-shell",
       "branch": "agent/queue/offer-claim-button-shell",
       "status": "todo",
-      "syncedTo": "D-474",
+      "syncedTo": "D-477",
       "dependsOn": [
         "OFFER-early-bird-contracts"
       ],
@@ -510,7 +510,7 @@
       "lane": "offer-early-bird-pricing-ui",
       "branch": "agent/queue/offer-early-bird-pricing-ui",
       "status": "todo",
-      "syncedTo": "D-474",
+      "syncedTo": "D-477",
       "dependsOn": [
         "OFFER-early-bird-contracts"
       ],
@@ -724,12 +724,12 @@
       "id": "JOURNEY-referrer-10",
       "title": "Prove the referrer journey 10/10 live on phone and desktop before warm referrer outreach: message link, work-email code, first request, decide, refer (D-462)",
       "lane": "journey-referrer-10",
-      "branch": "agent/queue/journey-referrer-10-rerun",
+      "branch": "agent/queue/journey-referrer-10-acceptance",
       "owns": [
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-referrer-10/**"
       ],
-      "note": "Gate for warm referrer outreach (D-462). Signed in as the demo referrer through the existing live QA path (OPS-live-qa-runner once landed; never a password in a session): open https://skipwait.me/sign-in?intent=referrer from a message, verify by code, land on home, see a delivered request, accept and mark referred, pass privately, pause, use the own link. At 390, 320 and 1280, keyboard and screen reader, slow network. Pass = no dead end, no confusing screen, no untrue sentence (D-430). Every failure becomes its own fix row ahead of this one; re-run until clean, then report 'referrer journey 10/10' so the founder starts outreach. Run 1 (Dec 4 2026): every QA-drivable step passed; 3 findings and 6 untested steps became the four rows above (design/goal-ui/captures/journey-referrer-10/PROOF.md). D-475: PR #2069 recorded run 1 and spawned the 4 fix rows (all now merged); moved to fresh carrier agent/queue/journey-referrer-10-rerun to execute the clean 10/10 re-run."
+      "note": "Gate for warm referrer outreach (D-462); status remains todo. The December 6 audit on agent/queue/journey-referrer-10-rerun is evidence, not completed acceptance: design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md. UI run 47603184132 passed 43/44 checks but Inbox usable at 5305 ms exceeds the 5000 ms slow-4G limit; existing automated issue #2178 enters the synthetic bug queue, with no duplicate fix row. Navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass on web 042d9c1d8 / API ede804342, with no remaining run-owned request. D-373 (6): this fresh carrier preserves the unfinished re-run after the audit merge; order, four dependencies and owns are unchanged. First obtain the fix-containing canonical release for #2178, then complete the remaining 320/390/1280, direct/shared entry, keyboard, actual screen-reader, slow/offline and supported-language proof. Real work-inbox verification/code consumption and a confirmed real employer referral remain founder evidence; Mark as referred was reached only to confirmation, never falsely submitted on the demo. No dead end, confusing screen or untrue sentence may remain before reporting referrer journey 10/10. Never repeat an unchanged failed run merely for green or start warm outreach from the audit. Run 1 and its four merged fix rows remain preserved in the historical proof."
     },
     {
       "row": "ROADMAP",
@@ -1079,7 +1079,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
-      "syncedTo": "D-468",
+      "syncedTo": "D-477",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -1099,7 +1099,7 @@
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-seeker-10/runner/**"
       ],
-      "note": "D-462 execution repair: the existing journeys runner creates/decides through APIs at 1280/390; a11y reaches Send without sending; network proves one 390px retry. Add the existing workflow's manual seeker-journey mode with credentials confined to Actions, exact actor/company guards, actual UI steps, quote/ledger agreement and response-loss-safe cleanup. No new provider/payment/admin/production flag. Canonical irreversible outcome writes are forbidden; local MySQL terminal-state pixels are labelled separately and do not close the parent's live-outcome gap. Existing #2030/#2089 fixes are not duplicated. Full contract is in the packet's Seeker journey execution repair section."
+      "note": "D-462 execution repair: the existing journeys runner creates/decides through APIs at 1280/390; a11y reaches Send without sending; network proves one 390px retry. Add the existing workflow's manual seeker-journey mode with credentials confined to Actions, exact actor/company guards, actual UI steps, quote/ledger agreement and response-loss-safe cleanup. No new provider/payment/admin/production flag. Canonical irreversible outcome writes are forbidden; local MySQL terminal-state pixels are labelled separately and do not close the parent's live-outcome gap. Existing #2030/#2089 fixes are not duplicated. Full contract is in the packet's Seeker journey execution repair section. December 6: original run 47616712039 proves setup failed before UI only. PR #2183 diagnostics 7a23198f/test fix a999ae3 have green CI 47623927325. The same builder/carrier follows the packet's December 6 continuation for one guarded diagnostic run after latest main (including this ruling), focused checks and exact required CI. Actual UI/cleanup proof and parent journey/outcome acceptance remain unverified."
     },
     {
       "row": "ROADMAP",
@@ -1464,7 +1464,7 @@
       "packet": "docs/plans/SEARCH-every-company.md",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-465",
+      "syncedTo": "D-477",
       "dependsOn": [],
       "epic": "ROADMAP",
       "id": "SEARCH-full-description",
@@ -1485,7 +1485,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "Owner, Dec 3: 'check how job boards get the jd's'. Our readers already receive the full text and keep 400 characters; this shows it without storing it. JOB_FULL_DESCRIPTION_ENABLED off."
+      "note": "Owner, Dec 3: 'check how job boards get the jd's'. Our readers already receive the full text and keep 400 characters; this shows it without storing it. JOB_FULL_DESCRIPTION_ENABLED off. D-200 workspace ruling, Dec 6: report 4f909a4e3 names older head cbd5fd98e; preserve published checkpoint c4c990bb1 and all later work, continue the same carrier in a clean isolated checkout, and never copy or change predecessor unpublished files. Merge current main and reconcile the checkpoint's packet/registry proposal explicitly; runtime and release remain unverified."
     },
     {
       "id": "SEARCH-full-description-release",
@@ -1578,7 +1578,7 @@
       "lane": "reach-ui",
       "branch": "agent/queue/reach-ui",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-470",
       "dependsOn": [
         "REACH-backend"
       ],
@@ -2155,7 +2155,7 @@
       "lane": "privacy-erasure-recovery-contracts",
       "branch": "agent/queue/privacy-erasure-recovery-contracts",
       "status": "todo",
-      "syncedTo": "D-438",
+      "syncedTo": "D-477",
       "dependsOn": [
         "PRIVACY-erasure-workflow"
       ],
@@ -2982,13 +2982,14 @@
       "lane": "seo-company-edge",
       "branch": "agent/queue/seo-company-edge",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-477",
       "dependsOn": [
         "SEO-company-backend"
       ],
       "owns": [
         "src/companySeoEdge.ts",
         "server/companySeoEdge.test.ts",
+        "server/companySeoEdge.smoke.ts",
         "shared/companySeoHtml.ts",
         "shared/companySeoHtml.test.ts",
         "src/worker.ts",
@@ -3398,7 +3399,7 @@
       "lane": "reasons-coach-migration",
       "branch": "agent/queue/reasons-coach-migration",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-477",
       "dependsOn": [
         "REASONS-coach-contracts"
       ],
@@ -3409,7 +3410,7 @@
         "docs/plans/REASONS-coach-release.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet sections 4.2 and 6-7: one four-digit additive migration for all five tables including reasonsCoachControl; no number reserved, recheck main/open claims and allocate in KIT section 5 only. Apply twice without resetting control, reject incompatible shapes and verify exact keys/constraints on real MySQL. Production migration acceptance precedes schema-dependent runtime landing. Zero/off only; no provider or spending.",
+      "note": "0138 reasons_coach_budget reserved from published a3f3 recovery; MySQL 8.0.46 passes 32 exact-schema, apply/replay, preservation, partial-install and drift cases. Only a fresh table gets the disabled singleton; no funds, provider or spending. Exact required CI and guarded production migration/checksum/schema acceptance remain unverified and precede schema-dependent runtime landing; keep this row open until those pass.",
       "epic": "REASONS-coach-release"
     },
     {
@@ -3698,12 +3699,13 @@
       "dependsOn": [],
       "owns": [
         "shared/pushNotifications.ts",
+        "shared/pushNotificationStorage.ts",
         "shared/pushNotifications.test.ts",
         "server/pushNotificationContracts.test.ts",
         "docs/plans/PUSH-notifications.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Strict versioned API/event/state contracts and exact four-table blueprint first. WEB_PUSH_ENABLED starts false. Payload-free VAPID plus authenticated minimal preview; no endpoint/key/private notification disclosure, new dependency or runtime activation. D-475: cadence reconciled with D-455 (MAX_PUSH_UPDATES_PER_UTC_DAY = 1 per canonical person, fan-out up to 3 enabled devices).",
+      "note": "Candidate hardening — GPT-6 Astra · 80d0 — 2026-12-06 — PR #2169; not landed or released. Strict P-256 validation, extracted four-table blueprint, NULL-safe state/outcome/attempt checks and legacy epoch0 snapshot without invented history FK. Focused regressions: 14 expected red then 34/34 green; private-cache repository typecheck passed (64.84s), local build passed (201.150s), and stable guardrails passed (token audit, migration lint, deployment-trigger checks). WEB_PUSH_ENABLED=false; D-475 retains 1 logical update/person/UTC day across at most 3 enabled devices. Exact required CI/protected landing and MySQL/runtime/device/release acceptance pending.",
       "epic": "PUSH-notifications"
     },
     {
@@ -15056,7 +15058,7 @@
       "lane": "d057-continuity-routes",
       "branch": "agent/queue/d057-continuity-routes",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-477",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
         "D-057-referrer-continuity.employment",
@@ -15069,10 +15071,16 @@
         "server/referrerContinuityAuth.ts",
         "server/referrerContinuitySource.ts",
         "server/_core/index.ts",
+        "shared/referrerContinuity.ts",
+        "shared/referrerContinuity.test.ts",
+        "server/referrerEmployment.ts",
+        "docs/plans/D-057-referrer-continuity-contracts.md",
+        "docs/plans/D-057-referrer-continuity-employment.md",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet steps 2 and 8: authenticated private no-store routes from the shared contract, server-selected source session, trusted-origin JSON and durable limits before mail or provider work; switches off refuse first. Registration in index.ts only."
+      "note": "Packet steps 2 and 8: authenticated private no-store routes from the shared contract, server-selected source session, trusted-origin JSON and durable limits before mail or provider work; switches off refuse first. Registration in index.ts only. MAKE GREEN also owns the directly affected shared employment-confirm code schema, service consumer and contract assertions/docs; receipts remain server-only, stored v1 receipts unchanged. Real route composition and acceptance remain unfinished; do not count this contract repair as completed routes."
     },
     {
       "id": "D-057-referrer-continuity.google-callback",
@@ -15854,7 +15862,7 @@
       "lane": "warm-ui",
       "branch": "agent/queue/warm-ui",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-477",
       "dependsOn": [
         "WARM-contracts"
       ],
@@ -16841,7 +16849,7 @@
       "lane": "pitch-ui",
       "branch": "agent/queue/pitch-ui",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-477",
       "dependsOn": [
         "PITCH-contracts"
       ],
@@ -17010,7 +17018,7 @@
       "lane": "circle-ui",
       "branch": "agent/queue/circle-ui",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-477",
       "dependsOn": [
         "CIRCLE-contracts"
       ],
@@ -17113,7 +17121,7 @@
       "lane": "drive-ui",
       "branch": "agent/queue/drive-ui",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-477",
       "dependsOn": [
         "DRIVE-contracts-migration"
       ],
@@ -17262,6 +17270,120 @@
         "AGENTS.md"
       ],
       "note": "D-476 (2)(f). Mounts InsiderPrepNoteCard after Mark as referred, proves 1280/390/320 layout, flips INSIDER_PREP_NOTE_ENABLED = true and watches Sentry 24 h."
-    }
+    },
+    {
+      "id": "SHELL-sidebar-240",
+      "title": "Adopt 240px labeled desktop GoalShell sidebar (Find, Ask, Refer, My Referrals, flagged Warm Paths/Agents) with bottom-left Offer/Feedback/Account slots and mobile bottom bar (D-477)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHELL-sidebar-240.md",
+      "tier": 2,
+      "lane": "shell-sidebar-240",
+      "branch": "agent/queue/shell-sidebar-240",
+      "status": "done",
+      "syncedTo": "D-477",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "DESIGN.md",
+        "client/src/index.css",
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/components/goal/nav.ts",
+        "client/src/components/goal/nav.test.ts",
+        "client/src/components/goal/GoalMoreMenu.tsx",
+        "client/src/components/goal/goalComposites.test.tsx",
+        "client/src/components/goal/goalShell.focusClearance.test.tsx",
+        "client/src/components/goal/GoalAppShell.tsx",
+        "client/src/components/AppShell.tsx",
+        "client/src/components/appShell.test.tsx",
+        "client/src/components/shellParts.goal.test.tsx",
+        "client/src/components/goal/dev/GoalGallery.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/pages/ask.test.tsx",
+        "client/src/test/goalShellHarness.test.tsx",
+        "docs/plans/SHELL-sidebar-240.md",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Landed as PR #2181 (2026-12-06, green CI). 240px labeled desktop GoalShell sidebar (Find, Ask, Refer, My referrals, verified Queue, Inbox, gated Warm Paths/Agents), bottom-left utility/account stack, mobile bottom bar."
+    },
+    {
+      "id": "PLANS-four-col-toggle",
+      "title": "Upgrade /plans to 4-column Free + BETA Early Bird cards, inline INR/USD currency switcher, and Mid-to-Senior highlight (D-477)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHELL-sidebar-240.md",
+      "tier": 1,
+      "lane": "plans-four-col-toggle",
+      "branch": "agent/queue/plans-four-col-toggle",
+      "status": "done",
+      "syncedTo": "D-477",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/PlansV2.tsx",
+        "client/src/pages/PlansV2Connected.tsx",
+        "client/src/pages/PlansV2.test.tsx",
+        "client/src/pages/plansV2.config-guard.test.tsx",
+        "docs/plans/SHELL-sidebar-240.md",
+        "docs/plans/OFFER-early-bird-claim.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Landed as PR #2180 (2026-12-06, green CI). 4-column Free + PLAN_FAMILY cards, BETA Early bird pill, inline INR/USD tab switcher, highlighted Mid to Senior card."
+    },
+    {
+      "id": "ASK-insider-layout",
+      "title": "Upgrade /ask composer with Ask a verified insider framing, numbered job link/resume/fit cards, and clear Before-you-send guarantee box (D-477)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHELL-sidebar-240.md",
+      "tier": 2,
+      "lane": "ask-insider-layout",
+      "branch": "agent/queue/ask-insider-layout",
+      "status": "done",
+      "syncedTo": "D-477",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/ask.test.tsx",
+        "docs/plans/SHELL-sidebar-240.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Landed as PR #2182 (2026-12-06, green CI). Numbered 01/02/03 AskFields cards, dashed resume dropzone, and calm Before-you-send guarantee box in Ask.tsx."
+    },
+    {
+      "id": "SEARCH-dual-bar-chips",
+      "title": "Adopt dual Universal Search + Location bar and quick Try: chips on / and /explore without D-176 availability tags (D-477)",
+      "row": "D-174",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "tier": 2,
+      "lane": "search-dual-bar-chips",
+      "branch": "agent/queue/search-dual-bar-chips",
+      "status": "todo",
+      "syncedTo": "D-477",
+      "dependsOn": [
+        "SEARCH-universal"
+      ],
+      "epic": "D-174",
+      "owns": [
+        "shared/landingContent.ts",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goalLandingV9.test.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/SEARCH-universal.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-477 (1)(b). Builds atop SEARCH-universal with paired search + location pill and honest Try: chips (no D-176 availability suffixes or off-flag Meanwhile labels)."
+    },
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-footer-badges.md", "syncedTo": "D-477", "status": "done", "epic": "ROADMAP", "id": "OPS-footer-badges", "title": "Landing footer: a 'Featured on' row with the StartupBase and Startup Fame badges, crawlable in the prerendered HTML, at 1280 and 390", "tier": 3, "lane": "ops-footer-badges", "branch": "agent/instinct/footer-badges", "dependsOn": [], "owns": ["scripts/prerender-public-pages.tsx", "client/src/pages/goal/how-it-works/LandingProofSections.tsx", "client/src/pages/goal/how-it-works/landingFooterBadges.test.tsx", "docs/plans/OPS-footer-badges.md"], "note": "Owner coordinator request, Dec 6 2026. Static markup only; verbatim badge links and images."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-seo-what-is", "title": "SEO and LLM visibility: a crawlable 'What is skipwait.me' page with FAQPage schema, one definition line across surfaces, a single homepage H1", "tier": 3, "lane": "ops-seo-what-is", "branch": "agent/instinct/seo-what-is", "dependsOn": [], "owns": ["server/sitemapRoutes.test.ts", "docs/plans/GOAL_UI_COVERAGE.md", "client/src/content/guides.ts", "shared/publicRoutes.ts", "shared/sitemap.ts", "client/src/App.tsx", "client/src/lib/goalSurfaces.ts", "functions/_middleware.ts", "server/cspReport.ts", "shared/feedback.ts", "shared/landingContent.ts", "scripts/prerender-public-pages.tsx", "client/public/llms.txt", "client/src/pages/GuidePage.tsx", "client/src/pages/goal/policy/GoalGuidePage.tsx", "client/src/pages/goal/how-it-works/", "client/src/pages/whatIsSkipwait.test.tsx", "server/cspReport.test.ts", "docs/plans/OPS-seo-what-is.md"], "note": "Owner coordinator request, Dec 6 2026. Referral wording only; facts from the product, no rivals, no stats."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-seo-jrp", "title": "SEO: improve /job-referral-platforms title, meta, H1, comparison table and FAQ", "tier": 3, "lane": "ops-seo-jrp", "branch": "agent/instinct/seo-jrp", "dependsOn": [], "owns": ["client/src/content/guides.ts", "shared/publicRoutes.ts", "shared/sitemap.ts", "client/src/App.tsx", "client/src/lib/goalSurfaces.ts", "functions/_middleware.ts", "server/cspReport.ts", "server/cspReport.test.ts", "shared/feedback.ts", "shared/landingContent.ts", "scripts/prerender-public-pages.tsx", "client/public/llms.txt", "client/src/pages/GuidePage.tsx", "client/src/pages/goal/policy/GoalGuidePage.tsx"], "note": "Owner coordinator request, Dec 6 2026. Copy from the Manicule positioning package; facts only from the product, no rivals, no unsourced numbers."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-seo-vs-boards", "title": "SEO: new /skipwait-vs-job-boards page (referral vs job boards)", "tier": 3, "lane": "ops-seo-vs-boards", "branch": "agent/instinct/seo-vs-boards", "dependsOn": [], "owns": ["server/sitemapRoutes.test.ts", "docs/plans/GOAL_UI_COVERAGE.md", "client/src/content/guides.ts", "shared/publicRoutes.ts", "shared/sitemap.ts", "client/src/App.tsx", "client/src/lib/goalSurfaces.ts", "functions/_middleware.ts", "server/cspReport.ts", "server/cspReport.test.ts", "shared/feedback.ts", "shared/landingContent.ts", "scripts/prerender-public-pages.tsx", "client/public/llms.txt", "client/src/pages/GuidePage.tsx", "client/src/pages/goal/policy/GoalGuidePage.tsx"], "note": "Owner coordinator request, Dec 6 2026. Copy from the Manicule positioning package; facts only from the product, no rivals, no unsourced numbers."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-seo-for-employees", "title": "SEO: new /for-employees page (refer people at your company)", "tier": 3, "lane": "ops-seo-for-employees", "branch": "agent/instinct/seo-for-employees", "dependsOn": [], "owns": ["server/sitemapRoutes.test.ts", "docs/plans/GOAL_UI_COVERAGE.md", "client/src/content/guides.ts", "shared/publicRoutes.ts", "shared/sitemap.ts", "client/src/App.tsx", "client/src/lib/goalSurfaces.ts", "functions/_middleware.ts", "server/cspReport.ts", "server/cspReport.test.ts", "shared/feedback.ts", "shared/landingContent.ts", "scripts/prerender-public-pages.tsx", "client/public/llms.txt", "client/src/pages/GuidePage.tsx", "client/src/pages/goal/policy/GoalGuidePage.tsx"], "note": "Owner coordinator request, Dec 6 2026. Copy from the Manicule positioning package; facts only from the product, no rivals, no unsourced numbers."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-seo-summary", "title": "SEO: category summary sentence atop /about and /pricing", "tier": 3, "lane": "ops-seo-summary", "branch": "agent/instinct/seo-summary", "dependsOn": [], "owns": ["client/src/pages/goal/policy/", "client/src/pages/Pricing.tsx", "shared/publicRoutes.ts", "shared/sitemap.ts", "client/src/App.tsx", "client/src/lib/goalSurfaces.ts", "functions/_middleware.ts", "server/cspReport.ts", "server/cspReport.test.ts", "shared/feedback.ts", "shared/landingContent.ts", "scripts/prerender-public-pages.tsx", "client/public/llms.txt", "client/src/pages/GuidePage.tsx", "client/src/pages/goal/policy/GoalGuidePage.tsx"], "note": "Owner coordinator request, Dec 6 2026. Copy from the Manicule positioning package; facts only from the product, no rivals, no unsourced numbers."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-faq-privacy", "title": "Homepage FAQ: reviewers see the role and note, not your name or resume, until they accept (match server behavior)", "tier": 3, "lane": "ops-faq-privacy", "branch": "agent/instinct/faq-privacy", "dependsOn": [], "owns": ["shared/landingContent.ts", "client/src/pages/", "scripts/", "docs/plans/OPS-seo-what-is.md"], "note": "Owner coordinator decision Dec 6 2026: the code is the truth (server/db.ts canAccessReferralAttachment)."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-seo-tech", "title": "SEO: technical gaps (llms-full.txt, security.txt, favicon.ico, IndexNow key, headers)", "tier": 3, "lane": "ops-seo-tech", "branch": "agent/instinct/seo-tech", "dependsOn": [], "owns": ["client/public/", "functions/_middleware.ts", "docs/plans/OPS-seo-what-is.md"], "note": "Owner directive Dec 6 2026 4:54 PM IST: everything search engines and LLMs look for. Static files only."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-seo-apply-page", "title": "SEO: new /how-to-apply-for-jobs page (job applying platforms, referral-led)", "tier": 3, "lane": "ops-seo-apply", "branch": "agent/instinct/seo-apply", "dependsOn": [], "owns": ["server/sitemapRoutes.test.ts", "docs/plans/GOAL_UI_COVERAGE.md", "client/src/content/guides.ts", "shared/publicRoutes.ts", "shared/sitemap.ts", "client/src/App.tsx", "client/src/lib/goalSurfaces.ts", "functions/_middleware.ts", "server/cspReport.ts", "server/cspReport.test.ts", "shared/feedback.ts", "shared/landingContent.ts", "scripts/prerender-public-pages.tsx", "client/public/llms.txt", "client/src/pages/GuidePage.tsx", "client/src/pages/goal/policy/GoalGuidePage.tsx"], "note": "Owner directive Dec 6 2026 4:54 PM IST. Facts only from the product, no rivals, no unsourced numbers."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-seo-applying-platforms", "title": "SEO: new /job-applying-platforms page (where to apply and how to get your application read)", "tier": 3, "lane": "ops-seo-applying", "branch": "agent/instinct/seo-applying", "dependsOn": [], "owns": ["server/sitemapRoutes.test.ts", "docs/plans/GOAL_UI_COVERAGE.md", "client/src/content/guides.ts", "shared/publicRoutes.ts", "shared/sitemap.ts", "client/src/App.tsx", "client/src/lib/goalSurfaces.ts", "functions/_middleware.ts", "server/cspReport.ts", "server/cspReport.test.ts", "shared/feedback.ts", "shared/landingContent.ts", "scripts/prerender-public-pages.tsx", "client/public/llms.txt", "client/src/pages/GuidePage.tsx", "client/src/pages/goal/policy/GoalGuidePage.tsx"], "note": "Owner directive Dec 6 2026, Manicule brief. Facts only; Jobvite figures only as already sourced on site; no rivals."}
   ]
 }
