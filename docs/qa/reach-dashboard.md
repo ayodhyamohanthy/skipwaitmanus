@@ -64,10 +64,11 @@ rendered UI, feature completion or a later release identity. Collection remains 
 
 - [ ] Complete explicit-action recorder callers and the independent Search reach panel
   in `/admin/flow-health`; preserve existing search/composer behavior and the off gate.
-- [ ] Add and run `e2e/reach.e2e.ts` against the real server and isolated MySQL:
-  composed admission/report, same-action replay/concurrency, aliases, UTC midnight/week
-  boundaries, failed supply as unknown, denial/no-store and retention while off.
-  Preserve existing migration/store proof; no production fixture writes.
+- [x] Add and run `e2e/reach.e2e.ts` against the actual Express routes and isolated
+  MySQL: composed admission/report, replay/concurrency, aliases, UTC midnight/week,
+  unknown supply, denial/no-store, retention while off and transactional recovery.
+  All 22 migration/store/HTTP cases pass. Identity, supply and capture are injected
+  fixtures; full application authentication/browser acceptance remains pending.
 - [ ] Prove consent, non-event exclusion, immutable retries and uninterrupted navigation
   on every company/job selection path. Inspect requests, persistence and sanitized
   errors for privacy canaries; no query, identity, witness or action-ID logs.
@@ -90,9 +91,51 @@ rendered UI, feature completion or a later release identity. Collection remains 
 
 ## Tests and recovery
 
-Runtime test results are **pending**. Attach the exact commands, source SHA, database
-scope, actual output and capture/run links when executed. No new runtime tests were
-run for this docs-only receipt; the intended composed suite above is still pending.
+Fresh execution by `Cline GPT-6 · 629e`, December 7, 2026: official takeover
+`3c6ddbdbb` preserves every published predecessor commit; `47468a843` integrates
+main `00c8584a8`. The actual published #2278 head contained documentation but no
+`e2e/reach.e2e.ts`, despite its description claiming that suite. This continuation
+adds the missing test and replaces that claim with observed output. Current
+instructions, D-430–D-478, #2278 and the actual #2137 merge were inspected. No
+package/lockfile change or dependency installation occurred; dependencies use the
+existing shared symlink. No old worktree or unpublished sidecar was modified.
+
+The actual routes, signer, evidence reducer, report, transactional Drizzle store,
+retention and immutable migration 0132 run together against task-owned local
+MySQL 8.0.46. Identity resolution, directory supply and failure capture are explicit
+fixtures; this is not production authentication, complete middleware or UI proof.
+Each scenario creates/drops only its random local database and verifies a preserved
+unrelated fixture. No provider, production database, payment or notification runs.
+
+```text
+NODE_ENV=test BILLING_ENV=test TZ=UTC E2E_DATABASE_URL=<task-owned localhost database>
+pnpm exec playwright test -c <temporary database-only config>
+  e2e/reach-migration.e2e.ts, e2e/reach-store.e2e.ts, e2e/reach.e2e.ts
+22 passed (10.0m); no retries, skipped or unexpected cases
+```
+
+The six new cases cover concurrent identical-action delivery, distinct real repeats
+with canonical aliases and anonymous traffic, discovered-domain promotion/current
+presence without historical reclassification, UTC midnight/Monday, unknown evidence
+and unavailable outreach with scrubbed failures, denial/off before data access,
+switch-independent retention with expired replay, and transaction rollback followed
+by once-only same-action recovery. Standard CI automatically collects the new file.
+Test SHA-256: `b5248a034c02619a980e2195ef98d4def171bf4b739fe749cb58015e2ebee4d0`.
+
+The first unit run passed all 192 server/shared REACH tests; the client helper
+worker failed to start before Vitest's startup timeout on the busy host. The isolated
+client rerun and both project/E2E typechecks are still running at this checkpoint;
+no passing result is claimed yet. The temporary E2E typecheck initially failed to
+resolve Vite types outside the repository; its config was corrected without any
+source/dependency change. Required CI remains pending on the final candidate.
+
+Registry validation passes through D-478; only REACH-ui/REACH-dashboard rows change,
+with all 772 IDs/order and unrelated rows preserved. Direct scope validation passes;
+the normal scope CLI hit `ENOBUFS` reading the large registry and is not accepted as
+passing evidence. `git diff --check` passes. No runtime/bundle change or production
+build is claimed for this test/docs checkpoint. Browser captures, invitation counts,
+canonical administrator acceptance, activation and scoped 24-hour observation remain
+unverified; both retained rows stay `todo` and `REACH_TELEMETRY_ENABLED=false`.
 
 Follow [packet §8](../plans/REACH-dashboard.md#8-acceptance-recovery-and-completion):
 rollback sets `REACH_TELEMETRY_ENABLED=false`, stopping collection, witnesses and UI
