@@ -498,6 +498,78 @@ IDs are unique and never reused: immediately before committing a new entry, fetc
 | D-477 | 2026-12-05 | **Adopt worth-it Vibecode `webapp/` UI & UX patterns into SkipWait's Goal UI while keeping WorkOS auth, Chargebee pricing, R2 privacy, `--g-*` tokens, and zero-fake-data rules (owner instruction, Dec 5 2026; rated 9/10).** (1) **Owner direction.** Reviewed the exported Vibecode `webapp/` bundle and approved landing its four highest-leverage UX patterns into production SkipWait: (a) **`GoalShell.tsx` (`SHELL-sidebar-240`, `docs/plans/SHELL-sidebar-240.md`):** widen desktop rail `--g-rail-w` from `104px` to `240px` labeled sidebar (`#fafafa`, right hairline) with wordmark + `BETA` badge header, labeled rows (`Find` `/explore`, `Ask` `/ask`, `Refer` via `referrerSignInHref()`/`/queue`, `My Referrals` `/requests`, verified `Queue` `/queue`, `Inbox` `/inbox`, and flagged `Warm Paths` `/warm-paths` + `Agents` `/agents` shown only when enabled per `D-153`), bottom-left `Claim offer BETA` and `Give Feedback` slots (when enabled, hidden on referrer surfaces/`D-055`), legal `More` disclosure and bordered `AccountSlot`/`Sign in` box, plus `56px` mobile bottom bar; active row uses `bg-g-ink text-g-surface` (never `data-g-primary`). (b) **Hero, dual Universal Search + Location bar & `Try:` chips (`SEARCH-dual-bar-chips`, `docs/plans/SEARCH-universal.md`, after `SEARCH-universal`):** adopt the dual search + location pill (`Job title, company or job link` + divider + `City, country or Remote` + `Search`) and quick `Try:` chips (`Wipro`, `Stripe`, `Engineer in Bengaluru`, `Remote roles`) under `D-449`'s `"Get referred by people who work there."` hero. (c) **4-column `/plans` + INR/USD toggle (`PLANS-four-col-toggle`, `docs/plans/SHELL-sidebar-240.md` & `docs/plans/OFFER-early-bird-claim.md`):** `Free` `$0`/`₹0` column beside the 3 `PLAN_FAMILY` columns, `BETA · Early bird pricing` pill header, inline `₹ INR / $ USD` toggle honoring `?currency=`, and highlighted `Mid to Senior` card (`border-2 border-g-ink`) with frozen `D-219` prices, real Chargebee checkout, referrer read-only `D-055` enforcement and static fetch-free `/pricing` (`GoalPricing.tsx`). (d) **`/ask` layout & `Network`/`Warm Paths` patterns (`ASK-insider-layout`, `WARM-ui`, `CIRCLE-ui`, `DRIVE-ui`, `PITCH-ui`):** `Private referral request` / `Ask a verified insider.` numbered step cards and `Before you send:` box inside `Ask.tsx` (preserving `"Get referred."` goal contract & `useAskComposer`), plus browser-memory `Connections.csv` parser (`parseLinkedInConnectionsInBrowser`, `0 bytes uploaded` badge, consent check, clear button) and `CirclesAndDrivesSection` / `PitchBuilder` UX adapted to `--g-*` tokens and real server APIs. (2) **Explicitly rejected from Vibecode.** Demo `localStorage`/header auth (`D-030` WorkOS stays sole auth), `/api/credits/claim-sandbox-plan` checkout bypass, hardcoded 8-company/spot/circle/drive fixtures and `"Try with sample Connections.csv"` / sample PDF buttons (`D-086`/`D-087`), and `(Verified insiders)` / `(Pool + Meanwhile)` / `[Insiders]` / `[Open pool]` availability badges on browse/search lists (`D-176`). | Vibecode `webapp/` export (`GoalShell.tsx`, `Index.tsx`, `Pricing.tsx`, `Network.tsx`, `Seeker.tsx`, `CirclesAndDrivesSection.tsx`, `PitchBuilder.tsx`); owner prompt Dec 5 2026; `DESIGN.md`, `GoalShell.tsx`, `PlansV2.tsx`, `Ask.tsx` | Amends `DESIGN.md` desktop rail width (`104px` -> `240px` labeled sidebar); builds on `D-030`, `D-055`, `D-086`, `D-087`, `D-150`, `D-153`, `D-176`, `D-180`, `D-219`, `D-449`, `D-472`, `D-474`, `D-475`, `D-476`. Affects tasks: OFFER-claim-button-shell, OFFER-early-bird-pricing-ui, WARM-ui, CIRCLE-ui, DRIVE-ui, PITCH-ui. | adopted - owner instruction (Claude Code) |
 | D-478 | 2026-12-06 | **Two-Sided Mutual Quality Rating, Scoring & Referral-to-Interview Ratio Check (`TRUST-scoring-*`): score both referrers (`confirmed referrals -> landed interviews`) and seekers (`decided requests -> landed interviews`) privately with an honest accountability check while protecting monetization, anonymity and unproven users (owner instruction, Dec 6 2026; rated 9.5/10 under `D-434` / `D-447` / `D-457`).** (1) **Owner direction.** "job seekers and job referrers both have rating and scoring . for referrers: no of referrals/ landed interview . seeker ratings will be dependent on no of referral requests/ landed interviews something like this we should improve so that theres a check". (2) **Referrer Effectiveness Rating & Accountability Check.** Tracks confirmed `"Referred"` referrals vs strictly corroborated `landedInterviews` (seeker-confirmed `"interview"` / `"offer"` or verified outcome — never uncorroborated referrer self-claims), timely response speed (within 72 h), and accepted-claim completion rate (avoiding 48 h / 5 d lapses). Computes `interviewYieldPct`, `referralsPerInterview`, and a 0–100 private effectiveness score (`55` interview yield normalized at 50% + `25` claim completion + `20` timely reply) once `confirmedReferrals >= 3`, flagging a private `low_interview_yield` check at `confirmedReferrals >= 5 && landedInterviews === 0` or `high_claim_lapse`. (3) **Seeker Signal Rating & Pre-Send Quality Check (`D-457` revenue guard).** Computes `interviewYieldPct` and `requestsPerInterview` strictly over `decidedRequests` (requests reviewed/declined/referred by verified employees) — **never** counting `waiting`/unclaimed Open Pool requests, never scoring `< 3` decided requests as low, and surfacing a non-blocking pre-send readiness nudge (`low_interview_yield` at `decidedRequests >= 5 && landedInterviews === 0`) that routes seekers to `PitchBuilder` / `Reasons Coach` without blocking paid or free sends (`D-457`). (4) **Privacy, fairness & rollout (`TRUST_SCORING_ENABLED = false`).** Scores and exact ratios remain private (no public leaderboards or paid rank boosts under `D-104`, no guaranteed interview claims under `D-323`, referrers stay unpaid under `D-055`); before acceptance, referrers see only anonymized pitch readiness (`D-019(e)`). Registered as five file-owned v1.1 rows (`TRUST-scoring-contracts` .. `TRUST-scoring-release`) in `docs/plans/TRUST-two-sided-scoring.md`; also adds `client/src/test/goalPagesBoundary.test.ts` to `DM-KIT-contracts-ui.owns` in `docs/plans/assignments.json` so `ReferrerDmKit.tsx` can carry a reviewed `AUDITED` entry (`D-241`). | Owner instruction Dec 6 2026; `server/db.ts` (`getPrivateReferrerImpactSummary`), `shared/shareImpactCard.ts` (`IMPACT_MIN_ANSWERED = 3`), `docs/plans/OUTCOME-tracking.md`, `docs/plans/TRUST-two-sided-scoring.md` | Builds on `D-019(e)`, `D-055`, `D-104`, `D-323`, `D-426`, `D-434`, `D-447`, `D-454`, `D-457`, `D-476`. Affects tasks: DM-KIT-contracts-ui, TRUST-scoring-contracts, TRUST-scoring-migration, TRUST-scoring-backend, TRUST-scoring-ui, TRUST-scoring-release. | adopted - owner & C-suite decision |
 
+### December 7 request-sharing publication ruling (D-200/D-427/D-430)
+
+Official independent unblock `GPT-6.1 Sol · 3e60`, architect claim `eb422ff0c`,
+checked main `1de16ae7ea0a13b4161af8f8ec745b6ba21df70d`, current entry docs,
+the sharing/XP packets and source against decisions through D-478. The prior
+December 6 block by `ZCode GPT-6.1 Sol · ef4b` remains evidence in draft
+[PR #2158](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2158), head
+`1226c2c8b77a031c94117c8a13817cc7190a461a`;
+[green CI 47556794446](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47556794446)
+is prior evidence, not validation of this ruling or a storage implementation.
+The stale unresolved-boundary wording on that carrier must be reconciled when
+the builder integrates this ruling, never imported as current direction.
+
+**Evidence and ruling:** `XP-request-role-title` §2.1 and `server/db.ts:2420`
+mark every synthetic company-request job private, including catalog,
+opportunity, pasted-link and linkless targets. `server/privateReferralJob.ts`
+keeps them out of public jobs and saved roles. This exclusion is independent
+of D-427's explicitly owner-confirmed company/safe-role post: a proven native
+pending company request, waiting or visible, may supply that dedicated minimal
+projection while its backing job remains private. Sharing never clears or
+backfills the private bit, relaxes the predicate, public indexes or saves, or
+publishes a whole job/request DTO. Noncompany, custom private-job and ambiguous
+legacy sources deny; a positive title or client tag proves nothing.
+
+Creation, every public read and resolve must prove the exact
+`referralRequests.jobId = jobs.id` relationship, non-null
+`referralRequests.idempotencyKey`, expected `jobs.isPrivateReferral = true`,
+canonical ownership and current listed directory identity resolved from stored
+`jobs.company`, plus pending lifecycle, token, suspension, own-employer, strict
+block and sandbox checks. Migration 0130 already uses that exact join/non-null
+key as a company-request witness; the legacy existing-job creator lacks it.
+The private bit alone is insufficient. Missing/inconsistent evidence denies;
+authorization-read failure remains a sanitized 503. No independent durable
+publication-confidentiality veto column was found; any actual independent veto
+encountered still denies. Do not invent a column or default it to false.
+
+The same `SHARE-storage` builder must first replace the ambiguous internal
+`isPrivate:false` requirement in `requestSharePublicationSchema` with strict,
+server-derived `kind:'company_request'`, then parse only allowlisted facts after
+eligibility. A raw private-job parameter or kind tag is no authorization shortcut.
+POST remains exactly `{operationId}` and public DTOs remain unchanged. Role text
+comes only from an independently proven exact catalog source or the XP
+server-owned snapshot tied to this validated request/company; XP clones use
+`presentation` because the request stores no `catalogJobId`. Never infer a
+catalog tag from a similar URL/title or fall back to raw `jobs.title`, private
+URLs or notes. Missing, generic, sentinel, unsafe or unproven role text becomes
+`an open role` only after request eligibility passes. Exact preview/consent,
+hash-only revocation and dynamic rechecks remain required. Sharing changes no
+review, delivery, claim, document grant, charge, notification or rank.
+
+The [packet](plans/SHARE-waiting-request.md#311-december-7-execution-ruling-and-required-proof)
+requires the builder's exact query/witness documentation and source/consumer
+regression matrix before runtime work. Add only `shared/requestSharing.ts`,
+`shared/requestSharing.test.ts` and `server/requestSharingContracts.test.ts` to
+that row's existing owns, update its execution note and stamp D-478. No row,
+carrier, dependency, order or status changes; other children consume the existing
+public DTO/native flow. Affects tasks: SHARE-storage.
+
+Recommendation **9/10**: preserve the authorized L2 share moment with stronger
+source/privacy guards. Human: the seeker wants reach without identity/file
+exposure; the employee expects a voluntary private decision, without pressure.
+Social currency (Berger 2013) and autonomy (Ryan & Deci 2000), as cited in
+`docs/PSYCHOLOGY.md`, support explicit preview and the user's choice to post.
+Strongest downside: outside copies expose the social account's job search and
+cannot be revoked, while ambiguous historical sources lose sharing eligibility.
+Use the packet's existing adoption/verified-continuation/annoyance measures after
+release; no uplift is claimed. Its D-437 precheck covers every audience, device,
+language, entry path, country, network and accessible failure/revocation state;
+the scoped runtime, MySQL, browser and live proof is still owed, not 10/10 achieved.
+This is a bounded execution ruling under existing authority, not a new numbered
+owner decision, runtime fix, migration receipt, activation or blanket privacy change.
+
 ### December 6 full-description published-carrier continuation (D-200/D-309/D-378)
 
 Official unblock `Cline · 5f37`, lock `3c5432830`, checked main

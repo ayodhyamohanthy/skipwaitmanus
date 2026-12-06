@@ -65,6 +65,12 @@ Public links expose only company/safe role and confer no review or routing
 rights; native work-code verification, private review and charging apply.
 Creation starts off. This is planning, not runtime, migration or activation proof.
 
+The December 7 storage ruling permits owner-confirmed company/safe-role facts
+from a proven native pending company request while its backing job stays private;
+ambiguous sources deny. `SHARE-storage` owns the prerequisite internal contract
+correction and query/source regressions; public-job exclusions and native
+work-code, review and charging rules remain authoritative.
+
 ## Reasons-coach execution (D-426/D-428/D-430)
 
 `docs/plans/REASONS-coach-release.md` registers five file-owned contracts,
