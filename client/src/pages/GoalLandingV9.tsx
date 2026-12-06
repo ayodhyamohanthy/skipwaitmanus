@@ -15,8 +15,9 @@ import { GoalLanguageConsent } from "@/components/goal/GoalLanguageConsent";
 import { BetaBadge, BetaNoticeLine } from "@/components/BetaNotice";
 import { Kicker, Reveal } from "./GoalLanding";
 import { LandingFooter, LandingProofSections } from "./goal/how-it-works/LandingProofSections";
+import { HeroLogoSlot } from "./goal/home/HeroLogoSlot";
 import { CompanyLogoGrid } from "./goal/home/CompanyLogoGrid";
-import { GOAL_LANDING_BAND_H2, GOAL_LANDING_BAND_LEAD, GOAL_LANDING_H1, GOAL_LANDING_H1_SOURCE_HREF, GOAL_LANDING_H1_SOURCE_TEXT, GOAL_LANDING_H1_SOURCE_WORD, GOAL_LANDING_HERO_CTA, GOAL_LANDING_HERO_LEAD, GOAL_LANDING_KICKER } from "@shared/landingContent";
+import { GOAL_LANDING_BAND_H2, GOAL_LANDING_BAND_LEAD, GOAL_LANDING_BENEFIT, GOAL_LANDING_H1_NAMES, GOAL_LANDING_H1_PREFIX, GOAL_LANDING_H1_SOURCE_HREF, GOAL_LANDING_H1_SOURCE_TEXT, GOAL_LANDING_H1_SOURCE_WORD, GOAL_LANDING_HERO_CTA, GOAL_LANDING_HERO_LEAD, GOAL_LANDING_KICKER } from "@shared/landingContent";
 
 // Benefit-led copy (owner 17:59:41 phonemsg-01M5F70MEJM3WQEYVW9JZJKP6N; designer m3do sheets relayed by
 // main 18:02): the V9 steps and trust arrays now live with the proof sections
@@ -104,9 +105,10 @@ export default function GoalLandingV9() {
       <section className="border-b border-g-hairline">
         <div className="mx-auto max-w-[1120px] px-5 pb-16 pt-14 gdesk:px-8 gdesk:pb-14 gdesk:pt-12">
           <Kicker>{GOAL_LANDING_KICKER}</Kicker>
-          <h1 className="mt-4 max-w-[1000px] text-[32px] font-semibold leading-[1.08] tracking-[-0.035em] gdesk:text-[48px]">{GOAL_LANDING_H1}</h1>
+          <h1 className="mt-4 max-w-[1056px] text-[32px] font-semibold leading-[1.08] tracking-[-0.035em] gdesk:text-[48px]">{GOAL_LANDING_H1_PREFIX} <HeroLogoSlot /><span className="sr-only">{GOAL_LANDING_H1_NAMES}</span></h1>
+          <p className="mt-4 max-w-[720px] text-[18px] font-medium leading-[1.4] text-g-ink">{GOAL_LANDING_BENEFIT}</p>
+          <p className="mt-1 max-w-[720px] text-[12px] leading-[1.45] text-g-ink-3">{GOAL_LANDING_H1_SOURCE_TEXT.split(GOAL_LANDING_H1_SOURCE_WORD)[0]}<a href={GOAL_LANDING_H1_SOURCE_HREF} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{GOAL_LANDING_H1_SOURCE_WORD}</a>{GOAL_LANDING_H1_SOURCE_TEXT.split(GOAL_LANDING_H1_SOURCE_WORD)[1]}</p>
           <p className="mt-4 max-w-[720px] text-g-body leading-[1.55] text-g-ink-2">{GOAL_LANDING_HERO_LEAD}</p>
-          <p className="mt-2 max-w-[720px] text-[12px] leading-[1.45] text-g-ink-3">{GOAL_LANDING_H1_SOURCE_TEXT.split(GOAL_LANDING_H1_SOURCE_WORD)[0]}<a href={GOAL_LANDING_H1_SOURCE_HREF} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{GOAL_LANDING_H1_SOURCE_WORD}</a>{GOAL_LANDING_H1_SOURCE_TEXT.split(GOAL_LANDING_H1_SOURCE_WORD)[1]}</p>
           <SearchCTA />
           <p className="mt-3 text-[13px] text-g-ink-3">Explore before signing in.</p>
           <div className="mt-3"><BetaNoticeLine tone="goal" /></div>
