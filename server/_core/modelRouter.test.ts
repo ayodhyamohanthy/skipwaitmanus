@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { modelRouterConfigured, routeChat } from "./modelRouter";
+import { admitAiProviderAttempt, aiCapFallback, modelRouterConfigured, routeChat } from "./modelRouter";
 import type { DurableLimitStore } from "./durableRateLimit";
 import { createMemoryDurableLimitStore, type MemoryDurableLimitStore } from "./memoryDurableLimitStore";
 
@@ -86,9 +86,12 @@ describe("model router", () => {
   });
 
   it("passes a deadline to the provider so a hung model cannot hang a request", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
     const calls = stubFetch(async () => completion("ok"));
     await routeChat({ ...IDENTITY, system: "s", user: "u", fallback: FALLBACK });
     expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
+    expect(timeout).toHaveBeenCalledWith(30_000);
+    expect(z.object({ max_tokens: z.literal(700) }).parse(JSON.parse(String(calls[0].init.body)))).toEqual({ max_tokens: 700 });
   });
 
   it("falls back instead of throwing when the provider answers with an error", async () => {
@@ -111,6 +114,57 @@ describe("model router", () => {
     const calls = stubFetch(async () => completion("should never be used"));
     await expect(routeChat({ ...IDENTITY, system: "s", user: "u", fallback: FALLBACK })).resolves.toBe(FALLBACK);
     expect(calls).toEqual([]);
+    expect(usageMocks.store).not.toHaveBeenCalled();
+  });
+
+  it.each([null, { choices: [] }, { choices: [{ message: { content: 42 } }] }])("keeps the original fallback for malformed provider output %j", async body => {
+    stubFetch(async () => ({ ok: true, json: async () => body }));
+    await expect(routeChat(usageInput())).resolves.toBe(FALLBACK);
+    expect(Array.from(usageStore.rows.values(), row => row.hitCount)).toEqual([1, 1]);
+  });
+
+  it("logs only closed failure codes, without reading provider errors or leaking private text", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const providerBody = vi.fn(async () => "private provider response");
+    stubFetch(async () => ({ ok: false, status: 503, text: providerBody }));
+    await expect(routeChat(usageInput())).resolves.toBe(FALLBACK);
+    stubFetch(async () => { throw new Error("private upstream exception"); });
+    await expect(routeChat(usageInput())).resolves.toBe(FALLBACK);
+    usageMocks.store.mockRejectedValue(new Error("private database exception"));
+    await expect(routeChat(usageInput())).resolves.toBe(FALLBACK);
+    expect(providerBody).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalled();
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/private|candidate|sk_router_test_key|Draft only facts/i);
+  });
+
+  it("uses one no-retry policy and shared deadline for legacy model discovery and completion", async () => {
+    delete process.env.AI_MODEL;
+    usageMocks.legacy.forgeApiUrl = "https://legacy.example.test";
+    usageMocks.legacy.forgeApiKey = "test-only-legacy-key";
+    const deadline = new AbortController().signal;
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline);
+    await expect(routeChat({ ...usageInput(), tool: "smart_pitch" })).resolves.toBe("legacy provider draft");
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(30_000);
+    expect(usageMocks.listLLMModels).toHaveBeenCalledExactlyOnceWith({ retry: "none", signal: deadline });
+    expect(usageMocks.invokeLLM).toHaveBeenCalledExactlyOnceWith({
+      model: "gpt-5-mini", messages: [{ role: "system", content: "Draft only facts" }, { role: "user", content: "Private candidate note" }],
+      maxTokens: 700, costContext: { tool: "smart_pitch" },
+    }, { retry: "none", signal: deadline });
+  });
+
+  it("does not start a legacy completion after model discovery exhausts the deadline", async () => {
+    delete process.env.AI_MODEL;
+    usageMocks.legacy.forgeApiUrl = "https://legacy.example.test";
+    usageMocks.legacy.forgeApiKey = "test-only-legacy-key";
+    const controller = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    usageMocks.listLLMModels.mockImplementationOnce(async () => {
+      controller.abort();
+      return { data: [{ id: "gpt-5-mini" }] };
+    });
+    await expect(routeChat(usageInput())).resolves.toBe(FALLBACK);
+    expect(usageMocks.invokeLLM).not.toHaveBeenCalled();
+    expect(Array.from(usageStore.rows.values(), row => row.hitCount)).toEqual([1, 1]);
   });
 });
 
@@ -253,6 +307,21 @@ describe("durable AI admission", () => {
     expect(attempt).toHaveBeenCalledTimes(20);
     const result = z.object({ items: z.array(z.object({ title: z.string(), body: z.string(), action: z.string() })), notice: z.string() }).parse(JSON.parse(raw));
     expect(result.items).toEqual(fallback.items);
+    expect(result.notice).toMatch(/midnight UTC/i);
+  });
+
+  it("shares admission with other AI helpers through the exported gate", async () => {
+    for (let i = 0; i < 20; i++) await expect(admitAiProviderAttempt(IDENTITY.canonicalPersonId)).resolves.toBe("allowed");
+    await expect(admitAiProviderAttempt(IDENTITY.canonicalPersonId)).resolves.toBe("rate_limited");
+    expectCapFallback(await routeChat(usageInput()));
+    expect(attempt).not.toHaveBeenCalled();
+    usageMocks.store.mockResolvedValue(null);
+    await expect(admitAiProviderAttempt(47000)).resolves.toBe("unavailable");
+  });
+
+  it.each(["not JSON", "null", "[]"])("returns valid structured cap feedback even for an invalid fallback %s", fallback => {
+    const result = z.object({ fallback: z.string(), notice: z.string() }).parse(JSON.parse(aiCapFallback(fallback, "json")));
+    expect(result.fallback).toBe(fallback);
     expect(result.notice).toMatch(/midnight UTC/i);
   });
 });
