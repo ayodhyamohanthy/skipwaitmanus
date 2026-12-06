@@ -1677,6 +1677,52 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Action: correct the prospective public confirmation to the service's six-digit code input; retain private receipt acquisition and unchanged persisted v1 proof. Existing failed CI 47595872085 is the red evidence; post-edit checks and exact required CI remain to be recorded on #2128. Strongest counterargument: green contract tests alone leave the actual routes, selected-session authority, durable admission and hand-back composition unfinished. No switch, provider, migration, money, legal or founder-rule change; no new numbered decision.
 - Cursor: D-053 after this slice. Prior history and outstanding acceptance remain; this is not a platform-wide 10/10 verdict.
 
+### 2026-12-06, Cline GPT-6.1 Sol · 1886 (private outcome contracts)
+
+- Receipt: main `760b554e9`, integrated `7a399fc8f`; current instructions,
+  BRIEF/PRD/AGENTS, continuity/collaboration/gate, queue/roadmap, OUTCOME packet,
+  predecessor `48fc7d91d` and D-432–D-477 read. Official takeover `331d7129f`
+  preserves every predecessor commit; two inherited suites first fail for the
+  missing contract module, then pass all 48 original checks. No prior carrier PR.
+- No new numbered decision since the preceding review. First five open feedback
+  rows retain D-031/D-204 (10/10 free-only), D-048/D-150 (9/10; their UI/release
+  still owes viewport proof), D-436 (10/10 deletion requirement), D-472 (9/10;
+  independent identity/diagnostic consent still needs API/UI proof). No reorder.
+- Next twenty active entries from the retained D-053 cursor, excluding superseded
+  D-056, consolidated D-066, and duplicate D-069. Ratings are goal fit, not delivery:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-053 | Active, order amended · 9/10 | Current version/FIFO picker ordering wins; this child creates no new priority. |
+| D-054 | Active, tools amended · 8/10 | Existing reach/funnel rows must prove consent-safe counts; no reports enter analytics. |
+| D-055 | Active, purchases amended · 10/10 constraint | Private records never reward, charge or rank a referrer. |
+| D-057 | Active, policy amended · 9/10 | Existing continuity release proves personal history and immediate old-company access loss. |
+| D-058 | Active, delegation amended · 9/10 | Autonomy still requires exact CI and the protected PR path. |
+| D-059 | Active, clauses amended · 10/10 constraint | Frozen founder rules and public-repo privacy remain; no personal report or secret is published. |
+| D-060 | Active · 9/10 | Optional reports create no pending action, email or pressure reminder. |
+| D-061 | Active, expiry superseded · 10/10 constraint | Existing no-expiry/reconfirmation tests own delivery timers; reports cannot change them. |
+| D-062 | Active · 9/10 | Existing capacity/delivery checks remain separate; outcome counts cannot allocate work. |
+| D-063 | Active, wording amended · 10/10 constraint | No claim that a report buys or confirms a referral; frozen money copy stays unchanged. |
+| D-064 | Active, timing amended · 8/10 | Founder outreach remains audience-gated and measured; contract counts are not supply proof. |
+| D-065 | Active · 10/10 constraint | No real payment QA or ledger mutation; existing money checks remain authoritative. |
+| D-067 | Active · 10/10 constraint | Reports never reopen DMs, grant documents, or revive retired paid plans. |
+| D-068 | Active · 9/10 | Contract, migration handoff, source-constant documentation and evidence move together. |
+| D-070 | Active, design amended · 9/10 | Existing outcome UI row must use Goal components and prove the real flow, not a reskin. |
+| D-071 | Active, design amended · 9/10 | Existing UI acceptance owns accessible 1280/390/320 captures; this is pure JSON. |
+| D-072 | Active, order amended · 9/10 | Picker dispatch preserves dependency and version order; no manual claim. |
+| D-073 | Active · 10/10 constraint | Current brief and decisions precede the old tests-only checkpoint. |
+| D-074 | Active, roles/review amended · 9/10 | Packet scope and exact required CI remain, without restoring a removed review gate. |
+| D-075 | Active, queue amended · 9/10 | Runnable slices remain separate; a contract passing does not certify storage or release. |
+
+- Action: implement strict schemas, whole-body replay bytes and deterministic
+  latest-first projections; keep activation off and both public privacy floors.
+  Autonomy (Ryan & Deci 2000, `docs/PSYCHOLOGY.md`) supports private, reversible
+  optional reports. Strongest counterargument: pure inputs cannot prove current
+  participant authorization or complete history. Existing storage/API/QA/release
+  rows retain locks, current access, real-MySQL and signed-in canonical evidence.
+  No new product, money, legal, provider or founder-rule decision.
+- Cursor: D-076 after this slice. No platform-wide 10/10 acceptance is claimed.
+
 ### 2026-12-06, GPT-6.1 Sol · 60ee (WARM contracts and next review slice)
 
 - Read receipt: main `760b554e9`, current BRIEF/PRD/instructions, continuity/collaboration/delegation/gate, board/roadmap, psychology, WARM packet and D-468–D-477. Official takeover `66d8dd33b` preserves claims/merges only; no prior parser or PR existed. Shared-clone waiter cancelled only for this session; the official isolated-clone claim won after three origin races. Dependencies use the existing symlink, with no install.
@@ -1774,6 +1820,38 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action: strict owner-only input/output, existing durable admission, bounded isolated PDF parsing and conservative original facts under the existing off switch. Strongest counterargument: heuristics can miss facts and a Node heap cap is not an OS security/RSS sandbox; omit uncertain fields, enforce page/text/time/concurrency limits, retain manual entry and prove real upload-to-apply in the existing release. No new policy, provider, migration, spending, legal wording or activation.
 - Cursor: D-096; prior history and missing product proof remain, not a platform-wide 10/10 verdict.
+
+### 2026-12-07, GPT-6.1 Sol · d8a4 (outcome contract integration)
+
+- Receipt: current main `99fee5b006`, official takeover `6371183f7`, existing [PR #2238](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2238); current brief/instructions/PRD, continuity/collaboration/gate, board/roadmap, OUTCOME packet, prior contract source/tests and D-431–D-478 read. Both inherited suites and all predecessor commits are retained. Shared dependencies are symlinked; no install or dependency change.
+- No numbered decision is newer than the preceding review. D-478 remains active, 9/10: corroborated private scores retain their separate sample/privacy/release proof and do not widen outcome reporting. The first five open feedback rows still rest on D-031/D-204 (10/10 free-only constraints), D-048/D-150 (9/10; their UI/release owns actual viewport proof), D-436 (10/10 erasure requirement) and D-472 (9/10; independent identity/diagnostic choices still need API/UI proof). No queue or reserved action changes.
+- Next twenty active entries from D-096, skipping superseded or draft-only entries; ratings concern surviving clauses under current amendments, not achieved acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-096 | Active · 9/10 | Independent reports preserve each participant's autonomy; existing composed QA owns the three-sided journey proof. |
+| D-097 | Active, gates amended · 10/10 constraint | The source switch stays off; exact required CI, not an old run, controls landing. |
+| D-099 | Active, public scope amended · 9/10 | Existing bonus release owns sourced neutral facts; outcome reports create no employer-confirmation claim. |
+| D-100 | Active · 9/10 | Existing security rows own their hardening proofs; this merge preserves all input/privacy guards. |
+| D-101 | Active · 9/10 | Existing domain-administration checks own mapping proof; no fuzzy company identity enters outcome counts. |
+| D-102 | Active, framing/gate amended · 9/10 | Current go-live and honest waiting rules win; fixture counts are not supply evidence. |
+| D-103 | Active, release completed · 9/10 | Existing lifecycle tests retain claim/deadline semantics; reports cannot trigger those transitions. |
+| D-104 | Active, public fields amended · 10/10 constraint | Both three-person floors remain; no per-referrer ranking or complementary totals. |
+| D-105 | Active, release separate · 9/10 | Existing win-card release owns voluntary truthful sharing; reporting stays independent of lifecycle labels. |
+| D-106 | Active, release separate · 9/10 | Existing impact-card release owns private aggregate and live proof; this child adds no public personal metric. |
+| D-107 | Active, off · 9/10 | Existing company-claim acceptance owns mailbox authority; outcome aggregation grants no employer access. |
+| D-108 | Active · 10/10 constraint | Public branding and historical internal identifiers remain unchanged. |
+| D-109 | Active, role/parallel rules amended · 9/10 | The official make-green claim preserves ownership; no manual task selection or removed review gate. |
+| D-111 | Active, gates amended · 9/10 | Approved building still needs exact CI; no contract-only production or activation claim. |
+| D-116 | Active · 9/10 | Decisions remain evidence-led and changeable; an unrelated flaky CI result does not justify weakening assertions. |
+| D-120 | Active, design amended · 9/10 | Existing outcome UI/release owns Goal components and real viewport proof; this integration changes no surface. |
+| D-121 | Active, slicing amended · 9/10 | The contract handoff is explicit; storage/API/UI/QA/release remain separate required children. |
+| D-123 | Active, reserved list amended · 10/10 constraint | Routine conflict resolution proceeds; prices, legal text, spending and founder rules stay untouched. |
+| D-125 | Active, off · 9/10 | Existing gifting acceptance owns payment/recovery proof; outcome reports transfer or grant nothing. |
+| D-126 | Active, reserved list retained · 9/10 | Merit does not waive consent, frozen money rules or required CI. |
+
+- Action: preserve both branches' feature declarations and execution/review receipts, retain main's compact brief, and advance only this child's decision-sync stamp. The prior failed [CI 47670762530](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47670762530) failed in unchanged `scripts/buildGazetteer.test.ts` on regenerated ZIP hashes; no assertion or gazetteer code is changed here. Post-integration proof belongs to #2238. Strongest counterargument: green pure contracts cannot establish current authorization, durable replay or a complete user journey; existing storage/API/QA/release rows retain those obligations. No new D-ID, schema, money, legal, provider or activation change.
+- Cursor: D-127; prior history and outstanding acceptance remain, not a platform-wide 10/10 verdict.
 
 ### 2026-12-07, GPT-6.1 Sol · 934d (alert contract reconciliation)
 
