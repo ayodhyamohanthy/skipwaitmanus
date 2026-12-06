@@ -468,9 +468,37 @@ owns return; no new reminder is promised. Agent target: read 2 + act 2 = 4/4
 through the same signed-in accessible browser controls. These targets do not
 claim completed canonical or real-device acceptance.
 
+## 5c. D-048-K-kit-plans-legacy: checkout-return checkpoint (December 6, 2026)
+
+Changeable execution direction under D-332/D-200: preserve the legacy plans rollback and
+checkout recovery; convert `PendingCheckoutReturn` presentation to Goal primitives using
+current copy only. Every state keeps its heading, body and destination, adds “Your next
+step” and one primary Goal action, and shows a checkmark only after confirmed activation.
+The receipt, three-attempt/focus retry logic, dates and provider contracts stay intact;
+this neither retires recovery nor enables sales. No price, provider, schema or configuration
+change. Other rollback components and full acceptance remain separate work in this row.
+
+10/10 criteria: truthful provider state and one clear next action; keyboard, screen-reader
+and phone usability; receipts and retries preserved through network failures. Human:
+the seeker returning from checkout fears a duplicate charge and wants a truthful outcome;
+use uncertainty reduction (Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`) through the
+existing confirming/active/expired copy, never an early success signal.
+
+Before source edits, the unchanged `PendingCheckoutReturn.test.tsx` suite with
+`LANG=en_US.UTF-8 pnpm exec vitest run client/src/components/plans/PendingCheckoutReturn.test.tsx --maxWorkers=1`
+ran eight tests: seven passed and only the Goal-presentation case failed at line 21
+because `.g-scope` was absent (18.16s). With the unchanged suite plus
+`client/src/test/goalDesignRatchet.test.ts`, the candidate passes 8/8 return tests and
+19/19 ratchet tests (27/27, 19.11s); `pnpm check` exits 0. The recovery prefix is
+byte-identical apart from the GoalButton import, the test file is byte-identical, and
+only this component's obsolete Kit allowance is removed. The whole task still requires
+the remaining rollback conversion, integrated full required CI/build, 1280/390 browser
+captures and canonical live acceptance. D-370 removes the historical model/review gates,
+not test integrity or release proof.
+
 ## Status
 
-- D-048-K-kit-plans-legacy: unverified checkpoint — Codex GPT-6 · 4beb — 2026-12-06 — takeover `03b4ca5ea`, main integration `9095aaa81`, PR #2141; adds Goal/receipt/network regressions only, no runtime change. Baseline (7 files) and isolated return test executed zero tests: worker-startup timeouts under host load >800; Hindi merge changed manifests, so the permitted isolated install was attempted but remained incomplete. Runtime migration, intended red baseline, captures and all candidate gates remain owed; session resource limit, not a global task block.
+- D-048-K-kit-plans-legacy: checkout-return checkpoint — GPT-6 Astra · 477c — 2026-12-06 — PR #2141, HEAD `f1435c653` with staged main `42acfeb8`; Goal presentation only, recovery and existing assertions preserved. Local unchanged baseline: 1 failed/7 passed (missing `.g-scope`, 18.16s); candidate: return 8/8 and ratchet 19/19 (27/27, 19.11s), `pnpm check` and `git diff --check` pass. Remaining rollback components, integrated full CI/build, 1280/390 browser captures and canonical live acceptance are unverified; the whole task remains open.
 - D-048-K-kit-request-states: in progress — GPT-6.1 Sol · 1918 — 2026-12-05 — branch `agent/queue/d048-k-kit-request-states`, takeover `a47eef74d`, PR #2126; baseline request states 6/6 green (12.54s), boundary red only for the missing exact `RequestStates.tsx` registration (1 failed/2 passed, 2.50s); registration repaired, focused suites 15/15 green (16.91s), `pnpm check` and `git diff --check` pass; current-head required CI, candidate build/captures and canonical acceptance pending.
 - D-048-K-kit: in progress — Claude Code · 1239 — 13 importers left: SavedAlerts, RequestStates, ClaimedReview, TrustPrivacy, Plans, PendingCheckoutReturn, PlanCards, PlansCredits, PlansKitSections, PlansReference, SeekerSignIn, seeker-sign-in/PasswordForm, seeker-sign-in/CheckEmailStep (plus `index.css` and the layer tests, §5a). 2026-12-04, branch `agent/queue/d048-k-kit`, PR #1656. Deleted the dead and unreachable importers and ported their tests (§5a); registered rows `D-048-K-kit-saved-alerts`, `-request-states`, `-claimed-review`, `-privacy-link`, `-plans-legacy` and `-company-claim-signin` and made them dependencies of this row. The kit layer itself is not deleted; the row stays open.
 - D-048-K-kit: moved to a fresh branch — Claude Code · db76 — 2026-12-04. Partial PR #1656 (dead importers deleted, six follow-up rows registered) merged from `agent/queue/d048-k-kit`, and the picker counts a merged task branch as landed. So this `todo` row read done, and `D-048-dark-mode` (which waits for it under D-413 (2)) was handed out to land. Following D-189 and D-373 (6), the row now uses `agent/queue/d048-k-kit-layer`. Scope, dependencies, tier and queue position are unchanged; the layer deletion in §5a is still owed.
