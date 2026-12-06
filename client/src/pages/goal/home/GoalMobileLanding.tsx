@@ -15,6 +15,7 @@ import { GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { MOBILE_LANDING, mobileLandingFreeNote } from "@shared/landingContent";
 import { FREE_ASKS_PER_MONTH } from "@shared/moneyCopy";
+import { LandingFaq } from "./LandingFaq";
 
 export default function GoalMobileLanding() {
   const [, setLocation] = useLocation();
@@ -64,6 +65,7 @@ export default function GoalMobileLanding() {
           <Link href="/how-it-works" className="shrink-0 text-g-meta font-medium text-g-ink underline underline-offset-2">{MOBILE_LANDING.howLink}</Link>
         </div>
       </main>
+      <LandingFaq />
       <CookieConsent variant="bar" />
     </div>
   );
