@@ -269,7 +269,7 @@ const WHAT_IS_SKIPWAIT: Guide = {
       points: [
         "Pick a company, or paste a link to a job you want.",
         "Send a private referral request. Your name and resume stay hidden until an employee accepts.",
-        "A verified employee at that company reviews it and decides. If someone accepts, they refer you through the company's own process. If nobody at the company has verified yet, your request waits at no cost and reaches the first employee who does.",
+        "A verified employee at that company reviews it and decides. If someone accepts, they refer you through the company's own process. If no verified employee at the company can see it yet, it waits without being charged and is delivered when one can.",
       ],
     },
     {
@@ -309,7 +309,7 @@ const WHAT_IS_SKIPWAIT: Guide = {
     { question: "Does skipwait.me pay employees for referrals?", answer: "No. Referring is always free and referrers are never paid. Nobody can buy a referral: you send a request, and a verified employee decides on their own and can always pass." },
     { question: "Is my request private?", answer: "Yes. Your name stays private until a referrer chooses to accept." },
     { question: "What does skipwait.me cost?", answer: "You get 3 free referrals every month. The cost of a request is shown before you send it, and prices are listed on the pricing page." },
-    { question: "What happens if no one picks up my request?", answer: "A referral is used only when a verified employee can see your request. If nobody at the company has verified yet, your request waits at no cost and reaches the first employee who does." },
+    { question: "What happens if no one picks up my request?", answer: "A referral is used only when a verified employee can see your request. Until then it waits without being charged, and it is delivered when one can." },
     { question: "Does a referral guarantee an interview or a job?", answer: "No. A referral is an introduction. The employer's own process decides what happens next." },
   ],
 };
