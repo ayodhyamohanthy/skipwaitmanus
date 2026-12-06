@@ -1708,3 +1708,35 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action within existing authority: all-or-nothing bounded parsing, exact/ambiguity-safe matching, complete-domain exclusion and fixed non-PII errors. Correct the packet's secure-byte-wipe claim: JavaScript releases references, not guaranteed physical erasure. Strongest counterargument: a pure utility cannot prevent a later consumer from serializing contacts; WARM-ui and the retained browser-network release must prove that boundary. No D-ID, legal text, spending, migration, money rule or activation change.
 - Cursor: D-074. Historical lane-only D-072 was read but not counted; prior history and outstanding product/owner proof remain, not a platform-wide 10/10 claim.
+
+### 2026-12-06, GPT-6.1 Sol · 6b44 (ATS receipt contracts and next review slice)
+
+- Read receipt: main `3293d1b08`, current entry instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, board and D-421–D-478, psychology/gauges and both ATS packets. The official takeover `cffeecbce5bda15ecbe247247ed5799d8b11d5f0` preserves the original 9abe claim; no source or PR existed. The isolated clone retains those markers and current main; shared dirty work is untouched and dependencies are symlinked, not installed.
+- No entry follows D-478 since the preceding review. D-478 remains active, 9/10: corroboration and sample/privacy floors must be proved by the existing scoring rows; a receipt contract supplies no interview outcome. ATS rests on D-179 (active, 9/10: provenance needs actual referral attribution, not DKIM alone), D-475 (active, 9/10: build dark with a real release carrier) and D-469 (active, 10/10 as a source-permission constraint; candidate-provided mail is not job crawling). The first five unfinished feedback rows rest on D-031/D-204 (active, 10/10 as no-spend constraints), D-048/D-150 (active, 9/10: UI/release still owe actual viewport proof), D-436 (active, 10/10 as the erasure requirement) and D-472 (active, 9/10: independently chosen identity/diagnostics still need API/storage/UI proof). Existing holders and gates remain.
+- Next twenty active entries from the accepted D-074 cursor; ratings concern surviving clauses, not completed product acceptance:
+
+| Decision | Status · rating | Existing closing check / strongest risk |
+| --- | --- | --- |
+| D-074 | Active, roles/gates amended · 9/10 | Current file-owned packets and required CI govern; historical one-packet/session or independent-review limits do not return. |
+| D-075 | Active, order amended · 8/10 | Current owner order and the official picker decide work; old money/catalog sequencing cannot reopen sales. |
+| D-076 | Active surviving timer semantics · 9/10 | Existing lifecycle tests own lapse/reopen/refund behavior; receipt evidence must move no state or money. |
+| D-077 | Active, design amended · 9/10 | Current goal tokens and approved UI rows own layout; this contract cannot imply a mounted badge. |
+| D-078 | Active surviving password guards · 9/10 | Current D-406 methods and verified-alias rules win; a receipt address never becomes sign-in proof. |
+| D-079 | Active, release-gated · 9/10 | Existing provider-truth/card tests remain; an ATS receipt cannot validate a card or grant allowance. |
+| D-080 | Active security constraint · 10/10 | Current auth/session acceptance must prove takeover prevention; schemas do not grant session authority. |
+| D-081 | Active covered-work-email guard · 9/10 | Existing auth tests keep work-email methods separated; participant matching uses only verified aliases. |
+| D-082 | Active, gates amended · 10/10 as a requirement | Exact-head required CI and protected merge remain; a local pass is not landing or release proof. |
+| D-083 | Active, amended · 9/10 | Origin claims prevent duplicate ownership; preserve the takeover chain and existing carrier. |
+| D-084 | Active surviving off-sale/recovery rule · 9/10 | Existing payment recovery and sales switches stay unchanged; receipt status never drives billing. |
+| D-085 | Active, roles/order amended · 9/10 | Official claim/report and pushed work stay authoritative; a same-model label is not another session's ownership. |
+| D-086 | Active, presentation amended · 9/10 | Existing real-data anonymity floors govern public counts; private receipt metadata supplies no public count. |
+| D-087 | Active growth/representation constraints · 9/10 | Keep L4 follow-through truthful and private; no automated invitation, payout or owner-named post. |
+| D-088 | Active, file-owned slicing amended · 9/10 | Publish executable contract/handoff together; backend/UI/release still own full composed acceptance. |
+| D-089 | Active, order amended · 9/10 | Both sides gain trust only if evidence is accurate and optional; insufficient mail must not penalize a referrer. |
+| D-090 | Active, amended · 9/10 | Existing invitation/privacy/charging gates remain; receipt evidence grants no routing or review right. |
+| D-091 | Active, reservations amended · 9/10 | Decided work proceeds without routine relay; legal, money and founder-locked changes remain reserved. |
+| D-092 | Active global constraint · 9/10 | Provider/locale coverage must be demonstrated, not assumed; unsupported receipts retain truthful fallback. |
+| D-093 | Active reviewed-language rule · 9/10 | Existing localization work owns reviewed trust copy; provider-template parsing cannot invent language coverage. |
+
+- Action within this child: strict transient/durable separation, explicit incomplete-verification refusal, complete signed-message protection and exact request binding; remove the unsupported universal-email claim from the packet. [RFC 6376 §§8.2/8.15](https://www.rfc-editor.org/rfc/rfc6376#section-8.2) supplies the partial-body/extra-header threat evidence. The strongest counterargument is unchanged: shapes cannot prove crypto, template authenticity, attribution or replay uniqueness. Those remain backend/release acceptance, not a new approval or completed result. No numbered decision, migration, price, legal, provider or activation change.
+- Cursor: D-094. Prior reviews and outstanding product/owner proof remain; this is not platform-wide 10/10 acceptance.

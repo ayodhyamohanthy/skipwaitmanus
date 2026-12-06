@@ -16873,7 +16873,7 @@
       "lane": "ats-confirm-contracts",
       "branch": "agent/queue/ats-confirm-contracts",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -16883,7 +16883,7 @@
         "docs/plans/D-179-ats-referral-validation.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-179, D-475 (6)(e), packet Feature 5. Distinguishes Reported submitted by referrer from Confirmed from ATS referral receipt using candidate-uploaded DKIM-signed .eml receipts from Greenhouse/Lever/Ashby/Workday/SmartRecruiters; zero HR API keys, zero raw email body stored, zero money coupling."
+      "note": "D-179/D-475: strict trusted-DKIM/evidence/request-context/provenance contracts and privacy-minimal projection; ATS_RECEIPT_PROOF_ENABLED remains false. Only the backend's real cryptographic and recognized-template verification may supply evidence; company, candidate, job and accepting referrer must match. No raw mail or identity persists, no runtime caller or money change. Own implementation and remaining proof: TOP-ten-ten-gaps Feature 5."
     },
     {
       "id": "ATS-CONFIRM-backend-ui",

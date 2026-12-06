@@ -32,7 +32,7 @@ Historical research notes, retained from Oct 24. Provider capabilities and acces
 - **Workday / SuccessFactors / Darwinbox / Zoho**: not covered by the research so far.
 
 Consequences the design must honor:
-1. **Employer-scoped authorization is the gate.** Every confirmation path sits behind that employer's own admin authorization. Public job feeds contain NO referral-completion signal. "Every ATS" is an ambition, never a promise; unconnected employers stay "reported by referrer".
+1. **Private ATS API confirmation requires employer-scoped authorization.** Public job feeds contain no referral-completion signal. D-475 separately authorizes optional candidate-uploaded receipt verification without employer API credentials; its bounded contract is below. Neither route establishes universal provider coverage, and insufficient evidence stays "Reported submitted by referrer".
 2. **Matching is its own problem.** An application existing does not prove OUR referral: the candidate, the job, and the credited referrer must all match. A credited-referrer field is the employer's record, not independent verification of the employee's action. And a referral is not a hire.
 3. **Data minimization needs design before connecting.** Broad ATS read scopes (Greenhouse's near-binary access) must not become skipwait silently holding full HR data; a scoped read or webhook design comes first.
 
@@ -47,6 +47,12 @@ Consequences the design must honor:
 
 - Referral lifecycle completion: the queue/ask lifecycle rows (ROW20-A lane) and the employer lane (D-048-P-employer).
 - Job supply stays with D-175 feasibility / D-177 posting lanes - no overlap in this packet.
+
+## Candidate-uploaded receipt contract (D-475)
+
+`ATS-CONFIRM-contracts` defines `shared/atsReferralProof.ts` and its strict, privacy-minimal boundaries in [TOP-ten-ten-gaps Feature 5](TOP-ten-ten-gaps.md#ats-contract-handoff-ats-confirm-contracts-d-179d-475). DKIM success authenticates a signing domain and protected content, not a referral or the credited employee. The separate backend must prove a recognized referral template and exact company/candidate/job/referrer binding before the pure assessor can project a confirmation. Missing fields, unsigned/ambiguous headers, partial-body signatures or unavailable verification leave self-report unchanged.
+
+The switch stays false. The contract's persisted payload contains only the verified boolean, provider, signed header timestamp and replay digest; addresses, job links and parsed message data are transient. A schema is not cryptographic verification, durable idempotency, employer participation or release proof. The existing backend/UI and release rows own those, including real signed/forged `.eml` fixtures and global replay protection. This candidate-provided evidence path does not fetch Workday or other prohibited job sources and changes no money, lifecycle, access, legal or login rule.
 
 ## Status
 
