@@ -266,6 +266,6 @@ configuration activation or release change.
 
 ## Status
 
-- OUTCOME-contracts: implemented off — Cline GPT-6.1 Sol · 1886, December 6, 2026 — takeover `331d7129f`, main integration `7a399fc8f`; missing-module red reproduced, 54 contract checks pass, typecheck/build/audits pass; full local suite interrupted after unrelated timeouts on an overloaded host, exact required CI pending. No migration, route or activation.
+- OUTCOME-contracts: make-green — GPT-6.1 Sol · d8a4, December 7, 2026 — takeover `6371183f7`, [PR #2238](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2238); main `99fee5b006` integrated with all contract source/tests and both branches' receipts preserved; checked through D-478, exact required CI and migration/API/UI/release acceptance remain unverified, switch off.
 
 - OUTCOME-tracking: packet authored — Cline GPT-6 · ef30, December 1, 2026 — [PR #1892](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1892), source `d034d9ea6`; registry 562 rows/555 unrelated objects preserved, six-child chain/file/link checks, 94 referral/privacy/session tests, 56 brief-contract tests, `pnpm check` and diff whitespace pass; initial CI's brief-size failure fixed at 10,217 bytes with limit unchanged; merge-commit auto-merge enabled, replacement required CI pending; runtime/migration/activation unimplemented and unverified.

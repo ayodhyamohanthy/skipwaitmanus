@@ -80,3 +80,4 @@ Minimum corroboration floor: `TRUST_SCORING_MIN_SAMPLE = 3` (matching `IMPACT_MI
 ## Status
 
 - Packet written and five v1.1 queue rows (`TRUST-scoring-contracts` .. `TRUST-scoring-release`) registered under `D-478` — Gemini · d477 — 2026-12-06. `TRUST_SCORING_ENABLED` starts `false`.
+- `TRUST-scoring-contracts`: in progress — Gemini · d477 — 2026-12-06 — branch `agent/queue/trust-scoring-contracts`; implements `shared/twoSidedScoring.ts` (`TRUST_SCORING_ENABLED = false`, `computeReferrerQualityScore`, `computeSeekerSignalScore`, `buildPreAcceptReadinessTag`) and `shared/twoSidedScoring.test.ts`.

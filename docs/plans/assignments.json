@@ -1773,8 +1773,13 @@
         "shared/supplyReward.ts",
         "shared/supplyReward.test.ts",
         "shared/planFamily.ts",
+        "shared/planFamily.test.ts",
         "shared/acceptedAskCost.ts",
         "shared/acceptedAskCost.test.ts",
+        "client/src/components/assistants/format.ts",
+        "client/src/components/assistants/format.test.ts",
+        "server/skippieSeekerCost.ts",
+        "server/skippieSeekerCost.test.ts",
         "docs/plans/FLYWHEEL.md",
         "docs/plans/assignments.json"
       ],
@@ -1882,8 +1887,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
-      "syncedTo": "D-468",
-      "status": "todo",
+      "syncedTo": "D-478",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "SEEKER-meanwhile",
       "title": "At a company with no referrer yet, show up to 3 similar companies where a verified employee can see requests today, with matching open jobs (D-456)",
@@ -1906,18 +1911,18 @@
         "client/src/pages/explore/meanwhileCompanies.test.tsx",
         "docs/plans/TOP-features.md"
       ],
-      "note": "Switch MEANWHILE_ENABLED off. Same industry plus a shared function; only real current coverage; hidden when none qualifies. Metric: no-referrer company visits that end in a request somewhere."
+      "note": "Dark implementation done via merged PR #2122 (5542d59be), green final/merge CI and canonical 404/no-store proof linked in packet. MEANWHILE_ENABLED stays false; retained release owns enabled canonical acceptance and its 24 h Sentry watch. Same industry/shared function, real current coverage, hidden when none qualifies. Metric: no-referrer company visits that end in a request somewhere."
     },
     {
       "id": "SEEKER-meanwhile-release",
-      "title": "Turn on Meanwhile similar covered companies (MEANWHILE_ENABLED true) after 1280/390/320 captures, live check and 24 h Sentry watch (D-456, D-475)",
+      "title": "Release Meanwhile similar covered companies: preflight, protected verification deployment, canonical captures and 24 h enabled-release Sentry acceptance (D-456, D-475)",
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
       "tier": 2,
       "lane": "seeker-meanwhile-release",
       "branch": "agent/queue/seeker-meanwhile-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [
         "SEEKER-meanwhile"
       ],
@@ -1930,7 +1935,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips MEANWHILE_ENABLED = true after SEEKER-meanwhile lands, proves only real covered companies appear, captures 1280/390/320 and watches Sentry 24 h. Rollback: MEANWHILE_ENABLED = false."
+      "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates."
     },
     {
       "id": "SEARCH-jobs-results-page",
@@ -2813,9 +2818,16 @@
       ],
       "owns": [
         "server/openToReferralsCards.ts",
+        "server/openToReferralsCursor.ts",
         "server/openToReferralsReferrerRoutes.ts",
+        "server/openToReferralsReferrerRoutes.test.ts",
+        "server/openToReferralsReferrerService.ts",
+        "server/openToReferralsReferrerService.test.ts",
+        "server/openToReferralsReferrerStore.ts",
         "server/openToReferralsReferrer.test.ts",
+        "server/_core/index.ts",
         "client/src/components/referrer-home/OpenCandidates.tsx",
+        "client/src/components/referrer-home/OpenCandidateInterest.tsx",
         "client/src/components/referrer-home/openCandidates.test.tsx",
         "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
         "docs/plans/OPEN-to-referrals.md",
@@ -11228,7 +11240,7 @@
       "lane": "d048-kit-saved-alerts",
       "branch": "agent/queue/d048-k-kit-saved-alerts",
       "status": "todo",
-      "syncedTo": "D-466",
+      "syncedTo": "D-477",
       "dependsOn": [],
       "owns": [
         "client/src/components/alerts/SavedAlerts.tsx",
@@ -15449,7 +15461,7 @@
       "lane": "outcome-contracts",
       "branch": "agent/queue/outcome-contracts",
       "status": "todo",
-      "syncedTo": "D-477",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "owns": [
         "shared/referralOutcomes.ts",
@@ -15966,8 +15978,8 @@
       "tier": 1,
       "lane": "warm-contracts",
       "branch": "agent/queue/warm-contracts",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -15976,7 +15988,7 @@
         "docs/plans/WARM-path-finder.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3), packet §2.1. Pure client-memory RFC-4180 LinkedIn CSV parser (handles 3-line preamble, BOM, quotes, 25k-row cap), directory matcher, zero PII network serializer."
+      "note": "PR #2245: caller-memory CSV parser and exact directory/alias matching, ambiguity and own-employer exclusions, waiting order, safe errors and 5 MB/25k bounds. 99 focused tests + ES5 compile; isolated CI fixture 111.59 ms on f395e9c93. Final required CI gates landing. WARM-ui/release retain consent/composed-browser/activation acceptance; source switch false."
     },
     {
       "id": "WARM-ui",
@@ -16501,7 +16513,7 @@
       "lane": "clarify-contracts",
       "branch": "agent/queue/clarify-contracts",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -16510,7 +16522,7 @@
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (6)(a), packet Feature 1. Rescues borderline requests before Pass while keeping identities and resumes 100% locked until acceptance (D-019(e))."
+      "note": "D-475 (6)(a), checked through D-478. Strict 280/500 plain-text ask/reply bodies, current claim-event binding, opaque question UUID, identity-free output unions and advisory contact warnings. No grace: existing D-038 claim deadline wins. Packet freezes durable per-claim uniqueness/replay and consumer authorization; switch off. Backend, migration, UI and release remain separate."
     },
     {
       "id": "CLARIFY-migration",
@@ -16624,21 +16636,29 @@
       "lane": "autofill-contracts-backend",
       "branch": "agent/queue/autofill-contracts-backend",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
         "shared/resumeAutofill.ts",
         "shared/resumeAutofill.test.ts",
         "server/resumeAutofill.ts",
+        "server/resumeAutofill.facts.test.ts",
+        "server/resumeAutofillPdf.ts",
+        "server/resumeAutofillPdf.test.ts",
         "server/resumeAutofillRoutes.ts",
         "server/resumeAutofill.test.ts",
         "server/_core/index.ts",
         "AGENTS.md",
+        ".env.example",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (6)(b), packet Feature 2. Zero paid AI required ($0 under D-031); extracts job function, level band, years, skills and factual bullet highlights from the seeker owned PDF, never auto-saving without user tap."
+      "note": "D-475 (6)(b), checked through D-478. Owner-only completed PDF attachment -> durable 20/account/UTC-hour admission -> killable bounded parser -> conservative schema-validated suggestions. No autosave, external model, migration or activation. AUTOFILL-ui/release retain composed browser/timing/canonical proof."
     },
     {
       "id": "AUTOFILL-ui",
@@ -17913,6 +17933,164 @@
         "scripts/prerenderOutput.test.ts",
         "shared/landingContent.ts",
         "shared/publicRoutes.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-robots",
+      "title": "robots.txt: explicit Allow groups for search and AI crawlers",
+      "tier": 3,
+      "lane": "ops-seo-robots",
+      "branch": "agent/instinct/seo-robots",
+      "dependsOn": [],
+      "owns": [
+        "client/public/robots.txt",
+        "scripts/robotsTxt.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-indexnow",
+      "title": "IndexNow: ping search engines with the sitemap URLs after each web deploy",
+      "tier": 3,
+      "lane": "ops-seo-indexnow",
+      "branch": "agent/instinct/seo-indexnow",
+      "dependsOn": [],
+      "owns": [
+        "scripts/indexnowPing.mjs",
+        "scripts/indexnowPing.test.ts",
+        ".github/workflows/indexnow-ping.yml"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-referral-wording",
+      "title": "Landing copy: say referral credits, not bare credits, in the home FAQ and link summaries",
+      "tier": 3,
+      "lane": "ops-seo-referral-wording",
+      "branch": "agent/instinct/seo-referral-wording",
+      "dependsOn": [],
+      "owns": [
+        "shared/landingContent.ts",
+        "scripts/prerenderOutput.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-sameas-blogs",
+      "title": "Entity SEO: add Hashnode and Medium profiles to Organization sameAs",
+      "tier": 3,
+      "lane": "ops-seo-sameas-blogs",
+      "branch": "agent/instinct/seo-sameas-blogs",
+      "dependsOn": [],
+      "owns": [
+        "client/index.html",
+        "scripts/prerenderOutput.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-landing-company-logos",
+      "title": "Landing hero: definition h1 plus company logo and name grid (owner request Dec 7), logos only for companies in the directory, no endorsement wording",
+      "tier": 3,
+      "lane": "ops-landing-company-logos",
+      "branch": "agent/instinct/landing-company-logos",
+      "dependsOn": [],
+      "owns": [
+        "shared/landingContent.ts",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/home/CompanyLogoGrid.tsx",
+        "client/src/pages/goal/home/companyLogoGrid.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "scripts/prerenderPublicPages.test.ts",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "client/src/pages/homeSignedIn.goal.test.tsx",
+        "client/public/brand/companies/accenture.svg",
+        "client/public/brand/companies/coinbase.svg",
+        "client/public/brand/companies/ibm.svg",
+        "client/public/brand/companies/infosys.svg",
+        "client/public/brand/companies/mongodb.svg",
+        "client/public/brand/companies/openai.svg",
+        "client/public/brand/companies/pinterest.svg",
+        "client/public/brand/companies/stripe.svg",
+        "client/public/brand/companies/README.md"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-hero-benefit-headline",
+      "title": "Landing hero: sourced benefit headline, definition lead, Get referred CTA, matching meta title/description/OG (founder Dec 7)",
+      "tier": 3,
+      "lane": "ops-hero-benefit-headline",
+      "branch": "agent/instinct/hero-benefit-headline",
+      "dependsOn": [],
+      "owns": [
+        "shared/landingContent.ts",
+        "client/index.html",
+        "client/src/pages/GoalLandingV9.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "server/appTitle.test.ts",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "e2e/mobile-v2-release.e2e.ts",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/prerenderOutput.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-hero-logo-rotator",
+      "title": "Landing h1: 'Get referred by people who work at' + one company logo at a time crossfading in the slot (founder Dec 7 3:27 AM); static text for crawlers and screen readers; benefit + Ashby source under it",
+      "tier": 3,
+      "lane": "ops-hero-logo-rotator",
+      "branch": "agent/instinct/hero-logo-rotator",
+      "dependsOn": [],
+      "owns": [
+        "shared/landingContent.ts",
+        "client/src/index.css",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/home/HeroLogoSlot.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/prerenderOutput.test.ts",
+        "e2e/mobile-v2-release.e2e.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
