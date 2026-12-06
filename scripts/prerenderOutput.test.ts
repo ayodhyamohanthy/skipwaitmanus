@@ -149,7 +149,7 @@ describe("the guides are pages, not link stubs", () => {
     const blocks = [...shell.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(match => JSON.parse(match[1]));
     const org = blocks.flatMap(block => (block["@graph"] ?? [block]) as Record<string, unknown>[]).find(node => node["@type"] === "Organization");
     expect(org?.alternateName).toEqual(["Skipwait", "SkipWait", "Skip Wait", "skipwait.me"]);
-    expect(org?.sameAs).toEqual(["https://github.com/ayodhyamohanthy/awesome-job-referrals"]);
+    expect(org?.sameAs).toEqual(["https://www.linkedin.com/company/skipwaitme", "https://github.com/ayodhyamohanthy/awesome-job-referrals"]);
     expect(home).toContain("Skipwait is a job referral platform where verified employees refer candidates.");
   });
 
