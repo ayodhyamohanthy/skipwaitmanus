@@ -76,7 +76,7 @@ A document contains only: version; directory/worldwide identity and canonical pa
 
 - `ready` is indexable only with an authoritative current identity, at least one actual unclosed public job and a successful employer-owned source check at most six hours old. This is a technical content floor, not a word-count, referrer or popularity threshold. Directory companies without jobs still have a useful human page; it is 200 `noindex,follow`, excluded from the sitemap. Worldwide healthy-empty pages likewise offer the official careers site, retry/search, and the existing request path when that path is live.
 - Unknown/hidden/malformed identity: genuine 404, noindex, never home-page HTML. A temporary required-source/read failure: 503 with Retry-After and no-store, noindex, a visible retry/search alternative; never turn it into healthy empty. Optional presence/demand failure is unknown/omitted, not zero, and does not erase otherwise verified jobs.
-- Presence uses the exported joined-referrer predicate over authoritative exact company domains, with account/canonical-person suspension enforced. Display the existing “Verified referrers have joined” or “No referrers yet”; unknown displays no assertion. Never imply anyone is available, paying, affiliated or likely to accept. Keep the list/search payloads unchanged.
+- Presence uses the exported joined-referrer predicate over authoritative exact company domains, with account/canonical-person suspension enforced. Display the shared `referrerPresenceLabel` and, for none, `noReferrerYetExplainer` (D-439); unknown displays no assertion. Never imply anyone is available, paying, affiliated or likely to accept. Keep the list/search payloads unchanged.
 - Reuse `PublicDemand` for listed-company detail only: `none` renders nothing; `few` renders only the approved nonnumeric line; `count` uses the approved line. Never publish unlisted admin demand or raw counts through HTML, bootstrap JSON, metadata, headers or schema.
 - Title/H1: `Get referred at <Company>`; description describes browsing jobs and requesting a private referral without guaranteeing one. Initial HTML and client navigation use the same helper. No new JobPosting, review/rating or employer-endorsement markup; a truthful WebPage/CollectionPage and breadcrumbs are sufficient.
 
@@ -281,7 +281,66 @@ Primary technical references read December 1, 2026 (rationale, not product accep
 
 ## Status
 
+- SEO-company-edge: in progress — GPT-6.1 Sol · 6c11 — 2026-12-06 — public renderer + selector: 115 tests, explicit four-file typecheck and diff check passed (exit 0); edge/native/backend feed/runtime/build/live UNVERIFIED; `COMPANY_SEO_ENABLED=false`.
 - SEO-company-migration: landing — GPT-6.1 Sol · da20 — 2026-12-02 — [#1909](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1909): integrated main `dbcb8a91a`, preserved 0133 and its 16 MySQL cases; prior [CI 46780627592](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46780627592) passed; integrated-head CI and production checksum/readiness remain unverified.
 - SEO-company-backend: in progress — GPT-6.1 Sol · e880 — 2026-12-06 — main `b6762a744` integrated in `9fbcb333a`; inherited storage/snapshot/shared baseline 187 passed; 13 MySQL cases discovered, 21 production serializer fixture checks passed, explicit e2e typecheck and `git diff --check` passed (exit 0; local evidence logs above); runtime MySQL/routes/refresh/full gate/release UNVERIFIED; `COMPANY_SEO_ENABLED=false`.
 - SEO-company-pages architecture: GPT-6.1 Sol · 0e35, 2026-12-01 — claim `e9eb10e0c`; packet/five-row split, 244 focused tests, registry invariants, decision-ID check and typecheck passed; implementation, migration, activation and live acceptance unverified.
 - SEO-company-contracts: done — GPT-6.1 Sol · 32af — 2026-12-01 — source `af4130853`, PR #1880, CI `46677209287` (11,131 tests passed/18 skipped); local full gate 600s timeout/incomplete, separate build/focused/audits passed; SEO off, parent runtime/live acceptance unverified.
+
+### December 6 bounded edge renderer precheck and evidence
+
+10/10 for this checkpoint means seekers and assistants receive current public jobs,
+source links/dates and honest empty/failure states without JavaScript, on any entry
+path, country or device. Keyboard and screen-reader users get native links and
+headings; hostile text stays text, optional unknowns stay unknown, and no private
+field or low demand count can enter any output. Phone/desktop pixels, supported
+language journeys, slow/offline behavior and signed-in sends require composed
+edge/web/release proof and remain unverified. Human: reduce uncertainty about real
+jobs and source freshness (the existing uncertainty principle in
+[`docs/PSYCHOLOGY.md`](../PSYCHOLOGY.md)); no invented supply or outcome.
+
+This worker directly read packet §§4/5/7, `shared/companySeo.ts`,
+`shared/companyPageHtml.ts`, `shared/referrerPresenceCopy.ts`, `shared/moneyCopy.ts`,
+the unchanged pure `referrerSignInHref`, `shared/companyDemand.ts`, discovery
+handoff and the existing company/jobs views. The primary owns the complete
+current-instruction preflight; these reads are not a claim to repeat it.
+`renderCompanySeoHtml(document, nowMs)` returns shared metadata, escaped root HTML,
+safe versioned bootstrap JSON and page/breadcrumb-only JSON-LD. Directory primary
+links reuse `companySeoRedirectPath(identity, {open:"1"})`; worldwide primary links
+search `/explore?q=<official-domain>` until the web child supplies its validated
+request handoff. Job links remain the exact public apply URLs; one subordinate
+invitation calls the actual work-email sign-in helper. Existing shared privacy
+prose is preserved. No collection/feed, creator, flag, configuration or source
+ownership change is introduced.
+
+Red command: `pnpm vitest run shared/companySeoHtml.test.ts --maxWorkers=1`;
+exit 1, expected unresolved `./companySeoHtml` before implementation. Evidence is
+`company-seo-html-red.log` in this worktree's Git directory. Green command:
+`pnpm vitest run shared/companySeoHtml.test.ts shared/companySeo.test.ts --maxWorkers=1`;
+exit 0, two files / 90 tests passed in 12.92 seconds, recorded in
+`company-seo-html-green.log` in the same Git directory. `git diff --check` passed
+with exit 0 (`company-seo-html-diff-check.log`).
+`shared/referrerPresenceCopy.test.ts` is absent at this head. The initial
+`NODE_OPTIONS=--max-old-space-size=6144 pnpm check` exited 0 at `eaf010131`
+(`baseline-pnpm-check-20261206T070514447754Z.log` in this worktree's Git directory),
+but may have overlapped edits and does not certify these new files or the final
+implementation. Production build, local Worker-to-Pages smoke, sitemap integration
+and release acceptance remain unverified.
+
+Search-cost correction: the existing worldwide DOM test first failed as expected
+(exit 1; 17 passed, one failed; `company-seo-html-search-cost-red.log`), then the
+renderer restricted allowance/charge copy to directory request actions. After the
+selector's inherited-target compatibility fix, combined renderer/contracts/sitemap
+tests passed (exit 0; 115 unique tests, three files;
+`seo-company-edge-sitemap-es5-tests-green.log`). The explicit four-file typecheck
+covers `shared/companySeoHtml.ts`, `shared/companySeoHtml.test.ts`,
+`shared/sitemap.ts` and `shared/sitemap.test.ts` under the repository configuration;
+`NODE_OPTIONS=--max-old-space-size=6144 pnpm exec tsc -p <external-config>` and the
+scoped `git diff --check` both passed (exit 0;
+`seo-company-edge-sitemap-es5-types-green.log` and
+`seo-company-edge-sitemap-es5-diff-green.log`). Logs/config/build-info stay in this
+worktree's Git directory. The selector remains a pure helper; runtime sitemap
+consumers and legacy behavior are unchanged. There is no backend feed, production
+wiring or flag change in this checkpoint. Initial edge unit results do not prove
+the latest edge revisions or native smoke; edge/native/backend feed/runtime/build/
+live acceptance remains UNVERIFIED, with `COMPANY_SEO_ENABLED=false`.
