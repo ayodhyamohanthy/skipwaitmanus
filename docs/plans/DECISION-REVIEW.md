@@ -1708,3 +1708,37 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action within existing authority: all-or-nothing bounded parsing, exact/ambiguity-safe matching, complete-domain exclusion and fixed non-PII errors. Correct the packet's secure-byte-wipe claim: JavaScript releases references, not guaranteed physical erasure. Strongest counterargument: a pure utility cannot prevent a later consumer from serializing contacts; WARM-ui and the retained browser-network release must prove that boundary. No D-ID, legal text, spending, migration, money rule or activation change.
 - Cursor: D-074. Historical lane-only D-072 was read but not counted; prior history and outstanding product/owner proof remain, not a platform-wide 10/10 claim.
+
+### 2026-12-06, GPT-6.1 Sol · 83c7 (resume suggestions and next review slice)
+
+- Read receipt: main `3293d1b08`, current instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, board/roadmap, psychology/gauges and TOP-ten-ten-gaps. Official takeover `3af29a987` preserves the `be4002b4c` checklist; no prior runtime or PR existed. Isolated claiming retained origin ownership after claim races; dependencies are the existing symlink, never a new install.
+- No numbered decision is newer than the preceding review; D-478 remains active, 9/10: private corroborated scoring still needs its existing privacy/sample-floor release proof and adds no resume-autofill scope. The first five open feedback rows rely on D-031/D-204 (active, 10/10: existing free infrastructure), D-048/D-150 (active, 9/10: existing UI releases own actual viewport proof), D-436 (active, 10/10 as the erasure requirement) and D-472 (active, 9/10: independent identity/diagnostic choices still need API/UI proof).
+- Next twenty active entries from D-074, plus the two intervening historical prerequisites; ratings concern surviving clauses under newer amendments, not historical role, pricing, expiry or gate text:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-074 | Active, roles/gates amended · 9/10 | An executable contract and claimed scope avoid guesswork; current D-370 CI, not a retired model gate, controls landing. |
+| D-075 | Historical order, retained ownership constraint · 9/10 | Current version/FIFO order wins; the picker claimed the existing quiet carrier without taking an active task. |
+| D-076 | Active, charge/expiry clauses amended · 10/10 as a constraint | Existing lifecycle/ledger tests remain authoritative; suggestions never move requests or money. |
+| D-077 | Active, design/navigation amended · 9/10 | Existing AUTOFILL-ui/release must prove editable suggestions in the current goal system. |
+| D-078 | Active, seeker-code rule amended · 10/10 as a constraint | Suggestions reuse the existing signed-in identity; no new sign-in method or credential claim. |
+| D-079 | Active, off · 9/10 | Current card/allowance release owns provider proof; PDF admission grants no free allowance. |
+| D-080 | Historical prerequisite, identity constraint retained · 10/10 as a constraint | Existing auth gate proof is not reopened or weakened by a profile helper. |
+| D-081 | Active, current login amendments apply · 10/10 as a constraint | Work-email restrictions remain; resume text never establishes employer identity. |
+| D-082 | Active, landing mechanism amended · 10/10 as a constraint | Exact required CI and protected auto-merge remain; local tests are not production proof. |
+| D-083 | Active, roles/order amended · 10/10 as a constraint | Origin's official takeover is the assignment, not opportunistic task selection. |
+| D-084 | Active off-sale/recovery constraint, catalog amended · 10/10 as a constraint | No checkout or recovery path changes; resume suggestions buy or grant nothing. |
+| D-085 | Active, parallel/roles amended · 9/10 | Preserve prior commits and exact session ownership; current origin claim is not a manual override. |
+| D-086 | Active, public-copy scope amended · 10/10 as a constraint | No resume-derived counts, employee availability or personal information becomes public. |
+| D-087 | Active · 10/10 as a constraint | L6 reduces repeated typing; no automated invite, invented metric or externally sent contact. |
+| D-088 | Active, file-owned slices amended · 9/10 | This backend is complete as a dark slice; existing UI/release retains the composed user journey. |
+| D-089 | Active, placement/order amended · 9/10 | Seeker autonomy and referrer confidence require explicit apply/dismiss proof in the UI child. |
+| D-090 | Active, release separate · 9/10 | Existing BYOR release owns link/consent/spend proof; parsing never creates an invite. |
+| D-091 | Active, reserved list amended · 9/10 | Execute already-approved D-475 work only; no new service, price or owner representation. |
+| D-092 | Active · 9/10 | Unicode remains intact; unsupported languages return uncertainty rather than false facts, with multilingual UI proof retained. |
+| D-093 | Active, language release staged · 9/10 | Existing language review owns translated money/trust strings; extracted facts are not translated or rewritten. |
+| D-094 | Active, provider plan amended · 9/10 | Deterministic suggestions reduce typing without a paid model; existing coach/UI release owns the final approved words and usefulness proof. |
+| D-095 | Active, existing one-tap work retained · 9/10 | AUTOFILL-ui/release must prove an explicit editable apply/dismiss step rather than a silent save; the endpoint changes no existing tap path. |
+
+- Action: strict owner-only input/output, existing durable admission, bounded isolated PDF parsing and conservative original facts under the existing off switch. Strongest counterargument: heuristics can miss facts and a Node heap cap is not an OS security/RSS sandbox; omit uncertain fields, enforce page/text/time/concurrency limits, retain manual entry and prove real upload-to-apply in the existing release. No new policy, provider, migration, spending, legal wording or activation.
+- Cursor: D-096; prior history and missing product proof remain, not a platform-wide 10/10 verdict.
