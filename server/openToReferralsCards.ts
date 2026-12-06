@@ -128,7 +128,7 @@ export function evaluateOpenReferralCohort(input: OpenReferralCohortSnapshot): r
   const viewerPerson = people.get(snapshot.viewer.canonicalPersonId);
   const allowed = viewerAllowed(snapshot, viewerPerson);
   const company = snapshot.viewer.company;
-  const viewerUserIds = new Set([...snapshot.viewer.userIds, ...viewerPerson?.userIds ?? []]);
+  const viewerUserIds = new Set([...snapshot.viewer.userIds, ...Array.from(viewerPerson?.userIds ?? [])]);
   const blockedUsers = new Set<UserId>();
   for (const block of snapshot.blocks ?? []) {
     if (viewerUserIds.has(block.blockerUserId)) blockedUsers.add(block.blockedUserId);
@@ -141,9 +141,9 @@ export function evaluateOpenReferralCohort(input: OpenReferralCohortSnapshot): r
     const person = people.get(consent.canonicalPersonId);
     if (!allowed || company === null || !consent.consent || consent.policyVersion !== OPEN_REFERRAL_POLICY_VERSION
       || consent.profile === null || consent.canonicalPersonId === snapshot.viewer.canonicalPersonId || !person?.eligible
-      || [...person.userIds].some(userId => blockedUsers.has(userId)) || isOwnEmployer(person.workEmails, company.domains)) continue;
+      || Array.from(person.userIds).some(userId => blockedUsers.has(userId)) || isOwnEmployer(person.workEmails, company.domains)) continue;
     const targetRoles: TargetRole[] = [];
-    for (const roleId of new Set(consent.targets.filter(target => target.companyId === company.companyId).map(target => target.catalogJobId))) {
+    for (const roleId of Array.from(new Set(consent.targets.filter(target => target.companyId === company.companyId).map(target => target.catalogJobId)))) {
       const role = roles.get(roleId);
       if (role?.open && role.companyId === company.companyId) targetRoles.push({ catalogJobId: role.catalogJobId, title: role.title });
     }
