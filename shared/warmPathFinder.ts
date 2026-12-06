@@ -223,7 +223,8 @@ export function matchWarmConnections(connections: readonly WarmConnection[], com
   options: WarmMatchOptions = {}): readonly WarmCompanyMatch[] {
   const byName = new Map<string, PublicCompany | null>();
   for (const company of companies) {
-    for (const name of [company.name, company.slug, ...(COMPANY_NAME_ALIASES[company.slug] ?? [])]) {
+    const aliases = Object.hasOwn(COMPANY_NAME_ALIASES, company.slug) ? COMPANY_NAME_ALIASES[company.slug] : [];
+    for (const name of [company.name, company.slug, ...aliases]) {
       const key = normalizeWarmCompanyName(name);
       if (key === "") continue;
       const existing = byName.get(key);

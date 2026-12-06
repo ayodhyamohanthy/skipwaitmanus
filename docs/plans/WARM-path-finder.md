@@ -42,7 +42,7 @@
 
 ## Current verification boundary
 
-The local candidate passes the 98 focused parser/brief/register tests and a strict ES5-targeted compile of the new contract and test. Chromium parses/matches 25,000 fictional contacts with zero requests or instrumented storage/transport calls and the switch off. The measured final cold parse is **860.9 ms**, not the **150 ms** target; host load was 221.94 on 12 CPUs during profiling, so this is not isolated performance proof. The row remains unfinished pending that target and protected CI. The existing config-contract scan timed out, and scope/queue scripts reported `spawnSync git ENOBUFS`; neither is a passing validation claim. No UI or activation acceptance is inferred.
+The initial published candidate ([PR #2245](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2245), `f395e9c93`) passed 98 focused parser/brief/register tests and a strict ES5-targeted compile of the new contract and test. Chromium parsed/matched 25,000 fictional contacts with zero requests or instrumented storage/transport calls and the switch off. The measured cold parse was **860.9 ms**, not the **150 ms** target; host load was 221.94 on 12 CPUs during profiling, so this is not isolated performance proof. Later revisions repeat focused proof on that PR; matching also guards directory slugs such as `constructor` against inherited alias properties. The row remains unfinished pending the target and protected CI. The existing config-contract scan timed out, and scope/queue scripts reported `spawnSync git ENOBUFS`; neither is a passing validation claim. No UI or activation acceptance is inferred.
 
 ## Status
 

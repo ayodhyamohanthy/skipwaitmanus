@@ -145,6 +145,13 @@ describe("deterministic company matching without employer guesses", () => {
     expect(companies[0]?.slug).toBe("cedar");
   });
 
+  it("matches a valid company slug that is an inherited JavaScript property, without treating it as an alias", () => {
+    const target = company("constructor", "Constructor");
+    expect(matchWarmConnections([connection("Constructor Inc.")], [target])).toEqual([
+      { company: target, connections: [connection("Constructor Inc.")], isWaiting: false },
+    ]);
+  });
+
   it("does not infer brands from substrings, lookalikes or unknown employers", () => {
     expect(matchWarmConnections([connection("Cedar Labs Consulting"), connection("Birch"), connection(""), connection("cedar-labs.evil.example")],
       [company("cedar", "Cedar Labs"), company("birch-works", "Birch Works")])).toEqual([]);
