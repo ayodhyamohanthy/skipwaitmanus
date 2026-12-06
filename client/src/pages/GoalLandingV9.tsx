@@ -15,6 +15,7 @@ import { GoalLanguageConsent } from "@/components/goal/GoalLanguageConsent";
 import { BetaBadge, BetaNoticeLine } from "@/components/BetaNotice";
 import { Kicker, Reveal } from "./GoalLanding";
 import { LandingFooter, LandingProofSections } from "./goal/how-it-works/LandingProofSections";
+import { CompanyLogoGrid } from "./goal/home/CompanyLogoGrid";
 import { GOAL_LANDING_BAND_H2, GOAL_LANDING_BAND_LEAD, GOAL_LANDING_H1, GOAL_LANDING_HERO_LEAD, GOAL_LANDING_KICKER } from "@shared/landingContent";
 
 // Benefit-led copy (owner 17:59:41 phonemsg-01M5F70MEJM3WQEYVW9JZJKP6N; designer m3do sheets relayed by
@@ -103,11 +104,12 @@ export default function GoalLandingV9() {
       <section className="border-b border-g-hairline">
         <div className="mx-auto max-w-[1120px] px-5 pb-16 pt-14 gdesk:px-8 gdesk:pb-24 gdesk:pt-24">
           <Kicker>{GOAL_LANDING_KICKER}</Kicker>
-          <h1 className="mt-5 text-[56px] font-semibold leading-[0.98] tracking-[-0.045em] gdesk:text-[96px]">{GOAL_LANDING_H1}</h1>
+          <h1 className="mt-5 max-w-[900px] text-[32px] font-semibold leading-[1.05] tracking-[-0.035em] gdesk:text-[56px]">{GOAL_LANDING_H1}</h1>
           <p className="mt-5 max-w-[520px] text-g-body leading-[1.6] text-g-ink-2">{GOAL_LANDING_HERO_LEAD}</p>
           <SearchCTA />
           <p className="mt-3 text-[13px] text-g-ink-3">Explore before signing in.</p>
           <div className="mt-3"><BetaNoticeLine tone="goal" /></div>
+          <CompanyLogoGrid />
         </div>
       </section>
 

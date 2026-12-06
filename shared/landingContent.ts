@@ -113,8 +113,21 @@ export const LANDING_FAQ: readonly { question: string; answer: string }[] = [
  * landing (D-048-fix-landing-load-flash): on a slow or blocked bundle the
  * reveal failsafe paints the snapshot, and painting the old design is the bug.
  */
-/** D-449 (owner, Dec 2 2026): the headline says what a person gets, in their words, not a riddle. */
-export const GOAL_LANDING_H1 = "Get referred by people who work there.";
+/** Owner, Dec 7 2026: the old "Get referred by people who work there." headline gives way to company logos and names; the h1 is the plain definition. */
+export const GOAL_LANDING_H1 = "skipwait.me is a job referral platform where verified employees refer candidates.";
+/** Owner, Dec 7 2026: logos and names in the hero. Only companies that already have a /explore/<slug> page on skipwait.me; files in client/public/brand/companies. */
+export const LANDING_COMPANIES = [
+  { name: "Stripe", slug: "stripe" },
+  { name: "OpenAI", slug: "openai" },
+  { name: "Coinbase", slug: "coinbase" },
+  { name: "Pinterest", slug: "pinterest" },
+  { name: "MongoDB", slug: "mongodb" },
+  { name: "IBM", slug: "ibm" },
+  { name: "Accenture", slug: "accenture" },
+  { name: "Infosys", slug: "infosys" },
+] as const;
+export const LANDING_COMPANIES_HEADING = "Companies you can search and ask on skipwait.me";
+export const LANDING_COMPANIES_NOTE = "Logos belong to their owners. Their appearance here does not mean the company endorses or partners with skipwait.me.";
 export const GOAL_LANDING_HERO_LEAD = `Ask verified employees at any company, privately. They read your request and decide for themselves, and nobody is paid to say yes. ${FREE_ASKS_CHIP}.`;
 export const GOAL_LANDING_QUOTE_LEAD = "A referral is an introduction,";
 export const GOAL_LANDING_QUOTE_REST = "never a promise of an interview or a job.";
