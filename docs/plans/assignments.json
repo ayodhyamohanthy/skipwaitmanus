@@ -310,7 +310,7 @@
       "tier": 1,
       "lane": "feedback-contracts",
       "branch": "agent/queue/feedback-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-472",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -320,7 +320,7 @@
         "docs/plans/FEEDBACK-give-feedback.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner, Dec 5 (D-472): keep the exact 5-type Give Feedback flow (Bug Report with Steps to Reproduce, Feature Request, Auth and Billing, Referral & Company Issue, General Feedback), helper bullets, placeholders, scrubbed page diagnostics (link tokens redacted), screenshot limits and admin triage contracts. Switch GIVE_FEEDBACK_ENABLED starts false. Red-first unit tests."
+      "note": "Landed as PR #2157 (2026-12-05, green CI). Default-off GIVE_FEEDBACK_ENABLED, 5-type copy, path scrubbing, magic-byte validator and strict Zod schemas in shared/feedback.ts."
     },
     {
       "id": "FEEDBACK-migration",
