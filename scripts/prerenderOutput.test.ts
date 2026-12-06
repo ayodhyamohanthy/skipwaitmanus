@@ -7,7 +7,7 @@ import { main } from "./prerender-public-pages";
 import { PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { GUIDES } from "../client/src/content/guides";
 import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
-import { GOAL_LANDING_H1, MOBILE_LANDING } from "../shared/landingContent";
+import { GOAL_LANDING_H1_NAMES, GOAL_LANDING_H1_PREFIX, MOBILE_LANDING } from "../shared/landingContent";
 import { JSDOM } from "jsdom";
 
 /**
@@ -116,7 +116,8 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
 
   it("gives the home page one h1 across its responsive views and FAQPage markup that matches its printed questions", () => {
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
-    expect(home).toContain(GOAL_LANDING_H1);
+    expect(home).toContain(GOAL_LANDING_H1_PREFIX);
+    expect(home).toContain(GOAL_LANDING_H1_NAMES);
     expect(home).toContain('"@type":"FAQPage"');
     expect(HOME_FAQ.length).toBeGreaterThanOrEqual(3);
     for (const entry of HOME_FAQ) {

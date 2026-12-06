@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Button } from "@/components/kit/button";
+import { GoalButton } from "@/components/goal/GoalButton";
 import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/components/PolicyPageShell";
 
 /**
@@ -70,7 +70,7 @@ export default function TrustPrivacy() {
 
     <PolicySection number="09" title="Your account controls">
       <p>When signed in, Settings gives you a copy of the personal data held for your account and lets you request account deletion review. Requests are reviewed rather than silently deleting records that may need reconciliation or security handling.</p>
-      <Button asChild variant="outline" className="text-foreground"><Link href="/settings">Open privacy controls</Link></Button>
+      <GoalButton asChild variant="outline"><Link href="/settings">Open privacy controls</Link></GoalButton>
     </PolicySection>
   </PolicyPageShell>;
 }

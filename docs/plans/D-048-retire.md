@@ -501,6 +501,23 @@ owns return; no new reminder is promised. Agent target: read 2 + act 2 = 4/4
 through the same signed-in accessible browser controls. These targets do not
 claim completed canonical or real-device acceptance.
 
+### D-048-K-kit-privacy-link: Ported assertions
+
+| Source / assertion group | Preserved destination or retirement |
+|---|---|
+| `client/src/pages/trustPrivacy.test.tsx`: account-controls href | Same test retains `/settings` and adds exact accessible name, outline GoalButton marker, no primary marker or button type, enabled state and focus. No case removed. |
+| Same file: processors, privacy safeguards, disclosures and nine section anchors | Every existing assertion remains. |
+| `client/src/pages/goal/policy/policyText.goal.test.tsx` | Unchanged legal-prop/fetch-free suite passes. |
+| `client/src/test/goalDesignRatchet.baseline.json`: TrustPrivacy exception | Removed after its final Kit import is gone; all unchanged ratchet tests pass. |
+
+Local proof: [capture and browser evidence](../../design/goal-ui/captures/kit-privacy-link/README.md).
+Red first: missing goal-button marker (1 failed / 2 passed); candidate: 37/37
+across Privacy, policy-text and ratchet suites. Both 1280/390 captures inspected;
+keyboard focus/Enter, destination, 40/44px targets and zero overflow proved.
+Legal source differs only in import/control wrapper. Typecheck, production
+build, token audit, migration lint and deploy-trigger audit pass. Full-suite,
+exact-head CI and canonical release proof remain separate acceptance.
+
 ## 5c. D-048-K-kit-plans-legacy: checkout-return checkpoint (December 6, 2026)
 
 Changeable execution direction under D-332/D-200: preserve the legacy plans rollback and
@@ -550,6 +567,7 @@ required CI/build, 1280/390 captures and canonical acceptance remain unfinished.
 
 - D-048-K-kit-saved-alerts: in progress — GPT-6.1 Sol · dd2c — 2026-12-06 — takeover [`75c116311`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/75c116311); integrated main `9bbe35a94`; implementation and full acceptance pending, registry remains `todo`.
 - D-048-K-kit-plans-legacy: boundary checkpoint — GPT-6.1 Sol · 0278 — 2026-12-06 — PR #2141, takeover `8dfb23fb9`, integrated HEAD `96a9a7bcd`; `c52f88054` checkout implementation/tests preserved. Exact missing registration reproduced red (1 failed/2 passed), repaired; 3 focused suites / 30 tests pass (34.00s), TypeScript and diff check pass. Concurrent supporting-component migration, integrated CI/build, 1280/390 captures and canonical acceptance remain open (§5c).
+- D-048-K-kit-privacy-link: make-green — Cline GPT-6 · 1115 — 2026-12-06 — takeover `6d6e3475d`, PR #2208; preserved `c97e365de` and 1280/390 evidence while integrating main `b31e5586d`. Reproduced the missing `TrustPrivacy.tsx` registry entry (1 failed/2 passed), registered only that moved surface, then passed 5 suites/111 tests, typecheck, legal-source parity and token/migration/deploy audits. Fresh 1280/390 browser checks pass visible focus, Enter to `/settings`, 40/44px targets and zero overflow; build/full-suite, exact-head CI and canonical acceptance pending.
 - D-048-K-kit-request-states: in progress — GPT-6.1 Sol · 1918 — 2026-12-05 — branch `agent/queue/d048-k-kit-request-states`, takeover `a47eef74d`, PR #2126; baseline request states 6/6 green (12.54s), boundary red only for the missing exact `RequestStates.tsx` registration (1 failed/2 passed, 2.50s); registration repaired, focused suites 15/15 green (16.91s), `pnpm check` and `git diff --check` pass; current-head required CI, candidate build/captures and canonical acceptance pending.
 - D-048-K-kit: in progress — Claude Code · 1239 — 13 importers left: SavedAlerts, RequestStates, ClaimedReview, TrustPrivacy, Plans, PendingCheckoutReturn, PlanCards, PlansCredits, PlansKitSections, PlansReference, SeekerSignIn, seeker-sign-in/PasswordForm, seeker-sign-in/CheckEmailStep (plus `index.css` and the layer tests, §5a). 2026-12-04, branch `agent/queue/d048-k-kit`, PR #1656. Deleted the dead and unreachable importers and ported their tests (§5a); registered rows `D-048-K-kit-saved-alerts`, `-request-states`, `-claimed-review`, `-privacy-link`, `-plans-legacy` and `-company-claim-signin` and made them dependencies of this row. The kit layer itself is not deleted; the row stays open.
 - D-048-K-kit: moved to a fresh branch — Claude Code · db76 — 2026-12-04. Partial PR #1656 (dead importers deleted, six follow-up rows registered) merged from `agent/queue/d048-k-kit`, and the picker counts a merged task branch as landed. So this `todo` row read done, and `D-048-dark-mode` (which waits for it under D-413 (2)) was handed out to land. Following D-189 and D-373 (6), the row now uses `agent/queue/d048-k-kit-layer`. Scope, dependencies, tier and queue position are unchanged; the layer deletion in §5a is still owed.

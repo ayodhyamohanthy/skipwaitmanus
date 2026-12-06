@@ -1,6 +1,6 @@
 # SEARCH-universal: one search box for company name, job title, job link or company website, leading to the careers job page (D-394)
 
-Tier 2 · lane `search-universal` · branch `agent/queue/search-universal` · epic D-174 · depends on `D-174-seeker-journey-build`
+Tier 2 · lane `search-universal` · branch `agent/queue/search-universal-d463` · epic D-174 · depends on `D-174-seeker-journey-build`
 
 ## Why
 
@@ -36,6 +36,18 @@ search works; captures of each result kind at 1280 and 390.
 
 Focused tests, `pnpm check`, required CI, captures; on the deployed exact SHA, typing "product designer", a
 Greenhouse job link, `stripe.com` and "Neutrinos" each lead to a careers job link or the company's jobs.
+
+## D-463 continuation contract (December 7, 2026)
+
+Read receipt: `GPT-6.1 Sol · 4dea`; main `1fa3b5ceb` integrated at `6515c9369`; current instructions through D-478 and D-463/D-441 verified. The later main `951b873b4` changes landing content only, with no overlap in this API step. Merged PR #1583 predates D-463; the current carrier previously held claim/main-merge commits only, with no D-463 implementation delta or PR.
+
+Human / 10/10 precheck: a seeker searching a title and city wants relevant roles, fears unexplained other-city results and expects an honest local verdict. Uncertainty reduction (Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`) supports saying when no local jobs matched without hiding alternatives. Preserve location precedence, ranking, strict legacy responses and real errors; consuming UI must make empty/unavailable/offline states clear across devices and accessible entry paths. Loops L1/L6; measure search-to-job/company completion in the consuming flow, with no telemetry change here.
+
+Owned atomic targets: `@shared/search.ts`, `@server/search.ts`, `@server/search.test.ts`, this packet. Export strict `searchLocationResultSchema` / inferred `SearchLocationResult`, with optional `SearchResponse.locationResult = { location, state: matched | none | unavailable }`. Only text searches with an effective location and existing `locationDetails=1` receive it. Preserve explicit-location-over-inline and whole-company-name precedence. `matched` comes from separately ranked rows with `locationMatch=true`; `none` requires a successful enabled catalog search; `unavailable` reuses this request's `catalogState`. Thrown catalog reads remain errors. No verdict for no-location/URL inputs; no new fields by default. Signatures, request parameters, ranking, grouping, sources, switches, money, sign-in and privacy remain unchanged; no dependency, env or migration.
+
+Client continuation: always request the existing `locationDetails=1`, including inline-city queries, then consume `locationResult` for the city-empty explanation. This API step changes no client file. Landing/explore wording, pasted-link role behavior, accessible empty/error/offline UI, 320/390/1280 captures, integrated typecheck/build, exact required CI and canonical-SHA acceptance remain unverified. `SEARCH-dual-bar-chips` and LOC sibling scopes/statuses remain separate.
+
+Focused verification: `pnpm exec vitest run server/search.test.ts --maxWorkers=1 --testTimeout=30000` from the assigned worktree reproduced 10 failing / 48 passing tests (58): the inline no-local response expected `locationResult: { location: "bengaluru", state: "none" }` and received `undefined`. All existing D-441 tests passed. After implementation, 57 passed and the unchanged first cold-gazetteer test exceeded 30 seconds (31.5 s). The same focused command with CLI-only `--testTimeout=60000` passed all 58 tests in 114.28 s (cold load 45.7 s); assertions and repository timeout configuration are unchanged. `git diff --check` passed. No full-suite/build or release proof is claimed.
 
 ## LOC-gazetteer implementation contract (D-464/D-468)
 
@@ -95,5 +107,5 @@ Exact repair candidate `02ed353cf` passed [all required CI](https://github.com/a
 - Dec 4 2026: D-468 asks LOC-gazetteer to keep each city's latitude and longitude (2 decimals) and feature code, and drop neighbourhood entries (PPLX), so MOBILE-near-me can pick the nearest city on the server (`docs/plans/MOBILE-near-me.md`) (Claude Code · db76).
 - Dec 3 2026: D-463 sharpens acceptance (the box and explore page say 'Job title, company or job link'; a city with no matches says so; a pasted link names the role) and moves this row ahead of JOURNEY-seeker-10 (Claude Code · a746).
 
-- SEARCH-universal: in progress — DeepSeek V4.1 Flash · 5aa3 — 2026-11-24 — branch agent/queue/search-universal — draft PR #1583, head `45a1679f0`, every required check green (typecheck, unit shards 1-3, production build, e2e journeys, unit + component + route tests, CodeQL). Built ahead of `D-174-seeker-journey-build` (D-315): do not land or mark done until every dependency is done and the live release recovers (D-212). Local evidence: `server/search.test.ts` + `client/src/pages/explore/universalSearch.test.tsx` + `companySearch.test.tsx` = 80 passed on the merged tree; `pnpm check` exit 0. Unverified: 1280/390 captures and the deployed-SHA acceptance (need a running app with catalog data and a landed release).
+- SEARCH-universal: in progress — GPT-6.1 Sol · 4dea — 2026-12-07 — branch `agent/queue/search-universal-d463`, main integration `6515c9369`; D-463 opt-in API contract has semantic red evidence and 58/58 focused tests passing; client/viewport/required-CI/canonical acceptance remains unverified. Merged #1583 predates this repair.
 - SEARCH-universal / SEARCH-dual-bar-chips: updated owns to include scripts/prerender-public-pages.tsx, snapshot parity tests, and Search-button e2e/live-qa selectors so D-463 and D-477 Search CTA copy align without pre-JS snapshot flash — Gemini · d477 — 2026-12-06.
