@@ -9,6 +9,7 @@ import {
 } from "../drizzle/schema";
 import { OPEN_TO_REFERRALS_ENABLED, OPEN_REFERRAL_PILOT_COMPANIES } from "../shared/openToReferrals";
 import { DESIRED_COLUMNS, DESIRED_FOREIGN_KEYS, DESIRED_INDEXES, DESIRED_TABLES } from "./schemaReconcile";
+import { healthySessionRevocationRows } from "./testFixtures/sessionRevocationMetadata";
 
 const migration = readFileSync(new URL("../drizzle/deploy/0131_open_to_referrals.sql", import.meta.url), "utf8");
 const dialect = new MySqlDialect();
@@ -161,6 +162,8 @@ async function readiness(rows = presenceRows, foreignKeys = foreignKeyRows) {
   vi.doMock("./db", () => ({ getDb: async () => ({ execute: async (query: SQL) => {
     const text = dialect.sqlToQuery(query).sql;
     calls.push(text);
+    const sessionRows = healthySessionRevocationRows(text);
+    if (sessionRows !== null) return [sessionRows, []];
     if (text.includes("UNION ALL")) return [rows(), []];
     if (text.includes("KEY_COLUMN_USAGE")) return [foreignKeys(), []];
     throw new Error(`Unexpected readiness query: ${text}`);

@@ -4,7 +4,7 @@
 
 ## Status
 SESSION-revocation-migration: production migration proof recorded — migration 0135 applied in [PR #1942 / run 46858202489](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46858202489); checksum confirmed by [run 47493615159](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47493615159). The read-only metadata check passed at this task head in [run 47620210685](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47620210685): `sessionRevocations` is InnoDB with the exact `CHAR(36)` ascii_bin UUID, `INT` user, `DATETIME(3)`, `ENUM('logout')`, primary key and user index, three enforced checks, and same-schema `users(id)` FK with RESTRICT/RESTRICT. This is schema evidence only; auth behavior and live journeys remain unverified.
-SESSION-per-device-signout: schema/readiness slice in progress — GPT-6.1 Sol · cd08 — 2026-12-06; based on published head `6452b0bd3137f15d51decd043b2e5991849348f6`; preserved 12-test RED checkpoint from CI run 47619600771 shard 2. This slice adds the typed declaration and strict SELECT-only readiness check against the verified 0135 metadata; auth implementation, runtime proof and live acceptance remain unverified.
+SESSION-per-device-signout: schema fixtures repaired — GPT-6.1 Sol · c398 — 2026-12-06 — PR #2151; reproduced 148 failures (20 banded, 127 OPEN, 1 Group) / 78 passes, then all four focused schema suites passed 226/226 with exact healthy session metadata; existing negative assertions and SELECT-only guards retained; `git diff --check` passed; auth/journeys still unverified.
 
 ## 10/10 precheck (D-437 (4))
 **What a person expects:**
