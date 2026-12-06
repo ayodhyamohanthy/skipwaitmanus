@@ -3017,7 +3017,7 @@
       "lane": "seo-company-web",
       "branch": "agent/queue/seo-company-web",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-477",
       "dependsOn": [
         "SEO-company-backend"
       ],
