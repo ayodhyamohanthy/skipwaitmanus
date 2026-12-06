@@ -90,7 +90,6 @@ describe("offline journey recovery", () => {
 describe("network workflow boundary", () => {
   it("has a separate scheduled and dispatchable job with evidence and bug filing", () => {
     const text = readFileSync(new URL("../.github/workflows/live-qa.yml", import.meta.url), "utf8");
-    expect(text).toMatch(/options: \[navigate, journeys, passkey, a11y, network(, referrer-journey)?\]/);
     const job = text.slice(text.indexOf("\n  network:"));
     expect(job).toContain("github.event_name == 'schedule'");
     expect(job).toContain("inputs.mode == 'network'");

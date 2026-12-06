@@ -227,6 +227,28 @@ UX-GAP ADDENDUM (D-414 (6))
   detail refresh, final 404, auth, money, layout and the 4,000/5,000 ms budgets stay unchanged.
   Integrated checks pass 6 files / 62 tests, typecheck, production build, token audit, migration lint and deploy-trigger coverage. Fresh production-bundle Chromium proof passes at 390/1280 with the detail GET held, then an authoritative 404, no overflow/uncaught errors/storage writes; this is fixture proof, not live timing. [PR #2120](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2120), exact CI, canonical release and matching post-release QA remain pending.
 
+## Manual seeker UI journey (QA-seeker-journey-live)
+
+`Live QA (signed in)` accepts `mode=seeker-journey` on a carrier branch. It is
+manual-only: neither schedule nor deployment triggers sandbox sends. Existing
+demo credentials stay in masked Actions environment variables; no credential
+input, payment, new identity, administrator access or production switch is added.
+
+The runner drives company/title-plus-city search, covered/uncovered company and
+shared entry, the actual composer, offline draft recovery, keyboard Send, sent
+state, My Requests and UI withdrawal at 320/390/1280. It binds each send to its
+observed free-only quote, upload, unique note and idempotency key. Only the exact
+demo referrer can prepare that run's acceptance; production outcome controls
+remain refused. Cleanup reconciles the final owner list and request-keyed ledger,
+never pre-existing rows; response loss remains a nonzero, visible result.
+
+Artifacts include per-step screenshots, accessible trees, stable API/web SHAs and
+`live-qa/seeker-journey/summary.json`. Missing steps cannot pass. The separate
+`e2e/seeker-journey.e2e.ts` terminal captures use explicitly fictional local MySQL
+state and never certify a received referral. Initial dispatch, artifact inspection
+and protected CI remain unverified until their run links are recorded in the
+[owning packet](GROWTH-playbook.md#qa-seeker-journey-live-tier-1-existing-journey-qa-only).
+
 ## Status
 - QA-auto-issues: in progress — Claude Code · 530c — 2026-11-26 — branch agent/queue/qa-auto-issues. `scripts/qa-file-bugs.mjs` + `scripts/qaFileBugs.test.ts` (10 cases, red first); `live-qa.yml` gains the 6-hour schedule, job-only `issues: write` and the filing step; 20 workflow-scanning suites (481 tests) pass. Live proof is the first scheduled run after landing.
 - PICKER-bug-issues: in progress — GPT-6.1 Sol · 751a — 2026-11-30 — dynamic issue hydration, synthetic branch lifecycle, non-closing queue gate and focused tests; exact required CI and post-fix QA proof remain unverified.
