@@ -252,7 +252,3 @@ Next free deploy SQL number on `main` at build time (check `drizzle/deploy/` bef
 3. `FLYWHEEL-supply-backend` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts", "FLYWHEEL-supply-migration"]`) — owns `server/supplyReward.ts`, `server/supplyReward.test.ts`, `server/bandedSpend.ts`, `server/bandedSpend.test.ts`, `server/db.ts`, `server/privateReferralRoutes.ts`, `server/privacyErasureSteps.ts`, `server/privacyErasureSteps.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 4. `FLYWHEEL-supply-ui` (Tier 2, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `client/src/pages/goal/seeker-small/GoalShareHub.tsx`, `client/src/pages/goal/seeker-small/shareHubGoal.test.tsx`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 5. `FLYWHEEL-supply-reward` (retained parent, now release row, Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-backend", "FLYWHEEL-supply-ui"]`) — owns `shared/supplyReward.ts`, `shared/supplyReward.test.ts`, `design/goal-ui/captures/supply-reward/**`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`. Flips `SUPPLY_REWARD_V2_ENABLED = true` after composed MySQL concurrency/replay/non-refund/own-employer proof, 1280/390/320 captures and 24 h Sentry watch.
-
-
-
-
