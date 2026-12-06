@@ -11299,7 +11299,7 @@
       "lane": "d048-kit-plans-legacy",
       "branch": "agent/queue/d048-k-kit-plans-legacy",
       "status": "todo",
-      "syncedTo": "D-466",
+      "syncedTo": "D-477",
       "dependsOn": [],
       "owns": [
         "client/src/pages/Plans.tsx",
