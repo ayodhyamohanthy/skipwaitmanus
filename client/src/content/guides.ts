@@ -450,8 +450,64 @@ const FOR_EMPLOYEES: Guide = {
   ],
 };
 
+const HOW_TO_APPLY: Guide = {
+  route: "/how-to-apply-for-jobs",
+  summary: "Where to apply for jobs, and how a referral from a verified employee fits next to job boards and careers pages.",
+  intro:
+    "There are three places people apply for jobs: job boards, a company's own careers page, and through someone who works there. They are not rivals. Many people do the first two and skip the third, which is the one that puts a real person behind your application.",
+  sections: [
+    {
+      heading: "The three ways to apply",
+      paragraphs: [],
+      points: [
+        "A job board lists openings from many employers in one place. You search, filter and apply to each role.",
+        "A company's careers page lists that employer's own openings. The application goes straight into its hiring system.",
+        "A referral is an employee at the company choosing to put your name forward. The application still goes through the company's official process.",
+      ],
+    },
+    {
+      heading: "Where skipwait.me fits",
+      paragraphs: [
+        "skipwait.me is a job referral website, so it covers the third way. You pick a company or paste a link to a job, and send a short private note. Only employees who verified a work email at that company can see it, and each one decides for themselves whether to help. Nobody is paid, and nobody can buy a referral.",
+        "You can browse companies and their open jobs without an account. Most jobs shown come from companies' own careers sites. Sending a referral request needs a seeker account, and you get a free monthly allowance of requests.",
+      ],
+    },
+    {
+      heading: "How to apply for a job, step by step",
+      paragraphs: [],
+      points: [
+        "Find the role. Use a job board or the company's careers page, or search companies and jobs on skipwait.me.",
+        "Check who works there. A referral needs a verified employee at that company. If none has joined yet, your request still goes through, waits without spending anything, and is delivered when one can.",
+        "Send a short note. Say which role you want and why you fit it. Your name and resume stay hidden until an employee accepts.",
+        "Apply through the official route too. A referral does not replace the application. The employee refers you through their employer's own process, and you still apply the way the company asks.",
+      ],
+    },
+    {
+      heading: "What a referral does and does not do",
+      paragraphs: [
+        "A referral is an introduction from someone inside. It can get your application noticed. It is never a promise of an interview or a job, and skipwait.me does not present it as one.",
+        "The employee can pass on any request. That is by design: the people who say yes are doing it because they want to.",
+      ],
+    },
+    {
+      heading: "Using job boards and referrals together",
+      paragraphs: [
+        "Use a job board to see what is open. Use a referral on the roles you care about most. Applying on a board and asking for a referral at the same company are separate steps, and doing both is normal.",
+        "To compare how referral websites work before you pick one, read how to compare job referral websites. To see how a referral differs from a board in detail, read referral vs job boards.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "What is the best way to apply for a job?", answer: "Apply through the company's official process, and where you can, ask an employee there to refer you as well. A referral sits alongside the application, it does not replace it." },
+    { question: "Are there job applying sites where someone at the company puts my name forward?", answer: "Yes. skipwait.me is a job referral website: you send a private request, and verified employees at that company decide whether to refer you. Nobody is paid." },
+    { question: "Do I need an account to look for jobs on skipwait.me?", answer: "No. You can browse companies and their open jobs without an account. Sending a referral request needs a seeker account." },
+    { question: "What if nobody at the company has joined skipwait.me yet?", answer: "Your request still goes through. It waits, nothing is spent, and it is delivered when one can." },
+    { question: "Will a referral get me an interview?", answer: "No referral or interview is guaranteed. A referral is an introduction from someone inside the company." },
+  ],
+};
+
 /** Every guide, in the order the sitemap lists them. */
-export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES];
+export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, HOW_TO_APPLY, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES];
 
 const GUIDE_BY_ROUTE: ReadonlyMap<string, Guide> = new Map(GUIDES.map(guide => [guide.route, guide]));
 
