@@ -46,6 +46,7 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       pageTitle={pageTitle}
       credits={credits}
       referralCountLinked={!onReferrerSurface}
+      currentPath={path}
       // P0-goal-shell-sign-out (D-019, D-412 (6)): the avatar opens the same account menu AppShell renders, so a
       // signed-in person can reach Settings and Sign out from every goal-shell page. Signed out there is no avatar.
       account={{ initials: isSignedIn && isLoaded ? initialsOf(user) : "", menu: isSignedIn && isLoaded ? <AccountMenu /> : undefined }}
