@@ -99,6 +99,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/thread/:requestId",
   "/verify",
   "/wall",
+  "/what-is-skipwait",
   "/wallet",
   "/work",
   "/admin",

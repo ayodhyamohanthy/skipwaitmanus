@@ -131,6 +131,39 @@ are included so an incomplete UI run cannot close unattempted-step issues.
 The precheck above remains binding; UI/320, failure, outcome and release gaps stay
 open until observed evidence closes each one. No product redesign or activation.
 
+#### December 6 execution continuation
+
+The [D-200/D-407/D-412/D-462 ruling](../DECISIONS.md#december-6-seeker-journey-continuation-d-200d-407d-412d-462)
+retains [red run 47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039)
+and its summary-only artifact: setup failed before UI, all 36 steps and cleanup
+proof are missing. `signIn.ok=false` does not isolate an identity mismatch,
+product login defect or missing secret. The existing builder keeps
+[PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) and its carrier;
+`7a23198f` adds safe diagnostics, not an auth fix. Head `a999ae3` has green
+[CI 47623927325](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325).
+Main `9bbe35a94` also has green [CI 47623171168](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623171168);
+CI waits and local timeouts are not continuing task-wide blocks.
+
+1. Preserve the runtime work; integrate latest main including this ruling into
+   the existing carrier, then pass applicable focused checks and exact required CI.
+2. Permit **one fresh existing Actions `seeker-journey` run** on the corrected
+   diagnostic-bearing carrier as a bounded correction follow-up. Before writes,
+   verify stable canonical API/web identities/readiness and exact demo actor,
+   sandbox company and free-wallet guards. Credentials stay in Actions; no auth
+   weakening, new account/reset/secret change, payment, admin/flag or irreversible
+   outcome action. The original red run remains evidence, not a result to erase.
+3. Inspect and retain closed audience/status/failure diagnostics, actual steps
+   and cleanup without private logs or identity values. Stop at a new failure;
+   fix/test that concrete boundary through existing owners/bugs before any further
+   attempt. Infer no secret/reset need from the old summary; only an evidenced
+   credential/setting fault uses its approved owner-only route.
+
+The existing 10/10 precheck, Human line and runner + guard tests + complete
+attempted-run evidence + cleanup proof completion bar remain. The parent still
+needs a passing full journey and truthful authorized live outcome; outreach stays
+gated. Rating 9/10: bounded evidence gathering preserves the guards. Counterargument:
+diagnostics cannot repair an unknown setup failure; fail closed, attempt once and
+retain the evidence rather than claiming a login fix or chasing green.
 
 ### Retained JOURNEY-seeker-10 acceptance
 
@@ -147,5 +180,5 @@ changes no runtime or founder-reserved rule and is not a 10/10 verdict.
 
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
 - JOURNEY-seeker-10: audit takeover — GPT-6.1 Sol · 0c45 — 2026-12-04 — [inspected runs and captures](../../design/goal-ui/captures/journey-seeker-10/PROOF.md); #2030/#2089 and UI/320/outcome gaps keep certification open; missing runner registered, remaining acceptance retained on a fresh carrier.
+- QA-seeker-journey-live: in progress — Codex GPT-6 · 4bb6 — 2026-12-06 — [PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183), current main `f3edf0832` integrated (commit pending); original red run [47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039) retained as setup failure before UI; fresh diagnostic attempt, actual UI steps and cleanup proof remain unverified.
 - JOURNEY-referrer-10: audit only — GPT-6.1 Sol · 0b50 — 2026-12-06 — [four-run evidence and retained captures](../../design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md): UI 43/44 fails Inbox slow-4G budget ([#2178](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2178)); navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass with cleanup. Acceptance remains `todo` on `agent/queue/journey-referrer-10-acceptance`; real inbox/code, real referral outcome and the listed evidence gaps remain unverified. No 10/10 verdict or warm outreach.
-- QA-seeker-journey-live: in progress — GPT-6.1 Sol · 0e90 — 2026-12-06 — [draft PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183), merged current main `39c8b9fd3`; safe sign-in status/failure diagnostics and both stale workflow mode pins fixed. Prior canonical run [47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039) reached stable API/web SHAs but failed demo-identity verification before UI steps; no captures or cleanup proof. Exact-head CI [47622710116](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47622710116) passed typecheck/build but failed the old journeys-mode assertion in `scripts/liveQaJourneys.test.ts`, now updated; other CI jobs were still running at this checkpoint. Final-head CI and full journey remain unverified. No second live dispatch.
