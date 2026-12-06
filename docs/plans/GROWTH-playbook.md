@@ -236,7 +236,7 @@ unverified; no 10/10 or completed timing verdict follows from this packet.
 
 ## Status
 
-- GROWTH-perf-budget — GPT-6.1 Sol · 2a4f — 2026-12-06 — taken over `337f54dcd` / published integrated `eaf46daa6`; implementation and CI measurement in progress/unverified.
+- GROWTH-perf-budget — landing takeover GPT-6.1 Sol · 0209 — 2026-12-06 — claim `ca438fd76`, main `97a0d3505` integrated as `3f06ed87e` on [PR #2216](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2216); preserved the six-route 2500 ms report-mode benchmark. Focused verification, exact-head CI measurements/captures and protected landing remain unverified; no speed improvement or timing pass is claimed.
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
 - JOURNEY-seeker-10: audit takeover — GPT-6.1 Sol · 0c45 — 2026-12-04 — [inspected runs and captures](../../design/goal-ui/captures/journey-seeker-10/PROOF.md); #2030/#2089 and UI/320/outcome gaps keep certification open; missing runner registered, remaining acceptance retained on a fresh carrier.
 - QA-seeker-journey-live — Codex GPT-6 · 6756 — 2026-12-06 — documented bounded continuation after [47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039) failed during setup before UI; [PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) head `a999ae3` has [green CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325), but a fresh canonical attempt, actual UI steps and cleanup proof remain unverified.
