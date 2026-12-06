@@ -25,6 +25,20 @@
      - Valid `https:` URL (non-SkipWait): displays the hostname and path preview, privacy line (*"Reads only this tab's URL when you click. Nothing is stored or tracked."*), and one primary black commit `Request a referral on SkipWait ->` opening `https://skipwait.me/start?jobUrl=<encoded>&src=ext` in a new tab.
      - Non-web or SkipWait tab: displays *"Open any job posting on a company careers site or job board, then click Refer me."* with secondary link `Search companies on SkipWait`.
 
+### EXTENSION-handoff receiver: 10/10 precheck and downstream contract design
+
+Planning only, 2026-12-06; runtime inspection, implementation and proof remain downstream work within this row's existing ownership.
+
+- **Human (L6):** a seeker arriving from a job posting wants that exact link ready, fears losing a saved request or an unexplained failure, and expects to review before sending. Effort reduction (Fogg B = MAP) and endowed progress (Nunes & Drèze 2006; [shared playbook](../PSYCHOLOGY.md)) mean preserving real work and prefilling known facts. They would thank us for avoiding repeat entry without sending or spending automatically.
+- **10/10 precheck:** first-time and returning seekers, signed in or signed out, reach an editable request with their chosen link intact and a real company/role preview as soon as the existing resolver succeeds. Empty, invalid, loading, failed and offline states explain the next action without inventing facts. Prove keyboard-only use, accessible names, screen-reader status/error announcements and retry focus at 320, 390 and 1280 px, in every supported language, including long links and slow connections from any country.
+- **Planned export:** `readExtensionJobUrl(search: string): string | null` in `shared/extensionHandoff.ts`, shared by `/start` and the existing `/ask` prefill reader. Read `jobUrl` through the query parser; absent, empty, malformed or disallowed values return `null` and leave the normal editable flow available. A strict URL schema may expose the same contract if useful; a loose URL-shape validator is insufficient.
+- **URL boundary:** accept only absolute public HTTPS job URLs, at most 2,048 characters; strip username/password before the value is returned, persisted or passed to preview. Reject private, loopback, link-local and local/internal hosts, and SkipWait's own hosts/subdomains, checking the parsed canonical hostname including IPv4/IPv6 and alternate loopback forms. Reuse the existing `normalizeTargetRoleUrl` behavior without changing its query/canonicalization rules, then recheck the emitted URL's scheme, host and length. This receiver does not replace the preview service's existing DNS/redirect protections.
+- **Saved work wins:** a saved referral draft on `/start`, or a saved session prefill on `/ask`, takes precedence over `jobUrl`. Only a fresh entry without that saved work consumes the extension query; do not overwrite a restored or edited request on rerender.
+- **Immediate preview and recovery:** a valid fresh link starts the existing `/api/job-link/preview` company/role resolution immediately, with no extra paste, blur or confirmation step. Keep the link editable during loading, failure or offline use, show the existing plain failure/retry path, and allow correction and retry without losing progress or displaying a fabricated company/role.
+- **Sign-in and privacy:** preserve the selected link and higher-priority saved work through the existing signed-out `/start` → sign-in → `/ask` handoff; authentication, review and charging gates stay unchanged. No sensitive analytics, logs or breadcrumbs: no raw URL, query/fragment, credentials, company/role text, identity or auth/session material. Any handoff measurement uses consented field-free outcome counts only; the extension itself still collects nothing.
+
+**Decision reconciliation:** latest main entries through D-477 read. D-477 does not name `EXTENSION-handoff` in `Affects tasks`; its shell and `/ask` presentation work does not change this receiver contract or authorize a layout change here. Only this row advances to `syncedTo: D-477`; other rows and statuses stay unchanged. D-370 keeps required CI as the landing gate, with no independent-review or model requirement. This documentation step is no runtime, test or live-acceptance proof.
+
 ## 3. Four file-owned rows
 
 1. **`EXTENSION-handoff` (Tier 2, `todo`, dependsOn: `[]`)**
@@ -43,4 +57,4 @@
 ## Status
 
 - Packet written and split into `EXTENSION-handoff`, `EXTENSION-mv3-package`, `EXTENSION-refer-me` (QA + store kit) and `EXTENSION-store-publish` (`owner` fee/upload step) (D-475) — Claude Code — 2026-12-05.
-- EXTENSION-handoff: in progress — GPT-6.1 Sol · 2544 — 2026-12-05 — branch `agent/queue/extension-handoff`; direct `/ask?jobUrl=` support included through the existing prefill reader (D-476 checked).
+- EXTENSION-handoff: in progress — Codex GPT-6 · fc68 — takeover 2026-12-06 — branch `agent/queue/extension-handoff`, HEAD `1432ad5b5` (`main` `5b99fa4c7` integrated); inherited outcome is documentation-only scope for direct `/ask?jobUrl=`, with no runtime implementation delivered. This step updates the packet and this task's decision-sync stamp only; implementation, tests and live acceptance remain unverified.

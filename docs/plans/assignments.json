@@ -15754,7 +15754,7 @@
       "lane": "extension-handoff",
       "branch": "agent/queue/extension-handoff",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-477",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
