@@ -2982,13 +2982,14 @@
       "lane": "seo-company-edge",
       "branch": "agent/queue/seo-company-edge",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-477",
       "dependsOn": [
         "SEO-company-backend"
       ],
       "owns": [
         "src/companySeoEdge.ts",
         "server/companySeoEdge.test.ts",
+        "server/companySeoEdge.smoke.ts",
         "shared/companySeoHtml.ts",
         "shared/companySeoHtml.test.ts",
         "src/worker.ts",
