@@ -248,7 +248,7 @@ Artifacts include per-step screenshots, accessible trees, stable API/web SHAs an
 state and never certify a received referral.
 
 The one recorded canonical dispatch, [run 47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039), read API `8082ea9fa181c40550d895583d4d8b96aef92869` and web `61f4a039c91033f20106666d1ad2d22738ca86ae`, then failed demo identity verification before journey steps. Its artifact contains no UI captures or cleanup proof. No second live dispatch has run.
-Required CI [run 47616654755](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616654755) failed because the prior head removed the network-mode assertion; a safe reproduction confirmed test-integrity caused the scope-check failure. The assertion is restored with the new mode; final-head CI remains pending.
+Exact-head required CI [run 47622710116](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47622710116) passed typecheck and production build but failed an existing `scripts/liveQaJourneys.test.ts` workflow-mode list assertion. Both stale mode-list assertions are updated now. Other CI jobs were still in progress; final-head CI and complete UI/cleanup proof remain pending.
 
 ## Status
 - QA-auto-issues: in progress — Claude Code · 530c — 2026-11-26 — branch agent/queue/qa-auto-issues. `scripts/qa-file-bugs.mjs` + `scripts/qaFileBugs.test.ts` (10 cases, red first); `live-qa.yml` gains the 6-hour schedule, job-only `issues: write` and the filing step; 20 workflow-scanning suites (481 tests) pass. Live proof is the first scheduled run after landing.
