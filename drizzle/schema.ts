@@ -70,6 +70,21 @@ const continuityUtf8Varchar = customType<{ data: string; driverData: string; con
   dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
 });
 
+// 0135: session-chain revocations are additive storage. Readiness checks the
+// exact deployed contract; startup reconciliation never creates or alters it.
+export const sessionRevocations = mysqlTable("sessionRevocations", {
+  sessionChainId: continuityAsciiChar("sessionChainId", { length: 36 }).notNull().primaryKey(),
+  userId: int("userId").notNull(),
+  revokedAt: datetime("revokedAt", { fsp: 3 }).notNull(),
+  reason: mysqlEnum("reason", ["logout"]).notNull(),
+}, table => [
+  index("session_revocations_user_idx").on(table.userId),
+  foreignKey({ name: "session_revocations_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("session_revocations_user_ck", sql`userId > 0`),
+  check("session_revocations_uuid_ck", sql`REGEXP_LIKE(sessionChainId, '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$', 'c')`),
+  check("session_revocations_reason_ck", sql`reason = 'logout'`),
+]);
+
 export const identityEmailOwners = mysqlTable("identityEmailOwners", {
   normalizedVerifiedEmail: continuityUtf8Varchar("normalizedVerifiedEmail", { length: 320 }).notNull().primaryKey(),
   canonicalPersonId: int("canonicalPersonId").notNull(),

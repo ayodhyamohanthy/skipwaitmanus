@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 import { getDb } from "./db";
 import { validateBandedSchema } from "./bandedSchemaValidation";
 
-// Columns the running code expects. Each entry is applied idempotently at boot
-// when missing (MySQL 8.0 has no ADD COLUMN IF NOT EXISTS, so check
-// information_schema first). Add new columns here AND to drizzle/schema.ts.
-// New tables are created idempotently (IF NOT EXISTS) so a drifted live DB
-// self-heals without manual migration runs. Keep in sync with drizzle/schema.ts.
+// Readiness declarations for the schema produced by versioned migrations.
+// These CREATE strings are metadata only: reconcileSchema performs SELECTs and
+// never executes DDL or repairs schema drift. Keep declarations in sync with
+// drizzle/schema.ts and the owning deploy migration.
 export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   // OPEN-schema (0131): declaration metadata only, never executed by reconciliation.
   { table: "openReferralConsents", createSql: `CREATE TABLE IF NOT EXISTS openReferralConsents (
@@ -365,6 +365,19 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   { table: "companyJobSources", createSql: `CREATE TABLE IF NOT EXISTS \`companyJobSources\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`provider\` varchar(20) NOT NULL, \`boardToken\` varchar(120) NOT NULL, \`evidenceUrl\` varchar(2048) NOT NULL, \`verifiedAt\` timestamp NULL, \`lastFetchedAt\` timestamp NULL, \`lastCount\` int NULL, \`status\` enum('verified','unverified','failing') NOT NULL DEFAULT 'unverified', \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT \`companyJobSources_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`company_job_sources_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`company_job_sources_provider_token_unique\`(\`provider\`,\`boardToken\`), INDEX \`company_job_sources_company_idx\`(\`companyId\`))` },
   { table: "catalogJobs", createSql: `CREATE TABLE IF NOT EXISTS \`catalogJobs\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`sourceId\` int NOT NULL, \`externalId\` varchar(190) NOT NULL, \`title\` varchar(300) NOT NULL, \`rawLocation\` varchar(300) NULL, \`locations\` text NOT NULL, \`workMode\` enum('onsite','hybrid','remote','unknown') NOT NULL DEFAULT 'unknown', \`department\` varchar(200) NULL, \`jobFunction\` varchar(60) NULL, \`level\` int NOT NULL, \`applyUrl\` varchar(2048) NOT NULL, \`snippet\` varchar(400) NOT NULL DEFAULT '', \`publishedAt\` timestamp NULL, \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, \`firstSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`lastSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`closedAt\` timestamp NULL, CONSTRAINT \`catalogJobs_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`catalog_jobs_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, CONSTRAINT \`catalog_jobs_source_fk\` FOREIGN KEY (\`sourceId\`) REFERENCES \`companyJobSources\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`catalog_jobs_source_external_unique\`(\`sourceId\`,\`externalId\`), INDEX \`catalog_jobs_company_closed_idx\`(\`companyId\`,\`closedAt\`), INDEX \`catalog_jobs_company_level_idx\`(\`companyId\`,\`level\`))` },
   { table: "companySeoSnapshots", createSql: `CREATE TABLE IF NOT EXISTS \`companySeoSnapshots\` (\`domain\` varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`companyId\` int NULL, \`schemaVersion\` tinyint unsigned NOT NULL DEFAULT 1, \`refreshGeneration\` bigint unsigned NOT NULL DEFAULT 0, \`generation\` bigint unsigned NULL, \`payload\` json NULL, \`digest\` char(64) CHARACTER SET ascii COLLATE ascii_bin NULL, \`checkedAt\` datetime(3) NULL, \`expiresAt\` datetime(3) NULL, \`generatedAt\` datetime(3) NULL, \`contentLastmod\` datetime(3) NULL, \`updatedAt\` datetime(3) NOT NULL, CONSTRAINT \`companySeoSnapshots_domain\` PRIMARY KEY (\`domain\`), CONSTRAINT \`company_seo_snapshots_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE SET NULL ON UPDATE RESTRICT, INDEX \`company_seo_snapshots_expiry_idx\` (\`expiresAt\`,\`domain\`), INDEX \`company_seo_snapshots_company_idx\` (\`companyId\`)) ENGINE=InnoDB` },
+  // 0135: declaration only. Startup checks the complete contract and never runs DDL.
+  { table: "sessionRevocations", createSql: `CREATE TABLE IF NOT EXISTS \`sessionRevocations\` (
+    \`sessionChainId\` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    \`userId\` INT NOT NULL,
+    \`revokedAt\` DATETIME(3) NOT NULL,
+    \`reason\` ENUM('logout') NOT NULL,
+    PRIMARY KEY (\`sessionChainId\`),
+    KEY \`session_revocations_user_idx\` (\`userId\`),
+    CONSTRAINT \`session_revocations_user_fk\` FOREIGN KEY (\`userId\`) REFERENCES \`users\` (\`id\`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT \`session_revocations_user_ck\` CHECK (\`userId\` > 0),
+    CONSTRAINT \`session_revocations_uuid_ck\` CHECK (REGEXP_LIKE(\`sessionChainId\`, '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$', 'c')),
+    CONSTRAINT \`session_revocations_reason_ck\` CHECK (\`reason\` = 'logout')
+  ) ENGINE=InnoDB` },
 
 ];
 
@@ -453,6 +466,12 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "companySeoSnapshots", column: "generatedAt", definition: "datetime(3) NULL" },
   { table: "companySeoSnapshots", column: "contentLastmod", definition: "datetime(3) NULL" },
   { table: "companySeoSnapshots", column: "updatedAt", definition: "datetime(3) NOT NULL" },
+  // SESSION-per-device-signout (0135): migration-created, exact metadata is
+  // checked below rather than repaired by startup.
+  { table: "sessionRevocations", column: "sessionChainId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "sessionRevocations", column: "userId", definition: "INT NOT NULL" },
+  { table: "sessionRevocations", column: "revokedAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "sessionRevocations", column: "reason", definition: "ENUM('logout') NOT NULL" },
   // D-057 (0129): explicit app-clock values; no default or update trigger.
   { table: "identityEmailOwners", column: "normalizedVerifiedEmail", definition: "varchar(320) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
   { table: "identityEmailOwners", column: "canonicalPersonId", definition: "int NOT NULL" },
@@ -671,9 +690,8 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "bandedCheckoutIntents", column: "fulfilledAt", definition: "TIMESTAMP NULL" },
 ];
 
-// Indexes for OTP lookup and idempotency/atomic-spend contracts. Applied
-// idempotently at boot: missing indexes are created, matching uniqueness is
-// skipped, and mismatched uniqueness is dropped and recreated.
+// Indexes required by OTP lookup and idempotency/atomic-spend contracts.
+// Readiness only checks their presence and uniqueness; migrations own all DDL.
 // Keep in sync with drizzle/schema.ts.
 export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: string; nonUnique?: boolean }> = [
   // OPEN-schema (0131): include supporting indexes created by InnoDB for FKs.
@@ -791,6 +809,9 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "companySeoSnapshots", name: "PRIMARY", columns: "`domain`" },
   { table: "companySeoSnapshots", name: "company_seo_snapshots_expiry_idx", columns: "`expiresAt`,`domain`", nonUnique: true },
   { table: "companySeoSnapshots", name: "company_seo_snapshots_company_idx", columns: "`companyId`", nonUnique: true },
+  // SESSION-per-device-signout (0135): the session-chain primary key and user lookup.
+  { table: "sessionRevocations", name: "PRIMARY", columns: "`sessionChainId`" },
+  { table: "sessionRevocations", name: "session_revocations_user_idx", columns: "`userId`", nonUnique: true },
 
   { table: "jobRuns", name: "job_runs_job_window_unique", columns: "`jobName`,`windowKey`" },
   { table: "jobRuns", name: "job_runs_job_started_idx", columns: "`jobName`,`startedAt`", nonUnique: true },
@@ -940,6 +961,7 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   { table: "bandedFoundingMemberships", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "bandedCheckoutIntents", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "companySeoSnapshots", column: "companyId", referencedTable: "companies", referencedColumn: "id" },
+  { table: "sessionRevocations", column: "userId", referencedTable: "users", referencedColumn: "id" },
 
 ];
 
@@ -1054,6 +1076,184 @@ function logFailedReconcileAttempt(error: unknown, reason: ReconcileFailureReaso
   console.error("[schema-validation]", formatSafeReconcileDiagnostic(error, { attempt: recoveryAttempts, nextDelayMs: computeBackoffDelayMs(recoveryAttempts), reason }));
 }
 
+type SchemaDb = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+type SessionRevocationCheck = { key: string; ok: boolean };
+
+const metadataInteger = z.union([z.number().int(), z.string().regex(/^\d+$/)]);
+const sessionTableRowsSchema = z.array(z.object({
+  TABLE_TYPE: z.string(), ENGINE: z.string().nullable(), TABLE_COLLATION: z.string().nullable(),
+}).strict());
+const sessionColumnRowsSchema = z.array(z.object({
+  COLUMN_NAME: z.string(), DATA_TYPE: z.string(), COLUMN_TYPE: z.string(), IS_NULLABLE: z.enum(["YES", "NO"]),
+  COLUMN_DEFAULT: z.string().nullable(), EXTRA: z.string(), CHARACTER_SET_NAME: z.string().nullable(),
+  COLLATION_NAME: z.string().nullable(), ORDINAL_POSITION: metadataInteger,
+}).strict());
+const sessionIndexRowsSchema = z.array(z.object({
+  INDEX_NAME: z.string(), SEQ_IN_INDEX: metadataInteger, COLUMN_NAME: z.string().nullable(), NON_UNIQUE: metadataInteger,
+  INDEX_TYPE: z.string(), SUB_PART: metadataInteger.nullable(), EXPRESSION: z.string().nullable(),
+  COLLATION: z.string().nullable(), IS_VISIBLE: z.string(),
+}).strict());
+const sessionConstraintRowsSchema = z.array(z.object({ CONSTRAINT_NAME: z.string(), CONSTRAINT_TYPE: z.string() }).strict());
+const sessionCheckRowsSchema = z.array(z.object({
+  CONSTRAINT_NAME: z.string(), ENFORCED: z.enum(["YES", "NO"]), CHECK_CLAUSE: z.string(),
+}).strict());
+const sessionForeignKeyRowsSchema = z.array(z.object({
+  CURRENT_SCHEMA: z.string(), CONSTRAINT_NAME: z.string(), COLUMN_NAME: z.string(), REFERENCED_TABLE_SCHEMA: z.string(),
+  REFERENCED_TABLE_NAME: z.string(), REFERENCED_COLUMN_NAME: z.string(), UPDATE_RULE: z.string(), DELETE_RULE: z.string(),
+}).strict());
+
+function normalizeCheckClause(clause: string): string {
+  let normalized = "";
+  let position = 0;
+  while (position < clause.length) {
+    const character = clause[position];
+    if (character === "'") {
+      let value = "";
+      position += 1;
+      let closed = false;
+      while (position < clause.length) {
+        const literalCharacter = clause[position];
+        if (literalCharacter === "\\" && position + 1 < clause.length) {
+          const escapedCharacter = clause[position + 1];
+          const mysqlEscapes: Record<string, string> = {
+            "0": "\0", b: "\b", n: "\n", r: "\r", t: "\t", Z: "\x1a", "\\": "\\", "'": "'", '"': '"',
+          };
+          value += mysqlEscapes[escapedCharacter ?? ""] ?? `\\${escapedCharacter ?? ""}`;
+          position += 2;
+          continue;
+        }
+        if (literalCharacter === "'" && clause[position + 1] === "'") {
+          value += "'";
+          position += 2;
+          continue;
+        }
+        if (literalCharacter === "'") {
+          position += 1;
+          closed = true;
+          break;
+        }
+        value += literalCharacter ?? "";
+        position += 1;
+      }
+      if (!closed) return "<invalid-check-clause>";
+      normalized += `L${JSON.stringify(value)}L`;
+      continue;
+    }
+    const remaining = clause.slice(position);
+    if (character === "_" && /^_(?:utf8mb4|ascii)(?=')/i.test(remaining)) {
+      position += remaining.match(/^_(?:utf8mb4|ascii)/i)?.[0].length ?? 1;
+      continue;
+    }
+    if (character === "`" || /\s/.test(character ?? "")) {
+      position += 1;
+      continue;
+    }
+    normalized += character?.toLowerCase() ?? "";
+    position += 1;
+  }
+  return normalized;
+}
+
+async function validateSessionRevocationsSchema(db: SchemaDb): Promise<SessionRevocationCheck[]> {
+  const tableResult = await db.execute(sql`SELECT TABLE_TYPE, ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sessionRevocations'`);
+  const tableRows = sessionTableRowsSchema.parse(tableResult[0]);
+  const table = tableRows.length === 1 ? tableRows[0] : undefined;
+  const tableOk = table?.TABLE_TYPE === "BASE TABLE" && table.ENGINE === "InnoDB" && typeof table.TABLE_COLLATION === "string";
+  const tableCollation = table?.TABLE_COLLATION ?? null;
+  const tableCharacterSet = tableCollation?.split("_")[0] ?? null;
+
+  const columnResult = await db.execute(sql`SELECT COLUMN_NAME, DATA_TYPE, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA, CHARACTER_SET_NAME, COLLATION_NAME, ORDINAL_POSITION FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sessionRevocations' ORDER BY ORDINAL_POSITION`);
+  const columnRows = sessionColumnRowsSchema.parse(columnResult[0]);
+  const expectedColumns = [
+    { name: "sessionChainId", dataType: "char", columnType: "char(36)", characterSet: "ascii", collation: "ascii_bin" },
+    { name: "userId", dataType: "int", columnType: "int", characterSet: null, collation: null },
+    { name: "revokedAt", dataType: "datetime", columnType: "datetime(3)", characterSet: null, collation: null },
+    { name: "reason", dataType: "enum", columnType: "enum('logout')", characterSet: tableCharacterSet, collation: tableCollation },
+  ] as const;
+  const columnsOk = columnRows.length === expectedColumns.length && columnRows.every((row, index) => {
+    const expected = expectedColumns[index];
+    return expected !== undefined
+      && row.COLUMN_NAME.toLowerCase() === expected.name.toLowerCase()
+      && row.DATA_TYPE.toLowerCase() === expected.dataType
+      && row.COLUMN_TYPE.toLowerCase() === expected.columnType
+      && row.IS_NULLABLE === "NO"
+      && row.COLUMN_DEFAULT === null
+      && row.EXTRA === ""
+      && row.CHARACTER_SET_NAME === expected.characterSet
+      && row.COLLATION_NAME === expected.collation
+      && Number(row.ORDINAL_POSITION) === index + 1;
+  });
+
+  const indexResult = await db.execute(sql`SELECT INDEX_NAME, SEQ_IN_INDEX, COLUMN_NAME, NON_UNIQUE, INDEX_TYPE, SUB_PART, EXPRESSION, COLLATION, IS_VISIBLE FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sessionRevocations' ORDER BY INDEX_NAME, SEQ_IN_INDEX`);
+  const indexRows = sessionIndexRowsSchema.parse(indexResult[0]);
+  const expectedIndexes = [
+    { name: "PRIMARY", sequence: 1, column: "sessionChainId", nonUnique: 0 },
+    { name: "session_revocations_user_idx", sequence: 1, column: "userId", nonUnique: 1 },
+  ];
+  const indexesOk = indexRows.length === expectedIndexes.length && indexRows.every((row, index) => {
+    const expected = expectedIndexes[index];
+    return expected !== undefined
+      && row.INDEX_NAME === expected.name
+      && Number(row.SEQ_IN_INDEX) === expected.sequence
+      && row.COLUMN_NAME?.toLowerCase() === expected.column.toLowerCase()
+      && Number(row.NON_UNIQUE) === expected.nonUnique
+      && row.INDEX_TYPE === "BTREE"
+      && row.SUB_PART === null
+      && row.EXPRESSION === null
+      && row.COLLATION === "A"
+      && row.IS_VISIBLE === "YES";
+  });
+
+  const constraintResult = await db.execute(sql`SELECT CONSTRAINT_NAME, CONSTRAINT_TYPE FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sessionRevocations' ORDER BY CONSTRAINT_NAME`);
+  const constraintRows = sessionConstraintRowsSchema.parse(constraintResult[0]);
+  const expectedConstraints = [
+    ["PRIMARY", "PRIMARY KEY"],
+    ["session_revocations_reason_ck", "CHECK"],
+    ["session_revocations_user_ck", "CHECK"],
+    ["session_revocations_user_fk", "FOREIGN KEY"],
+    ["session_revocations_uuid_ck", "CHECK"],
+  ];
+  const constraintsOk = constraintRows.length === expectedConstraints.length && constraintRows.every((row, index) => {
+    const expected = expectedConstraints[index];
+    return expected !== undefined && row.CONSTRAINT_NAME === expected[0] && row.CONSTRAINT_TYPE === expected[1];
+  });
+
+  const checkResult = await db.execute(sql`SELECT t.CONSTRAINT_NAME, t.ENFORCED, c.CHECK_CLAUSE FROM information_schema.TABLE_CONSTRAINTS t JOIN information_schema.CHECK_CONSTRAINTS c ON c.CONSTRAINT_SCHEMA = t.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME = t.CONSTRAINT_NAME WHERE t.TABLE_SCHEMA = DATABASE() AND t.TABLE_NAME = 'sessionRevocations' AND t.CONSTRAINT_TYPE = 'CHECK' ORDER BY t.CONSTRAINT_NAME`);
+  const checkRows = sessionCheckRowsSchema.parse(checkResult[0]);
+  const expectedChecks = [
+    ["session_revocations_reason_ck", "(reason = 'logout')"],
+    ["session_revocations_user_ck", "(userId > 0)"],
+    ["session_revocations_uuid_ck", "REGEXP_LIKE(sessionChainId, '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$', 'c')"],
+  ];
+  const checksOk = checkRows.length === expectedChecks.length && checkRows.every((row, index) => {
+    const expected = expectedChecks[index];
+    return expected !== undefined
+      && row.CONSTRAINT_NAME === expected[0]
+      && row.ENFORCED === "YES"
+      && normalizeCheckClause(row.CHECK_CLAUSE) === normalizeCheckClause(expected[1]);
+  });
+
+  const foreignKeyResult = await db.execute(sql`SELECT DATABASE() AS CURRENT_SCHEMA, k.CONSTRAINT_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_SCHEMA, k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, r.UPDATE_RULE, r.DELETE_RULE FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME AND r.TABLE_NAME = k.TABLE_NAME WHERE k.TABLE_SCHEMA = DATABASE() AND k.TABLE_NAME = 'sessionRevocations' ORDER BY k.CONSTRAINT_NAME, k.ORDINAL_POSITION`);
+  const foreignKeyRows = sessionForeignKeyRowsSchema.parse(foreignKeyResult[0]);
+  const foreignKeyOk = foreignKeyRows.length === 1
+    && foreignKeyRows[0]?.CONSTRAINT_NAME === "session_revocations_user_fk"
+    && foreignKeyRows[0]?.COLUMN_NAME.toLowerCase() === "userid"
+    && foreignKeyRows[0]?.REFERENCED_TABLE_SCHEMA.toLowerCase() === foreignKeyRows[0]?.CURRENT_SCHEMA.toLowerCase()
+    && foreignKeyRows[0]?.REFERENCED_TABLE_NAME.toLowerCase() === "users"
+    && foreignKeyRows[0]?.REFERENCED_COLUMN_NAME.toLowerCase() === "id"
+    && foreignKeyRows[0]?.UPDATE_RULE === "RESTRICT"
+    && foreignKeyRows[0]?.DELETE_RULE === "RESTRICT";
+
+  return [
+    { key: "sessionRevocations:table-engine", ok: tableOk },
+    { key: "sessionRevocations:columns", ok: columnsOk },
+    { key: "sessionRevocations:indexes", ok: indexesOk },
+    { key: "sessionRevocations:constraints", ok: constraintsOk },
+    { key: "sessionRevocations:checks", ok: checksOk },
+    { key: "sessionRevocations:user-fk", ok: foreignKeyOk },
+  ];
+}
+
 export async function reconcileSchema(): Promise<{ applied: string[]; skipped: string[] }> {
   // Schema changes belong to versioned migrations. Runtime validation is
   // deliberately read-only so startup and public health traffic can never run DDL.
@@ -1100,6 +1300,7 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
           ok: foreignKeys.has(`${schemaKey(item.table, item.column)}->${schemaKey(item.referencedTable, item.referencedColumn)}`),
         })),
       );
+      checks.push(...await validateSessionRevocationsSchema(db));
       checks.push(...await validateBandedSchema(db, DESIRED_INDEXES));
       for (const check of checks) results.push({ statement: check.key, ok: check.ok, ...(!check.ok ? { errorCode: "SCHEMA_MISMATCH" } : {}) });
       const failed = checks.filter(check => !check.ok);

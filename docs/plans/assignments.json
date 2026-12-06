@@ -2128,6 +2128,7 @@
       "owns": [
         "drizzle/schema.ts",
         "server/schemaReconcile.ts",
+        "server/schemaReconcile.test.ts",
         "server/_core/sdk.ts",
         "server/_core/sessionRevocations.ts",
         "server/_core/sessionRevocations.test.ts",
