@@ -15644,8 +15644,8 @@
       "tier": 2,
       "lane": "alerts-contracts",
       "branch": "agent/queue/alerts-contracts",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -18091,6 +18091,25 @@
         "scripts/prerenderPublicPages.test.ts",
         "scripts/prerenderOutput.test.ts",
         "e2e/mobile-v2-release.e2e.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-og-image-v2",
+      "title": "Link previews: new 1200x630 og image at a fresh versioned URL (current lockup), og/twitter image tags with size and alt",
+      "tier": 3,
+      "lane": "ops-og-image-v2",
+      "branch": "agent/instinct/og-image",
+      "dependsOn": [],
+      "owns": [
+        "client/index.html",
+        "client/public/brand/og-v2.png",
+        "client/src/metadataAndRouteLoading.test.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }

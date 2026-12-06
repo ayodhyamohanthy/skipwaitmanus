@@ -1852,3 +1852,35 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action: preserve both branches' feature declarations and execution/review receipts, retain main's compact brief, and advance only this child's decision-sync stamp. The prior failed [CI 47670762530](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47670762530) failed in unchanged `scripts/buildGazetteer.test.ts` on regenerated ZIP hashes; no assertion or gazetteer code is changed here. Post-integration proof belongs to #2238. Strongest counterargument: green pure contracts cannot establish current authorization, durable replay or a complete user journey; existing storage/API/QA/release rows retain those obligations. No new D-ID, schema, money, legal, provider or activation change.
 - Cursor: D-127; prior history and outstanding acceptance remain, not a platform-wide 10/10 verdict.
+
+### 2026-12-07, GPT-6.1 Sol · 934d (alert contract reconciliation)
+
+- Read receipt: main `99fee5b006`, current instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, board/roadmap, psychology, alert packet and D-475–D-478. Official takeover `7dde5eb1e` preserves #2274. Implementation #2250 already merged as `ee3e57321`; the contract and test blobs match main, so this change reconciles records rather than duplicating runtime work.
+- No numbered entry is newer than the preceding review. D-478 remains active, 9/10: private corroborated scoring retains its own sample-floor/privacy release proof and adds no alert scope. Top-five feedback rows still rely on D-031/D-204 (10/10 constraints: existing free infrastructure), D-048/D-150 (9/10: UI release proof remains), D-436 (10/10 erasure requirement) and D-472 (9/10: identity/diagnostics require composed API/UI proof). No reserved matter changes.
+- Next twenty active entries from D-096; ratings apply to surviving clauses under current amendments, not historical prices, public availability, expiry or model/review restrictions:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-096 | Active · 10/10 as a constraint | Real-news digests must help seekers without pressuring referrers or exposing employer searches. |
+| D-097 | Active, rollout amended · 10/10 as a constraint | Keep the switch off; existing backend/UI/release must prove delivery and recovery before activation. |
+| D-098 | Draft scope, amended · 8/10 | Existing privacy/extras rows retain their own approval and proof; no paid alert or private ranking is inferred. |
+| D-099 | Active, public-page scope amended · 9/10 | Existing bonus-fact release owns sourced figures and freshness; alerts add no bonus promise. |
+| D-100 | Active, execution split · 9/10 | Existing security/payment rows retain provider and release checks; no new secret or service is introduced. |
+| D-101 | Active · 9/10 | Existing admin mapping/read checks own unresolved-domain handling; a digest cannot assert an unproven employer. |
+| D-102 | Active, launch/framing amended · 9/10 | Current D-426/D-430 launch and reach proof wins over old availability wording. |
+| D-103 | Completed, lifecycle constraints retained · 10/10 as a constraint | Existing lapse/referred tests remain authoritative; contract reconciliation changes no clock or ledger. |
+| D-104 | Active, disclosed fields amended · 10/10 as a constraint | Preserve privacy floors and no paid rank; no digest employee identities or small-cohort counts. |
+| D-105 | Active, release separate · 9/10 | Existing win-card release must distinguish accepted from referred and prove voluntary sharing. |
+| D-106 | Active, release separate · 9/10 | Existing impact-card release owns aggregate/floor and canonical proof; no digest reuse of private person metrics. |
+| D-107 | Draft, off · 9/10 | Existing company-claim release retains inbox/ownership proof; an unsubscribe token confers no dashboard access. |
+| D-108 | Active · 10/10 as a constraint | Existing fixed skipwait.me unsubscribe origin preserves brand and prevents caller-controlled destinations. |
+| D-109 | Active, roles/parallelism amended · 9/10 | Official ownership and independent eligible work remain; merged implementation must not be rebuilt from stale queue text. |
+| D-111 | Active, CI/release amended · 10/10 as a constraint | Protected exact required CI remains; a merged contract is neither a delivered digest nor activation proof. |
+| D-112 | Historical sale scope, recovery retained · 9/10 | Current frozen catalog and privacy rules win; no stealth price or paid opt-out is revived. |
+| D-116 | Active · 10/10 as a method | Actual merged source and CI evidence supersede a stale handoff, without inventing a product decision. |
+| D-117 | Active, level/pricing amended · 9/10 | Existing optional seeker-level and banded quote checks remain; saved-search text grants no inferred level. |
+| D-119 | Prospective extras only · 9/10 | Basic referring stays free; no referrer fee, reward or privileged routing follows from alerts. |
+| D-120 | Active, design amended · 10/10 as a constraint | Existing alert UI/release must use goal surfaces and actual viewport proof, never the retired kit. |
+
+- Action: preserve the completed contract and reconcile only its existing registry/status record. Strongest counterargument: 55 contract tests cannot establish durable daily admission, uncertain-send recovery or an accessible unsubscribe flow; the existing migration/backend/UI/release rows retain those obligations. No policy, legal, price, spending, dependency or activation change.
+- Cursor: D-121. Prior history and outstanding product proof remain; no platform-wide 10/10 claim.
