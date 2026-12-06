@@ -20,8 +20,12 @@ export const SEARCH_JOB_LIMIT = 20;
 /** One client's requests per minute; a person typing stays far below it. */
 export const SEARCH_RATE_LIMIT = 60;
 
-/** One `q` and, optionally, the seeker's `loc` (D-441: jobs there rank first); the route refuses any other key. */
-export const searchQuerySchema = z.strictObject({ q: z.string().trim().min(1).max(SEARCH_QUERY_MAX), loc: preferredLocationSchema.optional() });
+/** Public query, optional preferred location, and explicit hierarchy-verdict representation. */
+export const searchQuerySchema = z.strictObject({
+  q: z.string().trim().min(1).max(SEARCH_QUERY_MAX), loc: preferredLocationSchema.optional(),
+  /** Opt-in representation: older strict clients must not receive new job fields. */
+  locationDetails: z.literal("1").optional(),
+});
 
 /** What the server decided the input is. */
 export const searchInputKindSchema = z.enum(["job-link", "company-website", "company-name", "job-title"]);
@@ -46,6 +50,8 @@ export const searchJobHitSchema = z
     publishedAt: z.string().datetime().nullable(),
     level: z.number().int().min(1).max(10),
     referrerPresence: z.enum(["present", "none"]),
+    /** Present only when locationDetails=1 requested the server's hierarchy verdict. */
+    locationMatch: z.boolean().optional(),
   })
   .strict();
 export type SearchJobHit = z.infer<typeof searchJobHitSchema>;
