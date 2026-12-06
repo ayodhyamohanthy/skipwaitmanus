@@ -96,7 +96,7 @@ describe("referrer continuity consumer contracts", () => {
     expect(personalLoginStartSchema.parse({ operationId, method: "password", email: "me@example.com" }).method).toBe("password");
     expect(personalPasswordConfirmSchema.parse({ intentId, resetToken: "reset-token_123", password: "long enough1!" }).password).toBe("long enough1!");
     expect(employmentChangeStartSchema.parse({ operationId, email: "owner@acme.com", expectedEmploymentVersion: 0 }).email).toBe("owner@acme.com");
-    expect(employmentChangeConfirmSchema.parse({ intentId, email: "owner@acme.com", receipt: challenge }).receipt).toBe(challenge);
+    expect(employmentChangeConfirmSchema.parse({ intentId, email: "owner@acme.com", code: "012345" }).code).toBe("012345");
     expect(employmentGapSchema.parse({ operationId, expectedEmploymentVersion: 0 })).toEqual({ operationId, expectedEmploymentVersion: 0 });
     expect(continuityIntentActionSchema.parse({ intentId })).toEqual({ intentId });
   });
@@ -262,11 +262,11 @@ describe("referrer continuity consumer contracts", () => {
     const gap = validIntent({ target: { kind: "gap" }, proof: gapProof, state: "committed", consumedAt: "2026-01-01T00:02:00.000Z", result: gapResult });
     expect(continuityIntentSchema.parse(gap).result?.kind).toBe("employment_gap");
     rejects(continuityIntentSchema, { ...gap, result: { ...gapResult, state: state({ personalLogin: "absent", employment: "gap", employmentVersion: 1 }) } });
-    rejects(employmentChangeConfirmSchema, { intentId, receipt: "not-a-challenge" });
+    rejects(employmentChangeConfirmSchema, { intentId, email: "owner@acme.com", code: "not-a-code" });
   });
 
   it("requires the exact work email for confirmation and accepts only count-only employment disposition", () => {
-    rejects(employmentChangeConfirmSchema, { intentId, receipt: challenge });
+    rejects(employmentChangeConfirmSchema, { intentId, code: "012345" });
     const disposition = { releasedUnaccepted: 1, reopenedAccepted: 2, retainedReferred: 3, revokedGrants: 3, closedPosts: 0, releasedAllocations: 1, cancelledDispatches: 2 };
     const result = { version: 1, kind: "employment_gap", state: state({ employment: "gap", employmentVersion: 1, canChangeEmployment: true }), disposition };
     expect(continuityResultSchema.parse(result)).toEqual(result);

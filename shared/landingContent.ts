@@ -83,6 +83,9 @@ export const LANDING_EMPLOYER_LINK: LandingLink = {
  * crawler reach the same three pages.
  */
 export const LANDING_GUIDES: readonly LandingLink[] = [
+  { href: "/for-employees", label: "Refer people at your company", summary: "Verify your work email and review private referral requests, for free." },
+  { href: "/how-to-apply-for-jobs", label: "How to apply for jobs", summary: "Job boards, careers pages and referrals, and how to use them together." },
+  { href: "/job-applying-platforms", label: "Job applying platforms", summary: "Where to apply for jobs, and how to get your application read." },
   { href: "/skipwait-vs-job-boards", label: "Referral vs job boards", summary: "How a referral differs from applying on a job board, and why to use both." },
   { href: "/what-is-skipwait", label: "What is skipwait.me", summary: "The plain answer: a job referral website where verified employees decide." },
   { href: "/job-referral-platforms", label: "What a job referral platform is", summary: "The three models, how each charges, and what a referral changes." },
@@ -99,7 +102,7 @@ export const LANDING_FAQ_HEADING = "Common questions, answered plainly.";
  */
 export const LANDING_FAQ: readonly { question: string; answer: string }[] = [
   { question: "Is skipwait.me a public job board?", answer: "No. A referral request is visible only to verified employees at the company behind the role link you paste, and your resume stays private." },
-  { question: "Who can review my request?", answer: "Only employees who verified a company email at that employer. They see the role, your resume, and your short note — never your contact details." },
+  { question: "Who can review my request?", answer: "Only employees who verified a company email at that employer. They see the role and your short note. Your name and resume stay hidden until a referrer accepts." },
   { question: "What does it cost?", answer: `${MONEY_SENTENCE} Extra credits are sold in one-time packs (from ${FIRST_PACK_INR} in India, ${FIRST_PACK_USD} elsewhere) and never expire. ${CREDIT_RULE}` },
   { question: "Does a referral guarantee an interview?", answer: "No. Employees choose whether to help, and a referral never guarantees an interview, an offer, or a job. You can withdraw an unclaimed request at any time." },
 ];
