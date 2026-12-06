@@ -1578,3 +1578,44 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action: freeze a strict v2 boundary, preserve all v1 positions, distinguish historical/uncertain delivery from verified deletion, require recipient purge and a durable fencing/storage handoff. D-436/D-437 are 10/10 requirements, not an achieved workflow score. Strongest counterargument: no local receipt can guarantee exactly-once external delivery; provider capability and the unchanged Privacy/provider gates remain with runtime/release. No new D-ID, spending, legal text, source migration or activation.
 - Cursor: D-023 after this slice; superseded entries are skipped, prior history and outstanding product proof remain. Focused validation belongs to this contract PR, not an all-platform 10/10 claim.
+
+### 2026-12-06, GPT-6.1 Sol · 5dee (Group orders and next review slice)
+
+- Read receipt: main `ff4badbb4`, BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate,
+  board/roadmap, Group direction/split/schema/paid-path runbook, prior #1634 and D-413/D-475–D-477.
+  Official takeover `98a52d669` retains all predecessor commits; `e5c03709f` integrates main.
+- No numbered decision is newer than the preceding review. Top-five feedback rows still rest on
+  D-031/D-204 (active, 10/10: existing free infrastructure), D-048/D-150 (active, 9/10: existing UI
+  releases retain viewport proof), D-436 (active, 10/10 as the deletion requirement) and D-472
+  (active, 9/10: API/UI must prove independent identity/diagnostics). No reserved action is changed.
+- Next twenty active entries from D-023, skipping retired/merged entries; ratings are goal fit,
+  not completed acceptance. Existing registered tests/releases remain the cheapest closing checks:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+|---|---|---|
+| D-023 | Active · 10/10 as a method | State observed failures and uncertainty; no success from a claim or receipt alone. |
+| D-026 | Active · 10/10 as the goal | Current instructions and outcomes, not an old carrier note, decide continuation. |
+| D-028 | Active, amended · 9/10 | Existing SEO/unfurl releases still owe real-content and no-token-consumption proof. |
+| D-030 | Active, amended · 10/10 as a constraint | Group payment never supplies identity or a new sign-in path; claim owns inbox proof. |
+| D-031 | Active · 10/10 as a constraint | Existing dependencies/local MySQL only; no service or card spend. |
+| D-033 | Active, amended · 9/10 | Current sign-in presentation still needs both audiences' live journeys. |
+| D-034 | Active, amended · 10/10 as a constraint | Creating an order/allocation grants no request visibility or spend. |
+| D-038 | Active, amended · 9/10 | Existing lifecycle/release checks retain lapse and ledger recovery proof. |
+| D-039 | Active, amended · 9/10 | Monthly free sources remain unchanged; grants retain cycle/replay acceptance. |
+| D-040 | Active, amended · 9/10 | Company tooling cannot buy candidate rank or access; existing employer checks remain. |
+| D-042 | Active · 10/10 as a constraint | New creation can be off without erasing paid evidence or owned recovery reads. |
+| D-043 | Active, amended · 8/10 | Existing supply/outreach work must measure reachable referrers, not more schemas. |
+| D-044 | Active, design amended · 10/10 as a constraint | Prices come from the frozen book; a draft's zero amounts are explicitly non-payable. |
+| D-047 | Active, amended · 10/10 as a constraint | No grant/debt follows from awaiting-payment allocation; real spend stays with delivery. |
+| D-048 | Active, amended · 9/10 | Existing buyer/candidate UI rows own goal-system and real viewport proof. |
+| D-049 | Active, amended · 9/10 | Candidate activation retains current login/alias proof, not buyer email authority. |
+| D-050 | Active, expiry amended · 9/10 | Existing referral withdrawal/ledger tests own pickup semantics; order rows never alter them. |
+| D-051 | Active · 10/10 as a constraint | No trial, benefit or payable amount is inferred from an unconfirmed draft. |
+| D-052 | Active, money clauses superseded · 9/10 | Existing pass controls remain; no decline refund or resend rule is revived. |
+| D-055 | Active, amended · 10/10 as a constraint | No referrer reward, fee or perk is introduced by Group purchases. |
+
+- Actions: implement only the assigned unmounted order/store foundation and real MySQL isolation/race/
+  rollback checks. D-413/D-475 preserve approved terms and dark building; no new commercial choice.
+  Strongest counterargument: order proof alone cannot certify a hosted checkout, candidate claim or
+  end-to-end journey. Existing checkout/payments/claim/QA/release rows retain those obligations.
+- Cursor: D-057 after this slice. No all-history or platform-wide 10/10 acceptance claim.

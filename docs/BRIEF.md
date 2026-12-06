@@ -54,3 +54,5 @@ Sources: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225
 Bulk referrals, later single seats, institution-only 10%, verified-payment activation/emails.
 [Slices](plans/GROUP-plan-split.md) preserve candidate approval; D-413 records commercial terms. Build disabled;
 registration is not shipment.
+`GROUP-orders` supplies an unmounted buyer-scoped draft/confirmed-order foundation; checkout, candidate
+claim/grants, UI and release remain separate. No Group payment, email or entitlement is enabled.
