@@ -399,7 +399,7 @@ Handoff: [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/211
 
 ### SEARCH-full-description (Tier 2, D-465 (6), switch `JOB_FULL_DESCRIPTION_ENABLED`, off)
 
-**Status:** GPT-6.1 Sol · 9ba6 · December 6, 2026 · takeover/registration in progress from [published head `cbd5fd98e`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/cbd5fd98e37e4ebe05cf94e94c41080f07fe4318) · implementation, captures and live acceptance unverified.
+**Status:** GPT-6.1 Sol · 69ab · December 6, 2026 · implementation in progress from takeover `a8f0db5c4`, preserving `c4c990bb1`; main `fcc121cba` integrated at `23fe06830`; code/tests/captures/CI and live acceptance unverified until completed.
 
 Planned dark path under construction: the job detail panel (`/jobs`, catalog-backed company pages) must show the stored summary at once, then the full description from that job's own posting:
 1. Public `GET /api/jobs/:id/description` accepts only positive safe-integer numeric catalog IDs, never a user-supplied URL, provider token or standalone discovered-job string ID. Before any provider read or cached response, require an open catalog job, a listed company and a verified source belonging to that same company. Off must answer 404 before store/provider work; cached content never bypasses current eligibility.
@@ -461,16 +461,20 @@ spending or measured lift is claimed.
 
 #### Exact planned paths and proof boundary
 
-D-370 full edit rights are recorded through explicit additions to this row's
-`owns`, retaining its existing entries:
+D-370 supports the exact row-owned paths below for existing D-465/D-452
+permitted-source work, retaining other `owns` entries; the workspace continuation
+ruling grants no blanket scope or source-policy permission:
 - Contract: `shared/jobDescription.ts`, `shared/jobDescription.test.ts`.
 - Read/cache/content/store/routes: `server/jobDescription.ts`,
   `server/jobDescription.test.ts`, `server/jobDescriptionContent.ts`,
-  `server/jobDescriptionSources.ts`, `server/jobDescriptionStore.ts`,
+  `server/jobDescriptionContent.test.ts`, `server/jobDescriptionSources.ts`,
+  `server/jobDescriptionSources.test.ts`, `server/descriptionRead.ts`,
+  `server/descriptionRead.test.ts`, `server/jobDescriptionStore.ts`,
   `server/jobDescriptionStore.test.ts`, `server/jobDescriptionRoutes.ts`,
   `server/jobDescriptionRoutes.test.ts`.
 - Shared Ashby payload and existing registration: `server/jobSources/ashbyPayload.ts`,
   `server/jobSources/ashbyPayload.test.ts`, `server/jobSources/ashby.ts`,
+  `server/jobSources/ashby.test.ts`,
   `server/jobCatalogRoutes.ts`, `server/jobCatalogRoutes.test.ts`,
   `server/_core/index.ts` (route registration only).
 - Existing client mounts/proof: `client/src/pages/jobs/JobDescription.tsx`,
@@ -525,6 +529,45 @@ visits, every country/supported language, keyboard/screen-reader users, desktop,
 and offline states must be covered by the composed build/release proof. D-452
 source restrictions, D-469 Workday refusal and the default-off switch remain.
 This docs ruling proves no runtime, provider permission or user journey.
+
+#### December 6 current continuation and source-audit receipt
+
+Primary GPT-6.1 Sol · 69ab reports current-main/preflight and prior repo-only
+outcome reads complete; locally confirmed main `fcc121cba` integrated at
+`23fe06830` after takeover `a8f0db5c4`, with `c4c990bb1` preserved. This receipt
+is planning only, with no PR or implementation/release proof. Existing D-465/D-452
+scope only: no migration, environment change, dependency or activation.
+
+Read-only source receipts supplied by the primary, December 6, 2026,
+10:51–10:53 UTC; these requests fetched no posting content:
+
+- Greenhouse: `docs.greenhouse.io/job-board` 200 and
+  `greenhouse.com/master-subscription-agreement` 200 (updated February 1, 2026)
+  establish customer API/MSA scope, not third-party permission.
+  `boards-api.greenhouse.io/robots.txt` 200 disallows `/embed` only; an API path
+  not denied by robots is not terms permission.
+- Lever: `github.com/lever/postings-api` 200 says “These jobs may be scraped by
+  third parties.” `lever.co/legal/terms-of-service` 200 (updated August 25, 2023)
+  is customer-scoped; `api.lever.co/robots.txt` and `api.eu.lever.co/robots.txt`
+  both 200, `Allow: /`, `Crawl-delay: 1`. A public server-feed read is conditionally
+  permitted only on the verified employer board with D-452 controls.
+- Ashby: `developers.ashbyhq.com/docs/public-job-posting-api` 200 describes
+  organization careers use; `ashbyhq.com/resources/terms` 200 (updated
+  September 29, 2025) is customer-scoped, with no established third-party permission.
+  `api.ashbyhq.com/robots.txt` 401 Unauthorized: fail closed, no auth retry.
+
+Production gate: Lever only under D-452; Greenhouse/Ashby parsers remain
+fixture-only unless new evidence establishes applicability. Full source
+applicability is unproven; unknowns return `policy_disallowed` before I/O. This
+is no new legal ruling. Own-domain `JobPosting` has no numeric catalog handoff;
+do not fabricate one or add a source. Workday, Rippling, SmartRecruiters and
+BambooHR remain excluded. No legacy-reader change while the flag is off.
+Provider fixtures/local captures do not prove real-provider or signed-in
+canonical behavior; code, tests, captures, CI and release remain unverified.
+
+Metadata checks only: `pnpm vitest run scripts/nextTask.test.ts -t 'is valid and every packet it names exists'` passed (1 test, 186 skipped);
+`node --input-type=module` running pure `validateAssignments` and scoped-diff
+assertions returned `[]`/passed; `git diff --check` passed. No full typecheck/build in this step.
 
 
 ### SEARCH-jobs-results-page (Tier 2, D-432 (4), switch `JOBS_RESULTS_V2`, off)
