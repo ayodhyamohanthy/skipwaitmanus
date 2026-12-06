@@ -27,7 +27,15 @@ describe("TrustPrivacy", () => {
     expect(screen.getByRole("heading", { name: "The short version" })).toBeTruthy();
     expect(screen.getByText(/Resumes and identities stay private/i)).toBeTruthy();
     expect(screen.getByRole("heading", { name: /Conversation opens after acceptance/i })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /open privacy controls/i }).getAttribute("href")).toBe("/settings");
+    const controls = screen.getByRole("link", { name: "Open privacy controls" });
+    expect(controls.getAttribute("href")).toBe("/settings");
+    expect(controls.getAttribute("data-testid")).toBe("goal-button");
+    expect(controls.classList.contains("border-g-ink")).toBe(true);
+    expect(controls.hasAttribute("data-g-primary")).toBe(false);
+    expect(controls.hasAttribute("type")).toBe(false);
+    expect(controls.getAttribute("aria-disabled")).not.toBe("true");
+    controls.focus();
+    expect(document.activeElement).toBe(controls);
   });
 
   it("keeps every live disclosure as a numbered section and never ships the kit draft banner", () => {
