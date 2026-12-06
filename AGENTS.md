@@ -20,6 +20,18 @@ with bottom-left utility slots + mobile bottom bar), `PLANS-four-col-toggle` (`4
 privacy (`D-019(e)`), `--g-*` tokens, `D-153` zero dead links, `D-176` no list badges and
 `D-086`/`D-087` zero fake data.
 
+## Two-sided mutual quality rating & ratio check (D-478)
+
+`docs/plans/TRUST-two-sided-scoring.md` registers five file-owned v1.1 rows
+(`TRUST-scoring-contracts`, `TRUST-scoring-migration`, `TRUST-scoring-backend`,
+`TRUST-scoring-ui`, `TRUST-scoring-release`) behind `TRUST_SCORING_ENABLED = false`.
+Referrers are scored on confirmed referrals vs corroborated landed interviews plus
+follow-through/response speed; seekers are scored on decided referral requests vs
+landed interviews plus pitch readiness (`D-457` excludes waiting/unclaimed sends and
+uses non-blocking pre-send readiness checks above a `3`-sample floor). Private by
+default (`D-019(e)`), no public leaderboards or paid rank boosts (`D-104`), no
+referrer payouts (`D-055`). Planning is not runtime, migration or live proof.
+
 ## Erasure completion recovery (D-436, D-200 unblock)
 
 `docs/plans/PRIVACY-erasure-recovery.md` registers contracts, additive migration
