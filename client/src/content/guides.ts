@@ -604,7 +604,7 @@ const REFERRAL_REQUEST_MESSAGE_TEMPLATE: Guide = {
       heading: "If you would rather not message a stranger",
       paragraphs: [
         "On skipwait.me you send a private referral request instead of a cold message. Only verified employees at that company can see it, your name stays hidden until a referrer accepts, and referrers are never paid. You get 3 free referrals every month, and the cost is shown before you send. See how it works at /how-it-works.",
-        "A referral request is used only when a verified employee can see it, and a request nobody has picked up can be withdrawn.",
+        "A referral request is used only when a verified employee can see it.",
       ],
     },
   ],
@@ -630,13 +630,13 @@ const HOW_TO_ASK_FOR_A_REFERRAL: Guide = {
       ],
     },
     {
-      heading: "Step 1: pick one role first",
+      heading: "Which role should you ask about first?",
       paragraphs: [
         "Find an open role you actually want and would apply for anyway. Read the posting and note two or three things in your background that match it. A request for one named role is far easier to act on than a general ask for help finding a job.",
       ],
     },
     {
-      heading: "Step 2: find the right person",
+      heading: "Who is the right person to ask?",
       paragraphs: ["You want someone who works at the company, ideally near the team that is hiring."],
       points: [
         "Friends, former colleagues, classmates and alumni who work there.",
@@ -645,14 +645,14 @@ const HOW_TO_ASK_FOR_A_REFERRAL: Guide = {
       ],
     },
     {
-      heading: "Step 3: send a short message",
+      heading: "What should the message say?",
       paragraphs: [
         "Name the role, link the job, give one reason you fit, attach your resume and say plainly that it is fine to decline. A ready-to-edit version is at /referral-request-message-template.",
         "Send it on the channel the person already uses with you. For someone you know well that may be a text or email. For a weaker connection, a short LinkedIn message works.",
       ],
     },
     {
-      heading: "Step 4: make the yes easy",
+      heading: "How do you make it easy to say yes?",
       paragraphs: ["The employee often has to do a few things to refer you, so remove every step you can."],
       points: [
         "Give them the job link and the exact title.",
@@ -669,7 +669,7 @@ const HOW_TO_ASK_FOR_A_REFERRAL: Guide = {
       ],
     },
     {
-      heading: "Step 5: follow up once, then thank them",
+      heading: "When should you follow up, and how often?",
       paragraphs: [
         "If you hear nothing, one short follow-up after about 3 days is reasonable. If they decline or go quiet, thank them and move on to someone else.",
         "If they refer you, thank them right away and keep them updated. A referral is an introduction, never a promise of an interview or a job, so be gracious about the result either way.",
@@ -699,7 +699,7 @@ const HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE: Guide = {
     {
       heading: "Start with who you already share something with",
       paragraphs: [
-        "Your school, a past employer, a city, a community or a project is a reason for someone to reply. Search the company's name together with your school or a former employer and see who turns up. A shared background turns a cold message into a warm one.",
+        "You can get a referral without knowing anyone by starting with what you already share with someone who works there. Your school, a past employer, a city, a community or a project is a reason for someone to reply. Search the company's name together with your school or a former employer and see who turns up. A shared background turns a cold message into a warm one.",
       ],
     },
     {
@@ -734,7 +734,7 @@ const HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE: Guide = {
       heading: "Use a service built for people with no contacts",
       paragraphs: [
         "A referral service can introduce you to employees you have no link to. On skipwait.me you send a private referral request for a role. Only verified employees at that company can see it, because they prove a work email first. Your name stays hidden until a referrer accepts, referrers are never paid, and a verified employee can always pass.",
-        "You get 3 free referrals every month, and the cost is shown before you send. A referral is used only when a verified employee can see your request, and a request nobody has picked up can be withdrawn.",
+        "You get 3 free referrals every month, and the cost is shown before you send. A referral is used only when a verified employee can see your request.",
       ],
     },
   ],
