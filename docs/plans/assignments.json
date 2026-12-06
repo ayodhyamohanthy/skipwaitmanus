@@ -16636,21 +16636,29 @@
       "lane": "autofill-contracts-backend",
       "branch": "agent/queue/autofill-contracts-backend",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
         "shared/resumeAutofill.ts",
         "shared/resumeAutofill.test.ts",
         "server/resumeAutofill.ts",
+        "server/resumeAutofill.facts.test.ts",
+        "server/resumeAutofillPdf.ts",
+        "server/resumeAutofillPdf.test.ts",
         "server/resumeAutofillRoutes.ts",
         "server/resumeAutofill.test.ts",
         "server/_core/index.ts",
         "AGENTS.md",
+        ".env.example",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (6)(b), packet Feature 2. Zero paid AI required ($0 under D-031); extracts job function, level band, years, skills and factual bullet highlights from the seeker owned PDF, never auto-saving without user tap."
+      "note": "D-475 (6)(b), checked through D-478. Owner-only completed PDF attachment -> durable 20/account/UTC-hour admission -> killable bounded parser -> conservative schema-validated suggestions. No autosave, external model, migration or activation. AUTOFILL-ui/release retain composed browser/timing/canonical proof."
     },
     {
       "id": "AUTOFILL-ui",
