@@ -46,6 +46,127 @@ The contracts child fixes a versioned schema and additive storage blueprint befo
 - Preserve existing `erasure-v1` persisted step positions. Do not reinterpret historical strings by swapping array entries. Define compatible decoding and execution order; old premature-email or incomplete logs cannot certify the new contract. Reject malformed/inconsistent state before effects.
 - Admin responses expose progress and permitted recovery actions without recipient/provider credentials. Specify existing-route compatibility and failure copy; no change to login, money, provider retention or legal policy.
 
+### Locked v2 contract and storage handoff
+
+`shared/privacyErasureRecovery.ts` is a pure contract, not the runtime repair. It
+exports strict receipt/subject/deletion/recipient/notice/delivery-observation/admin
+schemas, `decodeLegacyErasureRecovery`, `erasureRecoveryNextAction` and the safe
+`erasureRecoveryAdminView` projection. Nothing imports it into a live route or
+sends, encrypts, deletes or stores anything in this child. The original probe's
+two runtime failures remain with `PRIVACY-erasure-recovery`.
+
+**Truth and compatibility.** v2 deletion order is access, open work, profile,
+documents, messages, provider, identity. Keep the eight `ERASURE_STEPS` positions
+and `erasure-v1:` serialization unchanged. The legacy decoder distinguishes no
+log, invalid/unknown-version/inconsistent log and historical progress; it never
+certifies deletion or completion. Even `dddddddd` needs re-verification. Once the
+first six legacy checkpoints are settled, the email may have been sent even if
+its checkpoint is pending: a send followed by a lost progress write is possible.
+Persist that risk as `legacyNotice: uncertain`, separately from the new pending
+notice. Re-verify deletion without repeating completed financial/lapse effects;
+then reconcile the old notice, never silently resend it. If identity removal
+already lost the address, use `recipient: unavailable`, not `verified_absent`.
+A historical email sent before deletion is not a truthful v2 notice certificate;
+an unresolvable case remains an explicit operator/release gate, not a new policy.
+
+**Exact prospective storage.** The migration child allocates the next free SQL
+number and creates one empty additive InnoDB `privacyErasureRecovery` table:
+
+| Columns | Required shape / constraints |
+|---|---|
+| `requestId`, `v` | `INT` primary key, FK to `privacyRequests.id` with `RESTRICT`; version exactly `2`. One obligation per reviewed erasure request, never a cascade that loses recovery. |
+| `subjectUserId`, `subjectPersonId`, `accountIdsJson` | Non-null `INT` user FK and nullable canonical-person FK, both `RESTRICT`; sorted unique positive 32-bit account IDs containing the primary user. Capture only the server-resolved canonical scope under identity/request locks. No email, name or provider-account identifier. Existing erased account/person rows remain opaque; never merge identities. |
+| `revision`, `fence` | Positive `BIGINT UNSIGNED`, capped at JavaScript's safe-integer maximum. Every mutation increments revision; every new lease/expiry cancellation increments fence. No wraparound or unchanged-version success. |
+| `leaseToken`, `leaseClaimedAt`, `leaseExpiresAt` | Nullable ASCII/binary UUID and `DATETIME(3)` pair, all null or all present; expiry is exactly claim + 30 seconds. A lease is not provider idempotency. |
+| `deletionStepsJson`, `deletionConfirmedAt`, `deletionReason` | Seven required named states, an ordered settled prefix with at most one failed step, closed existing non-email reason; confirmation is non-null iff every deletion is verified. Database identity removal and final confirmation commit together. |
+| `noticeKey`, `messageDigest`, `legacyNotice` | Non-null unique ASCII/binary UUID, non-null lowercase SHA-256 hex digest, and `none`/`uncertain`. Key, scope and digest are immutable. The digest binds the notice key, fixed template version and exact message body, never the address. Recipient binding is authenticated separately by the envelope AAD, so key rotation changes neither message identity nor expiry. |
+| `noticeState`, `noticeAttempts`, `noticeProvider` | Exact exported enums, attempts `0..5`; provider pinned before first dispatch and unchanged thereafter. No provider fallback or blind replay. Pending/not-needed have zero attempts; every sending/uncertain/failed/sent state has a recorded dispatch. |
+| `noticeAttemptedAt`, `noticeRetryAt`, `noticeAcceptedAt`, `noticeEvidenceDigest` | Nullable `DATETIME(3)`/SHA-256 hex fields with schema parity. Only definite rejection has a retry time, at least 60 seconds after dispatch. Only accepted evidence has both acceptance time and evidence digest. `sent` means provider acceptance, never inbox delivery. |
+| `recipientState`, `recipientCheckedAt`, `recipientCapturedAt`, `recipientExpiresAt`, `recipientPurgedAt` | Exact tagged states; only a pre-removal verified absence waives a notice. Captured expiry is exactly capture + 24 hours, never renewed by retries. Purge retains only timestamps. |
+| `recipientAlgorithm`, `recipientKeyId`, `recipientIv`, `recipientTag`, `recipientCiphertext` | Present only for `encrypted`, otherwise all null. `A256GCM`, key fingerprint 64 lowercase hex, fresh 12-byte IV, 16-byte authentication tag and at most 1,280 ciphertext bytes (schema hex encoding). No plaintext or address hash. These fields are private, never an admin projection. |
+| `createdAt`, `updatedAt`, `completedAt` | Application-sampled UTC `DATETIME(3)`, never correctness comparisons with database `NOW()`. Completion only after verified deletion, settled notice, no legacy uncertainty, no ciphertext and no lease. |
+
+Indexes: unique `noticeKey`; due-work `(noticeState, noticeRetryAt, requestId)`,
+lease `(leaseExpiresAt, requestId)` and purge `(recipientState, recipientExpiresAt,
+requestId)`. Enforce scalar ranges, enum/nullability, atomic lease/envelope field
+groups and timestamp relationships with DDL checks where expressible; validate
+the entire reconstructed strict receipt on reads and before writes. JSON checks
+do not prove account ownership: creation re-resolves every scoped account under
+the canonical identity fence. No backfill or inferred completion from old logs.
+Apply-twice/drift/uniqueness/FK/concurrent-claim tests and production checksum/
+schema proof precede schema-dependent landing. Rollback retains opaque receipts,
+fences and evidence; it neither clears uncertainty nor extends address retention.
+
+**Encryption, expiry and rotation.** Runtime must declare/wire a dedicated secret
+key ring through `.env.example`, runtime validation and Worker passthrough; this
+child provisions no key or environment variable. It must contain an explicit
+active 32-byte random AES key plus retained decrypt-only keys, indexed by each
+key's SHA-256 fingerprint; never derive it from rotating session/OTP secrets.
+AES-256-GCM authenticates the version, request ID, canonical scope digest, notice
+key, key fingerprint and capture/expiry timestamps as AAD. Only the last verified
+email (at most 320 Unicode characters / 1,280 UTF-8 bytes) is encrypted. Validate
+the envelope, key fingerprint and GCM tag before use; schema-valid ciphertext is
+not authentication proof. Rotation re-encrypts with a new IV and active key under
+CAS while preserving notice binding and original expiry; retain an old decrypt
+key until no unexpired row needs it. Missing/invalid keys fail closed and alert
+without logging envelope values; no recapture or TTL reset after identity loss.
+
+Purge immediately after settled acceptance, and at the fixed 24-hour expiry
+regardless of notification success. The runtime owner supplies a bounded oldest-
+first purge/recovery tick at least once a minute, including while creation is
+off. Expired ciphertext cannot be decrypted or dispatched; expiry purge may
+cancel an active fence/lease, marking an in-flight send uncertain. A stale worker
+cannot commit success afterward. Confirm actual nulling by readback within that
+tick; a failed purge remains failed/alerted, never reported as erased. Expiry
+does not prove that no verified address existed, settle a notice or complete the
+workflow. Keep an identity-free operator obligation after purge; never silently
+abandon it. This temporary ciphertext is personal data, with provider retention
+and the unchanged Privacy sentence still release gates, not a retention waiver.
+
+**Dispatch, fences and response loss.** Lock `privacyRequests` then its recovery
+row, bind authoritative scope, compare revision/fence and acquire one lease in a
+transaction; no network under those locks. Re-read/validate before each effect.
+Checkpoint `sending`, provider, fixed message/key/digest, attempt increment and
+lease durably *before* network dispatch. Conclusive rejection alone permits
+`failed` and a delayed retry, at most five total dispatches inside the unchanged
+recipient lifetime; cap exhaustion requires an operator. Timeout, ambiguous
+response, crash or failure persisting acceptance means `uncertain`, including an
+expired `sending` lease. A new worker reconciles that same provider/key/payload;
+it never converts a lease expiry into send permission. Observations must use
+`erasureDeliveryObservationSchema` (`accepted`, `not_accepted`, `uncertain`),
+bound to the original key/provider with evidence digest for conclusive answers.
+The generic `{ sent: boolean }` adapter is insufficient. A lookup miss or 404 is
+not proof of non-acceptance without the provider's documented guarantee.
+Actual idempotency/lookup capability, its horizon and evidence must be checked
+before release; neither provider is certified by these schemas.
+
+On a lost database response, re-read durable revision, fence and notice state
+before deciding. On a lost final response, replay the same completed receipt;
+do not rerun deletion, resend or emit another completion audit. Final purge,
+receipt `completedAt` and `privacyRequests.status=completed`/active-key release
+are transactional (or a prior verified purge plus that same closing transaction).
+Neither process-local `running` nor a historical `isErasureComplete` result is
+completion authority. The pure next-action helper grants no lease or effect.
+
+**Existing-route and admin contract.** Keep the existing authenticated review
+endpoint, origin/admin/founder/identity-review checks and request body. Preserve
+the existing `request`/`erasure` fields and incomplete/completed semantics; add an
+optional strict `recovery` view for the updated admin consumer. It contains only
+request ID/revision, status, deletion truth, notice/recipient/legacy states and
+one closed next action. It contains no subject IDs, envelope, recipient, provider
+receipt, key, credentials or arbitrary error text. Render the shared fixed action
+copy, distinguishing deleted-but-not-notified from fully completed; failed reads,
+clock regression or malformed progress authorize no effect. The old `resolution`
+stays the bounded historical note/log, never v2 state or ciphertext. Before the
+runtime row lands, the existing endpoint/UI remain unchanged and completion off.
+
+Human: the person leaving wants control and a truthful end, fears retained data
+or a false notice, and expects one clear result. Uncertainty reduction (Hirsh,
+Mar & Peterson 2012, `docs/PSYCHOLOGY.md`) means distinguishing deletion from
+delivery honestly; they would see exactly the remaining obligation, not a false
+success. Contract fixtures do not prove a mounted audience/device journey.
+
+
 ## Durable runtime and delivery rules
 
 1. Lock/version the request and recovery receipt transactionally. Capture the verified recipient before removal into the minimized delivery obligation. Persist intent and checkpoint each effect; re-read after uncertain writes. Cross-process fences replace correctness reliance on `running: Set`.
@@ -67,3 +188,4 @@ Rating 9/10: a durable recovery boundary addresses reproduced false completion a
 ## Status
 
 - Cline GPT-6 · f00f — 2026-12-02 — two probe violations reproduced against main `a6e060f44`; 187 picker + 29 queue/scope tests pass, 596 assignments valid with unrelated rows/order preserved; three repair children registered; runtime, migration, provider guarantees and activation remain unverified/off.
+- PRIVACY-erasure-recovery-contracts: built — GPT-6.1 Sol · ab1b — 2026-12-06 — [claim 84343ed52](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/84343ed52383f5b0cdcdb76d01c43526f35ebfde); final-code contract tests 29/29 and focused strict TypeScript pass; earlier six-suite run 92/92, full typecheck and broader rerun timed out; protected CI, runtime repair, SQL, provider capability and activation remain unverified/off.

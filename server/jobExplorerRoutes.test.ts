@@ -116,11 +116,10 @@ function resultsApp(overrides: Partial<JobExplorerRouteDeps> = {}) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("GET /api/jobs/results", () => {
-  it("defaults off before parsing invalid parameters or reading the store", async () => {
-    expect(JOBS_RESULTS_V2).toBe(false);
+  it("keeps rollback off before parsing invalid parameters or reading the store", async () => {
     const app = express();
     const results = vi.fn(async () => resultsBody);
-    registerJobExplorerRoutes(app, { store: { results } });
+    registerJobExplorerRoutes(app, { store: { results }, enabled: () => false });
     const response = await request(app).get("/api/jobs/results?offset=bad&extra=secret");
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: "Not found" });
@@ -128,14 +127,25 @@ describe("GET /api/jobs/results", () => {
     expect(results).not.toHaveBeenCalled();
   });
 
-  it("wires the production store without reading it while the source switch is off", async () => {
+  it("serves results with the released default switch", async () => {
+    expect(JOBS_RESULTS_V2).toBe(true);
+    const app = express();
+    const results = vi.fn(async () => resultsBody);
+    registerJobExplorerRoutes(app, { store: { results } });
+    const response = await request(app).get("/api/jobs/results?q=Engineer");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(resultsBody);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "Engineer", offset: 0 });
+  });
+
+  it("wires and reads the production store with the released source switch", async () => {
     const results = vi.fn(async () => resultsBody);
     const factory = vi.spyOn(storeModule, "createJobExplorerStore").mockReturnValue({ results });
     const app = express();
     registerJobExplorerRoutesWithDrizzle(app);
-    expect((await request(app).get("/api/jobs/results")).status).toBe(404);
+    expect((await request(app).get("/api/jobs/results")).status).toBe(200);
     expect(factory).toHaveBeenCalledTimes(1);
-    expect(results).not.toHaveBeenCalled();
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "", offset: 0 });
   });
 
   it("evaluates the injected switch before query parsing and the rate-limit clock", async () => {
