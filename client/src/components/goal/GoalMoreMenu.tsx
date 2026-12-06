@@ -39,13 +39,13 @@ export function GoalMoreMenu({ variant }: { variant: "rail" | "bar" }) {
         aria-expanded={open}
         onClick={() => setOpen(value => !value)}
         className={cn(
-          "text-g-badge text-g-ink-3 transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink",
+          "text-g-ink-3 transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink",
           variant === "rail"
-            ? "flex size-[88px] h-14 flex-col items-center justify-center gap-1 rounded-g-tile"
-            : "flex flex-1 flex-col items-center justify-center gap-0.5",
+            ? "flex h-9 w-full items-center gap-2.5 rounded-g-tile px-3 text-g-small font-medium hover:bg-g-surface-hover"
+            : "flex flex-1 flex-col items-center justify-center gap-0.5 text-g-badge",
         )}
       >
-        <Ellipsis aria-hidden="true" className="size-5" strokeWidth={1.75} />
+        <Ellipsis aria-hidden="true" className={variant === "rail" ? "size-4 shrink-0" : "size-5"} strokeWidth={1.75} />
         More
       </button>
       {open ? (
