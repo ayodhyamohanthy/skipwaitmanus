@@ -231,12 +231,45 @@ pnpm exec playwright test -c e2e/playwright.config.ts perfBudget.e2e.ts
 pnpm vitest run scripts/perfBudget.test.ts scripts/perfBudgetReady.test.ts
 ```
 
-Implementation, actual CI measurements, promotion and runtime acceptance remain
-unverified; no 10/10 or completed timing verdict follows from this packet.
+### Measured baseline, December 6, 2026
+
+[CI 47663209357](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47663209357)
+passed on PR head `ca438fd76`. Its retained `perf-budget-47663209357-1`
+artifact identifies merge source `d20751513332093c50d5019ef385213a5c0bf6a6`:
+six valid routes, zero integrity failures, **six overruns**. The six phone
+captures show resolved content; the report's successful integrity verdict is
+not a successful timing verdict.
+
+| Route | Real page (ms) | 2500 ms target |
+| --- | ---: | --- |
+| `/` | 6284.8 | overrun |
+| `/explore` | 7859.6 | overrun |
+| `/requests` | 7172.8 | overrun |
+| `/referrer-home` | 7002.5 | overrun |
+| `/queue` | 7285.0 | overrun |
+| `/inbox` | 6972.7 | overrun |
+
+The slowest route has a separate [fix issue #2239](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2239).
+The canonical Inbox journey's different 5000 ms failure stays with #2178.
+Item 13 remains unchecked: all-route timing acceptance and promotion to enforce
+are unfinished. No product speed improvement, canonical latency or real-device
+performance is claimed by this report-only implementation.
+
+Landing takeover `GPT-6.1 Sol · 0209` ran four focused report/readiness/CI-marker/
+network suites: **140 tests pass**. `pnpm check`, `pnpm build`, design tokens,
+migration lint and deploy-trigger checks pass. The normal queue/scope command
+could not validate because the registry exceeds its default stdout buffer
+([#2240](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2240)); a bounded
+larger read with the unchanged pure validators finds no assignment errors and
+only the expected D-370 scope notices. This is not a pass for the failed commands.
+Disposable MySQL preparation applied 69 migrations, then zero on replay, with
+the existing additive drift warnings. The local browser attempt stopped before
+sampling because the existing account seeder failed; no local timing is claimed.
+Required exact-head CI remains the protected landing gate for the composed source.
 
 ## Status
 
-- GROWTH-perf-budget — landing takeover GPT-6.1 Sol · 0209 — 2026-12-06 — claim `ca438fd76`, main `97a0d3505` integrated as `3f06ed87e` on [PR #2216](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2216); preserved the six-route 2500 ms report-mode benchmark. Focused verification, exact-head CI measurements/captures and protected landing remain unverified; no speed improvement or timing pass is claimed.
+- GROWTH-perf-budget — report baseline implemented — GPT-6.1 Sol · 0209 — 2026-12-06 — [PR #2216](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2216), [six-route CI proof](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47663209357), 140 focused tests/check/build green; six 2500 ms overruns remain, worst-route #2239 and tooling #2240 recorded. Timing-target acceptance, enforcement and canonical/real-phone speed remain unverified.
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
 - JOURNEY-seeker-10: audit takeover — GPT-6.1 Sol · 0c45 — 2026-12-04 — [inspected runs and captures](../../design/goal-ui/captures/journey-seeker-10/PROOF.md); #2030/#2089 and UI/320/outcome gaps keep certification open; missing runner registered, remaining acceptance retained on a fresh carrier.
 - QA-seeker-journey-live — Codex GPT-6 · 6756 — 2026-12-06 — documented bounded continuation after [47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039) failed during setup before UI; [PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) head `a999ae3` has [green CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325), but a fresh canonical attempt, actual UI steps and cleanup proof remain unverified.
