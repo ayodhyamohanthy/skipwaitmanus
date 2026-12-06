@@ -16091,7 +16091,7 @@
       "lane": "growth-perf-budget",
       "branch": "agent/queue/growth-perf-budget",
       "status": "todo",
-      "syncedTo": "D-451",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "owns": [
         "e2e/perfBudget.e2e.ts",
@@ -16099,7 +16099,7 @@
         "scripts/perfBudget.test.ts",
         "docs/plans/GROWTH-playbook.md"
       ],
-      "note": "Measure first, then fix the worst route in its own row; never weaken the budget to pass. Starts as a report, becomes a failing check once every route meets it.",
+      "note": "Report-only baseline ready in PR #2216; landing held by CI 47667174007 passwordSignIn.test.ts:300 (401, expected 429), tracked as #2249; no auth source/test delta or auth fix here. Browser/build/typecheck pass; six valid 390px Slow 4G samples have zero integrity failures and six unchanged 2500 ms overruns (6606.9-8053 ms). Worst /explore #2239, canonical Inbox #2178 and buffer #2240 remain separate. Enforcement stays off until all six valid CI samples meet 2500 ms; no landing or canonical/real-phone timing pass claimed.",
       "epic": "ROADMAP"
     },
     {
