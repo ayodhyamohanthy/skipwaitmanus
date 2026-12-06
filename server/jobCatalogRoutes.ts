@@ -15,6 +15,7 @@ import { getDb } from "./db";
 import { seedJobSourcesIfMissing } from "./jobSources/seed";
 import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
 import { captureServerError } from "./sentry";
+import { loadJobPlaceResolver } from "./jobPlaces";
 
 export type StoredCatalogJob = {
   id: number;
@@ -130,9 +131,10 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
 
       const open = (await deps.store.listCatalogJobs(company.id)).filter((job) => !job.closedAt).sort(newestFirst);
       const queried = q ? open.filter((job) => job.title.toLowerCase().includes(q) || job.snippet.toLowerCase().includes(q)) : open;
+      const matchesLocation = location ? (await loadJobPlaceResolver()).matcher(location) : null;
       const filtered = queried.filter(
         (job) =>
-          (!location || job.locations.some((l) => l.toLowerCase() === location)) &&
+          (!matchesLocation || matchesLocation(job.locations, job.workMode)) &&
           (!Number.isInteger(levelParam) || job.level === levelParam) &&
           (!fn || (job.jobFunction ?? "").toLowerCase() === fn)
       );

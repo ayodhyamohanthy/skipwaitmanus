@@ -160,6 +160,28 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(filtered.body.jobs.every((j: { title: string; level: number }) => /analyst/i.test(j.title) && j.level === 2)).toBe(true);
   });
 
+  it.each(["India", "Karnataka", "Bangalore"])("finds Bengaluru through %s without changing the source text", async location => {
+    const { app } = appWith({}, [jobRow(), jobRow({ id: 2, externalId: "2", locations: ["London"] })]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ location });
+    expect(res.status).toBe(200);
+    expect(res.body.jobs.map((job: { id: number }) => job.id)).toEqual([1]);
+    expect(res.body.jobs[0].locations).toEqual(["Bengaluru"]);
+  });
+
+  it("respects remote scope and preserves unparsed places", async () => {
+    const { app } = appWith({}, [
+      jobRow({ locations: ["Bengaluru"], workMode: "remote" }),
+      jobRow({ id: 2, externalId: "2", locations: ["Remote - EMEA"], workMode: "remote" }),
+      jobRow({ id: 3, externalId: "3", locations: ["Orbit Station"] }),
+    ]);
+    const scoped = await request(app).get("/api/companies/acme/jobs").query({ location: "Remote in India" });
+    expect(scoped.status).toBe(200);
+    expect(scoped.body.jobs.map((job: { id: number }) => job.id)).toEqual([1]);
+    const unknown = await request(app).get("/api/companies/acme/jobs").query({ location: "Orbit Station" });
+    expect(unknown.body.jobs.map((job: { id: number }) => job.id)).toEqual([3]);
+    expect(unknown.body.jobs[0].locations).toEqual(["Orbit Station"]);
+  });
+
   it("a company without a verified source answers unavailable with source null", async () => {
     const { app, store } = appWith();
     store.getSourceForCompany.mockResolvedValue({ id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "unverified", lastFetchedAt: null });

@@ -333,6 +333,28 @@ No commit, push, PR, build, full suite, live 304 or separate production SQL read
 was performed by this implementation worker. Required CI, composed sandbox
 second-read 304 proof and canonical release verification remain outstanding.
 
+#### December 7 continuation scope (GPT-6.1 Sol · eabb)
+
+Preserve `d7edf8f26` and recovery `90b908a0e`; main `5d66be8e` and D-478
+checked. Primary-supplied 0136 production evidence records apply
+[run 47345572552 / job 145087978472](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47345572552/job/145087978472)
+and checksum validation
+[run 47684908991 / job 146196473853](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47684908991/job/146196473853),
+SHA-256 `76ed300a69e438715b83e2fcb4ba9945f7a97001e653c57cbc0bfb9e45e65424`;
+no standalone current metadata read is claimed. 10/10 means trustworthy current
+jobs on first and repeat visits, in every country and supported language, on any
+device or entry path, with keyboard/screen-reader access and honest empty,
+error, slow and offline states; composed proof of the unchanged UI remains
+unverified. Newly found risk: overlapping cron/page-open refreshes can store
+inconsistent jobs and ETag. Plan a database source-row lock and atomic full
+commit of jobs plus validator/count/freshness; HTTP stays outside the lock and
+stale outcomes never set freshness. Add red-first
+`@server/jobSources/syncAtomic.test.ts` and `@e2e/job-catalog-sync.e2e.ts`;
+use `@server/jobSources/catalogSyncStore.ts` if needed to keep sync under 300
+lines, and adapt `@server/jobSources/locationFiltering.test.ts` for interface
+compatibility. No new migration, dependency or activation; atomicity, sandbox
+304, exact required CI and canonical acceptance remain unverified.
+
 
 ### SEARCH-board-discovery (Tier 2, D-465 (4), switch `BOARD_DISCOVERY_ENABLED`, off)
 The [executable packet](SEARCH-board-discovery.md) and December 4 D-200/D-223
@@ -641,7 +663,7 @@ the 24-hour watch remain pending until their actual results are recorded.
 
 - SEARCH-careers-site-release: published branch checkpoint, not release-ready — GPT-6.1 Sol · c794 — 2026-12-04 — exact `385cd6833640589ba341d6650ab807cb88cff7ad` ([CI passed](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47378586107), [proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)); complete committed scope passes with five full-edit notices; audit failed/INCOMPLETE, local full-suite TIMEOUT/NOT PASS retained; switch false, no PR; skipped captures/plans are not UI proof, signed-in/canonical/24 h acceptance unverified; CI does not cover the later docs head.
 
-- SEARCH-board-conditional-reads: recovery in progress — GPT-6.1 Sol · d640 — 2026-12-06 — published claim `a4f53e2f7`; public checkpoint `d7edf8f26` recovered into an uncommitted merge with 0409/fe7b history and both Group/etag readiness entries preserved; primary main receipt `9b8e5b976` checked through D-478; concurrency repair, current-main integration, required CI, sandbox 304 and canonical acceptance remain pending.
+- SEARCH-board-conditional-reads: in progress — GPT-6.1 Sol · eabb — 2026-12-07 — [draft #2271](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2271); published implementation/recovery preserved; atomicity, sandbox 304, exact required CI and canonical acceptance unverified.
 - SEARCH-board-conditional-reads: in progress — Codex GPT-6 · 0409 — 2026-12-06 — official takeover 0f6f4bbb9; recovery d7edf8f26 preserved for integration; current tests, sandbox 304 and canonical acceptance remain unverified.
 - SEARCH-full-description: unblock — Cline · 5f37 — December 6, 2026 — lock `3c5432830`, inspected published checkpoint `c4c990bb1`; workspace-only continuation ruling preserves all unpublished files; runtime, source permission, required CI, captures and release remain unverified.
 
