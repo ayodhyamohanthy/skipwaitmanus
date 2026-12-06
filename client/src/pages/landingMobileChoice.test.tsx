@@ -120,7 +120,9 @@ describe("the phone landing", () => {
   it("cold renders the same phone entry with a native search form and both role paths", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
     const mobile = doc.querySelector('[data-skipwait-snapshot="landing-mobile"]');
-    expect(mobile?.querySelector("h1")?.textContent).toBe(MOBILE_LANDING.h1);
+    expect(mobile?.querySelector("h1")).toBeNull();
+    expect(mobile?.textContent).toContain(MOBILE_LANDING.h1);
+    expect(doc.querySelectorAll("h1")).toHaveLength(1);
     const form = mobile?.querySelector('form[action="/explore"][method="get"]');
     expect(form?.querySelector('input[name="q"][type="search"]')).toBeTruthy();
     expect(form?.querySelector('button[type="submit"]')?.textContent).toBe(MOBILE_LANDING.seekerSubmit);
