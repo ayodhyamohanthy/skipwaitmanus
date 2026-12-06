@@ -18,3 +18,4 @@ No other page, copy, price, script or tracker. No new dependency.
 
 ## Status
 - Dec 6 2026, Instinct: row registered; build on `agent/instinct/footer-badges`.
+- Dec 6 2026, Instinct: shipped (#2191, #2195), live and verified at 1280 and 390 (/how-it-works at 390).

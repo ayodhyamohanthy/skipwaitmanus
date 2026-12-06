@@ -247,7 +247,7 @@ Artifacts include per-step screenshots, accessible trees, stable API/web SHAs an
 `e2e/seeker-journey.e2e.ts` terminal captures use explicitly fictional local MySQL
 state and never certify a received referral.
 
-The one recorded canonical dispatch, [run 47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039), read API `8082ea9fa181c40550d895583d4d8b96aef92869` and web `61f4a039c91033f20106666d1ad2d22738ca86ae`, then failed demo identity verification before journey steps. Its artifact contains no UI captures or cleanup proof. No second live dispatch has run.
+The one recorded canonical dispatch, [run 47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039), read API `8082ea9fa181c40550d895583d4d8b96aef92869` and web `61f4a039c91033f20106666d1ad2d22738ca86ae`, then failed during setup before UI steps. Its summary reports `signIn.ok=false`, which does not isolate the cause. Its artifact contains no UI captures or cleanup proof. No second live dispatch has run.
 Exact-head required CI [run 47622710116](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47622710116) passed typecheck and production build but failed an existing `scripts/liveQaJourneys.test.ts` workflow-mode list assertion. Both stale mode-list assertions are updated now. Other CI jobs were still in progress; final-head CI and complete UI/cleanup proof remain pending.
 
 ## Status
