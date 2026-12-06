@@ -2,7 +2,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { BONUS_REPORT_LIMIT_MESSAGE, BONUS_SOURCE_DOMAIN_ERROR, sourceHostOf } from "../shared/referralBonus";
+import { BONUS_REPORT_LIMIT_MESSAGE, BONUS_REPORTS_PER_DAY, BONUS_SOURCE_DOMAIN_ERROR, sourceHostOf } from "../shared/referralBonus";
 import { registerReferralBonusRoutes, type ReferralBonusRouteDeps } from "./referralBonusRoutes";
 import type { AdminBonusRow, AdminReportRow, BonusCompanyIdentity, PublicBonusEntry, ReferralBonusStore, StoredBonus } from "./referralBonusStore";
 
@@ -68,10 +68,12 @@ function fakeStore(seed: { bonuses?: Map<number, StoredBonus>; reports?: number 
         return { company, bonus: bonus ? { ...bonus, sourceHost: sourceHostOf(bonus.sourceUrl), stale: now.getTime() - bonus.checkedAt.getTime() > 365 * 24 * 60 * 60 * 1000 } : null, openReports: reports.filter(report => report.companyId === company.id && report.status === "open").length };
       });
     },
-    async countReportsSince(reporterUserId, since) { return reports.filter(report => report.reporterUserId === reporterUserId && report.createdAt >= since).length; },
-    async createReport(companyId, reporterUserId, input) {
+    async createReport(companyId, reporterUserId, input, now) {
+      const since = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      if (reports.filter(report => report.reporterUserId === reporterUserId && report.createdAt >= since).length >= BONUS_REPORTS_PER_DAY) return "limited";
       reportSeq += 1;
-      reports.push({ id: reportSeq, companyId, reporterUserId, reason: input.reason, note: input.note, status: "open", createdAt: new Date() });
+      reports.push({ id: reportSeq, companyId, reporterUserId, reason: input.reason, note: input.note, status: "open", createdAt: now });
+      return "created";
     },
     async listReports(status): Promise<AdminReportRow[]> {
       return reports.filter(report => report.status === status).map(report => ({ id: report.id, company: { slug: "wipro", name: "Wipro" }, reason: report.reason, note: report.note, suggestedSourceUrl: null, status: report.status, createdAt: report.createdAt }));
@@ -90,16 +92,17 @@ function appWith(deps: Partial<ReferralBonusRouteDeps> = {}, seed: Parameters<ty
   const app = express();
   app.use(express.json());
   const activity: string[] = [];
+  const activityInputs: Array<Parameters<NonNullable<ReferralBonusRouteDeps["recordActivity"]>>[0]> = [];
   const fake = fakeStore(seed);
   const store = vi.fn(async () => fake.store);
   registerReferralBonusRoutes(app, {
     resolveIdentity: async req => identities[String(req.header("x-test-user"))],
-    recordActivity: input => { activity.push(`${input.action}:${input.outcome}`); },
+    recordActivity: input => { activity.push(`${input.action}:${input.outcome}`); activityInputs.push(input); },
     store,
     enabled: () => true,
     ...deps,
   });
-  return { app, activity, storeSpy: store, ...fake };
+  return { app, activity, activityInputs, storeSpy: store, ...fake };
 }
 
 const ALL_ROUTES: Array<[string, string]> = [
@@ -234,20 +237,76 @@ describe("POST /api/company-bonuses/:slug/reports", () => {
   });
 
   it("accepts a report and records an activity row without the note", async () => {
-    const { app, activity, reports } = appWith();
+    const { app, activity, activityInputs, reports } = appWith();
     const response = await request(app).post("/api/company-bonuses/wipro/reports").set("x-test-user", "member").send(body);
     expect(response.status).toBe(201);
     expect(response.body).toEqual({ ok: true });
     expect(reports).toHaveLength(1);
     expect(activity).toEqual(["company_bonus.report_filed:success"]);
-    expect(activity.join(" ")).not.toContain("The page now says");
+    expect(activityInputs).toEqual([{ actorUserId: 2, action: "company_bonus.report_filed", outcome: "success", resourceType: "company", resourceId: 10 }]);
   });
 
   it("answers the neutral 429 on the sixth report in 24 hours", async () => {
-    const { app } = appWith({}, { reports: 5 });
+    const { app, activity, reports } = appWith({}, { reports: 5 });
     const response = await request(app).post("/api/company-bonuses/wipro/reports").set("x-test-user", "member").send(body);
     expect(response.status).toBe(429);
     expect(response.body.error).toBe(BONUS_REPORT_LIMIT_MESSAGE);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(reports).toHaveLength(5);
+    expect(activity).toEqual([]);
+  });
+
+  it("admits only one concurrent report when four recent reports exist", async () => {
+    const { app, store, reports, activity } = appWith({}, { reports: 4 });
+    const createReport = store.createReport.bind(store);
+    let release = () => {};
+    const bothArrived = new Promise<void>(resolve => { release = resolve; });
+    let arrivals = 0;
+    store.createReport = async (...args) => {
+      if (++arrivals === 2) release();
+      await bothArrived;
+      return createReport(...args);
+    };
+    const responses = await Promise.all([
+      request(app).post("/api/company-bonuses/wipro/reports").set("x-test-user", "member").send(body),
+      request(app).post("/api/company-bonuses/tcs/reports").set("x-test-user", "member").send(body),
+    ]);
+    expect(arrivals).toBe(2);
+    expect.soft(responses.map(response => response.status).sort()).toEqual([201, 429]);
+    expect.soft(reports).toHaveLength(5);
+    expect(activity).toEqual(["company_bonus.report_filed:success"]);
+  });
+
+  it("captures app time once and passes it to admission", async () => {
+    const timestamp = new Date("2026-12-01T12:00:00.000Z");
+    const now = vi.fn(() => timestamp);
+    const { app, store, reports } = appWith({ now });
+    const createReport = vi.spyOn(store, "createReport");
+    const response = await request(app).post("/api/company-bonuses/wipro/reports").set("x-test-user", "member").send(body);
+    expect(response.status).toBe(201);
+    expect(now).toHaveBeenCalledTimes(1);
+    expect(createReport).toHaveBeenCalledWith(10, 2, body, timestamp);
+    expect(reports[0]?.createdAt).toEqual(timestamp);
+  });
+
+  it.each(["missing actor", "rebound identity", "insert failed"])("keeps %s failures neutral and records no successful activity", async message => {
+    const { app, store, activity, reports } = appWith();
+    vi.spyOn(store, "createReport").mockRejectedValue(new Error(message));
+    const response = await request(app).post("/api/company-bonuses/wipro/reports").set("x-test-user", "member").send(body);
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "We could not record the report" });
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(activity).toEqual([]);
+    expect(reports).toEqual([]);
+  });
+
+  it.each(["secretco", "unknown-company"])("does not admit a report about %s", async slug => {
+    const { app, store, activity } = appWith();
+    const createReport = vi.spyOn(store, "createReport");
+    const response = await request(app).post(`/api/company-bonuses/${slug}/reports`).set("x-test-user", "member").send(body);
+    expect(response.status).toBe(404);
+    expect(createReport).not.toHaveBeenCalled();
+    expect(activity).toEqual([]);
   });
 });
 
