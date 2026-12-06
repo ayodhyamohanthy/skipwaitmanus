@@ -1079,7 +1079,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
-      "syncedTo": "D-468",
+      "syncedTo": "D-477",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -1099,7 +1099,7 @@
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-seeker-10/runner/**"
       ],
-      "note": "D-462 execution repair: the existing journeys runner creates/decides through APIs at 1280/390; a11y reaches Send without sending; network proves one 390px retry. Add the existing workflow's manual seeker-journey mode with credentials confined to Actions, exact actor/company guards, actual UI steps, quote/ledger agreement and response-loss-safe cleanup. No new provider/payment/admin/production flag. Canonical irreversible outcome writes are forbidden; local MySQL terminal-state pixels are labelled separately and do not close the parent's live-outcome gap. Existing #2030/#2089 fixes are not duplicated. Full contract is in the packet's Seeker journey execution repair section."
+      "note": "D-462 execution repair: the existing journeys runner creates/decides through APIs at 1280/390; a11y reaches Send without sending; network proves one 390px retry. Add the existing workflow's manual seeker-journey mode with credentials confined to Actions, exact actor/company guards, actual UI steps, quote/ledger agreement and response-loss-safe cleanup. No new provider/payment/admin/production flag. Canonical irreversible outcome writes are forbidden; local MySQL terminal-state pixels are labelled separately and do not close the parent's live-outcome gap. Existing #2030/#2089 fixes are not duplicated. Full contract is in the packet's Seeker journey execution repair section. December 6: original run 47616712039 proves setup failed before UI only. PR #2183 diagnostics 7a23198f/test fix a999ae3 have green CI 47623927325. The same builder/carrier follows the packet's December 6 continuation for one guarded diagnostic run after latest main (including this ruling), focused checks and exact required CI. Actual UI/cleanup proof and parent journey/outcome acceptance remain unverified."
     },
     {
       "row": "ROADMAP",
