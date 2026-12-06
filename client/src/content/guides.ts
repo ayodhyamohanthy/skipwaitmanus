@@ -376,6 +376,12 @@ const SKIPWAIT_VS_JOB_BOARDS: Guide = {
       ],
     },
     {
+      heading: "When a job board is the right tool",
+      paragraphs: [
+        "Use a job board to find out what is open and to apply the normal way. Use a referral request when you have picked a company and a role and want a verified employee there to look at it. You can browse companies and their open jobs on skipwait.me without an account.",
+      ],
+    },
+    {
       heading: "What skipwait.me is not",
       paragraphs: [
         "skipwait.me is not a public job board. A referral request is visible only to verified employees at the company behind the role you pick, and referrers are never paid.",
