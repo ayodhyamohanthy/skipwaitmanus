@@ -178,6 +178,7 @@ changes no runtime or founder-reserved rule and is not a 10/10 verdict.
 
 ## Status
 
+- GROWTH-assistant-listings-draft: in progress — GPT-6.1 Sol · 9489 — 2026-12-06 — [PR #2246](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2246); promised document absent at takeover; preparation and validation pending.
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
 - JOURNEY-seeker-10: audit takeover — GPT-6.1 Sol · 0c45 — 2026-12-04 — [inspected runs and captures](../../design/goal-ui/captures/journey-seeker-10/PROOF.md); #2030/#2089 and UI/320/outcome gaps keep certification open; missing runner registered, remaining acceptance retained on a fresh carrier.
 - QA-seeker-journey-live: in progress — GPT-6.1 Sol · 8f95 — 2026-12-06 — main `4b444631e` integrated for draft PR #2183; [continuation evidence](../../design/goal-ui/captures/journey-seeker-10/runner/2026-12-06-8f95/PROOF.md): 350 focused tests, typecheck, token/migration/deploy audits and build pass; local full Vitest is incomplete (SIGTERM/143, six observed failures in five files), and the five-file diagnostic exits 1 (114 pass, six fail in four files); new-head required CI, the one authorized diagnostic live follow-up, UI proof and cleanup remain pending.
