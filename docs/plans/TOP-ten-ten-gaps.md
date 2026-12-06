@@ -71,6 +71,69 @@
   4. `AGENT-PAY-ui` (Tier 1, `todo`, dependsOn: `["AGENT-PAY-contracts"]`) — `client/src/pages/goal/agents/AgentSpendGrantControls.tsx`, `client/src/pages/goal/agents/agentSpendGrantControls.test.tsx`, `client/src/pages/goal/agents/GoalAgents.tsx`, `client/src/PublicLlmsTxt.test.ts` (updates `llms.txt` only at release), `docs/plans/GOAL_UI_COVERAGE.md`.
   5. `AGENT-PAY-release` (Tier 1, `todo`, dependsOn: `["AGENT-PAY-backend", "AGENT-PAY-ui", "AGENT-release"]`) — Chargebee TEST-site sandbox proof, 1280/390 captures, flips `AGENT_PAYMENT_GRANTS_ENABLED = true`, updates `client/public/llms.txt` to document the live agent capability truthfully (D-153).
 
+### AGENT-PAY contracts handoff (D-443/D-475)
+
+10/10 precheck: a seeker explicitly chooses what an assistant may spend, at which
+referral levels and within the existing grant's lifetime, without enabling checkout
+or paid spending by accident. Keyboard/screen-reader, translated, phone/desktop,
+empty/error/offline and signed-in journeys remain the UI/release rows' proof;
+this shared foundation has no mounted interface or public endpoint. Human basis:
+autonomy and bounded delegation (Ryan & Deci 2000, `docs/PSYCHOLOGY.md`). Loop L6;
+measure successful delegated requests and denied over-budget attempts, not a
+fabricated conversion baseline.
+
+`shared/agentPaymentGrants.ts` exports `AGENT_PAYMENT_GRANTS_ENABLED = false`,
+`AGENT_PAYMENT_SCOPES`, `MAX_AGENT_PAID_REFERRALS_PER_GRANT = 10`, the strict
+schemas below and their inferred types. Nothing adds a payment scope to the
+currently live parent grants or turns on an existing route.
+
+- `agentPaymentGrantSettingsSchema`: explicit `scopes`, `allowPaidBalanceSpend`,
+  `maxReferralsPerGrant` (integer 0–10), `allowedBands` (existing referral levels)
+  and `allowedPlanIds` (existing plan-family IDs). All arrays are unique and
+  bounded. Paid spending needs both consent and `spend:referrals`, a positive
+  count and at least one level. Disabled paid spending requires a zero count.
+  `checkout:prepare` is independent, needs at least one permitted plan or extra
+  referral level, and never implies paid-balance consent. No scopes means empty
+  allowlists. No field silently defaults to enabled or widens a permission.
+- `agentPaymentSpendInputSchema`: positive 32-bit `draftId`, UUID
+  `idempotencyKey` and the unchanged `acceptedAskCostSchema` as `acceptedCost`.
+  Zero-cost waiting allocations and exact source/cycle evidence survive the wire;
+  account IDs, grant IDs, caller-authorized consent and invented prices do not.
+- `agentCheckoutIntentInputSchema`: strict `kind: "plan" | "referrals"` union
+  extending the existing banded checkout schemas, including their `IN`/`INTL` billing-region selector,
+  idempotency, unique cart lines and total-quantity rules. No caller-supplied
+  amount, currency, customer, item price, coupon, redirect or payment instrument.
+  The paid-send count is not a new purchase-quantity or price-book limit: checkout
+  still requires the person's own hosted completion under the existing rules.
+- `agentCheckoutIntentResultSchema`: `status: "awaiting_human_checkout"`,
+  positive 32-bit `approvalId`, existing bounded `hostedPageId` and HTTPS
+  `checkoutUrl` on a single Chargebee tenant host, without credentials, a
+  non-default port or fragment. A provider-looking URL is not ownership proof:
+  the backend must validate the configured site and its durable checkout intent.
+  Preparation never represents paid/approved state or a successful charge.
+
+Migration/backend closing obligations remain in their existing rows: durable
+user/grant/request-bound idempotency and payload conflict refusal; no counter
+reset when settings change, pause or revoke; serialize lifetime paid-spend
+admission with the existing grant and referral transaction; recheck expiry,
+revocation, pause, parent send/auto-send consent and allowlists on every execution,
+including deferred first visibility. Compare the fresh exact accepted allocation
+and answer `409 cost_changed` before effects on mismatch. Current quote/spend,
+in-band extras, by-application and sale-state rules remain authoritative. Use
+the existing provider idempotency/recovery path, surface the seeker's own approval
+card and never charge a saved card off-session. Schemas alone provide none of
+these durable authorization, transaction, migration or provider guarantees.
+
+Local contract proof (2026-12-06): `pnpm vitest run shared/agentPaymentGrants.test.ts
+shared/acceptedAskCost.test.ts --maxWorkers=1` passes 2 files / 135 tests. A scoped
+TypeScript program using the project's compiler options, both new files and their
+imports passes without a shared incremental cache. `git diff --check` passes.
+The repository-wide `pnpm check` exceeded 300 seconds without diagnostics and
+remains unverified. The scope/queue scripts reported `spawnSync git ENOBUFS`;
+their permissive exit is not successful scope proof. Required CI remains the
+independent full-project/queue gate; no browser, migration or provider test is
+claimed for this unmounted contract-only slice.
+
 ---
 
 ## Feature 4: Company-specific WhatsApp/LinkedIn link unfurling for `/refer/:company/:alias`, `/fast/:code` & `/r/:token` (`UNFURL-invite-links`, D-028, D-445, D-475)
@@ -114,3 +177,4 @@ In D-179 (`docs/plans/D-179-ats-referral-validation.md`), the founder asked to t
 ## Status
 
 - Packet authored and 15 file-owned build/release rows registered across `CLARIFY-*`, `AUTOFILL-*`, `AGENT-PAY-*`, `UNFURL-*` and `ATS-CONFIRM-*` (D-475) — Claude Code — 2026-12-05. Every switch starts `false`.
+- `AGENT-PAY-contracts`: locally verified — GPT-6.1 Sol · 7185 — 2026-12-06 — takeover `ca5b918ff`, integration `de457182c`; 135 tests and scoped TypeScript pass; full typecheck timed out, scope unavailable (`ENOBUFS`), protected CI pending. Switch stays off.
