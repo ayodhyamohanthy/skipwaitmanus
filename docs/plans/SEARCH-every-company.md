@@ -124,6 +124,70 @@ Turn on what `SEARCH-careers-site-detect` built: `CAREERS_SITE_ENABLED = true` i
 
 After deploy: captures at 1280 and 390 on skipwait.me of a company page with its careers link, `GET /api/careers-site?name=&domain=` answering 200, and 24 hours of Sentry with no new issue from `/api/careers-site` or the worldwide lookup.
 
+#### December 4 takeover plan and 10/10 precheck
+
+Human moment: a seeker opening a company's jobs wants the real employer careers
+link, not a careers-page product or tracking destination; uncertainty must never
+be presented or cached as "none". First and repeat visits, desktop/phone,
+keyboard/screen reader, supported languages, any country and slow/offline states
+must preserve that trust and the existing referral path, without invented jobs.
+Human: reduce psychological entropy (Hirsh, Mar & Peterson, 2012;
+`docs/PSYCHOLOGY.md`) with an honest destination or retry, not false certainty;
+the seeker should thank us if shown exactly how it works. No new UI, capture or
+8/8 Gauge result is claimed by this backend proof.
+Under D-153/D-432/D-452 and D-370 full-edit scope, the activation-only plan above
+also requires narrowly scoped source repairs in `@server/careersSiteDetect.ts`
+and `@server/careersSite.ts`, red-first cases in `@server/careersSiteDetect.test.ts`
+and new focused `@server/careersSite.release.test.ts`; no unrelated refactor.
+Typed exports/API, schema/migrations, money, UI and dependencies remain unchanged;
+robots, source permissions and host backoff are not relaxed. The switch stays off.
+Plan: prove destination selection and uncached uncertainty, then the real-provider
+sandbox matrix, full gate/build, required CI and canonical/24 h acceptance.
+[Local proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)
+records only completed checks, not a release-ready or live-journey claim.
+
+#### December 4 audit and timeout/retry proof
+
+Source checkpoint `1c4b6b875`, integrated HEAD `f304efef6`, is followed by a reviewed
+sandbox audit script/test/receipt and `server/discoveredCompanyJobs.careersRetry.test.ts`.
+The audit ran once: exit 1,
+**INCOMPLETE** matrix (10 companies, 80 guarded attempts; 3 found, 6 degraded,
+1 none; 20 local-route HTTP 200s). Zero policy errors/restricted attempts do not
+prove provider coverage: only `example.com` covers a matrix case (no careers).
+The final seven-file rerun passes 156/156 (including timeout/retry, release, route
+and client cases); the harness rerun passes 8/8. These selections overlap the
+earlier 123/123 and 117/117 runs and are not additive. Integrated verification
+passes typecheck, build, the 503-file token audit, migration lint (Bash 5.3.20),
+deploy-trigger coverage and diff checks; 19 affected files pass 309 tests.
+The full suite **TIMED OUT at 1,200,000 ms: NOT PASS** (28 completed files,
+1,346 passed, 1 skipped, 0 reported failures; no final summary or process exit).
+Next, find proper provider examples without relaxing robots, redirect refusal or
+one-hour host backoff; the incomplete matrix is not an external global blocker.
+The [proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)
+retains root-relative replay commands, source digests, existing build warnings and the
+committed-diff-only scope result. Source/verification artifacts are now committed
+and pushed at `385cd6833640589ba341d6650ab807cb88cff7ad` on
+`agent/queue/search-careers-site-release`; complete committed scope passes with
+five full-edit notices (the earlier four-notice check is historical, not equivalent).
+The provider matrix and canonical/24 h acceptance remain unverified;
+`CAREERS_SITE_ENABLED` stays false. No PR opened while acceptance is incomplete;
+autoLand has no PR to land. A future candidate still needs complete acceptance,
+a normal protected PR and its own exact required green CI.
+
+#### December 4 published checkpoint and CI outcome
+
+Primary confirmed `gh run view 47378586107`: [CI 47378586107](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47378586107)
+**success** for exact `385cd6833640589ba341d6650ab807cb88cff7ad`, not the later docs
+head. E2E journeys, typecheck, build, all three unit shards and the unit aggregate
+passed; captures and plans were skipped, not UI or release proof. The local full-suite
+**TIMEOUT/NOT PASS** above remains historical; the provider matrix is still incomplete.
+
+Local coordination failures only: primary `--report red` timed out at 600,000 ms
+without a confirming footer; the initial heartbeat also timed out at 120,000 ms.
+Neither record is confirmed, and these environment/reporting failures assert no
+new global task block. Primary will publish the shared PR #811 comment fallback;
+no successful report, heartbeat or fallback comment is claimed here.
+
 ### SEARCH-jobs-index (Tier 2, D-432 (3), switch `JOBS_INDEX_ENABLED`, off)
 Title search today reads only `catalogJobs` for the listed companies ("software engineer" returned 20 jobs from 2 companies on Nov 30). Grow that catalog worldwide:
 1. A company whose Greenhouse, Ashby or Lever board passes the D-424 (3) proof (`server/discoveredJobBoards.ts`), or whose board `SEARCH-careers-site-detect` finds from its own official careers page, joins the directory from that verified official domain (the D-423 admission transaction) and gets a `companyJobSources` row with `status: verified`, the proof URL as `evidenceUrl` and a machine marker in the evidence. Never a namesake board, never SmartRecruiters.
@@ -342,6 +406,35 @@ The job detail panel (`/jobs`, company pages) shows the stored summary at once, 
 
 Tests red first: each provider's fixture; HTML injection stripped; failure falls back to the summary; switch off answers 404. Acceptance: required CI; captures at 1280, 390 and 320 with a long description, a failed read and keyboard and screen-reader checks.
 
+#### December 6 workspace-only unblock (D-200/D-309/D-378; D-477 checked)
+
+The decision register's "December 6 full-description published-carrier
+continuation" resolves report `4f909a4e3`: the carrier advanced from
+`cbd5fd98e` to [published planning checkpoint `c4c990bb1`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/c4c990bb194f4528338d4adf2cc7f74b0dfa693e),
+which already records isolated continuation. Runtime is still unverified. The
+predecessor's dirty files are preserved, not a prerequisite or a source artifact.
+
+The next official builder resumes the same carrier from its current origin tip
+in a clean separate checkout, detached if its branch is occupied. Immediately
+symlink the existing dependencies; no install unless the package manifest or
+lockfile changed. Preserve all published checkpoints, merge current main and
+resolve this ruling alongside the carrier's expanded packet/registry proposal;
+do not overwrite either or assume unlanded scope changes are approved by this
+ruling. Never copy, discard, commit or publish the predecessor's unpublished files.
+No new claim, duplicate task or takeover of an active holder is authorized.
+Coordinate on the affected PR and picker reports; PR #811 no longer accepts
+comments. Normal non-force carrier pushes and protected exact-green CI apply.
+
+10/10 precheck: a seeker deciding whether a job fits, or a referrer reading the
+same public facts, gets the source's full text or an honest labelled summary and
+careers link, without lost referral intent or invented freshness. First and repeat
+visits, every country/supported language, keyboard/screen-reader users, desktop,
+390/320 phones, direct/search/company entry, loading, empty, removed, error, slow
+and offline states must be covered by the composed build/release proof. D-452
+source restrictions, D-469 Workday refusal and the default-off switch remain.
+This docs ruling proves no runtime, provider permission or user journey.
+
+
 ### SEARCH-jobs-results-page (Tier 2, D-432 (4), switch `JOBS_RESULTS_V2`, off)
 `/jobs` (`client/src/pages/JobExplorer.tsx`) becomes a LinkedIn-style results page for a title search: the result list on the left (company, title, location, posted date, "Referrers here" or "No referrers yet"), the picked job's detail panel on the right (a full-screen sheet on phones), filters for date posted, location, on-site/hybrid/remote, level and job function with counts (the D-424 (2) set, from the server), and per job "Apply on the careers site", "Ask for a referral" and Save (signed-in; existing saved-jobs path if one exists, otherwise Save is left out, never faked). Goal design (`DESIGN.md`), loading, empty, error and offline states, one black commit per screen. Captures at 1280 and 390; keyboard and screen-reader checks. No pressure copy (D-104).
 
@@ -416,8 +509,83 @@ No price, money rule, login rule or legal text changes. Nothing is charged befor
 ### SEARCH-jobs-results-release (Tier 2, owner Dec 3: "pusht o production whatever is built")
 Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` in `shared/jobsResults.ts`, keeping `false` as the one-line rollback. Before the flip: the existing results-page tests pass with the switch on (update only tests that pin the off state, keeping an explicit rollback test that the off value still serves the old page and 404s the API); `pnpm check`, focused tests and `pnpm build`; captures of a real title search (for example "software engineer") at 1280, 390 and 320 against local data, plus empty, error and detail-sheet states. After deploy: the same search on skipwait.me at 1280 and 390, `GET /api/jobs/results?q=engineer` answers 200 with jobs and counts, and 24 hours of Sentry with no new issue from `/jobs`. Human: a seeker who types a job title wants a list they can scan and filter in seconds, like LinkedIn; the summary is labelled as a summary and Apply goes to the company's site.
 
+#### December 4 release continuation
+
+Read receipt: main `7ea5c5b8970a332b330e68f4995585611924d62d`; local
+`instructions.md`, current BRIEF/PRD/AGENTS, continuity/collaboration/delegation,
+BUGFREE_GATE, roadmap, this packet and decisions D-425–D-468 checked. The official
+picker resumed `Codex GPT-6 · b0ce` after two 25-second lock retries. Prior carrier
+`72bf0e528` held only the start note; its unpublished release edits/captures were
+inspected and preserved in the earlier worktree, then resumed in isolation on the
+same carrier. L1/L2: a seeker can scan actual jobs and enter the existing private
+request flow. No price, schema, dependency, sign-in method or charging change.
+
+The switch-on contract and the missing existing header actions were reproduced
+as three failing tests before implementation. The new page now keeps Sign in
+and the signed-in My referrals link through the existing discovery account slot.
+Explicit switch-off route and old-page tests remain, while the default-page test
+uses the released source switch. Local public-catalog replay proves UI behavior
+only; production SQL, authenticated journeys, exact release and the post-release
+24-hour watch are separate acceptance checks.
+
+Local evidence on December 4: all 202 focused tests in eight files pass;
+`pnpm check`, the production build, token audit, migration lint and deployment
+trigger coverage pass. The [release harness and captures](../../design/goal-ui/captures/jobs-results-release/)
+replay 50 real public catalog rows through the Express route and built client at
+1280/390/320; all 14 axe scans have zero violations, and there are no page errors
+or results-page overflow. The full local suite was attempted under machine load
+above 100 and hit timeouts in checkout classification, export, clone-cleanup,
+Sentry privacy and the 50-row UI case; the latter passes in the focused run.
+Exact-head required CI must establish the complete gate before landing.
+
+#### December 4 make-green recovery
+
+Cline GPT-6 · 63e0 preserved PR #2106 and claimed takeover `a99885b94` after
+one live-lock wait and a 25-second retry. Current instructions and decisions
+through D-468 were checked against main `7ea5c5b89`; the original checkout's
+24 unfinished files were left untouched. CI runs 47324557034 and 47344263397
+both reproduce five real-MySQL/browser failures: `/api/jobs/results?offset=0`
+answers 503. All unit shards, typecheck and build pass on the takeover head.
+
+Root cause: installed Drizzle 0.45.2 combines `WITH CONSISTENT SNAPSHOT` and
+
+`READ ONLY` without MySQL's required comma. MySQL 8.0.46 independently rejects
+that statement with error 1064. Two red-first assertions reproduce the malformed
+driver output. Keep repeatable-read isolation and read-only access, establishing
+the single snapshot on the first SELECT; every total, facet, row and presence
+read stays inside that transaction. The new real-MySQL journey covers 55 jobs,
+50/5 pagination, full facets, null dates and a concurrent write between reads.
+That populated journey found a second 503: raw Drizzle queries return MySQL
+TIMESTAMP strings, while the projection accepted only Date or ISO values.
+Two additional red-first tests reproduce it. The store now parses the exact
+UTC storage format into the existing ISO response contract and continues
+rejecting invalid calendar dates, times and arbitrary text.
+
+The local capture harness now reads its fixed application HTML once at startup,
+removing the request-time file read CodeQL flagged on line 50. No product UI,
+access, money, schema, provider, dependency or rollback behavior changes in this
+repair. The existing user/device/entry/accessibility/language/slow/offline/empty/
+error precheck remains the acceptance target. Human: a seeker expects the first
+results request to work and its totals to agree with the rows; consistent reads
+reduce uncertainty without hiding failures. Validation: 203 focused tests in
+eight suites passed before the timestamp cases, then all 63 final store/route
+tests passed, including the 29-case store suite. Typecheck, token audit,
+migration lint, deploy-trigger coverage, assignment validation, test-integrity
+and diff checks pass. Isolated MySQL 8.0.46 applied all 66 migrations, replayed
+with zero changes and passed the new populated/concurrent-write journey (2.5 s).
+The production build also passed. Integrated full CI, canonical captures and
+the 24-hour watch remain pending until their actual results are recorded.
 
 ## Status
+- SEARCH-careers-site-release: make green — GPT-6.1 Sol · cc3a — 2026-12-06 — takeover `0a833c3dd` on [draft #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), integrating main `af18cfb00` and preserving both packet updates; switch false, exact-head CI/source matrix/UI/canonical/24 h acceptance unverified.
+- SEARCH-careers-site-release: in progress — GPT-6.1 Sol · ea07 — 2026-12-05 — [draft PR #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), source `7495dffa8`, [CI 47531757638 green](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47531757638); 57-attempt audit incomplete (complete JobPosting/restricted-linked-unread missing); switch false, UI/canonical/24 h acceptance unverified.
+- SEARCH-careers-site-release: in progress — Cline GPT-6 · 63e0 — 2026-12-05 — continuation `a10d7b489`, integrated main `c5b761ecc` at `4bc078c40`; 156 focused tests/typecheck/build pass; audit provenance and receipt preservation repaired, source matrix/canonical captures/24 h acceptance remain unverified, switch false.
+
+- SEARCH-careers-site-release: published branch checkpoint, not release-ready — GPT-6.1 Sol · c794 — 2026-12-04 — exact `385cd6833640589ba341d6650ab807cb88cff7ad` ([CI passed](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47378586107), [proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)); complete committed scope passes with five full-edit notices; audit failed/INCOMPLETE, local full-suite TIMEOUT/NOT PASS retained; switch false, no PR; skipped captures/plans are not UI proof, signed-in/canonical/24 h acceptance unverified; CI does not cover the later docs head.
+
+- SEARCH-full-description: unblock — Cline · 5f37 — December 6, 2026 — lock `3c5432830`, inspected published checkpoint `c4c990bb1`; workspace-only continuation ruling preserves all unpublished files; runtime, source permission, required CI, captures and release remain unverified.
+
+- SEARCH-jobs-results-release: make green — GPT-6.1 Sol · aebd — 2026-12-05 — [PR #2106](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2106); one-line timestamp pipe typing fix, main integration preserved; 136 focused tests + `pnpm check` PASS; build/static/full CI, canonical signed-in journeys and 24-hour Sentry watch remain unverified.
 - SEARCH-board-discovery: in progress — GPT-6.1 Sol · a23a — 2026-12-04 — [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112), head 9caecef4b; 259 tests, full types/build/static green; runtime/migration/Wikidata policy and live acceptance pending; switch off.
 - SEARCH-board-validator-migration: local proof — GPT-6.1 Sol · 74ce — 2026-12-04 — reservation `7bca5a47c`, 0136 MySQL 8/8, focused Vitest 102/102 and both typechecks pass; full suite/build, exact CI and production apply/checksum/readiness unverified.
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
