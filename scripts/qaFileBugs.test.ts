@@ -66,6 +66,15 @@ describe("planIssueActions", () => {
     expect(actions.some(a => a.kind === "close")).toBe(false);
   });
 
+  it("keeps prior issues open after an incomplete journey while still reporting observed failures", () => {
+    for (const complete of [false, "malformed"]) {
+      const partial = summary([{ role: "seeker-journey", signIn: { ok: true, status: 200 }, complete, routes: [route({ fails: ["Company search failed"] })] }]);
+      const actions = planIssueActions({ summary: partial, openIssues: [open(keyOf("seeker-journey", "/ask#sent"), 8)], runUrl: RUN });
+      expect(actions.some(action => action.kind === "close")).toBe(false);
+      expect(actions).toEqual([expect.objectContaining({ kind: "create", title: "Live QA: seeker-journey /explore — Company search failed" })]);
+    }
+  });
+
   it("never touches issues without its key marker", () => {
     const clean = summary([{ role: "seeker", signIn: { ok: true, status: 200 }, routes: [route()] }]);
     expect(planIssueActions({ summary: clean, openIssues: [{ number: 9, title: "human bug", body: "no marker" }], runUrl: RUN })).toEqual([]);
