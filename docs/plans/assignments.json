@@ -17855,6 +17855,7 @@
         "client/src/pages/goal/home/GoalMobileLanding.tsx",
         "client/src/pages/goal/home/LandingFaq.tsx",
         "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
         "client/src/pages/landingMobileChoice.test.tsx",
         "scripts/prerender-public-pages.tsx",
         "scripts/prerenderOutput.test.ts",
@@ -17880,6 +17881,45 @@
         "client/public/yandex_0d5935273c643aec.html"
       ],
       "note": "Coordinator request Dec 6 2026."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-yandex-mw",
+      "title": "Pages middleware: serve search-engine verification files with 200",
+      "tier": 3,
+      "lane": "ops-yandex-mw",
+      "branch": "agent/instinct/yandex-mw",
+      "dependsOn": [],
+      "owns": [
+        "functions/_middleware.ts",
+        "scripts/pagesSecurityHeaders.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-entity",
+      "title": "Entity SEO: Organization alternateName and sameAs, one-sentence definition in home and what-is metadata",
+      "tier": 3,
+      "lane": "ops-seo-entity",
+      "branch": "agent/instinct/seo-entity",
+      "dependsOn": [],
+      "owns": [
+        "client/index.html",
+        "client/src/content/guides.ts",
+        "scripts/prerenderOutput.test.ts",
+        "shared/landingContent.ts",
+        "shared/publicRoutes.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
   ]
 }
