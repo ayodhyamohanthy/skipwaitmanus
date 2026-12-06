@@ -1482,3 +1482,35 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - D-452/D-465/D-469, active, 9/10: complete permitted text can help seekers judge fit, but safe source identity, robots/terms and truthful fallback remain gates. No Workday read, paid source or permission proof is supplied; the build switch stays false and release remains separate.
 - D-430/D-434/D-437, active requirements, 10/10: summary-first, accurate provenance and usable failure/offline states across audiences, entry paths, languages, desktop/phone and assistive technology remain the user-back bar. Documentation proves no runtime or journey acceptance.
 - Action: bounded continuation ruling, packet/status and only the build row's note/stamp; status/order/owns/dependencies/carrier/release unchanged. PR #811 refuses new comments at its limit; coordinate on the affected PR and picker report. Validation results belong to the ruling PR; no product, money, identity, legal, schema, dependency or activation delta. Cursor unchanged: not the outstanding full oldest-20/top-five D-206 inventory.
+
+### 2026-12-06, GPT-6.1 Sol · cc3a (careers release make-green and next review slice)
+
+- Read receipt: main `af18cfb00`, current instructions/BRIEF/PRD, continuity/collaboration/gate, queue, careers packet and D-466–D-477; official takeover `0a833c3dd` preserves #2145, its source repairs, immutable audit receipts and prior green CI `47545398289` on `9379478af`. The release switch remains false; missing source-matrix and canonical acceptance cannot be replaced by CI.
+- No numbered entry is newer than the preceding review. The top five open feedback rows rest on D-031/D-204 (10/10, existing free infrastructure), D-048/D-150 (9/10, goal-system consistency still needs real viewport proof), D-436 (10/10 as the erasure requirement) and D-472 (9/10, independent identity/diagnostics choices need API/UI proof). Their existing children/release own those checks; no new authority, queue order or rule is inferred.
+- Next twenty entries from the retained D-425 review cursor; ratings express goal fit, not completed acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-425 | Active · 9/10 | Consent-based company/role discovery protects employed seekers; OPEN release must prove D-471's durable ceiling and both privacy floors. |
+| D-426 | Active, amended · 9/10 | Version order targets reach; the roadmap's actual audience journeys and real-company gate remain, not source-merge counts. |
+| D-427 | Active · 9/10 | Approved features can proceed without routine relay; each existing packet still needs bounded scope, its own proof and reserved-action separation. |
+| D-428 | Active · 10/10 | Build to the spending boundary; neither tests nor an implementation grant authorize a card or credit charge. |
+| D-429 | Active, amended · 8/10 | Referrer supply is the bottleneck; REACH release and the founder's permitted outreach must supply real measurements, not a guessed conversion baseline. |
+| D-430 | Active · 10/10 as a requirement | Audience-specific canonical click-through and truthful states, not green unit tests, authorize the first-experience claim. |
+| D-431 | Active, source clauses amended · 9/10 | Worldwide requests reduce dead ends; the existing source matrix must demonstrate permitted ownership/read behavior under D-452/D-469. |
+| D-432 | Active, amended · 9/10 | Careers links and indexed results offer a useful next step; this release still lacks complete JobPosting/restricted-link provider proof. |
+| D-433 | Active · 10/10 as a constraint | Immediate old-employer hand-back protects both people; continuity integration owns atomic no-new-charge and access-revocation tests. |
+| D-434 | Active · 10/10 as a constraint | User-back delegated decisions remove routine delay without moving money, legal, founder identity or device authority. |
+| D-435 | Active, amended · 9/10 | A consistent phone shell lowers effort; install/native releases retain the real-device checks emulation cannot replace. |
+| D-436 | Active · 10/10 as a requirement | Deletion must actually finish before its notice; the existing recovery and release rows own durable completion/provider proof. |
+| D-437 | Active · 10/10 as a requirement | Every device/entry/audience and error/offline precheck remains; session/passkey releases require their existing security and actual-device proof. |
+| D-438 | Active · 9/10 | Automated accessibility/network checks expose barriers; axe is not full screen-reader proof and Hindi stays hidden until its human review. |
+| D-439 | Active · 9/10 | Honest waiting plus a request action avoids false delivery claims; live waiting/delivery and share-loop journeys remain the evidence. |
+| D-440 | Active · 9/10 | Two visible seeker choices reduce decisions without removing methods; sign-in tests must still open and operate every disclosed provider. |
+| D-441 | Active · 8/10 | Nearby-first results help immediately; LOC typeahead/job-place acceptance owns global aliases, hierarchy and honest text fallback. |
+| D-442 | Active · 9/10 | First-win and trust checks make value concrete; real cold-view timings, not self-reported scores, close the measurement gap. |
+| D-443 | Active · 9/10 | Public HTML and same-user agent paths compound access; existing read/payment-grant releases must prove parity without widening authority. |
+| D-444 | Active · 9/10 | Bounded seeker auto-send saves effort; its sandbox release still must prove grant revocation, shortfall and exactly one keyed debit. |
+
+- Actions: preserve both sides of the careers packet conflict, keep #2145 draft and the switch false, restore exact-head CI, and research only the missing permitted examples. No new policy or owner question; below-10 gaps stay with their already registered checks. Strongest counterargument: repeatedly green preparation does not move release acceptance; source and browser proof remain explicit work, not manufactured completion.
+- Cursor: D-445 after this twenty-entry slice. Earlier history, independent bounded reviews and outstanding product proof remain intact; this is not an all-history or 10/10 platform acceptance claim.
