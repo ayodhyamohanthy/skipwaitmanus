@@ -52,4 +52,6 @@ Sources (read all; they win): `docs/DECISIONS.md` (frozen owner rulings, D-225),
 
 ## Group Plan
 
-Bulk then single seats; institution-only 10%; verified-payment activation/emails. [Slices](plans/GROUP-plan-split.md): candidate approval, D-413 terms. Disabled; registration is not shipment.
+Bulk referrals, later single seats, institution-only 10%, verified-payment activation/emails.
+[Slices](plans/GROUP-plan-split.md) preserve candidate approval; D-413 records commercial terms. Build disabled;
+Orders built, unmounted.

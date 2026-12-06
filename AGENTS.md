@@ -20,6 +20,18 @@ with bottom-left utility slots + mobile bottom bar), `PLANS-four-col-toggle` (`4
 privacy (`D-019(e)`), `--g-*` tokens, `D-153` zero dead links, `D-176` no list badges and
 `D-086`/`D-087` zero fake data.
 
+## Two-sided mutual quality rating & ratio check (D-478)
+
+`docs/plans/TRUST-two-sided-scoring.md` registers five file-owned v1.1 rows
+(`TRUST-scoring-contracts`, `TRUST-scoring-migration`, `TRUST-scoring-backend`,
+`TRUST-scoring-ui`, `TRUST-scoring-release`) behind `TRUST_SCORING_ENABLED = false`.
+Referrers are scored on confirmed referrals vs corroborated landed interviews plus
+follow-through/response speed; seekers are scored on decided referral requests vs
+landed interviews plus pitch readiness (`D-457` excludes waiting/unclaimed sends and
+uses non-blocking pre-send readiness checks above a `3`-sample floor). Private by
+default (`D-019(e)`), no public leaderboards or paid rank boosts (`D-104`), no
+referrer payouts (`D-055`). Planning is not runtime, migration or live proof.
+
 ## Erasure completion recovery (D-436, D-200 unblock)
 
 `docs/plans/PRIVACY-erasure-recovery.md` registers contracts, additive migration
@@ -431,6 +443,7 @@ every endpoint here; record the active boundary and its source of truth.
 | Surface / active routes | Owner and state pattern |
 |---|---|
 | Client routes and page states | `client/src/App.tsx`, `client/src/pages/`; React Query owns server state, explicit loading/empty/error states, no fabricated records |
+| Group order foundation (0128; no mounted route; Group switches off) | `server/groupPlanStore.ts`, `server/groupPlanOrders.ts`; canonical buyer/site/environment → group/order locks → draft or immutable quoted order with awaiting-payment allocations. Strict recipient/quote confirmation, replay/conflict and nested ownership checks; additions preserve paid originals. No recipient account lookup, payment, grant, email or activation; `GROUP-api` owns mounting and the server-authorized quote integration. |
 | WorkOS seeker/admin auth | `client/src/_core/auth.tsx`, `server/_core/workosAuth.ts`, `server/_core/sdk.ts`; canonical person + verified aliases, revocable sessions; each session token also carries the credential that signed in (`credential_open_id`, the account itself for legacy tokens), kept with `auth_time` and the session chain on renewal and step-up (D-057 continuity) |
 | Work-email OTP/referrer enrollment | `server/_core/otpLogin.ts`, `server/workEmailOtp.ts`, `server/privateReferralRoutes.ts`; receipt-backed OTP state, atomic verified-email enrollment |
 | Referrer continuity services (0129; no active routes) | `drizzle/schema.ts` and SELECT-only `server/schemaReconcile.ts` model email owners, intents, employment events and retained retirement. `server/identityEmailOwnership.ts` owns verified-email allocation; `server/referrerContinuityRows.ts` validates v1 SQL receipts; `server/referrerContinuityStore.ts` owns source/session-bound operations and recovery. `server/referrerEmployment.ts` orchestrates work-code proof/move/gap; `server/referrerEmploymentStore.ts` commits receipt, version, retirement and profile atomically with the mandatory integration-supplied D-433 hand-back. `server/referrerContinuityState.ts` owns current/ended employment and acceptance-epoch private counts; `server/referrerHistory.ts` exposes the own-account aggregate read. Existing auth/delivery callers still require integration; no mounted route or activation, both creation switches stay off. |

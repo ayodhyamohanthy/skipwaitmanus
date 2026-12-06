@@ -105,6 +105,11 @@ payment never grants login, documents or application consent to the buyer. Comme
 all money/privacy rules apply (D-370); this is no price change or Group sales activation. Original sources:
 `phonemsg-01M6892F33T035JZSAA1917NKY`, `phonemsg-01M6896AS74F9S9T45Y9M9FY75`. No real recipients or payment.
 
+The unmounted `GROUP-orders` foundation adds buyer-scoped drafts, immutable confirmed order/allocation
+snapshots and replay-safe later additions on the migrated Group tables. It creates no paid entitlement,
+candidate account, email or provider request; the existing checkout/claim/grant/UI/release rows still own
+the composed flow. Group creation stays off; local and required-CI evidence lives in the execution packet.
+
 ## Mobile sign-in (D-414)
 
 The [mobile flow](plans/MOBILE-app-flow.md) gives phones a one-screen sign-in presentation behind
