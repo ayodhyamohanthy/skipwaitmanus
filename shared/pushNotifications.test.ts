@@ -21,6 +21,13 @@ const installationId = "22222222-2222-4222-8222-222222222222";
 const subscriptionId = "33333333-3333-4333-8333-333333333333";
 const endpoint = "https://fcm.googleapis.com/fcm/send/opaque-token";
 const keyId = "a".repeat(64);
+// Public NIST P-256 generator point: deterministic, not a provisioned VAPID key.
+const x = "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296";
+const y = "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5";
+const field = "ffffffff00000001000000000000000000000000ffffffffffffffffffffffff";
+const encodePoint = (hex: string) => Buffer.from(hex, "hex").toString("base64url");
+const publicKey = encodePoint(`04${x}${y}`);
+const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const subscription = {
   version: 1,
   operationId,
@@ -141,13 +148,55 @@ const subscription = {
     expect(pushStateSchema.safeParse({ version: 1, state: "available", publicKey: "short", vapidKeyId: keyId }).success).toBe(false);
   });
 
+  it("accepts canonical uncompressed P-256 public points without leaking extra state", () => {
+    const state = { version: 1, state: "available", publicKey, vapidKeyId: keyId };
+    expect(pushStateSchema.parse(state)).toEqual(state);
+    const negativeY = (BigInt(`0x${field}`) - BigInt(`0x${y}`)).toString(16).padStart(64, "0");
+    expect(pushStateSchema.safeParse({ ...state, publicKey: encodePoint(`04${x}${negativeY}`) }).success).toBe(true);
+    for (const extra of [{ endpoint }, { privateKey: "secret" }, { personId: 7 }]) {
+      expect(pushStateSchema.safeParse({ ...state, ...extra }).success).toBe(false);
+    }
+  });
+
+  it.each([
+    ["wrong uncompressed prefix", encodePoint(`05${x}${y}`)],
+    ["compressed point", encodePoint(`03${x}`)],
+    ["truncated point", encodePoint(`04${x}${y}`).slice(0, -2)],
+    ["oversized point", encodePoint(`04${x}${y}00`)],
+    ["all-zero bytes", "A".repeat(87)],
+    ["point at zero", encodePoint(`04${"00".repeat(64)}`)],
+    ["off-curve point", encodePoint(`04${x}${y.slice(0, -2)}f4`)],
+    ["x outside the field", encodePoint(`04${field}${y}`)],
+    ["y outside the field", encodePoint(`04${x}${field}`)],
+    ["padding", `${publicKey}=`],
+    ["whitespace", `${publicKey}\n`],
+    ["non-url alphabet", `+${publicKey.slice(1)}`],
+    ...[1, 2, 3].map(bits => [
+      `noncanonical padding bits ${bits}`,
+      publicKey.slice(0, -1) + alphabet[alphabet.indexOf(publicKey.slice(-1)) + bits],
+    ]),
+  ])("rejects VAPID %s", (_label, malformedKey) => {
+    expect(pushStateSchema.safeParse({ version: 1, state: "available", publicKey: malformedKey, vapidKeyId: keyId }).success).toBe(false);
+  });
+
+  it.each(["referrer_request", "referrer_released"])("accepts a required current snapshot epoch including legacy zero for %s", kind => {
+    for (const employmentEpoch of [0, 1, 4_294_967_295]) {
+      const event = { version: 1, kind, companyId: 7, employmentEpoch };
+      expect(pushEventSchema.parse(event)).toEqual(event);
+    }
+    for (const employmentEpoch of [undefined, null, -1, 0.5, 4_294_967_296]) {
+      expect(pushEventSchema.safeParse({ version: 1, kind, companyId: 7, employmentEpoch }).success).toBe(false);
+    }
+    expect(pushEventSchema.safeParse({ version: 1, kind: "seeker_accepted", employmentEpoch: 0 }).success).toBe(false);
+  });
+
   it("keeps event, reason and outcome values closed and payload-free", () => {
     const referrerEvent = { version: 1, kind: "referrer_request", companyId: 7, employmentEpoch: 3 };
     expect(pushEventSchema.parse(referrerEvent)).toEqual(referrerEvent);
     expect(pushEventSchema.safeParse({ version: 1, kind: "seeker_accepted" }).success).toBe(true);
     expect(pushEventSchema.safeParse({ version: 1, kind: "direct_message" }).success).toBe(false);
     expect(pushEventSchema.safeParse({ ...referrerEvent, requestId: 7 }).success).toBe(false);
-    expect(pushEventSchema.safeParse({ ...referrerEvent, employmentEpoch: 0 }).success).toBe(false);
+    expect(pushEventSchema.safeParse({ ...referrerEvent, employmentEpoch: -1 }).success).toBe(false);
     expect(pushReasonSchema.safeParse("daily_cap").success).toBe(true);
     expect(pushReasonSchema.safeParse("private person@example.invalid").success).toBe(false);
     expect(pushOutcomeSchema.safeParse("accepted").success).toBe(true);

@@ -1,4 +1,8 @@
 import { z } from "zod";
+export { PUSH_STORAGE_BLUEPRINT, pushStorageBlueprint } from "./pushNotificationStorage";
+export type {
+  PushStorageColumn, PushStorageForeignKey, PushStorageIndex, PushStorageCheck, PushStorageTable, PushStorageBlueprint,
+} from "./pushNotificationStorage";
 
 /** Contracts only; delivery, persistence and activation belong to later PUSH rows. */
 export const WEB_PUSH_ENABLED = false;
@@ -20,11 +24,33 @@ export const PUSH_ENDPOINT_ORIGINS = [
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const uuidSchema = z.string().regex(uuidPattern).transform(value => value.toLowerCase());
 const positiveIdSchema = z.number().int().min(1).max(2_147_483_647);
-const positiveEmploymentEpochSchema = z.number().int().min(1).max(4_294_967_295);
+// Version 0 is a current legacy snapshot, not evidence of verified employment.
+const employmentEpochSchema = z.number().int().min(0).max(4_294_967_295);
 const positiveGenerationSchema = z.number().int().min(1).max(MAX_PUSH_GENERATION);
 const nonnegativeGenerationSchema = z.number().int().min(0).max(MAX_PUSH_GENERATION);
 const digestSchema = z.string().regex(/^[a-f0-9]{64}$/);
-const vapidPublicKeySchema = z.string().regex(/^[A-Za-z0-9_-]{87}$/);
+
+/** W3C Push API §§7.1/7.2, RFC 8292 §3.2: canonical 65-octet uncompressed P-256 point.
+ * Public-coordinate validation only; no signing, encryption or secret arithmetic. */
+function isVapidPublicKey(value: string): boolean {
+  if (value.length !== 87 || !/^[A-Za-z0-9_-]+$/.test(value)) return false;
+  try {
+    const bytes = atob(value.replace(/-/g, "+").replace(/_/g, "/") + "=");
+    if (bytes.length !== 65 || bytes.charCodeAt(0) !== 4
+      || btoa(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") !== value) return false;
+    const coordinate = (offset: number) => BigInt("0x" + Array.from(bytes.slice(offset, offset + 32),
+      byte => byte.charCodeAt(0).toString(16).padStart(2, "0")).join(""));
+    const x = coordinate(1), y = coordinate(33);
+    const p = BigInt("0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff");
+    const b = BigInt("0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b");
+    if (x >= p || y >= p) return false;
+    const right = (x * x % p * x - BigInt("3") * x + b) % p;
+    return y * y % p === (right + p) % p;
+  } catch {
+    return false;
+  }
+}
+const vapidPublicKeySchema = z.string().refine(isVapidPublicKey, "Use a canonical uncompressed P-256 public key");
 
 const timeZoneSchema = z.string().min(1).max(100)
   .regex(/^[A-Za-z0-9_+-]+(?:\/[A-Za-z0-9_+-]+)*$/)
@@ -148,8 +174,8 @@ export const PUSH_EVENT_KINDS = [
 export const pushEventKindSchema = z.enum(PUSH_EVENT_KINDS);
 export type PushEventKind = z.infer<typeof pushEventKindSchema>;
 export const pushEventSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ version: versionSchema, kind: z.literal("referrer_request"), companyId: positiveIdSchema, employmentEpoch: positiveEmploymentEpochSchema }),
-  z.strictObject({ version: versionSchema, kind: z.literal("referrer_released"), companyId: positiveIdSchema, employmentEpoch: positiveEmploymentEpochSchema }),
+  z.strictObject({ version: versionSchema, kind: z.literal("referrer_request"), companyId: positiveIdSchema, employmentEpoch: employmentEpochSchema }),
+  z.strictObject({ version: versionSchema, kind: z.literal("referrer_released"), companyId: positiveIdSchema, employmentEpoch: employmentEpochSchema }),
   z.strictObject({ version: versionSchema, kind: z.literal("seeker_accepted") }),
   z.strictObject({ version: versionSchema, kind: z.literal("seeker_referred") }),
   z.strictObject({ version: versionSchema, kind: z.literal("seeker_reopened") }),
@@ -176,139 +202,3 @@ export const pushSubscriptionStateSchema = z.enum(["active", "revoked"]);
 export type PushSubscriptionState = z.infer<typeof pushSubscriptionStateSchema>;
 export const pushDeliveryStateSchema = z.enum(["pending", "leased", "submitting", "accepted", "unknown", "rejected", "suppressed", "expired"]);
 export type PushDeliveryState = z.infer<typeof pushDeliveryStateSchema>;
-
-export type PushStorageColumn = { sqlType: string; nullable: boolean; default?: string };
-export type PushStorageForeignKey = {
-  name: string;
-  columns: readonly string[];
-  targetTable: string;
-  targetColumns: readonly string[];
-  targetSqlTypes: readonly string[];
-  onDelete: "CASCADE" | "RESTRICT";
-  onUpdate: "RESTRICT";
-};
-export type PushStorageIndex = { name: string; columns: readonly string[]; unique: boolean };
-export type PushStorageCheck = { name: string; expression: string };
-export type PushStorageTable = {
-  tableName: string;
-  engine: "InnoDB";
-  primaryKey: readonly string[];
-  columns: Readonly<Record<string, PushStorageColumn>>;
-  foreignKeys: readonly PushStorageForeignKey[];
-  indexes: readonly PushStorageIndex[];
-  checks: readonly PushStorageCheck[];
-};
-export type PushStorageBlueprint = Readonly<Record<string, PushStorageTable>>;
-
-const ascii36 = "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin";
-const ascii64 = "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin";
-const datetime3 = "DATETIME(3)";
-const column = (sqlType: string, nullable = false, defaultValue?: string): PushStorageColumn => defaultValue === undefined
-  ? { sqlType, nullable }
-  : { sqlType, nullable, default: defaultValue };
-const foreignKey = (name: string, columns: readonly string[], targetTable: string, targetColumns: readonly string[], targetSqlTypes: readonly string[], onDelete: "CASCADE" | "RESTRICT" = "RESTRICT"): PushStorageForeignKey => ({
-  name, columns, targetTable, targetColumns, targetSqlTypes, onDelete, onUpdate: "RESTRICT",
-});
-const index = (name: string, columns: readonly string[], unique = false): PushStorageIndex => ({ name, columns, unique });
-const check = (name: string, expression: string): PushStorageCheck => ({ name, expression });
-
-/** Exact additive v1 table contract; all DATETIME(3) values are app-written UTC. */
-export const PUSH_STORAGE_BLUEPRINT = {
-  webPushRecipients: {
-    tableName: "webPushRecipients", engine: "InnoDB", primaryKey: ["canonicalPersonId"],
-    columns: {
-      canonicalPersonId: column("INT"), generation: column("BIGINT UNSIGNED", false, "1"),
-      lastAdmittedAt: column(datetime3, true), createdAt: column(datetime3), updatedAt: column(datetime3),
-    },
-    foreignKeys: [foreignKey("web_push_recipients_person_fk", ["canonicalPersonId"], "canonicalPeople", ["id"], ["INT"])],
-    indexes: [],
-    checks: [check("web_push_recipients_generation_ck", "generation BETWEEN 1 AND 9007199254740991")],
-  },
-  webPushSubscriptions: {
-    tableName: "webPushSubscriptions", engine: "InnoDB", primaryKey: ["id"],
-    columns: {
-      id: column(ascii36), canonicalPersonId: column("INT"), recipientUserId: column("INT"), sessionChainId: column(ascii36),
-      installationId: column(ascii36), endpointDigest: column(ascii64), encryptedEndpointEnvelope: column("VARBINARY(4096)", true),
-      encryptionKeyFingerprint: column(ascii64, true), generation: column("BIGINT UNSIGNED", false, "1"),
-      state: column("ENUM('active','revoked') CHARACTER SET ascii COLLATE ascii_bin"), consentVersion: column("SMALLINT UNSIGNED"),
-      consentedAt: column(datetime3), confirmedAt: column(datetime3), expiresAt: column(datetime3),
-      timeZone: column("VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin"),
-      quietStartMinute: column("SMALLINT UNSIGNED", false, "1320"), quietEndMinute: column("SMALLINT UNSIGNED", false, "480"),
-      lastOperationId: column(ascii36, true), lastOperationDigest: column(ascii64, true), createdAt: column(datetime3), updatedAt: column(datetime3),
-    },
-    foreignKeys: [
-      foreignKey("web_push_subscriptions_person_fk", ["canonicalPersonId"], "canonicalPeople", ["id"], ["INT"]),
-      foreignKey("web_push_subscriptions_user_fk", ["recipientUserId"], "users", ["id"], ["INT"]),
-    ],
-    indexes: [
-      index("web_push_subscriptions_endpoint_digest_unique", ["endpointDigest"], true),
-      index("web_push_subscriptions_person_chain_install_unique", ["canonicalPersonId", "sessionChainId", "installationId"], true),
-      index("web_push_subscriptions_person_state_idx", ["canonicalPersonId", "state"]),
-      index("web_push_subscriptions_expiry_idx", ["expiresAt", "id"]),
-      index("web_push_subscriptions_user_idx", ["recipientUserId"]),
-    ],
-    checks: [
-      check("web_push_subscriptions_generation_ck", "generation BETWEEN 1 AND 9007199254740991"),
-      check("web_push_subscriptions_quiet_hours_ck", "quietStartMinute BETWEEN 0 AND 1439 AND quietEndMinute BETWEEN 0 AND 1439 AND quietStartMinute <> quietEndMinute"),
-      check("web_push_subscriptions_active_consent_ck", "consentVersion > 0 AND consentedAt IS NOT NULL AND ((encryptedEndpointEnvelope IS NULL AND encryptionKeyFingerprint IS NULL AND state = 'revoked') OR (encryptedEndpointEnvelope IS NOT NULL AND encryptionKeyFingerprint IS NOT NULL AND state = 'active' AND confirmedAt IS NOT NULL))"),
-      check("web_push_subscriptions_operation_pair_ck", "(lastOperationId IS NULL) = (lastOperationDigest IS NULL)"),
-    ],
-  },
-  webPushEvents: {
-    tableName: "webPushEvents", engine: "InnoDB", primaryKey: ["id"],
-    columns: {
-      id: column(ascii36), notificationId: column("INT"), canonicalPersonId: column("INT"), recipientUserId: column("INT"),
-      kind: column("ENUM('referrer_request','referrer_released','seeker_accepted','seeker_referred','seeker_reopened','seeker_held','seeker_delivered','seeker_reconfirm') CHARACTER SET ascii COLLATE ascii_bin"),
-      requestId: column("INT", true), requestRevision: column("INT", true), companyId: column("INT", true), employmentEpoch: column("INT UNSIGNED", true),
-      state: column("ENUM('pending','admitted','suppressed','expired') CHARACTER SET ascii COLLATE ascii_bin"),
-      admittedAt: column(datetime3, true), createdAt: column(datetime3), expiresAt: column(datetime3),
-      outcome: column("ENUM('admitted','suppressed','expired') CHARACTER SET ascii COLLATE ascii_bin", true),
-    },
-    foreignKeys: [
-      foreignKey("web_push_events_notification_fk", ["notificationId"], "notifications", ["id"], ["INT"]),
-      foreignKey("web_push_events_person_fk", ["canonicalPersonId"], "canonicalPeople", ["id"], ["INT"]),
-      foreignKey("web_push_events_user_fk", ["recipientUserId"], "users", ["id"], ["INT"]),
-      foreignKey("web_push_events_request_fk", ["requestId"], "referralRequests", ["id"], ["INT"]),
-      foreignKey("web_push_events_company_fk", ["companyId"], "companies", ["id"], ["INT"]),
-      foreignKey("web_push_events_employment_fk", ["canonicalPersonId", "employmentEpoch"], "referrerEmploymentEvents", ["canonicalPersonId", "employmentVersion"], ["INT", "INT UNSIGNED"]),
-    ],
-    indexes: [
-      index("web_push_events_notification_person_unique", ["notificationId", "canonicalPersonId"], true),
-      index("web_push_events_person_admitted_idx", ["canonicalPersonId", "admittedAt", "id"]),
-      index("web_push_events_state_created_idx", ["state", "createdAt", "id"]),
-      index("web_push_events_user_idx", ["recipientUserId"]),
-      index("web_push_events_request_idx", ["requestId"]),
-      index("web_push_events_company_idx", ["companyId"]),
-    ],
-    checks: [
-      check("web_push_events_ids_ck", "notificationId > 0 AND canonicalPersonId > 0 AND recipientUserId > 0 AND (requestId IS NULL OR requestId > 0) AND (companyId IS NULL OR companyId > 0)"),
-      check("web_push_events_admission_ck", "expiresAt > createdAt AND ((state = 'pending' AND outcome IS NULL AND admittedAt IS NULL) OR (state = 'admitted' AND outcome = 'admitted' AND admittedAt IS NOT NULL) OR (state IN ('suppressed','expired') AND outcome = state AND admittedAt IS NULL))"),
-    ],
-  },
-  webPushDeliveries: {
-    tableName: "webPushDeliveries", engine: "InnoDB", primaryKey: ["id"],
-    columns: {
-      id: column(ascii36), eventId: column(ascii36), subscriptionId: column(ascii36), bindingGeneration: column("BIGINT UNSIGNED"),
-      state: column("ENUM('pending','leased','submitting','accepted','unknown','rejected','suppressed','expired') CHARACTER SET ascii COLLATE ascii_bin"),
-      attemptCount: column("TINYINT UNSIGNED", false, "0"), nextAttemptAt: column(datetime3), leaseId: column(ascii36, true),
-      leaseExpiresAt: column(datetime3, true), submissionAt: column(datetime3, true), terminalAt: column(datetime3, true),
-      providerOutcome: column("ENUM('accepted','unknown','rejected','endpoint_gone','retryable_rejection') CHARACTER SET ascii COLLATE ascii_bin", true),
-      createdAt: column(datetime3), updatedAt: column(datetime3),
-    },
-    foreignKeys: [
-      foreignKey("web_push_deliveries_event_fk", ["eventId"], "webPushEvents", ["id"], [ascii36], "CASCADE"),
-      foreignKey("web_push_deliveries_subscription_fk", ["subscriptionId"], "webPushSubscriptions", ["id"], [ascii36]),
-    ],
-    indexes: [
-      index("web_push_deliveries_event_binding_unique", ["eventId", "subscriptionId", "bindingGeneration"], true),
-      index("web_push_deliveries_claim_idx", ["state", "nextAttemptAt", "id"]),
-      index("web_push_deliveries_subscription_idx", ["subscriptionId"]),
-    ],
-    checks: [
-      check("web_push_deliveries_attempts_ck", "bindingGeneration BETWEEN 1 AND 9007199254740991 AND attemptCount BETWEEN 0 AND 3"),
-      check("web_push_deliveries_lease_ck", "((state IN ('leased','submitting')) AND leaseId IS NOT NULL AND leaseExpiresAt IS NOT NULL) OR ((state NOT IN ('leased','submitting')) AND leaseId IS NULL AND leaseExpiresAt IS NULL)"),
-      check("web_push_deliveries_terminal_ck", "((state IN ('pending','leased','submitting') AND terminalAt IS NULL) OR (state IN ('accepted','unknown','suppressed','expired') AND terminalAt IS NOT NULL) OR (state = 'rejected' AND ((providerOutcome = 'retryable_rejection' AND terminalAt IS NULL) OR terminalAt IS NOT NULL))) AND ((state = 'submitting' OR state IN ('accepted','unknown','rejected')) = (submissionAt IS NOT NULL))"),
-    ],
-  },
-} as const satisfies Readonly<Record<string, PushStorageTable>>;
-export const pushStorageBlueprint = PUSH_STORAGE_BLUEPRINT;

@@ -1578,7 +1578,7 @@
       "lane": "reach-ui",
       "branch": "agent/queue/reach-ui",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-470",
       "dependsOn": [
         "REACH-backend"
       ],
@@ -3693,17 +3693,18 @@
       "tier": 1,
       "lane": "push-contracts",
       "branch": "agent/queue/push-contracts",
-      "status": "done",
+      "status": "todo",
       "syncedTo": "D-475",
       "dependsOn": [],
       "owns": [
         "shared/pushNotifications.ts",
+        "shared/pushNotificationStorage.ts",
         "shared/pushNotifications.test.ts",
         "server/pushNotificationContracts.test.ts",
         "docs/plans/PUSH-notifications.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Branch candidate only; not landed. Strict v1 schemas and full four-table blueprint; WEB_PUSH_ENABLED=false; D-475 cadence 1 logical update per canonical person per UTC day with fan-out to at most 3 enabled devices. Focused tests 14/14 and targeted strict tsc for shared/pushNotifications.ts passed. Repository pnpm check remains red only on untouched, unowned shared/pushNotificationStorage.ts and shared/pushNotificationValidation.ts with TS1501 regex-flag errors. Required exact CI, protected PR and auto-merge pending; no migration/runtime/activation proof.",
+      "note": "Candidate hardening — GPT-6 Astra · 80d0 — 2026-12-06 — PR #2169; not landed or released. Strict P-256 validation, extracted four-table blueprint, NULL-safe state/outcome/attempt checks and legacy epoch0 snapshot without invented history FK. Focused regressions: 14 expected red then 34/34 green; private-cache repository typecheck passed (64.84s), local build passed (201.150s), and stable guardrails passed (token audit, migration lint, deployment-trigger checks). WEB_PUSH_ENABLED=false; D-475 retains 1 logical update/person/UTC day across at most 3 enabled devices. Exact required CI/protected landing and MySQL/runtime/device/release acceptance pending.",
       "epic": "PUSH-notifications"
     },
     {
