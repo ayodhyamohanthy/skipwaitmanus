@@ -108,7 +108,7 @@ export function renderPublicPage(
   markup: string,
   options: { prependBody?: string; extraJsonLd?: ReadonlyArray<Record<string, unknown>> } = {},
 ): string {
-  const fullTitle = `${route.title} — skipwait.me`;
+  const fullTitle = route.seoTitle ?? `${route.title} — skipwait.me`;
   const canonical = canonicalUrl(route.route);
   const description = escapeHtml(route.description);
   const escapedTitle = escapeHtml(fullTitle);

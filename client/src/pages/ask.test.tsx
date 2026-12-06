@@ -289,4 +289,13 @@ describe("Goal redesign of /ask", () => {
     expect(await screen.findByText("ada-resume.pdf")).toBeTruthy();
     expect(screen.getByText(/Attached resume: ada-resume\.pdf/)).toBeTruthy();
   });
+
+  it("D-477: frames the composer with numbered 01/02/03 sections and Before-you-send guarantee copy", async () => {
+    stub();
+    renderPage();
+    expect(await screen.findByText("01 · Official job posting")).toBeTruthy();
+    expect(screen.getByText("02 · Resume (locked until accepted)")).toBeTruthy();
+    expect(screen.getByText("03 · Strong-fit note")).toBeTruthy();
+    expect(screen.getByText("Before you send:")).toBeTruthy();
+  });
 });
