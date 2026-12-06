@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import type { ContinuityProofReceipt, ContinuityResult } from "../shared/referrerContinuity";
 import type { CompanySeoSnapshotPayload } from "../server/companySeoSnapshot";
+import type { GroupPlanOrder, GroupPlanAllocation, SendApproval } from "../shared/groupPlan";
 
 
 export const canonicalPeople = mysqlTable("canonicalPeople", {
@@ -1951,3 +1952,257 @@ export type OpenReferralInterest = typeof openReferralInterests.$inferSelect;
 export type InsertOpenReferralInterest = typeof openReferralInterests.$inferInsert;
 export type OpenReferralOutbox = typeof openReferralOutbox.$inferSelect;
 export type InsertOpenReferralOutbox = typeof openReferralOutbox.$inferInsert;
+
+// GROUP-schema (0128): retained paid evidence, never authority to access another
+// candidate. Services must still enforce canonical-person/group/order ownership.
+const groupPlanAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+
+export const groupPlanGroups = mysqlTable("groupPlanGroups", {
+  id: groupPlanAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  buyerCanonicalPersonId: int("buyerCanonicalPersonId").notNull(),
+  buyerUserId: int("buyerUserId").notNull(),
+  site: varchar("site", { length: 50 }).notNull(),
+  environment: mysqlEnum("environment", ["test", "live"]).notNull(),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: timestamp("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_groups_buyer_site_unique").on(table.buyerCanonicalPersonId, table.site, table.environment),
+  index("group_plan_groups_buyer_idx").on(table.buyerCanonicalPersonId, table.createdAt),
+  foreignKey({ name: "group_plan_groups_buyer_person_fk", columns: [table.buyerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_groups_buyer_user_fk", columns: [table.buyerUserId], foreignColumns: [users.id] }).onDelete("restrict"),
+  check("group_plan_groups_time_ck", sql`updatedAt >= createdAt`),
+]);
+
+export const groupPlanOrders = mysqlTable("groupPlanOrders", {
+  id: groupPlanAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  groupId: groupPlanAsciiChar("groupId", { length: 36 }).notNull(),
+  buyerCanonicalPersonId: int("buyerCanonicalPersonId").notNull(),
+  kind: mysqlEnum("kind", ["initial", "addition"]).notNull(),
+  state: mysqlEnum("state", ["draft", "quoted", "creating_checkout", "pending_payment", "partially_paid", "paid", "activating", "complete", "requires_review", "cancelled"]).notNull(),
+  site: varchar("site", { length: 50 }).notNull(),
+  environment: mysqlEnum("environment", ["test", "live"]).notNull(),
+  currency: mysqlEnum("currency", ["INR", "USD"]).notNull(),
+  billingRoute: mysqlEnum("billingRoute", ["chargebee_hosted"]).notNull(),
+  policyVersion: varchar("policyVersion", { length: 128 }).notNull(),
+  catalogVersion: varchar("catalogVersion", { length: 128 }).notNull(),
+  quoteFingerprint: groupPlanAsciiChar("quoteFingerprint", { length: 64 }),
+  idempotencyKey: groupPlanAsciiChar("idempotencyKey", { length: 64 }).notNull(),
+  recipientCount: int("recipientCount", { unsigned: true }).notNull(),
+  subtotal: bigint("subtotal", { mode: "bigint", unsigned: true }).notNull(),
+  discount: bigint("discount", { mode: "bigint", unsigned: true }).notNull(),
+  total: bigint("total", { mode: "bigint", unsigned: true }).notNull(),
+  normalizedRecipients: json("normalizedRecipients").$type<GroupPlanOrder["recipients"]>().notNull(),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: timestamp("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_orders_idempotency_unique").on(table.buyerCanonicalPersonId, table.site, table.environment, table.idempotencyKey),
+  index("group_plan_orders_group_state_idx").on(table.groupId, table.state, table.createdAt),
+  index("group_plan_orders_recovery_idx").on(table.state, table.updatedAt),
+  foreignKey({ name: "group_plan_orders_group_fk", columns: [table.groupId], foreignColumns: [groupPlanGroups.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_orders_buyer_fk", columns: [table.buyerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  check("group_plan_orders_count_ck", sql`recipientCount BETWEEN 1 AND 500`),
+  check("group_plan_orders_discount_ck", sql`discount <= subtotal`),
+  check("group_plan_orders_total_ck", sql`total = subtotal - discount`),
+  check("group_plan_orders_fingerprint_ck", sql`quoteFingerprint IS NULL OR CHAR_LENGTH(quoteFingerprint) = 64`),
+  check("group_plan_orders_kind_group_ck", sql`kind = 'initial' OR groupId IS NOT NULL`),
+  check("group_plan_orders_time_ck", sql`updatedAt >= createdAt`),
+]);
+
+export const groupPlanPaymentComponents = mysqlTable("groupPlanPaymentComponents", {
+  id: groupPlanAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  orderId: groupPlanAsciiChar("orderId", { length: 36 }).notNull(),
+  site: varchar("site", { length: 50 }).notNull(),
+  environment: mysqlEnum("environment", ["test", "live"]).notNull(),
+  purpose: mysqlEnum("purpose", ["plan", "referrals"]).notNull(),
+  kind: mysqlEnum("kind", ["recurring", "one_time"]).notNull(),
+  itemPriceId: varchar("itemPriceId", { length: 128 }).notNull(),
+  quantity: bigint("quantity", { mode: "bigint", unsigned: true }).notNull(),
+  amount: bigint("amount", { mode: "bigint", unsigned: true }).notNull(),
+  currency: mysqlEnum("currency", ["INR", "USD"]).notNull(),
+  state: mysqlEnum("state", ["pending", "creating_checkout", "pending_payment", "paid", "requires_review", "cancelled", "refunded"]).notNull(),
+  idempotencyKey: groupPlanAsciiChar("idempotencyKey", { length: 64 }).notNull(),
+  providerCustomerId: varchar("providerCustomerId", { length: 255 }),
+  providerPageId: varchar("providerPageId", { length: 255 }),
+  providerInvoiceId: varchar("providerInvoiceId", { length: 255 }),
+  providerSubscriptionId: varchar("providerSubscriptionId", { length: 255 }),
+  termStart: timestamp("termStart", { fsp: 3 }),
+  termEnd: timestamp("termEnd", { fsp: 3 }),
+  paidAt: timestamp("paidAt", { fsp: 3 }),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: timestamp("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_components_order_key_unique").on(table.orderId, table.idempotencyKey),
+  uniqueIndex("group_plan_components_page_unique").on(table.site, table.environment, table.providerPageId),
+  uniqueIndex("group_plan_components_invoice_unique").on(table.site, table.environment, table.providerInvoiceId),
+  index("group_plan_components_recovery_idx").on(table.state, table.updatedAt),
+  foreignKey({ name: "group_plan_components_order_fk", columns: [table.orderId], foreignColumns: [groupPlanOrders.id] }).onDelete("restrict"),
+  check("group_plan_components_amount_ck", sql`quantity > 0 AND amount > 0`),
+  check("group_plan_components_term_ck", sql`termEnd IS NULL OR termStart IS NOT NULL AND termEnd > termStart`),
+  check("group_plan_components_time_ck", sql`updatedAt >= createdAt`),
+]);
+
+export const groupPlanAllocations = mysqlTable("groupPlanAllocations", {
+  id: groupPlanAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  groupId: groupPlanAsciiChar("groupId", { length: 36 }).notNull(),
+  orderId: groupPlanAsciiChar("orderId", { length: 36 }).notNull(),
+  recipientIndex: int("recipientIndex", { unsigned: true }).notNull(),
+  normalizedEmail: varchar("normalizedEmail", { length: 320 }).notNull(),
+  buyerCanonicalPersonId: int("buyerCanonicalPersonId").notNull(),
+  candidateCanonicalPersonId: int("candidateCanonicalPersonId"),
+  verifiedAliasId: int("verifiedAliasId"),
+  plan: varchar("plan", { length: 32 }).notNull(),
+  extras: json("extras").$type<GroupPlanAllocation["extras"]>().notNull(),
+  currency: mysqlEnum("currency", ["INR", "USD"]).notNull(),
+  subtotal: bigint("subtotal", { mode: "bigint", unsigned: true }).notNull(),
+  discount: bigint("discount", { mode: "bigint", unsigned: true }).notNull(),
+  total: bigint("total", { mode: "bigint", unsigned: true }).notNull(),
+  state: mysqlEnum("state", ["awaiting_payment", "paid", "claimed", "activating", "active", "requires_review", "refunded", "cancelled"]).notNull(),
+  paymentComponentId: groupPlanAsciiChar("paymentComponentId", { length: 36 }),
+  paidAt: timestamp("paidAt", { fsp: 3 }),
+  claimedAt: timestamp("claimedAt", { fsp: 3 }),
+  activatedAt: timestamp("activatedAt", { fsp: 3 }),
+  refundedAt: timestamp("refundedAt", { fsp: 3 }),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: timestamp("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_allocations_order_recipient_unique").on(table.orderId, table.recipientIndex),
+  index("group_plan_allocations_group_state_idx").on(table.groupId, table.state, table.createdAt),
+  index("group_plan_allocations_candidate_idx").on(table.candidateCanonicalPersonId, table.state),
+  foreignKey({ name: "group_plan_allocations_group_fk", columns: [table.groupId], foreignColumns: [groupPlanGroups.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_allocations_order_fk", columns: [table.orderId], foreignColumns: [groupPlanOrders.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_allocations_buyer_fk", columns: [table.buyerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_allocations_candidate_fk", columns: [table.candidateCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_allocations_alias_fk", columns: [table.verifiedAliasId], foreignColumns: [verifiedLoginAliases.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_allocations_component_fk", columns: [table.paymentComponentId], foreignColumns: [groupPlanPaymentComponents.id] }).onDelete("restrict"),
+  check("group_plan_allocations_share_ck", sql`discount <= subtotal AND total = subtotal - discount`),
+  check("group_plan_allocations_index_ck", sql`recipientIndex BETWEEN 0 AND 499`),
+  check("group_plan_allocations_binding_ck", sql`(candidateCanonicalPersonId IS NULL AND verifiedAliasId IS NULL AND claimedAt IS NULL) OR (candidateCanonicalPersonId IS NOT NULL AND verifiedAliasId IS NOT NULL AND claimedAt IS NOT NULL)`),
+  check("group_plan_allocations_claimed_ck", sql`state NOT IN ('claimed','activating','active') OR (candidateCanonicalPersonId IS NOT NULL AND verifiedAliasId IS NOT NULL AND claimedAt IS NOT NULL)`),
+  check("group_plan_allocations_payment_ck", sql`state NOT IN ('paid','claimed','activating','active') OR (paymentComponentId IS NOT NULL AND paidAt IS NOT NULL)`),
+  check("group_plan_allocations_active_ck", sql`state <> 'active' OR activatedAt IS NOT NULL`),
+  check("group_plan_allocations_refund_ck", sql`state <> 'refunded' OR refundedAt IS NOT NULL`),
+  check("group_plan_allocations_time_ck", sql`updatedAt >= createdAt`),
+]);
+
+export const groupPlanProviderEvents = mysqlTable("groupPlanProviderEvents", {
+  id: bigint("id", { mode: "bigint", unsigned: true }).autoincrement().primaryKey(),
+  site: varchar("site", { length: 50 }).notNull(),
+  environment: mysqlEnum("environment", ["test", "live"]).notNull(),
+  eventId: varchar("eventId", { length: 255 }).notNull(),
+  refundId: varchar("refundId", { length: 255 }),
+  componentId: groupPlanAsciiChar("componentId", { length: 36 }),
+  outcome: mysqlEnum("outcome", ["paid", "partially_paid", "refunded", "cancelled", "requires_review"]).notNull(),
+  amount: bigint("amount", { mode: "bigint", unsigned: true }).notNull(),
+  currency: mysqlEnum("currency", ["INR", "USD"]).notNull(),
+  providerInvoiceId: varchar("providerInvoiceId", { length: 255 }),
+  providerTermKey: varchar("providerTermKey", { length: 255 }),
+  processedAt: timestamp("processedAt", { fsp: 3 }),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_events_site_event_unique").on(table.site, table.environment, table.eventId),
+  uniqueIndex("group_plan_events_site_refund_unique").on(table.site, table.environment, table.refundId),
+  index("group_plan_events_component_idx").on(table.componentId, table.createdAt),
+  foreignKey({ name: "group_plan_events_component_fk", columns: [table.componentId], foreignColumns: [groupPlanPaymentComponents.id] }).onDelete("restrict"),
+  check("group_plan_events_amount_ck", sql`amount >= 0`),
+]);
+
+export const groupPlanGrantReceipts = mysqlTable("groupPlanGrantReceipts", {
+  id: bigint("id", { mode: "bigint", unsigned: true }).autoincrement().primaryKey(),
+  allocationId: groupPlanAsciiChar("allocationId", { length: 36 }).notNull(),
+  componentId: groupPlanAsciiChar("componentId", { length: 36 }).notNull(),
+  providerTermKey: varchar("providerTermKey", { length: 255 }).notNull(),
+  level: varchar("level", { length: 32 }).notNull(),
+  grantKind: mysqlEnum("grantKind", ["included", "purchased"]).notNull(),
+  ledgerTransactionId: int("ledgerTransactionId"),
+  grantedUnits: bigint("grantedUnits", { mode: "bigint", unsigned: true }).notNull(),
+  remainingUnits: bigint("remainingUnits", { mode: "bigint", unsigned: true }).notNull(),
+  revokedUnits: bigint("revokedUnits", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+  candidateProofAt: timestamp("candidateProofAt", { fsp: 3 }).notNull(),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_grants_allocation_term_level_kind_unique").on(table.allocationId, table.providerTermKey, table.level, table.grantKind),
+  index("group_plan_grants_component_idx").on(table.componentId, table.createdAt),
+  foreignKey({ name: "group_plan_grants_allocation_fk", columns: [table.allocationId], foreignColumns: [groupPlanAllocations.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_grants_component_fk", columns: [table.componentId], foreignColumns: [groupPlanPaymentComponents.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_grants_ledger_fk", columns: [table.ledgerTransactionId], foreignColumns: [tokenTransactions.id] }).onDelete("restrict"),
+  check("group_plan_grants_units_ck", sql`remainingUnits + revokedUnits <= grantedUnits`),
+]);
+
+export const groupPlanEmailOutbox = mysqlTable("groupPlanEmailOutbox", {
+  id: bigint("id", { mode: "bigint", unsigned: true }).autoincrement().primaryKey(),
+  allocationId: groupPlanAsciiChar("allocationId", { length: 36 }).notNull(),
+  purpose: mysqlEnum("purpose", ["activation"]).notNull(),
+  destination: varchar("destination", { length: 320 }).notNull(),
+  tokenHash: groupPlanAsciiChar("tokenHash", { length: 64 }),
+  tokenExpiresAt: timestamp("tokenExpiresAt", { fsp: 3 }),
+  attempts: int("attempts", { unsigned: true }).notNull().default(0),
+  leaseUntil: timestamp("leaseUntil", { fsp: 3 }),
+  nextAttemptAt: timestamp("nextAttemptAt", { fsp: 3 }).notNull(),
+  providerState: mysqlEnum("providerState", ["pending", "accepted", "failed", "unknown", "review"]).notNull(),
+  providerMessageId: varchar("providerMessageId", { length: 255 }),
+  failureCode: varchar("failureCode", { length: 80 }),
+  acknowledgedAt: timestamp("acknowledgedAt", { fsp: 3 }),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: timestamp("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_email_allocation_purpose_unique").on(table.allocationId, table.purpose),
+  index("group_plan_email_lease_idx").on(table.providerState, table.nextAttemptAt, table.leaseUntil),
+  foreignKey({ name: "group_plan_email_allocation_fk", columns: [table.allocationId], foreignColumns: [groupPlanAllocations.id] }).onDelete("restrict"),
+  check("group_plan_email_attempts_ck", sql`attempts <= 5`),
+  check("group_plan_email_time_ck", sql`updatedAt >= createdAt`),
+]);
+
+export const groupPlanDelegations = mysqlTable("groupPlanDelegations", {
+  id: groupPlanAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  groupId: groupPlanAsciiChar("groupId", { length: 36 }).notNull(),
+  allocationId: groupPlanAsciiChar("allocationId", { length: 36 }).notNull(),
+  buyerCanonicalPersonId: int("buyerCanonicalPersonId").notNull(),
+  candidateCanonicalPersonId: int("candidateCanonicalPersonId").notNull(),
+  revision: int("revision", { unsigned: true }).notNull(),
+  scope: mysqlEnum("scope", ["draft_and_propose"]).notNull(),
+  consentVersion: varchar("consentVersion", { length: 128 }).notNull(),
+  consentedAt: timestamp("consentedAt", { fsp: 3 }).notNull(),
+  expiresAt: timestamp("expiresAt", { fsp: 3 }).notNull(),
+  revokedAt: timestamp("revokedAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("group_plan_delegations_allocation_revision_unique").on(table.allocationId, table.revision),
+  index("group_plan_delegations_candidate_idx").on(table.candidateCanonicalPersonId, table.expiresAt, table.revokedAt),
+  foreignKey({ name: "group_plan_delegations_group_fk", columns: [table.groupId], foreignColumns: [groupPlanGroups.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_delegations_allocation_fk", columns: [table.allocationId], foreignColumns: [groupPlanAllocations.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_delegations_buyer_fk", columns: [table.buyerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_delegations_candidate_fk", columns: [table.candidateCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  check("group_plan_delegations_time_ck", sql`expiresAt > consentedAt AND (revokedAt IS NULL OR revokedAt >= consentedAt)`),
+]);
+
+export const groupPlanSendApprovals = mysqlTable("groupPlanSendApprovals", {
+  id: groupPlanAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  groupId: groupPlanAsciiChar("groupId", { length: 36 }).notNull(),
+  delegationId: groupPlanAsciiChar("delegationId", { length: 36 }).notNull(),
+  delegationRevision: int("delegationRevision", { unsigned: true }).notNull(),
+  buyerCanonicalPersonId: int("buyerCanonicalPersonId").notNull(),
+  candidateCanonicalPersonId: int("candidateCanonicalPersonId").notNull(),
+  jobUrl: varchar("jobUrl", { length: 2048 }).notNull(),
+  companySlug: varchar("companySlug", { length: 160 }).notNull(),
+  candidateMessage: text("candidateMessage").notNull(),
+  documentIds: json("documentIds").$type<SendApproval["documentIds"]>().notNull(),
+  acceptedCost: json("acceptedCost").$type<SendApproval["acceptedCost"]>().notNull(),
+  quoteFingerprint: groupPlanAsciiChar("quoteFingerprint", { length: 64 }).notNull(),
+  idempotencyKey: groupPlanAsciiChar("idempotencyKey", { length: 64 }).notNull(),
+  state: mysqlEnum("state", ["proposed", "approved", "executing", "sent", "denied", "expired", "requires_review"]).notNull(),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+  expiresAt: timestamp("expiresAt", { fsp: 3 }).notNull(),
+  approvedAt: timestamp("approvedAt", { fsp: 3 }),
+  requestId: int("requestId"),
+}, table => [
+  uniqueIndex("group_plan_send_approval_idempotency_unique").on(table.candidateCanonicalPersonId, table.idempotencyKey),
+  index("group_plan_send_approval_delegation_idx").on(table.delegationId, table.delegationRevision, table.state),
+  foreignKey({ name: "group_plan_send_approval_group_fk", columns: [table.groupId], foreignColumns: [groupPlanGroups.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_send_approval_delegation_fk", columns: [table.delegationId], foreignColumns: [groupPlanDelegations.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_send_approval_buyer_fk", columns: [table.buyerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_send_approval_candidate_fk", columns: [table.candidateCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_send_approval_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("restrict"),
+  check("group_plan_send_approval_time_ck", sql`expiresAt > createdAt AND (approvedAt IS NULL OR approvedAt >= createdAt)`),
+  check("group_plan_send_approval_request_ck", sql`(state = 'sent') = (requestId IS NOT NULL)`),
+]);

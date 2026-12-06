@@ -303,6 +303,12 @@ input, textarea { caret-color: var(--primary); }
   --g-drawer-w: 480px; --g-list-w: 360px; --g-detail-max: 680px; --g-asks-list-w: 440px;
   --g-decision-bar-h: 72px; --g-subheader-h-phone: 48px; --g-control-h: 40px; --g-control-h-phone: 48px; --g-touch: 44px;
 }
+/* Hindi typography is scoped to the active language; numeric mono tokens stay unchanged. */
+html[lang="hi"] {
+  --g-font-sans: "Noto Sans Devanagari", "Instrument Sans", system-ui, sans-serif;
+  --font-ui: "Noto Sans Devanagari", "Instrument Sans", sans-serif;
+  --font-sans: "Noto Sans Devanagari", "Instrument Sans", sans-serif;
+}
 @media (prefers-reduced-motion: reduce) { :root { --g-dur-hover: 0ms; --g-dur-menu: 0ms; --g-dur-drawer-in: 0ms; --g-dur-drawer-out: 0ms; } }
 
 /* Phone goal shell: focus and scrollIntoView stop above the sticky bottom bar (issue 642). */
