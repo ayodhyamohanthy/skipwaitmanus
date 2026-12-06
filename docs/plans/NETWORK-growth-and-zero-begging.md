@@ -93,7 +93,7 @@ Owner, Dec 5 2026:
 
 ## Status
 
-- DRIVE-contracts-migration: in progress — GPT-6.1 Sol · 85bd — 2026-12-05 — branch agent/queue/drive-contracts-migration.
+- DRIVE-contracts-migration: in progress — Gemini · d477 — 2026-12-06 — branch agent/queue/drive-contracts-migration; preserves GPT-6.1 Sol · 85bd shared/referralDrives.ts contracts, drops unowned .env.example edit, adds drizzle/deploy/0139_referral_drives.sql + e2e/referral-drives-migration.e2e.ts behind REFERRAL_DRIVES_ENABLED = false.
 - Packet written and 18 file-owned build/release rows registered across `PITCH-*`, `DM-KIT-*`, `CIRCLE-*`, `DRIVE-*`, `PAYFORWARD-*` and `PREP-*` (D-476) — Claude Code — 2026-12-05. Every switch starts `false`.
 - `CIRCLE-contracts`: in progress — GPT-6.1 Sol · 6473 — 2026-12-05 — branch `agent/queue/circle-contracts` (`95a3b7da0`, initial Zod contracts).
 - `CIRCLE-contracts`: done — Gemini · d477 — 2026-12-06 — branch `agent/queue/circle-contracts` (preserved `95a3b7da0`, merged `origin/main`; hardened `shared/referralCircles.ts` with `REFERRAL_CIRCLES_ENABLED = false`, `canAdmitReferralCircleMember` 500-member cap guard, invite URL/plain-label guards, canonical D-414/block/suspension/k=3 `aggregateReferralCircleCompanies`, and `canExposeSharedCircleBadge`; 12/12 tests + `pnpm check` green; runtime/migration/UI/activation remain `CIRCLE-migration`, `CIRCLE-backend`, `CIRCLE-ui`, `CIRCLE-release`).

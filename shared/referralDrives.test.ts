@@ -19,10 +19,8 @@ const publicDrive = () => ({
 });
 
 describe("referral drive contracts (D-177 / D-476)", () => {
-  it("stays dark and documents the source-only switch without an environment read", () => {
+  it("stays dark without an environment read", () => {
     expect(REFERRAL_DRIVES_ENABLED).toBe(false);
-    const env = readFileSync(new URL("../.env.example", import.meta.url), "utf8");
-    expect(env).toMatch(/# DRIVE-contracts-migration[^\n]*\n# Not read from the environment and never forwarded to the Worker\/container; release changes the constant\.\nREFERRAL_DRIVES_ENABLED=false/);
     const source = readFileSync(new URL("./referralDrives.ts", import.meta.url), "utf8");
     expect(source).not.toMatch(/process\.env|import\.meta\.env/);
   });
