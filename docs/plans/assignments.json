@@ -1079,7 +1079,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/GROWTH-playbook.md",
-      "syncedTo": "D-468",
+      "syncedTo": "D-477",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -1099,7 +1099,7 @@
         "docs/plans/GROWTH-playbook.md",
         "design/goal-ui/captures/journey-seeker-10/runner/**"
       ],
-      "note": "D-462 execution repair: the existing journeys runner creates/decides through APIs at 1280/390; a11y reaches Send without sending; network proves one 390px retry. Add the existing workflow's manual seeker-journey mode with credentials confined to Actions, exact actor/company guards, actual UI steps, quote/ledger agreement and response-loss-safe cleanup. No new provider/payment/admin/production flag. Canonical irreversible outcome writes are forbidden; local MySQL terminal-state pixels are labelled separately and do not close the parent's live-outcome gap. Existing #2030/#2089 fixes are not duplicated. Full contract is in the packet's Seeker journey execution repair section."
+      "note": "D-462 execution repair: the existing journeys runner creates/decides through APIs at 1280/390; a11y reaches Send without sending; network proves one 390px retry. Add the existing workflow's manual seeker-journey mode with credentials confined to Actions, exact actor/company guards, actual UI steps, quote/ledger agreement and response-loss-safe cleanup. No new provider/payment/admin/production flag. Canonical irreversible outcome writes are forbidden; local MySQL terminal-state pixels are labelled separately and do not close the parent's live-outcome gap. Existing #2030/#2089 fixes are not duplicated. Full contract is in the packet's Seeker journey execution repair section. December 6: original run 47616712039 proves setup failed before UI only. PR #2183 diagnostics 7a23198f/test fix a999ae3 have green CI 47623927325. The same builder/carrier follows the packet's December 6 continuation for one guarded diagnostic run after latest main (including this ruling), focused checks and exact required CI. Actual UI/cleanup proof and parent journey/outcome acceptance remain unverified."
     },
     {
       "row": "ROADMAP",
@@ -2982,13 +2982,14 @@
       "lane": "seo-company-edge",
       "branch": "agent/queue/seo-company-edge",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-477",
       "dependsOn": [
         "SEO-company-backend"
       ],
       "owns": [
         "src/companySeoEdge.ts",
         "server/companySeoEdge.test.ts",
+        "server/companySeoEdge.smoke.ts",
         "shared/companySeoHtml.ts",
         "shared/companySeoHtml.test.ts",
         "src/worker.ts",
@@ -17367,6 +17368,13 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-477 (1)(b). Builds atop SEARCH-universal with paired search + location pill and honest Try: chips (no D-176 availability suffixes or off-flag Meanwhile labels)."
-    }
+    },
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-footer-badges.md", "syncedTo": "D-477", "status": "done", "epic": "ROADMAP", "id": "OPS-footer-badges", "title": "Landing footer: a 'Featured on' row with the StartupBase and Startup Fame badges, crawlable in the prerendered HTML, at 1280 and 390", "tier": 3, "lane": "ops-footer-badges", "branch": "agent/instinct/footer-badges", "dependsOn": [], "owns": ["scripts/prerender-public-pages.tsx", "client/src/pages/goal/how-it-works/LandingProofSections.tsx", "client/src/pages/goal/how-it-works/landingFooterBadges.test.tsx", "docs/plans/OPS-footer-badges.md"], "note": "Owner coordinator request, Dec 6 2026. Static markup only; verbatim badge links and images."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-seo-what-is", "title": "SEO and LLM visibility: a crawlable 'What is skipwait.me' page with FAQPage schema, one definition line across surfaces, a single homepage H1", "tier": 3, "lane": "ops-seo-what-is", "branch": "agent/instinct/seo-what-is", "dependsOn": [], "owns": ["server/sitemapRoutes.test.ts", "docs/plans/GOAL_UI_COVERAGE.md", "client/src/content/guides.ts", "shared/publicRoutes.ts", "shared/sitemap.ts", "client/src/App.tsx", "client/src/lib/goalSurfaces.ts", "functions/_middleware.ts", "server/cspReport.ts", "shared/feedback.ts", "shared/landingContent.ts", "scripts/prerender-public-pages.tsx", "client/public/llms.txt", "client/src/pages/GuidePage.tsx", "client/src/pages/goal/policy/GoalGuidePage.tsx", "client/src/pages/goal/how-it-works/", "client/src/pages/whatIsSkipwait.test.tsx", "server/cspReport.test.ts", "docs/plans/OPS-seo-what-is.md"], "note": "Owner coordinator request, Dec 6 2026. Referral wording only; facts from the product, no rivals, no stats."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-seo-jrp", "title": "SEO: improve /job-referral-platforms title, meta, H1, comparison table and FAQ", "tier": 3, "lane": "ops-seo-jrp", "branch": "agent/instinct/seo-jrp", "dependsOn": [], "owns": ["client/src/content/guides.ts", "shared/publicRoutes.ts", "shared/sitemap.ts", "client/src/App.tsx", "client/src/lib/goalSurfaces.ts", "functions/_middleware.ts", "server/cspReport.ts", "server/cspReport.test.ts", "shared/feedback.ts", "shared/landingContent.ts", "scripts/prerender-public-pages.tsx", "client/public/llms.txt", "client/src/pages/GuidePage.tsx", "client/src/pages/goal/policy/GoalGuidePage.tsx"], "note": "Owner coordinator request, Dec 6 2026. Copy from the Manicule positioning package; facts only from the product, no rivals, no unsourced numbers."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-seo-vs-boards", "title": "SEO: new /skipwait-vs-job-boards page (referral vs job boards)", "tier": 3, "lane": "ops-seo-vs-boards", "branch": "agent/instinct/seo-vs-boards", "dependsOn": [], "owns": ["server/sitemapRoutes.test.ts", "docs/plans/GOAL_UI_COVERAGE.md", "client/src/content/guides.ts", "shared/publicRoutes.ts", "shared/sitemap.ts", "client/src/App.tsx", "client/src/lib/goalSurfaces.ts", "functions/_middleware.ts", "server/cspReport.ts", "server/cspReport.test.ts", "shared/feedback.ts", "shared/landingContent.ts", "scripts/prerender-public-pages.tsx", "client/public/llms.txt", "client/src/pages/GuidePage.tsx", "client/src/pages/goal/policy/GoalGuidePage.tsx"], "note": "Owner coordinator request, Dec 6 2026. Copy from the Manicule positioning package; facts only from the product, no rivals, no unsourced numbers."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-seo-for-employees", "title": "SEO: new /for-employees page (refer people at your company)", "tier": 3, "lane": "ops-seo-for-employees", "branch": "agent/instinct/seo-for-employees", "dependsOn": [], "owns": ["server/sitemapRoutes.test.ts", "docs/plans/GOAL_UI_COVERAGE.md", "client/src/content/guides.ts", "shared/publicRoutes.ts", "shared/sitemap.ts", "client/src/App.tsx", "client/src/lib/goalSurfaces.ts", "functions/_middleware.ts", "server/cspReport.ts", "server/cspReport.test.ts", "shared/feedback.ts", "shared/landingContent.ts", "scripts/prerender-public-pages.tsx", "client/public/llms.txt", "client/src/pages/GuidePage.tsx", "client/src/pages/goal/policy/GoalGuidePage.tsx"], "note": "Owner coordinator request, Dec 6 2026. Copy from the Manicule positioning package; facts only from the product, no rivals, no unsourced numbers."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-seo-summary", "title": "SEO: category summary sentence atop /about and /pricing", "tier": 3, "lane": "ops-seo-summary", "branch": "agent/instinct/seo-summary", "dependsOn": [], "owns": ["client/src/pages/goal/policy/", "client/src/pages/Pricing.tsx", "shared/publicRoutes.ts", "shared/sitemap.ts", "client/src/App.tsx", "client/src/lib/goalSurfaces.ts", "functions/_middleware.ts", "server/cspReport.ts", "server/cspReport.test.ts", "shared/feedback.ts", "shared/landingContent.ts", "scripts/prerender-public-pages.tsx", "client/public/llms.txt", "client/src/pages/GuidePage.tsx", "client/src/pages/goal/policy/GoalGuidePage.tsx"], "note": "Owner coordinator request, Dec 6 2026. Copy from the Manicule positioning package; facts only from the product, no rivals, no unsourced numbers."},
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-seo-what-is.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-faq-privacy", "title": "Homepage FAQ: reviewers see the role and note, not your name or resume, until they accept (match server behavior)", "tier": 3, "lane": "ops-faq-privacy", "branch": "agent/instinct/faq-privacy", "dependsOn": [], "owns": ["shared/landingContent.ts", "client/src/pages/", "scripts/", "docs/plans/OPS-seo-what-is.md"], "note": "Owner coordinator decision Dec 6 2026: the code is the truth (server/db.ts canAccessReferralAttachment)."}
   ]
 }
