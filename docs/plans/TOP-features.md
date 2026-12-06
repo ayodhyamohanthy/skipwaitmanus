@@ -22,6 +22,8 @@ The packet requires the current accepting account, a post-acceptance/non-closed 
 
 **10/10 proof checklist:** default-off parity; success/missing/Unicode/long-value and invalid-boundary contracts; pre-acceptance, other-viewer, revoked-file, offline and failed-refresh suppression; repeated copies, clipboard denial/missing API and keyboard/live-region feedback; 1280/390/320 captures with no overflow or second primary action. Supported language remains English; seeker text is preserved in any script. Slow or failed optional careers lookup cannot block the packet. Production enablement, canonical signed-in acceptance and accept-to-Referred metric comparison remain separate release work.
 
+**Release QA scope (441a):** `scripts/liveQaReferralPacket.mjs` and `scripts/liveQaReferralPacket.test.ts` add a field-free DOM/clipboard checker and deterministic tests; `scripts/live-qa-referrer-journey.mjs` uses the real `REFERRAL_PACKET_ENABLED` source switch for pending, accepted and ended checks at 320/390/1280. Off requires DOM absence; on plus accepted requires one visible packet, one primary commit, an authorized résumé link, exact copy controls, keyboard/repeated-copy feedback and the original fixture reasons in the clipboard. `.github/workflows/live-qa.yml` launches this runner with the existing `pnpm exec tsx` so its shared TypeScript source import and extensionless dependencies resolve; `scripts/liveQaWorkflows.test.ts` updates only the matching invocation literal in the existing password-masking-order assertion. No new flag, permission, identity, money or cleanup path is introduced. An off run proves only the dark baseline; canonical signed-in on-state proof and the 24-hour Sentry watch remain required before activation.
+
 **Community input:** searched https://21st.dev/community/components/s/copy-button.md and inspected https://21st.dev/@ncdai/components/copy-button.md on December 5. Its MIT clipboard pattern requires motion and adds audio/haptic behavior; no source or dependency was imported. Existing `GoalButton`, Lucide and native clipboard meet the contract with less runtime cost.
 
 
@@ -34,6 +36,63 @@ The packet requires the current accepting account, a post-acceptance/non-closed 
 **10/10 precheck:** coverage read from the same server verdict as the company page (no stale "available" claim); company names only, no employee data; works signed out; it loads after the main page so it never slows it; and empty, error and offline states hide the block quietly. The metric is the share of no-referrer company visits that end in a request somewhere.
 
 **Owns:** `server/similarCompanies.ts`, `server/similarCompanies.test.ts`, `shared/similarCompanies.ts`, `client/src/pages/explore/MeanwhileCompanies.tsx`, `client/src/pages/explore/meanwhileCompanies.test.tsx`. Switch `MEANWHILE_ENABLED`, off. A public read route (D-443) lets agents see the same suggestions.
+
+### SEEKER-meanwhile implementation contract (D-200/D-456)
+
+`GET /api/companies/:slug/similar` is public and `no-store`, behind the shared
+`MEANWHILE_ENABLED=false` constant. Strict optional `q` (title, at most 200
+characters) and `loc` (at most 80) filter stored open jobs. Unknown/hidden
+companies return 404; a company with any joined verified employee returns no
+suggestions, even when that employee is paused or full. Candidates must be
+listed, have a nonempty matching industry and shared directory function, and
+pass the directory's existing capacity predicate. No employee fields leave
+the service. Only verified catalog sources fetched within the last hour qualify;
+failed, future-dated, stale or closed records never support an availability claim.
+Return at most three companies with up to three matching jobs each; this is a
+sample, never a complete-list or referral-outcome promise. No provider or
+refresh runs on this read. The existing request and quote paths are unchanged.
+
+Owned integration extends only to `server/_core/index.ts` (route registration),
+`client/src/pages/explore/CompanyJobs.tsx` and its existing tests (mount below
+the waiting explanation with the active title/location filters),
+`client/src/components/goal/goalBoundary.test.ts` (register only the goal-native
+`MeanwhileCompanies.tsx` surface), the shared contract tests, and the affected
+`AGENTS.md`/`docs/PRD.md` descriptions. The
+suggestions load only after the primary jobs read settles. They use real links,
+44px touch targets, wrapping names/titles and existing Goal tokens; no new
+palette, dependency, migration, environment key or production activation.
+
+Visual lock: the existing company-page render and `DESIGN.md` own the white
+canvas, Instrument Sans hierarchy, hairline-separated rows, ink links and the
+single existing black request action. The new block inherits that world.
+Precheck: signed-out and signed-in seekers, keyboard/screen-reader navigation,
+320/390/1280 widths, supported-language text handling, missing/long fields,
+loading/error/offline and company/filter changes; optional failures preserve
+the original request. Consent-gated shown/opened events measure the new entry
+against the existing request-created funnel. No measured improvement is claimed.
+
+Validation: contract/refusal and service/route regressions, component/filter
+integration, real local HTTP and desktop/phone browser captures, typecheck,
+production build and required CI. Dark production acceptance proves only the
+route is unavailable; activation and real coverage gains remain unverified.
+
+Local proof, December 5: an isolated MySQL 8.0.46 database built from the unchanged
+head schema exercised the real directory and catalog adapter through HTTP.
+Title/location aliases, no-store, paused/full candidate refusal, closed jobs,
+stale/future source refusal, paused/full target presence and strict query refusal
+passed. The fixture uses UTC sessions/serialized timestamps like CI; no production
+data, provider, money or schema mutation was performed.
+
+The mounted company-page component passed Chromium at 1280/390/320: company/job
+links, desktop keyboard access, no horizontal overflow or uncaught page errors,
+offline suppression with the original request action retained, and navigation to
+the alternative company. [Captures and results](../../design/goal-ui/captures/meanwhile/)
+are fictional local data with a preview-only true transform; the real switch stays
+false. Primary job/auth reads in that preview are explicit fixtures, not signed-in
+or production acceptance. Phone viewport inspection confirmed the suggestions
+remain usable above the fixed navigation; a full-page capture's fixed bar can cross
+content at the original viewport boundary. Typecheck, focused regressions, build
+and exact required CI are recorded on [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122).
 
 ## 3. `MATCH-best-bets`: your best referral bets, before you type (seeker, Tier 2, after `SEARCH-jobs-index`)
 
@@ -51,5 +110,8 @@ The packet requires the current accepting account, a post-acceptance/non-closed 
 
 ## Status
 
+- REFER-packet-release: in progress — GPT-6.1 Sol · 441a — 2026-12-06 — QA checker and existing journey wiring based on `b4468d979`; missing-helper red reproduced, 3 focused suites/56 tests, both JavaScript syntax checks, `tsx` runner-import smoke, `pnpm check` and `git diff --check` pass; draft PR #2160 carries the release checkpoint, canonical QA not yet rerun; prior PR #2135 merged, dark baseline retained; canonical signed-in on-state and 24h Sentry proof still unverified; `REFERRAL_PACKET_ENABLED=false`.
 - REFER-packet: registration repair — GPT-6.1 Sol · 8092 — 2026-12-05 — PR #2135; fixes the established registration misses (initial baseline 3 failed/73 passed) and preserves the existing DiscoveredCompaniesView entry; focused run 6 suites/123 tests, `pnpm check` and `git diff --check` pass; PR CI/landing and canonical activation remain unverified, switch off.
 - Dec 3 2026: registered by Claude Code · a746 (D-456). No switch is turned on by this packet.
+- SEEKER-meanwhile: GPT-6.1 Sol · c9a7 — 2026-12-05 — dark API/UI built on [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122); 121 focused tests, typecheck, token/migration/trigger guards, build, isolated MySQL HTTP and 1280/390/320 browser proof pass; required CI, canonical dark-release and activation unverified.
+- SEEKER-meanwhile: GPT-6.1 Sol · aebd — 2026-12-05 — registered only `pages/explore/MeanwhileCompanies.tsx` in the Goal boundary registry (D-456) on [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122); exact boundary failure reproduced, 68 focused tests and `git diff --check` pass; typecheck unverified after runner interruptions; required CI, canonical dark-release and activation unverified; `MEANWHILE_ENABLED=false`.
