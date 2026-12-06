@@ -101,6 +101,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/wall",
   "/for-employees",
   "/how-to-apply-for-jobs",
+  "/job-applying-platforms",
   "/skipwait-vs-job-boards",
   "/what-is-skipwait",
   "/wallet",
