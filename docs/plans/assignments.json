@@ -3698,12 +3698,13 @@
       "dependsOn": [],
       "owns": [
         "shared/pushNotifications.ts",
+        "shared/pushNotificationStorage.ts",
         "shared/pushNotifications.test.ts",
         "server/pushNotificationContracts.test.ts",
         "docs/plans/PUSH-notifications.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Strict versioned API/event/state contracts and exact four-table blueprint first. WEB_PUSH_ENABLED starts false. Payload-free VAPID plus authenticated minimal preview; no endpoint/key/private notification disclosure, new dependency or runtime activation. D-475: cadence reconciled with D-455 (MAX_PUSH_UPDATES_PER_UTC_DAY = 1 per canonical person, fan-out up to 3 enabled devices).",
+      "note": "Candidate hardening — GPT-6 Astra · 80d0 — 2026-12-06 — PR #2169; not landed or released. Strict P-256 validation, extracted four-table blueprint, NULL-safe state/outcome/attempt checks and legacy epoch0 snapshot without invented history FK. Focused regressions: 14 expected red then 34/34 green; private-cache repository typecheck passed (64.84s), local build passed (201.150s), and stable guardrails passed (token audit, migration lint, deployment-trigger checks). WEB_PUSH_ENABLED=false; D-475 retains 1 logical update/person/UTC day across at most 3 enabled devices. Exact required CI/protected landing and MySQL/runtime/device/release acceptance pending.",
       "epic": "PUSH-notifications"
     },
     {
