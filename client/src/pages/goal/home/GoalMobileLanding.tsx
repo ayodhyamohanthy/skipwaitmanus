@@ -14,6 +14,7 @@ import { GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { MOBILE_LANDING, mobileLandingFreeNote } from "@shared/landingContent";
 import { FREE_ASKS_PER_MONTH } from "@shared/moneyCopy";
+import { CompanyLogoGrid } from "./CompanyLogoGrid";
 import { LandingFaq } from "./LandingFaq";
 
 export default function GoalMobileLanding() {
@@ -57,6 +58,8 @@ export default function GoalMobileLanding() {
           <span className="block text-[17px] font-semibold">{MOBILE_LANDING.referrerTitle} <span aria-hidden="true">&rarr;</span></span>
           <span className="mt-0.5 block text-g-small leading-[1.45] text-g-ink-2 max-[360px]:text-g-meta">{MOBILE_LANDING.referrerBody}</span>
         </Link>
+
+        <CompanyLogoGrid compact />
 
         <div className="mt-auto flex items-baseline justify-between gap-3">
           <p className="text-g-meta text-g-ink-3">{MOBILE_LANDING.smallPrint}</p>
