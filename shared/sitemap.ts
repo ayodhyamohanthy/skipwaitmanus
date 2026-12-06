@@ -5,6 +5,7 @@
  * Both build the XML through buildSitemapXml so they can never drift.
  */
 import { MOBILE_LANDING_V2 } from "./landingContent";
+import { companySeoMetadata, createCompanySeoPublicationSchema, type CompanySeoPublication } from "./companySeo";
 
 export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; priority: string }> = [
   { path: "/", changefreq: "daily", priority: "1.0" },
@@ -67,4 +68,44 @@ export function companySitemapEntries(origin: string, companies: Array<{ slug?: 
     entries.push({ loc: `${origin}/explore/${encodeURIComponent(company.slug)}`, changefreq: "weekly", priority: "0.7" });
   }
   return entries;
+}
+
+/** Revalidate each publication locally; ambiguous identities or snapshots publish nothing.
+ * The publication contract supplies the per-record size limit, not a feed/batch contract. */
+export function companySeoSitemapEntries(publications: readonly CompanySeoPublication[], nowMs: number): SitemapEntry[] {
+  if (!Number.isFinite(nowMs)) return [];
+  const schema = createCompanySeoPublicationSchema(() => nowMs);
+  const byCanonical = new Map<string, { domain: string; serialized: string; entry: SitemapEntry }>();
+  const canonicalByDomain = new Map<string, string>();
+  const conflicts = new Set<string>();
+
+  for (const publication of publications) {
+    const parsed = schema.safeParse(publication);
+    if (!parsed.success || parsed.data.document.state !== "ready") continue;
+    const { document, lastmod } = parsed.data;
+    const { canonicalUrl } = companySeoMetadata(document, nowMs);
+    if (canonicalUrl === null) continue;
+    const domain = document.identity.domain;
+    const previousCanonical = canonicalByDomain.get(domain);
+    if (previousCanonical !== undefined && previousCanonical !== canonicalUrl) {
+      conflicts.add(previousCanonical);
+      conflicts.add(canonicalUrl);
+    }
+    canonicalByDomain.set(domain, canonicalUrl);
+
+    const serialized = JSON.stringify(parsed.data);
+    const previous = byCanonical.get(canonicalUrl);
+    if (previous !== undefined) {
+      if (previous.domain !== domain || previous.serialized !== serialized) conflicts.add(canonicalUrl);
+      continue;
+    }
+    const entry: SitemapEntry = { loc: canonicalUrl, changefreq: "weekly", priority: "0.7" };
+    if (lastmod !== null) entry.lastmod = lastmod;
+    byCanonical.set(canonicalUrl, { domain, serialized, entry });
+  }
+
+  return Array.from(byCanonical.values())
+    .filter(({ entry }) => !conflicts.has(entry.loc))
+    .map(({ entry }) => entry)
+    .sort((left, right) => left.loc < right.loc ? -1 : left.loc > right.loc ? 1 : 0);
 }
