@@ -15958,7 +15958,7 @@
       "tier": 1,
       "lane": "warm-contracts",
       "branch": "agent/queue/warm-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -15968,7 +15968,7 @@
         "docs/plans/WARM-path-finder.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475/D-477. Pure caller-memory parseLinkedInConnectionsInBrowser and exact directory/alias matchWarmConnections with own-employer exclusion, waiting-target ordering, fixed non-PII failures and 5 MB/25k-row bounds. Source switch remains false; consumer/API handoff and validation state in packet. No UI, transport, persistence or activation."
+      "note": "PR #2245: caller-memory CSV parser and exact directory/alias matching, ambiguity and own-employer exclusions, waiting order, safe errors and 5 MB/25k bounds. 99 focused tests + ES5 compile; isolated CI fixture 111.59 ms on f395e9c93. Final required CI gates landing. WARM-ui/release retain consent/composed-browser/activation acceptance; source switch false."
     },
     {
       "id": "WARM-ui",
