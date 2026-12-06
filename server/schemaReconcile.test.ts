@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DESIRED_COLUMNS, DESIRED_FOREIGN_KEYS, DESIRED_INDEXES, DESIRED_TABLES } from "./schemaReconcile";
 import { BANDED_CHECK_CONSTRAINTS, BANDED_PLAN_COLUMNS } from "./bandedSchemaValidation";
+// Group's parsed definition reads and fail-closed integration have their own
+// exhaustive suite; these fixtures isolate the pre-existing readiness contract.
+vi.mock("./groupPlanSchema", () => ({ validateGroupPlanSchema: async () => [] }));
 function definitionRows(text:string){
  if(text.includes("TABLE_CONSTRAINTS"))return BANDED_CHECK_CONSTRAINTS.map(x=>({TABLE_NAME:x.table,CONSTRAINT_NAME:x.name,ENFORCED:"YES"}));
  if(text.includes("SEQ_IN_INDEX"))return DESIRED_INDEXES.filter(x=>x.table.startsWith("banded")).flatMap(x=>x.columns.replaceAll("`","").split(",").map((column,index)=>({TABLE_NAME:x.table,INDEX_NAME:x.name,COLUMN_NAME:column,SEQ_IN_INDEX:index+1,NON_UNIQUE:x.nonUnique?1:0,SUB_PART:null})));
@@ -27,7 +30,21 @@ const validFks=DESIRED_FOREIGN_KEYS.map(fk=>({TABLE_NAME:fk.table,COLUMN_NAME:fk
 afterEach(()=>vi.restoreAllMocks());
 describe("read-only schema validation",()=>{
  it("accepts the migrated schema using SELECT only",async()=>{const{module,calls}=await load(validRows(),validFks);await module.reconcileSchema();expect(module.isSchemaReconciled()).toBe(true);expect(calls).toHaveLength(5);expect(calls.every(x=>x.trimStart().startsWith("SELECT"))).toBe(true)});
+ it.each([
+  "domain", "companyId", "schemaVersion", "refreshGeneration", "generation", "payload",
+  "digest", "checkedAt", "expiresAt", "generatedAt", "contentLastmod", "updatedAt",
+ ])("rejects missing companySeoSnapshots.%s using SELECT only",async column=>{
+  const rows=validRows().filter(row=>row.TABLE_NAME!=="companySeoSnapshots"||row.COLUMN_NAME!==column);
+  const{module,calls}=await load(rows,validFks);
+  await module.reconcileSchema();
+  expect(module.isSchemaReconciled()).toBe(false);
+  expect(module.getLastReconcileResults()).toContainEqual({statement:`column:companySeoSnapshots.${column}`,ok:false,errorCode:"SCHEMA_MISMATCH"});
+  expect(calls).toHaveLength(5);
+  expect(calls.every(text=>text.trimStart().startsWith("SELECT"))).toBe(true);
+  expect(calls.join(" ")).not.toMatch(/ALTER|CREATE|DROP|UPDATE|DELETE|INSERT/i);
+ });
  it("accepts Azure MySQL lowercase table identifiers",async()=>{const rows=validRows().map((row:any)=>({...row,TABLE_NAME:row.TABLE_NAME.toLowerCase()}));const fks=validFks.map(row=>({...row,TABLE_NAME:row.TABLE_NAME.toLowerCase(),REFERENCED_TABLE_NAME:row.REFERENCED_TABLE_NAME.toLowerCase()}));const{module,calls}=await load(rows,fks);await module.reconcileSchema();expect(module.isSchemaReconciled()).toBe(true);expect(module.getLastReconcileResults().every(result=>result.ok)).toBe(true);expect(calls.every(x=>x.trimStart().startsWith("SELECT"))).toBe(true)});
+ it.each(["referralRoleTitle", "isPrivateReferral"])("requires migrated jobs.%s before readiness without writing DDL",async(column)=>{const rows=validRows().filter(row=>!(row.TABLE_NAME==="jobs"&&row.COLUMN_NAME===column));const{module,calls}=await load(rows,validFks);await module.reconcileSchema();expect(module.isSchemaReconciled()).toBe(false);expect(module.getLastReconcileResults()).toContainEqual({statement:`column:jobs.${column}`,ok:false,errorCode:"SCHEMA_MISMATCH"});expect(calls.every(text=>text.trimStart().startsWith("SELECT"))).toBe(true)});
  it("reports a missing or nonunique index without DDL",async()=>{const rows=validRows().filter((x:any)=>x.INDEX_NAME!=="referral_attachments_upload_session_unique");const{module,calls}=await load(rows,validFks);await module.reconcileSchema();expect(module.isSchemaReconciled()).toBe(false);expect(module.getLastReconcileResults()).toContainEqual({statement:"index:referralAttachments.referral_attachments_upload_session_unique",ok:false,errorCode:"SCHEMA_MISMATCH"});expect(calls.join(" ")).not.toMatch(/ALTER|CREATE|DROP|UPDATE|DELETE|INSERT/i)});
  it("requires every declared foreign key without mutating them",async()=>{const missing=DESIRED_FOREIGN_KEYS[DESIRED_FOREIGN_KEYS.length-1];const{module,calls}=await load(validRows(),validFks.slice(0,-1));await module.reconcileSchema();expect(module.isSchemaReconciled()).toBe(false);expect(module.getLastReconcileResults()).toContainEqual({statement:`fk:${missing?.table}.${missing?.column}`,ok:false,errorCode:"SCHEMA_MISMATCH"});expect(calls).toHaveLength(5)});
 });

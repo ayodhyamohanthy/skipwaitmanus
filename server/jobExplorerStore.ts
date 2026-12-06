@@ -1,0 +1,175 @@
+// Read-only catalog projection. No discovery, provider, refresh, saved-role or billing path.
+import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/schema";
+import {
+  JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
+  jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
+  type JobsResultsFacets, type JobsResultsQuery, type JobsResultsResponse,
+} from "../shared/jobsResults";
+import { computePresentCompanyIds } from "./companyDirectory";
+import { getDb, likeSearchPattern } from "./db";
+
+export class JobExplorerUnavailableError extends Error {
+  constructor() { super("Job search is unavailable right now"); this.name = "JobExplorerUnavailableError"; }
+}
+
+/** The adapter supplies raw mysql2 tuples; Zod validates every row before use. */
+export interface JobExplorerSnapshot {
+  execute(statement: SQL): Promise<object>;
+  presentCompanyIds(companyIds: readonly number[]): Promise<ReadonlySet<number>>;
+}
+export interface JobExplorerDatabase {
+  readSnapshot<T>(read: (snapshot: JobExplorerSnapshot) => Promise<T>): Promise<T>;
+}
+export interface JobExplorerStore {
+  results(query: JobsResultsQuery): Promise<JobsResultsResponse>;
+}
+export interface JobExplorerStoreOptions {
+  database?: () => Promise<JobExplorerDatabase | null>;
+  now?: () => Date;
+}
+// REPEATABLE READ establishes one snapshot at the first SELECT below. Avoid combining
+// WITH CONSISTENT SNAPSHOT with READ ONLY: this Drizzle version omits MySQL's comma.
+export const JOB_EXPLORER_SNAPSHOT_CONFIG = {
+  isolationLevel: "repeatable read", accessMode: "read only",
+} as const;
+
+type Dimension = keyof JobsResultsFacets;
+export interface JobExplorerQueries { total: SQL; facets: Record<Dimension, SQL>; page: SQL }
+
+const source = sql`FROM catalogJobs j
+  INNER JOIN companies c ON c.id = j.companyId
+  INNER JOIN companyJobSources s ON s.id = j.sourceId AND s.companyId = j.companyId`;
+const cutoff = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000);
+const recent = (now: Date, days: number) => sql`j.publishedAt IS NOT NULL AND j.publishedAt >= ${cutoff(now, days)} AND j.publishedAt <= ${now}`;
+
+function predicates(query: JobsResultsQuery, now: Date, except?: Dimension): SQL {
+  const clauses: SQL[] = [sql`j.closedAt IS NULL`, sql`s.status = 'verified'`, sql`c.status = 'listed'`];
+  if (query.q) {
+    const pattern = likeSearchPattern(query.q);
+    clauses.push(sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern})`);
+  }
+  if (query.location && except !== "locations") clauses.push(sql`JSON_CONTAINS(j.locations, JSON_QUOTE(${query.location}), '$')`);
+  if (query.workMode && except !== "workModes") clauses.push(sql`j.workMode = ${query.workMode}`);
+  if (query.level && except !== "levels") clauses.push(sql`j.level = ${query.level}`);
+  if (query.function && except !== "functions") clauses.push(sql`j.jobFunction = ${query.function}`);
+  if (query.posted && except !== "posted") clauses.push(recent(now, JOBS_RESULTS_POSTED[query.posted]));
+  return sql.join(clauses, sql` AND `);
+}
+
+/** All aggregates scan eligible matches, never a limited search candidate set or page. */
+export function buildJobExplorerQueries(input: JobsResultsQuery, now: Date): JobExplorerQueries {
+  const query = jobsResultsQuerySchema.parse(input);
+  z.date().parse(now);
+  const where = predicates(query, now);
+  const grouped = (column: SQL, dimension: Dimension, extra = sql``) => sql`
+    SELECT ${column} AS value, COUNT(DISTINCT j.id) AS count ${source}
+    WHERE ${predicates(query, now, dimension)} ${extra} GROUP BY ${column}`;
+  return {
+    total: sql`SELECT COUNT(*) AS total ${source} WHERE ${where}`,
+    facets: {
+      locations: sql`SELECT l.value COLLATE utf8mb4_bin AS value, COUNT(DISTINCT j.id) AS count ${source}
+        CROSS JOIN JSON_TABLE(j.locations, '$[*]' COLUMNS(value VARCHAR(120) PATH '$' ERROR ON ERROR)) AS l
+        WHERE ${predicates(query, now, "locations")} GROUP BY l.value COLLATE utf8mb4_bin`,
+      workModes: grouped(sql`j.workMode`, "workModes"),
+      levels: grouped(sql`CAST(j.level AS CHAR)`, "levels"),
+      functions: grouped(sql`j.jobFunction`, "functions", sql`AND j.jobFunction IS NOT NULL`),
+      posted: sql.join(Object.entries(JOBS_RESULTS_POSTED).map(([window, days]) => sql`
+        SELECT ${window} AS value, COUNT(DISTINCT j.id) AS count ${source}
+        WHERE ${predicates(query, now, "posted")} AND ${recent(now, days)}`), sql` UNION ALL `),
+    },
+    page: sql`SELECT j.id AS id, j.companyId AS companyId, c.slug AS companySlug, c.name AS companyName,
+      j.title AS title, j.locations AS locations, j.workMode AS workMode, j.department AS department,
+      j.jobFunction AS jobFunction, j.level AS level, j.applyUrl AS applyUrl, j.snippet AS snippet,
+      j.publishedAt AS publishedAt ${source} WHERE ${where}
+      ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ${JOBS_RESULTS_PAGE_SIZE} OFFSET ${query.offset}`,
+  };
+}
+
+const count = z.union([
+  z.number(), z.string().regex(/^(?:0|[1-9]\d*)$/).transform(Number),
+]).pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER));
+const countRow = z.strictObject({ value: z.string(), count });
+const totalRow = z.strictObject({ total: count });
+const pageRow = jobsResultsJobSchema.omit({ referrerPresence: true }).extend({
+  companyId: z.number().int().positive(),
+  locations: z.string().transform((text, ctx) => {
+    try { return JSON.parse(text); }
+    catch { ctx.addIssue({ code: "custom", message: "Invalid stored locations JSON" }); return z.NEVER; }
+  }).pipe(jobsResultsJobSchema.shape.locations),
+  // Raw Drizzle execute() preserves MySQL TIMESTAMP strings rather than mapping Dates.
+  // Parse that exact UTC storage format at this boundary; malformed dates still fail closed.
+  publishedAt: z.union([
+    z.date().transform(date => date.toISOString()),
+    z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/)
+      .transform(value => `${value.replace(" ", "T")}Z`).pipe(jobsResultsJobSchema.shape.publishedAt.unwrap()),
+    jobsResultsJobSchema.shape.publishedAt,
+  ]),
+});
+
+function rows<T extends z.ZodType>(schema: T, result: object): z.output<T>[] {
+  return z.tuple([z.array(schema), z.array(z.object({}).passthrough())]).parse(result)[0];
+}
+
+export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): JobExplorerStore {
+  return {
+    async results(input) {
+      const query = jobsResultsQuerySchema.parse(input);
+      const plan = buildJobExplorerQueries(query, (options.now ?? (() => new Date()))());
+      const database = await (options.database ?? productionDatabase)();
+      if (!database) throw new JobExplorerUnavailableError();
+      return database.readSnapshot(async snapshot => {
+        const totals = rows(totalRow, await snapshot.execute(plan.total));
+        if (totals.length !== 1 || !totals[0]) throw new Error("Invalid job search total");
+        const total = totals[0].total;
+        // SQL aggregate buckets, never catalog rows, are assembled in JS.
+        const facet = async (statement: SQL) => {
+          const values = rows(countRow, await snapshot.execute(statement));
+          if (new Set(values.map(row => row.value)).size !== values.length) throw new Error("Duplicate job search facet");
+          return Object.fromEntries(values.map(row => [row.value, row.count]));
+        };
+        const facets = {
+          locations: await facet(plan.facets.locations), workModes: await facet(plan.facets.workModes),
+          levels: await facet(plan.facets.levels), functions: await facet(plan.facets.functions),
+          posted: await facet(plan.facets.posted),
+        };
+        const page = rows(pageRow, await snapshot.execute(plan.page));
+        if (page.length > JOBS_RESULTS_PAGE_SIZE || page.length > Math.max(0, total - query.offset)) throw new Error("Invalid job search page");
+        const ids = Array.from(new Set(page.map(job => job.companyId)));
+        const present = ids.length ? await snapshot.presentCompanyIds(ids) : new Set<number>();
+        const jobs = page.map(({ companyId, ...job }) => ({ ...job, referrerPresence: present.has(companyId) ? "present" : "none" }));
+        const next = query.offset + jobs.length;
+        const nextOffset = jobs.length === JOBS_RESULTS_PAGE_SIZE && next < total && next <= JOBS_RESULTS_MAX_OFFSET ? next : null;
+        return jobsResultsResponseSchema.parse({ jobs, total, facets, nextOffset });
+      });
+    },
+  };
+}
+
+/** Only the existing connection is used. All reads, including page-only presence, share its snapshot. */
+async function productionDatabase(): Promise<JobExplorerDatabase | null> {
+  const db = await getDb();
+  if (!db) return null;
+  return {
+    readSnapshot: read => db.transaction(async tx => read({
+      execute: statement => tx.execute(statement),
+      async presentCompanyIds(ids) {
+        if (!ids.length) return new Set<number>();
+        const domains = await tx.select({ companyId: companyDomains.companyId, domain: companyDomains.domain, isPrimary: companyDomains.isPrimary })
+          .from(companyDomains).where(inArray(companyDomains.companyId, [...ids]));
+        const names = Array.from(new Set(domains.map(row => row.domain.trim().toLowerCase())));
+        if (!names.length) return new Set<number>();
+        // Same candidate predicate as drizzleCompanySource, without its unbounded directory reads.
+        const candidates = await tx.select({ userId: profiles.userId, accountType: profiles.accountType,
+          workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt,
+          paused: profiles.paused, referralCapacity: profiles.referralCapacity,
+          userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+          .from(profiles).innerJoin(users, eq(users.id, profiles.userId))
+          .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+          .where(and(eq(profiles.accountType, "referrer"), isNotNull(profiles.workEmailVerifiedAt), inArray(profiles.workEmailDomain, names)));
+        return computePresentCompanyIds(domains, candidates);
+      },
+    }), JOB_EXPLORER_SNAPSHOT_CONFIG),
+  };
+}

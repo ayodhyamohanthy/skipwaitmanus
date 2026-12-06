@@ -15,19 +15,22 @@
  * description. This file owns page *content*; @scripts/prerenderSeo owns the
  * head and body rewriting.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
-import { askCostLanding, ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
+import { LANDING_REFERRAL_COST, ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
 import { CREDIT_PACKS_ON_SALE, FREE_PLAN } from "../shared/planCatalog";
-import { GOAL_FOOTER_COLS, GOAL_LANDING_BAND_H2, GOAL_LANDING_BAND_LEAD, GOAL_LANDING_COMPARE_COLUMN, GOAL_LANDING_COMPARE_H2, GOAL_LANDING_COMPARE_ROWS, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD, GOAL_LANDING_EXPLORE_NOTE, GOAL_LANDING_FAIR_H2, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_FIGURES_TEXT, GOAL_LANDING_FOOTER_BLURB, GOAL_LANDING_H1, GOAL_LANDING_HERO_LEAD, GOAL_LANDING_KICKER, GOAL_LANDING_QUOTE, GOAL_LANDING_QUOTE_LEAD, GOAL_LANDING_QUOTE_REST, GOAL_LANDING_STEPS_H2, GOAL_LANDING_TRUST_H2_PARTS, goalLandingFairRules, goalLandingSteps, goalLandingTrust, LANDING_EMPLOYER_LINK, LANDING_EXPLORE, LANDING_GUIDES } from "../shared/landingContent";
+import { GOAL_FOOTER_COLS, GOAL_LANDING_BAND_H2, GOAL_LANDING_BAND_LEAD, GOAL_LANDING_COMPARE_COLUMN, GOAL_LANDING_COMPARE_H2, GOAL_LANDING_COMPARE_ROWS, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD, GOAL_LANDING_EXPLORE_NOTE, GOAL_LANDING_FAIR_H2, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_FIGURES_TEXT, GOAL_LANDING_FOOTER_BLURB, GOAL_LANDING_H1, GOAL_LANDING_HERO_LEAD, GOAL_LANDING_KICKER, GOAL_LANDING_QUOTE, GOAL_LANDING_QUOTE_LEAD, GOAL_LANDING_QUOTE_REST, GOAL_LANDING_STEPS_H2, GOAL_LANDING_TRUST_H2_PARTS, goalLandingFairRules, goalLandingSteps, goalLandingTrust, LANDING_EMPLOYER_LINK, LANDING_EXPLORE, LANDING_GUIDES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { publicRoute } from "../shared/publicRoutes";
 import { GUIDES } from "../client/src/content/guides";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } from "./prerenderSeo";
 import { BETA_BADGE_LABEL, BETA_NOTICE_LINE, BETA_NOTICE_LINK } from "../client/src/lib/betaNotice";
+import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
+import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
+import { companyPagePreloads } from "./companyPagePreloads";
 
 /** Route is declared here; its title and description come from @shared/publicRoutes. */
 export type PublicPage = {
@@ -53,6 +56,8 @@ export const PUBLIC_PAGES: PublicPage[] = [
   { route: "/contact", load: () => import("../client/src/pages/Contact") },
   { route: "/pricing", load: () => import("../client/src/pages/Pricing") },
   { route: "/support", load: () => import("../client/src/pages/Support") },
+  // MOBILE-landing-choice (D-414 rule 5): prerendered only while MOBILE_LANDING_V2 is on.
+  ...(MOBILE_LANDING_V2 ? [{ route: "/how-it-works", load: () => import("../client/src/pages/goal/how-it-works/GoalHowItWorks") }] : []),
   // One component behind every guide; it reads its own path from the router.
   // Derived from the content module so a guide cannot exist without a page.
   ...GUIDES.map(guide => ({
@@ -61,6 +66,14 @@ export const PUBLIC_PAGES: PublicPage[] = [
     extraJsonLd: () => [faqJsonLd(guide.faq)],
   })),
 ];
+
+/**
+ * The landing snapshot's inline mirror: copies a query typed (and focus) into the snapshot's form, and the
+ * scroll position, into globals the mounted GoalLandingV9 reads. A fixed string with nothing interpolated, kept
+ * out of the hero markup template so no escaped copy is ever built into the same literal as script code
+ * (CodeQL js/bad-code-sanitization, PR #2047); the generated HTML is unchanged.
+ */
+export const LANDING_HERO_MIRROR_SCRIPT = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing"] input[name="q"]');if(!i)return;var sync=function(){window.__swLandingQuery=i.value;};i.addEventListener("input",sync);i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});sync();var sc=function(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;};window.addEventListener("scroll",sc,{passive:true});sc();})();</script>`;
 
 /**
  * The landing page as plain HTML for crawlers that never run JavaScript. Every
@@ -75,20 +88,17 @@ export const PUBLIC_PAGES: PublicPage[] = [
  * resolve before the bundle runs. The hero form is a real GET form, so the
  * company search also works with JavaScript disabled.
  */
-export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; title: string }>): string {
-  // The released landing is the goal page (goalSurfaces RELEASED: "home"), so
-  // the snapshot shows ITS copy and layout. Cost wording is pinned to the
-  // released build's flag state (VITE_ASK_LEVEL_COST unset); if D-132 ever
-  // releases level cost, this line and the deployed flag flip together.
-  const costCopy = askCostLanding(false);
+export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; title: string }>, mobileLandingEnabled = MOBILE_LANDING_V2): string {
+  // First paint uses the same current allowances as the mounted goal landing.
+  const costCopy = LANDING_REFERRAL_COST;
   const h2Cls = "mt-4 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]";
   const wrapCls = "mx-auto max-w-[1120px] px-5 py-14 gdesk:px-8 gdesk:py-24";
   const kicker = (text: string) =>
     `<p class="flex items-center gap-2 font-g-mono text-[11px] font-medium uppercase tracking-[0.14em] text-g-ink-3"><span aria-hidden="true" class="inline-block size-1.5 rounded-full bg-g-ink"></span>${escapeHtml(text)}</p>`;
   const [noticePre, noticePost] = BETA_NOTICE_LINE.split(BETA_NOTICE_LINK.word);
   const header = `<header class="border-b border-g-hairline"><div class="mx-auto flex h-16 max-w-[1120px] items-center justify-between px-5 gdesk:px-8"><div class="flex items-center gap-2.5"><a href="/" aria-label="skipwait.me home" class="inline-flex items-center"><img src="/brand/lockup.svg" alt="SkipWait.me" class="h-[26px] w-auto" /></a><span class="inline-flex items-center rounded-[3px] border border-g-ink px-1.5 py-px text-[10px] uppercase tracking-[0.14em] text-g-ink" data-testid="beta-badge">${escapeHtml(BETA_BADGE_LABEL)}</span></div><nav class="hidden items-center gap-7 gdesk:flex" aria-label="Landing"><a href="#how" class="text-g-small font-medium text-g-ink-2 hover:text-g-ink">How it goes</a><a href="#rules" class="text-g-small font-medium text-g-ink-2 hover:text-g-ink">Fair rules</a><a href="/sign-in?intent=referrer" class="text-g-small font-medium text-g-ink-2 hover:text-g-ink">Join as a referrer</a><a href="/sign-in" class="text-g-small font-medium text-g-ink hover:underline underline-offset-4">Sign in</a></nav><a href="/sign-in" class="text-g-small font-medium gdesk:hidden">Sign in</a></div></header>`;
-  const hero = `<section class="border-b border-g-hairline"><div class="mx-auto max-w-[1120px] px-5 pb-16 pt-14 gdesk:px-8 gdesk:pb-24 gdesk:pt-24">${kicker(GOAL_LANDING_KICKER)}<h1 class="mt-5 text-[56px] font-semibold leading-[0.98] tracking-[-0.045em] gdesk:text-[96px]">${escapeHtml(GOAL_LANDING_H1)}</h1><p class="mt-5 max-w-[520px] text-g-body leading-[1.6] text-g-ink-2">${escapeHtml(GOAL_LANDING_HERO_LEAD)}</p><form action="/explore" method="get" class="mt-8 flex max-w-[560px] flex-col gap-2 rounded-[14px] border border-g-hairline p-1.5 gdesk:flex-row gdesk:items-center" data-testid="goal-next-step"><label class="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-g-surface-hover px-4"><svg viewBox="0 0 20 20" class="h-4 w-4 shrink-0 text-g-ink-3" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="9" r="6" /><path d="m14 14 3.5 3.5" stroke-linecap="round" /></svg><span class="sr-only">Search companies</span><input name="q" type="search" placeholder="Search companies" autocomplete="off" class="w-full min-w-0 bg-transparent text-g-small text-g-ink outline-none placeholder:text-g-ink-3" /></label><button type="submit" class="h-12 w-full shrink-0 rounded-[10px] bg-g-ink px-5 text-g-small font-semibold text-g-ink-inverse hover:bg-g-primary-hover gdesk:h-11 gdesk:w-auto">Find your company <span aria-hidden="true">&rarr;</span></button></form><p class="mt-3 text-[13px] text-g-ink-3">${escapeHtml(GOAL_LANDING_EXPLORE_NOTE)}</p><script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing"] input[name="q"]');if(!i)return;var sync=function(){window.__swLandingQuery=i.value;};i.addEventListener("input",sync);i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});sync();var sc=function(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;};window.addEventListener("scroll",sc,{passive:true});sc();})();</script><div class="mt-3"><p class="mt-3 text-g-meta text-g-ink-3" data-testid="beta-notice-line">${escapeHtml(noticePre)}<a href="${BETA_NOTICE_LINK.href}" class="underline decoration-g-control-edge underline-offset-[3px]">${escapeHtml(BETA_NOTICE_LINK.word)}</a>${escapeHtml(noticePost)}</p></div></div></section>`;
-  const band = `<section class="bg-g-ink text-g-ink-inverse"><div class="mx-auto grid max-w-[1120px] items-center gap-10 px-5 py-14 gdesk:grid-cols-2 gdesk:px-8 gdesk:py-20"><div><p class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">What you gain</p><h2 class="${h2Cls}">${escapeHtml(GOAL_LANDING_BAND_H2)}</h2><p class="mt-4 max-w-[440px] text-g-body leading-[1.6] opacity-70">${escapeHtml(GOAL_LANDING_BAND_LEAD)}</p></div><div class="justify-self-center"><img src="/brand/banner-take-d.jpg" alt="A new joiner shaking hands across a table" class="w-full max-w-[520px] rounded-[16px] object-cover" data-testid="goal-v9-banner" /></div></div></section>`;
+  const hero = `<section class="border-b border-g-hairline"><div class="mx-auto max-w-[1120px] px-5 pb-16 pt-14 gdesk:px-8 gdesk:pb-24 gdesk:pt-24">${kicker(GOAL_LANDING_KICKER)}<h1 class="mt-5 text-[56px] font-semibold leading-[0.98] tracking-[-0.045em] gdesk:text-[96px]">${escapeHtml(GOAL_LANDING_H1)}</h1><p class="mt-5 max-w-[520px] text-g-body leading-[1.6] text-g-ink-2">${escapeHtml(GOAL_LANDING_HERO_LEAD)}</p><form action="/explore" method="get" class="mt-8 flex max-w-[560px] flex-col gap-2 rounded-[14px] border border-g-hairline p-1.5 gdesk:flex-row gdesk:items-center" data-testid="goal-next-step"><label class="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-g-surface-hover px-4"><svg viewBox="0 0 20 20" class="h-4 w-4 shrink-0 text-g-ink-3" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="9" r="6" /><path d="m14 14 3.5 3.5" stroke-linecap="round" /></svg><span class="sr-only">Search companies</span><input name="q" type="search" placeholder="Search companies" autocomplete="off" class="w-full min-w-0 bg-transparent text-g-small text-g-ink outline-none placeholder:text-g-ink-3" /></label><button type="submit" data-g-primary="true" class="h-12 w-full shrink-0 rounded-[10px] bg-g-ink px-5 text-g-small font-semibold text-g-ink-inverse hover:bg-g-primary-hover gdesk:h-11 gdesk:w-auto">Find your company <span aria-hidden="true">&rarr;</span></button></form><p class="mt-3 text-[13px] text-g-ink-3">${escapeHtml(GOAL_LANDING_EXPLORE_NOTE)}</p>${LANDING_HERO_MIRROR_SCRIPT}<div class="mt-3"><p class="mt-3 text-g-meta text-g-ink-3" data-testid="beta-notice-line">${escapeHtml(noticePre)}<a href="${BETA_NOTICE_LINK.href}" class="underline decoration-g-control-edge underline-offset-[3px]">${escapeHtml(BETA_NOTICE_LINK.word)}</a>${escapeHtml(noticePost)}</p></div></div></section>`;
+  const band = `<section class="bg-g-ink text-g-ink-inverse"><div class="mx-auto grid max-w-[1120px] items-center gap-10 px-5 py-14 gdesk:grid-cols-2 gdesk:px-8 gdesk:py-20"><div><p class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">What you gain</p><h2 class="${h2Cls}">${escapeHtml(GOAL_LANDING_BAND_H2)}</h2><p class="mt-4 max-w-[440px] text-g-body leading-[1.6] opacity-70">${escapeHtml(GOAL_LANDING_BAND_LEAD)}</p></div><div class="justify-self-center"><img src="/brand/banner-take-d.jpg" alt="A new joiner shaking hands across a table" width="1600" height="1067" loading="lazy" decoding="async" class="w-full max-w-[520px] rounded-[16px] object-cover" data-testid="goal-v9-banner" /></div></div></section>`;
   const compareRows = GOAL_LANDING_COMPARE_ROWS.map(([label, mass, referral]) =>
     `<div class="border-t border-g-hairline py-5"><div class="grid gap-3 gdesk:grid-cols-[140px_1fr_1fr] gdesk:gap-6"><span class="font-g-mono text-[13px] text-g-ink-3">${escapeHtml(label)}</span><p class="text-g-small leading-[1.6] text-g-ink-2"><span class="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3 gdesk:hidden">Mass applying: </span>${escapeHtml(mass)}</p><p class="text-g-small font-semibold leading-[1.6]"><span class="font-g-mono text-[11px] font-medium uppercase tracking-[0.14em] text-g-ink-3 gdesk:hidden">Referral: </span>${escapeHtml(referral)}</p></div></div>`
   ).join("");
@@ -128,7 +138,39 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   const exploreLinks = LANDING_EXPLORE.map(item => `<li><a href="${item.href}">${escapeHtml(item.label)}</a></li>`).join("");
   const guides = LANDING_GUIDES.map(item => `<li><a href="${item.href}">${escapeHtml(item.label)}</a> — ${escapeHtml(item.summary)}</li>`).join("");
   const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Guides</h2><ul>${guides}</ul><p><a href="${LANDING_EMPLOYER_LINK.href}">${escapeHtml(LANDING_EMPLOYER_LINK.label)}</a> — ${escapeHtml(LANDING_EMPLOYER_LINK.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
-  return `<main data-skipwait-snapshot="landing" class="min-h-screen bg-white font-g-sans text-g-ink">${header}${hero}${band}${compare}${stepsSection}${quote}${trustSection}${employee}${fair}${footer}${crawlerLinks}</main>`;
+  const desktop = `<main data-skipwait-snapshot="landing" class="min-h-screen bg-white font-g-sans text-g-ink">${header}${hero}${band}${compare}${stepsSection}${quote}${trustSection}${employee}${fair}${footer}${crawlerLinks}</main>`;
+  if (!mobileLandingEnabled) return `${desktop}${landingEarlyRevealScript()}`;
+  const mobile = renderToStaticMarkup(<Router ssrPath="/"><GoalMobileLanding /></Router>);
+  const mobileBoot = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing-mobile"] input[name="q"]');if(!i)return;i.addEventListener("input",function(){window.__swLandingQuery=i.value;});i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});})();</script>`;
+  return `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${mobileBoot}${landingEarlyRevealScript()}</div>`;
+}
+
+// Characters that could end an inline <script> element ("</script", "<!--") or a JavaScript string (U+2028,
+// U+2029) are written as \u escapes, which JSON and JavaScript both read back as the same character.
+const INLINE_SCRIPT_UNSAFE: Readonly<Record<string, string>> = {
+  "<": "\\u003c",
+  ">": "\\u003e",
+  "/": "\\u002f",
+  "\u2028": "\\u2028",
+  "\u2029": "\\u2029",
+};
+
+/** A JavaScript string literal for `value` that is safe to place inside an inline <script> element. */
+export function inlineScriptString(value: string): string {
+  return JSON.stringify(value).replace(/[<>/\u2028\u2029]/g, char => INLINE_SCRIPT_UNSAFE[char] ?? char);
+}
+
+/**
+ * BUG-1989: the landing snapshot is a working page (real links, a real GET search form, the goal styles from
+ * the shell's <head>), yet index.html kept it hidden until the app bundle had downloaded, parsed and
+ * committed: about 4 s on a slow phone. On the landing's own URL, on a device with no signed-in mark
+ * (lib/signedInHint), this reveals it as soon as the brand font is ready (1.8 s cap, as main.tsx) and tells
+ * the mounted Home to keep showing the landing while sign-in state loads. A signed-in device, blocked
+ * storage or any other route served this HTML keeps the old order, so a signed-in person never sees the
+ * landing first (D-414 rule 2) and no other page flashes it (BOOT-no-wrong-snapshot).
+ */
+export function landingEarlyRevealScript(hintKey: string = SIGNED_IN_HINT_KEY): string {
+  return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${inlineScriptString(hintKey)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500","600","700"].map(function(w){return fonts.load(w+' 1em "Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
 }
 
 export type PublicSnapshot = { route: string; title: string; description: string; markup: string };
@@ -188,7 +230,9 @@ export function publicSnapshots(): PublicSnapshot[] {
   ].map(snapshot => {
     const route = publicRoute(snapshot.route);
     if (!route) throw new Error(`prerender: ${snapshot.route} is not declared in @shared/publicRoutes`);
-    return { ...snapshot, title: route.title, description: route.description };
+    const proofLink = MOBILE_LANDING_V2 && ["/jobs", "/explore"].includes(snapshot.route)
+      ? '<nav aria-label="Referral guide"><a href="/how-it-works">How it works</a></nav>' : "";
+    return { ...snapshot, markup: snapshot.markup + proofLink, title: route.title, description: route.description };
   });
 }
 
@@ -203,6 +247,12 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   (globalThis as { React?: typeof React }).React = React;
   const template = readFileSync(path.join(dist, "index.html"), "utf8");
   if (!/<div id="root">\s*<\/div>/.test(template)) throw new Error("prerender: #root placeholder not found in index.html");
+  // D-443 / Refs #2088: the company function fills this shell with live public facts. Its static route
+  // graph starts downloading with the HTML; the landing and other pages keep the original template.
+  // Manifest-free fixtures retain their plain-shell contract; an existing malformed manifest fails loudly.
+  const manifestFile = path.join(dist, ".vite/manifest.json");
+  const preloads = existsSync(manifestFile) ? companyPagePreloads(JSON.parse(readFileSync(manifestFile, "utf8")), template) : "";
+  writeFileSync(path.join(dist, "app-shell.html"), template.replace("</head>", () => `${preloads}</head>`));
 
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.
@@ -222,7 +272,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
     const { default: Component } = await load();
     // These components render their own breadcrumb trail (see PolicyPageShell).
     const markup = renderToStaticMarkup(<Router ssrPath={routePath}><Component /></Router>);
-    write(routePath, renderPublicPage(template, route, markup, { extraJsonLd: extraJsonLd?.() }), markup.length);
+    write(routePath, renderPublicPage(template, route, markup, { extraJsonLd: extraJsonLd?.(), prependBody: routePath === "/how-it-works" ? breadcrumbsHtml(route) : undefined }), markup.length);
   }
 
   for (const snapshot of publicSnapshots()) {

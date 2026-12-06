@@ -4,15 +4,17 @@
 
 > Read `docs/BRIEF.md` first, then this packet. You need nothing else unless a section below names it. Never open `server/db.ts` or `server/privateReferralRoutes.ts` whole; this packet needs neither.
 
+> **Migration-first execution split (November 30, D-200/D-223):** [D-099-bonus-migration](D-099-bonus-migration.md) applies the exact migration 0127 from preserved PR #1594 and records production checksum acceptance before slice A's schema-dependent code lands. This is the existing BRIEF/AGENTS migration rule, not a new feature or release decision. The parent keeps its branch, source, claims and prior evidence; both bonus flags remain off. D-378–D-421 change no D-374 bonus scope; D-421 supplies the already-decided request-inbox dependency's release, not bonus activation. Required CI, normal release gates and feature QA remain mandatory; registration claims none of them.
+
 | Field | Value |
 |---|---|
 | Queue rows | `D-099-bonus-pages` (slice A: data, admin entry and the report path; no public pages and no sitemap entries (D-374); Tier 1 because it adds a migration) and `D-099-bonus-line` (slice B: one neutral, sourced fact line on `/explore/:slug` only (D-374); Tier 2). There is no §3b row: status goes in this packet's Status section (D-134). |
 | Decisions | D-099 (the spec), D-087 (L5 rules), D-089 (3) (build order 2, 1, 3, after the demand list), D-102 (every number is real), D-055 and D-063 (referrers are never paid by skipwait.me), D-097 (behind a flag), D-150 and the doctrine (one next step, one black commit), D-153 (plain intent first), D-149 (c) (money lines from `shared/moneyCopy.ts`), D-031 (no paid tools), D-068 and D-088 (docs and fullstack in the same push), D-163 |
 | Size | A: L (four commits); B: S (one commit) |
-| Implementer | any model; A gets an independent Tier 1 review by a model other than its builder (D-151) |
+| Implementer | any capable session; green required CI lands every tier without independent review (D-370) |
 | Branches | A: `agent/claude/d099-bonus-pages`; B: `agent/queue/d099-bonus-line`, both from the latest `origin/main` |
 | Depends on | A: `D-090-BYOR`, `D-089-request-inbox` and `D-086-demand-list` (the owner's order: ideas 2, then 1, then 3, after the demand list; D-162 waived the demand-list gate for BYOR only), plus `D-048-F-flags` and `D-048-F-routes`, which own `client/src/App.tsx` and `.env.example` first. B: `D-099-bonus-pages`, `D-048-p3-live-review-find` (B adds one line to the pages that row redesigns) and `D-048-F-primitives` (it owns `GoalListRow.tsx` first). The picker enforces all of them. |
-| Verified against | `main` `06323e5c` on 2026-10-23 (CEO, Claude Code · e11c) |
+| Verified against | Slice B: `main` `c9f9b74e2`, 2026-12-01, decisions through D-424; D-374 still governs the bonus scope, with both flags off. The older source map below is historical. |
 
 ## 1. Goal
 Someone looking at a company page (`/explore/:slug`) can see, at most, one neutral fact line about the employer's own published referral programme: the figure, its source, the date we checked it, and that skipwait.me never pays referrers (D-374, D-055, D-087, D-323 (4)). SkipWait never leads with an employer's bonus and never offers it as a reason to refer: no `/bonuses` pages, no sitemap entries, no line in the `/explore` list, no title, heading, button, email subject, push or share text built on it. Every figure is real and sourced; with no checked figure there is no line at all.
@@ -137,12 +139,26 @@ Zod schemas, strict, so unknown keys fail.
 ## 9. Definition of done
 - [ ] Every §7 test was red first and is green now, and no existing assertion was weakened.
 - [ ] Gate on your commit merged with the latest `origin/main` (`docs/BRIEF.md` "How to ship"); `node scripts/scope-check.mjs <task-id>` is clean.
-- [ ] Slice A: an independent Tier 1 review passed (D-151); findings fixed red-first.
+- [ ] Required exact-head CI is green; no independent-review gate applies (D-370).
 - [ ] Both flags off in production. A QA pass with them on, on a test environment, covers: an admin enters a figure for a fictional company → its company page shows the one fact line (and the `/explore` list does not) → a report → an admin decision → withdraw → the line disappears.
 - [ ] Docs in the same push: this Status section; `docs/plans/assignments.json`; the `AGENTS.md` living-map row (add "Referral-bonus fact line (`/api/company-bonuses*`, `/api/admin/company-bonuses*`, one line on `/explore/:slug`)"); the `docs/PRD.md` roadmap row; the `docs/DECISIONS.md` D-099 sync cell; plan §5 (the migration number).
 - [ ] Live after landing: API `verify-live-release.sh` CONVERGED, web `git-commit` meta matches, and `/bonuses` still answers the not-found page (no route exists).
 
-## 10. Review checklist (for the independent reviewer of slice A)
+### 9.1 Separate release contract: `D-099-bonus-release` (D-475)
+
+Section 9's both-flags-off condition is the slice A/B **build** acceptance, not the final release state. The registered release row carries flags-on local QA, exact-candidate checks/required CI, canonical deployment and activation proof, followed by 24-hour Sentry acceptance. Decisions checked through D-477 preserve D-374's scope: one optional neutral company-page fact, no bonus landing page, directory lead or payout pitch. This QA implementation changes no runtime/API export, price, migration or production switch.
+
+**10/10 precheck:** any visitor, seeker or verified referrer arriving directly or from the directory at desktop 1280 and phone 390 (also 320 where practical) can understand the employer's own currency, source, checked date and shared no-SkipWait-payment disclaimer immediately. Keyboard controls and screen-reader names identify the report action and inputs. Absent, stale, malformed, failed or unavailable/offline bonus information never blocks the existing company page or referral next step. Signed-out reporting keeps the correct company return path; a signed-in member gets a genuine success or the neutral five-per-24-hour limit, and admin review stays private. No fabricated count, false success, bonus payment guarantee, pressure to refer, new network service or provider cost. Supported English locale and explicit UTC checked dates are the current verification scope; other locales, assistive-technology execution and full-device offline journeys are not implied by browser discovery.
+
+**Human:** a seeker or referrer checking an unfamiliar employer wants reliable context and fears a stale figure or a paid-referral promise. Uncertainty reduction (Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`) means a checkable source/date and a quiet correction path; the person should thank us for transparent limits. Overjustification (Deci, Koestner & Ryan 1999, same playbook) reinforces D-055: SkipWait never pays referrers, and the optional employer fact never becomes a reason to refer. Protect monetization by watching company-page-to-request-start conversion at the 24-hour and seven-day reviews; no baseline or improvement is claimed yet.
+
+- [ ] Run the repeatable [local real-route harness](../../design/goal-ui/captures/bonus-release/README.md) against the dedicated local `skipwait_bonus_82ea` database and review 1280/390/320 captures. It covers fictional-company publish → visitor/member/referrer views → report/limit → admin decision → withdraw, source rejection, private admin denials and an aborted optional read with the original composer still usable. Discovery/typecheck alone are not browser proof.
+- [ ] Run the companion deterministic source/freshness/flag-off/payload/report suites and the candidate's remaining required checks, then pass exact-head CI with current main integrated. Preserve migration 0127 acceptance; local QA neither reapplies nor authorizes a production migration.
+- [ ] Activate both production flags only through the normal protected release path; confirm compatible exact web/API identities, readiness, flag read-back, unchanged company/referral actions and `/bonuses` still absent. Production facts require an actually checked employer source; synthetic QA figures never enter production.
+- [ ] After activation, record the full 24-hour feature-scoped Sentry interval, findings and repair outcome. Sentry CLI read access was verified by the primary; the post-activation interval has not started. No feature-specific production success or metrics are claimed.
+- [ ] Rollback: set `BONUS_PAGES_ENABLED=false` and `VITE_BONUS_PAGES=false` through their owning production configurations, deploy normally and verify no fact/bonus read, bonus routes 404 and the original company/referral flow remains usable. Preserve stored figures, reports and audit history.
+
+## 10. Acceptance checklist
 1. Prove every public route answers 404 while the server flag is off, by a request in a test, not by reading code.
 2. Prove the public payload is the allow-list exactly (§5.3), and that no reporter data reaches any public route.
 3. Prove ruling 2 with a lookalike domain and a subdomain, and that the check reads that company's own `companyDomains`, never a client-supplied list.
@@ -158,7 +174,8 @@ Zod schemas, strict, so unknown keys fail.
 - the redesigned `/explore` row (slice B) has no place for one more line without breaking its one-next-step rule.
 
 ## Status
-Two rows share this packet (D-134); each writes its own line.
-- D-099-bonus-pages: todo; waits for `D-090-BYOR`, `D-089-request-inbox`, `D-086-demand-list`, `D-048-F-flags` and `D-048-F-routes`.
-- D-099-bonus-line: todo; waits for `D-099-bonus-pages`, `D-048-p3-live-review-find` and `D-048-F-primitives`.
+Three rows share this packet (D-134); each writes its own line.
+- D-099-bonus-release: atomic report admission verified locally — GPT-6.1 Sol · 2761 — 2026-12-06 — preserved [QA checkpoint ca12359dc](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/ca12359dc10813198861e5ea729132cc74fd458b) and baseline 108-test/build proof; reproduced two 201s creating six reports, then repaired the person-scoped cap with READ COMMITTED and identity locks. [Repair proof](../../design/goal-ui/captures/bonus-release/README.md#atomic-report-admission-proof): 36 route/store tests and 7 isolated real-MySQL tests pass. Browser journeys/captures, final candidate checks/required CI, canonical activation and 24-hour Sentry acceptance remain unverified; production flags unchanged.
+- D-099-bonus-pages: make-green verified — GPT-6.1 Sol · 3b4b — 2026-12-01 — runtime `cab97a490` passed [required CI 46501916471](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46501916471), including MySQL journeys; integrated main `bfd2f713e` and verified 0127 production acceptance; local typecheck, 162 focused tests, build and token/migration/deploy audits pass; flags-on QA/captures and feature release acceptance remain unverified; draft, auto-merge disabled, both bonus flags off.
+- D-099-bonus-line: implemented — GPT-6.1 Sol · 31ba — 2026-12-01 — [PR #1581](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1581), 176 focused tests plus final 18 report/fact tests, typecheck/build/audits passed; [local real-route QA and 1280/390 captures](../../design/goal-ui/captures/bonus-line/qa-result.json) use fictional identities and an in-memory store; both flags off; exact-head CI and deployed acceptance pending.
 - D-099-bonus-pages and D-099-bonus-line: re-synced to D-378 — Claude Code · e969 — 2026-11-22. Entries naming them since D-227: D-219 and D-221 (pricing re-sync lists; this packet has no credit or price wording, and its honesty line agrees), D-366 (7) (the bonus hold) and D-374 (the owner's answer). Slice A keeps data, admin entry and the report path and drops the public pages and sitemap. Slice B is one neutral, sourced fact line on `/explore/:slug` only. Dependencies are unchanged.
