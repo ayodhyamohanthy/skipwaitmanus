@@ -157,4 +157,36 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/chargebee/"))).toBe(false);
     expect(screen.queryAllByRole("button", { name: /^Buy / })).toEqual([]);
   });
+
+  it("D-477: shows 4 columns (Free + 3 bands), BETA Early bird pill, highlighted Mid to Senior, and inline INR/USD currency switcher", () => {
+    window.history.pushState({}, "", "/plans");
+    render(<PlansV2 book="INR" />);
+    expect(screen.getByText(/Early bird pricing/)).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Free" }).textContent).toContain("₹0");
+    expect(screen.getByRole("region", { name: "Mid to Senior" }).getAttribute("data-featured")).toBe("true");
+    expect(screen.getByRole("region", { name: "Early to Mid" }).textContent).toContain("₹229");
+    fireEvent.click(screen.getByRole("tab", { name: /USD/ }));
+    expect(screen.getByRole("region", { name: "Free" }).textContent).toContain("$0");
+    expect(screen.getByRole("region", { name: "Early to Mid" }).textContent).toContain("$4.49");
+  });
+
+  it("OFFER-early-bird-pricing-ui: shows offer callout strip and Claim CTAs when earlyBirdEnabled is true", () => {
+    render(
+      <PlansV2
+        book="INR"
+        earlyBirdEnabled
+        offerHighlight
+        sales={{
+          offer: { status: "ready", offer },
+          book: "INR",
+          buying: null,
+          failure: null,
+          buyPlan: async () => undefined,
+          buyReferrals: async () => undefined,
+        }}
+      />,
+    );
+    expect(screen.getByRole("region", { name: "Beta early bird offer" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Claim / }).length).toBe(2);
+  });
 });
