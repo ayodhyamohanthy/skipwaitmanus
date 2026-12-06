@@ -2940,9 +2940,9 @@
       "packet": "docs/plans/SEO-company-pages.md",
       "tier": 1,
       "lane": "seo-company-backend",
-      "branch": "agent/queue/seo-company-backend-routes",
+      "branch": "agent/queue/seo-company-backend-runtime",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-477",
       "dependsOn": [
         "SEO-company-migration"
       ],
@@ -2970,7 +2970,7 @@
         "docs/plans/assignments.json",
         "server/schemaReconcile.test.ts"
       ],
-      "note": "One integration owner after verified production migration: models/readiness, source-proven public-only snapshot admission, generation-safe updates, current hidden-company exclusion, optional authoritative presence/demand, bounded refresh and strict lookup/publication routes. No raw jobs/private targets, search/user data, directory admission or provider spend. New reads/writes stay off. D-475: PR #1994 landed snapshot/store models only; moved to fresh carrier agent/queue/seo-company-backend-routes to finish companySeoRoutes.ts, companySeoRefresh.ts, scheduled refresh and e2e/company-seo-store.e2e.ts.",
+      "note": "Preserve PR #1994 storage and PR #2176 store-e2e checkpoints. Dec 6 D-373 (6)/D-475: fresh runtime carrier; official picker claim required. Missing: trusted-source admission, current visibility/presence/demand joins, lookup/publication routes and public collection/cursor schema, bounded scheduled refresh. Internal listCurrent is not the public feed. Verified migration and existing source/privacy/money gates remain; new reads/writes stay off.",
       "epic": "ROADMAP"
     },
     {
@@ -2980,7 +2980,7 @@
       "packet": "docs/plans/SEO-company-pages.md",
       "tier": 2,
       "lane": "seo-company-edge",
-      "branch": "agent/queue/seo-company-edge",
+      "branch": "agent/queue/seo-company-edge-runtime",
       "status": "todo",
       "syncedTo": "D-477",
       "dependsOn": [
@@ -3006,7 +3006,7 @@
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Use the existing container binding for strict public documents and native route-origin fetch/HTMLRewriter for current Pages assets. Prove actual origin routing without recursion, privacy-safe escaped HTML/bootstrap, HTTP/cache/security/HEAD boundaries and both sitemap consumers. No build-time live crawler, workers.dev fallback or new service. Remain dark until parent release.",
+      "note": "Preserve PR #2188 renderer/selector checkpoint. Dec 6 D-373 (6)/D-475: fresh runtime carrier; official picker claim required. Missing: companySeoEdge handler, Worker/Pages origin delivery and smoke, DOM bootstrap contract, and server/Pages sitemap consumers. Escaped CompanySeoDocument JSON is not an element-ID contract. Keep container binding, current Pages assets and HTTP/cache/privacy gates; no new service; dark until parent release.",
       "epic": "ROADMAP"
     },
     {
@@ -3018,7 +3018,7 @@
       "lane": "seo-company-web",
       "branch": "agent/queue/seo-company-web",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-477",
       "dependsOn": [
         "SEO-company-backend"
       ],
