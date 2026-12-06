@@ -17851,6 +17851,8 @@
       "branch": "agent/instinct/seo-copy",
       "dependsOn": [],
       "owns": [
+        "client/index.html",
+        "client/src/content/guides.ts",
         "client/src/pages/GoalLanding.tsx",
         "client/src/pages/goal/home/GoalMobileLanding.tsx",
         "client/src/pages/goal/home/LandingFaq.tsx",
