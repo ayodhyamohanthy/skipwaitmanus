@@ -144,7 +144,7 @@ export function LandingProofSections() {
 export function LandingFooter() {
   return (
     <footer className="bg-g-ink text-g-ink-inverse">
-      <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">
+      <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">
         <div>
           <img src="/brand/lockup-dark.svg" alt="SkipWait.me" className="h-[22px] w-auto" />
           <p className="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">{GOAL_LANDING_FOOTER_BLURB}</p>
