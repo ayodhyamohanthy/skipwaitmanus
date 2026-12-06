@@ -1887,8 +1887,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
-      "syncedTo": "D-468",
-      "status": "todo",
+      "syncedTo": "D-478",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "SEEKER-meanwhile",
       "title": "At a company with no referrer yet, show up to 3 similar companies where a verified employee can see requests today, with matching open jobs (D-456)",
@@ -1911,18 +1911,18 @@
         "client/src/pages/explore/meanwhileCompanies.test.tsx",
         "docs/plans/TOP-features.md"
       ],
-      "note": "Switch MEANWHILE_ENABLED off. Same industry plus a shared function; only real current coverage; hidden when none qualifies. Metric: no-referrer company visits that end in a request somewhere."
+      "note": "Dark implementation done via merged PR #2122 (5542d59be), green final/merge CI and canonical 404/no-store proof linked in packet. MEANWHILE_ENABLED stays false; retained release owns enabled canonical acceptance and its 24 h Sentry watch. Same industry/shared function, real current coverage, hidden when none qualifies. Metric: no-referrer company visits that end in a request somewhere."
     },
     {
       "id": "SEEKER-meanwhile-release",
-      "title": "Turn on Meanwhile similar covered companies (MEANWHILE_ENABLED true) after 1280/390/320 captures, live check and 24 h Sentry watch (D-456, D-475)",
+      "title": "Release Meanwhile similar covered companies: preflight, protected verification deployment, canonical captures and 24 h enabled-release Sentry acceptance (D-456, D-475)",
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
       "tier": 2,
       "lane": "seeker-meanwhile-release",
       "branch": "agent/queue/seeker-meanwhile-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [
         "SEEKER-meanwhile"
       ],
@@ -1935,7 +1935,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips MEANWHILE_ENABLED = true after SEEKER-meanwhile lands, proves only real covered companies appear, captures 1280/390/320 and watches Sentry 24 h. Rollback: MEANWHILE_ENABLED = false."
+      "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates."
     },
     {
       "id": "SEARCH-jobs-results-page",
@@ -16636,21 +16636,29 @@
       "lane": "autofill-contracts-backend",
       "branch": "agent/queue/autofill-contracts-backend",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
         "shared/resumeAutofill.ts",
         "shared/resumeAutofill.test.ts",
         "server/resumeAutofill.ts",
+        "server/resumeAutofill.facts.test.ts",
+        "server/resumeAutofillPdf.ts",
+        "server/resumeAutofillPdf.test.ts",
         "server/resumeAutofillRoutes.ts",
         "server/resumeAutofill.test.ts",
         "server/_core/index.ts",
         "AGENTS.md",
+        ".env.example",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (6)(b), packet Feature 2. Zero paid AI required ($0 under D-031); extracts job function, level band, years, skills and factual bullet highlights from the seeker owned PDF, never auto-saving without user tap."
+      "note": "D-475 (6)(b), checked through D-478. Owner-only completed PDF attachment -> durable 20/account/UTC-hour admission -> killable bounded parser -> conservative schema-validated suggestions. No autosave, external model, migration or activation. AUTOFILL-ui/release retain composed browser/timing/canonical proof."
     },
     {
       "id": "AUTOFILL-ui",
@@ -18058,6 +18066,31 @@
         "e2e/mobile-v2-release.e2e.ts",
         "scripts/prerenderPublicPages.test.ts",
         "scripts/prerenderOutput.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-hero-logo-rotator",
+      "title": "Landing h1: 'Get referred by people who work at' + one company logo at a time crossfading in the slot (founder Dec 7 3:27 AM); static text for crawlers and screen readers; benefit + Ashby source under it",
+      "tier": 3,
+      "lane": "ops-hero-logo-rotator",
+      "branch": "agent/instinct/hero-logo-rotator",
+      "dependsOn": [],
+      "owns": [
+        "shared/landingContent.ts",
+        "client/src/index.css",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/home/HeroLogoSlot.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/prerenderOutput.test.ts",
+        "e2e/mobile-v2-release.e2e.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
