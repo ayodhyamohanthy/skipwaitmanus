@@ -1,0 +1,119 @@
+# BUG-2178: reproducible inbox timing checkpoint
+
+This folder contains a credentials-free production-bundle reproduction for a verified referrer opening `/inbox` to review one pending request. It records local evidence only: no runtime optimization or fix was made, and it establishes no production release or live performance improvement.
+
+## Harness contract
+
+`capture.mjs` serves the existing `dist/public` build on an ephemeral `127.0.0.1` port. HTML, JavaScript, CSS, JSON and SVG are precompressed with **Brotli quality 5 before measurement**; already-compressed fonts and images retain their original bytes. No Vite development server is used.
+
+- The browser permits only same-origin **GET/HEAD** requests. External traffic is aborted; every attempted write is aborted, recorded and fails the sample. The fixture server independently refuses writes with HTTP 405. No provider, real account, credential, email or payment is used.
+- Every synthetic API answer waits **700ms**. `auth.me` supplies a fictional returning account, `/mine` is empty, the server access verdict is verified with no work-code step-up required, and the referring bundle contains exactly one pending fictional request.
+- The fixture has `preferences.language: "en"`, local `sw:language=en`, and the existing `sw:signup-language-sent:77=1` device marker. `useLanguageSync` consumes these fields; it does not use `auth.me.signupLanguage`, and the server does not expose that write-once capture field. This prevents fixture-only language writes without weakening the guard.
+- Each sample launches a new Chromium browser and context at **390 × 844**, with service workers blocked and HTTP cache disabled. `throttleSlow4G` is imported unchanged from `scripts/liveQaNetwork.mjs`: **150ms latency, 200,000 bytes/s download, 93,750 bytes/s upload, cellular4g, 4× CPU slowdown**.
+- Budgets remain **LCP ≤ 4,000ms** and **primary action usable ≤ 5,000ms**. The primary selector, visibility/disabled checks, `performance.now()` clock and 50ms polling match `scripts/live-qa-referrer-journey.mjs` lines 333–369. The harness additionally requires that the first usable primary action is **Review the request**, records its usable time, and waits 1,500ms before reading LCP.
+- Assertions require the protected bundle request to follow the successful access response, zero attempted writes and page errors, one hidden-identity row, no name/email/resume canary in rendered text or HTML, the expected synthetic Review link, and no horizontal overflow. No request is accepted or otherwise changed.
+- A pre-build receipt records Git HEAD and the tracked working diff. The harness requires that identity to match before measurement and between samples, records the generated Vite manifest digest, and saves resource timings and the request waterfall. Untracked harness/documentation files are not part of `git diff HEAD`.
+
+The output includes `result.json`, `manifest.json`, `inbox-390.png`, and, when functional assertions complete, `page.html` and `accessibility.txt`. Raw outputs stay in ignored directories. Existing `result.json` files are never overwritten. The process exits 1 if any sample is RED; inspect the result rather than interpreting that exit as a build failure.
+
+## Reproduce from a fresh output directory
+
+Use the intended isolated worktree and source revision. The captured environment used Node **v22.23.2**, pinned pnpm **10.34.7**, and Playwright **1.62.1**; the repository requires Node 22.12 or newer. Dependencies and the matching Chromium binary must be installed before capture. Installation may download packages/browser files; measured browser traffic is restricted to the local fixture server.
+
+Run the following from inside the intended worktree. It refuses a `node_modules` symlink, installs only the frozen lockfile, and writes **`<output>/tmp/build-source.json` before `VITE_APP_ID=skipwait pnpm build`**. It then checks that HEAD and the tracked diff did not change during the build. Do not replace that receipt with one written after building.
+
+```bash
+set -euo pipefail
+export BUG2178_WORKTREE="$(git rev-parse --show-toplevel)"
+export BUG2178_OUTPUT="$BUG2178_WORKTREE/tmp/bug-2178/repro-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+
+node --input-type=module <<'NODE'
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const root = process.env.BUG2178_WORKTREE;
+const output = process.env.BUG2178_OUTPUT;
+assert.ok(root && output, "Set the worktree and fresh output directory");
+assert.equal(existsSync(output), false, "Choose a new output directory");
+const modules = lstatSync(join(root, "node_modules"), { throwIfNoEntry: false });
+assert.ok(!modules || (!modules.isSymbolicLink() && modules.isDirectory()),
+  "Refuse a symlink or non-directory node_modules");
+const run = (args, options = {}) => execFileSync("pnpm", args, {
+  cwd: root, stdio: "inherit", ...options,
+});
+const pnpm = execFileSync("pnpm", ["--version"], {
+  cwd: root, encoding: "utf8",
+}).trim();
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+assert.equal(`pnpm@${pnpm}`, pkg.packageManager, "Use the pinned pnpm");
+run(["install", "--frozen-lockfile"]);
+// Uses the Chromium version pinned by the installed Playwright; cached installs are reused.
+run(["exec", "playwright", "install", "chromium"]);
+
+const git = (...args) => execFileSync("git", args, {
+  cwd: root, encoding: "utf8",
+}).trim();
+const identity = () => ({ head: git("rev-parse", "HEAD"), diff: git("diff", "HEAD", "--binary") });
+const source = identity();
+mkdirSync(join(output, "tmp"), { recursive: true });
+writeFileSync(join(output, "tmp", "build-source.json"), JSON.stringify({
+  ...source,
+  status: git("status", "--porcelain"),
+  node: process.version,
+  pnpm,
+  command: "VITE_APP_ID=skipwait pnpm build",
+}, null, 2) + "\n");
+run(["build"], { env: { ...process.env, VITE_APP_ID: "skipwait" } });
+assert.deepEqual(identity(), source, "Source changed during build; use a fresh receipt/build/output");
+console.log(`Built ${source.head}; receipt: ${join(output, "tmp", "build-source.json")}`);
+NODE
+
+node --check "$BUG2178_WORKTREE/design/goal-ui/captures/bug-2178/capture.mjs"
+node "$BUG2178_WORKTREE/design/goal-ui/captures/bug-2178/capture.mjs" \
+  "$BUG2178_OUTPUT" before 2
+```
+
+The final count must be an integer **2–5**; the default is 2. `before` and `after` are output labels, not evidence of a fix. This checkpoint uses `before` only. Each invocation needs a fresh output directory, even when reusing the same unchanged production build and its matching receipt. The example deliberately uses the already-ignored repository `tmp/` directory: top-level `artifacts/` is not generally ignored.
+
+Results appear at `<output>/before-1/tmp/` and `<output>/before-2/tmp/`. Read both results, including failures; do not discard a cold outlier, loosen a budget, lower the API delay or accept writes to obtain a pass.
+
+## Preserved clean local samples — 2026-12-06
+
+Source HEAD: `8b492e5ae76e0a337a0145c1073198a62a7565c4`; tracked diff empty throughout. Production manifest digest: `0c03155950b8668e7abe8421a9dda283b33fcdd6cf12823b1240ccc386697fd1`.
+
+| Clean fixture sample | LCP (ms) | First primary / real Review usable (ms) | Timing verdict |
+| --- | ---: | ---: | --- |
+| 1 | 12,444 | 14,959 / 14,959 | RED |
+| 2 | 12,936 | 15,926 / 15,926 | RED |
+
+Both samples had zero attempted writes, zero page errors, exactly one protected GET after access, hidden pending identity, and document/viewport width 390px. All functional assertions completed. Raw source: `tmp/bug-2178/before-language-en/before-{1,2}/tmp/`. The build receipt and fixture-validity record are under that output root's `tmp/` directory.
+
+These are **host-dependent simulated timings, not canonical comparisons**. The bundle executes under this host's CPU and the configured slowdown with synthetic API answers. The numbers do not establish the same latency in production or prove a runtime cause. The manifest records `index-DxSspsjd.js → UnifiedInbox-DvqlYrdm.js → GoalInbox-B4gE8QXe.js`; its dependency graph and local waterfall are diagnostic evidence, not proof that parallel chunk loading would resolve the issue.
+
+`results.json` is a small allowlisted summary with raw-result digests. `inbox-390.png` is copied unchanged from clean sample 1 and contains only synthetic content. Raw HTML, accessibility dumps, waterfalls and private live-QA material are not curated into this folder.
+
+### Earlier two samples: INVALID
+
+The original `artifacts/bug-2178/before-{1,2}/tmp/` samples remain preserved unchanged. They omitted the returning account's language state and triggered `POST /api/account/signup-language`; the strict guard correctly refused it. They are **INVALID for clean timing proof** and excluded from the table above. `tmp/bug-2178/before-language-en/tmp/fixture-validity.json` records their exclusion and SHA-256 digests, which were rechecked after the clean runs. No original sample was overwritten or deleted.
+
+## Canonical QA and issue state — 2026-12-06
+
+These separate canonical results come from the parent-inspected QA artifacts; GitHub's run API independently reports both workflows completed with `failure`.
+
+| Canonical run | Inbox primary usable | Route outcome | Overall workflow outcome |
+| --- | ---: | --- | --- |
+| [47676803781](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47676803781) | 5,027ms | FAIL: exceeds 5,000ms | RED |
+| [47677619539](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47677619539) | 4,958ms | PASS | RED: release identity drift |
+
+The issue bot [closed #2178 at 2026-12-06 17:14:10 UTC](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2178#issuecomment-7461425957), citing the second run's pass. That route result and closure do not turn its overall workflow green. This local preparation did not supply a runtime fix or cause the closure; no optimization, release or live acceptance is claimed here.
+
+## Check the checkpoint without another benchmark
+
+```bash
+node --check "$BUG2178_WORKTREE/design/goal-ui/captures/bug-2178/capture.mjs"
+git -C "$BUG2178_WORKTREE" diff --check
+```
+
+For curated evidence, compare `results.json` with the preserved clean raw results: source HEAD, empty tracked diff, manifest digest, both timing triples, successful privacy/access assertions, zero attempted writes/page errors and exactly one GET after access must agree. Recompute each `rawResultSha256` and the screenshot digest; the PNG must equal clean sample 1 byte for byte. Keep the earlier invalid raw evidence intact.
