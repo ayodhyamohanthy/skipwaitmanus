@@ -19,6 +19,7 @@ import { BetaBadge, BetaNoticeLine } from "@/components/BetaNotice";
 import { GoalBrandBannerArt, GoalBrandMark } from "@/components/goal/GoalBrandMark";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { BETA_NOTICE_LINE } from "@/lib/betaNotice";
+import { LandingFaq } from "@/pages/goal/home/LandingFaq";
 import { LANDING_REFERRAL_COST } from "@shared/moneyCopy";
 import { goalLandingFairRules, GOAL_FOOTER_COLS } from "@shared/landingContent";
 
@@ -210,6 +211,8 @@ export default function GoalLanding() {
           </div>
         </div>
       </section>
+
+      <LandingFaq />
 
       <footer>
         <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">

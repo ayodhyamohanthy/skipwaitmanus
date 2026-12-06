@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main } from "./prerender-public-pages";
 import { PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { GUIDES } from "../client/src/content/guides";
-import { GOAL_LANDING_H1, MOBILE_LANDING } from "../shared/landingContent";
+import { GOAL_LANDING_H1, LANDING_FAQ, MOBILE_LANDING } from "../shared/landingContent";
 import { JSDOM } from "jsdom";
 
 /**
@@ -113,10 +113,13 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     }
   });
 
-  it("gives the home page one h1 across its responsive views and no unprinted FAQ markup", () => {
+  it("gives the home page one h1 across its responsive views and FAQPage markup that matches its printed questions", () => {
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
     expect(home).toContain(GOAL_LANDING_H1);
-    expect(home).not.toContain('"@type":"FAQPage"');
+    expect(home).toContain('"@type":"FAQPage"');
+    for (const entry of LANDING_FAQ) {
+      expect(home, `printed question: ${entry.question}`).toContain(`>${entry.question}</h3>`);
+    }
     const dom = new JSDOM(home);
     const views = dom.window.document.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
     expect(views.length).toBeGreaterThan(0);
