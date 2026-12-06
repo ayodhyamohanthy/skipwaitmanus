@@ -2368,3 +2368,22 @@ and MySQL proof belongs to the packet/PR; protected CI and composed acceptance
 remain separate. Loop L6; measure successful additions and recovery, never an
 invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
 journey and entry/review docs use D-370's edit scope without changing other rows.
+
+## December 6 deterministic resume-suggestion backend (D-475 execution)
+
+Official takeover `3af29a987`, GPT-6.1 Sol · 83c7, preserves the existing
+`AUTOFILL-contracts-backend` carrier and `be4002b4c` acceptance checkpoint.
+Current-main baseline `3293d1b08`, brief/PRD/instructions, continuity/collaboration,
+board/packet and D-474–D-478 were inspected. The prior carrier contains no
+parser, suggestion contract or route implementation and has no pull request.
+
+This implements the existing owner's default-off, suggestion-only PDF flow:
+strict completed-attachment input, ownership before bytes, durable hourly
+admission and bounded killable parsing. Suggestions preserve uncertainty and
+original facts; there is no external model or automatic profile/request save.
+The additional parser/extraction test paths and entry/environment/review docs
+make the existing slice executable under D-370; no new policy or D-ID is asserted.
+Manual entry, money, identity, legal text, schema and live switches are unchanged.
+Loop L6; the existing UI/release rows retain consent, real upload-to-apply
+journeys, timing, captures and canonical acceptance. Local proof and exact
+required CI are recorded separately; source preparation is not activation.
