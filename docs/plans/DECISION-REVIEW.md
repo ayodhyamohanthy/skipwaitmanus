@@ -1651,3 +1651,35 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action: correct the prospective public confirmation to the service's six-digit code input; retain private receipt acquisition and unchanged persisted v1 proof. Existing failed CI 47595872085 is the red evidence; post-edit checks and exact required CI remain to be recorded on #2128. Strongest counterargument: green contract tests alone leave the actual routes, selected-session authority, durable admission and hand-back composition unfinished. No switch, provider, migration, money, legal or founder-rule change; no new numbered decision.
 - Cursor: D-053 after this slice. Prior history and outstanding acceptance remain; this is not a platform-wide 10/10 verdict.
+
+### 2026-12-06, GPT-6.1 Sol · 60ee (WARM contracts and next review slice)
+
+- Read receipt: main `760b554e9`, current BRIEF/PRD/instructions, continuity/collaboration/delegation/gate, board/roadmap, psychology, WARM packet and D-468–D-477. Official takeover `66d8dd33b` preserves claims/merges only; no prior parser or PR existed. Shared-clone waiter cancelled only for this session; the official isolated-clone claim won after three origin races. Dependencies use the existing symlink, with no install.
+- D-478 arrived after the initial review (active, 9/10: private corroborated scoring needs the existing TRUST-scoring privacy/floor/release proof; imported contacts never supply scores). It changes no WARM scope. Top-five open feedback rows now start at migration and still rest on D-031/D-204 (active, 10/10: existing free infrastructure), D-048/D-150 (active, 9/10: existing UI releases retain viewport proof), D-436 (active, 10/10 as the deletion requirement) and D-472 (active, 9/10: independent identity/diagnostic choices need API/UI proof). WARM rests on D-087/D-090 (9/10: user-chosen invitations), D-414/D-415 (10/10 as own-employer constraints), D-475 (9/10: build dark) and D-477 (9/10: UI child owns actual visual proof). No new reserved action or queue order.
+- Next twenty active entries from D-053; ratings concern surviving clauses under current amendments, not completed feature acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-053 | Active, order amended · 8/10 | Version/current-owner ordering and the official picker win; historical kit and decline-refund steps are not restored. |
+| D-054 | Active, tool choice amended · 9/10 | Existing funnel/reach work must measure real success without contact or query identity leakage. |
+| D-055 | Active, optional-plan scope amended · 10/10 as a constraint | No referrer payment, reward or automated contact message is introduced. |
+| D-056 | Active, freeze amended · 9/10 | Frozen current pricing remains unchanged; a local match cannot grant an allowance or imply a free send. |
+| D-057 | Active, employment hand-back amended · 9/10 | Existing continuity integration owns current-employer authority; imported company strings are never employment proof. |
+| D-058 | Active, roles/gates amended · 9/10 | Routine implementation proceeds inside a legitimate claim, with current required CI and privacy gates. |
+| D-059 | Active, retained constraints amended · 9/10 | Keep genuine data, legal and frozen-rule boundaries without reviving superseded pricing or role restrictions. |
+| D-060 | Active · 9/10 | Existing email rows own real-event notices/caps; CSV parsing creates no pending action or message. |
+| D-061 | Active, expiry removed · 9/10 | Existing reconfirm/delivery acceptance owns first-visibility charging; matching does not close or deliver requests. |
+| D-062 | Active · 9/10 | Existing delivery/capacity tests remain authoritative; a matched contact is not available verified supply. |
+| D-063 | Active, wording amended · 9/10 | Existing referral-only money copy owns actual costs; this child promises no referral or coverage. |
+| D-064 | Active, dates/order amended · 8/10 | Existing supply/reach checks need real verified outcomes; another utility alone does not establish growth. |
+| D-065 | Active · 10/10 as a constraint | Read-only money checks and owner-only real payments remain untouched. |
+| D-066 | Active, resend/refund amended · 9/10 | Existing lifecycle tests retain D-147/no-new-charge semantics; no transition happens during parsing. |
+| D-067 | Active · 9/10 | Preserve retired-plan recovery and verified-person identity; contact emails never create or merge accounts. |
+| D-068 | Active · 10/10 as a requirement | Publish the exact parser/consumer boundary with its code; no claim of a shipped browser flow. |
+| D-069 | Active, catalog amended · 9/10 | Existing create-only provider acceptance is separate; this utility does not touch checkout or settings. |
+| D-070 | Active, navigation amended · 9/10 | Existing goal UI/WARM-ui owns one clear action and real viewport proof, not this contract-only child. |
+| D-071 | Active, later design amendments apply · 9/10 | No sample contacts or invented company facts may ship; release still needs actual visual/privacy evidence. |
+| D-073 | Active, landing amended · 9/10 | Current brief/register and protected PR gates win over old handouts; no direct-main push. |
+
+- Action within existing authority: all-or-nothing bounded parsing, exact/ambiguity-safe matching, complete-domain exclusion and fixed non-PII errors. Correct the packet's secure-byte-wipe claim: JavaScript releases references, not guaranteed physical erasure. Strongest counterargument: a pure utility cannot prevent a later consumer from serializing contacts; WARM-ui and the retained browser-network release must prove that boundary. No D-ID, legal text, spending, migration, money rule or activation change.
+- Cursor: D-074. Historical lane-only D-072 was read but not counted; prior history and outstanding product/owner proof remain, not a platform-wide 10/10 claim.
