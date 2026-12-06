@@ -31,7 +31,7 @@ export const LANDING_H1 = `${LANDING_H1_LINES[0]} ${LANDING_H1_LINES[1]}.`;
 export const LANDING_HERO_LEAD_PARTS = ["Connect with people inside the companies you want to join.", "A real introduction. Not another application into the unknown."] as const;
 export const LANDING_HERO_LEAD = LANDING_HERO_LEAD_PARTS.join(" ");
 /** The search snippet (160 characters at most): how it works, then both money facts (D-063). */
-export const LANDING_SUMMARY = `Skipwait is a job referral platform where verified employees refer candidates. ${FREE_ASKS_CHIP}. ${REFERRERS_NEVER_PAID}`;
+export const LANDING_SUMMARY = `skipwait.me is a job referral platform where verified employees refer candidates. ${FREE_ASKS_CHIP}. ${REFERRERS_NEVER_PAID}`;
 
 export const LANDING_SEEKER_STEPS: readonly LandingStep[] = [
   { title: "Start with the role", body: "Paste the job link for the company you want to join." },
@@ -179,6 +179,7 @@ export function goalLandingFairRules(costCopy: { fairRule: string }): string[] {
 export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, string]> }> = [
   { title: "Product", links: [["/explore", "Explore companies"], ["/jobs", "Browse roles"], ["/pricing", "Pricing"], ["/plans", "Plans"]] },
   { title: "People", links: [["/referrer", "Join as a referrer"], ["/help", "Help"], ["/contact", "Contact"]] },
+  { title: "Guides", links: [["/what-is-skipwait", "What is skipwait.me"], ["/how-to-apply-for-jobs", "How to apply for jobs"], ["/job-applying-platforms", "Job applying platforms"], ["/skipwait-vs-job-boards", "Referral vs job boards"], ["/job-referral-platforms", "Job referral platforms"]] },
   { title: "Legal", links: [["/terms", "Terms"], ["/privacy", "Privacy"], ["/refunds", "Refunds"], ["/cancellations", "Cancellation"]] },
 ];
 
