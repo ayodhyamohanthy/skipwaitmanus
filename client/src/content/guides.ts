@@ -510,13 +510,13 @@ const JOB_APPLYING_PLATFORMS: Guide = {
   route: "/job-applying-platforms",
   summary: "Where to apply for jobs online, how to get your application read, and where a referral fits.",
   intro:
-    "Most people apply for jobs through the same few kinds of sites, and most applications are read by software before a person. Knowing what each kind of platform is for helps you decide where to spend your time.",
+    "Most people apply for jobs through the same few kinds of sites. Knowing what each kind of platform is for helps you decide where to spend your time.",
   sections: [
     {
       heading: "The main types of job applying platforms",
       paragraphs: [],
       points: [
-        "Job boards. They list openings from many employers in one place, so you can search and filter. They are good for seeing what is open, and the big job boards are where most applications pile up.",
+        "Job boards. They list openings from many employers in one place, so you can search and filter. They are good for seeing what is open.",
         "Company career sites. Each employer lists its own openings and takes applications straight into its hiring system. This is the official route, and every route ends here.",
         "Professional networks. You can see who works at a company and message people directly. How much help you get depends on who answers.",
         "Referral platforms. A referral platform connects you with employees at the company who can put your name forward. skipwait.me is one: a private request goes only to employees who verified a work email at that company, and each decides for themselves.",
