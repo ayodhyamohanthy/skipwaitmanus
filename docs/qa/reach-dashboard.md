@@ -123,11 +123,12 @@ by once-only same-action recovery. Standard CI automatically collects the new fi
 Test SHA-256: `b5248a034c02619a980e2195ef98d4def171bf4b739fe749cb58015e2ebee4d0`.
 
 The first unit run passed all 192 server/shared REACH tests; the client helper
-worker failed to start before Vitest's startup timeout on the busy host. The isolated
-client rerun and both project/E2E typechecks are still running at this checkpoint;
-no passing result is claimed yet. The temporary E2E typecheck initially failed to
-resolve Vite types outside the repository; its config was corrected without any
-source/dependency change. Required CI remains pending on the final candidate.
+worker failed to start before Vitest's startup timeout on the busy host. An isolated
+fork-pool rerun hit the same startup timeout without collecting a test, so the next
+focused check uses a thread pool with the repository's pinned en-US locale. Both
+project/E2E typechecks remain running at this checkpoint. The temporary E2E typecheck
+initially failed to resolve Vite types outside the repository; its config was corrected
+without any source/dependency change. Required CI remains pending on the final candidate.
 
 Registry validation passes through D-478; only REACH-ui/REACH-dashboard rows change,
 with all 772 IDs/order and unrelated rows preserved. Direct scope validation passes;
