@@ -2332,3 +2332,15 @@ and MySQL proof belongs to the packet/PR; protected CI and composed acceptance
 remain separate. Loop L6; measure successful additions and recovery, never an
 invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
 journey and entry/review docs use D-370's edit scope without changing other rows.
+
+## December 6 insider prep-note backend execution receipt (D-476)
+
+Official takeover `9203fcee5`, GPT-6.1 Sol · 999a, preserves the status-only
+`7e53211db` predecessor; main `92e826703` is integrated by `fff207dc3`.
+The private three-prompt contract reuses existing conversation messages and
+notifications, with current accepting-referrer/company/session proof and a
+request-locked, acceptance-bound once-only delivery. It changes no lifecycle,
+money, document access, provider, schema, legal text or live switch. The backend
+starts off; optional post-Referred UI and composed/live proof remain with
+`PREP-ui-release`. This executes D-476, not a new owner ruling or D-ID. Local
+verification and exact required CI belong to the packet/PR, not this receipt.

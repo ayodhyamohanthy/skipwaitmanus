@@ -1708,3 +1708,35 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action within existing authority: all-or-nothing bounded parsing, exact/ambiguity-safe matching, complete-domain exclusion and fixed non-PII errors. Correct the packet's secure-byte-wipe claim: JavaScript releases references, not guaranteed physical erasure. Strongest counterargument: a pure utility cannot prevent a later consumer from serializing contacts; WARM-ui and the retained browser-network release must prove that boundary. No D-ID, legal text, spending, migration, money rule or activation change.
 - Cursor: D-074. Historical lane-only D-072 was read but not counted; prior history and outstanding product/owner proof remain, not a platform-wide 10/10 claim.
+
+### 2026-12-06, GPT-6.1 Sol · 999a (insider prep backend and next review slice)
+
+- Read receipt: main `92e826703`, current instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, queue/roadmap, psychology/gauges, NETWORK packet and D-478. Takeover `9203fcee5` preserves status-only `7e53211db`; integration `fff207dc3` is published. No prior PREP runtime/PR existed.
+- No numbered entry is newer than the preceding review. The first five open FEEDBACK rows rest on D-031/D-204 (active, 10/10 constraints: existing free infrastructure), D-048/D-150 (active, 9/10: owning UI/releases owe viewport/keyboard proof), D-436 (active, 10/10 deletion requirement) and D-472 (active, 9/10: API/UI must prove private screenshots, independent identity/diagnostic choices and erasure). Requirements are not completed product scores.
+- Next twenty active entries from D-074, rating surviving clauses under current amendments:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-074 | Active, roles/gates amended · 9/10 | Current protected CI and runnable packets, not the retired model/review split, govern this child. |
+| D-075 | Active, order amended · 8/10 | Current version order and official picker win over historical lane sequencing. |
+| D-076 | Active, money/expiry amended · 9/10 | Existing lifecycle/ledger tests retain current lapse semantics; prep changes no transition. |
+| D-077 | Active, navigation amended · 9/10 | Existing goal UI release owns exact navigation, accessible controls and viewport proof. |
+| D-078 | Active, email/order amended · 9/10 | Existing D-406 sign-in and D-057 proof checks win; no new login method. |
+| D-079 | Active · 10/10 as a constraint | Provider-owned validation/off switch untouched; no allowance created. |
+| D-080 | Active, prerequisite satisfied · 10/10 as a constraint | Existing sign-in release evidence, never a prep note, establishes identity proof. |
+| D-081 | Active · 10/10 as a constraint | Work-email authority stays in the existing session/company gate, never a client field. |
+| D-082 | Active, landing amended · 10/10 as a requirement | Exact required CI; no direct-main push or bypass. |
+| D-083 | Active, mechanism amended · 10/10 as a constraint | Official claim and first-push-wins preserved; no manual assignment. |
+| D-084 | Active, catalog amended · 10/10 as a constraint | Unsold legacy creation stays off; recovery and payments untouched. |
+| D-085 | Active, roles/order amended · 9/10 | Ownership and automatic continuation apply; queue waits are not feature blocks. |
+| D-086 | Active, wording amended · 10/10 as a constraint | Real privacy-floored counts stay separate; no public prep content. |
+| D-087 | Active, order amended · 9/10 | L4 voluntary help only; no automated contact or claimed growth uplift. |
+| D-088 | Active · 9/10 | Dark executable backend child; existing UI/release retains composed acceptance. |
+| D-089 | Active, flow amended · 9/10 | Existing journeys must measure effort/trust, not just another schema. |
+| D-090 | Active, order amended · 8/10 | Existing BYOR release retains reservation/privacy/cap/live proof. |
+| D-091 | Active, reserved list amended · 9/10 | Queued value-add authority permits this dark child, not prices/legal changes. |
+| D-092 | Active · 10/10 as a constraint | Unicode and location-independent delivery; no country-only assumption. |
+| D-093 | Active · 9/10 | Existing language/release rows retain human review and expansion checks; no translation claim. |
+
+- Action within existing authority: strict confidentiality-confirmed contract and acceptance-bound transactional message/notice, current session/company/block checks and honest retries. Strongest counterargument: prep guarantees no interview, and URL shape checks cannot prove public visibility; referrer confirmation and unchanged UI/release proof remain necessary. No new D-ID, money, schema, provider, legal text or activation.
+- Cursor: D-094. Prior history and outstanding product/owner proof remain; no platform-wide 10/10 verdict.
