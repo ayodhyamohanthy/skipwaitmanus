@@ -1741,3 +1741,34 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Action within existing authority: reuse the installed `ipaddr.js` classification and existing canonicalizer, require one unambiguous query value, preserve saved work and visible preview recovery. Strongest counterargument: receiver tests cannot prove an unpacked extension, store delivery or a real employer outcome; existing package/QA/store rows retain those obligations. No new D-ID, reserved decision or queue order change.
 - Cursor: D-094. This is not a platform-wide 10/10 acceptance claim.
 
+### 2026-12-06, GPT-6.1 Sol · 6bf5 (CLARIFY contracts and next review slice)
+
+- Read receipt: main `ee3e57321`, current BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate, board/roadmap, psychology/gauges, D-475–D-478 and TOP-ten-ten-gaps. Official takeover `40ecf8c7c` preserves predecessor `8073ef07d` and merge `9cff1159c`; no prior implementation or PR existed. Integration `f534cdf30` retains main. Dependencies are symlinked, not installed; only this session's waiting picker processes were cancelled before a normal isolated-clone claim.
+- No numbered decision is newer than the preceding review. D-478 remains active, 9/10: private corroborated scores retain their existing floor/privacy/release proof; no CLARIFY scoring. The top-five feedback rows still rest on D-031/D-204 (10/10 constraints: existing free tools), D-048/D-150 (9/10: existing UI releases own pixels), D-436 (10/10 deletion requirement) and D-472 (9/10: independent identity/diagnostics need API/UI proof). D-475 authorizes the bounded clarification, not a general DM or activation. No reserved action changes.
+- Next twenty active entries from D-074, rating surviving clauses under current amendments rather than achieved product acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+|---|---|---|
+| D-074 | Active, role/gate amended · 9/10 | Executable contracts avoid guessing; current required CI, not historical model/review restrictions, governs landing. |
+| D-075 | Active, order amended · 8/10 | Current picker/version order wins; old completed-lane sequencing is not revived. |
+| D-076 | Active, decline/expiry amended · 9/10 | Existing lifecycle tests retain no new charge and current lapse clocks; no rejected decline refund. |
+| D-077 | Active, design amended · 9/10 | Existing UI releases own real viewport proof; opaque question ids avoid another public sequential reference. |
+| D-078 | Active, seeker code amended · 9/10 | Existing password/email release acceptance owns inbox proof and canonical identity. |
+| D-079 | Active, switch off · 9/10 | Existing provider/test-site release owns card verification; this feature changes no allowance. |
+| D-080 | Active · 10/10 as a constraint | Keep the completed session-gate prerequisite and actual sign-in acceptance; no new auth path. |
+| D-081 | Active, methods amended · 9/10 | Existing password/work-domain tests protect referrer entry; message text grants no work identity. |
+| D-082 | Active, landing amended · 10/10 as a constraint | Exact required CI and protected merge remain; contract tests are not live release proof. |
+| D-083 | Active, ownership amended · 10/10 as a constraint | The official picker, not a convenient local feature, selects this child. |
+| D-084 | Active, catalog amended · 10/10 as a constraint | Off-sale recovery remains intact; clarification never purchases or grants referrals. |
+| D-085 | Active, parallelism amended · 9/10 | Retain exact session/claim ownership and published checkpoints; no other holder's work is touched. |
+| D-086 | Active, framing amended · 9/10 | Existing demand/release checks retain real counts and privacy floors; no demand data in an exchange. |
+| D-087 | Active · 10/10 as a constraint | L4/L6 benefits need measured decisions; no fabricated results or automated contact outreach. |
+| D-088 | Active, slicing amended · 9/10 | Contract/migration/backend/UI/release remain explicit children; this child is not an end-to-end feature. |
+| D-089 | Active, sequence amended · 9/10 | Existing journey checks own happiness and effort evidence; one answer must not become open-ended chat. |
+| D-090 | Active, order amended · 9/10 | Existing BYOR release retains reservation/privacy/spend proof, unchanged by clarification. |
+| D-091 | Active, authority amended · 9/10 | Approved value builds inside a real claim; reserved money/legal/identity decisions stay reserved. |
+| D-092 | Active · 9/10 | Preserve multilingual text; existing UI/localization rows own readable global presentation. |
+| D-093 | Active · 9/10 | Unreviewed translations remain hidden; existing Hindi release owns human trust/money wording review. |
+
+- Action: choose the packet's existing-claim-window option, freeze strict identity-free envelopes and durable one-question/reply handoff, and label contact detection honestly as advisory. Strongest counterargument: regexes cannot guarantee anonymous free text and schemas cannot enforce concurrency; the existing backend/UI/release rows must prove authority, current-claim isolation, durable uniqueness, notices, error/offline recovery and actual pixels. No new D-ID, spending, legal text, migration or activation.
+- Cursor: D-094 after this slice. Prior history and outstanding product/owner proof remain; no platform-wide 10/10 or shipped-clarification claim.

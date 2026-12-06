@@ -16510,7 +16510,7 @@
       "lane": "clarify-contracts",
       "branch": "agent/queue/clarify-contracts",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -16519,7 +16519,7 @@
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (6)(a), packet Feature 1. Rescues borderline requests before Pass while keeping identities and resumes 100% locked until acceptance (D-019(e))."
+      "note": "D-475 (6)(a), checked through D-478. Strict 280/500 plain-text ask/reply bodies, current claim-event binding, opaque question UUID, identity-free output unions and advisory contact warnings. No grace: existing D-038 claim deadline wins. Packet freezes durable per-claim uniqueness/replay and consumer authorization; switch off. Backend, migration, UI and release remain separate."
     },
     {
       "id": "CLARIFY-migration",
@@ -17922,6 +17922,43 @@
         "scripts/prerenderOutput.test.ts",
         "shared/landingContent.ts",
         "shared/publicRoutes.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-robots",
+      "title": "robots.txt: explicit Allow groups for search and AI crawlers",
+      "tier": 3,
+      "lane": "ops-seo-robots",
+      "branch": "agent/instinct/seo-robots",
+      "dependsOn": [],
+      "owns": [
+        "client/public/robots.txt",
+        "scripts/robotsTxt.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-indexnow",
+      "title": "IndexNow: ping search engines with the sitemap URLs after each web deploy",
+      "tier": 3,
+      "lane": "ops-seo-indexnow",
+      "branch": "agent/instinct/seo-indexnow",
+      "dependsOn": [],
+      "owns": [
+        "scripts/indexnowPing.mjs",
+        "scripts/indexnowPing.test.ts",
+        ".github/workflows/indexnow-ping.yml"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
