@@ -15057,7 +15057,7 @@
       "lane": "d057-continuity-routes",
       "branch": "agent/queue/d057-continuity-routes",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-477",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
         "D-057-referrer-continuity.employment",
@@ -15070,10 +15070,16 @@
         "server/referrerContinuityAuth.ts",
         "server/referrerContinuitySource.ts",
         "server/_core/index.ts",
+        "shared/referrerContinuity.ts",
+        "shared/referrerContinuity.test.ts",
+        "server/referrerEmployment.ts",
+        "docs/plans/D-057-referrer-continuity-contracts.md",
+        "docs/plans/D-057-referrer-continuity-employment.md",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet steps 2 and 8: authenticated private no-store routes from the shared contract, server-selected source session, trusted-origin JSON and durable limits before mail or provider work; switches off refuse first. Registration in index.ts only."
+      "note": "Packet steps 2 and 8: authenticated private no-store routes from the shared contract, server-selected source session, trusted-origin JSON and durable limits before mail or provider work; switches off refuse first. Registration in index.ts only. MAKE GREEN also owns the directly affected shared employment-confirm code schema, service consumer and contract assertions/docs; receipts remain server-only, stored v1 receipts unchanged. Real route composition and acceptance remain unfinished; do not count this contract repair as completed routes."
     },
     {
       "id": "D-057-referrer-continuity.google-callback",

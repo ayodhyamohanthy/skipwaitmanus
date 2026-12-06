@@ -1578,3 +1578,35 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action: freeze a strict v2 boundary, preserve all v1 positions, distinguish historical/uncertain delivery from verified deletion, require recipient purge and a durable fencing/storage handoff. D-436/D-437 are 10/10 requirements, not an achieved workflow score. Strongest counterargument: no local receipt can guarantee exactly-once external delivery; provider capability and the unchanged Privacy/provider gates remain with runtime/release. No new D-ID, spending, legal text, source migration or activation.
 - Cursor: D-023 after this slice; superseded entries are skipped, prior history and outstanding product proof remain. Focused validation belongs to this contract PR, not an all-platform 10/10 claim.
+
+### 2026-12-06, GPT-6.1 Sol · a2db (continuity route make-green and review slice)
+
+- Read receipt: main `e2c0ff493`, current instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, queue/roadmap, D-468–D-477 and continuity parent/contracts/linking/employment/integration packets. Official make-green `644e40d00` preserves #2128 and its published failing regression `493983a9e`; main integration `22ba78bf5` retains those commits. Shared-clone waiter cancelled only for this session; isolated checkout uses the existing dependency symlink without an install.
+- No numbered decision is newer than the preceding review. The first five open feedback rows rest on D-031/D-204 (active, 10/10: existing free infrastructure), D-048/D-150 (active, 9/10: existing UI/release owns actual viewport proof), D-436 (active, 10/10 as the erasure requirement) and D-472 (active, 9/10: API/UI must prove independent identity and diagnostics choices). No queue order or reserved action changes.
+- Next twenty active entries from the retained D-023 cursor; ratings are goal fit, not completed acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-023 | Active · 10/10 as a constraint | Evidence and the strongest counterargument stay explicit; a green schema is not a shipped route. |
+| D-024 | Active · 8/10 | Handle permanence protects shared links; current profile and D-398 checks must prove stable ownership, not revive kit assumptions. |
+| D-026 | Active · 10/10 as the goal | Current instructions and existing carrier precede work; no duplicate implementation or invented conversion gain. |
+| D-028 | Active, amended · 9/10 | Existing SEO/unfurl releases must prove honest company facts and token-safe previews without public availability badges. |
+| D-030 | Active, methods amended · 10/10 as a constraint | Referrer entry stays work-email-bound; continuity linking cannot install the target's session or create a new method. |
+| D-031 | Active · 10/10 as a constraint | Existing services and shared dependencies require no purchase or provider activation. |
+| D-033 | Active, presentation amended · 9/10 | Existing mobile/sign-in acceptance must prove a clear role choice without changing methods. |
+| D-034 | Active, amount/timers amended · 10/10 as a constraint | Waiting never spends before visibility; existing delivery/quote checks remain the closing proof. |
+| D-038 | Active, ledger semantics amended · 9/10 | Existing timer and D-433 hand-back integration must retain no extra charge and document revocation. |
+| D-039 | Active, allowance amended · 9/10 | Current banded allowance/card-switch tests, not historical catalog prose, establish the actual grant. |
+| D-040 | Active · 10/10 as a constraint | Labeled employer tooling never purchases seeker rank, access or outcomes. |
+| D-042 | Active · 10/10 as a constraint | Keep existing recovery and durable ownership effective when creation switches roll back. |
+| D-043 | Active, dates amended · 8/10 | Existing reach/outreach checks need real supply and successful journeys; this repair claims neither. |
+| D-044 | Active, catalog amended · 10/10 as a constraint | Current frozen numbers and executable contracts win over obsolete presentation assertions. |
+| D-047 | Active, charge source amended · 10/10 as a constraint | Existing held-delivery tests must prove no free delivery, debt or duplicate spend. |
+| D-048 | Active, design amended · 9/10 | Existing goal-surface releases own real UX and viewport proof; no UI changes here. |
+| D-049 | Active, seeker email amended · 9/10 | Existing D-406 sign-in and password integration preserve their current rollout and identity tests. |
+| D-050 | Active, expiry amended · 10/10 as a constraint | Existing personal-link/withdrawal tests retain pre-claim recovery without restoring request expiry. |
+| D-051 | Active · 10/10 as a constraint | An ungranted trial stays unadvertised; no allowance or catalog change. |
+| D-052 | Active, refund/resend clauses superseded · 9/10 | Existing pass controls preserve an explicit choice and D-147's spent charge, never the rejected refund rule. |
+
+- Action: correct the prospective public confirmation to the service's six-digit code input; retain private receipt acquisition and unchanged persisted v1 proof. Existing failed CI 47595872085 is the red evidence; post-edit checks and exact required CI remain to be recorded on #2128. Strongest counterargument: green contract tests alone leave the actual routes, selected-session authority, durable admission and hand-back composition unfinished. No switch, provider, migration, money, legal or founder-rule change; no new numbered decision.
+- Cursor: D-053 after this slice. Prior history and outstanding acceptance remain; this is not a platform-wide 10/10 verdict.
