@@ -4,6 +4,7 @@ import { evaluateBudget, offlineProblems, runOfflineJourney, throttleSlow4G } fr
 import { installNetworkGuard, runNetwork } from "./live-qa-network.mjs";
 
 const row = (refund = false) => ({ id: refund ? 2 : 1, kind: refund ? "withdrawal_refund" : "credit_spend", credits: refund ? 1 : -1, bucket: "cycle", reference: { type: "referral_request", id: `91#${refund ? "refund#1" : "1"}` }, createdAt: "2026-12-02T10:00:00.000Z" });
+const workflowText = readFileSync(new URL("../.github/workflows/live-qa.yml", import.meta.url), "utf8");
 const proof = () => ({ noteBefore: "A synthetic demo note", noteOffline: "A synthetic demo note", offlineNotice: true, beforeIds: [10], offlineIds: [10], afterIds: [10, 91], offlineCreates: 0, requestId: 91, replayId: 91, entries: [row()], restored: true });
 
 describe("slow-network budgets", () => {
@@ -89,9 +90,8 @@ describe("offline journey recovery", () => {
 
 describe("network workflow boundary", () => {
   it("has a separate scheduled and dispatchable job with evidence and bug filing", () => {
-    const text = readFileSync(new URL("../.github/workflows/live-qa.yml", import.meta.url), "utf8");
-    expect(text).toMatch(/options: \[navigate, journeys, passkey, a11y, network(, referrer-journey)?\]/);
-    const job = text.slice(text.indexOf("\n  network:"));
+    expect(workflowText).toMatch(/options: \[navigate, journeys, passkey, a11y, network, referrer-journey, seeker-journey\]/);
+    const job = workflowText.slice(workflowText.indexOf("\n  network:"));
     expect(job).toContain("github.event_name == 'schedule'");
     expect(job).toContain("inputs.mode == 'network'");
     expect(job).toContain("node scripts/live-qa-network.mjs");

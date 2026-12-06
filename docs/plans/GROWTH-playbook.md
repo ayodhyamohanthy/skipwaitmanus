@@ -118,6 +118,19 @@ product result is reported, never suppressed or rerun merely to obtain green.
 The QA row is done when the runner, guard tests, complete attempted-run evidence
 and cleanup proof land; the parent requires a fully passing journey after fixes.
 
+Implementation read receipt (December 6): `GPT-6.1 Sol · 0e90` took official
+claim `382f05c69`, preserved every published carrier commit and merged main
+`730da63162ce45d1d8f71c75cbb88229465ffd64` in `609ec53a3`. BRIEF/PRD,
+AGENTS, continuity/collaboration, gate/queue, this packet and decisions through
+D-477 were read. Prior published work contained claim/merge checkpoints only,
+with no runner or PR. The existing referrer/network runners and typed sandbox,
+quote and ledger contracts are reused; no existing bug owner is replaced.
+Scope is the runner/helper/tests, existing workflow, local E2E and named QA docs;
+the directly affected network-mode assertion and issue-filer/closure regression
+are included so an incomplete UI run cannot close unattempted-step issues.
+The precheck above remains binding; UI/320, failure, outcome and release gaps stay
+open until observed evidence closes each one. No product redesign or activation.
+
 #### December 6 execution continuation
 
 The [D-200/D-407/D-412/D-462 ruling](../DECISIONS.md#december-6-seeker-journey-continuation-d-200d-407d-412d-462)
@@ -167,5 +180,5 @@ changes no runtime or founder-reserved rule and is not a 10/10 verdict.
 
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
 - JOURNEY-seeker-10: audit takeover — GPT-6.1 Sol · 0c45 — 2026-12-04 — [inspected runs and captures](../../design/goal-ui/captures/journey-seeker-10/PROOF.md); #2030/#2089 and UI/320/outcome gaps keep certification open; missing runner registered, remaining acceptance retained on a fresh carrier.
-- QA-seeker-journey-live — Codex GPT-6 · 6756 — 2026-12-06 — documented bounded continuation after [47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039) failed during setup before UI; [PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) head `a999ae3` has [green CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325), but a fresh canonical attempt, actual UI steps and cleanup proof remain unverified.
+- QA-seeker-journey-live: in progress — GPT-6.1 Sol · 8f95 — 2026-12-06 — main `4b444631e` integrated for draft PR #2183; [continuation evidence](../../design/goal-ui/captures/journey-seeker-10/runner/2026-12-06-8f95/PROOF.md): 350 focused tests, typecheck, token/migration/deploy audits and build pass; local full Vitest is incomplete (SIGTERM/143, six observed failures in five files), and the five-file diagnostic exits 1 (114 pass, six fail in four files); new-head required CI, the one authorized diagnostic live follow-up, UI proof and cleanup remain pending.
 - JOURNEY-referrer-10: audit only — GPT-6.1 Sol · 0b50 — 2026-12-06 — [four-run evidence and retained captures](../../design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md): UI 43/44 fails Inbox slow-4G budget ([#2178](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2178)); navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass with cleanup. Acceptance remains `todo` on `agent/queue/journey-referrer-10-acceptance`; real inbox/code, real referral outcome and the listed evidence gaps remain unverified. No 10/10 verdict or warm outreach.
