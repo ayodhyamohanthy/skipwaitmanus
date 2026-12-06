@@ -18000,6 +18000,41 @@
         "scripts/prerenderOutput.test.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-landing-company-logos",
+      "title": "Landing hero: definition h1 plus company logo and name grid (owner request Dec 7), logos only for companies in the directory, no endorsement wording",
+      "tier": 3,
+      "lane": "ops-landing-company-logos",
+      "branch": "agent/instinct/landing-company-logos",
+      "dependsOn": [],
+      "owns": [
+        "shared/landingContent.ts",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/home/CompanyLogoGrid.tsx",
+        "client/src/pages/goal/home/companyLogoGrid.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "scripts/prerenderPublicPages.test.ts",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "client/src/pages/homeSignedIn.goal.test.tsx",
+        "client/public/brand/companies/accenture.svg",
+        "client/public/brand/companies/coinbase.svg",
+        "client/public/brand/companies/ibm.svg",
+        "client/public/brand/companies/infosys.svg",
+        "client/public/brand/companies/mongodb.svg",
+        "client/public/brand/companies/openai.svg",
+        "client/public/brand/companies/pinterest.svg",
+        "client/public/brand/companies/stripe.svg",
+        "client/public/brand/companies/README.md"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
   ]
 }
