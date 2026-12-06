@@ -17367,6 +17367,7 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-477 (1)(b). Builds atop SEARCH-universal with paired search + location pill and honest Try: chips (no D-176 availability suffixes or off-flag Meanwhile labels)."
-    }
+    },
+    {"row": "ROADMAP", "packet": "docs/plans/OPS-footer-badges.md", "syncedTo": "D-477", "status": "in-review", "epic": "ROADMAP", "id": "OPS-footer-badges", "title": "Landing footer: a 'Featured on' row with the StartupBase and Startup Fame badges, crawlable in the prerendered HTML, at 1280 and 390", "tier": 3, "lane": "ops-footer-badges", "branch": "agent/instinct/footer-badges", "dependsOn": [], "owns": ["client/src/pages/goal/how-it-works/LandingProofSections.tsx", "client/src/pages/goal/how-it-works/landingFooterBadges.test.tsx", "docs/plans/OPS-footer-badges.md"], "note": "Owner coordinator request, Dec 6 2026. Static markup only; verbatim badge links and images."}
   ]
 }
