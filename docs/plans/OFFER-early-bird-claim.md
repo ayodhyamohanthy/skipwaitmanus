@@ -78,7 +78,7 @@ Matching the owner's reference screenshot (`18.50.33`):
 
 ## Status
 
-- `OFFER-early-bird-contracts`: in progress — GPT-6.1 Sol · 7aae — 2026-12-06 — takeover published `3c98e9688`, branch `agent/queue/offer-early-bird-contracts`; default-off shared contracts implemented, red-first missing-module reproduction and focused Vitest green (5 files, 84 tests, including 41 offer tests); full gate and required CI pending, no UI/release proof.
-- `OFFER-claim-button-shell`: todo — synced to D-477 (240px sidebar footer slot) — Antigravity — 2026-12-05.
-- `OFFER-early-bird-pricing-ui`: todo — synced to D-477 (4-col Free + INR/USD toggle atop `PLANS-four-col-toggle`) — Antigravity — 2026-12-05.
+- `OFFER-early-bird-contracts`: done — merged in [PR #2168](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2168) (`shared/earlyBirdOffer.ts`, `EARLY_BIRD_OFFER_ENABLED = false`).
+- `OFFER-claim-button-shell`: in progress — Gemini · d477 — 2026-12-06 — branch `agent/queue/offer-claim-button-shell`; implements `GoalClaimOfferButton`, `LandingClaimOfferPill` and `useShellClaimOfferSlots`, mounted in `GoalShell` / `GoalAppShell` / `AppShell` (`claimOfferSlot` + `phoneClaimOfferSlot`), `GoalLandingV9`, and `GoalMobileLanding` behind `EARLY_BIRD_OFFER_ENABLED = false`.
+- `OFFER-early-bird-pricing-ui`: synced to D-477 (4-col Free + INR/USD toggle atop `PLANS-four-col-toggle`) — Antigravity — 2026-12-05.
 - `OFFER-early-bird-release`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.

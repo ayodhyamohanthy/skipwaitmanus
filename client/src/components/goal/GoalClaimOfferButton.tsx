@@ -1,0 +1,276 @@
+import { Gift, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useLocation } from "wouter";
+import { readCookieConsent } from "@/components/CookieConsent";
+import { BANDED_OFFER_PATH } from "@/components/plans/bandedSales";
+import { parseSummary } from "@/components/plans/billingApi";
+import { readApiJson } from "@/lib/apiResponse";
+import { cn } from "@/lib/utils";
+import {
+  CLAIM_OFFER_HREF,
+  EARLY_BIRD_OFFER_ENABLED,
+  shouldShowClaimOffer,
+} from "@shared/earlyBirdOffer";
+import { bandedOfferResponseSchema } from "@shared/subscriptionManagement";
+
+export type ClaimOfferButtonVariant = "sidebar" | "compact" | "floating";
+
+export interface GoalClaimOfferButtonProps {
+  /** Override switch for deterministic tests; production defaults to shared EARLY_BIRD_OFFER_ENABLED. */
+  enabled?: boolean;
+  /** Suppress on referrer surfaces (D-055). */
+  onReferrerSurface?: boolean;
+  /** Suppress on /plans routes where the offer cards are already in view. */
+  onPlansRoute?: boolean;
+  /** Suppress when an active paid plan is held or subscription status is still unresolved. */
+  hasActivePaidPlan?: boolean;
+  variant?: ClaimOfferButtonVariant;
+  dismissible?: boolean;
+  className?: string;
+}
+
+const VARIANT_CLASSES: Readonly<Record<ClaimOfferButtonVariant, string>> = {
+  sidebar:
+    "g-hit flex min-h-10 w-full items-center justify-between gap-2 rounded-full border border-g-ink bg-g-surface px-3.5 py-2 text-g-small font-semibold text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover",
+  compact:
+    "g-hit inline-flex min-h-10 max-gdesk:min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-g-ink bg-g-surface px-3 py-1.5 text-g-badge font-semibold text-g-ink whitespace-nowrap transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover",
+  floating:
+    "g-hit inline-flex min-h-10 items-center gap-2 rounded-full border border-g-ink bg-g-surface px-4 py-2 text-g-small font-semibold text-g-ink shadow-g-popover transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover",
+};
+
+/**
+ * Resolves whether a signed-in seeker already holds a paid plan, failing closed while
+ * loading or when subscription state cannot be verified. Makes zero requests when
+ * disabled, on a referrer surface, on /plans, or when signed out.
+ */
+export function useClaimOfferPaidPlanBlocked({
+  enabled = EARLY_BIRD_OFFER_ENABLED,
+  isLoaded,
+  isSignedIn,
+  getToken,
+  onReferrerSurface,
+  currentPath,
+}: {
+  enabled?: boolean;
+  isLoaded: boolean;
+  isSignedIn: boolean;
+  getToken?: () => Promise<string | null>;
+  onReferrerSurface: boolean;
+  currentPath: string;
+}): boolean {
+  const onPlansRoute = /^\/plans(?:\/|\?|$)/.test(currentPath);
+  const shouldCheckSignedIn =
+    enabled === true &&
+    !onReferrerSurface &&
+    !onPlansRoute &&
+    isLoaded &&
+    isSignedIn;
+
+  const [signedInBlocked, setSignedInBlocked] = useState(true);
+
+  useEffect(() => {
+    if (!shouldCheckSignedIn) {
+      setSignedInBlocked(true);
+      return;
+    }
+    let cancelled = false;
+    setSignedInBlocked(true);
+
+    const resolvePaidPlan = async () => {
+      try {
+        const token = getToken ? await getToken() : null;
+        const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+        const [summaryRes, offerRes] = await Promise.all([
+          fetch("/api/credits/summary?role=job_seeker", { credentials: "include", headers }),
+          fetch(BANDED_OFFER_PATH, { credentials: "include", headers }),
+        ]);
+        if (!summaryRes.ok) {
+          if (!cancelled) setSignedInBlocked(true);
+          return;
+        }
+        const summaryJson = await readApiJson<Record<string, unknown>>(summaryRes, "Could not verify plan");
+        const summary = parseSummary(summaryJson);
+        if (!summary) {
+          if (!cancelled) setSignedInBlocked(true);
+          return;
+        }
+        const status = (summary.subscriptionStatus ?? "").toLowerCase();
+        if (summary.plan !== "free" && (status === "active" || status === "non_renewing")) {
+          if (!cancelled) setSignedInBlocked(true);
+          return;
+        }
+        if (offerRes.ok) {
+          const offerParsed = bandedOfferResponseSchema.safeParse(await offerRes.json().catch(() => null));
+          if (offerParsed.success && offerParsed.data.onSale && offerParsed.data.memberPlan !== null) {
+            if (!cancelled) setSignedInBlocked(true);
+            return;
+          }
+        }
+        if (!cancelled) setSignedInBlocked(false);
+      } catch {
+        if (!cancelled) setSignedInBlocked(true);
+      }
+    };
+
+    void resolvePaidPlan();
+    return () => {
+      cancelled = true;
+    };
+  }, [shouldCheckSignedIn, getToken]);
+
+  if (!enabled || onReferrerSurface || onPlansRoute) return true;
+  if (!isLoaded) return true;
+  if (!isSignedIn) return false;
+  return signedInBlocked;
+}
+
+/**
+ * Rounded outline "Claim offer" pill linking seekers/visitors to `/plans?offer=early-bird`.
+ * Never marks `data-g-primary`, preserving each screen's single black primary commit.
+ */
+export function GoalClaimOfferButton({
+  enabled = EARLY_BIRD_OFFER_ENABLED,
+  onReferrerSurface = false,
+  onPlansRoute = false,
+  hasActivePaidPlan = false,
+  variant = "sidebar",
+  dismissible = false,
+  className,
+}: GoalClaimOfferButtonProps) {
+  const [dismissed, setDismissed] = useState(false);
+
+  if (dismissed) return null;
+  const visible = shouldShowClaimOffer({
+    enabled,
+    onReferrerSurface,
+    onPlansRoute,
+    hasActivePaidPlan,
+  });
+  if (!visible) return null;
+
+  const badge = (
+    <span className="rounded bg-g-surface-sunken px-1.5 py-0.5 font-g-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-g-ink-2">
+      BETA
+    </span>
+  );
+
+  if (variant === "floating" && dismissible) {
+    return (
+      <div
+        data-testid="goal-claim-offer-floating"
+        className={cn("inline-flex items-center gap-1.5", className)}
+      >
+        <a href={CLAIM_OFFER_HREF} data-testid="goal-claim-offer-button" className={VARIANT_CLASSES.floating}>
+          <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+          <span>Claim offer</span>
+          {badge}
+        </a>
+        <button
+          type="button"
+          aria-label="Dismiss early bird offer"
+          onClick={() => setDismissed(true)}
+          className="g-hit inline-flex size-10 items-center justify-center rounded-full border border-g-hairline bg-g-surface text-g-ink-3 shadow-g-popover transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover hover:text-g-ink"
+        >
+          <X aria-hidden="true" className="size-4" strokeWidth={1.75} />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <a
+      href={CLAIM_OFFER_HREF}
+      data-testid="goal-claim-offer-button"
+      className={cn(VARIANT_CLASSES[variant], className)}
+    >
+      <span className="inline-flex min-w-0 items-center gap-2">
+        <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+        <span className="truncate">Claim offer</span>
+      </span>
+      {badge}
+    </a>
+  );
+}
+
+/**
+ * Signed-out desktop landing floating bottom-left offer pill; stays hidden while the cookie
+ * consent banner is undecided so two fixed overlays never collide.
+ */
+export function LandingClaimOfferPill({ enabled = EARLY_BIRD_OFFER_ENABLED }: { enabled?: boolean }) {
+  const [cookieOpen, setCookieOpen] = useState(() => readCookieConsent() === null);
+
+  useEffect(() => {
+    if (!enabled || !cookieOpen) return;
+    const syncCookieBanner = () => {
+      setCookieOpen(readCookieConsent() === null);
+    };
+    window.addEventListener("storage", syncCookieBanner);
+    document.addEventListener("click", syncCookieBanner);
+    return () => {
+      window.removeEventListener("storage", syncCookieBanner);
+      document.removeEventListener("click", syncCookieBanner);
+    };
+  }, [enabled, cookieOpen]);
+
+  if (!enabled || cookieOpen) return null;
+
+  return (
+    <div className="max-gdesk:hidden fixed bottom-5 left-5 z-30">
+      <GoalClaimOfferButton enabled={enabled} variant="floating" dismissible />
+    </div>
+  );
+}
+
+/**
+ * Shell helper that reads route + auth paid-plan status and builds matching desktop sidebar
+ * and mobile top-bar offer buttons without violating GoalShell's pure presentational boundary.
+ */
+export function useShellClaimOfferSlots({
+  enabled = EARLY_BIRD_OFFER_ENABLED,
+  isLoaded,
+  isSignedIn,
+  getToken,
+  onReferrerSurface,
+}: {
+  enabled?: boolean;
+  isLoaded: boolean;
+  isSignedIn: boolean;
+  getToken?: () => Promise<string | null>;
+  onReferrerSurface: boolean;
+}) {
+  const [path] = useLocation();
+  const onPlansRoute = /^\/plans(?:\/|\?|$)/.test(path);
+  const blockedByPlan = useClaimOfferPaidPlanBlocked({
+    enabled,
+    isLoaded,
+    isSignedIn,
+    getToken,
+    onReferrerSurface,
+    currentPath: path,
+  });
+
+  if (!enabled || onReferrerSurface || onPlansRoute || blockedByPlan) {
+    return { desktop: undefined, mobile: undefined };
+  }
+
+  return {
+    desktop: (
+      <GoalClaimOfferButton
+        enabled={enabled}
+        onReferrerSurface={onReferrerSurface}
+        onPlansRoute={onPlansRoute}
+        hasActivePaidPlan={false}
+        variant="sidebar"
+      />
+    ),
+    mobile: (
+      <GoalClaimOfferButton
+        enabled={enabled}
+        onReferrerSurface={onReferrerSurface}
+        onPlansRoute={onPlansRoute}
+        hasActivePaidPlan={false}
+        variant="compact"
+      />
+    ),
+  };
+}

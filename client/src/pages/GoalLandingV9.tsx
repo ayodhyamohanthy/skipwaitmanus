@@ -11,6 +11,7 @@ import CookieConsent from "@/components/CookieConsent";
 import type { FormEvent, ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { GoalBrandMark } from "@/components/goal/GoalBrandMark";
+import { LandingClaimOfferPill } from "@/components/goal/GoalClaimOfferButton";
 import { GoalLanguageConsent } from "@/components/goal/GoalLanguageConsent";
 import { BetaBadge, BetaNoticeLine } from "@/components/BetaNotice";
 import { Kicker, Reveal } from "./GoalLanding";
@@ -130,6 +131,7 @@ export default function GoalLandingV9() {
 
       <LandingFooter />
       <CookieConsent />
+      <LandingClaimOfferPill />
 
     </div>
   );
