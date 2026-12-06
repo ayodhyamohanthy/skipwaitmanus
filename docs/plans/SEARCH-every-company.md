@@ -399,7 +399,7 @@ Handoff: [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/211
 
 ### SEARCH-full-description (Tier 2, D-465 (6), switch `JOB_FULL_DESCRIPTION_ENABLED`, off)
 
-**Status:** GPT-6.1 Sol · e30b — Dec 6 takeover `98f326548`; current main `04d15b386` integrated, published planning preserved; runtime/provider/CI/captures/release unverified.
+**Status:** GPT-6.1 Sol · e30b — Dec 6 takeover `98f326548`, main integrated at `e4da7e6c8`; local contract checkpoint: 177 tests and final typecheck pass, flag off; runtime/provider/CI/captures/release unverified.
 
 Planned dark path under construction: the job detail panel (`/jobs`, catalog-backed company pages) must show the stored summary at once, then the full description from that job's own posting:
 1. Public `GET /api/jobs/:id/description` accepts only positive safe-integer numeric catalog IDs, never a user-supplied URL, provider token or standalone discovered-job string ID. Before any provider read or cached response, require an open catalog job, a listed company and a verified source belonging to that same company. Off must answer 404 before store/provider work; cached content never bypasses current eligibility.
@@ -419,6 +419,62 @@ Primary reports the live `/jobs?q=engineer` baseline still shows Summary only;
 this is not 1280/390 acceptance. Its fresh Lever documentation check confirms
 lists/additional are separate complete content; the conditional-only source gate
 remains. No runtime change; `JOB_FULL_DESCRIPTION_ENABLED=false`.
+
+#### December 6 e30b contract checkpoint plan and local proof
+
+Continue from current-main merge `e4da7e6c8` on the existing carrier. This bounded
+checkpoint owns only `shared/jobDescription.ts`, its contract test and this
+packet's plan/current status. The named user moment and 10/10 precheck above
+apply: seekers, referrers and agents must receive original Unicode text and
+honest provenance, or a closed unavailable reason without invented freshness.
+
+Export the disabled source constant, `JOB_DESCRIPTION_CACHE_TTL_MS = 900000`,
+finite `JOB_DESCRIPTION_LIMITS`, strict numeric-ID/route-params/block/response
+schemas and inferred `JobDescriptionBlock`, `JobDescriptionResponse` and
+`JobDescriptionUnavailableReason`. Reuse the company-name (1–160 characters)
+and credential-free HTTP(S) source-link (at most 2,048 characters) schemas from
+`shared/jobsResults.ts`. Reject padded URLs before its parser can normalize
+whitespace. Source URLs describe provenance, never an arbitrary-URL
+fetch input; catalog eligibility, source ownership and provider policy remain
+later server checks. The numeric route string is canonical positive decimal,
+with no coercion of leading zeros, signs, exponents, hex or unsafe integers.
+
+AST variants are strict headings (levels 2/3/4), paragraphs and ordered/unordered
+lists with text-only items. Preserve text, whitespace and Unicode; nonblank text
+may contain literal angle brackets, comparison operators or tag-like strings
+without becoming HTML. No HTML/href/attributes/children fields. Reject, never
+truncate, more than 256 blocks, 128 items per list, 16,000 UTF-16 code units per
+heading/paragraph, 8,000 per list item or 100,000 across all block text/items.
+Available content must be nonempty. Canonical UTC millisecond timestamps
+(`YYYY-MM-DDTHH:mm:ss.sssZ`, existing repository convention) require a real
+calendar date and `readAt < expiresAt <= readAt + 900000`. Unavailable responses
+contain only state, numeric job ID and one of `policy_disallowed`,
+`source_unavailable`, `posting_removed`, `no_description`, `invalid_content`,
+`over_cap`, `timeout`, `busy`.
+
+Write meaningful tests first and retain the actual missing-module red output,
+then implement and run the contract suite, existing job-catalog/results suites
+and typecheck using existing dependencies. No fetch, runtime/UI/list-contract,
+schema, environment or source-permission change. Lever remains conditional
+under D-452; all other description providers remain fixture-only. The flag
+stays false; composed CI, captures and release proof remain unverified.
+
+Local proof on merge `e4da7e6c8`, using existing dependencies:
+- Before module creation, `pnpm vitest run shared/jobDescription.test.ts --maxWorkers=1`
+  exited 1 with `Cannot find module './jobDescription'` (one failed suite, no tests).
+  Actual output: local `search-description-e30b-contract-red.log`.
+- The first three-suite run exposed two URL-whitespace normalization failures
+  (175 passed, 2 failed, exit 1). Preserved unchanged tests; added validation of
+  the original URL before the existing parser. Actual output retained separately
+  in local `search-description-e30b-contract-url-red.log`.
+- Final `pnpm vitest run shared/jobDescription.test.ts shared/jobCatalog.test.ts shared/jobsResults.test.ts --maxWorkers=1`
+  passed all 177 tests in three suites (99 new contract cases, 78 compatibility
+  cases), exit 0. Actual output: local `search-description-e30b-contract-green.log`.
+- `pnpm check` passed, exit 0; repeated after the final URL correction and passed,
+  exit 0. Actual outputs: local `search-description-e30b-contract-typecheck.log`
+  and `search-description-e30b-contract-typecheck-final.log`. `git diff --check`
+  passed. Logs live in the approved temporary `opencode` directory, outside the
+  repository; these are local results, not required CI or canonical release proof.
 
 #### Takeover/read receipt (in progress; no new decision)
 
@@ -724,7 +780,7 @@ The production build also passed. Integrated full CI, canonical captures and
 the 24-hour watch remain pending until their actual results are recorded.
 
 ## Status
-- SEARCH-full-description: takeover — GPT-6.1 Sol · e30b — Dec 6 — claim `98f326548`; current main integrated, runtime/provider/CI/captures/release unverified.
+- SEARCH-full-description: contract checkpoint — GPT-6.1 Sol · e30b — Dec 6 — claim `98f326548`, merge `e4da7e6c8`; 177 targeted tests and final typecheck pass, flag off; runtime/provider/CI/captures/release unverified.
 - SEARCH-careers-site-release: make green — GPT-6.1 Sol · cc3a — 2026-12-06 — takeover `0a833c3dd` on [draft #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), integrating main `af18cfb00` and preserving both packet updates; switch false, exact-head CI/source matrix/UI/canonical/24 h acceptance unverified.
 - SEARCH-careers-site-release: in progress — GPT-6.1 Sol · ea07 — 2026-12-05 — [draft PR #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), source `7495dffa8`, [CI 47531757638 green](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47531757638); 57-attempt audit incomplete (complete JobPosting/restricted-linked-unread missing); switch false, UI/canonical/24 h acceptance unverified.
 - SEARCH-careers-site-release: in progress — Cline GPT-6 · 63e0 — 2026-12-05 — continuation `a10d7b489`, integrated main `c5b761ecc` at `4bc078c40`; 156 focused tests/typecheck/build pass; audit provenance and receipt preservation repaired, source matrix/canonical captures/24 h acceptance remain unverified, switch false.
