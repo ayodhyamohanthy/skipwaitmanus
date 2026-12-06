@@ -461,7 +461,7 @@
       "lane": "offer-early-bird-contracts",
       "branch": "agent/queue/offer-early-bird-contracts",
       "status": "todo",
-      "syncedTo": "D-474",
+      "syncedTo": "D-477",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -470,7 +470,7 @@
         "docs/plans/OFFER-early-bird-claim.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner, Dec 5 (D-474): bottom-left 'Claim offer' button and BETA early bird pricing presentation keeping exact frozen prices. Declares EARLY_BIRD_OFFER_ENABLED = false, CLAIM_OFFER_HREF = '/plans?offer=early-bird', copy helpers sourced strictly from PLAN_FAMILY / FREE_REFERRALS_PER_MONTH (zero hardcoded price literals), and shouldShowClaimOffer (hiding on referrer surfaces D-055, on /plans, and for active paid subscribers). Red-first unit tests."
+      "note": "D-474–D-477: exports default-off EARLY_BIRD_OFFER_ENABLED, CLAIM_OFFER_HREF, frozen EARLY_BIRD_OFFER_COPY (heading/cardBadge/rateLock/summary/freeAllowance), readonly ClaimOfferVisibility and fail-closed shouldShowClaimOffer. Catalog-derived issued-membership caps/application status and qualified free allowance; no live availability, sales activation, billing or UI change. .env.example documents the source constant only. Red-first contract tests; full gate and required CI remain pending, status stays todo."
     },
     {
       "id": "OFFER-claim-button-shell",
@@ -1464,7 +1464,7 @@
       "packet": "docs/plans/SEARCH-every-company.md",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-465",
+      "syncedTo": "D-477",
       "dependsOn": [],
       "epic": "ROADMAP",
       "id": "SEARCH-full-description",
@@ -1485,7 +1485,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "Owner, Dec 3: 'check how job boards get the jd's'. Our readers already receive the full text and keep 400 characters; this shows it without storing it. JOB_FULL_DESCRIPTION_ENABLED off."
+      "note": "Owner, Dec 3: 'check how job boards get the jd's'. Our readers already receive the full text and keep 400 characters; this shows it without storing it. JOB_FULL_DESCRIPTION_ENABLED off. D-200 workspace ruling, Dec 6: report 4f909a4e3 names older head cbd5fd98e; preserve published checkpoint c4c990bb1 and all later work, continue the same carrier in a clean isolated checkout, and never copy or change predecessor unpublished files. Merge current main and reconcile the checkpoint's packet/registry proposal explicitly; runtime and release remain unverified."
     },
     {
       "id": "SEARCH-full-description-release",
@@ -1578,7 +1578,7 @@
       "lane": "reach-ui",
       "branch": "agent/queue/reach-ui",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-470",
       "dependsOn": [
         "REACH-backend"
       ],
@@ -3398,7 +3398,7 @@
       "lane": "reasons-coach-migration",
       "branch": "agent/queue/reasons-coach-migration",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-477",
       "dependsOn": [
         "REASONS-coach-contracts"
       ],
@@ -3409,7 +3409,7 @@
         "docs/plans/REASONS-coach-release.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet sections 4.2 and 6-7: one four-digit additive migration for all five tables including reasonsCoachControl; no number reserved, recheck main/open claims and allocate in KIT section 5 only. Apply twice without resetting control, reject incompatible shapes and verify exact keys/constraints on real MySQL. Production migration acceptance precedes schema-dependent runtime landing. Zero/off only; no provider or spending.",
+      "note": "0138 reasons_coach_budget reserved from published a3f3 recovery; MySQL 8.0.46 passes 32 exact-schema, apply/replay, preservation, partial-install and drift cases. Only a fresh table gets the disabled singleton; no funds, provider or spending. Exact required CI and guarded production migration/checksum/schema acceptance remain unverified and precede schema-dependent runtime landing; keep this row open until those pass.",
       "epic": "REASONS-coach-release"
     },
     {
