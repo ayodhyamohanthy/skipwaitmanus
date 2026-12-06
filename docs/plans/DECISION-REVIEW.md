@@ -1546,3 +1546,197 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Actions: preserve the red result from [UI run 47603184132](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47603184132): 43/44 checks, no remaining run-owned request, but Inbox usable at 5,305 ms on slow 4G versus 5,000 ms allowed. Automated [#2178](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2178) already enters the existing synthetic bug queue; no duplicate task, softened budget or retry-for-green. Strongest counterargument: one run cannot identify the performance cause, so its assigned fixer must inspect that boundary before changing code. Real work-inbox verification and a confirmed real referral stay founder-only evidence, not demo substitutes.
 - Cursor: D-465 after this twenty-entry slice. Prior history and outstanding product/owner checks remain; this is not a platform-wide 10/10 verdict.
+
+### 2026-12-06, GPT-6.1 Sol · a280 (location hierarchy build and remaining review slice)
+
+- Read receipt: main `39c8b9fd3`, brief/instructions/PRD, continuity/collaboration/delegation/gate, queue/roadmap, SEARCH packet and D-464–D-477. Official takeover `af6cba896`; prior published carrier contains claims and one status line, no implementation or PR. Main integrated and pushed as `6ceacaba6`; only this session's shared-clone wait was cancelled, then an isolated clone claimed normally with linked dependencies and no install. Earlier dirty worktrees remain untouched.
+- No numbered entry is newer than the preceding review. The first five open feedback rows rest on D-031/D-204 (active, 10/10: existing free infrastructure), D-048/D-150 (active, 9/10: preserve the real Goal UI and verify viewports), D-436 (active, 10/10 as the erasure requirement) and D-472 (active, 9/10: the existing API/UI/release owns independent diagnostics/identity consent and screenshots). These are requirements, not new acceptance proof.
+- Remaining entries from the D-465 cursor (13 exist; D-478 does not):
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-465 | Active · 9/10 | Proven boards and complete permitted descriptions can improve useful searches; existing discovery/description releases must prove source permissions, identity and honest limits. |
+| D-466 | Active · 8/10 | Existing free infrastructure avoids another bill; AI activation still needs its recorded hard stop and founder-reserved provider/legal inputs. |
+| D-467 | Active · 9/10 | Audience-specific journey proof catches misleading allowance and spacing; the existing referrer re-run and defect fixes still own the actual first-decision bar. |
+| D-468 | Active · 8/10 | Device-rounded, one-use server matching limits exposure; near-me release retains legal and real-phone proof. This task reads no position. |
+| D-469 | Active · 10/10 as a source constraint | A prohibited Workday reader stays absent; existing official careers links preserve the next action. |
+| D-470 | Active · 9/10 | Official claiming succeeded from isolated preparation without disturbing the live holder; queue/quota fixes do not waive origin ownership or CI. |
+| D-471 | Active · 9/10 | A durable maximum-fields preview is honest; existing OPEN read/interest tests must prove consent ceilings and withholding. |
+| D-472 | Active · 9/10 | In-place feedback reduces reporting effort; existing migration/API/UI/release still must prove private screenshots and independent anonymity choices. |
+| D-473 | Active · 8/10 | Capped outcome-earned rewards protect revenue; supply release retains replay, expiry, non-refundability and the 10% review metric. |
+| D-474 | Active · 9/10 | Honest early-bird framing can explain value; the existing offer release must prove frozen prices, no false urgency and referrer suppression. |
+| D-475 | Active · 9/10 | Runnable dark children remove artificial dispatch gaps; each existing release retains its own proof and founder-only action. |
+| D-476 | Active · 9/10 | Factual requests and voluntary networks reduce begging; the existing child releases must prove consent, privacy and real usefulness without automatic contact messaging. |
+| D-477 | Active · 9/10 | Adopted navigation/search patterns can lower effort; their existing rows must prove responsive truth and no fake fixtures, without importing auth or payment bypasses. |
+
+- Action: execute D-464's already-permitted compute-on-read path, extending the packet's incomplete targets to actual search readers and the existing heading consumer under D-370. Preserve raw source text, conservative ambiguity, remote geography and protected CI. Strongest counterargument: resolving location vocabulary adds read work; match distinct values only when a filter exists and retain the separate migration boundary. No new policy, owner question, queue order, price, money, identity, legal, dependency, provider or switch change.
+- Cursor: D-478 when it exists; all 13 available entries in this slice are rated, not declared implemented. Earlier history and outstanding product proof remain; this is not platform-wide 10/10 acceptance.
+
+### 2026-12-06, GPT-6.1 Sol · ab1b (erasure recovery contracts and review slice)
+
+- Read receipt: main `0fc532e59`, current brief/instructions/PRD, continuity/collaboration/delegation/gate, queue/roadmap, recovery/workflow packets, #1954's merged acceptance and D-438–D-477. Official takeover `84343ed52` preserves the claims-only carrier; no prior contract source or PR existed. Shared-clone claim timed out; the isolated clone claimed normally after two origin claim races, with shared dependencies linked and no install.
+- No numbered decision is newer than the preceding review. The first five open feedback rows rest on D-031/D-204 (active, 10/10: existing free infrastructure), D-048/D-150 (active, 9/10: real UI proof remains with their release), D-436 (active, 10/10 as the deletion requirement) and D-472 (active, 9/10: independent identity/diagnostic choices still need API/UI proof). No queue, reserved action or product rule changes.
+- Next twenty active entries from the D-465 cursor, wrapping to the earliest active IDs after D-477. Ratings are goal fit, not completed acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+|---|---|---|
+| D-465 | Active · 9/10 | Discovery/full descriptions retain source ownership, completeness and release proofs; no forbidden reader or coverage claim follows from a schema. |
+| D-466 | Active · 8/10 | Existing credits avoid cost only with durable caps and a true card stop; OPS release retains provider/privacy/secret proof. |
+| D-467 | Active · 9/10 | The existing journey re-run exposes the Inbox budget failure; its fix-containing release must pass without relaxing the budget. |
+| D-468 | Active · 8/10 | Rounded one-use location protects privacy; the registered release still needs the legal sentence and physical-phone proof. |
+| D-469 | Active · 10/10 as a constraint | Forbidden Workday extraction stays retired; permitted alternatives retain their own source proof. |
+| D-470 | Active · 8/10 | Lock queueing preserves claims, but this run also spent time scanning history. Existing picker performance work owns measurement; no lock or origin bypass. |
+| D-471 | Active · 9/10 | The stored consent ceiling prevents widening; existing OPEN rows must prove preview/grant races and both privacy floors. |
+| D-472 | Active · 9/10 | In-place feedback preserves autonomy only when API/UI proof shows genuine identity opt-out and separate diagnostics choice. |
+| D-473 | Active · 8/10 | Outcome/cap/expiry contracts protect paid sends; the existing supply-reward release owns durable spending and reversal proof. |
+| D-474 | Active · 8/10 | Honest offer presentation preserves frozen pricing; existing release checks own referrer suppression, checkout and no invented scarcity. |
+| D-475 | Active · 9/10 | Executable file-owned dark slices avoid abandoned features; each existing release must still prove the composed surface. |
+| D-476 | Active · 9/10 | Network growth must be voluntary and private; existing circle/drive/pitch releases own access, consent and no automated-contact proof. |
+| D-477 | Active · 9/10 | Approved patterns keep one design system; existing shell/plans/search/ask rows own real viewport and behavior proof. |
+| D-004 | Active, amended · 9/10 | Chargebee remains the payment boundary; banded and recovery callers retain their separate test-mode provider checks. |
+| D-006 | Active, amended · 10/10 as a constraint | No purchased seeker rank or outcome; company caps and referrer-plan secrecy remain executable money/access tests. |
+| D-007 | Active · 10/10 as a constraint | No GST without registration; existing pricing/catalog tests keep the tax switch and wording honest. |
+| D-010 | Active · 10/10 as the goal | Getting people referred faster still requires real supply and journey results; no contract-only conversion claim. |
+| D-019 | Active · 10/10 as a requirement | Basics and truthful deletion are trust boundaries; this child does not replace service, database or canonical proof. |
+| D-021 | Active, timers amended · 9/10 | Declines reopen to colleagues without refunds; existing lifecycle tests remain unchanged, never rerun to repair a notice. |
+| D-022 | Active, first look amended · 9/10 | Referrer-posted roles retain employer proof and the current first-look clock; existing opportunity/release checks own live behavior. |
+
+- Action: freeze a strict v2 boundary, preserve all v1 positions, distinguish historical/uncertain delivery from verified deletion, require recipient purge and a durable fencing/storage handoff. D-436/D-437 are 10/10 requirements, not an achieved workflow score. Strongest counterargument: no local receipt can guarantee exactly-once external delivery; provider capability and the unchanged Privacy/provider gates remain with runtime/release. No new D-ID, spending, legal text, source migration or activation.
+- Cursor: D-023 after this slice; superseded entries are skipped, prior history and outstanding product proof remain. Focused validation belongs to this contract PR, not an all-platform 10/10 claim.
+
+### 2026-12-06, GPT-6.1 Sol · 5dee (Group orders and next review slice)
+
+- Read receipt: main `ff4badbb4`, BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate,
+  board/roadmap, Group direction/split/schema/paid-path runbook, prior #1634 and D-413/D-475–D-477.
+  Official takeover `98a52d669` retains all predecessor commits; `e5c03709f` integrates main.
+- No numbered decision is newer than the preceding review. Top-five feedback rows still rest on
+  D-031/D-204 (active, 10/10: existing free infrastructure), D-048/D-150 (active, 9/10: existing UI
+  releases retain viewport proof), D-436 (active, 10/10 as the deletion requirement) and D-472
+  (active, 9/10: API/UI must prove independent identity/diagnostics). No reserved action is changed.
+- Next twenty active entries from D-023, skipping retired/merged entries; ratings are goal fit,
+  not completed acceptance. Existing registered tests/releases remain the cheapest closing checks:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+|---|---|---|
+| D-023 | Active · 10/10 as a method | State observed failures and uncertainty; no success from a claim or receipt alone. |
+| D-026 | Active · 10/10 as the goal | Current instructions and outcomes, not an old carrier note, decide continuation. |
+| D-028 | Active, amended · 9/10 | Existing SEO/unfurl releases still owe real-content and no-token-consumption proof. |
+| D-030 | Active, amended · 10/10 as a constraint | Group payment never supplies identity or a new sign-in path; claim owns inbox proof. |
+| D-031 | Active · 10/10 as a constraint | Existing dependencies/local MySQL only; no service or card spend. |
+| D-033 | Active, amended · 9/10 | Current sign-in presentation still needs both audiences' live journeys. |
+| D-034 | Active, amended · 10/10 as a constraint | Creating an order/allocation grants no request visibility or spend. |
+| D-038 | Active, amended · 9/10 | Existing lifecycle/release checks retain lapse and ledger recovery proof. |
+| D-039 | Active, amended · 9/10 | Monthly free sources remain unchanged; grants retain cycle/replay acceptance. |
+| D-040 | Active, amended · 9/10 | Company tooling cannot buy candidate rank or access; existing employer checks remain. |
+| D-042 | Active · 10/10 as a constraint | New creation can be off without erasing paid evidence or owned recovery reads. |
+| D-043 | Active, amended · 8/10 | Existing supply/outreach work must measure reachable referrers, not more schemas. |
+| D-044 | Active, design amended · 10/10 as a constraint | Prices come from the frozen book; a draft's zero amounts are explicitly non-payable. |
+| D-047 | Active, amended · 10/10 as a constraint | No grant/debt follows from awaiting-payment allocation; real spend stays with delivery. |
+| D-048 | Active, amended · 9/10 | Existing buyer/candidate UI rows own goal-system and real viewport proof. |
+| D-049 | Active, amended · 9/10 | Candidate activation retains current login/alias proof, not buyer email authority. |
+| D-050 | Active, expiry amended · 9/10 | Existing referral withdrawal/ledger tests own pickup semantics; order rows never alter them. |
+| D-051 | Active · 10/10 as a constraint | No trial, benefit or payable amount is inferred from an unconfirmed draft. |
+| D-052 | Active, money clauses superseded · 9/10 | Existing pass controls remain; no decline refund or resend rule is revived. |
+| D-055 | Active, amended · 10/10 as a constraint | No referrer reward, fee or perk is introduced by Group purchases. |
+
+- Actions: implement only the assigned unmounted order/store foundation and real MySQL isolation/race/
+  rollback checks. D-413/D-475 preserve approved terms and dark building; no new commercial choice.
+  Strongest counterargument: order proof alone cannot certify a hosted checkout, candidate claim or
+  end-to-end journey. Existing checkout/payments/claim/QA/release rows retain those obligations.
+- Cursor: D-057 after this slice. No all-history or platform-wide 10/10 acceptance claim.
+
+### 2026-12-06, GPT-6.1 Sol · a2db (continuity route make-green and review slice)
+
+- Read receipt: main `e2c0ff493`, current instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, queue/roadmap, D-468–D-477 and continuity parent/contracts/linking/employment/integration packets. Official make-green `644e40d00` preserves #2128 and its published failing regression `493983a9e`; main integration `22ba78bf5` retains those commits. Shared-clone waiter cancelled only for this session; isolated checkout uses the existing dependency symlink without an install.
+- No numbered decision is newer than the preceding review. The first five open feedback rows rest on D-031/D-204 (active, 10/10: existing free infrastructure), D-048/D-150 (active, 9/10: existing UI/release owns actual viewport proof), D-436 (active, 10/10 as the erasure requirement) and D-472 (active, 9/10: API/UI must prove independent identity and diagnostics choices). No queue order or reserved action changes.
+- Next twenty active entries from the retained D-023 cursor; ratings are goal fit, not completed acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-023 | Active · 10/10 as a constraint | Evidence and the strongest counterargument stay explicit; a green schema is not a shipped route. |
+| D-024 | Active · 8/10 | Handle permanence protects shared links; current profile and D-398 checks must prove stable ownership, not revive kit assumptions. |
+| D-026 | Active · 10/10 as the goal | Current instructions and existing carrier precede work; no duplicate implementation or invented conversion gain. |
+| D-028 | Active, amended · 9/10 | Existing SEO/unfurl releases must prove honest company facts and token-safe previews without public availability badges. |
+| D-030 | Active, methods amended · 10/10 as a constraint | Referrer entry stays work-email-bound; continuity linking cannot install the target's session or create a new method. |
+| D-031 | Active · 10/10 as a constraint | Existing services and shared dependencies require no purchase or provider activation. |
+| D-033 | Active, presentation amended · 9/10 | Existing mobile/sign-in acceptance must prove a clear role choice without changing methods. |
+| D-034 | Active, amount/timers amended · 10/10 as a constraint | Waiting never spends before visibility; existing delivery/quote checks remain the closing proof. |
+| D-038 | Active, ledger semantics amended · 9/10 | Existing timer and D-433 hand-back integration must retain no extra charge and document revocation. |
+| D-039 | Active, allowance amended · 9/10 | Current banded allowance/card-switch tests, not historical catalog prose, establish the actual grant. |
+| D-040 | Active · 10/10 as a constraint | Labeled employer tooling never purchases seeker rank, access or outcomes. |
+| D-042 | Active · 10/10 as a constraint | Keep existing recovery and durable ownership effective when creation switches roll back. |
+| D-043 | Active, dates amended · 8/10 | Existing reach/outreach checks need real supply and successful journeys; this repair claims neither. |
+| D-044 | Active, catalog amended · 10/10 as a constraint | Current frozen numbers and executable contracts win over obsolete presentation assertions. |
+| D-047 | Active, charge source amended · 10/10 as a constraint | Existing held-delivery tests must prove no free delivery, debt or duplicate spend. |
+| D-048 | Active, design amended · 9/10 | Existing goal-surface releases own real UX and viewport proof; no UI changes here. |
+| D-049 | Active, seeker email amended · 9/10 | Existing D-406 sign-in and password integration preserve their current rollout and identity tests. |
+| D-050 | Active, expiry amended · 10/10 as a constraint | Existing personal-link/withdrawal tests retain pre-claim recovery without restoring request expiry. |
+| D-051 | Active · 10/10 as a constraint | An ungranted trial stays unadvertised; no allowance or catalog change. |
+| D-052 | Active, refund/resend clauses superseded · 9/10 | Existing pass controls preserve an explicit choice and D-147's spent charge, never the rejected refund rule. |
+
+- Action: correct the prospective public confirmation to the service's six-digit code input; retain private receipt acquisition and unchanged persisted v1 proof. Existing failed CI 47595872085 is the red evidence; post-edit checks and exact required CI remain to be recorded on #2128. Strongest counterargument: green contract tests alone leave the actual routes, selected-session authority, durable admission and hand-back composition unfinished. No switch, provider, migration, money, legal or founder-rule change; no new numbered decision.
+- Cursor: D-053 after this slice. Prior history and outstanding acceptance remain; this is not a platform-wide 10/10 verdict.
+
+### 2026-12-06, GPT-6.1 Sol · 60ee (WARM contracts and next review slice)
+
+- Read receipt: main `760b554e9`, current BRIEF/PRD/instructions, continuity/collaboration/delegation/gate, board/roadmap, psychology, WARM packet and D-468–D-477. Official takeover `66d8dd33b` preserves claims/merges only; no prior parser or PR existed. Shared-clone waiter cancelled only for this session; the official isolated-clone claim won after three origin races. Dependencies use the existing symlink, with no install.
+- D-478 arrived after the initial review (active, 9/10: private corroborated scoring needs the existing TRUST-scoring privacy/floor/release proof; imported contacts never supply scores). It changes no WARM scope. Top-five open feedback rows now start at migration and still rest on D-031/D-204 (active, 10/10: existing free infrastructure), D-048/D-150 (active, 9/10: existing UI releases retain viewport proof), D-436 (active, 10/10 as the deletion requirement) and D-472 (active, 9/10: independent identity/diagnostic choices need API/UI proof). WARM rests on D-087/D-090 (9/10: user-chosen invitations), D-414/D-415 (10/10 as own-employer constraints), D-475 (9/10: build dark) and D-477 (9/10: UI child owns actual visual proof). No new reserved action or queue order.
+- Next twenty active entries from D-053; ratings concern surviving clauses under current amendments, not completed feature acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-053 | Active, order amended · 8/10 | Version/current-owner ordering and the official picker win; historical kit and decline-refund steps are not restored. |
+| D-054 | Active, tool choice amended · 9/10 | Existing funnel/reach work must measure real success without contact or query identity leakage. |
+| D-055 | Active, optional-plan scope amended · 10/10 as a constraint | No referrer payment, reward or automated contact message is introduced. |
+| D-056 | Active, freeze amended · 9/10 | Frozen current pricing remains unchanged; a local match cannot grant an allowance or imply a free send. |
+| D-057 | Active, employment hand-back amended · 9/10 | Existing continuity integration owns current-employer authority; imported company strings are never employment proof. |
+| D-058 | Active, roles/gates amended · 9/10 | Routine implementation proceeds inside a legitimate claim, with current required CI and privacy gates. |
+| D-059 | Active, retained constraints amended · 9/10 | Keep genuine data, legal and frozen-rule boundaries without reviving superseded pricing or role restrictions. |
+| D-060 | Active · 9/10 | Existing email rows own real-event notices/caps; CSV parsing creates no pending action or message. |
+| D-061 | Active, expiry removed · 9/10 | Existing reconfirm/delivery acceptance owns first-visibility charging; matching does not close or deliver requests. |
+| D-062 | Active · 9/10 | Existing delivery/capacity tests remain authoritative; a matched contact is not available verified supply. |
+| D-063 | Active, wording amended · 9/10 | Existing referral-only money copy owns actual costs; this child promises no referral or coverage. |
+| D-064 | Active, dates/order amended · 8/10 | Existing supply/reach checks need real verified outcomes; another utility alone does not establish growth. |
+| D-065 | Active · 10/10 as a constraint | Read-only money checks and owner-only real payments remain untouched. |
+| D-066 | Active, resend/refund amended · 9/10 | Existing lifecycle tests retain D-147/no-new-charge semantics; no transition happens during parsing. |
+| D-067 | Active · 9/10 | Preserve retired-plan recovery and verified-person identity; contact emails never create or merge accounts. |
+| D-068 | Active · 10/10 as a requirement | Publish the exact parser/consumer boundary with its code; no claim of a shipped browser flow. |
+| D-069 | Active, catalog amended · 9/10 | Existing create-only provider acceptance is separate; this utility does not touch checkout or settings. |
+| D-070 | Active, navigation amended · 9/10 | Existing goal UI/WARM-ui owns one clear action and real viewport proof, not this contract-only child. |
+| D-071 | Active, later design amendments apply · 9/10 | No sample contacts or invented company facts may ship; release still needs actual visual/privacy evidence. |
+| D-073 | Active, landing amended · 9/10 | Current brief/register and protected PR gates win over old handouts; no direct-main push. |
+
+- Action within existing authority: all-or-nothing bounded parsing, exact/ambiguity-safe matching, complete-domain exclusion and fixed non-PII errors. Correct the packet's secure-byte-wipe claim: JavaScript releases references, not guaranteed physical erasure. Strongest counterargument: a pure utility cannot prevent a later consumer from serializing contacts; WARM-ui and the retained browser-network release must prove that boundary. No D-ID, legal text, spending, migration, money rule or activation change.
+- Cursor: D-074. Historical lane-only D-072 was read but not counted; prior history and outstanding product/owner proof remain, not a platform-wide 10/10 claim.
+
+### 2026-12-06, GPT-6.1 Sol · 6bf5 (CLARIFY contracts and next review slice)
+
+- Read receipt: main `ee3e57321`, current BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate, board/roadmap, psychology/gauges, D-475–D-478 and TOP-ten-ten-gaps. Official takeover `40ecf8c7c` preserves predecessor `8073ef07d` and merge `9cff1159c`; no prior implementation or PR existed. Integration `f534cdf30` retains main. Dependencies are symlinked, not installed; only this session's waiting picker processes were cancelled before a normal isolated-clone claim.
+- No numbered decision is newer than the preceding review. D-478 remains active, 9/10: private corroborated scores retain their existing floor/privacy/release proof; no CLARIFY scoring. The top-five feedback rows still rest on D-031/D-204 (10/10 constraints: existing free tools), D-048/D-150 (9/10: existing UI releases own pixels), D-436 (10/10 deletion requirement) and D-472 (9/10: independent identity/diagnostics need API/UI proof). D-475 authorizes the bounded clarification, not a general DM or activation. No reserved action changes.
+- Next twenty active entries from D-074, rating surviving clauses under current amendments rather than achieved product acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+|---|---|---|
+| D-074 | Active, role/gate amended · 9/10 | Executable contracts avoid guessing; current required CI, not historical model/review restrictions, governs landing. |
+| D-075 | Active, order amended · 8/10 | Current picker/version order wins; old completed-lane sequencing is not revived. |
+| D-076 | Active, decline/expiry amended · 9/10 | Existing lifecycle tests retain no new charge and current lapse clocks; no rejected decline refund. |
+| D-077 | Active, design amended · 9/10 | Existing UI releases own real viewport proof; opaque question ids avoid another public sequential reference. |
+| D-078 | Active, seeker code amended · 9/10 | Existing password/email release acceptance owns inbox proof and canonical identity. |
+| D-079 | Active, switch off · 9/10 | Existing provider/test-site release owns card verification; this feature changes no allowance. |
+| D-080 | Active · 10/10 as a constraint | Keep the completed session-gate prerequisite and actual sign-in acceptance; no new auth path. |
+| D-081 | Active, methods amended · 9/10 | Existing password/work-domain tests protect referrer entry; message text grants no work identity. |
+| D-082 | Active, landing amended · 10/10 as a constraint | Exact required CI and protected merge remain; contract tests are not live release proof. |
+| D-083 | Active, ownership amended · 10/10 as a constraint | The official picker, not a convenient local feature, selects this child. |
+| D-084 | Active, catalog amended · 10/10 as a constraint | Off-sale recovery remains intact; clarification never purchases or grants referrals. |
+| D-085 | Active, parallelism amended · 9/10 | Retain exact session/claim ownership and published checkpoints; no other holder's work is touched. |
+| D-086 | Active, framing amended · 9/10 | Existing demand/release checks retain real counts and privacy floors; no demand data in an exchange. |
+| D-087 | Active · 10/10 as a constraint | L4/L6 benefits need measured decisions; no fabricated results or automated contact outreach. |
+| D-088 | Active, slicing amended · 9/10 | Contract/migration/backend/UI/release remain explicit children; this child is not an end-to-end feature. |
+| D-089 | Active, sequence amended · 9/10 | Existing journey checks own happiness and effort evidence; one answer must not become open-ended chat. |
+| D-090 | Active, order amended · 9/10 | Existing BYOR release retains reservation/privacy/spend proof, unchanged by clarification. |
+| D-091 | Active, authority amended · 9/10 | Approved value builds inside a real claim; reserved money/legal/identity decisions stay reserved. |
+| D-092 | Active · 9/10 | Preserve multilingual text; existing UI/localization rows own readable global presentation. |
+| D-093 | Active · 9/10 | Unreviewed translations remain hidden; existing Hindi release owns human trust/money wording review. |
+
+- Action: choose the packet's existing-claim-window option, freeze strict identity-free envelopes and durable one-question/reply handoff, and label contact detection honestly as advisory. Strongest counterargument: regexes cannot guarantee anonymous free text and schemas cannot enforce concurrency; the existing backend/UI/release rows must prove authority, current-claim isolation, durable uniqueness, notices, error/offline recovery and actual pixels. No new D-ID, spending, legal text, migration or activation.
+- Cursor: D-094 after this slice. Prior history and outstanding product/owner proof remain; no platform-wide 10/10 or shipped-clarification claim.

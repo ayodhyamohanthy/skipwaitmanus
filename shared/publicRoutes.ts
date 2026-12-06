@@ -22,6 +22,10 @@ export type PublicRoute = {
   readonly route: string;
   /** `<title>` text, without the ` — skipwait.me` suffix. */
   readonly title: string;
+  /** Optional full `<title>` (no suffix added) for routes whose search title differs from their H1. */
+  readonly seoTitle?: string;
+  /** Optional on-page H1 when it should differ from `title` (which stays the short breadcrumb/link label). */
+  readonly h1?: string;
   /** SERP description. Keep at or under 160 characters. */
   readonly description: string;
   readonly changefreq: ChangeFreq;
@@ -40,7 +44,12 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/plans", title: "Plans and credits", description: PAID_PLANS_SENTENCE, changefreq: "weekly", priority: "0.6" },
   { route: "/pricing", title: "Pricing", description: "Prices are in Indian rupees (INR) for India and US dollars (USD) everywhere else. The price you pay is shown before checkout.", changefreq: "weekly", priority: "0.6" },
   { route: "/employer", title: "Hire on skipwait.me", description: "Sponsor roles to opt-in job seekers, unlock anonymized opt-in talent, and manage a self-serve promotion budget.", changefreq: "monthly", priority: "0.4" },
-  { route: "/job-referral-platforms", title: "Job referral platforms", description: "What a job referral platform is: the three models behind it, who each one suits, how they charge, and what a referral does and does not change.", changefreq: "monthly", priority: "0.6" },
+  { route: "/what-is-skipwait", title: "What is skipwait.me", seoTitle: "What is skipwait.me? A verified job referral website", description: "Skipwait is a job referral platform where verified employees refer candidates. They decide on a private request. Nobody is paid. 3 free a month.", changefreq: "monthly", priority: "0.8" },
+  { route: "/for-employees", title: "Refer people at your company", seoTitle: "Refer people at your company (free, verified) | skipwait.me", description: "Verify your work email, review private referral requests for your company, and refer through its official process. Free; referrers are never paid.", changefreq: "monthly", priority: "0.6" },
+  { route: "/how-to-apply-for-jobs", title: "How to apply for jobs", seoTitle: "How to apply for jobs: job boards, careers pages and referrals | skipwait.me", h1: "How to apply for jobs: boards, careers pages and referrals", description: "Where to apply for jobs, and how a referral from a verified employee fits next to job boards. Private, never paid, 3 free referrals a month.", changefreq: "monthly", priority: "0.7" },
+  { route: "/job-applying-platforms", title: "Job applying platforms", seoTitle: "Job Applying Platforms: Where to Apply and How to Get Seen | skipwait.me", h1: "Job applying platforms: where to apply, and how to get your application read", description: "The main types of job applying platforms, how to apply online and get read, and where a referral fits. 3 free referrals a month on skipwait.me.", changefreq: "monthly", priority: "0.8" },
+  { route: "/skipwait-vs-job-boards", title: "Referral vs job boards", seoTitle: "Job referral vs job boards: how they differ | skipwait.me", h1: "Job referral vs job boards: how they differ and when to use each", description: "A job board lists openings. A referral routes your request to a verified employee. How they differ, and why to use both. 3 free referrals a month.", changefreq: "monthly", priority: "0.7" },
+  { route: "/job-referral-platforms", title: "Job referral platforms", seoTitle: "Job referral websites: how to compare them | skipwait.me", h1: "Job referral websites: how to compare them and get referred in 2026", description: "How job referral websites work, how to compare them (verified employees, privacy, cost), and how skipwait.me handles each. 3 free referrals a month.", changefreq: "monthly", priority: "0.6" },
   { route: "/choosing-a-job-referral-platform", title: "Choosing a job referral platform", description: "Four checks that separate a real referral service from a job board with extra steps, plus five red flags and a shortlist template.", changefreq: "monthly", priority: "0.6" },
   { route: "/how-employees-refer-candidates", title: "How employees refer candidates", description: "What happens between an employee deciding to help and the candidate hearing back: what the reviewer reads, how they choose, and what you get.", changefreq: "monthly", priority: "0.6" },
   // MOBILE-landing-choice (D-414 rule 5): listed (sitemap, prerender) only while MOBILE_LANDING_V2 is on.
