@@ -127,7 +127,7 @@ Unchanged by the split: every rule in this packet, D-245/D-398/D-400/D-406/D-408
 - D-057-referrer-continuity.routes: make-green — GPT-6.1 Sol · a2db — 2026-12-06 — [PR #2128](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2128); public work-code contract and internal receipt boundary aligned; focused validation/required CI, real route/source registration and composed acceptance remain unverified.
 - D-057-referrer-continuity.google-callback: todo
 - D-057-referrer-continuity.otp-canonical: todo
-- D-057-referrer-continuity.employment-access: todo
+- D-057-referrer-continuity.employment-access: in progress — GPT-6.1 Sol · 1ad4 — 2026-12-05 — branch agent/queue/d057-continuity-employment-access; current-employment authorization and D-433 hand-back implementation/verification pending.
 - D-057-referrer-continuity.enrollment-cutover: todo
 - D-057-referrer-continuity.revocation: todo
 - D-057-referrer-continuity.integration: composed acceptance, waiting on the eight child rows; fresh branch `agent/queue/d057-continuity-compose` (Claude Code · db76, 2026-12-04). Before the split: GPT-6.1 Sol · d212 checked `e0822aa93`; an early combined run of uncommitted work was 255 passed and 24 failed. That work was never pushed and is not counted here.
