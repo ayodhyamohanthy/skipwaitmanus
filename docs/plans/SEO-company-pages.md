@@ -295,7 +295,7 @@ Primary technical references read December 1, 2026 (rationale, not product accep
 
 ## Status
 
-- SEO-company-web: checkpoint — GPT-6.1 Sol · b644 — 2026-12-06 — [PR #2197](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2197); directory/worldwide bootstrap, query/metadata and existing request/pagination handoff implemented; local test workers/compiler/browser could not start or finish under host overload; required CI, viewport captures and backend/edge/live composition unverified; `COMPANY_SEO_ENABLED=false`.
+- SEO-company-web: in progress — GPT-6.1 Sol · 7325 — 2026-12-07 — takeover [PR #2197](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2197), preserving inherited directory/worldwide bootstrap, query/metadata and request/pagination handoff; integrated-head tests, typecheck, build, required CI, viewport captures and backend/edge/live composition unverified; `COMPANY_SEO_ENABLED=false`.
 - SEO-company-edge: in progress — GPT-6.1 Sol · 6c11 — 2026-12-06 — public renderer + selector: 115 tests, explicit four-file typecheck and diff check passed (exit 0); edge/native/backend feed/runtime/build/live UNVERIFIED; `COMPANY_SEO_ENABLED=false`.
 - SEO-company-migration: landing — GPT-6.1 Sol · da20 — 2026-12-02 — [#1909](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1909): integrated main `dbcb8a91a`, preserved 0133 and its 16 MySQL cases; prior [CI 46780627592](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46780627592) passed; integrated-head CI and production checksum/readiness remain unverified.
 
