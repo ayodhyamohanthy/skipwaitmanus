@@ -1514,3 +1514,35 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Actions: preserve both sides of the careers packet conflict, keep #2145 draft and the switch false, restore exact-head CI, and research only the missing permitted examples. No new policy or owner question; below-10 gaps stay with their already registered checks. Strongest counterargument: repeatedly green preparation does not move release acceptance; source and browser proof remain explicit work, not manufactured completion.
 - Cursor: D-445 after this twenty-entry slice. Earlier history, independent bounded reviews and outstanding product proof remain intact; this is not an all-history or 10/10 platform acceptance claim.
+
+### 2026-12-06, GPT-6.1 Sol · 0b50 (referrer journey re-run and next review slice)
+
+- Read receipt: main `ede804342`, current brief/instructions/PRD, continuity/collaboration/delegation/gate, queue/roadmap, GROWTH packet, prior referrer proof/fix outcomes and D-465–D-477. Official takeover `f508c0284` retains all six predecessor claim markers; no predecessor implementation or PR existed on this carrier. Main integration `e9986adc9` changes no source relative to main. The goal is an employee's safe first decision, not an audit counted as a completed journey.
+- No numbered decision is newer than the preceding review. The first five open feedback rows still rest on D-031/D-204 (active, 10/10: existing free infrastructure), D-048/D-150 (active, 9/10: real viewport evidence remains with their existing UI release), D-436 (active, 10/10 as the erasure requirement) and D-472 (active, 9/10: the existing API/UI/release rows must prove independent diagnostics and identity consent). No policy, spending, queue order or release authority changes.
+- Next twenty entries from the retained D-445 cursor; these ratings express goal fit, not completed product acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-445 | Active · 8/10 | Employee-first distribution protects trust; the existing reach report must show verified supply gained, not follower totals alone. |
+| D-446 | Active · 9/10 for reusable assets | The introductions vision stays behind the job-referral go-live gate; no expansion or new promise is adopted here. |
+| D-447 | Active · 9/10 | Delegated action removes routine delay; exact CI, proof and founder-reserved actions still constrain every release. |
+| D-448 | Active · 8/10 | The evidence-gated ladder keeps the wedge first; existing public-agent and demand releases must demonstrate actual reach. |
+| D-449 | Active · 9/10 | Concrete referral copy beats an unproved superlative; the core live journeys remain the test of its promise. |
+| D-450 | Active, amended · 8/10 | Invites target scarce supply; D-457/D-473 and the existing reward release must prove durable caps and outcome-triggered rewards. |
+| D-451 | Active · 8/10 | A growth checklist is useful only with dated reach/supply results; existing metric and outreach rows own that evidence. |
+| D-452 | Active · 9/10 | Permitted, bounded careers reads protect free coverage; existing provider/release matrices must show completeness and honest fallback. |
+| D-453 | Active, amended · 9/10 | Available candidate inputs avoid needless waiting; the existing index release must prove admission replay, caps and search coverage. |
+| D-454 | Active · 9/10 | Uncertainty reduction explains the referrer's fear of charges and irreversible actions; real decision time and observed confusion remain the measures. |
+| D-455 | Active · 8/10 | Real-event reminders can help episodic users; existing alerts/push releases retain consent, the daily ceiling and unsubscribe proof. |
+| D-456 | Active · 9/10 | Copyable authorized details and useful alternatives reduce effort; existing feature releases still owe activation and outcome measurements. |
+| D-457 | Active · 8/10 | Outcome-earned, expiring rewards protect revenue; existing supply-reward checks must prove cap, expiry, own-employer refusal and the 10% review metric. |
+| D-458 | Active · 8/10 | Founder captures close only their stated capture scope; exact-release and watch evidence cannot be inferred from a screenshot. |
+| D-459 | Active · 9/10 | An app-like phone flow saves effort; native/install releases still need the founder's actual device evidence. |
+| D-460 | Active, timing amended · 8/10 | Anonymous consented discovery may build both sides; RSEARCH release retains privacy, interest limits, quote and legal gates. |
+| D-461 | Active, amended by D-475 · 9/10 | Supply and built-feature acceptance remain valuable; the older blanket new-build parking is not reinstated. |
+| D-462 | Active · 10/10 as a requirement | This re-run exposes a real Inbox budget failure; keep outreach gated until a fix-containing release and the remaining genuine journey proof pass. |
+| D-463 | Active · 9/10 | One clear search reduces guessing; existing search acceptance owns company/title/link and honest zero-location behavior. |
+| D-464 | Active · 9/10 | Bundled place hierarchy avoids paid geocoding and query leakage; existing LOC acceptance must prove aliases, hierarchy and text fallback. |
+
+- Actions: preserve the red result from [UI run 47603184132](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47603184132): 43/44 checks, no remaining run-owned request, but Inbox usable at 5,305 ms on slow 4G versus 5,000 ms allowed. Automated [#2178](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2178) already enters the existing synthetic bug queue; no duplicate task, softened budget or retry-for-green. Strongest counterargument: one run cannot identify the performance cause, so its assigned fixer must inspect that boundary before changing code. Real work-inbox verification and a confirmed real referral stay founder-only evidence, not demo substitutes.
+- Cursor: D-465 after this twenty-entry slice. Prior history and outstanding product/owner checks remain; this is not a platform-wide 10/10 verdict.
