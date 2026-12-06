@@ -102,10 +102,10 @@ export default function GoalLandingV9() {
 
       {/* Stark white hero, left-aligned (Uber style). No colour here. */}
       <section className="border-b border-g-hairline">
-        <div className="mx-auto max-w-[1120px] px-5 pb-16 pt-14 gdesk:px-8 gdesk:pb-24 gdesk:pt-24">
+        <div className="mx-auto max-w-[1120px] px-5 pb-16 pt-14 gdesk:px-8 gdesk:pb-14 gdesk:pt-12">
           <Kicker>{GOAL_LANDING_KICKER}</Kicker>
-          <h1 className="mt-5 max-w-[900px] text-[32px] font-semibold leading-[1.05] tracking-[-0.035em] gdesk:text-[56px]">{GOAL_LANDING_H1}</h1>
-          <p className="mt-5 max-w-[520px] text-g-body leading-[1.6] text-g-ink-2">{GOAL_LANDING_HERO_LEAD}</p>
+          <h1 className="mt-4 max-w-[1000px] text-[32px] font-semibold leading-[1.08] tracking-[-0.035em] gdesk:text-[44px]">{GOAL_LANDING_H1}</h1>
+          <p className="mt-4 max-w-[640px] text-g-body leading-[1.55] text-g-ink-2">{GOAL_LANDING_HERO_LEAD}</p>
           <SearchCTA />
           <p className="mt-3 text-[13px] text-g-ink-3">Explore before signing in.</p>
           <div className="mt-3"><BetaNoticeLine tone="goal" /></div>
