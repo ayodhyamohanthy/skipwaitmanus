@@ -390,15 +390,38 @@ Measured on the task branch after merging main `ad7d42dc0` with `git grep -l -E 
 | `components/referrer-home/ShareImpactCard.test.tsx` (9 cases) | Subject deleted (class a, no mount anywhere). Server-side gates stay covered by the server impact-card tests. |
 | `client/src/test/goalDesignRatchet.baseline.json` | 11 allow entries removed under §5 rule 3 (their files are gone); 14 remain. |
 
-### D-048-K-kit-saved-alerts: 10/10 acceptance (December 5, 2026)
+### D-048-K-kit-saved-alerts: acceptance and takeover receipt (December 6, 2026)
 
-This row already authorizes the Goal list-row, empty-state and inline-form design call using [DESIGN.md](../../DESIGN.md) and existing Goal primitives. Preserve the current copy, API contracts, exports and helpers. Decisions D-467–D-472 were read; none changes saved-alert behavior.
+This row authorizes the Goal list-row, empty-state and inline-form design call using [DESIGN.md](../../DESIGN.md) and existing Goal primitives. Keep current copy, API contracts, exports and helpers. No new analytics, money behavior, auth boundary, server/schema work, dependency or feature flag is in scope.
 
 **Human:** a seeker returning to Saved wants control over alerts, fears losing an entered domain or seeing false success, and expects changes to persist. Reduce re-entry effort (Fogg Behavior Model) and preserve deliberate create/pause/resume/delete choices (Ryan & Deci's self-determination theory), as cited in [docs/PSYCHOLOGY.md](../PSYCHOLOGY.md). The person should thank us for retained input and truthful outcomes; these are acceptance principles, not measured results.
 
-- Use real field labels and accessible action names, keyboard operation with visible focus, and phone targets at least 44px.
-- Explicitly handle loading, empty, failed-load retry and offline states. A failed save retains the entered domain; do not add, change or remove a saved-alert row before the server confirms the mutation.
-- Prove create, pause, resume and delete in the released Saved view at 1280 and 390, including slow responses and failures. Before/after captures document the authorized visual change and preserved flows; actual required CI and canonical signed-in acceptance are separate gates, each needing its own evidence before completion.
+**Read receipt and source baseline.** Integrated main `9bbe35a94` was read with `docs/BRIEF.md`, `docs/PRD.md`, `AGENTS.md`, `docs/BUILD_CONTINUITY.md`, `COLLABORATION.md`, this packet and decisions D-466–D-477. Earlier published checkpoints `c794883a0`, `184860908` and `60896158a` are baseline/QA evidence only; they contain no prior Saved Alerts implementation PR or runtime change. The historical before screenshots show the 104px shell; capture a fresh integrated-shell before state before implementation and do not claim old screenshots establish current parity. This takeover carries the task on `75c116311`; the merged source integration is staged and was not overwritten by this packet update.
+
+**Reference lock / decision ledger.** Dominant reference is the existing Goal system in [DESIGN.md](../../DESIGN.md) and approved Triage Desk / Signal direction (D-070/D-071): flat white surface, hairlines, Instrument Sans, quiet ink focus, no new theme. Keep company initials neutral (never logos or invented identity), use dot + text for status, and retain Goal controls with visible ink focus and 44px phone targets. Use separate semantic action buttons rather than nested clickable rows/buttons. The inline form uses the existing labelled Goal form pattern. Preserve exact existing user copy, API payloads and helpers (`domainInitials`, `alertIdentity`, `SavedAlerts`); only presentation selectors/pins may change. Borrow explicit labels, semantic controls, and preserving typed input on failure from Refero's bundled `craft-details.md` form guidance and the existing Goal settings/form patterns; this is a bounded accessibility/recovery detail, not a second visual theme.
+
+| Decision | Contract and source |
+|---|---|
+| List, empty state and mark | Use Goal list-row/empty-state composition; keep company initials and real directory-derived identity neutral, with the current domain fallback and exact status text. `DESIGN.md`; existing `alertIdentity`/`domainInitials` helpers. |
+| Actions and touch | Keep pause/resume and delete as individually named semantic Goal controls; no nested buttons or clickable row; visible ink focus and at least 44px targets on phone. `DESIGN.md` accessibility/control rules and Goal primitives. |
+| Inline form and failure | Label the existing domain field, keep the same create request and copy, and retain the entered domain after server refusal. Existing Goal field/button and settings patterns; Refero bundled `craft-details.md` labels and error-recovery practice. |
+| Offline and slow network | Use `useOnlineStatus` to prevent network writes and an existing Goal `disabledReason`; preserve query cache and any entered draft, but never queue or claim an offline write. Released Alerts already receives app-wide `PwaStatus` copy `You're offline.`; do not add a duplicate local banner or new offline wording. Keep loading, error/retry and server-confirmed mutation behavior. |
+
+**10/10 precheck.** Beyond the existing first-time, trust and retained-input checks, verify every audience and supported language, country and entry path; 320, 390 and 1280 widths; slow, offline, load-error and mutation-error states; keyboard/screen-reader operation; and signed-in ownership/auth boundaries. No action may imply a write before server confirmation. This extends the precheck; it is not evidence that acceptance has passed.
+
+**Exact implementation targets (five):** `client/src/components/alerts/SavedAlerts.tsx`, `client/src/components/alerts/savedAlerts.test.tsx`, `client/src/pages/alertsGoal.test.tsx`, `client/src/test/goalDesignRatchet.baseline.json`, and `client/src/components/goal/goalBoundary.test.ts` for the exact `MOVED_SURFACES` registration of `components/alerts/SavedAlerts.tsx`. The registered `owns` paths remain authoritative for source edits; coordinate any required test-boundary scope through the task's normal ownership path before touching an unowned path.
+
+**Ported assertions plan.** No existing test file, case or behavioral assertion is to be removed. Replace only Kit-specific structure/class/presentation pins with the equivalent released Goal presentation checks; retain exact copy, callbacks, request counts and outcomes.
+
+| Existing coverage / assertion | Destination or bounded action |
+|---|---|
+| `savedAlerts.test.tsx`: real list/status, named directory company and initials, unknown-domain fallback, and helper/schema behavior | Keep all cases and helper contracts; adapt only Kit DOM/class selectors to Goal list rows, neutral initials mark and dot-plus-text status. |
+| `savedAlerts.test.tsx`: create, plan cap, preserved typed domain, cancel, pause/resume, delete, server refusal, loading/empty, retry, malformed/network failure, directory failure and 44px hit area | Keep every case and API expectation; replace Kit control/form selectors with labelled Goal controls, visible focus and measured 44px phone hit targets. Failed create retains the domain; failed pause/delete leave rows unchanged; no optimistic mutation. |
+| `alertsGoal.test.tsx`: released goal route, auth gate, notification sections/routing/read behavior and retry semantics | Preserve every route/notification assertion. Integrate the actual Saved tab only where needed to exercise its released mount; keep all reads and writes mocked and retain existing signed-in boundary checks. |
+| `goalDesignRatchet.baseline.json` Kit allowance | Remove only the obsolete `SavedAlerts.tsx` allowance; keep all other entries, released IDs and ratchet rules unchanged. |
+| `goalBoundary.test.ts` boundary manifest | Register exactly `components/alerts/SavedAlerts.tsx` in `MOVED_SURFACES`; change no other boundary assertion or allowlist rule. |
+
+**Observed prerequisite validation (before this docs refresh):** `pnpm check` exited 0; four focused files / 79 tests passed, including `savedAlerts`, `alertsGoal`, ratchet and `liveQaSignedIn`; `git diff --check` exited 0. These are prerequisite results, not fresh post-implementation verification. Current-integrated-shell before capture, implementation, after captures, current-head required CI and canonical signed-in acceptance remain pending; no completion is claimed.
 
 ## 6. What this packet does not decide
 
@@ -480,7 +503,7 @@ claim completed canonical or real-device acceptance.
 
 ## Status
 
-- D-048-K-kit-saved-alerts: takeover — GPT-6.1 Sol · e903 — 2026-12-05 — branch `agent/queue/d048-k-kit-saved-alerts`, integrated checkpoint `f548165c65f98098b5decdf0d7a23316b9d8f2ad`; implementation and verification remain pending, registry status stays `todo`.
+- D-048-K-kit-saved-alerts: in progress — GPT-6.1 Sol · dd2c — 2026-12-06 — takeover [`75c116311`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/75c116311); integrated main `9bbe35a94`; implementation and full acceptance pending, registry remains `todo`.
 - D-048-K-kit-request-states: in progress — GPT-6.1 Sol · 1918 — 2026-12-05 — branch `agent/queue/d048-k-kit-request-states`, takeover `a47eef74d`, PR #2126; baseline request states 6/6 green (12.54s), boundary red only for the missing exact `RequestStates.tsx` registration (1 failed/2 passed, 2.50s); registration repaired, focused suites 15/15 green (16.91s), `pnpm check` and `git diff --check` pass; current-head required CI, candidate build/captures and canonical acceptance pending.
 
 - D-048-K-kit: in progress — Claude Code · 1239 — 13 importers left: SavedAlerts, RequestStates, ClaimedReview, TrustPrivacy, Plans, PendingCheckoutReturn, PlanCards, PlansCredits, PlansKitSections, PlansReference, SeekerSignIn, seeker-sign-in/PasswordForm, seeker-sign-in/CheckEmailStep (plus `index.css` and the layer tests, §5a). 2026-12-04, branch `agent/queue/d048-k-kit`, PR #1656. Deleted the dead and unreachable importers and ported their tests (§5a); registered rows `D-048-K-kit-saved-alerts`, `-request-states`, `-claimed-review`, `-privacy-link`, `-plans-legacy` and `-company-claim-signin` and made them dependencies of this row. The kit layer itself is not deleted; the row stays open.

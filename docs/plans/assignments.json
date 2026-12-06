@@ -11219,7 +11219,7 @@
       "lane": "d048-kit-saved-alerts",
       "branch": "agent/queue/d048-k-kit-saved-alerts",
       "status": "todo",
-      "syncedTo": "D-472",
+      "syncedTo": "D-477",
       "dependsOn": [],
       "owns": [
         "client/src/components/alerts/SavedAlerts.tsx",
