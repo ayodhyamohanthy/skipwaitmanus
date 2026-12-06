@@ -2,7 +2,12 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { JOB_CATALOG_ENABLED, companyJobsResponseSchema } from "../shared/jobCatalog";
-import { sourceLookupWithSeed } from "./jobCatalogRoutes";
+import { sourceLookupWithSeed, createDrizzleJobCatalogStore } from "./jobCatalogRoutes";
+import { companyJobSources } from "../drizzle/schema";
+import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
+
+const database = vi.hoisted(() => ({ getDb: vi.fn() }));
+vi.mock("./db", async importOriginal => ({ ...await importOriginal<typeof import("./db")>(), getDb: database.getDb }));
 import { assignJobLevel } from "../shared/jobLevel";
 import { registerJobCatalogRoutes, type JobCatalogRouteDeps, type StoredCatalogJob } from "./jobCatalogRoutes";
 import { registerPrivateReferralRoutes } from "./privateReferralRoutes";
@@ -61,6 +66,23 @@ function appWith(over: Partial<JobCatalogRouteDeps> = {}, rows: StoredCatalogJob
 }
 
 describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
+  it("passes the stored validator/count and EU evidence to page-open sync without exposing metadata publicly", async () => {
+    const fixture = createInMemoryDrizzle([[companyJobSources, [{ id: 5, companyId: 10, provider: "lever", boardToken: "acme", evidenceUrl: "https://jobs.eu.lever.co/acme", status: "verified", lastFetchedAt: new Date("2026-10-25T09:00:00Z"), lastCount: 31, etag: 'W/"private-validator"' }]]]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const stored = await createDrizzleJobCatalogStore();
+    const source = await stored.getSourceForCompany(10);
+    expect(source).toMatchObject({ lastCount: 31, etag: 'W/"private-validator"' });
+    const maybeRefresh = vi.fn();
+    const { app, store } = appWith({ maybeRefresh }, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(source);
+    const response = await request(app).get("/api/companies/acme/jobs");
+    expect(response.status).toBe(200);
+    expect(maybeRefresh).toHaveBeenCalledWith(source);
+    expect(response.body.source).not.toHaveProperty("etag");
+    expect(response.body.source).not.toHaveProperty("lastCount");
+    expect(JSON.stringify(response.body)).not.toContain("private-validator");
+  });
+
   it("answers unavailable with the switch off", async () => {
     const { app } = appWith({ enabled: false });
     const res = await request(app).get("/api/companies/acme/jobs");

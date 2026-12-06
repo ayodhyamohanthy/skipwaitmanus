@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { companyJobSources } from "../../drizzle/schema";
+import { catalogJobs, companyJobSources } from "../../drizzle/schema";
 import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
 import { createInMemoryDrizzle, type Row } from "../inMemoryDrizzle.testkit";
 import { assignJobLevel } from "../../shared/jobLevel";
@@ -67,7 +67,7 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     const [sourceId, seen] = store.calls.closeMissing[0] as [number, string[]];
     expect(sourceId).toBe(7);
     expect(seen.sort()).toEqual(["1", "2"]);
-    expect(store.calls.markFetchOk[0]).toEqual([verified, 2, new Date("2026-10-25T11:00:00Z")]);
+    expect(store.calls.markFetchOk[0]).toEqual([verified, 2, new Date("2026-10-25T11:00:00Z"), null]);
   });
 
   it("keeps a failing source in the daily load set - one timeout is not permanent (F3)", () => {
@@ -124,6 +124,99 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     expect(store.calls.upsertJobs).toHaveLength(0);
     expect(store.calls.markFetchFailed).toHaveLength(1);
     expect(store.calls.markFetchFailed[0][0]).toMatchObject({ id: 8, status: "unverified" });
+  });
+});
+
+describe("conditional source refresh", () => {
+  const now = new Date("2026-12-06T12:00:00Z");
+  const source = { ...verified, etag: 'W/"old"', lastCount: 17 };
+
+  it.each(["verified", "failing"] as const)("304 preserves every job/count/tag and refreshes a %s source", async status => {
+    const row = { ...source, status };
+    const store = fakeStore();
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 304, headers: { etag: '"old"' } }));
+    expect(await syncOneSource(row, store, now, fetchImpl)).toEqual({ ok: true, closed: 0, count: 17 });
+    expect(store.calls.upsertJobs).toHaveLength(0);
+    expect(store.calls.closeMissing).toHaveLength(0);
+    expect(store.calls.markFetchFailed).toHaveLength(0);
+    expect(store.calls.markFetchOk).toEqual([[row, 17, now, 'W/"old"']]);
+    expect(fetchImpl).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ headers: expect.objectContaining({ "if-none-match": source.etag }) }));
+  });
+
+  it.each([null, '"new"', "*", `"${"a".repeat(254)}"`])("commits the usable 200 validator only after the full list and closures: %s", async etag => {
+    const order: string[] = [];
+    const store = fakeStore();
+    store.upsertJobs = async jobs => { order.push("upsert"); expect(jobs).toHaveLength(2); };
+    store.closeMissing = async (_id, seen) => { order.push("close"); expect(seen).toEqual(["1", "2"]); return 1; };
+    store.markFetchOk = async (...args) => { order.push("commit"); expect(args).toEqual([source, 2, now, etag === '"new"' ? etag : null]); };
+    const fetchImpl = async () => new Response(JSON.stringify(boardPayload), { headers: etag ? { etag } : {} });
+    expect(await syncOneSource(source, store, now, fetchImpl)).toEqual({ ok: true, closed: 1, count: 2 });
+    expect(order).toEqual(["upsert", "close", "commit"]);
+  });
+
+  it.each(["upsertJobs", "closeMissing"] as const)("%s failure never commits the new validator or successful freshness", async operation => {
+    const store = fakeStore();
+    store[operation] = vi.fn(async () => { throw new Error("write failed"); });
+    await expect(syncOneSource(source, store, now, async () => new Response(JSON.stringify(boardPayload), { headers: { etag: '"new"' } })))
+      .rejects.toThrow("write failed");
+    expect(store.calls.markFetchOk).toHaveLength(0);
+    expect(store.calls.markFetchFailed).toHaveLength(0);
+    expect(source.etag).toBe('W/"old"');
+    if (operation === "upsertJobs") expect(store.calls.closeMissing).toHaveLength(0);
+  });
+
+  it.each(["network", "provider", "json", "payload", "stream"])("%s failure changes neither jobs, validator nor successful timestamp", async failure => {
+    const store = fakeStore();
+    const fetchImpl = async () => {
+      if (failure === "network") throw new Error("offline");
+      if (failure === "provider") return new Response("error", { status: 503, headers: { etag: '"bad"' } });
+      if (failure === "stream") return new Response(new ReadableStream({ start(controller) { controller.error(new Error("stream lost")); } }));
+      return new Response(failure === "json" ? "not json" : '{"jobs":[{"id":"bad"}]}', { headers: { etag: '"bad"' } });
+    };
+    expect(await syncOneSource(source, store, now, fetchImpl)).toEqual({ ok: false, closed: 0, count: 0 });
+    expect(store.calls.upsertJobs).toHaveLength(0);
+    expect(store.calls.closeMissing).toHaveLength(0);
+    expect(store.calls.markFetchOk).toHaveLength(0);
+    expect(store.calls.markFetchFailed).toHaveLength(1);
+    expect(source).toMatchObject({ etag: 'W/"old"', lastCount: 17 });
+  });
+
+  it("keeps database job bytes and lastSeenAt untouched on 304 and restores a failing source", async () => {
+    const lastFetchedAt = new Date("2026-12-01T00:00:00Z");
+    const stored = { ...source, status: "failing", lastFetchedAt, updatedAt: lastFetchedAt };
+    const job = { id: 33, companyId: source.companyId, sourceId: source.id, externalId: "keep", title: "Keep me", lastSeenAt: lastFetchedAt, closedAt: null };
+    const fixture = createInMemoryDrizzle([[companyJobSources, [stored]], [catalogJobs, [job]]]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    const rows = await store.loadSources(now);
+    expect(rows[0]).toMatchObject({ etag: source.etag, lastCount: 17 });
+    const jobsBefore = structuredClone(fixture.rows(catalogJobs));
+    await syncOneSource(rows[0], store, now, async () => new Response(null, { status: 304 }));
+    expect(fixture.rows(catalogJobs)).toEqual(jobsBefore);
+    expect(fixture.rows(companyJobSources)[0]).toMatchObject({ status: "verified", lastFetchedAt: now, lastCount: 17, etag: source.etag });
+    await store.markFetchOk(source, 2, now, '"replacement"');
+    expect(fixture.rows(companyJobSources)[0]).toMatchObject({ lastCount: 2, etag: '"replacement"' });
+    await store.markFetchOk(source, 2, now, "*");
+    expect(fixture.rows(companyJobSources)[0].etag).toBeNull();
+  });
+
+  it("a full response without ETag clears the obsolete tag and the next read is unconditional", async () => {
+    const before = new Date("2026-12-05T00:00:00Z");
+    const fixture = createInMemoryDrizzle([[companyJobSources, [{ ...source, lastFetchedAt: null }]], [catalogJobs, [
+      { id: 1, sourceId: source.id, externalId: "1", title: "Previous title", lastSeenAt: before, closedAt: null },
+      { id: 3, sourceId: source.id, externalId: "removed", title: "Closed opening", lastSeenAt: before, closedAt: null },
+    ]]]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect(await syncOneSource(source, store, now, okFetch)).toEqual({ ok: true, closed: 1, count: 2 });
+    expect(fixture.rows(catalogJobs).find(job => job.externalId === "1")).toMatchObject({ title: "Software Engineer", lastSeenAt: now, closedAt: null });
+    expect(fixture.rows(catalogJobs).find(job => job.externalId === "2")).toMatchObject({ title: "Product Manager", lastSeenAt: now });
+    expect(fixture.rows(catalogJobs).find(job => job.externalId === "removed")).toMatchObject({ lastSeenAt: before, closedAt: now });
+    const rows = await store.loadSources(new Date(now.getTime() + 3_600_000));
+    expect(rows[0]).toMatchObject({ etag: null, lastCount: 2 });
+    const fetchImpl = vi.fn(okFetch);
+    await syncOneSource(rows[0], store, now, fetchImpl);
+    expect(fetchImpl).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ headers: { accept: "application/json", "user-agent": expect.any(String) } }));
   });
 });
 

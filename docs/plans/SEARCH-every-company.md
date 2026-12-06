@@ -275,6 +275,64 @@ its declaration/SELECT-only readiness metadata in `server/schemaReconcile.ts`.
 Do not land these until 0136 production apply/checksum/schema proof is recorded;
 the migration's merge alone does not establish that prerequisite.
 
+#### December 6 implementation precheck (Codex GPT-6 · fe7b)
+
+Seeker moment / 10/10: a fast current company-job list, first time and every
+repeat, on any device, country, entry path or supported language, including
+keyboard/screen-reader, slow and offline use. Preserve existing UI, access and
+money behavior. A 304 preserves every job and count; failures never masquerade
+as empty or fresh. Human: preserve truthful evidence of the last source check
+(labour illusion, Buell & Norton 2011, cited in `docs/PSYCHOLOGY.md`); loop L1.
+
+Base `4a2bce617cb49a83f1b9ccc191e7bfc8545f0261` includes main `27d24e590`;
+decisions checked through D-477, with no newer conditional-read scope change.
+Primary's migration evidence: 0136 first applied in run `47345572552`, job
+`145087978472` (December 4, 13:45:06 UTC), SHA-256
+`76ed300a69e438715b83e2fcb4ba9945f7a97001e653c57cbc0bfb9e45e65424`;
+run `47545949786`, job `145756535710` (December 5, 17:14:53 UTC) validated
+the ledger hash and skipped the applied migration. This worker has not made a
+separate current production SQL read or observed a live 304.
+
+Targets: `@drizzle/schema.ts` (etag only), `@server/schemaReconcile.ts` and
+`@server/schemaReconcile.test.ts` (SELECT-only readiness),
+`@server/jobSources/{fetch,greenhouse,ashby,lever,sync}.ts` and paired tests,
+`@server/jobCatalogRoutes.ts` and paired test (stored page-open projection),
+this subsection and only this row's scope/sync in `@docs/plans/assignments.json`.
+Add a dedicated conditional JSON helper/result and a bounded single entity-tag
+validator; retain unconditional `fetchGuardedJson`'s payload contract. Propagate
+validator/304 through all three providers and Lever regions. A 304 only commits
+source refresh metadata; a 200 commits validator/count/time after upsert and
+closeMissing. Full 200 without a usable tag clears the old one. Preserve exact
+strong/weak bytes (RFC 9110 §§8.8.3, 13.1.2, 15.4.5;
+[official source](https://www.rfc-editor.org/rfc/rfc9110.html#name-if-none-match)).
+Hourly and page-open source projections both carry tag/count. No public ETag,
+new host/header API, redirect/DNS guard, robots/backoff, timing/admission, SQL,
+dependency or environment change. Tests first, then focused seven-file Vitest
+and memory-bounded `pnpm check`; full build/CI and sandbox second-read 304 proof
+remain the primary's composed acceptance. Row remains `todo` until actual proof.
+
+Local verification: red-first seven-file Vitest returned **49 failed / 118
+passed** (167 total); failures covered absent validator/helper propagation,
+304 preservation, store/page-open metadata and readiness. Implementation passed
+all 167. A further structural-extra-options regression reproduced **1 failed /
+38 passed** in the fetch suite: unconditional JSON/text wrappers now explicitly
+suppress a stray `etag` rather than letting an object spread forward it. The
+final focused run, including schema deploy guard and unchanged discovery/careers
+readers, passed **221 tests in 10 files** (25.85 s). A failing response stream
+returns `network_error`; no failed response changes jobs or successful freshness.
+On 304 the original sent tag is retained byte-exact, including strong/weak form;
+no body/JSON read, upsert, closure or `lastSeenAt` write occurs. Full responses
+commit their usable tag (or NULL) only after every upsert and closure. Both hourly
+and page-open projections preserve tag/count and Lever-region evidence without
+publicly exposing validator metadata. Both memory-bounded
+`NODE_OPTIONS=--max-old-space-size=6144 pnpm check` runs completed successfully
+(exit 0), including the final runtime changes. Diff whitespace and assignment
+isolation checks pass; only this row's `owns`/`syncedTo` changed, with status
+still `todo`.
+No commit, push, PR, build, full suite, live 304 or separate production SQL read
+was performed by this implementation worker. Required CI, composed sandbox
+second-read 304 proof and canonical release verification remain outstanding.
+
 
 ### SEARCH-board-discovery (Tier 2, D-465 (4), switch `BOARD_DISCOVERY_ENABLED`, off)
 The [executable packet](SEARCH-board-discovery.md) and December 4 D-200/D-223
@@ -583,6 +641,7 @@ the 24-hour watch remain pending until their actual results are recorded.
 
 - SEARCH-careers-site-release: published branch checkpoint, not release-ready — GPT-6.1 Sol · c794 — 2026-12-04 — exact `385cd6833640589ba341d6650ab807cb88cff7ad` ([CI passed](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47378586107), [proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)); complete committed scope passes with five full-edit notices; audit failed/INCOMPLETE, local full-suite TIMEOUT/NOT PASS retained; switch false, no PR; skipped captures/plans are not UI proof, signed-in/canonical/24 h acceptance unverified; CI does not cover the later docs head.
 
+- SEARCH-board-conditional-reads: recovery in progress — GPT-6.1 Sol · d640 — 2026-12-06 — published claim `a4f53e2f7`; public checkpoint `d7edf8f26` recovered into an uncommitted merge with 0409/fe7b history and both Group/etag readiness entries preserved; primary main receipt `9b8e5b976` checked through D-478; concurrency repair, current-main integration, required CI, sandbox 304 and canonical acceptance remain pending.
 - SEARCH-board-conditional-reads: in progress — Codex GPT-6 · 0409 — 2026-12-06 — official takeover 0f6f4bbb9; recovery d7edf8f26 preserved for integration; current tests, sandbox 304 and canonical acceptance remain unverified.
 - SEARCH-full-description: unblock — Cline · 5f37 — December 6, 2026 — lock `3c5432830`, inspected published checkpoint `c4c990bb1`; workspace-only continuation ruling preserves all unpublished files; runtime, source permission, required CI, captures and release remain unverified.
 

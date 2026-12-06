@@ -23,6 +23,7 @@ import { captureServerError } from "../sentry";
 import type { JobRunContext, JobRunOutput } from "../scheduledJobRunner";
 import { fetchJobBoard, type NormalizedCatalogJob } from "./greenhouse";
 import { seedJobSourcesIfMissing } from "./seed";
+import { parseJobSourceEtag } from "./fetch";
 
 export type CatalogSourceRow = {
   id: number;
@@ -33,6 +34,8 @@ export type CatalogSourceRow = {
   /** The board page that proved the source; names the Lever region (jobs.eu.lever.co). */
   evidenceUrl?: string | null;
   lastFetchedAt?: Date | null;
+  etag?: string | null;
+  lastCount?: number | null;
 };
 
 /** A verified board is due again this long after its last fetch, so every hourly run reads it (D-452 (8)). */
@@ -65,7 +68,7 @@ export type CatalogSyncStore = {
   loadSources(now?: Date): Promise<CatalogSourceRow[]>;
   upsertJobs(jobs: CatalogJobUpsert[], now: Date): Promise<void>;
   closeMissing(sourceId: number, seenExternalIds: string[], now: Date): Promise<number>;
-  markFetchOk(source: CatalogSourceRow, count: number, now: Date): Promise<void>;
+  markFetchOk(source: CatalogSourceRow, count: number | null, now: Date, etag?: string | null): Promise<void>;
   markFetchFailed(source: CatalogSourceRow, now?: Date): Promise<void>;
 };
 
@@ -102,15 +105,20 @@ export async function syncOneSource(
   now: Date,
   fetchImpl?: Parameters<typeof fetchJobBoard>[1] extends { fetchImpl?: infer F } ? F : never
 ): Promise<{ ok: boolean; closed: number; count: number }> {
-  const result = await fetchJobBoard({ provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl ?? undefined }, { fetchImpl });
+  const result = await fetchJobBoard({ provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl ?? undefined, etag: source.etag }, { fetchImpl });
   if (!result.ok) {
     await store.markFetchFailed(source, now);
     return { ok: false, closed: 0, count: 0 };
   }
+  if (result.notModified) {
+    // Revalidation is not a new job sighting: never upsert, close or touch lastSeenAt.
+    await store.markFetchOk(source, source.lastCount ?? null, now, result.etag);
+    return { ok: true, closed: 0, count: source.lastCount ?? 0 };
+  }
   const upserts = result.jobs.map((job) => toUpsert(source, job));
   await store.upsertJobs(upserts, now);
   const closed = await store.closeMissing(source.id, upserts.map((j) => j.externalId), now);
-  await store.markFetchOk(source, upserts.length, now);
+  await store.markFetchOk(source, upserts.length, now, result.etag);
   return { ok: true, closed, count: upserts.length };
 }
 
@@ -172,6 +180,8 @@ export async function createDrizzleCatalogSyncStore(): Promise<CatalogSyncStore>
           status: companyJobSources.status,
           evidenceUrl: companyJobSources.evidenceUrl,
           lastFetchedAt: companyJobSources.lastFetchedAt,
+          etag: companyJobSources.etag,
+          lastCount: companyJobSources.lastCount,
           updatedAt: companyJobSources.updatedAt,
         })
         // Verified boards plus ones that failed once, so a single timeout is
@@ -229,10 +239,10 @@ export async function createDrizzleCatalogSyncStore(): Promise<CatalogSyncStore>
       }
       return toClose.length;
     },
-    async markFetchOk(source, count, now) {
+    async markFetchOk(source, count, now, etag = null) {
       await db
         .update(companyJobSources)
-        .set({ lastFetchedAt: now, lastCount: count })
+        .set({ lastFetchedAt: now, lastCount: count, etag: parseJobSourceEtag(etag) })
         .where(eq(companyJobSources.id, source.id));
       // Restore a source that failed once, but never promote an unverified
       // one (review F3).
