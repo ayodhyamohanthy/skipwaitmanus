@@ -1317,6 +1317,7 @@
         "server/jobSources/catalogSyncStore.test.ts",
         "server/jobSources/locationFiltering.test.ts",
         "e2e/job-catalog-sync.e2e.ts",
+        "scripts/buildGazetteer.test.ts",
         "AGENTS.md",
         "docs/PRD.md",
         "docs/plans/SEARCH-every-company.md",
