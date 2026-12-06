@@ -16090,7 +16090,7 @@
       "tier": 2,
       "lane": "growth-perf-budget",
       "branch": "agent/queue/growth-perf-budget",
-      "status": "done",
+      "status": "todo",
       "syncedTo": "D-478",
       "dependsOn": [],
       "owns": [
@@ -16099,7 +16099,7 @@
         "scripts/perfBudget.test.ts",
         "docs/plans/GROWTH-playbook.md"
       ],
-      "note": "Report-only measurement delivered in PR #2216: CI 47663209357 retains six valid 390px Slow 4G samples and screenshots with zero integrity failures, all six over the unchanged 2500 ms target (6284.8-7859.6 ms). Worst /explore fix is #2239; canonical Inbox #2178 remains separate. Enforcement stays off until all six valid CI samples meet 2500 ms; no product speed fix, canonical or real-phone timing pass is claimed.",
+      "note": "Report-only baseline ready in PR #2216; landing held by CI 47667174007 passwordSignIn.test.ts:300 (401, expected 429), tracked as #2249; no auth source/test delta or auth fix here. Browser/build/typecheck pass; six valid 390px Slow 4G samples have zero integrity failures and six unchanged 2500 ms overruns (6606.9-8053 ms). Worst /explore #2239, canonical Inbox #2178 and buffer #2240 remain separate. Enforcement stays off until all six valid CI samples meet 2500 ms; no landing or canonical/real-phone timing pass claimed.",
       "epic": "ROADMAP"
     },
     {

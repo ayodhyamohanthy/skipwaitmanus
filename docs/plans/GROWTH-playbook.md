@@ -267,9 +267,19 @@ the existing additive drift warnings. The local browser attempt stopped before
 sampling because the existing account seeder failed; no local timing is claimed.
 Required exact-head CI remains the protected landing gate for the composed source.
 
+The integrated `c973169ef` [run 47667174007](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47667174007)
+also passed browser journeys and retained six valid report-mode samples (6606.9–8053 ms,
+zero integrity failures, six overruns). Typecheck, build and two unit shards passed;
+the other shard failed the unrelated `server/_core/passwordSignIn.test.ts:300`
+durable-lock assertion (401 received, 429 expected), tracked in
+[#2249](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2249).
+Neither that source nor its test differs from integrated main. No authentication
+fix, weakened assertion or retry-for-green is included. Protected landing stays
+held; the queue row remains `todo` until its required exact-head checks pass.
+
 ## Status
 
-- GROWTH-perf-budget — report baseline implemented — GPT-6.1 Sol · 0209 — 2026-12-06 — [PR #2216](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2216), [six-route CI proof](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47663209357), 140 focused tests/check/build green; six 2500 ms overruns remain, worst-route #2239 and tooling #2240 recorded. Timing-target acceptance, enforcement and canonical/real-phone speed remain unverified.
+- GROWTH-perf-budget — baseline ready, landing held — GPT-6.1 Sol · 0209 — 2026-12-06 — [PR #2216](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2216); [CI 47667174007](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47667174007) passes browser/build/typecheck but fails the unrelated password-lock assertion (#2249). All six valid timing samples exceed 2500 ms; #2239/#2240 retain speed/tooling fixes. No landing, enforcement or canonical/real-phone timing pass is claimed.
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
 - JOURNEY-seeker-10: audit takeover — GPT-6.1 Sol · 0c45 — 2026-12-04 — [inspected runs and captures](../../design/goal-ui/captures/journey-seeker-10/PROOF.md); #2030/#2089 and UI/320/outcome gaps keep certification open; missing runner registered, remaining acceptance retained on a fresh carrier.
 - QA-seeker-journey-live — Codex GPT-6 · 6756 — 2026-12-06 — documented bounded continuation after [47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039) failed during setup before UI; [PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) head `a999ae3` has [green CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325), but a fresh canonical attempt, actual UI steps and cleanup proof remain unverified.
