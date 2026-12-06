@@ -16307,7 +16307,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-contracts",
@@ -16319,9 +16319,16 @@
       "owns": [
         "shared/referrerSearch.ts",
         "shared/referrerSearch.test.ts",
+        ".env.example",
+        "docs/plans/assignments.json",
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "AGENTS.md",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Switch REFERRER_SEARCH_ENABLED (off) declared here with .env.example and config-contract tests. Red-first: no protected attribute or identity field can enter a card or filter; own-employer exclusion; acceptance only through the existing request creator. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+      "note": "D-460/D-475 dark contracts: strict consent snapshot, anonymous job-fact projection and filters, complete canonical-person own-employer/block proof, 5/UTC-day interest admission, seven-day expiry, 90-day decline quiet, actor/state transitions and acceptance reusing the existing creator body/confirmed allocation. Source switch stays false, documented in .env.example; no route, storage, billing or UI change. D-475 supersedes the old D-461 build hold. Required CI and composed runtime/release acceptance remain separate."
     },
     {
       "row": "ROADMAP",

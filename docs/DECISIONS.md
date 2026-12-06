@@ -2332,3 +2332,14 @@ and MySQL proof belongs to the packet/PR; protected CI and composed acceptance
 remain separate. Loop L6; measure successful additions and recovery, never an
 invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
 journey and entry/review docs use D-370's edit scope without changing other rows.
+
+## December 6 referrer-search contract execution receipt (D-460/D-475)
+
+Official takeover `c6fa536b9`, GPT-6.1 Sol · a866, preserves #2154's planning
+checkpoint; integration `09591ed35` includes main `8f9f65e20`. Current instructions,
+board, prior published outcome and decisions through D-478 were inspected.
+Strict consent/card/filter/interest contracts and pure employer/admission/state
+rules implement the existing dark-build decision. They add no route, storage,
+charge, identity method, legal text or activation; runtime creator atomicity and
+semantic anonymity of user prose remain separate API/UI/release obligations.
+Local/required-CI proof belongs to #2154; no new numbered owner decision is asserted.
