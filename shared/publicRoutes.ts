@@ -22,6 +22,10 @@ export type PublicRoute = {
   readonly route: string;
   /** `<title>` text, without the ` — skipwait.me` suffix. */
   readonly title: string;
+  /** Optional full `<title>` (no suffix added) for routes whose search title differs from their H1. */
+  readonly seoTitle?: string;
+  /** Optional on-page H1 when it should differ from `title` (which stays the short breadcrumb/link label). */
+  readonly h1?: string;
   /** SERP description. Keep at or under 160 characters. */
   readonly description: string;
   readonly changefreq: ChangeFreq;
@@ -40,8 +44,8 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/plans", title: "Plans and credits", description: PAID_PLANS_SENTENCE, changefreq: "weekly", priority: "0.6" },
   { route: "/pricing", title: "Pricing", description: "Prices are in Indian rupees (INR) for India and US dollars (USD) everywhere else. The price you pay is shown before checkout.", changefreq: "weekly", priority: "0.6" },
   { route: "/employer", title: "Hire on skipwait.me", description: "Sponsor roles to opt-in job seekers, unlock anonymized opt-in talent, and manage a self-serve promotion budget.", changefreq: "monthly", priority: "0.4" },
-  { route: "/what-is-skipwait", title: "What is skipwait.me", description: "skipwait.me is a job referral website. Send a private referral request to verified employees, who decide whether to help. Nobody is paid. 3 free a month.", changefreq: "monthly", priority: "0.8" },
-  { route: "/job-referral-platforms", title: "Job referral platforms", description: "What a job referral platform is: the three models behind it, who each one suits, how they charge, and what a referral does and does not change.", changefreq: "monthly", priority: "0.6" },
+  { route: "/what-is-skipwait", title: "What is skipwait.me", seoTitle: "What is skipwait.me? A verified job referral website", description: "skipwait.me is a job referral website. Send a private referral request to verified employees, who decide whether to help. Nobody is paid. 3 free a month.", changefreq: "monthly", priority: "0.8" },
+  { route: "/job-referral-platforms", title: "Job referral platforms", seoTitle: "Job referral websites: how to compare them | skipwait.me", h1: "Job referral websites: how to compare them and get referred in 2026", description: "How job referral websites work, how to compare them (verified employees, privacy, cost), and how skipwait.me handles each. 3 free referrals a month.", changefreq: "monthly", priority: "0.6" },
   { route: "/choosing-a-job-referral-platform", title: "Choosing a job referral platform", description: "Four checks that separate a real referral service from a job board with extra steps, plus five red flags and a shortlist template.", changefreq: "monthly", priority: "0.6" },
   { route: "/how-employees-refer-candidates", title: "How employees refer candidates", description: "What happens between an employee deciding to help and the candidate hearing back: what the reviewer reads, how they choose, and what you get.", changefreq: "monthly", priority: "0.6" },
   // MOBILE-landing-choice (D-414 rule 5): listed (sitemap, prerender) only while MOBILE_LANDING_V2 is on.
