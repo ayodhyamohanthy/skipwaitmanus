@@ -461,7 +461,7 @@
       "lane": "offer-early-bird-contracts",
       "branch": "agent/queue/offer-early-bird-contracts",
       "status": "todo",
-      "syncedTo": "D-474",
+      "syncedTo": "D-477",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -470,7 +470,7 @@
         "docs/plans/OFFER-early-bird-claim.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner, Dec 5 (D-474): bottom-left 'Claim offer' button and BETA early bird pricing presentation keeping exact frozen prices. Declares EARLY_BIRD_OFFER_ENABLED = false, CLAIM_OFFER_HREF = '/plans?offer=early-bird', copy helpers sourced strictly from PLAN_FAMILY / FREE_REFERRALS_PER_MONTH (zero hardcoded price literals), and shouldShowClaimOffer (hiding on referrer surfaces D-055, on /plans, and for active paid subscribers). Red-first unit tests."
+      "note": "D-474–D-477: exports default-off EARLY_BIRD_OFFER_ENABLED, CLAIM_OFFER_HREF, frozen EARLY_BIRD_OFFER_COPY (heading/cardBadge/rateLock/summary/freeAllowance), readonly ClaimOfferVisibility and fail-closed shouldShowClaimOffer. Catalog-derived issued-membership caps/application status and qualified free allowance; no live availability, sales activation, billing or UI change. .env.example documents the source constant only. Red-first contract tests; full gate and required CI remain pending, status stays todo."
     },
     {
       "id": "OFFER-claim-button-shell",
@@ -1578,7 +1578,7 @@
       "lane": "reach-ui",
       "branch": "agent/queue/reach-ui",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-470",
       "dependsOn": [
         "REACH-backend"
       ],
