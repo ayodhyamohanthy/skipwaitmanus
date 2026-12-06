@@ -2,6 +2,13 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import mysql, { type Connection, type RowDataPacket } from "mysql2/promise";
 import { expect, test } from "playwright/test";
+import { MySqlDialect } from "drizzle-orm/mysql-core";
+import { drizzle } from "drizzle-orm/mysql2";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { groupPlanProviderEvents, groupPlanOrders } from "../drizzle/schema";
+import { MYSQL_INTEGER_OPTIONS } from "../server/mysqlDriverOptions";
+import { validateGroupPlanSchema, type GroupPlanSchemaReader } from "../server/groupPlanSchema";
 
 const sql = readFileSync(new URL("../drizzle/deploy/0128_group_plan.sql", import.meta.url), "utf8");
 const tables = ["groupPlanGroups", "groupPlanOrders", "groupPlanAllocations", "groupPlanPaymentComponents", "groupPlanProviderEvents", "groupPlanGrantReceipts", "groupPlanEmailOutbox", "groupPlanDelegations", "groupPlanSendApprovals"] as const;
@@ -28,7 +35,7 @@ async function legacySnapshot(db: Connection) {
 async function withDatabase(run: (fixture: Fixture) => Promise<void>) {
   const url = new URL(process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:3306/skipwait");
   if (!["localhost", "127.0.0.1"].includes(url.hostname)) throw new Error("Group migration proof refuses a non-local database");
-  const options = { host: url.hostname, port: Number(url.port || 3306), user: decodeURIComponent(url.username), password: decodeURIComponent(url.password), multipleStatements: true };
+  const options = { ...MYSQL_INTEGER_OPTIONS, host: url.hostname, port: Number(url.port || 3306), user: decodeURIComponent(url.username), password: decodeURIComponent(url.password), multipleStatements: true };
   const database = `sw_group_${randomUUID().replaceAll("-", "")}`;
   const admin = await mysql.createConnection(options);
   let db: Connection | undefined;
@@ -216,5 +223,56 @@ test("TEST and LIVE provider and buyer replay keys remain independent, and renew
     expect(await legacySnapshot(db)).toEqual(original);
     const [events] = await db.query<CountRow[]>("SELECT COUNT(*) AS n FROM groupPlanProviderEvents WHERE providerInvoiceId='invoice'");
     expect(events[0]?.n).toBe(4);
+  });
+});
+
+test("Group readiness accepts real MySQL 0128 and refuses isolated drift until restored, using only SELECTs", async () => {
+  await withDatabase(async ({ db, original }) => {
+    const dialect = new MySqlDialect(), calls: string[] = [];
+    const reader: GroupPlanSchemaReader = { execute: async statement => {
+      const query = dialect.sqlToQuery(statement); calls.push(query.sql);
+      return db.execute<RowDataPacket[]>(query.sql, z.array(z.string()).parse(query.params));
+    } };
+    const healthy = async () => {
+      const checks = await validateGroupPlanSchema(reader);
+      expect(checks.filter(check => !check.ok)).toEqual([]);
+    };
+    await healthy();
+    const changes = [
+      ["ALTER TABLE groupPlanGroups MODIFY site varchar(49) NOT NULL", "ALTER TABLE groupPlanGroups MODIFY site varchar(50) NOT NULL", "definition:groupPlanGroups.site"],
+      ["ALTER TABLE groupPlanOrders DROP INDEX group_plan_orders_recovery_idx", "ALTER TABLE groupPlanOrders ADD KEY group_plan_orders_recovery_idx (state, updatedAt)", "definition:groupPlanOrders.group_plan_orders_recovery_idx"],
+      ["ALTER TABLE groupPlanEmailOutbox ALTER CHECK group_plan_email_attempts_ck NOT ENFORCED", "ALTER TABLE groupPlanEmailOutbox ALTER CHECK group_plan_email_attempts_ck ENFORCED", "check:groupPlanEmailOutbox.group_plan_email_attempts_ck"],
+      ["ALTER TABLE groupPlanGrantReceipts DROP CHECK group_plan_grants_units_ck, ADD CONSTRAINT group_plan_grants_units_ck CHECK (remainingUnits + revokedUnits <= grantedUnits + 1)", "ALTER TABLE groupPlanGrantReceipts DROP CHECK group_plan_grants_units_ck, ADD CONSTRAINT group_plan_grants_units_ck CHECK (remainingUnits + revokedUnits <= grantedUnits)", "check:groupPlanGrantReceipts.group_plan_grants_units_ck"],
+      ["ALTER TABLE groupPlanAllocations DROP FOREIGN KEY group_plan_allocations_component_fk; ALTER TABLE groupPlanAllocations ADD CONSTRAINT group_plan_allocations_component_fk FOREIGN KEY (paymentComponentId) REFERENCES groupPlanPaymentComponents (id) ON DELETE CASCADE", "ALTER TABLE groupPlanAllocations DROP FOREIGN KEY group_plan_allocations_component_fk; ALTER TABLE groupPlanAllocations ADD CONSTRAINT group_plan_allocations_component_fk FOREIGN KEY (paymentComponentId) REFERENCES groupPlanPaymentComponents (id) ON DELETE RESTRICT", "definition:groupPlanAllocations.group_plan_allocations_component_fk"],
+    ] as const;
+    for (const [change, restore, key] of changes) {
+      await db.query(change);
+      try { expect(await validateGroupPlanSchema(reader)).toContainEqual({ key, ok: false }); }
+      finally { await db.query(restore); }
+      await healthy();
+    }
+    expect(calls.every(query => query.startsWith("SELECT"))).toBe(true);
+    expect(await legacySnapshot(db)).toEqual(original);
+    expect(await snapshot(db)).toEqual(tables.map(() => []));
+  });
+});
+
+test("production MySQL transport and Drizzle preserve unsafe Group ids, safe numbers and UTC milliseconds", async () => {
+  await withDatabase(async ({ db, original }) => {
+    const rows = await graph(db), id = "9007199254740993";
+    await db.execute("UPDATE groupPlanProviderEvents SET id=?,createdAt=?", [id, "2026-12-06 03:04:05.123"]);
+    const orm = drizzle(db);
+    const [event] = await orm.select().from(groupPlanProviderEvents).where(eq(groupPlanProviderEvents.id, BigInt(id)));
+    expect(event?.id).toBe(BigInt(id));
+    expect(event?.amount).toBe(BigInt(90));
+    expect(event?.createdAt).toEqual(new Date("2026-12-06T03:04:05.123Z"));
+    const [order] = await orm.select().from(groupPlanOrders).where(eq(groupPlanOrders.id, rows.groupPlanOrders.id));
+    expect(order?.recipientCount).toBe(1);
+    for (const query of [db.query<RowDataPacket[]>("SELECT id,amount FROM groupPlanProviderEvents"), db.execute<RowDataPacket[]>("SELECT id,amount FROM groupPlanProviderEvents")]) {
+      const [values] = await query;
+      expect(values[0]?.id).toBe(id);
+      expect(values[0]?.amount).toBe(90);
+    }
+    expect(await legacySnapshot(db)).toEqual(original);
   });
 });

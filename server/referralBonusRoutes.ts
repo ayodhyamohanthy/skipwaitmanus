@@ -12,7 +12,6 @@
 import type { Express, Request, Response } from "express";
 import {
   BONUS_REPORT_LIMIT_MESSAGE,
-  BONUS_REPORTS_PER_DAY,
   BONUS_SOURCE_DOMAIN_ERROR,
   adminBonusUpsertSchema,
   bonusDetailResponseSchema,
@@ -29,7 +28,6 @@ export const BONUS_PAGES_FLAG = "BONUS_PAGES_ENABLED";
 export const bonusPagesEnabled = () => process.env[BONUS_PAGES_FLAG] === "true";
 
 const PUBLIC_CACHE = "public, max-age=300";
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Identity = { account: { id: number; role?: "user" | "admin" } };
 type ActivityInput = { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number };
@@ -111,11 +109,10 @@ export function registerReferralBonusRoutes(app: Express, deps: ReferralBonusRou
     try {
       const company = await store.companyBySlug(slug);
       if (!company || company.status === "hidden") return res.status(404).set("Cache-Control", "no-store").json({ error: "This door doesn't lead anywhere" });
-      const since = new Date(now().getTime() - DAY_MS);
-      if (await store.countReportsSince(identity.account.id, since) >= BONUS_REPORTS_PER_DAY) {
+      const reportTime = now();
+      if (await store.createReport(company.id, identity.account.id, parsed.data, reportTime) === "limited") {
         return res.status(429).set("Cache-Control", "no-store").json({ error: BONUS_REPORT_LIMIT_MESSAGE });
       }
-      await store.createReport(company.id, identity.account.id, parsed.data, now());
       // The reporter's note never reaches the activity log (ruling 10).
       record({ actorUserId: identity.account.id, action: "company_bonus.report_filed", outcome: "success", resourceType: "company", resourceId: company.id });
       res.status(201).set("Cache-Control", "no-store").json({ ok: true });
