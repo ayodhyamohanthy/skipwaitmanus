@@ -15632,7 +15632,7 @@
       "tier": 2,
       "lane": "alerts-contracts",
       "branch": "agent/queue/alerts-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [],
       "epic": "ROADMAP",
