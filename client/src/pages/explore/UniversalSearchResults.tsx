@@ -10,7 +10,6 @@ import type { SearchJobHit, SearchJobLink } from "@shared/search";
 import { GoalButton } from "@/components/goal";
 import type { UniversalSearchState } from "./universalSearch";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
-import { jobMatchesLocation } from "@shared/jobLocation";
 
 const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 
@@ -80,7 +79,7 @@ function JobList({ jobs, label, heading, onOpenJobLink }: { jobs: SearchJobHit[]
  */
 function LocatedJobs({ jobs, label, location, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; location: string; onOpenJobLink(slug: string, url: string): void }) {
   if (!location) return <JobList jobs={jobs} label={label} heading onOpenJobLink={onOpenJobLink} />;
-  const here = jobs.filter(job => jobMatchesLocation(job.locations, location));
+  const here = jobs.filter(job => job.locationMatch === true);
   const elsewhere = jobs.filter(job => !here.includes(job));
   return (
     <>
