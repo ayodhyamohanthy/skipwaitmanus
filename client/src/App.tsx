@@ -253,6 +253,10 @@ function Router() {
           <Route path="/pricing" component={Pricing} />
           <Route path="/support" component={SupportRoute} />
           <Route path="/guidelines" component={Guidelines} />
+          <Route path="/what-is-skipwait" component={GuidePage} />
+          <Route path="/for-employees" component={GuidePage} />
+          <Route path="/how-to-apply-for-jobs" component={GuidePage} />
+          <Route path="/skipwait-vs-job-boards" component={GuidePage} />
           <Route path="/job-referral-platforms" component={GuidePage} />
           <Route path="/choosing-a-job-referral-platform" component={GuidePage} />
           <Route path="/how-employees-refer-candidates" component={GuidePage} />
