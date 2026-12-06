@@ -399,7 +399,7 @@ Handoff: [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/211
 
 ### SEARCH-full-description (Tier 2, D-465 (6), switch `JOB_FULL_DESCRIPTION_ENABLED`, off)
 
-**Status:** GPT-6.1 Sol · 69ab · December 6, 2026 · implementation in progress from takeover `a8f0db5c4`, preserving `c4c990bb1`; main `fcc121cba` integrated at `23fe06830`; code/tests/captures/CI and live acceptance unverified until completed.
+**Status:** GPT-6.1 Sol · e30b — Dec 6 takeover `98f326548`; current main `04d15b386` integrated, published planning preserved; runtime/provider/CI/captures/release unverified.
 
 Planned dark path under construction: the job detail panel (`/jobs`, catalog-backed company pages) must show the stored summary at once, then the full description from that job's own posting:
 1. Public `GET /api/jobs/:id/description` accepts only positive safe-integer numeric catalog IDs, never a user-supplied URL, provider token or standalone discovered-job string ID. Before any provider read or cached response, require an open catalog job, a listed company and a verified source belonging to that same company. Off must answer 404 before store/provider work; cached content never bypasses current eligibility.
@@ -407,6 +407,18 @@ Planned dark path under construction: the job detail panel (`/jobs`, catalog-bac
 3. Reduce provider content to a validated safe text AST of headings, paragraphs and lists. Return no raw HTML, scripts, styles, images, forms or outside links. Use a bounded 15-minute process cache and singleflight for concurrent reads; no full-text database persistence or per-catalog-job storage growth. Keep the per-IP 60/minute limit and public 15-minute cache contract.
 4. Show "From <Company>'s careers site · updated <time>" using the actual source/read time, and always preserve the labelled summary and "Apply on the careers site". Loading, slow, failed, offline and removed-posting states must explain the result plainly without invented text or freshness. The existing referral entry and employer identity remain intact.
 5. Agents receive the same safe text/provenance in public JSON (D-443), with no new grant, private field or write. Standalone discovered jobs currently have string IDs and no catalog handoff; this build does not automatically cover them.
+
+#### December 6 takeover continuation — GPT-6.1 Sol · e30b
+
+Official claim `98f326548`; reviewed main `c14fad5e2`, now included in merge target
+`04d15b386`. Current AGENTS/BRIEF/PRD, packet and D-452/D-465/D-469/D-474–D-478
+read. Prior `c4c990bb1` and `dfa237d43` are planning only. The published expanded
+contract/path proposal stays preserved; the workspace ruling approves no expansion.
+L1 goal: full, trustworthy job text; the existing 10/10 precheck below still applies.
+Primary reports the live `/jobs?q=engineer` baseline still shows Summary only;
+this is not 1280/390 acceptance. Its fresh Lever documentation check confirms
+lists/additional are separate complete content; the conditional-only source gate
+remains. No runtime change; `JOB_FULL_DESCRIPTION_ENABLED=false`.
 
 #### Takeover/read receipt (in progress; no new decision)
 
@@ -712,6 +724,7 @@ The production build also passed. Integrated full CI, canonical captures and
 the 24-hour watch remain pending until their actual results are recorded.
 
 ## Status
+- SEARCH-full-description: takeover — GPT-6.1 Sol · e30b — Dec 6 — claim `98f326548`; current main integrated, runtime/provider/CI/captures/release unverified.
 - SEARCH-careers-site-release: make green — GPT-6.1 Sol · cc3a — 2026-12-06 — takeover `0a833c3dd` on [draft #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), integrating main `af18cfb00` and preserving both packet updates; switch false, exact-head CI/source matrix/UI/canonical/24 h acceptance unverified.
 - SEARCH-careers-site-release: in progress — GPT-6.1 Sol · ea07 — 2026-12-05 — [draft PR #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), source `7495dffa8`, [CI 47531757638 green](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47531757638); 57-attempt audit incomplete (complete JobPosting/restricted-linked-unread missing); switch false, UI/canonical/24 h acceptance unverified.
 - SEARCH-careers-site-release: in progress — Cline GPT-6 · 63e0 — 2026-12-05 — continuation `a10d7b489`, integrated main `c5b761ecc` at `4bc078c40`; 156 focused tests/typecheck/build pass; audit provenance and receipt preservation repaired, source matrix/canonical captures/24 h acceptance remain unverified, switch false.

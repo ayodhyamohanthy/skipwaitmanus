@@ -38,7 +38,7 @@ Sources (read all; they win): `docs/DECISIONS.md` (frozen owner rulings, D-225),
 - [Sharing](plans/SHARE-waiting-request.md) (D-427/D-430): six children + release; off/planning.
 - [Erasure](plans/PRIVACY-erasure-recovery.md): off, gates kept. [Coach](plans/REASONS-coach-release.md)
 - [Board discovery](plans/SEARCH-board-discovery.md): original +4 rows, migration first, no Wikidata enumeration; off/planning.
-- [Descriptions](plans/SEARCH-every-company.md): under construction; `JOB_FULL_DESCRIPTION_ENABLED=false`; unverified.
+- [Descriptions](plans/SEARCH-every-company.md): off/unverified.
 - D-074/D-235: follow the packet's paths, push each commit, then preflight/pick after handoff. D-370/D-373: protected PR auto-merge on green required CI, no review/model gate; QA passwords stay in Actions secrets.
 
 ## How to ship

@@ -1472,7 +1472,7 @@
       "packet": "docs/plans/SEARCH-every-company.md",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-477",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "id": "SEARCH-full-description",
@@ -1516,7 +1516,7 @@
         "docs/BRIEF.md",
         "docs/DECISIONS.md"
       ],
-      "note": "Owner, Dec 3: 'check how job boards get the jd's'. Our readers already receive the full text and keep 400 characters; this shows it without storing it. JOB_FULL_DESCRIPTION_ENABLED off. D-200 workspace ruling, Dec 6: report 4f909a4e3 names older head cbd5fd98e; preserve published checkpoint c4c990bb1 and all later work, continue the same carrier in a clean isolated checkout, and never copy or change predecessor unpublished files. Merge current main and reconcile the checkpoint's packet/registry proposal explicitly; runtime and release remain unverified."
+      "note": "Owner, Dec 3: 'check how job boards get the jd's'. Our readers already receive the full text and keep 400 characters; this shows it without storing it. JOB_FULL_DESCRIPTION_ENABLED off. D-200 workspace ruling, Dec 6: report 4f909a4e3 names older head cbd5fd98e; preserve published checkpoint c4c990bb1 and all later work, continue the same carrier in a clean isolated checkout, and never copy or change predecessor unpublished files. Merge current main and reconcile the checkpoint's packet/registry proposal explicitly; runtime and release remain unverified. Takeover GPT-6.1 Sol · e30b, claim 98f326548: preserves c4c990bb1/dfa237d43 planning and the expanded owns/contracts as a proposal; the workspace ruling does not approve expanded scope. D-452/D-465/D-469/D-474–D-478 read; provider/CI/captures/release unverified."
     },
     {
       "id": "SEARCH-full-description-release",
@@ -1796,8 +1796,13 @@
         "shared/supplyReward.ts",
         "shared/supplyReward.test.ts",
         "shared/planFamily.ts",
+        "shared/planFamily.test.ts",
         "shared/acceptedAskCost.ts",
         "shared/acceptedAskCost.test.ts",
+        "client/src/components/assistants/format.ts",
+        "client/src/components/assistants/format.test.ts",
+        "server/skippieSeekerCost.ts",
+        "server/skippieSeekerCost.test.ts",
         "docs/plans/FLYWHEEL.md",
         "docs/plans/assignments.json"
       ],
@@ -15989,8 +15994,8 @@
       "tier": 1,
       "lane": "warm-contracts",
       "branch": "agent/queue/warm-contracts",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -15999,7 +16004,7 @@
         "docs/plans/WARM-path-finder.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3), packet §2.1. Pure client-memory RFC-4180 LinkedIn CSV parser (handles 3-line preamble, BOM, quotes, 25k-row cap), directory matcher, zero PII network serializer."
+      "note": "PR #2245: caller-memory CSV parser and exact directory/alias matching, ambiguity and own-employer exclusions, waiting order, safe errors and 5 MB/25k bounds. 99 focused tests + ES5 compile; isolated CI fixture 111.59 ms on f395e9c93. Final required CI gates landing. WARM-ui/release retain consent/composed-browser/activation acceptance; source switch false."
     },
     {
       "id": "WARM-ui",
@@ -16524,7 +16529,7 @@
       "lane": "clarify-contracts",
       "branch": "agent/queue/clarify-contracts",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -16533,7 +16538,7 @@
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (6)(a), packet Feature 1. Rescues borderline requests before Pass while keeping identities and resumes 100% locked until acceptance (D-019(e))."
+      "note": "D-475 (6)(a), checked through D-478. Strict 280/500 plain-text ask/reply bodies, current claim-event binding, opaque question UUID, identity-free output unions and advisory contact warnings. No grace: existing D-038 claim deadline wins. Packet freezes durable per-claim uniqueness/replay and consumer authorization; switch off. Backend, migration, UI and release remain separate."
     },
     {
       "id": "CLARIFY-migration",
@@ -17873,6 +17878,7 @@
         "client/src/pages/goal/home/GoalMobileLanding.tsx",
         "client/src/pages/goal/home/LandingFaq.tsx",
         "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
         "client/src/pages/landingMobileChoice.test.tsx",
         "scripts/prerender-public-pages.tsx",
         "scripts/prerenderOutput.test.ts",
@@ -17898,6 +17904,82 @@
         "client/public/yandex_0d5935273c643aec.html"
       ],
       "note": "Coordinator request Dec 6 2026."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-yandex-mw",
+      "title": "Pages middleware: serve search-engine verification files with 200",
+      "tier": 3,
+      "lane": "ops-yandex-mw",
+      "branch": "agent/instinct/yandex-mw",
+      "dependsOn": [],
+      "owns": [
+        "functions/_middleware.ts",
+        "scripts/pagesSecurityHeaders.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-entity",
+      "title": "Entity SEO: Organization alternateName and sameAs, one-sentence definition in home and what-is metadata",
+      "tier": 3,
+      "lane": "ops-seo-entity",
+      "branch": "agent/instinct/seo-entity",
+      "dependsOn": [],
+      "owns": [
+        "client/index.html",
+        "client/src/content/guides.ts",
+        "scripts/prerenderOutput.test.ts",
+        "shared/landingContent.ts",
+        "shared/publicRoutes.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-robots",
+      "title": "robots.txt: explicit Allow groups for search and AI crawlers",
+      "tier": 3,
+      "lane": "ops-seo-robots",
+      "branch": "agent/instinct/seo-robots",
+      "dependsOn": [],
+      "owns": [
+        "client/public/robots.txt",
+        "scripts/robotsTxt.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-indexnow",
+      "title": "IndexNow: ping search engines with the sitemap URLs after each web deploy",
+      "tier": 3,
+      "lane": "ops-seo-indexnow",
+      "branch": "agent/instinct/seo-indexnow",
+      "dependsOn": [],
+      "owns": [
+        "scripts/indexnowPing.mjs",
+        "scripts/indexnowPing.test.ts",
+        ".github/workflows/indexnow-ping.yml"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
   ]
 }

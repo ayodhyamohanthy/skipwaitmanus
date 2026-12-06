@@ -565,6 +565,14 @@ binding. Implementation, source-permission rechecks, tests, captures and canonic
 acceptance remain **unverified**; no payment, cost, legal text, schema, dependency,
 key or release change is recorded here.
 
+#### December 6 takeover integration receipt (no new decision)
+
+Official takeover `98f326548`, GPT-6.1 Sol · e30b, preserves planning checkpoints
+`c4c990bb1` and `dfa237d43`. Reviewed baseline `c14fad5e2`; merge target
+`04d15b386` includes it. The workspace continuation ruling remains unchanged and
+does not approve the expanded contract/path proposal. The switch stays off;
+runtime, provider, required CI, captures and release remain unverified.
+
 ### December 2 employer-talent acceptance ruling (D-200)
 
 `Cline GPT-6 · 583d` took the official `D-048-R-employer-talent` unblock
