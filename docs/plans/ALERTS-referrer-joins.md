@@ -46,7 +46,7 @@ Account erasure (`server/privacyErasureSteps.ts`) deletes `seekerJobAlerts` and 
 ## Status
 
 - Packet written and 4 build children + retained release row registered (D-475) — Claude Code — 2026-12-05. Switch `ALERTS_DIGEST_ENABLED` starts `false`.
-- ALERTS-contracts: in progress — Codex GPT-6 Cline2 · 04db — 2026-12-06 — took over `ccd439d6f` (claims/merges only), strict saved-search/token contracts and 55 passing red-first checks; protected CI, build and integration verification pending.
+- ALERTS-contracts: built — Codex GPT-6 Cline2 · 04db — 2026-12-06 — [PR #2250](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2250), `aab83bafb`; 55 red-first contract tests, typecheck, build, token audit, migration lint and deploy-trigger checks pass locally; CI test shards/typecheck/build pass, composed journeys and protected landing pending. Digest remains off.
 
 ## Contract integration notes
 
