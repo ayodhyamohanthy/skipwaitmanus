@@ -48,11 +48,13 @@ describe("undeliverable recipients are never sent to", () => {
     process.env.ZEPTOMAIL_API_KEY = "test-key"; process.env.ZEPTOMAIL_FROM_EMAIL = "noreply@skipwait.me";
     const fetchImpl = vi.fn(async () => new Response("{}", { status: 200 }));
     const send = createTransactionalEmailSender({ fetchImpl: fetchImpl as unknown as typeof fetch });
-    for (const to of ["seeker@reviewer.skipwait.me", "REFERRER@Reviewer.SkipWait.me", "x@host.invalid"]) {
+    for (const to of ["seeker@reviewer.skipwait.me", "REFERRER@Reviewer.SkipWait.me", " seeker@reviewer.skipwait.me ", "seeker@reviewer.skipwait.me.", "Seeker <seeker@reviewer.skipwait.me>", "a@sub.reviewer.skipwait.me", "a@b.sub.reviewer.skipwait.me", "x@host.invalid", "x@localhost", "x@LOCALHOST.", "x@db.localhost", "no-at-sign", "x@"]) {
       expect(await send({ to, subject: "s", text: "t" })).toEqual({ sent: false, reason: "suppressed" });
     }
     expect(fetchImpl).not.toHaveBeenCalled();
-    expect((await send({ to: "udit@neutrinos.com", subject: "s", text: "t" })).sent).toBe(true);
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    for (const to of ["udit@neutrinos.com", "x@notreviewer.skipwait.me", "x@reviewer.skipwait.me.evil.com", "x@skipwait.me", "x@localhost.com", "x@invalid.com"]) {
+      expect((await send({ to, subject: "s", text: "t" })).sent).toBe(true);
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(6);
   });
 });

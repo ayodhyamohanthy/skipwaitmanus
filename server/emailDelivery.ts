@@ -13,10 +13,15 @@ export type TransactionalEmailResult = { sent: boolean; reason: "sent" | "not_co
  * which hurt the sending domain's reputation for every real user.
  */
 const UNDELIVERABLE_DOMAINS: readonly string[] = ["reviewer.skipwait.me", "localhost"];
-const UNDELIVERABLE_SUFFIXES: readonly string[] = [".invalid", ".localhost"];
+const UNDELIVERABLE_SUFFIXES: readonly string[] = [".reviewer.skipwait.me", ".invalid", ".localhost"];
 
+/** True when the address can never receive mail. Handles case, whitespace, a trailing dot and "Name <addr>" forms; lookalike domains such as notreviewer.skipwait.me stay sendable. */
 export function isUndeliverableRecipient(address: string): boolean {
-  const domain = address.trim().toLowerCase().split("@").pop() ?? "";
+  const bracketed = /<([^<>]*)>\s*$/.exec(address);
+  const bare = (bracketed ? bracketed[1] : address).trim().toLowerCase();
+  const at = bare.lastIndexOf("@");
+  if (at < 0) return true;
+  const domain = bare.slice(at + 1).replace(/\.+$/, "");
   if (!domain) return true;
   return UNDELIVERABLE_DOMAINS.includes(domain) || UNDELIVERABLE_SUFFIXES.some(suffix => domain.endsWith(suffix));
 }
