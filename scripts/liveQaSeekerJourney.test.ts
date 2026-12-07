@@ -132,7 +132,7 @@ describe("complete evidence and secret confinement", () => {
     expect(result.code).toBe(1);
     expect(result.summary.failureCode).toBe("sign_in_rejected");
     expect(result.summary.roles[0].signIn).toEqual({
-      ok: false, status: 401,
+      ok: false, status: 401, message: "Demo sign-in was rejected",
       attempts: [{ audience: "seeker", status: 401, identityVerified: false, failureCode: "sign_in_rejected" }],
     });
     expect(JSON.stringify(result.summary) + persisted.join("")).not.toContain(secret);

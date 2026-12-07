@@ -4,6 +4,7 @@
 // uses them for the real Suspense fallback, both error boundaries and the
 // global network notices, so the gallery and the product cannot drift apart.
 import type { ReactNode } from "react";
+import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
 
 /** Kit "Loading": title bar, subtitle bar, four card blocks. Pulses only when motion is allowed. */
 export function LoadingScreen() {
@@ -54,7 +55,7 @@ export function ErrorScreen({ screen, onRetry }: { screen: string; onRetry: () =
   return (
     <main data-skipwait-screen={screen} className="flex min-h-dvh items-center justify-center bg-background px-5">
       <div className="max-w-md text-center">
-        <p className="wordmark text-2xl"><img src="/brand/lockup-horizontal-v2.svg" alt="skipwait.me" className="wordmark-logo" /></p>
+        <p className="wordmark text-2xl"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="wordmark-logo" /></p>
         <h1 className="mt-8 text-3xl font-semibold text-foreground">Something went wrong on our side.</h1>
         <p className="mt-3 text-muted-foreground">Nothing you did. Your asks and messages are safe.</p>
         <div className="mt-8 flex flex-wrap justify-center gap-2">

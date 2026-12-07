@@ -2420,6 +2420,24 @@ remain separate. Loop L6; measure successful additions and recovery, never an
 invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
 journey and entry/review docs use D-370's edit scope without changing other rows.
 
+## December 6 external-posting receiver execution receipt (D-427/D-475)
+
+Official `EXTENSION-handoff` takeover `GPT-6.1 Sol · dbca` preserves the prior
+documentation-only carrier, integrating main `92e826703` at `7c5d62989`.
+Current instructions, continuity/collaboration, queue/packet, previous outcome
+and decisions through D-478 were read. No prior runtime PR existed.
+
+This executes the planned `readExtensionJobUrl` contract and existing prefill
+reader: public HTTPS only, bounded before and after normalization, stripped
+credentials, canonical IPv4/IPv6 safety and saved-work precedence. The existing
+preview remains responsible for DNS, redirects and employer proof; its result
+never authorizes a send. Start preview recovery and the normal sign-in handoff
+remain visible. No money, price, identity, legal text, provider setting,
+migration, dependency or store publication changes. Packaging and extension
+acceptance remain separate. Loop L6; measure successful handoffs without URL
+or identity properties, not an invented baseline. Verification belongs to the
+packet/PR; this is no release claim, new owner ruling or numbered D-ID.
+
 ## December 6 private outcome contract execution receipt (D-200/D-426)
 
 Official takeover `Cline GPT-6.1 Sol · 1886`, `331d7129f`, preserves the
@@ -2501,3 +2519,173 @@ no issue details, clean-watch result or release acceptance is asserted. Rated
 proof still outstanding. This executes existing decisions; no new owner policy
 or D-ID is added.
 
+## December 7 Group provider funding and claim evidence ruling (D-200/D-407/D-428/D-475)
+
+Official unblock `050a76f14`, GPT-6.1 Sol · 1c86, integrates main `ddfef095b`
+and preserves [draft #1631](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1631)
+and its source `c295df678c51c793f5c36a5c85d8eab65906dfa3`. The
+[provider receipt](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/c295df678c51c793f5c36a5c85d8eab65906dfa3/docs/qa/group-provider-contract.md#2-supported-boundary-and-remaining-provider-contract)
+records the remaining D-413 lifecycle. Its
+[successful CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47579213995)
+proves that source checkpoint, not provider acceptance. This is technical execution
+of existing decisions, with no new owner policy or D-ID.
+
+**Ruling:** continue `GROUP-provider` as `todo` on its existing carrier under
+D-407/D-428/D-475. Unfinished implementation or acceptance does not establish a
+block. No indispensable unavailable capability, required paid setting or actual
+account denial has been demonstrated; do not repark the Group chain at `owner`.
+The current `shared/groupPlanPayment.ts` requires subscription/current-term
+evidence before a recurring component is `paid`; that state cannot stand in for
+preclaim funding. Represent the evidence phases separately:
+
+- Verified funding proves only funds actually received and attributable to an
+  allocation and buyer. It never grants a monthly term or fabricates a subscription,
+  invoice or term. Preserve partial/uncertain funding and refund obligations.
+- Candidate claim must establish independent actual provider subscription, paid
+  invoice and current-term evidence, bound to that allocation and buyer, before
+  grants. The buyer remains the recurring payer; no term begins before claim.
+  Preserve candidate identity/consent, full monthly terms and no proration.
+- Frozen catalog, discounts, founding caps/price locks and refund rights remain.
+  The existing adapter's pre-HTTP plan refusal stays until a supported mapping
+  proves hosted funding, allocation reservation/application, the claim-start first
+  invoice, buyer recurring consent/renewal, refunds, replay and crash recovery for
+  single-band, mixed-band and added-seat orders. Local deterministic contracts
+  and mocked HTTP may proceed; fixtures never prove actual provider support and
+  no provider call may be invented.
+
+Official sources checked 2026-12-07 narrow the options, without proving universal
+Chargebee impossibility:
+
+- [Hosted collect now](https://apidocs.chargebee.com/docs/api/hosted_pages/collect-now.md)
+  collects due invoices and documents no arbitrary funding amount. [Customer collection](https://apidocs.chargebee.com/docs/api/customers/collect-payment-for-customer.md)
+  describes due/unpaid invoices and surplus excess payments; [record excess payment](https://apidocs.chargebee.com/docs/api/customers/record-an-excess-payment-for-a-customer.md)
+  records offline money, not gateway collection. These sources do not establish
+  hosted preclaim funding reserved for each allocation.
+- [Subscription creation](https://apidocs.chargebee.com/docs/api/subscriptions/create-subscription-for-items.md)
+  starts immediately when no start date is supplied and applies available customer
+  balances. [Account hierarchy](https://www.chargebee.com/docs/billing/2.0/customers/account-hierarchy)
+  documents separate payment/invoice owners, select-plan availability and support
+  enablement; neither its necessity nor its availability on this account is proven.
+- [Gifts](https://www.chargebee.com/docs/billing/2.0/subscriptions/gift-subscriptions)
+  exclude Razorpay and activate as non-renewing. [Advance renewals](https://apidocs.chargebee.com/docs/api/subscriptions/charge-future-renewals.md)
+  require an active subscription and enabled feature. None demonstrates the full
+  approved current-catalog/gateway funding-to-claim lifecycle.
+
+A newly proven indispensable founder account, paid capability or setting step is
+separately evidenced and routed at that boundary; no such step is inferred here.
+Preserve applied `0128_group_plan.sql` unchanged. Any genuinely new storage
+obligation follows normal ownership and migration-first coordination. This ruling
+changes no runtime, SQL, provider setting, payment semantics or Group switch and
+neither completes the provider row nor clears its acceptance/release gates.
+
+**10/10 user bar:** the buyer gets the exact bill, no duplicate charge and
+recoverable partially paid allocations; the candidate controls consent and gets
+their own full term on claim. Failures never display an activation that did not
+happen. Existing UI/QA/release rows must prove this for each audience, desktop and
+phone, keyboard/screen-reader users, supported languages/locations and slow or
+offline entry/recovery. No UI change, Gauge score or journey proof is claimed here.
+Rated **9/10**: the strongest counterargument is that a model split could become
+an unused abstraction. The named funding-to-claim proof obligations and continued
+plan refusal constrain that risk; actual provider lifecycle proof is still missing.
+
+Continuation, December 7: official unblock takeover `GPT-6.1 Sol · e164`
+(`3810e6e38`) preserves `1c86`'s ruling `eadf1e11b` and integrates main
+`7012b20cd7753ccaa032bc02e042b4bfdce0b54a` as `c8a3a2f63` on the same
+architect carrier, [PR #1677](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1677).
+The provider's #1631/source/acceptance remain separate. No newer numbered
+decision changes D-413 or the disabled-build authorization through D-478.
+
+Additional official evidence checked 2026-12-07:
+
+- The [advance-payment FAQ](https://www.chargebee.com/docs/billing/2.0/kb/billing/can-i-collect-advance-payment-from-customers-for-multiple-months-and-do-the-billing-monthly-or-quarterly)
+  describes manually added customer credits and says online payment is unsupported
+  for that workflow. This is not a universal claim about every Chargebee API.
+- [Apply payments](https://apidocs.chargebee.com/docs/api/invoices/apply-payments-for-an-invoice.md)
+  selects unused money from actual transactions for an existing invoice. It does
+  not reserve funds for an allocation whose claim-time invoice does not yet exist.
+  [Credits Flexibility](https://www.chargebee.com/docs/billing/2.0/invoices-credit-notes-and-quotes/credit-notes#credits-flexibility)
+  controls automatic balance application; without proven isolation, unrelated
+  invoices or earlier seats' renewals can consume another seat's prepaid funds.
+- [Razorpay Cards](https://www.chargebee.com/docs/payments/2.0/payment-gateways-and-configuration/razorpay-cards)
+  requires a new payment-method setup on checkout or Pay Now for other
+  subscriptions. A saved funding card is not evidence of buyer consent or a
+  usable mandate for independently claim-created subscriptions.
+- The [Advance Invoices guide](https://www.chargebee.com/docs/billing/2.0/invoices-credit-notes-and-quotes/advance-invoices)
+  says basic invoices can be generated by default; scheduling requires support
+  and dunning. The active-subscription/enabled-feature requirement above belongs
+  to `charge_future_renewals`, not every advance-invoice operation. Fixed future
+  invoice dates still do not establish an unknown claim-start term.
+
+These findings strengthen the existing acceptance contract, not an owner/settings
+block or a selected payment architecture. Establish actual provider resources,
+reservation isolation and recurring consent before adding funding models or
+relaxing refusals; a new DTO or mock cannot supply missing provider support.
+Keep the existing task/carrier/dependency and all sales switches unchanged.
+Ruling publication and its focused/required CI are distinct from provider,
+TEST-payment, migration and complete Group release proof.
+
+## December 7 global landing continuation and acceptance recovery (D-200/D-202/D-373 (6))
+
+This dated reconciliation restores the approved landing direction preserved at
+`2fa251e721e1b3f95578804b2002881a139abcc3` together with the later exact-concept
+owner instruction `phonemsg-01M97J2Q9XFY5KK7KECC1V6PGC`, recorded in
+[PR #2321](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2321).
+The later correction governs header, hero, story band, motion and breakpoints:
+preserve black/white, embedded Instrument Sans, the two-line heading, stable
+wordmark/slot geometry, dotted globe, one Search GET to `/explore` and the work-email
+referrer action. The landing photo band, logo grid, proof sections and Ashby hero
+line were deliberately removed; earlier general trust guidance does not restore
+them. `/how-it-works`, crawler-linked company pages and metadata keep their existing
+contracts. This executes existing approval and adds no owner policy or decision ID.
+
+PR #2321 merged final head `1309959223062258ccc5236733dbdc81cae12b9f` as
+`628ede1f847fb6669bc6476ab944428ba486398e` at `2026-12-07T07:16:27Z`.
+Acceptance remains incomplete. Apply `BUILD_CONTINUITY.md` checklist 13 / D-373 (6)
+and the existing docs-only queue rule: correct the existing `LANDING-global-trust`
+row from the wrong `OPS-seo-what-is` packet to its own packet, tier 3→2,
+`in-review`→`todo`, checked D-477→D-478, and fresh uncreated carrier
+`agent/queue/global-trust-landing-acceptance-20261207`. Keep its task ID, FIFO
+position, lane, version, dependencies and existing ownership. Ordinary picker
+claim, protected merge, required CI and canonical acceptance still apply; this
+registration supplies no claim, verdict, completion, runtime fix or activation.
+
+The [reconciled packet](plans/LANDING-global-trust.md) bounds remaining work to one
+responsive query/focus tree, shared `SEARCH_QUERY_MAX`, a universal accessible
+search name with the approved visible placeholder, initial phone h1/unique IDs,
+desktop action/consent clearance and dynamic reduced motion. Correct existing
+trust copy to each reviewer's own acceptance with continuing authorization;
+import current `shared/moneyCopy.ts` lines and retain allowance, first-visibility,
+waiting, decline, withdrawal, refund and reconfirmation qualifications. Do not edit
+money, auth or privacy enforcement. Add exact ownership for the reported critical
+reveal/font diagnosis in `client/index.html` / `client/src/main.tsx`, the two
+existing boot tests, `Home.tsx` and `CookieConsent.tsx`, plus the entry docs. Preserve
+canonical-snapshot/signed-in guards and existing assets; no font or library addition.
+
+The existing demo navigate runner visits portal routes but omits canonical `/`.
+Add `scripts/live-qa-signed-in.mjs` and its existing
+`scripts/liveQaSignedIn.test.ts` to this row's verification ownership solely for
+`/`→own-home checks for the authorized demo seeker/referrer at 1280/390, using
+the current workflow and screenshot artifacts. Source implementation first
+inspects those contracts. D-373/D-374 credential rules remain: no new workflow
+inputs, secret transport, auth methods, email, referral-request send or spend.
+No script is changed by this docs-only registration.
+
+Supplied canonical evidence at `2026-12-07T07:55:06.820Z` reports web/API HTTP 200
+on `628ede1f`, API ready; [main CI 47770505108](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770505108),
+[Pages 47770504976](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770504976)
+and [API 47770505005](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770505005)
+succeeded. Prior local baseline: 6 files / 46 tests passed, exit 0, on `628ede1f`;
+the exact command is in the packet. These prove the baseline, not the remaining
+repair. Local candidate Search-ready samples were 17922.3/12975.5/7245.7ms; LCP
+was 17804/14376/null ms. The retained script/report confirm the configured
+conditions: 390×844, DPR 1, mobile/touch, 150ms latency, 200,000 B/s down,
+93,750 B/s up, 4× CPU, fresh contexts, disabled cache and blocked service workers.
+Sampling overhead may affect timing; CPU attribution remains unproven. Null baseline
+LCP prevents a valid paired LCP comparison or proven improvement/regression claim.
+Keep the 390px Slow 4G budgets
+unchanged: 150ms, 1.6Mbps down, 750kbps up, 4× CPU, LCP ≤4s, action ≤5s,
+art ≤30KB gzip. Browser/signed-in/performance acceptance and Gauge/Agent scores
+remain unverified; no new runtime test pass is claimed by this documentation.
+Affects tasks: LANDING-global-trust. Growth loops L1/L4; retain existing
+consent-respecting conversion and paid-send measures. No queue promotion, new
+product approval, money/login/legal/schema/deploy change or spending permission.
