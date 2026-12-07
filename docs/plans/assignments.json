@@ -18457,6 +18457,8 @@
     "scripts/prerenderPublicPages.test.ts",
     "scripts/seoRouteCoverage.test.ts",
     "scripts/hreflang.test.ts",
+    "client/src/components/CookieConsent.tsx",
+    "client/src/components/CookieConsent.test.tsx",
     "server/languageFunnel.test.ts",
     "server/sitemapRoutes.test.ts",
     "server/appTitle.test.ts",
