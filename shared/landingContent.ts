@@ -238,7 +238,7 @@ export const MOBILE_LANDING = {
   seekerTitle: "I want a referral",
   seekerPlaceholder: "Company, job title or job link",
   seekerSubmit: "Search",
-  referrerTitle: "I can refer someone",
+  referrerTitle: "I can refer at my company",
   referrerBody: "Help good people in through your company's own process. Always free.",
   smallPrint: "A referral is an introduction, never a promise of a job.",
   howLink: "How it works",

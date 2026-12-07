@@ -399,6 +399,9 @@ html[lang="hi"] {
 @keyframes sw-globe-in { from { opacity: 0; } to { opacity: 1; } }
 .sw-globe-art, .sw-globe-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sw-globe-art { animation: sw-globe-in 1.2s ease both; }
+/* Tiles appear only once the globe art is in, so logos never float without the globe. */
+.sw-globe-tile { opacity: 0; transition: opacity 0.4s ease; }
+.sw-globe-stage[data-art="true"] .sw-globe-tile { opacity: 1; }
 .sw-globe-tile { position: absolute; display: flex; align-items: center; justify-content: center; border: 1px solid var(--g-hairline); border-radius: 10px; background: var(--g-surface); }
 .sw-globe-tile img { height: 52%; width: auto; max-width: 78%; object-fit: contain; filter: grayscale(1); opacity: 0.8; }
 @keyframes sw-globe-drift { from { transform: rotate(-2deg) scale(1); } to { transform: rotate(2deg) scale(1.015); } }

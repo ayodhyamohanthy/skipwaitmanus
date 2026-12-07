@@ -17,28 +17,29 @@ const TILES: ReadonlyArray<{ slug: string; x: number; y: number; w: number; h: n
   { slug: "ibm", x: 93, y: 451, w: 116, h: 66 },
   { slug: "pinterest", x: 368, y: 535, w: 162, h: 62 },
 ];
-const KNOWN = new Set(LANDING_COMPANIES.map(company => company.slug));
+const KNOWN: ReadonlySet<string> = new Set(LANDING_COMPANIES.map(company => company.slug));
 
 export function LandingGlobe({ className = "" }: { className?: string }) {
   const artRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let cancelled = false;
     const fill = () => {
       fetch("/brand/landing/globe.svg")
         .then(response => (response.ok ? response.text() : ""))
-        .then(markup => { if (!cancelled && markup && artRef.current) artRef.current.innerHTML = markup; })
+        .then(markup => { if (!cancelled && markup && artRef.current && stageRef.current) { artRef.current.innerHTML = markup; stageRef.current.dataset.art = "true"; } })
         .catch(() => {});
     };
-    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number; cancelIdleCallback?: (id: number) => void };
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (w.requestIdleCallback && w.cancelIdleCallback) {
-      const id = w.requestIdleCallback(fill);
+      const id = w.requestIdleCallback(fill, { timeout: 1500 });
       return () => { cancelled = true; w.cancelIdleCallback?.(id); };
     }
     const timer = setTimeout(fill, 1);
     return () => { cancelled = true; clearTimeout(timer); };
   }, []);
   return (
-    <div aria-hidden="true" data-testid="landing-globe" data-landing-stage className={`sw-globe-stage ${className}`}>
+    <div aria-hidden="true" data-testid="landing-globe" data-landing-stage ref={stageRef} className={`sw-globe-stage ${className}`}>
       <div className="sw-globe-drift">
         <div className="sw-globe-art" ref={artRef} />
         {TILES.filter(tile => KNOWN.has(tile.slug)).map(tile => (
