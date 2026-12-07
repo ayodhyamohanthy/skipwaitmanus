@@ -10,7 +10,7 @@
  * Nothing here may state an outcome, count, or identity that the product does
  * not produce itself.
  */
-import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, REFERRERS_NEVER_PAID, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
+import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
 
 /** The first-pack claim, from the catalog the server sells (POSTMERGE-oct22 #534). */
@@ -255,3 +255,136 @@ export const GLOBAL_LANDING = {
 
 /** The landing h1's full accessible name: the two light lines plus the visually hidden continuation. */
 export const GOAL_LANDING_H1 = `${GLOBAL_LANDING.h1Lines[0]} ${GLOBAL_LANDING.h1Lines[1]} ${GLOBAL_LANDING.h1Sr}`;
+
+/**
+ * I18N-es-pt-landing (wave A): the translatable landing surface as one value,
+ * so a locale twin (shared/landingContentEs.ts, shared/landingContentPtBr.ts)
+ * mirrors a single shape and the wave-B resolver (shared/landingLocales.ts)
+ * falls back to this English singleton for any code without a registered twin,
+ * never to a guess. LANDING_EN is assembled from the named exports above, so
+ * English bytes are unchanged by construction; shared/landingContent.test.ts
+ * pins the identity. LANDING_COMPANIES (names/slugs), MOBILE_LANDING_V2 and
+ * HOW_IT_WORKS are data or config, not landing copy, and stay outside; the
+ * /how-it-works page stays English in this wave.
+ */
+export type LandingLocaleCode = "en" | "es" | "pt-BR";
+
+/** The LANDING-global-trust block as a structural type, so a locale twin's strings fit. */
+export type LandingGlobalContent = {
+  eyebrow: string;
+  h1Lines: readonly string[];
+  h1Sr: string;
+  wordmarks: readonly string[];
+  support: string;
+  choice: readonly string[];
+  seekerSubmit: string;
+  beforeSignin: string;
+  referrerLink: string;
+  qualifier: readonly string[];
+  pauseLabel: string;
+  resumeLabel: string;
+  reducedLabel: string;
+  saveDataLabel: string;
+  staticLabel: string;
+  storyEyebrow: string;
+  storyH2: readonly string[];
+  steps: readonly LandingStep[];
+  fairH3: string;
+  fairParagraphs: readonly string[];
+};
+
+export type LandingContent = {
+  title: string;
+  summary: string;
+  h1Lines: readonly [string, string];
+  h1: string;
+  heroLeadParts: readonly [string, string];
+  heroLead: string;
+  seekerSteps: readonly LandingStep[];
+  employeeSteps: readonly LandingStep[];
+  commitments: readonly LandingStep[];
+  explore: readonly LandingLink[];
+  employerLink: LandingLink;
+  guides: readonly LandingLink[];
+  faqHeading: string;
+  /** The short kicker above the FAQ heading ("Questions"). */
+  faqKicker: string;
+  faq: readonly { question: string; answer: string }[];
+  /** The landing's visible FAQ: the cost answer (D-063, full credit rule) lives on /pricing and the fair rules, so the home block keeps the short answers. */
+  homeFaq: readonly { question: string; answer: string }[];
+  quoteLead: string;
+  quoteRest: string;
+  quote: string;
+  employeeH2: string;
+  employeeLead: string;
+  exploreNote: string;
+  bandH2: string;
+  bandLead: string;
+  compareH2: string;
+  compareRows: ReadonlyArray<readonly [label: string, mass: string, referral: string]>;
+  compareColumn: string;
+  figuresText: string;
+  figuresHref: string;
+  stepsH2: string;
+  trustH2Parts: readonly [string, string];
+  trustH2: string;
+  fairH2: string;
+  fairNoSale: string;
+  fairEmployerProcess: string;
+  footerBlurb: string;
+  footerCols: Array<{ title: string; links: Array<[string, string]> }>;
+  global: LandingGlobalContent;
+  /** The request-level allowance copy the step/trust/fair builders weave in; a twin carries its own translation (moneyCopy stays English-only). */
+  costCopy: { stepBody: string; waitBody: string; fairRule: string };
+  goalH1: string;
+  steps(costCopy: { stepBody: string }): Array<{ title: string; body: string }>;
+  trust(costCopy: { waitBody: string }): Array<{ title: string; body: string; blue: boolean }>;
+  fairRules(costCopy: { fairRule: string }): string[];
+};
+
+/** The English landing, assembled from the named exports above (identical bytes). */
+export const LANDING_EN: LandingContent = {
+  title: LANDING_TITLE,
+  summary: LANDING_SUMMARY,
+  h1Lines: LANDING_H1_LINES,
+  h1: LANDING_H1,
+  heroLeadParts: LANDING_HERO_LEAD_PARTS,
+  heroLead: LANDING_HERO_LEAD,
+  seekerSteps: LANDING_SEEKER_STEPS,
+  employeeSteps: LANDING_EMPLOYEE_STEPS,
+  commitments: LANDING_COMMITMENTS,
+  explore: LANDING_EXPLORE,
+  employerLink: LANDING_EMPLOYER_LINK,
+  guides: LANDING_GUIDES,
+  faqHeading: LANDING_FAQ_HEADING,
+  faqKicker: "Questions",
+  faq: LANDING_FAQ,
+  homeFaq: LANDING_FAQ.filter(item => item.question !== "What does it cost?"),
+  quoteLead: GOAL_LANDING_QUOTE_LEAD,
+  quoteRest: GOAL_LANDING_QUOTE_REST,
+  quote: GOAL_LANDING_QUOTE,
+  employeeH2: GOAL_LANDING_EMPLOYEE_H2,
+  employeeLead: GOAL_LANDING_EMPLOYEE_LEAD,
+  exploreNote: GOAL_LANDING_EXPLORE_NOTE,
+  bandH2: GOAL_LANDING_BAND_H2,
+  bandLead: GOAL_LANDING_BAND_LEAD,
+  compareH2: GOAL_LANDING_COMPARE_H2,
+  compareRows: GOAL_LANDING_COMPARE_ROWS,
+  compareColumn: GOAL_LANDING_COMPARE_COLUMN,
+  figuresText: GOAL_LANDING_FIGURES_TEXT,
+  figuresHref: GOAL_LANDING_FIGURES_HREF,
+  stepsH2: GOAL_LANDING_STEPS_H2,
+  trustH2Parts: GOAL_LANDING_TRUST_H2_PARTS,
+  trustH2: GOAL_LANDING_TRUST_H2,
+  fairH2: GOAL_LANDING_FAIR_H2,
+  fairNoSale: GOAL_LANDING_FAIR_NO_SALE,
+  fairEmployerProcess: GOAL_LANDING_FAIR_EMPLOYER_PROCESS,
+  footerBlurb: GOAL_LANDING_FOOTER_BLURB,
+  footerCols: GOAL_FOOTER_COLS,
+  costCopy: LANDING_REFERRAL_COST,
+  global: GLOBAL_LANDING,
+  goalH1: GOAL_LANDING_H1,
+  steps: goalLandingSteps,
+  trust: goalLandingTrust,
+  fairRules: goalLandingFairRules,
+};
