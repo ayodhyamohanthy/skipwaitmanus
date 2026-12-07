@@ -18140,7 +18140,30 @@
         "client/public/llms.txt",
         "client/public/llms-full.txt",
         "server/sitemapRoutes.test.ts",
-        "docs/plans/GOAL_UI_COVERAGE.md"
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/cspReport.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-company-titles",
+      "title": "Company pages: title and crawler h1 'How to get a referral at <Company>' (query-matching)",
+      "tier": 3,
+      "lane": "ops-seo-company-titles",
+      "branch": "agent/instinct/company-titles",
+      "dependsOn": [],
+      "owns": [
+        "shared/companyPageHtml.ts",
+        "shared/companySeo.ts",
+        "shared/companyPageHtml.test.ts",
+        "shared/companySeo.test.ts",
+        "shared/companySeoHtml.test.ts",
+        "scripts/companyPageFunction.test.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
