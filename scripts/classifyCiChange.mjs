@@ -182,7 +182,11 @@ export function decide({ eventName, base, head, diff, eventClaimedEmpty = false,
 
 /** `git`, throwing on a non-zero exit with `status` set, so `readGitDiff` can tell 1 from a failure. */
 function gitRun(args) {
-  return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  return execFileSync("git", args, {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
 }
 
 /** Map a workflow environment onto the rule. An absent environment is substantive, never a crash. */

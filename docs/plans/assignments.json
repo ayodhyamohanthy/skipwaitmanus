@@ -310,7 +310,7 @@
       "tier": 2,
       "lane": "process-git-stdout-bounds",
       "branch": "agent/queue/process-git-stdout-bounds",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-480",
       "dependsOn": [],
       "epic": "ROADMAP",

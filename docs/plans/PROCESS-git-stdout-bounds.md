@@ -35,4 +35,4 @@
 
 ## Status
 
-- `PROCESS-git-stdout-bounds`: todo — registered by `D-480` — Claude Code — 2026-12-07 (`Refs #2240`).
+- `PROCESS-git-stdout-bounds`: done — Claude Code · d480 — 2026-12-07 — `scope-check.mjs`, `queue-gate.mjs`, `branch-cleanup.mjs`, `release-captures.mjs` and `deployWebCatchUp.mjs` now use `provenanceGitOutput.mjs` (`64 MiB` cap) and `classifyCiChange.mjs` binds `maxBuffer: 64 * 1024 * 1024`; red-first `>1.2 MiB` large-registry violation regressions added in `scopeCheck.test.ts` and `queueGate.test.ts` (`Refs #2240`).
