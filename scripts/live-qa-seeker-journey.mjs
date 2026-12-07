@@ -10,7 +10,7 @@ import { SANDBOX_COMPANY, directoryCompany, freeWallet, identityProblem, ledgerE
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import { evaluateBudget, throttleSlow4G, offlineProblems } from "./liveQaNetwork.mjs";
 import { keyboardStep } from "./liveQaA11y.mjs";
-import { UI_STEPS, VIEWPORTS, allowCreate, allowMutation, canonicalTarget, cleanupOwned, completenessProblems, displayedQuoteProblems, freeQuote, journeyFailureCodeSchema, ownedRequests, quotedDebitProblems, signInAttemptSchema, stepResult } from "./liveQaSeekerJourney.mjs";
+import { UI_STEPS, VIEWPORTS, allowCreate, allowMutation, canonicalTarget, cleanupOwned, completenessProblems, displayedQuoteProblems, freeQuote, hasSandboxReferrerAccess, journeyFailureCodeSchema, ownedRequests, quotedDebitProblems, sandboxSharedEntry, signInAttemptSchema, stepResult } from "./liveQaSeekerJourney.mjs";
 
 const TIMEOUT = 30_000;
 const options = { timeout: TIMEOUT, maxRedirects: 0, failOnStatusCode: false };
@@ -36,10 +36,11 @@ export async function runSeekerJourney({ passwords = {}, launch, fetchText, outD
   const role = { role: "seeker-journey", signIn: { ok: false, status: null, attempts: [] }, routes: [] };
   const summary = { origin: ORIGIN, mode: "seeker-journey", release: { api: null, web: null }, stableRelease: false, roles: [role], network: [], cleanup: null, failureCode: null, certification: "Attempted UI proof only; no received-referral or hired outcome is asserted." };
   const state = { beforeIds: new Set(), notes: new Set(), note: "", armed: false, quote: null, attachmentId: null, key: null, postSeen: 0, requestIds: [] };
-  let browser, seeker, referrer, uploadId = null, uploadRead = Promise.resolve(), attachmentRead = Promise.resolve();
+  let browser, seeker, referrer, setupReady = false, uploadId = null, uploadRead = Promise.resolve(), attachmentRead = Promise.resolve();
   const contexts = [];
   const fail = (failureCode, message) => {
     summary.failureCode = journeyFailureCodeSchema.parse(summary.failureCode ?? failureCode);
+    if (!role.signIn.ok && ["sign_in_request_failed", "sign_in_rejected", "identity_unverified"].includes(failureCode)) role.signIn.message = message;
     throw Error(message);
   };
   const mine = async () => {
@@ -58,10 +59,14 @@ export async function runSeekerJourney({ passwords = {}, launch, fetchText, outD
     try { me = trpcJson(await get(context, "/api/trpc/auth.me")); }
     catch { return fail("identity_unverified", "Exact demo identity was not verified"); }
     if (identityProblem(audience, me?.email)) return fail("identity_unverified", "Exact demo identity was not verified");
-    if (!directoryCompany(await get(seeker, "/api/companies/wipro"))) return fail("sandbox_company_unavailable", "Sandbox company changed");
+    let company;
+    try { company = directoryCompany(await get(seeker, "/api/companies/wipro")); } catch { return fail("sandbox_company_unavailable", "Sandbox company could not be verified"); }
+    if (!company) return fail("sandbox_company_unavailable", "Sandbox company changed");
     if (audience === "referrer") {
-      const access = await get(referrer, "/api/company-referrals/access");
-      if (access.verifiedCompanyAccess !== true || access.codeRequired === true || access.workEmailDomain !== SANDBOX_COMPANY.domain) return fail("sandbox_referrer_unverified", "Sandbox referrer proof is missing");
+      let access;
+      try { access = await get(referrer, "/api/company-referrals/access"); }
+      catch { return fail("sandbox_referrer_unverified", "Sandbox referrer proof is missing"); }
+      if (!hasSandboxReferrerAccess(me.email, access)) return fail("sandbox_referrer_unverified", "Sandbox referrer proof is missing");
     }
     return me.email;
   };
@@ -105,6 +110,7 @@ export async function runSeekerJourney({ passwords = {}, launch, fetchText, outD
       if (audience === "seeker") seeker = context; else referrer = context;
       const attempt = signInAttemptSchema.parse({ audience, status: null, identityVerified: false, failureCode: null });
       role.signIn.attempts.push(attempt);
+      role.signIn.status = null;
       let reply;
       try { reply = await context.request.post(`${ORIGIN}/api/auth/reviewer/sign-in`, { ...options, data: { email: ACCOUNTS[audience].email, password: passwords[audience] } }); }
       catch {
@@ -129,11 +135,14 @@ export async function runSeekerJourney({ passwords = {}, launch, fetchText, outD
       }
       attempt.identityVerified = true;
     }
-    await identify("referrer");
-    if ((freeWallet(await get(seeker, "/api/credits/summary"))?.free ?? 0) < 1) return fail("free_only_wallet_unavailable", "The free-only sandbox wallet is required");
-    state.beforeIds = new Set((await mine()).map(row => row.id));
     role.signIn.ok = true;
     role.signIn.status = 200;
+    await identify("referrer");
+    let wallet;
+    try { wallet = freeWallet(await get(seeker, "/api/credits/summary")); } catch { return fail("free_only_wallet_unavailable", "The free-only sandbox wallet is required"); }
+    if ((wallet?.free ?? 0) < 1) return fail("free_only_wallet_unavailable", "The free-only sandbox wallet is required");
+    try { state.beforeIds = new Set((await mine()).map(row => row.id)); } catch { return fail("owner_list_unavailable", "The initial owner request list could not be verified"); }
+    setupReady = true;
     seeker.on("response", response => {
       const pathname = new URL(response.url()).pathname;
       if (response.request().method() !== "POST" || response.status() !== 201) return;
@@ -168,10 +177,10 @@ export async function runSeekerJourney({ passwords = {}, launch, fetchText, outD
     const directory = await get(seeker, "/api/companies");
     const uncovered = directory.companies?.find(company => company.referrerPresence === "none" && /^[-a-z0-9]+$/.test(company.slug));
     if (!uncovered) throw Error("An honestly uncovered company is required for navigation proof");
-    const shared = (await get(referrer, "/api/referrer-fast-track/me"))?.link;
-    if (!shared?.vanityUrl || !/^\/refer\/wipro\/[^/]+$/.test(canonicalTarget(shared.vanityUrl).pathname)) throw Error("The demo referrer's existing sandbox share link is required");
-    state.sharedAlias = decodeURIComponent(canonicalTarget(shared.vanityUrl).pathname.split("/")[3]);
-    state.sharedCode = typeof shared.linkCode === "string" ? shared.linkCode : null;
+    let shared;
+    try { shared = sandboxSharedEntry((await get(referrer, "/api/referrer-fast-track/me"))?.link); }
+    catch { return fail("sandbox_share_link_unavailable", "The demo referrer's existing sandbox share link is required"); }
+    if (!shared) return fail("sandbox_share_link_unavailable", "The demo referrer's existing sandbox share link is required");
     for (const viewport of VIEWPORTS) {
       const page = await seeker.newPage();
       await page.setViewportSize(viewport);
@@ -181,7 +190,7 @@ export async function runSeekerJourney({ passwords = {}, launch, fetchText, outD
       await step("title-location-search", "/", "Search Engineer in Bengaluru", "Title-plus-city search reaches results without changing the query", async () => { await navigate(page, "/"); await searchBox(page).fill("Engineer in Bengaluru"); await searchBox(page).press("Enter"); await page.waitForURL(url => url.origin === ORIGIN && url.pathname === "/explore" && url.searchParams.get("q") === "Engineer in Bengaluru", { timeout: TIMEOUT }); await visible(page.locator("main h1").first()); });
       await step("covered-company", "/explore/wipro", "Open covered company", "The sandbox company has a real request action", async () => { await navigate(page, "/explore/wipro"); await visible(page.getByRole("heading", { name: "Get referred at Wipro.", exact: true })); await visible(page.locator('main [data-g-primary="true"]').first()); });
       await step("uncovered-company", "/explore/:uncovered", "Open a company with no verified employee", "The uncovered company still offers a request action", async () => { await navigate(page, `/explore/${uncovered.slug}`); await visible(page.getByRole("heading", { name: `Get referred at ${uncovered.name}.`, exact: true })); await visible(page.locator('main [data-g-primary="true"]').first()); });
-      await step("shared-entry", "/refer/:company/:alias", "Open the demo referrer's existing shared link", "The shared entry preserves the sandbox company", async () => { await navigate(page, shared.vanityUrl); await visible(page.getByText(/Wipro/).first()); await visible(page.locator('main [data-g-primary="true"]').first()); });
+      await step("shared-entry", "/refer/:company/:alias", "Open the demo referrer's existing shared link", "The shared entry displays the demo profile domain and a primary control", async () => { await navigate(page, shared.vanityUrl); await visible(page.getByText(shared.companyDomain).first()); await visible(page.locator('main [data-g-primary="true"]').first()); });
       const reasons = [`QA-seeker-${randomUUID()} I built reliable services and tested their recovery paths.`, "I explain technical decisions clearly and review changes carefully.", "This synthetic demo request is withdrawn by its own QA run."];
       state.note = reasons.join("\n"); state.notes.add(state.note); state.fileName = `qa-seeker-${randomUUID()}.png`;
       state.quote = null; state.key = null; state.attachmentId = null; uploadId = null;
@@ -259,11 +268,11 @@ export async function runSeekerJourney({ passwords = {}, launch, fetchText, outD
     }
   } catch {
     summary.failureCode = journeyFailureCodeSchema.parse(summary.failureCode ?? "journey_step_failed");
-    role.routes.push({ route: "/setup#seeker-journey", width: 0, fails: ["The seeker journey could not complete; missing UI steps remain failures"], captures: [], snapshots: [] });
+    role.routes.push({ route: "/setup#seeker-journey", width: 0, fails: [`The seeker journey could not complete (${summary.failureCode}); missing UI steps remain failures`], captures: [], snapshots: [] });
   }
   finally {
     state.armed = false;
-    if (seeker && referrer && role.signIn.ok) {
+    if (seeker && referrer && setupReady) {
       await seeker.setOffline(false).catch(() => {});
       summary.cleanup = await cleanupOwned({ mine, ledger, mutate }, state);
     }
