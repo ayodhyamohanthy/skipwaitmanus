@@ -114,7 +114,14 @@ export function holdJobs(provider: DiscoveredJobProvider, jobs: NormalizedCatalo
 }
 
 /** `careersSite` overrides CAREERS_SITE_ENABLED (tests): whether the lookup also checks the company's own site. */
-export type DiscoveredJobsDeps = { io?: BoardIo; now?: () => number; deadlineMs?: number; careersSite?: boolean };
+export type DiscoveredJobsDeps = {
+  io?: BoardIo;
+  now?: () => number;
+  deadlineMs?: number;
+  careersSite?: boolean;
+  /** Process-cache age ceiling, 0..DISCOVERED_JOBS_CACHE_TTL_MS (default); zero only joins fresh in-flight reads. */
+  maxAgeMs?: number;
+};
 
 /** What a lookup holds for a company: its board and every job on it (the route serves pages of it). */
 export type HeldBoard = Pick<DiscoveredJobsResponse, "state" | "company" | "source" | "total" | "checkedAt"> & { jobs: DiscoveredJob[] };
@@ -135,11 +142,15 @@ const answer = (company: DiscoveredCompanyRef, at: number, rest: Pick<HeldBoard,
   ({ ...rest, company: { name: company.name, domain: company.domain }, checkedAt: new Date(at).toISOString() });
 
 export function lookupDiscoveredCompanyJobs(company: DiscoveredCompanyRef, deps: DiscoveredJobsDeps = {}): Promise<HeldBoard> {
+  const maxAgeMs = deps.maxAgeMs === undefined ? DISCOVERED_JOBS_CACHE_TTL_MS : deps.maxAgeMs;
+  if (!Number.isFinite(maxAgeMs) || maxAgeMs < 0 || maxAgeMs > DISCOVERED_JOBS_CACHE_TTL_MS) {
+    return Promise.reject(new RangeError("maxAgeMs must be finite and between 0 and DISCOVERED_JOBS_CACHE_TTL_MS"));
+  }
   const now = deps.now ?? (() => Date.now());
   const at = now();
   const key = `${company.domain}|${nameWords(company.name).join(" ")}`;
   const held = cache.get(key);
-  if (held && at - held.at < DISCOVERED_JOBS_CACHE_TTL_MS) return Promise.resolve(held.answer);
+  if (held && maxAgeMs > 0 && at - held.at < maxAgeMs) return Promise.resolve(held.answer);
   const pending = inflight.get(key);
   if (pending) return pending;
   if (active >= DISCOVERED_JOBS_MAX_CONCURRENT) return Promise.resolve(answer(company, at, { state: "degraded", source: null, jobs: [], total: 0 }));

@@ -76,6 +76,18 @@ describe("ashby source fetch (D-174-job-sources-more)", () => {
 });
 
 describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
+  it("excludes explicitly unlisted jobs while keeping public and legacy listing flags", () => {
+    const base = { title: "Engineer", jobUrl: "https://jobs.ashbyhq.com/acme/engineer" };
+    const jobs = parseAshbyJobs({ jobs: [
+      { ...base, id: "public", isListed: true },
+      { ...base, id: "unlisted", isListed: false },
+      { ...base, id: "missing-flag" },
+      { ...base, id: "null-flag", isListed: null },
+    ] });
+    expect(jobs.map(job => job.externalId)).toEqual(["public", "missing-flag", "null-flag"]);
+    for (const job of jobs) expect(job).not.toHaveProperty("isListed");
+  });
+
   it("keeps placeholder-only locations unknown while preserving explicit workplace types", () => {
     for (const location of ["N/A", " na ", "tBd", "none", "-"]) {
       const base = { id: "unknown-location", title: "Engineer", jobUrl: "https://example.com/jobs/1", location, secondaryLocations: [{ location: "TBD" }] };

@@ -46,7 +46,7 @@ export function stripHtml(html: string): string {
 
 export function parseAshbyJobs(payload: unknown): NormalizedCatalogJob[] {
   const parsed = ashbyBoardResponseSchema.parse(payload);
-  return parsed.jobs.map((job) => {
+  return parsed.jobs.filter(job => job.isListed !== false).map((job) => {
     const rawLocation = job.location ?? null;
     const parsedPrimary = parseGreenhouseLocation(rawLocation);
 
