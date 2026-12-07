@@ -18416,6 +18416,8 @@
     "shared/languages.ts",
     "shared/languages.test.ts",
     "shared/landingContent.ts",
+    "shared/landingLocales.ts",
+    "shared/landingContent.test.ts",
     "shared/landingContentEs.ts",
     "shared/landingContentEs.test.ts",
     "shared/landingContentPtBr.ts",

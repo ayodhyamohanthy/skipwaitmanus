@@ -44,18 +44,22 @@ catalogue, or any product surface beyond the landing.
 ## Waves (one PR each, same row)
 
 1. **Foundation (PR A).** Registry: `shared/languages.ts` adds `es` and `pt`
-   (`reviewed: false`, hidden) with `shared/languages.test.ts` coverage. Landing locale
-   resolution: `shared/landingContent.ts` exposes a `LandingContent` shape and a
-   `landingContentFor(code)` resolver with English as the default; every consumer
-   (`GoalLandingV9`, `GoalMobileLanding`, how-it-works landing sections, prerender, sitemap)
-   resolves through it. No new routes, no translated copy, English bytes asserted unchanged.
-2. **Spanish landing (PR B).** `shared/landingContentEs.ts` full translated twin, `/es` route
-   wired through App/seo/goalSurfaces/middleware/prerender, home cluster gains `{ en: "/", es:
-   "/es" }`, sitemap + llms entries, route-count pins bumped in the same PR, captures. Gated on
-   an independent native-level reviewer pass of the Spanish copy.
+   (`reviewed: false`, hidden) with `shared/languages.test.ts` coverage.
+   `shared/landingContent.ts` gains the `LandingContent` shape and a `LANDING_EN` singleton
+   assembled from the existing named exports — no named export changes, so English bytes are
+   unchanged by construction, pinned by `shared/landingContent.test.ts`. No new routes, no
+   translated copy.
+2. **Spanish landing (PR B).** `shared/landingContentEs.ts` full translated twin and the
+   resolver `shared/landingLocales.ts` (`landingContentFor(code)`, English fallback for any
+   code without a registered twin). `/es` route wired through App/seo/goalSurfaces/middleware/
+   prerender, home cluster gains `{ en: "/", es: "/es" }`, sitemap + llms entries, route-count
+   pins bumped in the same PR, captures. Gated on an independent native-level reviewer pass of
+   the Spanish copy.
 3. **Portuguese landing (PR C).** Same shape: `shared/landingContentPtBr.ts`, `/pt-br`, home
    cluster gains `{ en: "/", ptBr: "/pt-br" }`, same gates. Independent native-level reviewer
    pass of the Portuguese copy.
+
+`/how-it-works`, Terms/Privacy and every signed-in surface stay English in this wave.
 
 A landing PR merges only on exact-head green CI plus the independent reviewer's pass relayed by
 the coordinator, per the standing merge boundary.
