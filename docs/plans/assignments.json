@@ -18401,6 +18401,7 @@
   {
    "row": "ROADMAP",
    "packet": "docs/plans/I18N-es-pt-landing.md",
+   "syncedTo": "D-478",
    "status": "in-review",
    "epic": "ROADMAP",
    "id": "I18N-es-pt-landing",
