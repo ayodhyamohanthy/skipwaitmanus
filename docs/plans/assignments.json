@@ -2229,7 +2229,7 @@
     "docs/plans/PRIVACY-erasure-recovery.md",
     "docs/plans/assignments.json"
    ],
-   "note": "0142_privacy_erasure_recovery.sql reserved December 7, 2026 on this branch; draft PR #2347. Empty additive recovery table per locked packet blueprint; no backfill/runtime/activation, and rollback retains receipts. Apply-twice, checksum, schema and production proof remain pending; required CI and production application/checksum/schema proof precede runtime consumers.",
+   "note": "0142_privacy_erasure_recovery.sql reserved December 7, 2026 on this branch; draft PR #2347. Empty additive recovery table per locked packet blueprint; no backfill/runtime/activation, and rollback retains receipts. Local MySQL 8.0.46 passes 35 schema/apply/replay/drift/fenced-claim scenarios; 119 focused tests and root/E2E typechecks pass. Exact SQL checksum and remaining build/Linux CI/production application/schema/readiness gates are in the packet; required CI and verified production migration precede runtime consumers.",
    "epic": "ROADMAP"
   },
   {

@@ -349,8 +349,16 @@ checksum/schema readback and readiness remain unverified before runtime landing.
 reserved in draft [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347).
 The empty additive recovery table follows the locked packet blueprint; there is no
 backfill, runtime change or activation. Immutable SQL rollback retains receipts.
-Apply-twice, checksum, schema and production proof remain unverified before the
-runtime consumer lands.
+Local MySQL 8.0.46 (`lower_case_table_names=2`) passes 35 isolated schema scenarios:
+36 columns, 14 enforced checks, seven indexes and three `RESTRICT` foreign keys;
+fresh/populated replay, drift refusal, malformed-state and fenced-claim proof.
+UUID/hex columns reserve one extra storage character so exact contract-length
+checks reject MySQL's otherwise silently truncated whitespace suffixes.
+SQL SHA-256 `95011e5527fd19f2765b7b0f23617de83f155b2358f774506bd9891b17b73b18`.
+Root and focused E2E typechecks, 119 focused tests, migration lint, deploy-trigger
+and token audits pass. Build, exact-head CI (including Linux MySQL case-sensitive
+proof), production application/checksum/schema and readiness remain unverified
+before the runtime consumer lands; completion remains off.
 
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.

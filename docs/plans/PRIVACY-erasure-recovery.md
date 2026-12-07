@@ -185,8 +185,45 @@ success. Contract fixtures do not prove a mounted audience/device journey.
 
 Rating 9/10: a durable recovery boundary addresses reproduced false completion and duplication; the strongest counterargument is that no local transaction makes an external send exactly once. The explicit uncertain state and release gate prevent that unsupported promise. Loop L6: trustworthy saved account state and recovery; no fabricated conversion or retention metrics.
 
+## Migration 0142 local evidence — December 7, 2026
+
+`0142_privacy_erasure_recovery.sql` creates only the empty additive InnoDB table:
+36 columns, 14 enforced checks, seven indexes (primary/notice uniqueness included)
+and three signed-parent `RESTRICT` foreign keys. Preflight compares exact column,
+index, constraint, FK and CHECK definitions before CREATE; unknown/incompatible
+tables, views, triggers, partitions and disabled integrity checks refuse without
+rewriting existing definitions or rows. Expected CHECK literals alone are encoded
+to MySQL metadata's quote representation; actual metadata is never normalized.
+
+Red-first boundary proof reproduced a valid UUID plus newline being silently
+truncated by MySQL's fixed-width string assignment, despite strict mode. UUID/hex
+columns now use VARCHAR capacity one above the contract maximum, with unchanged
+exact-length/alphabet checks: suffixes remain visible for rejection. Nil and
+lowercase max UUIDs plus mixed-case versions 1–8 are valid; uppercase/mixed-case
+max, bad versions/variants and whitespace suffixes are rejected, matching the
+installed Zod contract. Runtime models must preserve these physical widths and
+continue validating the complete strict receipt before writes and after reads.
+
+Local MySQL 8.0.46 (`lower_case_table_names=2`), explicitly owned loopback schemas,
+temporary no-web-server Playwright configuration: **35/35 pass**. This includes
+fresh apply/replay, populated replay with byte/millisecond/parent preservation,
+connection-loss recovery, FK/unique refusal, every ordered deletion prefix,
+malformed scalar/JSON/envelope/notice/completion states, exact drift refusal and
+independent concurrent claims, stale fences/expiry cancellation and rollback.
+All per-test schemas are cleaned; the test-only CAS seam is not a runtime repair.
+Strict E2E TypeScript and `pnpm check` pass; five focused contract/migration-gate
+suites pass **119/119**. Migration lint, deploy-trigger and design-token audits pass.
+SQL SHA-256: `95011e5527fd19f2765b7b0f23617de83f155b2358f774506bd9891b17b73b18`.
+
+Build, exact-head CI/all E2E (including Linux `lower_case_table_names=0`), protected
+landing, production guarded application/checksum/schema/readiness remain pending.
+No schema-dependent runtime landing before verified production migration. Scope
+ownership, immutable bindings, monotonic mutations, provider idempotency/evidence,
+encryption and purge orchestration remain the runtime child's obligations. Original
+probe, legal/provider/live-account and activation gates remain; completion is off.
+
 ## Status
 
-- PRIVACY-erasure-recovery-migration: in progress — GPT-6.1 Sol · 10a1 — 2026-12-07 — branch agent/queue/privacy-erasure-recovery-migration; 0142 reserved in draft [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347); published [takeover 632b62560](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/632b625601c93fc0fe1bc4728a97ca97e5b15d5d) and [main integration 778790aad](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/778790aad2713bad266f42d134beac74d88f8801); SQL, schema E2E and production migration remain pending; completion off (`ERASURE_COMPLETION_ENABLED=false`).
+- PRIVACY-erasure-recovery-migration: in progress — GPT-6.1 Sol · 10a1 — 2026-12-07 — branch agent/queue/privacy-erasure-recovery-migration; 0142 in draft [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347); published [takeover 632b62560](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/632b625601c93fc0fe1bc4728a97ca97e5b15d5d) and [main integration 778790aad](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/778790aad2713bad266f42d134beac74d88f8801); SQL/schema E2E locally validated (35/35 MySQL, 119/119 focused, both typechecks), build/exact-head CI and production migration pending as detailed above; completion off (`ERASURE_COMPLETION_ENABLED=false`).
 - Cline GPT-6 · f00f — 2026-12-02 — two probe violations reproduced against main `a6e060f44`; 187 picker + 29 queue/scope tests pass, 596 assignments valid with unrelated rows/order preserved; three repair children registered; runtime, migration, provider guarantees and activation remain unverified/off.
 - PRIVACY-erasure-recovery-contracts: built — GPT-6.1 Sol · ab1b — 2026-12-06 — [claim 84343ed52](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/84343ed52383f5b0cdcdb76d01c43526f35ebfde); final-code contract tests 29/29 and focused strict TypeScript pass; earlier six-suite run 92/92, full typecheck and broader rerun timed out; protected CI, runtime repair, SQL, provider capability and activation remain unverified/off.
