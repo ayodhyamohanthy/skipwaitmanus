@@ -1,13 +1,13 @@
 # SkipWait brief — read this first (every AI model)
 
-Sources: `docs/DECISIONS.md` (latest owner rulings, frozen until reopened, D-225), `AGENTS.md` (rules/map), `docs/KIT_V4_BUILD_PLAN.md` §3b (queue). Read all; they win. Fix conflicts in the same push (D-073).
+Sources: `docs/DECISIONS.md` (frozen rulings, D-225), `AGENTS.md` (rules/map), `docs/KIT_V4_BUILD_PLAN.md` §3b (queue). Read all; they win; fix conflicts in the same push (D-073).
 
 ## What SkipWait is
 - skipwait.me: a job seeker sends one ask (an official careers-site or ATS job link, a resume, a short note); only that employer's work-email-verified employees can see, accept and refer.
-- Goal (D-010, D-026): the go-to global site for job referrals, getting people referred faster. Compass: referrals are the product; credits are the revenue engine; quality is the moat; never risk anyone's money. Gauges: `docs/MAGIC_GAUGE.md`, `docs/AGENT_READY.md` (D-442/3).
+- Goal (D-010, D-026): the go-to global referral site; get people referred faster. Referrals are the product; credits drive revenue; quality is the moat; never risk money. Gauges: `docs/MAGIC_GAUGE.md`, `docs/AGENT_READY.md` (D-442/3).
 
 ## Rules you must not break
-- **Frozen to Nov 17 (D-059; P0s, new data or the owner's newer word only, e.g. D-132):** D-004, D-005, D-006, D-010, D-012(3), D-019, D-023, D-026, D-030 with D-049/D-057, D-031, D-039, D-041, D-042, D-044, D-055.
+- **Frozen (D-059; P0s, new data or newer owner rulings only):** D-004, D-005, D-006, D-010, D-012(3), D-019, D-023, D-026, D-030 with D-049/D-057, D-031, D-039, D-041, D-042, D-044, D-055.
 - **Login (D-030, D-049, D-057, D-406).** Seekers: email link+code (D-406, switch off until released), Google, Microsoft, GitHub, LinkedIn, Slack, email + password; skipwait.me only. Referrers: work-email code (+link, D-406) only on every visit/surface; never password/social (D-081); use `referrerSignInHref()` (`client/src/lib/referrerSignIn.ts`), never `SignInButton`/`openSignIn`. Passkeys: seekers; referrers on the work-email account only (D-408); no Apple (D-333). Pinned by `client/src/pages/loginRule.test.tsx` and `signIn.test.tsx`.
 - **Identity.** One canonical person plus verified login aliases: match the exact alias first, never link or merge on an unverified email, never combine two people's credits, asks or referrals; a suspension or sign-out covers every alias.
 - **Money.**
@@ -23,13 +23,14 @@ Sources: `docs/DECISIONS.md` (latest owner rulings, frozen until reopened, D-225
 - **Basics always work (D-019).** Payments, logins and the seeker, referrer and admin flows. A broken basic is a P0: restore it, verify live, report. Changing how a basic works needs the owner.
 - **No half-baked flows.** Ship end-to-end: log/alert/explain failures plainly; every screen handles loading/empty/error/offline. Money changes: idempotent, reconciled, recoverable. Pending action: one idempotent email + direct link, max one/person/day (D-060).
 - **Design (D-120, D-150).** All screens, landing to admin: goal UI/UX, goal line, one next step, one black commit (`design/goal-ui/DOCTRINE.md`); never recolor old layouts black. Keep tokens until each surface moves.
+- [Company-claim sign-in (§5d)](plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026): under D-332, three existing seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained; `COMPANY_CLAIM_ENABLED`/`VITE_COMPANY_CLAIM` remain off, with focused verification, required CI and canonical proof pending.
 - **Public repo (D-059).** Never commit a secret or put one in a `VITE_*` key; no business numbers or personal data in docs, fixtures or commits.
 
 - Release flags: [banded](plans/PRICING-banded-checkout.md) `BANDED_SALES_ENABLED=true`; [no-expiry/reconfirm](plans/D-174-expiry-clock-removal.md) `ASK_NO_EXPIRY_ENABLED=true`, `ASK_RECONFIRM_ENABLED=true`. Legacy off: `CREDIT_PACKS_ON_SALE=false`, `PASS_SALES_ENABLED=false`.
 
 ## Working with the owner
 
-- **Roles (D-225):** Claude sessions build too (D-348). No step waits for one model. Ownership and required CI still apply; no review (D-347).
+- **Roles (D-348):** Any capable session builds; ownership/required CI apply, no review (D-347).
 - Be brutally honest (D-023): risks first, strongest counter-argument, rate ideas 1–10, "I don't know" over guessing. Each session: fetch `main`, read new decisions, report log/rated ideas (D-026). D-123/D-126: research, decide on merit, ship flagged, report deviations.
 - Never override decisions; evidence-backed recommendations only. Value-adding features pre-approved (D-091). Owner approval: real cash, posts in his name, live prices/credit rules, new charges, anything upsetting users (D-123). Register once at highest ID + 1 across main/open branches; sync affected docs in the same push (D-068).
 
@@ -38,6 +39,7 @@ Sources: `docs/DECISIONS.md` (latest owner rulings, frozen until reopened, D-225
 - [Sharing](plans/SHARE-waiting-request.md): proven native company/role by consent; jobs private; off.
 - [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
 - [Board discovery](plans/SEARCH-board-discovery.md): original kept; +4 rows, migration first; Wikidata enumeration refused; off/planning only.
+- [Best bets](plans/TOP-features.md) (D-456/D-475, L6): saved-profile fit, capacity tie-break; source off; runtime/CI/activation unverified.
 - D-074/D-235: packet paths only; push each commit; preflight/pick after handoff. D-370/D-373: protected PR auto-merge, green required CI, no review/model gate. QA passwords: Actions secrets only.
 - [Candidate contracts](plans/REFERRER-search.md): off.
 

@@ -879,6 +879,10 @@ Unblock `63309238`, GPT-6.1 Sol · 830b, under D-200 (2). D-332 already requires
 
 For `D-048-K-sign-in` only, `docs/plans/D-048-retire.md` §3a records the exact seven `signIn.test.tsx` replacements with the already released goal heading/explanation, absence of the retired illustration and persistent legal-link underline; the two goal-suite flag-off expectations become unconditional goal checks. The row gains that pinned test in owns and advances `syncedTo` to checked D-363, without changing status/order/branch/dependencies. Every loginRule assertion and all remaining authentication, provider, referrer, return-target, legal-destination and no-preview assertions stay. The implementation must include the per-assertion map and `test-integrity: client/src/pages/signIn.test.tsx — D-332` trailer, failing baseline/passing candidate, independent Tier 1 acceptance and required exact-head CI. This is a bounded execution ruling inside the owner's D-332 design direction, not a new owner decision or a login/legal change. No runtime/test edit, gate change, pass, Fixed marker or deployment is supplied by this docs ruling. Any additional pinned change stops for a new bounded ruling; no blanket exception is granted.
 
+## D-332 execution receipt: company-claim seeker sign-in (December 7, 2026)
+
+The three existing company-claim seeker-auth components (`SeekerSignIn`, `PasswordForm`, `CheckEmailStep`) now use Goal primitives in place with exports, auth behavior and copy retained; `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM` remain off, and focused verification, required CI and canonical proof remain pending ([full execution evidence, §5d](plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
+
 ## D-350 execution receipt: seeker-password dashboard confirmation (November 17, 2026)
 
 The `seeker-passwords` dashboard-confirmation block predates D-350, which records the owner's production WorkOS setup confirmation and explicitly meets D-336. The task remains `todo`; its D-057 dependency is done. PR #324 at `f50db639` still needs current-main integration, the actual seeker-code verification cutoff, auth/identity/privacy validation, required exact-head CI and applicable review/release proof. The packet now states those remaining gates instead of asking the owner to repeat an already-recorded confirmation. This is a docs-only execution receipt for the existing decision, not a new decision, code acceptance, setting change or production release.
@@ -2524,6 +2528,30 @@ and MySQL proof belongs to the packet/PR; protected CI and composed acceptance
 remain separate. Loop L6; measure successful additions and recovery, never an
 invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
 journey and entry/review docs use D-370's edit scope without changing other rows.
+
+## December 7 best referral bets implementation-boundary execution receipt (D-456/D-475)
+
+First integration-scope registration for `MATCH-best-bets`, holder
+`GPT-6.1 Sol · 1967`, checked through D-478. D-475 (4) reopens the D-456 dark
+build; this receipt adds no owner decision or completion/activation proof.
+
+Registered contract: authenticated self-only `GET /api/best-bets`, `private,
+no-store`, rejecting query parameters and caller-supplied actor input. Runtime
+registration and client share `BEST_BETS_ENABLED = false` in `shared/bestBets.ts`;
+off returns 404 before identity/storage reads and shows no UI. No résumé read or
+provider call: use saved role/title, experience-band and location preferences.
+Only listed, source-bound open catalog jobs with one-hour freshness qualify;
+rank deterministically by fit, then current capacity as a tie-break, at most 10,
+with no guarantee of a referral or outcome.
+
+Register mounts on `/explore` (the seeker home destination; `HomeSignedIn`
+redirects there) and `/jobs`, retaining the original referral draft through
+`/start` and existing cost/access checks. Reuse read-only own-employer/block
+exclusions; no identity, money or privacy expansion, schema, migration or new
+environment override. This is a source switch, with no Worker/env-validator
+wiring. Loop L6; measure requests from best bets and referral rate versus search.
+Runtime, local tests, required CI and canonical activation remain **UNVERIFIED /
+in progress**; `MATCH-best-bets-release` retains its own flip gates.
 
 ## December 6 referrer-search contract execution receipt (D-460/D-475)
 

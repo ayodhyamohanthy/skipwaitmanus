@@ -466,7 +466,7 @@ html[lang="hi"] {
 .company-claim-main{max-width:560px;margin:48px auto;padding:0 24px 48px;box-sizing:content-box}
 .company-claim-main h1{font-size:40px;line-height:1.12;letter-spacing:-.04em;margin:8px 0 14px;font-weight:600}
 .company-claim-main h2,.company-claim-label{font:11px "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.04em;color:var(--g-ink-3);margin:26px 0 10px}
-.company-claim-main p{font-size:14px;line-height:1.6;margin:10px 0;color:var(--g-ink-3)}
+.company-claim-main p:not(:where(.company-claim-signin .g-scope p)){font-size:14px;line-height:1.6;margin:10px 0;color:var(--g-ink-3)}
 .company-claim-main .company-claim-intro{font-size:17px}
 .company-claim-benefits{border:1px solid var(--g-hairline);border-radius:14px;padding:0 18px}
 .company-claim-benefits section{padding:16px 0;border-bottom:1px solid var(--g-hairline)}.company-claim-benefits section:last-child{border:0}

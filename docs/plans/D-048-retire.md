@@ -643,28 +643,43 @@ implementation scope; this documentation edit makes no runtime CSS change.
   Production stays dark; canonical checks verify release identity and the existing
   unavailable/no-read boundary only, without enabling either flag.
 
-**Ported assertions PLAN — keep every existing case:**
+**Ported assertions — every existing case retained; execution status below:**
 
-| Existing coverage | Required destination / bounded replacement |
+| Existing coverage | Implemented destination / bounded replacement |
 |---|---|
-| `seekerSignIn.test.tsx`: GitHub `.google-g` structure | Replace only the retired wrapper selector with the same accessible GitHub button name and decorative `aria-hidden` Lucide icon; keep the no-stray-letter guarantee. |
-| Same file: native `.disabled` properties on empty/ready/busy submit | Use Goal `aria-disabled` / busy semantics and explicit no-request assertions for blocked/repeated presses; keep readiness, exact request counts and all existing cases. |
-| Same file: password, signup, check-email, navigation and errors | Preserve every case and exact copy/payload assertion: normalized email, verbatim password, safe redirects, no seeker code, same-account recovery, forgotten/remembered email contracts, and conditional work-code recovery. |
-| `CompanyClaim.test.tsx`: seven existing cases | Exercise the real `SeekerSignIn` integration instead of its placeholder mock; preserve all seven cases: signed-out company entry without referrer enrollment, flag-off/no reads, min-three/work-email-only verification body, non-JSON error, network error, explicit link confirmation only, and under-three hidden stats. |
-| Ratchet baseline and boundary manifest | Remove only the three obsolete component Kit allowances after migration; retain every other allowance/released ID. Register exactly the three moved component paths; preserve every guard/scanner/assertion. |
+| `seekerSignIn.test.tsx`: GitHub `.google-g` structure | Replaced only the retired wrapper selector with the same accessible GitHub button name and decorative `aria-hidden` Lucide icon; the no-stray-letter guarantee remains. |
+| Same file: native `.disabled` properties on empty/ready/busy submit | Ported to Goal `aria-disabled` / `aria-busy` semantics and explicit no-request assertions for empty/repeated presses, including direct form submission; readiness, exact payload/count assertions and existing cases remain. |
+| Same file: password, signup, check-email, navigation and errors | Retained all cases and exact copy/payload assertions. Added five-provider company-return/external-return coverage, remembered/forgotten-email isolation and focus, both check-email origins and back navigation, and password visibility recovery. Native email inputs trim surrounding whitespace while retaining case in the form; requests remain normalized and passwords verbatim. The password toggle's positioning now belongs to a plain wrapper, preserving the button's relative `.g-hit`, labels, events and size without a global CSS change. |
+| `CompanyClaim.test.tsx`: seven existing cases | Removed the placeholder mock and exercised the real five-provider/email/account entry within Goal scope, without a referrer-enrollment path or initial request. All seven cases remain and pass: signed-out company entry, flag-off/no reads, min-three/work-email-only verification body, non-JSON error, network error, explicit link confirmation only, and under-three hidden stats. |
+| Ratchet baseline and boundary manifest | Removed exactly the three obsolete component Kit allowances and registered exactly their three moved paths. A structural comparison confirms every other allowance/released ID and the complete scanner/`ALLOWLIST`/assertions are unchanged; both guard suites pass in the nine-file candidate run. |
 
 **Reported baseline / remaining proof.** The primary reported the unchanged baseline
-as seven files / 131 tests, exit 0, 401.72s; this docs-only draft did not rerun it or
-touch source, tests or captures. Baseline/candidate capture evidence, source migration,
-integrated checks/build and required CI, and canonical acceptance remain pending
-and unverified by this checkpoint. Gauge target: intent 2 · win 2 · trust 2 · return 2 = 8/8 (clear company
+as seven files / 131 tests, exit 0, 401.72s, with 42 baseline images; those baseline
+captures remain unchanged. Under primary `GPT-6.1 Sol · e3ea`, carrier
+`7474c95ae` normally integrated main `451982483` without committing; this task's
+D-478 scope and unrelated main registry rows are preserved. The real company-entry
+Goal-scope assertion first failed as intended (1 failed / 6 skipped, exit 1,
+63.47s). Two added email-whitespace expectations were corrected to native input
+behavior after the first candidate run; a subsequent auth-regression dispatch and
+its process diagnostic hit `opencode-pty request timed out`. After the layout-only
+password-toggle wrapper fix, the complete candidate run passed **nine files / 124
+tests, exit 0, 300.67s**, using `LANG=en_US.UTF-8` and `--maxWorkers=2`: corrected
+seeker sign-in, real CompanyClaim, deviceSignIn, passkeyGoalGate, unchanged
+loginRule/signIn/signInGoal pins, goalBoundary and goalDesignRatchet. TypeScript
+with a 6 GiB heap reached the 1,200-second command limit and was terminated with
+exit 143 without compiler diagnostics, before that layout wrapper; typecheck
+remains unverified and no duplicate compiler was launched. Build, candidate
+captures, required CI and canonical acceptance remain pending. Structural
+checks passed; provider data, public signatures, stage/submit logic, auth helpers
+and pins, CompanyClaim source, dependencies and captures were unchanged.
+Gauge target: intent 2 · win 2 · trust 2 · return 2 = 8/8 (clear company
 entry, existing account continuation, honest recovery, reliable return). Agent
 target: read 2 · act 2 = 4/4 through the same accessible browser controls and user
 grant. These are acceptance targets, not fabricated measured or production passes.
 
 ## Status
 
-- D-048-K-kit-company-claim-signin: documentation checkpoint — GPT-6.1 Sol · e528 — 2026-12-07 — integrated-main baseline `6873d2863`, §5d checked through D-478; primary confirms unmerged task on its assigned branch, registry remains `todo`, no extra hold; source migration, captures, required CI and canonical acceptance unverified.
+- D-048-K-kit-company-claim-signin: implementation checkpoint — GPT-6.1 Sol · e3ea — 2026-12-07 — carrier `7474c95ae`, main `451982483` integrated normally without commit; §5d checked through D-478, Goal port/assertion ports and password-toggle positioning fix implemented; focused nine files / 124 tests pass (exit 0, 300.67s), auth pins byte-identical; 6 GiB TypeScript timed out at 1,200s (exit 143, no diagnostics), build/candidate captures/required CI/canonical proof unverified; registry remains `todo`.
 - D-048-K-kit-saved-alerts: in progress — GPT-6.1 Sol · dd2c — 2026-12-06 — takeover [`75c116311`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/75c116311); integrated main `9bbe35a94`; implementation and full acceptance pending, registry remains `todo`.
 - D-048-K-kit-plans-legacy: boundary checkpoint — GPT-6.1 Sol · 0278 — 2026-12-06 — PR #2141, takeover `8dfb23fb9`, integrated HEAD `96a9a7bcd`; `c52f88054` checkout implementation/tests preserved. Exact missing registration reproduced red (1 failed/2 passed), repaired; 3 focused suites / 30 tests pass (34.00s), TypeScript and diff check pass. Concurrent supporting-component migration, integrated CI/build, 1280/390 captures and canonical acceptance remain open (§5c).
 - D-048-K-kit-privacy-link: make-green — Cline GPT-6 · 1115 — 2026-12-06 — takeover `6d6e3475d`, PR #2208; preserved `c97e365de` and 1280/390 evidence while integrating main `b31e5586d`. Reproduced the missing `TrustPrivacy.tsx` registry entry (1 failed/2 passed), registered only that moved surface, then passed 5 suites/111 tests, typecheck, legal-source parity and token/migration/deploy audits. Fresh 1280/390 browser checks pass visible focus, Enter to `/settings`, 40/44px targets and zero overflow; build/full-suite, exact-head CI and canonical acceptance pending.
