@@ -358,7 +358,7 @@
    "lane": "feedback-api",
    "branch": "agent/queue/feedback-api",
    "status": "todo",
-   "syncedTo": "D-472",
+   "syncedTo": "D-478",
    "dependsOn": [
     "FEEDBACK-contracts",
     "FEEDBACK-migration"
@@ -373,9 +373,36 @@
     "server/privacyErasureSteps.ts",
     "server/privacyErasureSteps.test.ts",
     "docs/plans/FEEDBACK-give-feedback.md",
-    "docs/plans/assignments.json"
+    "docs/plans/assignments.json",
+    "server/feedbackStoreTypes.ts",
+    "server/feedbackSession.ts",
+    "server/feedbackSession.test.ts",
+    "server/feedbackScreenshots.ts",
+    "server/feedbackScreenshotStore.ts",
+    "server/feedbackScreenshotR2.ts",
+    "server/feedbackScreenshots.test.ts",
+    "server/feedbackStatusStore.ts",
+    "server/feedbackStatusStore.test.ts",
+    "server/feedbackIdentity.ts",
+    "server/feedbackIdentity.test.ts",
+    "server/feedbackRateLimit.ts",
+    "server/feedbackRateLimit.test.ts",
+    "server/feedbackAdminRoutes.ts",
+    "server/feedbackRouteDeps.ts",
+    "shared/feedback.ts",
+    "shared/feedback.test.ts",
+    "client/src/components/goal/GoalFeedbackModal.tsx",
+    "client/src/components/goal/goalFeedbackModal.test.tsx",
+    "client/src/components/goal/feedbackSubmit.ts",
+    "client/src/components/goal/feedbackSubmit.test.ts",
+    "AGENTS.md",
+    "docs/BRIEF.md",
+    "docs/PRD.md",
+    "docs/DECISIONS.md",
+    "server/storageCloudflare.ts",
+    "server/storageCloudflare.test.ts"
    ],
-   "note": "D-472. Refuses with 404 while GIVE_FEEDBACK_ENABLED is false. Enforces same-origin POST, rate limits, PNG/JPEG/WebP magic-byte check <= 5 MB into private R2, genuine anonymity when signed-in user unticks 'Send feedback as <email>', private no-store audited admin endpoints, and R2 + row cleanup in privacy erasure."
+   "note": "D-472, checked through D-478 and December 7 rulings. Planned API helper/shared/client integration and entry-doc paths may not yet exist; ownership is not completion. Integrate acknowledged nonce bootstrap and exact-body replay/conflict checks, same-origin/rate/identity consent, PNG/JPEG/WebP binary upload <= 5 MB into private R2, private no-store audited admin endpoints, and durable R2 + row erasure. storageCloudflare paths cover planned single-attempt storagePutOnce with generic storagePut behavior retained; that R2 step is not validated by the nonce checkpoint. GIVE_FEEDBACK_ENABLED stays false; routes must refuse with 404 before side effects while off. Only nonce/shared contracts have the 130-test checkpoint; composed/runtime/live acceptance remains unverified."
   },
   {
    "id": "FEEDBACK-ui",

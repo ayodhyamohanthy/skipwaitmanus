@@ -2805,3 +2805,7 @@ remain unverified; no new runtime test pass is claimed by this documentation.
 Affects tasks: LANDING-global-trust. Growth loops L1/L4; retain existing
 consent-respecting conversion and paid-send measures. No queue promotion, new
 product approval, money/login/legal/schema/deploy change or spending permission.
+
+## December 7 feedback retry foundation execution receipt (D-472)
+
+`FEEDBACK-api` takeover `GPT-6.1 Sol · e063` ([`6067a0af8`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/6067a0af8)) checked D-472–D-478 and the December 7 rulings against main `636ccfc982`, integrated as `4aea88672`. The validated step adds only `server/feedbackSession.ts` and strict shared bootstrap/upload/admin result contracts: a signed random seven-day nonce and request-specific digest without account/email/IP input. `LANG=en_US.UTF-8 pnpm vitest run server/feedbackSession.test.ts shared/feedback.test.ts --maxWorkers=1` passed 2 files / 130 tests (47 session + 83 shared); `git diff --check` passed. The [packet](plans/FEEDBACK-give-feedback.md#7-feedback-api-execution-receipt-2026-12-07) records red-first evidence and the separate production 0140 receipt. `GIVE_FEEDBACK_ENABLED=false`; no route is mounted by this step. Routes, private R2, admin/consent/erasure integration, composed journeys and live acceptance remain UNVERIFIED. This executes D-472; no new owner decision or activation.
