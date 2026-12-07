@@ -108,3 +108,35 @@ the coordinator, per the standing merge boundary.
 - Search Console inspection or indexing requests (SEO-10, separate agent).
 - Redesign, motion, or English landing copy changes.
 - Translated Terms/Privacy.
+
+## Live verification log
+
+### 2026-12-07 - registry flip merge 01abb017 (es/pt visible)
+
+- Deploy Web + Deploy API green; `/api/health/ready` commitSha flipped to the merge SHA at ~15:10 UTC.
+- BLOCKER (open): Cloudflare Pages regional propagation gap. The SIN colo 404s
+  `/assets/seo-Bsqtiwmc.js` (cf-cache-status MISS, branded text/html 404) while PDX serves it
+  200 (REVALIDATED). Lazy-loaded routes (`/explore` verified) fail to boot in the SIN region:
+  `Cannot read properties of undefined (reading 'default')` followed by
+  `Failed to fetch dynamically imported module: /assets/seo-Bsqtiwmc.js`. Service-worker shell
+  cache (`skipwait-shell-01abb0176`) unregistered and retested; not SW-related. First seen
+  15:11 UTC, still failing at 15:52 IST-log time. Language-picker live verification (English /
+  espanol / Portugues (Brasil); hi hidden) is blocked on this. Not a code defect: the chunk set
+  is consistent with the deployed HTML; curl from another region fetches every chunk 200.
+
+### 2026-12-07 - incident response: regional chunk 404 fix
+
+- CF cache purge unavailable: no vault token carries zone cache-purge permission for
+  skipwait.me (all four tokens get 10000 on purge_cache; zone-read works).
+- Deploy Web rerun of 01abb017 (run 47843769762 attempt 2, success) did NOT repair SIN:
+  Pages skips re-upload of objects whose content hash it already knows, so redeploying the
+  same commit never re-pushes the missing object. LESSON: after a regional propagation gap,
+  the fix is a commit that changes the chunk content hashes, not a redeploy.
+- Rollback refused by the repo release gate: rerun of a6e02fa's Deploy Web run failed at
+  "Require green CI on this exact commit" - superseded: Web already serves 01abb017 (newer);
+  the gate only releases main's newest commit. Rollback via rerun is not a route.
+- Fix: this PR bumps `SEO_ASSET_BUILD` in client/src/lib/seo.ts (owned by this row). The
+  seo chunk re-hashes, and because importing chunks embed imported chunk hashes, the whole
+  lazy graph re-hashes and Pages uploads a full fresh asset set. Post-deploy: re-verify the
+  seo chunk 200 + lazy routes boot from more than one region (SIN and PDX) before calling a
+  web deploy good.
