@@ -56,7 +56,7 @@ export function applyAnalyticsConsent(choice: CookieConsentChoice | null): void 
 // as the card (the wording is the owner's privacy text, so both render COOKIE_WORDS); smaller
 // controls, and it sits in the page's flow at the bottom of the one-screen layout instead of
 // floating over it, so nothing on that screen is ever covered.
-const BAR_CHOICE_CLASS = "inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
+const BAR_CHOICE_CLASS = "inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap min-h-[44px] px-3 select-none";
 
 function CookieWords({ className }: { className: string }) {
   return <p className={className}><strong>Cookies, honestly.</strong> Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads. <Link href="/privacy" className="underline">Privacy</Link></p>;
@@ -75,23 +75,41 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
 
   useEffect(() => { applyAnalyticsConsent(readCookieConsent()); }, []);
 
-  // The banner is fixed, so reserve the same height in flow: footer content and
-  // links stay reachable and nothing renders underneath the dialog.
+  // Only the visible fixed card needs a spacer; the phone bar already occupies
+  // flow. Watch this card's ancestors, not their subtrees, for modal/CSS hiding.
   useLayoutEffect(() => {
-    if (!visible) return;
+    if (!visible || variant !== "card") { setBannerHeight(0); return; }
     const node = bannerRef.current;
     if (!node) return;
-    const measure = () => setBannerHeight(node.getBoundingClientRect().height + 24);
+    const ancestors: HTMLElement[] = [];
+    for (let element: HTMLElement | null = node; element; element = element.parentElement) ancestors.push(element);
+    let active = true;
+    const measure = () => {
+      if (!active) return;
+      const hidden = ancestors.some(element => {
+        if (element.hidden || element.getAttribute("aria-hidden") === "true") return true;
+        const style = window.getComputedStyle(element);
+        return style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse";
+      });
+      const rect = hidden ? null : node.getBoundingClientRect();
+      const height = rect && rect.width > 0 && rect.height > 0 ? rect.height + 24 : 0;
+      setBannerHeight(previous => previous === height ? previous : height);
+    };
     measure();
-    if (typeof ResizeObserver === "undefined") {
-      window.addEventListener("resize", measure);
-      return () => window.removeEventListener("resize", measure);
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    observer?.observe(node);
+    const visibilityObserver = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(measure);
+    ancestors.forEach(element => visibilityObserver?.observe(element, {
+      attributes: true, attributeFilter: ["class", "style", "hidden", "aria-hidden"],
+    }));
     window.addEventListener("resize", measure);
-    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
-  }, [visible]);
+    return () => {
+      active = false;
+      observer?.disconnect();
+      visibilityObserver?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [visible, variant]);
 
   if (!visible) return null;
 
@@ -120,7 +138,7 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
           BUG-1948: an open modal sheet hides the page (aria-hidden) and traps focus and taps, so the notice
           steps aside until it closes instead of covering the sheet's cost lines and Send; a docked desktop
           drawer is not modal, so the card stays answerable, centred in the column beside it. */}
-      <div ref={bannerRef} role="dialog" aria-label="Cookie choices" className="g-scope fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] mx-auto max-w-xl rounded-g-popover border border-g-control-edge bg-g-surface p-5 shadow-g-popover max-gdesk:inset-x-0 max-gdesk:bottom-0 max-gdesk:max-w-none max-gdesk:rounded-none max-gdesk:border-x-0 max-gdesk:border-b-0 max-gdesk:border-g-hairline max-gdesk:px-4 max-gdesk:pt-2 max-gdesk:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-gdesk:shadow-none max-gdesk:[body:has([data-goal-bottom-bar])_&]:bottom-14 gdesk:bottom-[max(1.5rem,env(safe-area-inset-bottom))] gdesk:[body:has([data-testid=goal-drawer][data-state=open])_&]:right-[calc(var(--g-drawer-w)+0.75rem)] [[aria-hidden=true]_&]:hidden">
+      <div ref={bannerRef} data-cookie-consent-card="" role="dialog" aria-label="Cookie choices" className="g-scope fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] mx-auto max-w-xl rounded-g-popover border border-g-control-edge bg-g-surface p-5 shadow-g-popover max-gdesk:inset-x-0 max-gdesk:bottom-0 max-gdesk:max-w-none max-gdesk:rounded-none max-gdesk:border-x-0 max-gdesk:border-b-0 max-gdesk:border-g-hairline max-gdesk:px-4 max-gdesk:pt-2 max-gdesk:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-gdesk:shadow-none max-gdesk:[body:has([data-goal-bottom-bar])_&]:bottom-14 gdesk:bottom-[max(1.5rem,env(safe-area-inset-bottom))] gdesk:[body:has([data-testid=goal-drawer][data-state=open])_&]:right-[calc(var(--g-drawer-w)+0.75rem)] [[aria-hidden=true]_&]:hidden">
         <CookieWords className="text-g-body text-g-ink max-gdesk:text-g-meta" />
         <div className="mt-4 flex flex-wrap justify-end gap-2 max-gdesk:mt-2">
           <button type="button" onClick={() => save("essential")} className={CHOICE_CLASS}>Essential only</button>

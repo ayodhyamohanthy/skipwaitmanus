@@ -341,9 +341,19 @@ input, textarea { caret-color: var(--primary); }
     @media(max-width:359px){.sw-landing{--sw-gutter:20px}.sw-landing .sw-brand{width:121px}.sw-landing .sw-identity{gap:8px}.sw-landing .sw-header{gap:8px}.sw-landing .sw-header-actions{gap:8px}.sw-landing .sw-beta{letter-spacing:0}.sw-landing .sw-sign-in{min-width:60px}.sw-landing .sw-hero-footer{align-items:flex-start;flex-direction:column;gap:4px}.sw-landing .sw-qualifier{max-width:100%}.sw-landing .sw-motion-control{align-self:flex-end}}
     @media(prefers-reduced-motion:reduce){.sw-landing .sw-earth,.sw-landing .sw-orbits{animation:none!important}.sw-landing .sw-company-wordmark,.sw-landing .sw-primary{transition:none!important}}
   
-/* The injected globe art fades in once it arrives; the stage box is already reserved, so nothing moves. */
+/* The fixed card stays in the globe half of the 22px-gapped desktop grid.
+   Its existing right inset and max-w-xl constrain its width; a docked drawer keeps its own placement. */
+@media (min-width:901px) {
+  body:not(:has([data-testid="goal-drawer"][data-state="open"])) .sw-landing [data-cookie-consent-card] { left:calc(50% + 11px); }
+}
+@media (min-width:901px) and (max-height:760px) {
+  .sw-landing .sw-hero { padding-top:44px; }
+}
+
+/* Fade only loaded art while motion is allowed. Without that permission the art
+   keeps its ordinary visible opacity; no paused or static state hides it. */
 @keyframes sw-globe-in { from { opacity: 0; } to { opacity: 1; } }
-.sw-landing .sw-globe-art { animation: sw-globe-in 1.2s ease both; }
+html[data-landing-motion="running"]:not([data-landing-away]) .sw-landing .sw-globe-stage[data-art="true"] .sw-globe-art { animation: sw-globe-in var(--sw-ui-duration) ease both; }
 @media (prefers-reduced-motion: reduce) { .sw-landing .sw-globe-art { animation: none !important; } }
 
 

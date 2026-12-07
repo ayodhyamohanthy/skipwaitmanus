@@ -209,6 +209,15 @@ describe("/how-it-works", () => {
 });
 
 describe("cookie bar (layout only, rule 4)", () => {
+  it("gives both bar choices the same outline treatment and at least 44px targets", () => {
+    render(<CookieConsent variant="bar" />);
+    const essential = screen.getByRole("button", { name: "Essential only" });
+    const accept = screen.getByRole("button", { name: "Accept all" });
+    expect(essential.className).toBe(accept.className);
+    expect(essential.classList.contains("min-h-[44px]")).toBe(true);
+    expect(essential.classList.contains("h-8")).toBe(false);
+  });
+
   it("keeps the card's exact words and both choices", () => {
     const card = render(<CookieConsent />);
     const cardText = card.getByRole("dialog", { name: /cookie choices/i }).querySelector("p")?.textContent;
@@ -225,5 +234,108 @@ describe("cookie bar (layout only, rule 4)", () => {
   it("leaves the card's wording source unchanged", () => {
     const source = readFileSync(path.resolve(process.cwd(), "client/src/components/CookieConsent.tsx"), "utf8");
     expect(source).toContain("<strong>Cookies, honestly.</strong> Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads.");
+  });
+});
+
+describe("visible consent-card clearance", () => {
+  let height = 120;
+  const resizeCallbacks: Array<() => void> = [];
+  const disconnect = vi.fn();
+  const spacerHeight = () => screen.getByTestId("cookie-consent-spacer").style.height;
+
+  beforeEach(() => {
+    height = 120;
+    resizeCallbacks.length = 0;
+    disconnect.mockClear();
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, 0, 576, this.getAttribute("role") === "dialog" ? height : 0);
+    });
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resizeCallbacks.push(callback); }
+      observe() {}
+      disconnect = disconnect;
+    });
+  });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it("reserves the visible card plus its existing 24px clearance, never a zero-size card", () => {
+    render(<CookieConsent />);
+    expect(spacerHeight()).toBe("144px");
+    act(() => { height = 160; resizeCallbacks[0]?.(); });
+    expect(spacerHeight()).toBe("184px");
+    act(() => { height = 0; resizeCallbacks[0]?.(); });
+    expect(spacerHeight()).toBe("0px");
+  });
+
+  it.each(["display", "aria-hidden"])("removes hidden ancestor clearance and restores it (%s)", async kind => {
+    render(<section data-testid="consent-host"><CookieConsent /></section>);
+    const host = screen.getByTestId("consent-host");
+    expect(spacerHeight()).toBe("144px");
+    await act(async () => {
+      if (kind === "display") host.style.display = "none";
+      else host.setAttribute("aria-hidden", "true");
+    });
+    expect(spacerHeight()).toBe("0px");
+    await act(async () => { host.style.removeProperty("display"); host.removeAttribute("aria-hidden"); });
+    expect(spacerHeight()).toBe("144px");
+  });
+
+  it("disconnects a card when the phone bar takes over and measures a fresh card on return", () => {
+    const view = render(<CookieConsent />);
+    expect(spacerHeight()).toBe("144px");
+    view.rerender(<CookieConsent variant="bar" />);
+    expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    act(() => { height = 200; resizeCallbacks[0]?.(); });
+    view.rerender(<CookieConsent />);
+    expect(resizeCallbacks).toHaveLength(2);
+    expect(spacerHeight()).toBe("224px");
+  });
+
+  it.each(["essential", "all", "unmount"] as const)("cleans observers and resize listeners after %s", choice => {
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    const mutationDisconnect = vi.spyOn(MutationObserver.prototype, "disconnect");
+    const view = render(<CookieConsent />);
+    const listener = add.mock.calls.find(([name]) => name === "resize")?.[1];
+    expect(listener).toBeDefined();
+    if (choice === "unmount") view.unmount();
+    else fireEvent.click(screen.getByRole("button", { name: choice === "all" ? "Accept all" : "Essential only" }));
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(mutationDisconnect).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledWith("resize", listener);
+    expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
+    const measure = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+    measure.mockClear();
+    act(() => resizeCallbacks[0]?.());
+    expect(measure).not.toHaveBeenCalled();
+  });
+
+  it("cleans the resize fallback when switching to a bar without ResizeObserver", () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    const view = render(<CookieConsent />);
+    const listener = add.mock.calls.find(([name]) => name === "resize")?.[1];
+    expect(spacerHeight()).toBe("144px");
+    act(() => { height = 180; window.dispatchEvent(new Event("resize")); });
+    expect(spacerHeight()).toBe("204px");
+    view.rerender(<CookieConsent variant="bar" />);
+    expect(remove).toHaveBeenCalledWith("resize", listener);
+    expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
+  });
+});
+
+describe("landing geometry and reveal CSS contracts (rendered acceptance is separate)", () => {
+  const css = readFileSync(path.resolve(process.cwd(), "client/src/index.css"), "utf8");
+  it("limits the consent move to desktop landing without an open drawer and the hero repair to short desktops", () => {
+    expect(css).toMatch(/@media\s*\(min-width:\s*901px\)\s*\{\s*body:not\(:has\(\[data-testid="goal-drawer"\]\[data-state="open"\]\)\)\s+\.sw-landing\s+\[data-cookie-consent-card\]\s*\{\s*left:\s*calc\(50% \+ 11px\)/);
+    expect(css).toMatch(/@media\s*\(min-width:\s*901px\)\s+and\s+\(max-height:\s*760px\)\s*\{\s*\.sw-landing\s+\.sw-hero\s*\{\s*padding-top:\s*44px/);
+  });
+  it("reveals loaded art for 220ms only while motion is running and the stage is present", () => {
+    expect(css).toContain("--sw-ui-duration:220ms");
+    expect(css).toMatch(/html\[data-landing-motion="running"\]:not\(\[data-landing-away\]\)\s+\.sw-landing\s+\.sw-globe-stage\[data-art="true"\]\s+\.sw-globe-art\s*\{\s*animation:\s*sw-globe-in var\(--sw-ui-duration\) ease both/);
+    expect(css).not.toMatch(/^\s*\.sw-landing \.sw-globe-art\s*\{\s*(?:opacity:\s*0|animation:)/m);
+    expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.sw-landing \.sw-globe-art\s*\{\s*animation:\s*none !important/);
   });
 });
