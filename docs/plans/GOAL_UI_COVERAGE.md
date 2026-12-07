@@ -100,6 +100,11 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/support` | `pages/Support` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/guidelines` | `pages/Guidelines` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/job-referral-platforms` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
+| `/what-is-skipwait` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
+| `/skipwait-vs-job-boards` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
+| `/how-to-apply-for-jobs` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
+| `/job-applying-platforms` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
+| `/for-employees` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/choosing-a-job-referral-platform` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/how-employees-refer-candidates` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/how-it-works` | `pages/goal/how-it-works/GoalHowItWorks` | `MOBILE-landing-choice` | MOBILE-landing-choice: built as a goal page (`assertGoalPage` in `landingMobileChoice.test.tsx`); linked, prerendered and in the sitemap only while `MOBILE_LANDING_V2` is on (D-414) |

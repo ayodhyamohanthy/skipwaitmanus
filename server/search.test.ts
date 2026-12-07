@@ -249,6 +249,16 @@ describe("D-441 location ranking", () => {
     expect(reads).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["India", "Karnataka"])("ranks city-only source strings under their %s ancestor", async location => {
+    const reads = async () => rows;
+    const result = await runUniversalSearch("engineer", deps({ searchJobs: reads }), undefined, location, true);
+    expect(result.jobs.map(hit => hit.id)).toEqual([2, 3, 1, 4]);
+    expect(result.jobs.map(hit => hit.locationMatch)).toEqual([true, true, false, false]);
+    expect(result.jobs[0]?.locations).toEqual(["Bengaluru"]);
+    const legacy = await runUniversalSearch("engineer", deps({ searchJobs: reads }), undefined, location);
+    expect(legacy.jobs.every(hit => !("locationMatch" in hit))).toBe(true);
+  });
+
   it("a phrase ending with a place searches the rest with that place first (\"engineer bengaluru\")", async () => {
     const reads = vi.fn(searchJobs);
     const result = await runUniversalSearch("engineer bengaluru", deps({ searchJobs: reads }));
@@ -272,6 +282,168 @@ describe("D-441 location ranking", () => {
     expect(search).toHaveBeenLastCalledWith("engineer", expect.anything(), "Pune");
     expect((await request(app).get(`/api/search?q=engineer&loc=${"x".repeat(81)}`)).status).toBe(400);
     expect((await request(app).get("/api/search?q=engineer&city=Pune")).status).toBe(400);
+  });
+
+  it("negotiates hierarchy verdicts explicitly and refuses invalid representations", async () => {
+    const app = express();
+    registerSearchRoutes(app, { search: (q, key, location, details) => runUniversalSearch(q, deps({ searchJobs: async () => rows }), key, location, details) });
+    const detailed = await request(app).get("/api/search").query({ q: "engineer", loc: "Karnataka", locationDetails: "1" });
+    expect(detailed.status).toBe(200);
+    expect(detailed.body.jobs[0]).toMatchObject({ id: 2, locationMatch: true });
+    const legacy = await request(app).get("/api/search").query({ q: "engineer", loc: "Karnataka" });
+    expect(legacy.body.jobs.every((hit: object) => !("locationMatch" in hit))).toBe(true);
+    expect((await request(app).get("/api/search?q=engineer&locationDetails=all")).status).toBe(400);
+  });
+});
+
+describe("D-463 location result contract", () => {
+  const elsewhere = job({ id: 101, title: "Product Manager", locations: ["London, UK"] });
+  const local = job({ id: 102, title: "Product Manager", locations: ["Bengaluru"] });
+
+  it("reports no inline-city match while retaining jobs in other cities", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? [] : [elsewhere]);
+    const result = await runUniversalSearch("product manager bengaluru", deps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "none" });
+    expect(result.query).toBe("product manager bengaluru");
+    expect(result.jobs.map(hit => hit.id)).toEqual([elsewhere.id]);
+    expect(result.jobs[0]?.locationMatch).toBe(false);
+    expect(reads).toHaveBeenCalledWith("product manager", SEARCH_JOB_LIMIT * 5, "bengaluru");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("reports matches from the separate local read even when the general candidates have none", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? [local] : [elsewhere]);
+    const result = await runUniversalSearch("product manager bengaluru", deps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "matched" });
+    expect(result.jobs.map(hit => hit.id)).toEqual([local.id, elsewhere.id]);
+    expect(result.jobs.map(hit => hit.locationMatch)).toEqual([true, false]);
+    expect(reads).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets an explicit location override the inline city without changing the existing search text", async () => {
+    const reads = vi.fn(async () => [
+      { ...elsewhere, title: "Product Manager London" },
+      { ...local, title: "Product Manager London" },
+    ]);
+    const result = await runUniversalSearch("product manager london", deps({ searchJobs: reads }), undefined, "Bengaluru", true);
+    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "matched" });
+    expect(result.jobs.map(hit => hit.id)).toEqual([local.id, elsewhere.id]);
+    expect(reads).toHaveBeenCalledWith("product manager london", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+  });
+
+  it("keeps a whole company name ending in a place and only uses a separately supplied location", async () => {
+    const named = company({ id: 5, slug: "acme-london", name: "Acme London" });
+    const reads = vi.fn(async () => [{ ...local, title: "Acme London Engineer" }]);
+    const source = deps({ loadDirectory: async () => ({ ...snapshot(), companies: [...snapshot().companies, named] }), searchJobs: reads });
+    const result = await runUniversalSearch("Acme London", source, undefined, undefined, true);
+    expect(result.companies.map(hit => hit.slug)).toEqual([named.slug]);
+    expect(result).not.toHaveProperty("locationResult");
+    expect(result.jobs[0]).not.toHaveProperty("locationMatch");
+    expect(reads).toHaveBeenCalledExactlyOnceWith("Acme London", SEARCH_JOB_LIMIT * 5);
+    const explicit = await runUniversalSearch("Acme London", source, undefined, "Bengaluru", true);
+    expect(explicit).toHaveProperty("locationResult", { location: "Bengaluru", state: "matched" });
+  });
+
+  it("reports none for a successful enabled catalog search even when every job list is empty", async () => {
+    const result = await runUniversalSearch("product manager bengaluru", deps(), undefined, undefined, true);
+    expect(result.catalogState).toBe("ok");
+    expect(result.jobs).toEqual([]);
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "none" });
+  });
+
+  it("reports unavailable with the catalog off and never reads jobs", async () => {
+    const reads = vi.fn(async () => [local]);
+    const result = await runUniversalSearch("product manager bengaluru", deps({ catalogEnabled: () => false, searchJobs: reads }), undefined, undefined, true);
+    expect(result.catalogState).toBe("unavailable");
+    expect(result.jobs).toEqual([]);
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "unavailable" });
+    expect(reads).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])("uses the request's single catalog verdict when enabled initially is %s", async enabled => {
+    const catalogEnabled = vi.fn<UniversalSearchDeps["catalogEnabled"]>().mockReturnValueOnce(enabled).mockReturnValue(!enabled);
+    const reads = vi.fn(async () => []);
+    const result = await runUniversalSearch("product manager bengaluru", deps({ catalogEnabled, searchJobs: reads }), undefined, undefined, true);
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: enabled ? "none" : "unavailable" });
+    expect(result.catalogState).toBe(enabled ? "ok" : "unavailable");
+    expect(catalogEnabled).toHaveBeenCalledTimes(1);
+    expect(reads).toHaveBeenCalledTimes(enabled ? 2 : 0);
+  });
+
+  it.each(["general", "local"])("propagates a thrown %s catalog read instead of declaring none", async failingRead => {
+    const source = deps({ searchJobs: async (_q, _limit, location) => {
+      if (Boolean(location) === (failingRead === "local")) throw new Error("catalog read failed");
+      return [elsewhere];
+    } });
+    await expect(runUniversalSearch("product manager bengaluru", source, undefined, undefined, true)).rejects.toThrow("catalog read failed");
+  });
+
+  it("omits location metadata for text without a location even when details are requested", async () => {
+    const result = await runUniversalSearch("product manager", deps({ searchJobs: async () => [local] }), undefined, undefined, true);
+    expect(result.jobs).toHaveLength(1);
+    expect(result).not.toHaveProperty("locationResult");
+    expect(result.jobs[0]).not.toHaveProperty("locationMatch");
+  });
+
+  it.each(["https://boards.greenhouse.io/acme/jobs/123", "https://www.stripe.com"])("omits a location verdict for URL input %s", async query => {
+    const reads = vi.fn(async () => [local]);
+    const result = await runUniversalSearch(query, deps({ searchJobs: reads }), undefined, "Bengaluru", true);
+    expect(result).not.toHaveProperty("locationResult");
+    expect(result.jobs).toEqual([]);
+    expect(reads).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["product manager bengaluru", undefined], ["product manager", "Bengaluru"],
+  ] as const)("omits new fields from legacy no-opt-in responses for %s with location %s", async (query, location) => {
+    const result = await runUniversalSearch(query, deps({ searchJobs: async () => [local] }), undefined, location);
+    expect(result.jobs).toHaveLength(1);
+    expect(result).not.toHaveProperty("locationResult");
+    expect(result.jobs.every(hit => !("locationMatch" in hit))).toBe(true);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("strictly validates the metadata's location, states and allowed fields", async () => {
+    const result = await runUniversalSearch("product manager", deps());
+    for (const state of ["matched", "none", "unavailable"]) {
+      const response = { ...result, locationResult: { location: "Bengaluru", state } };
+      expect(searchResponseSchema.safeParse(response).success).toBe(true);
+    }
+    for (const locationResult of [
+      {}, { location: "Bengaluru" }, { state: "none" },
+      { location: "", state: "none" }, { location: "  ", state: "none" },
+      { location: "x".repeat(81), state: "none" }, { location: 7, state: "none" },
+      { location: "Bengaluru", state: "unknown" }, { location: "Bengaluru", state: true },
+      { location: "Bengaluru", state: "none", count: 0 }, null,
+    ]) {
+      expect(searchResponseSchema.safeParse({ ...result, locationResult }).success).toBe(false);
+    }
+    expect(searchResponseSchema.safeParse({ ...result, unexpected: true }).success).toBe(false);
+  });
+
+  it("the route opts into an inline verdict without a loc and keeps legacy responses unchanged", async () => {
+    const search = vi.fn((q: string, key?: string, location?: string, details?: boolean) => runUniversalSearch(q, deps({ searchJobs: async () => [elsewhere] }), key, location, details));
+    const app = express();
+    registerSearchRoutes(app, { search });
+    const detailed = await request(app).get("/api/search").query({ q: "product manager bengaluru", locationDetails: "1" });
+    expect(detailed.status).toBe(200);
+    expect(search).toHaveBeenLastCalledWith("product manager bengaluru", expect.anything(), undefined, true);
+    expect(detailed.body).toHaveProperty("locationResult", { location: "bengaluru", state: "none" });
+    expect(detailed.body.jobs[0]).toMatchObject({ id: elsewhere.id, locationMatch: false });
+    const legacy = await request(app).get("/api/search").query({ q: "product manager bengaluru" });
+    expect(legacy.status).toBe(200);
+    expect(legacy.body).not.toHaveProperty("locationResult");
+    expect(legacy.body.jobs[0]).not.toHaveProperty("locationMatch");
+    expect(search).toHaveBeenLastCalledWith("product manager bengaluru", expect.anything(), undefined);
+  });
+
+  it("the route preserves errors when an opted-in catalog read fails", async () => {
+    const app = express();
+    registerSearchRoutes(app, { search: (q, key, location, details) => runUniversalSearch(q, deps({ searchJobs: async () => { throw new Error("catalog read failed"); } }), key, location, details) });
+    const result = await request(app).get("/api/search").query({ q: "product manager bengaluru", locationDetails: "1" });
+    expect(result.status).toBe(500);
+    expect(result.headers["cache-control"]).toBe("no-store");
+    expect(result.body).toEqual({ error: "We could not search right now" });
   });
 });
 

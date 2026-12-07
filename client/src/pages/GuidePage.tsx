@@ -24,7 +24,7 @@ export default function GuidePage() {
 
   useEffect(() => {
     if (!guide || !route) return;
-    applySeo({ title: route.title, description: route.description, path: route.route, jsonLd: faqJsonLd(guide.faq) });
+    applySeo({ title: route.title, fullTitle: route.seoTitle, description: route.description, path: route.route, jsonLd: faqJsonLd(guide.faq) });
   }, [guide, route]);
 
   if (!guide || !route) return null;

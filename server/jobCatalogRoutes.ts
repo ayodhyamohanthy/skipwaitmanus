@@ -15,6 +15,7 @@ import { getDb } from "./db";
 import { seedJobSourcesIfMissing } from "./jobSources/seed";
 import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
 import { captureServerError } from "./sentry";
+import { loadJobPlaceResolver } from "./jobPlaces";
 
 export type StoredCatalogJob = {
   id: number;
@@ -42,6 +43,8 @@ export type StoredJobSource = {
   evidenceUrl: string;
   status: "verified" | "unverified" | "failing";
   lastFetchedAt: Date | null;
+  etag?: string | null;
+  lastCount?: number | null;
 };
 
 export type JobCatalogStore = {
@@ -117,7 +120,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         const last = lastRefreshAt.get(source.id) ?? 0;
         if (now().getTime() - last > REFRESH_CACHE_MS) {
           lastRefreshAt.set(source.id, now().getTime());
-          deps.maybeRefresh({ id: source.id, companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, status: source.status });
+          deps.maybeRefresh({ ...source });
         }
       }
       const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase().slice(0, 120) : "";
@@ -128,9 +131,10 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
 
       const open = (await deps.store.listCatalogJobs(company.id)).filter((job) => !job.closedAt).sort(newestFirst);
       const queried = q ? open.filter((job) => job.title.toLowerCase().includes(q) || job.snippet.toLowerCase().includes(q)) : open;
+      const matchesLocation = location ? (await loadJobPlaceResolver()).matcher(location) : null;
       const filtered = queried.filter(
         (job) =>
-          (!location || job.locations.some((l) => l.toLowerCase() === location)) &&
+          (!matchesLocation || matchesLocation(job.locations, job.workMode)) &&
           (!Number.isInteger(levelParam) || job.level === levelParam) &&
           (!fn || (job.jobFunction ?? "").toLowerCase() === fn)
       );
@@ -189,7 +193,7 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.companyId, companyId)).limit(1);
       const row = rows[0];
       if (!row) return null;
-      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt };
+      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
     },
     async listCatalogJobs(companyId) {
       const rows = await db.select().from(catalogJobs).where(eq(catalogJobs.companyId, companyId));

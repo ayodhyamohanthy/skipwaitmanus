@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { validateBandedSchema } from "./bandedSchemaValidation";
+import { validateGroupPlanSchema } from "./groupPlanSchema";
+import { GROUP_PLAN_COLUMNS, GROUP_PLAN_FOREIGN_KEYS, GROUP_PLAN_INDEXES, GROUP_PLAN_TABLES } from "./groupPlanSchemaMetadata";
 
 // Columns the running code expects. Each entry is applied idempotently at boot
 // when missing (MySQL 8.0 has no ADD COLUMN IF NOT EXISTS, so check
@@ -8,6 +10,7 @@ import { validateBandedSchema } from "./bandedSchemaValidation";
 // New tables are created idempotently (IF NOT EXISTS) so a drifted live DB
 // self-heals without manual migration runs. Keep in sync with drizzle/schema.ts.
 export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
+  ...GROUP_PLAN_TABLES,
   // OPEN-schema (0131): declaration metadata only, never executed by reconciliation.
   { table: "openReferralConsents", createSql: `CREATE TABLE IF NOT EXISTS openReferralConsents (
   id INT NOT NULL AUTO_INCREMENT,
@@ -362,13 +365,16 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   // registered with evidence and the catalog rows fetched from them. Both
   // start empty; the sync job writes nothing while JOB_CATALOG_ENABLED is
   // false.
-  { table: "companyJobSources", createSql: `CREATE TABLE IF NOT EXISTS \`companyJobSources\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`provider\` varchar(20) NOT NULL, \`boardToken\` varchar(120) NOT NULL, \`evidenceUrl\` varchar(2048) NOT NULL, \`verifiedAt\` timestamp NULL, \`lastFetchedAt\` timestamp NULL, \`lastCount\` int NULL, \`status\` enum('verified','unverified','failing') NOT NULL DEFAULT 'unverified', \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT \`companyJobSources_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`company_job_sources_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`company_job_sources_provider_token_unique\`(\`provider\`,\`boardToken\`), INDEX \`company_job_sources_company_idx\`(\`companyId\`))` },
+  { table: "companyJobSources", createSql: `CREATE TABLE IF NOT EXISTS \`companyJobSources\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`provider\` varchar(20) NOT NULL, \`boardToken\` varchar(120) NOT NULL, \`evidenceUrl\` varchar(2048) NOT NULL, \`verifiedAt\` timestamp NULL, \`lastFetchedAt\` timestamp NULL, \`lastCount\` int NULL, \`etag\` varchar(255) NULL, \`status\` enum('verified','unverified','failing') NOT NULL DEFAULT 'unverified', \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT \`companyJobSources_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`company_job_sources_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`company_job_sources_provider_token_unique\`(\`provider\`,\`boardToken\`), INDEX \`company_job_sources_company_idx\`(\`companyId\`))` },
   { table: "catalogJobs", createSql: `CREATE TABLE IF NOT EXISTS \`catalogJobs\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`sourceId\` int NOT NULL, \`externalId\` varchar(190) NOT NULL, \`title\` varchar(300) NOT NULL, \`rawLocation\` varchar(300) NULL, \`locations\` text NOT NULL, \`workMode\` enum('onsite','hybrid','remote','unknown') NOT NULL DEFAULT 'unknown', \`department\` varchar(200) NULL, \`jobFunction\` varchar(60) NULL, \`level\` int NOT NULL, \`applyUrl\` varchar(2048) NOT NULL, \`snippet\` varchar(400) NOT NULL DEFAULT '', \`publishedAt\` timestamp NULL, \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, \`firstSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`lastSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`closedAt\` timestamp NULL, CONSTRAINT \`catalogJobs_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`catalog_jobs_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, CONSTRAINT \`catalog_jobs_source_fk\` FOREIGN KEY (\`sourceId\`) REFERENCES \`companyJobSources\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`catalog_jobs_source_external_unique\`(\`sourceId\`,\`externalId\`), INDEX \`catalog_jobs_company_closed_idx\`(\`companyId\`,\`closedAt\`), INDEX \`catalog_jobs_company_level_idx\`(\`companyId\`,\`level\`))` },
   { table: "companySeoSnapshots", createSql: `CREATE TABLE IF NOT EXISTS \`companySeoSnapshots\` (\`domain\` varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`companyId\` int NULL, \`schemaVersion\` tinyint unsigned NOT NULL DEFAULT 1, \`refreshGeneration\` bigint unsigned NOT NULL DEFAULT 0, \`generation\` bigint unsigned NULL, \`payload\` json NULL, \`digest\` char(64) CHARACTER SET ascii COLLATE ascii_bin NULL, \`checkedAt\` datetime(3) NULL, \`expiresAt\` datetime(3) NULL, \`generatedAt\` datetime(3) NULL, \`contentLastmod\` datetime(3) NULL, \`updatedAt\` datetime(3) NOT NULL, CONSTRAINT \`companySeoSnapshots_domain\` PRIMARY KEY (\`domain\`), CONSTRAINT \`company_seo_snapshots_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE SET NULL ON UPDATE RESTRICT, INDEX \`company_seo_snapshots_expiry_idx\` (\`expiresAt\`,\`domain\`), INDEX \`company_seo_snapshots_company_idx\` (\`companyId\`)) ENGINE=InnoDB` },
 
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
+  ...GROUP_PLAN_COLUMNS,
+  // 0136: declaration/readiness only; reconciliation never executes DDL.
+  { table: "companyJobSources", column: "etag", definition: "VARCHAR(255) NULL" },
   // OPEN-schema (0131): no timestamp defaults or runtime column migration.
   { table: "openReferralConsents", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
   { table: "openReferralConsents", column: "canonicalPersonId", definition: "INT NOT NULL" },
@@ -676,6 +682,7 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
 // skipped, and mismatched uniqueness is dropped and recreated.
 // Keep in sync with drizzle/schema.ts.
 export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: string; nonUnique?: boolean }> = [
+  ...GROUP_PLAN_INDEXES,
   // OPEN-schema (0131): include supporting indexes created by InnoDB for FKs.
   { table: "openReferralConsents", name: "PRIMARY", columns: "`id`" },
   { table: "openReferralConsents", name: "open_consent_person_id", columns: "`canonicalPersonId`,`id`", nonUnique: true },
@@ -854,6 +861,7 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
 // pass and would sit at /api/health/ready 503 forever. Nothing reads the column.
 // The live table it implies is undocumented source/prod drift, not a requirement.
 export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; referencedTable: string; referencedColumn: string }> = [
+  ...GROUP_PLAN_FOREIGN_KEYS,
   // OPEN-schema (0131): signed existing parent keys, no cascades.
   { table: "openReferralConsents", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
   { table: "openReferralConsents", column: "actorUserId", referencedTable: "users", referencedColumn: "id" },
@@ -1101,6 +1109,7 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
         })),
       );
       checks.push(...await validateBandedSchema(db, DESIRED_INDEXES));
+      checks.push(...await validateGroupPlanSchema(db));
       for (const check of checks) results.push({ statement: check.key, ok: check.ok, ...(!check.ok ? { errorCode: "SCHEMA_MISMATCH" } : {}) });
       const failed = checks.filter(check => !check.ok);
       if (failed.length) lastError = `Schema validation failed (${failed.length} checks)`;

@@ -118,6 +118,53 @@ product result is reported, never suppressed or rerun merely to obtain green.
 The QA row is done when the runner, guard tests, complete attempted-run evidence
 and cleanup proof land; the parent requires a fully passing journey after fixes.
 
+Implementation read receipt (December 6): `GPT-6.1 Sol · 0e90` took official
+claim `382f05c69`, preserved every published carrier commit and merged main
+`730da63162ce45d1d8f71c75cbb88229465ffd64` in `609ec53a3`. BRIEF/PRD,
+AGENTS, continuity/collaboration, gate/queue, this packet and decisions through
+D-477 were read. Prior published work contained claim/merge checkpoints only,
+with no runner or PR. The existing referrer/network runners and typed sandbox,
+quote and ledger contracts are reused; no existing bug owner is replaced.
+Scope is the runner/helper/tests, existing workflow, local E2E and named QA docs;
+the directly affected network-mode assertion and issue-filer/closure regression
+are included so an incomplete UI run cannot close unattempted-step issues.
+The precheck above remains binding; UI/320, failure, outcome and release gaps stay
+open until observed evidence closes each one. No product redesign or activation.
+
+#### December 6 execution continuation
+
+The [D-200/D-407/D-412/D-462 ruling](../DECISIONS.md#december-6-seeker-journey-continuation-d-200d-407d-412d-462)
+retains [red run 47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039)
+and its summary-only artifact: setup failed before UI, all 36 steps and cleanup
+proof are missing. `signIn.ok=false` does not isolate an identity mismatch,
+product login defect or missing secret. The existing builder keeps
+[PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) and its carrier;
+`7a23198f` adds safe diagnostics, not an auth fix. Head `a999ae3` has green
+[CI 47623927325](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325).
+Main `9bbe35a94` also has green [CI 47623171168](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623171168);
+CI waits and local timeouts are not continuing task-wide blocks.
+
+1. Preserve the runtime work; integrate latest main including this ruling into
+   the existing carrier, then pass applicable focused checks and exact required CI.
+2. Permit **one fresh existing Actions `seeker-journey` run** on the corrected
+   diagnostic-bearing carrier as a bounded correction follow-up. Before writes,
+   verify stable canonical API/web identities/readiness and exact demo actor,
+   sandbox company and free-wallet guards. Credentials stay in Actions; no auth
+   weakening, new account/reset/secret change, payment, admin/flag or irreversible
+   outcome action. The original red run remains evidence, not a result to erase.
+3. Inspect and retain closed audience/status/failure diagnostics, actual steps
+   and cleanup without private logs or identity values. Stop at a new failure;
+   fix/test that concrete boundary through existing owners/bugs before any further
+   attempt. Infer no secret/reset need from the old summary; only an evidenced
+   credential/setting fault uses its approved owner-only route.
+
+The existing 10/10 precheck, Human line and runner + guard tests + complete
+attempted-run evidence + cleanup proof completion bar remain. The parent still
+needs a passing full journey and truthful authorized live outcome; outreach stays
+gated. Rating 9/10: bounded evidence gathering preserves the guards. Counterargument:
+diagnostics cannot repair an unknown setup failure; fail closed, attempt once and
+retain the evidence rather than claiming a login fix or chasing green.
+
 ### Retained JOURNEY-seeker-10 acceptance
 
 This audit lands on `agent/queue/journey-seeker-10`; remaining acceptance uses
@@ -131,6 +178,8 @@ changes no runtime or founder-reserved rule and is not a 10/10 verdict.
 
 ## Status
 
+- GROWTH-assistant-listings-draft: in progress — GPT-6.1 Sol · 9489 — 2026-12-06 — [PR #2246](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2246); promised document absent at takeover; preparation and validation pending.
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
 - JOURNEY-seeker-10: audit takeover — GPT-6.1 Sol · 0c45 — 2026-12-04 — [inspected runs and captures](../../design/goal-ui/captures/journey-seeker-10/PROOF.md); #2030/#2089 and UI/320/outcome gaps keep certification open; missing runner registered, remaining acceptance retained on a fresh carrier.
-- JOURNEY-referrer-10: in progress — Claude Code · db76 — 2026-12-04 — run 1 not yet 10/10: every QA-drivable step passed; 3 findings and 6 untested steps are rows `JOURNEY-ref-signin-footer`, `JOURNEY-ref-allowance-pill`, `JOURNEY-ref-label-spacing` and `QA-referrer-journey-live` (D-467), then re-run. Warm referrer outreach waits. Proof: `design/goal-ui/captures/journey-referrer-10/PROOF.md`.
+- QA-seeker-journey-live: in progress — GPT-6.1 Sol · 8f95 — 2026-12-06 — main `4b444631e` integrated for draft PR #2183; [continuation evidence](../../design/goal-ui/captures/journey-seeker-10/runner/2026-12-06-8f95/PROOF.md): 350 focused tests, typecheck, token/migration/deploy audits and build pass; local full Vitest is incomplete (SIGTERM/143, six observed failures in five files), and the five-file diagnostic exits 1 (114 pass, six fail in four files); new-head required CI, the one authorized diagnostic live follow-up, UI proof and cleanup remain pending.
+- JOURNEY-referrer-10: audit only — GPT-6.1 Sol · 0b50 — 2026-12-06 — [four-run evidence and retained captures](../../design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md): UI 43/44 fails Inbox slow-4G budget ([#2178](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2178)); navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass with cleanup. Acceptance remains `todo` on `agent/queue/journey-referrer-10-acceptance`; real inbox/code, real referral outcome and the listed evidence gaps remain unverified. No 10/10 verdict or warm outreach.
