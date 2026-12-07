@@ -11,13 +11,13 @@ import { SIGNED_IN_HINT_KEY } from "./lib/signedInHint";
 // ready; a device where someone signed in keeps the old order (D-414 rule 2), and any other route served the
 // landing's HTML still never shows it (BOOT-no-wrong-snapshot).
 
-type BootWindow = Window & { __swLandingEarly?: boolean };
+type BootWindow = Window & { __swLandingEarly?: boolean; __swReveal?: () => void };
 const TEMPLATE = readFileSync(path.resolve(__dirname, "../index.html"), "utf8");
 const windows: JSDOM[] = [];
 afterEach(() => { windows.splice(0).forEach(dom => dom.window.close()); });
 
 /** The built landing page: the shell template with the prerendered snapshot inside #root, scripts run. */
-function boot(url: string, signedInHint: boolean, loadFonts?: (font: string) => Promise<FontFace[]>): BootWindow {
+function boot(url: string, signedInHint: boolean, loadFonts?: (font: string) => Promise<FontFace[]>, configure?: (window: Window) => void): BootWindow {
   const html = TEMPLATE
     .replace(/<script type="module"[\s\S]*?<\/script>/g, "")
     .replace('<div id="root"></div>', `<div id="root">${landingSnapshot([])}</div>`);
@@ -28,6 +28,7 @@ function boot(url: string, signedInHint: boolean, loadFonts?: (font: string) => 
     beforeParse(window: Window) {
       if (signedInHint) window.localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
       if (loadFonts) Object.defineProperty(window.document, "fonts", { value: { load: loadFonts } });
+      configure?.(window);
     },
   });
   windows.push(dom);
@@ -42,6 +43,52 @@ describe("landing snapshot early reveal (BUG-1989)", () => {
     expect(win.document.documentElement.classList.contains("sw-boot")).toBe(false);
     expect(win.__swLandingEarly).toBe(true);
     expect(win.document.querySelector('#root [data-g-primary="true"]')).not.toBeNull();
+  });
+
+  it("loads exactly the two self-hosted landing font weights before revealing", async () => {
+    const loadFonts = vi.fn((_font: string) => Promise.resolve<FontFace[]>([]));
+    const win = boot("https://skipwait.me/", false, loadFonts);
+    expect(loadFonts.mock.calls.map(call => call[0])).toEqual(['400 1em "SW Instrument Sans"', '500 1em "SW Instrument Sans"']);
+    await settle();
+    expect(win.document.documentElement.classList.contains("sw-boot")).toBe(false);
+  });
+
+  it("still reveals when a font request rejects", async () => {
+    const win = boot("https://skipwait.me/", false, () => Promise.reject(new Error("Font unavailable")));
+    await settle();
+    expect(win.document.documentElement.classList.contains("sw-boot")).toBe(false);
+    expect(win.__swLandingEarly).toBe(true);
+  });
+
+  it("keeps the 1800ms cap for stalled fonts and reveals only once", () => {
+    const timers = new Map<number, () => void>();
+    const win = boot("https://skipwait.me/", false, () => new Promise<FontFace[]>(() => {}), target => {
+      vi.spyOn(target, "setTimeout").mockImplementation((callback, delay) => {
+        if (typeof callback !== "function") throw new Error("Expected a timer callback");
+        timers.set(delay ?? 0, () => callback());
+        return 1;
+      });
+      vi.spyOn(target, "requestAnimationFrame").mockImplementation(callback => { callback(0); return 1; });
+    });
+    const reveal = vi.spyOn(win, "__swReveal");
+    expect(win.document.documentElement.classList.contains("sw-boot")).toBe(true);
+    const fallback = timers.get(1800);
+    if (!fallback) throw new Error("Missing the 1800ms font fallback");
+    fallback();
+    fallback();
+    expect(reveal).toHaveBeenCalledTimes(1);
+    expect(win.document.documentElement.classList.contains("sw-boot")).toBe(false);
+  });
+
+  it("does not reveal early or request fonts when storage is blocked", async () => {
+    const loadFonts = vi.fn(() => Promise.resolve<FontFace[]>([]));
+    const win = boot("https://skipwait.me/", false, loadFonts, target => {
+      Object.defineProperty(target, "localStorage", { get() { throw new Error("Storage blocked"); } });
+    });
+    await settle();
+    expect(win.__swLandingEarly).toBeUndefined();
+    expect(win.document.documentElement.classList.contains("sw-boot")).toBe(true);
+    expect(loadFonts).not.toHaveBeenCalled();
   });
 
   it("keeps the landing hidden on a device where someone is signed in, so they never see it flash", async () => {

@@ -77,7 +77,8 @@ describe("global landing hero", () => {
   it("names the full search and accepts a 200-character job link through the existing GET form", () => {
     const memory = memoryLocation({ path: "/", record: true });
     const { getByRole, getByPlaceholderText } = render(<Router hook={memory.hook}><LandingHero /></Router>);
-    const input = getByPlaceholderText<HTMLInputElement>("Search companies");
+    const input = getByPlaceholderText("Search companies");
+    if (!(input instanceof HTMLInputElement)) throw new Error("Expected the search input");
     expect(input.maxLength).toBe(SEARCH_QUERY_MAX);
     expect(getByRole("searchbox", { name: "Search by company, job title or job link" })).toBe(input);
     const url = "https://careers.example/".padEnd(SEARCH_QUERY_MAX, "a");
@@ -102,9 +103,9 @@ describe("global landing hero", () => {
     const ids = Array.from(container.querySelectorAll("[id]"), element => element.id);
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
     const slot = getByTestId("hero-logo-slot");
-    for (const element of slot.querySelectorAll("[id]")) expect(element.id).toMatch(/^sw-hero-/);
+    for (const element of Array.from(slot.querySelectorAll("[id]"))) expect(element.id).toMatch(/^sw-hero-/);
     for (const region of [slot, getByTestId("landing-globe")]) {
-      for (const element of region.querySelectorAll("use, [clip-path]")) {
+      for (const element of Array.from(region.querySelectorAll("use, [clip-path]"))) {
         const id = element.getAttribute("href")?.slice(1) ?? element.getAttribute("clip-path")?.match(/url\(#([^)]*)\)/)?.[1];
         expect(id).toBeTruthy();
         expect(region.querySelectorAll(`[id="${id}"]`)).toHaveLength(1);
@@ -148,7 +149,8 @@ describe("global landing hero", () => {
     const change = motionSignals();
     const { getByRole, unmount } = render(<LandingMotionToggle />);
     const root = document.documentElement;
-    const button = getByRole<HTMLButtonElement>("button", { name: GLOBAL_LANDING.pauseLabel });
+    const button = getByRole("button", { name: GLOBAL_LANDING.pauseLabel });
+    if (!(button instanceof HTMLButtonElement)) throw new Error("Expected the motion button");
     const reason = kind === "reduced" ? GLOBAL_LANDING.reducedLabel : GLOBAL_LANDING.saveDataLabel;
     change(kind, true);
     expect(root.dataset.landingMotion).toBeUndefined();

@@ -10,6 +10,7 @@ import { memoryLocation } from "wouter/memory-location";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GLOBAL_LANDING, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_H1, HOW_IT_WORKS, MOBILE_LANDING_V2 } from "@shared/landingContent";
 import { PUBLIC_ROUTES } from "@shared/publicRoutes";
+import { CLAIM_OFFER_HREF, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import { landingSnapshot } from "../../../scripts/prerender-public-pages";
 
 const auth = vi.hoisted(() => ({ isLoaded: true, isSignedIn: false }));
@@ -51,7 +52,8 @@ describe("MOBILE_LANDING_V2 switch", () => {
 
   it("released default: the cold snapshot carries the phone entry", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
-    expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')).toBeTruthy();
+    expect(doc.querySelector('[data-skipwait-snapshot="landing"] [data-testid="cookie-consent-bar"]')).toBeTruthy();
+    expect(doc.querySelectorAll("h1")).toHaveLength(1);
   });
 
   it("off: a phone visitor still gets the current landing", () => {
@@ -59,6 +61,9 @@ describe("MOBILE_LANDING_V2 switch", () => {
     render(<HomeView mobileLandingEnabled={false} />);
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
     expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
+    expect(screen.queryByTestId("cookie-consent-bar")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Cookie choices" })).toBeTruthy();
+    expect(screen.queryByTestId("goal-claim-offer-button")).toBeNull();
   });
 
   it("on: a phone visitor gets the one-screen landing; desktop keeps the current one", () => {
@@ -142,16 +147,35 @@ describe("the phone landing", () => {
     }
   });
 
-  it("cold renders the same phone entry with a native search form and the referrer path", () => {
-    const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
-    const mobile = doc.querySelector('[data-skipwait-snapshot="landing-mobile"]');
-    expect(mobile?.querySelector("h1")).toBeNull();
-    expect(mobile?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
+  it.each([true, false])("cold renders one responsive entry with a native search form and the referrer path (switch %s)", enabled => {
+    const doc = new DOMParser().parseFromString(landingSnapshot([], enabled), "text/html");
+    const landing = doc.querySelector('[data-skipwait-snapshot="landing"]');
+    expect(landing?.querySelector("h1")?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
     expect(doc.querySelectorAll("h1")).toHaveLength(1);
-    const form = mobile?.querySelector('form[action="/explore"][method="get"]');
+    expect(doc.querySelectorAll("form")).toHaveLength(1);
+    const form = landing?.querySelector('form[action="/explore"][method="get"]');
     expect(form?.querySelector('input[name="q"][type="search"]')).toBeTruthy();
     expect(form?.querySelector('button[type="submit"]')?.textContent).toBe(GLOBAL_LANDING.seekerSubmit);
-    expect(mobile?.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toContain("intent=referrer");
+    expect(landing?.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toContain("intent=referrer");
+  });
+
+  it.each([true, false])("preserves phone-only initial offer and consent slots without adding desktop overlays (switch %s)", enabled => {
+    const doc = new DOMParser().parseFromString(landingSnapshot([], enabled), "text/html");
+    const offer = doc.querySelector('[data-testid="goal-claim-offer-button"]');
+    const bar = doc.querySelector('[data-testid="cookie-consent-bar"]');
+    expect(doc.querySelectorAll('[role="dialog"]')).toHaveLength(enabled ? 1 : 0);
+    expect(doc.querySelectorAll('[data-testid="goal-claim-offer-button"]')).toHaveLength(enabled && EARLY_BIRD_OFFER_ENABLED ? 1 : 0);
+    expect(Boolean(bar)).toBe(enabled);
+    if (enabled) {
+      expect(bar?.parentElement?.classList.contains("gdesk:hidden")).toBe(true);
+      expect(bar?.querySelectorAll("button")).toHaveLength(2);
+      if (EARLY_BIRD_OFFER_ENABLED) {
+        expect(offer?.getAttribute("href")).toBe(CLAIM_OFFER_HREF);
+        expect(offer?.parentElement?.classList.contains("gdesk:hidden")).toBe(true);
+        expect(offer?.closest("main")).toBeTruthy();
+      }
+    }
+    expect(doc.querySelector('[data-testid="goal-claim-offer-floating"]')).toBeNull();
   });
 
   it("opens only the referrer work-email sign-in for the referrer link, role carried (login rule D-030)", () => {
@@ -165,6 +189,7 @@ describe("the phone landing", () => {
   it("uses the slim cookie bar", () => {
     render(<GoalMobileLanding />);
     expect(screen.getByTestId("cookie-consent-bar")).toBeTruthy();
+    expect(Boolean(screen.queryByTestId("goal-claim-offer-button"))).toBe(EARLY_BIRD_OFFER_ENABLED);
   });
 });
 

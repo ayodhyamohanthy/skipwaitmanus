@@ -2,18 +2,32 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
+import { JSDOM } from "jsdom";
 import GoalLandingV9 from "./GoalLandingV9";
 import { LANDING_HERO_MIRROR_SCRIPT, landingSnapshot } from "../../../scripts/prerender-public-pages";
 import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "@shared/landingContent";
+import { SEARCH_QUERY_MAX } from "@shared/search";
 
 const flat = (text: string | null) => (text ?? "").replace(/\s+/g, "");
+type LandingHandoff = {
+  __swLandingQuery?: string; __swLandingFocus?: boolean; __swLandingScrollY?: number;
+  __swLandingSelectionStart?: number; __swLandingSelectionEnd?: number;
+};
+const boot: Window & LandingHandoff = window;
 
 // The prerendered snapshot is the first paint on a slow or blocked bundle
 // (the 2500ms failsafe reveals it): if it shows the pre-goal landing, visitors
 // watch the old page swap out - the reported flash bug. These assertions pin
 // the snapshot to the copy the released goal landing (GoalLandingV9) renders.
 describe("landing first paint matches the goal page (D-048-fix-landing-load-flash)", () => {
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    delete boot.__swLandingQuery;
+    delete boot.__swLandingFocus;
+    delete boot.__swLandingScrollY;
+    delete boot.__swLandingSelectionStart;
+    delete boot.__swLandingSelectionEnd;
+  });
 
   it("the snapshot's header, hero, story band, FAQ and footer copy are the goal landing's", () => {
     const { container } = render(<GoalLandingV9 />);
@@ -34,6 +48,7 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
       ...GLOBAL_LANDING.steps.flatMap(step => [step.title, step.body]),
       GLOBAL_LANDING.fairH3,
       ...GLOBAL_LANDING.fairParagraphs,
+      ...GLOBAL_LANDING.faq.flatMap(entry => [entry.question, entry.answer]),
     ]) {
       expect(snap, `snapshot missing: ${copy.slice(0, 40)}`).toContain(flat(copy));
       expect(page, `page missing: ${copy.slice(0, 40)}`).toContain(flat(copy));
@@ -55,6 +70,62 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(document.activeElement).toBe(input);
     delete w.__swLandingQuery;
     delete w.__swLandingFocus;
+  });
+
+  it.each([true, false])("hands a 200-character query, focus and numeric selection from the snapshot to React (switch %s)", enabled => {
+    const dom = new JSDOM(landingSnapshot([], enabled), { url: "https://skipwait.me/", runScripts: "dangerously", pretendToBeVisual: true });
+    try {
+      const input = dom.window.document.querySelector('input[name="q"]');
+      if (!(input instanceof dom.window.HTMLInputElement)) throw new Error("Snapshot search input is missing");
+      const mirror: typeof dom.window & LandingHandoff = dom.window;
+      expect(mirror.__swLandingSelectionStart).toBeUndefined();
+      expect(mirror.__swLandingSelectionEnd).toBeUndefined();
+      const query = "https://careers.example/".padEnd(SEARCH_QUERY_MAX, "a");
+      expect(query).toHaveLength(200);
+      expect(input.maxLength).toBe(SEARCH_QUERY_MAX);
+      input.value = query;
+      input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+      input.focus();
+      input.setSelectionRange(6, 17);
+      input.dispatchEvent(new dom.window.Event("select"));
+      expect([mirror.__swLandingSelectionStart, mirror.__swLandingSelectionEnd]).toEqual([6, 17]);
+      Object.assign(boot, { __swLandingQuery: mirror.__swLandingQuery, __swLandingFocus: mirror.__swLandingFocus,
+        __swLandingSelectionStart: mirror.__swLandingSelectionStart, __swLandingSelectionEnd: mirror.__swLandingSelectionEnd });
+      const { getByRole } = render(<GoalLandingV9 phoneLanding={enabled} />);
+      const mounted = getByRole("searchbox", { name: "Search by company, job title or job link" });
+      if (!(mounted instanceof HTMLInputElement)) throw new Error("Mounted search input is missing");
+      expect(mounted.value).toBe(query);
+      expect(document.activeElement).toBe(mounted);
+      expect([mounted.selectionStart, mounted.selectionEnd]).toEqual([6, 17]);
+      expect(boot.__swLandingFocus).toBe(false);
+      expect(boot.__swLandingSelectionStart).toBeUndefined();
+      expect(boot.__swLandingSelectionEnd).toBeUndefined();
+    } finally { dom.window.close(); }
+  });
+
+  it.each([true, false])("tracks selection-only changes from focus, arrows, pointer and selection events (switch %s)", enabled => {
+    const dom = new JSDOM(landingSnapshot([], enabled), { url: "https://skipwait.me/", runScripts: "dangerously", pretendToBeVisual: true });
+    try {
+      const input = dom.window.document.querySelector('input[name="q"]');
+      if (!(input instanceof dom.window.HTMLInputElement)) throw new Error("Snapshot search input is missing");
+      const mirror: typeof dom.window & LandingHandoff = dom.window;
+      input.value = "Stripe product engineer";
+      input.dispatchEvent(new dom.window.Event("input"));
+      input.focus();
+      ["focus", "select", "keyup", "pointerup", "click", "selectionchange"].forEach((event, index) => {
+        input.setSelectionRange(index, index + 3);
+        if (event === "selectionchange") dom.window.document.dispatchEvent(new dom.window.Event(event));
+        else if (event === "keyup") input.dispatchEvent(new dom.window.KeyboardEvent(event, { key: "ArrowLeft" }));
+        else input.dispatchEvent(new dom.window.Event(event));
+        expect([mirror.__swLandingSelectionStart, mirror.__swLandingSelectionEnd], event).toEqual([index, index + 3]);
+        expect(mirror.__swLandingQuery).toBe(input.value);
+      });
+      Object.defineProperty(input, "selectionStart", { get: () => null });
+      Object.defineProperty(input, "selectionEnd", { get: () => null });
+      input.dispatchEvent(new dom.window.Event("input"));
+      expect(mirror.__swLandingSelectionStart).toBeUndefined();
+      expect(mirror.__swLandingSelectionEnd).toBeUndefined();
+    } finally { dom.window.close(); }
   });
 
   it("the snapshot's no-JS form is a working GET to /explore and keeps typed input across mount", () => {
@@ -106,17 +177,30 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(LANDING_HERO_MIRROR_SCRIPT.startsWith("<script>")).toBe(true);
     expect(LANDING_HERO_MIRROR_SCRIPT.endsWith("</script>")).toBe(true);
     expect(LANDING_HERO_MIRROR_SCRIPT.match(/<\/script/g)).toHaveLength(1);
-    for (const html of [landingSnapshot([]), landingSnapshot([], true)]) {
+    for (const html of [landingSnapshot([], false), landingSnapshot([], true)]) {
       expect(html.split(LANDING_HERO_MIRROR_SCRIPT)).toHaveLength(2);
     }
   });
 
-  it("prints no definition-list FAQ or pre-goal copy, with one H1 for the whole document", () => {
-    const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
+  it.each([true, false])("prints one responsive tree with unique IDs and one labelled native search (switch %s)", enabled => {
+    const doc = new DOMParser().parseFromString(landingSnapshot([], enabled), "text/html");
     expect(doc.querySelector("dl")).toBeNull();
-    expect(doc.querySelector('[data-testid="landing-desktop-snapshot"]')?.querySelectorAll("h1").length).toBe(1);
-    expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.querySelectorAll("h1").length).toBe(0);
-    expect(doc.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelector('[data-testid="landing-desktop-snapshot"]')).toBeNull();
+    expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')).toBeNull();
+    expect(doc.querySelectorAll('[data-skipwait-snapshot="landing"]')).toHaveLength(1);
+    expect(doc.querySelectorAll(".sw-landing")).toHaveLength(1);
+    expect(doc.querySelectorAll("h1")).toHaveLength(1);
+    expect(doc.querySelectorAll('form[action="/explore"][method="get"]')).toHaveLength(1);
+    expect(doc.querySelectorAll('input[type="search"][name="q"]')).toHaveLength(1);
+    expect(doc.querySelectorAll('label[for="landing-company-search"]')).toHaveLength(1);
+    expect(doc.querySelector('label[for="landing-company-search"]')?.textContent).toBe("Search by company, job title or job link");
+    const ids = Array.from(doc.querySelectorAll("[id]"), element => element.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const slot = doc.querySelector('[data-testid="hero-logo-slot"]');
+    for (const symbol of Array.from(slot?.querySelectorAll("symbol") ?? [])) expect(symbol.id).toMatch(/^sw-hero-/);
+    for (const use of Array.from(slot?.querySelectorAll("use") ?? [])) {
+      expect(slot?.querySelectorAll(`[id="${use.getAttribute("href")?.slice(1)}"]`)).toHaveLength(1);
+    }
     expect(flat(doc.querySelector('[data-skipwait-snapshot="landing"]')?.textContent ?? null)).not.toContain("INTRODUCINGSKIPWAIT.ME");
   });
 

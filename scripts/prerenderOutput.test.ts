@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main } from "./prerender-public-pages";
 import { PUBLIC_ROUTES } from "../shared/publicRoutes";
-import { HI_TWINS } from "../shared/hreflang";
+import { ES_TWINS, HI_TWINS, PT_BR_TWINS } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
 import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
 import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "../shared/landingContent";
@@ -88,6 +88,20 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     }
   });
 
+  it.each([
+    ...ES_TWINS.map(pair => ({ en: pair.en, translated: pair.es, lang: "es" })),
+    ...PT_BR_TWINS.map(pair => ({ en: pair.en, translated: pair.ptBr, lang: "pt-BR" })),
+  ])("keeps $lang guide output and its reciprocal English alternate ($translated)", ({ en, translated, lang }) => {
+    const localized = readFileSync(path.join(dist, fileFor(translated)), "utf8");
+    expect(localized).toContain(`<html lang="${lang}"`);
+    expect(localized).toContain(`<link rel="canonical" href="https://skipwait.me${translated}" />`);
+    for (const html of [localized, readFileSync(path.join(dist, fileFor(en)), "utf8")]) {
+      expect(html).toContain(`<link rel="alternate" hreflang="${lang}" href="https://skipwait.me${translated}" />`);
+      expect(html).toContain(`<link rel="alternate" hreflang="en" href="https://skipwait.me${en}" />`);
+      expect(html).toContain(`<link rel="alternate" hreflang="x-default" href="https://skipwait.me${en}" />`);
+    }
+  });
+
   it("keeps the untouched shell as app-shell.html for functions/explore/[slug].ts (D-443)", () => {
     expect(readFileSync(path.join(dist, APP_SHELL_FILE), "utf8")).toBe(SHELL);
   });
@@ -133,24 +147,35 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     }
   });
 
-  it("gives the home page one h1 across its responsive views and FAQPage markup that matches its printed questions", () => {
+  it("writes one responsive landing with FAQPage markup matching its visible questions and answers", () => {
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
     expect(home).toContain(GLOBAL_LANDING.h1Lines[0]);
     expect(home).toContain(GLOBAL_LANDING.h1Sr);
     expect(home).toContain('"@type":"FAQPage"');
-    expect(HOME_FAQ.length).toBeGreaterThanOrEqual(3);
+    const dom = new JSDOM(home, { url: "https://skipwait.me/" });
+    const doc = dom.window.document;
+    const visibleFaq = Array.from(doc.querySelectorAll('section[aria-label="Common questions"] details'), item => ({
+      question: item.querySelector("summary")?.textContent,
+      answer: item.querySelector("p")?.textContent,
+    }));
+    expect(visibleFaq).toEqual(GLOBAL_LANDING.faq);
+    const schema = doc.querySelector('script[data-skipwait-jsonld="prerender"]')?.textContent;
+    expect(JSON.parse(schema ?? "null")).toEqual(expect.arrayContaining([{
+      "@context": "https://schema.org", "@type": "FAQPage",
+      mainEntity: visibleFaq.map(entry => ({ "@type": "Question", name: entry.question, acceptedAnswer: { "@type": "Answer", text: entry.answer } })),
+    }]));
+    expect(doc.querySelectorAll("#root")).toHaveLength(1);
+    expect(doc.querySelectorAll('[data-skipwait-snapshot="landing"]')).toHaveLength(1);
+    expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')).toBeNull();
+    expect(doc.querySelectorAll("h1")).toHaveLength(1);
+    expect(doc.querySelector("h1")?.textContent?.replace(/\s+/g, " ").trim()).toBe(GOAL_LANDING_H1);
+    expect(doc.querySelectorAll('form[action="/explore"][method="get"]')).toHaveLength(1);
+    const proof = new JSDOM(readFileSync(path.join(dist, "how-it-works.html"), "utf8"), { url: "https://skipwait.me/how-it-works" });
     for (const entry of HOME_FAQ) {
-      expect(home, `printed question: ${entry.question}`).toContain(`>${entry.question}</h3>`);
+      expect(proof.window.document.body.textContent).toContain(entry.question);
+      expect(proof.window.document.body.textContent).toContain(entry.answer);
     }
-    const dom = new JSDOM(home);
-    const views = dom.window.document.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
-    expect(views.length).toBeGreaterThan(0);
-    // The page holds both views, so only the desktop headline is an h1: one h1 for the whole document.
-    expect(dom.window.document.querySelectorAll("h1").length).toBe(1);
-    for (const view of views) {
-      expect(view.querySelectorAll("h1").length).toBe(view.getAttribute("data-skipwait-snapshot") === "landing" ? 1 : 0);
-    }
-    expect(dom.window.document.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
+    proof.window.close();
     dom.window.close();
   });
 
