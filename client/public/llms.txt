@@ -25,6 +25,10 @@ How it works, in plain facts:
 - [Job referral platform in India](https://skipwait.me/job-referral-platform-india): employers listed, rupee pricing shown before you pay, and what stays private
 - [नौकरी रेफरल कैसे मांगें (हिंदी)](https://skipwait.me/hi/job-referral-kaise-maange): हिंदी में: रेफरल मांगने के आसान कदम और मैसेज टेम्पलेट
 - [जॉब रेफरल प्लेटफॉर्म कैसे चुनें (हिंदी)](https://skipwait.me/hi/job-referral-platform): हिंदी में: प्लेटफॉर्म चुनने से पहले चार जांच और खतरे के संकेत
+- [Cómo pedir un referido (español)](https://skipwait.me/es/como-pedir-un-referido): en español: pasos para pedir un referido y plantilla de mensaje
+- [Cómo elegir una plataforma de referidos (español)](https://skipwait.me/es/elegir-plataforma-de-referidos): en español: cuatro comprobaciones antes de elegir y señales de alerta
+- [Como pedir uma indicação (português)](https://skipwait.me/pt-br/como-pedir-uma-indicacao): em português: passos para pedir uma indicação e modelo de mensagem
+- [Como escolher uma plataforma de indicações (português)](https://skipwait.me/pt-br/como-escolher-plataforma-de-indicacoes): em português: quatro verificações antes de escolher e sinais de alerta
 - [Find a referral](https://skipwait.me/explore): search companies, job titles or a job link
 - [Jobs](https://skipwait.me/jobs): open roles from companies' own careers sites
 - [Pricing](https://skipwait.me/pricing): current plans and prices
