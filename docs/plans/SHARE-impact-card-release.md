@@ -182,6 +182,6 @@ GPT-6.1 Sol · c9bf: main `27afc941d430b81385973fdaaac007237cda50b9` integrated 
 
 ## Status
 
-- `SHARE-impact-card-ui`: in progress — GPT-6.1 Sol · c9bf — 2026-12-08 — [PR #2218](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2218), integrated `99a4733e6`; runtime/client checks/captures/required CI unverified; flags off.
+- `SHARE-impact-card-ui`: in progress — GPT-6.1 Sol · c9bf — 2026-12-08 — [PR #2218](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2218), integrated `99a4733e6`; terminology checkpoint (`requests accepted, all time`): 43 focused shared/route/loader tests and `pnpm check` green; UI/client checks/captures/required CI/live remain unverified; flags off.
 - `SHARE-impact-card-safety`: implementation verified; complete when [PR #2113](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2113) merges — GPT-6.1 Sol · a23a — 2026-12-04 — source `f573a5d40`; 56 focused tests/full typecheck/build/static checks green; full local suite, exact new-head CI and canonical readback pending; flags off.
 - `SHARE-impact-card-release`: packet takeover — Codex GPT-6 · 203a — 2026-12-04 — preserved prior draft `d954c2d37`, claim `92e46f919`, integrated main `d1e10ff9b`; safety/UI children and local-only ready proof specified; runtime, activation, captures and canonical/24-hour acceptance remain unverified.

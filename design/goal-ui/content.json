@@ -1069,7 +1069,7 @@
     "medianReplyValue": "{hours}h",
     "medianReplyLabel": "median first reply, all time",
     "acceptRateValue": "{pct}%",
-    "acceptRateLabel": "asks accepted, all time",
+    "acceptRateLabel": "requests accepted, all time",
     "copyText": "Copy card as text",
     "copyLinkedIn": "Copy for LinkedIn",
     "copied": "Copied.",
