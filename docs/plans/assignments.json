@@ -5052,9 +5052,9 @@
       "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
       "tier": 1,
       "lane": "auth-device-referrer",
-      "branch": "agent/queue/device-signin-referrer-passkeys-full",
+      "branch": "agent/queue/device-signin-referrer-passkeys-complete",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [
         "DEVICE-SIGNIN-seeker-release"
       ],
@@ -5067,7 +5067,7 @@
         "client/src/pages/signIn.test.tsx",
         "docs/plans/DEVICE-SIGNIN-referrer.md"
       ],
-      "note": "Owner D-408, superseding D-333 (a). Referrer surfaces never offer personal email, social or password. D-475: PR #1754 landed policy helper only; moved to fresh carrier agent/queue/device-signin-referrer-passkeys-full to complete passkeyReferrer.ts routes, GoalReferrerCodeForm UI and loginRule/signIn tests behind REFERRER_PASSKEY_SIGNIN_ENABLED = false.",
+      "note": "Owner D-408, superseding D-333 (a). Referrer entry never offers personal email, social or password. D-373 (6) continuation: PR #2175 merged only session-projection/dev-auth tests (da474f1dd); current main lacks passkeyReferrer.ts routes. This fresh carrier completes work-account WebAuthn routes/UI, exact-credential retirement, OTP renewal, 30-day freshness and cross-account/suspension negatives before release. Preserve #1754/#2175 and all published checkpoints; REFERRER_PASSKEY_SIGNIN_ENABLED stays false. Packet records the December 8 source/PR receipt; only an official picker claim assigns implementation.",
       "epic": "D-172"
     },
     {
@@ -5079,7 +5079,7 @@
       "lane": "auth-device-referrer-release",
       "branch": "agent/queue/device-signin-referrer-passkeys-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [
         "DEVICE-SIGNIN-referrer-passkeys"
       ],
