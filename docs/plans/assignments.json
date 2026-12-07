@@ -3174,7 +3174,7 @@
       "lane": "share-storage",
       "branch": "agent/queue/share-storage",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-478",
       "dependsOn": [
         "SHARE-migration",
         "XP-request-role-title"
@@ -3187,10 +3187,13 @@
         "server/requestShareStore.test.ts",
         "server/requestShareEligibility.test.ts",
         "e2e/request-sharing-store.e2e.ts",
+        "shared/requestSharing.ts",
+        "shared/requestSharing.test.ts",
+        "server/requestSharingContracts.test.ts",
         "docs/plans/SHARE-waiting-request.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Real MySQL concurrency, canonical aliases, rolling quota and response-loss replay proof; safe role/private-job contract required. No routing or money changes.",
+      "note": "December 7 D-200/D-427/D-430 execution direction, not completion: first replace internal isPrivate:false with server-derived company_request kind; POST/public DTOs unchanged. Prove exact request-job join, non-null request idempotency key, expected private marker, canonical owner and listed directory company before minimal facts; ambiguous/custom sources deny. XP snapshots use presentation, never an inferred catalog tag; missing/unsafe role uses an open role. Keep private-job/public-save exclusions intact. Document exact query/witness and contract/source regressions before runtime; retain real MySQL concurrency, canonical aliases, rolling quota and response-loss replay proof. No routing, grants, money, notification, rank or activation change.",
       "epic": "ROADMAP"
     },
     {

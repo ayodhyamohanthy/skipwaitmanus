@@ -1885,6 +1885,38 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Action: preserve the completed contract and reconcile only its existing registry/status record. Strongest counterargument: 55 contract tests cannot establish durable daily admission, uncertain-send recovery or an accessible unsubscribe flow; the existing migration/backend/UI/release rows retain those obligations. No policy, legal, price, spending, dependency or activation change.
 - Cursor: D-121. Prior history and outstanding product proof remain; no platform-wide 10/10 claim.
 
+### 2026-12-07, GPT-6.1 Sol · 942f (request-sharing publication unblock)
+
+- Receipt: main `6fe14f892`, integration `41ea80815`, official unblock `770a2a61b`; current instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, board/roadmap, psychology/gauges, sharing/XP packets, builder #2158, predecessor ruling `8025297fa` and D-430–D-478 read. The earlier architect has no PR; preserve its ruling and the builder's separate carrier. Shared dependencies are symlinked; no install or dependency change.
+- No numbered decision is newer than the preceding review. D-478 remains active, 9/10: private corroborated scoring needs its own floor/privacy/release proof and changes no sharing scope. The first five open feedback rows retain D-031/D-204 (10/10 free-only constraints), D-048/D-150 (9/10: UI releases own actual viewport proof), D-436 (10/10 erasure requirement) and D-472 (9/10: independent identity/diagnostic choices need composed API/UI proof). No reserved action or queue order changes.
+- Next twenty active entries from the retained D-121 cursor, excluding superseded pricing and draft-only entries; ratings concern surviving clauses, not completed acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-121 | Active, slicing amended · 9/10 | The exact publication handoff must reach storage/API/UI/QA before release; this ruling alone is not a feature. |
+| D-123 | Active, reserved list amended · 10/10 constraint | Resolve the technical contradiction without changing prices, legal text, spending or founder rules. |
+| D-125 | Active, off · 9/10 | Existing gift recovery owns payment proof; public sharing transfers no balance or entitlement. |
+| D-126 | Active, reserved list retained · 10/10 constraint | Merit does not waive private-data, money or exact-CI boundaries. |
+| D-127 | Active, catalog/presentation amended · 9/10 | Existing offer releases own honest placement and counts; a share is never a paid prompt. |
+| D-131 | Active, later landing amendments apply · 9/10 | Existing landing acceptance owns its visuals; this ruling does not restore retired styles. |
+| D-133 | Active · 10/10 constraint | No unbuilt employer programme or approval claim is advertised by sharing. |
+| D-134 | Active, parallel/landing amended · 9/10 | Preserve the builder carrier and output dependencies; current D-370 CI governs the docs PR. |
+| D-136 | Active, release separate · 9/10 | Existing Skippy release owns provider/name and journey proof; sharing introduces no model. |
+| D-137 | Active · 10/10 constraint | A share pointer grants no alternate delivery, decision, document or billing path. |
+| D-138 | Active, provider/caps amended · 10/10 constraint | Existing infrastructure suffices; no paid service, credit spend or new dependency. |
+| D-139 | Active · 10/10 constraint | Only explicit owner-approved safe facts may be published; names, notes and files stay private. |
+| D-140 | Active, grant scope amended · 9/10 | Existing agent approval/payment rows own bounded consent; a public token authorizes no action. |
+| D-141 | Active, pay/auto-send amended · 9/10 | Existing agent grants retain current user authority; sharing cannot confer a grant or work-email proof. |
+| D-142 | Active · 10/10 constraint | Native provenance and assistant labels remain unchanged; public facts expose no requester identity. |
+| D-143 | Active, release separate · 9/10 | Existing admin approval/recovery checks remain; this task creates no administrator action. |
+| D-146 | Active freeze/recovery constraint, pricing superseded · 10/10 constraint | Keep the current D-219 book and recovery unchanged; no retired catalog is revived. |
+| D-147 | Active · 10/10 constraint | Every employee decline keeps its charge; neither a share nor revoke changes lifecycle or ledger. |
+| D-149 | Active, review/design amended · 9/10 | Existing sharing UI/QA owns parity, accessible controls and actual viewport proof. |
+| D-150 | Active, design amended · 9/10 | Existing UI release must prove the Goal flow, not just black styling or document prose. |
+
+- Action: retain the existing native request → private backing job → canonical owner → listed-company witness, the builder's internal-kind correction and source/query regression matrix. Social currency (Berger 2013) and autonomy (Ryan & Deci 2000, `docs/PSYCHOLOGY.md`) support voluntary, previewed sharing. Strongest counterargument: a safe projection schema cannot prove provenance or current authorization; the storage/API/QA rows must test actual rows, changes after creation, strict failures, real MySQL and composed journeys. No new policy, D-ID, runtime, schema, money, legal text, provider or activation change.
+- Cursor: D-151. Prior history and outstanding product proof remain; no platform-wide 10/10 claim.
+
 ### 2026-12-07, Cline GPT-6 · 629e (REACH composed proof recovery)
 
 - Receipt: main `00c8584a8`, official takeover `3c6ddbdbb`, preserved/integrated
