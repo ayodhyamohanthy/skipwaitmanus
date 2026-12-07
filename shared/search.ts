@@ -69,6 +69,13 @@ export const searchJobLinkSchema = z
   .strict();
 export type SearchJobLink = z.infer<typeof searchJobLinkSchema>;
 
+/** The catalog's verdict for an effective text-search location, only when locationDetails=1. */
+export const searchLocationResultSchema = z.strictObject({
+  location: preferredLocationSchema,
+  state: z.enum(["matched", "none", "unavailable"]),
+});
+export type SearchLocationResult = z.infer<typeof searchLocationResultSchema>;
+
 export const searchResponseSchema = z
   .object({
     kind: searchInputKindSchema,
@@ -82,6 +89,8 @@ export const searchResponseSchema = z
     jobs: z.array(searchJobHitSchema).max(SEARCH_JOB_LIMIT),
     /** "unavailable" when no job source is live: an empty jobs list then says nothing about the query. */
     catalogState: z.enum(["ok", "unavailable"]),
+    /** Opt-in location verdict; absent for searches without a location and URL inputs. */
+    locationResult: searchLocationResultSchema.optional(),
   })
   .strict();
 export type SearchResponse = z.infer<typeof searchResponseSchema>;
