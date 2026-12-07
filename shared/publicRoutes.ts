@@ -30,8 +30,8 @@ export type PublicRoute = {
   readonly description: string;
   readonly changefreq: ChangeFreq;
   readonly priority: string;
-  /** Set on Hindi pages: drives <html lang>, the Hindi breadcrumb label and hreflang. */
-  readonly lang?: "hi";
+  /** Set on localized pages: drives <html lang>, the localized breadcrumb label and hreflang. */
+  readonly lang?: "hi" | "es" | "pt-BR";
 };
 
 export const SITE_ORIGIN = "https://skipwait.me";
@@ -62,6 +62,10 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/job-referral-platform-india", title: "Job referral platform in India", seoTitle: "Job referral platform in India | skipwait.me", h1: "Job referral platform in India", description: "Job referrals in India: employers listed, rupee pricing shown before you pay, and what stays private with verified employees.", changefreq: "monthly", priority: "0.7" },
   { route: "/hi/job-referral-kaise-maange", lang: "hi", title: "नौकरी रेफरल कैसे मांगें", seoTitle: "नौकरी के लिए रेफरल कैसे मांगें: आसान तरीका और मैसेज टेम्पलेट", h1: "नौकरी रेफरल कैसे मांगें", description: "नौकरी के लिए रेफरल कैसे मांगें: पद चुनें, सही व्यक्ति से पूछें, छोटा मैसेज भेजें और 3 दिन बाद फॉलो-अप करें। मैसेज टेम्पलेट के साथ।", changefreq: "monthly", priority: "0.6" },
   { route: "/hi/job-referral-platform", lang: "hi", title: "जॉब रेफरल प्लेटफॉर्म", seoTitle: "जॉब रेफरल प्लेटफॉर्म क्या है और कैसे चुनें", h1: "जॉब रेफरल प्लेटफॉर्म", description: "जॉब रेफरल प्लेटफॉर्म चुनने से पहले चार जांच: रेफर करने वाला सच में कंपनी में है या नहीं, क्या दिखता है, पैसे कब जाते हैं, और खतरे के संकेत।", changefreq: "monthly", priority: "0.6" },
+  { route: "/es/como-pedir-un-referido", lang: "es", title: "Cómo pedir un referido", seoTitle: "Cómo pedir un referido de trabajo: pasos y plantilla de mensaje", h1: "Cómo pedir un referido", description: "Cómo pedir un referido de trabajo: elige un puesto, pregunta a la persona adecuada, envía un mensaje corto y da seguimiento a los 3 días. Con plantilla.", changefreq: "monthly", priority: "0.6" },
+  { route: "/es/elegir-plataforma-de-referidos", lang: "es", title: "Plataforma de referidos", seoTitle: "Qué es una plataforma de referidos y cómo elegirla", h1: "Plataforma de referidos", description: "Cuatro comprobaciones antes de elegir una plataforma de referidos: si el revisor trabaja ahí, qué se ve, cuándo se cobra y las señales de alerta.", changefreq: "monthly", priority: "0.6" },
+  { route: "/pt-br/como-pedir-uma-indicacao", lang: "pt-BR", title: "Como pedir uma indicação", seoTitle: "Como pedir uma indicação de emprego: passos e modelo de mensagem", h1: "Como pedir uma indicação", description: "Como pedir uma indicação de emprego: escolha a vaga, pergunte à pessoa certa, envie uma mensagem curta e acompanhe após 3 dias. Com modelo de mensagem.", changefreq: "monthly", priority: "0.6" },
+  { route: "/pt-br/como-escolher-plataforma-de-indicacoes", lang: "pt-BR", title: "Plataforma de indicações", seoTitle: "O que é uma plataforma de indicações e como escolher", h1: "Plataforma de indicações", description: "Quatro verificações antes de escolher uma plataforma de indicações: se o avaliador trabalha lá, o que fica visível, quando se cobra e sinais de alerta.", changefreq: "monthly", priority: "0.6" },
   // MOBILE-landing-choice (D-414 rule 5): listed (sitemap, prerender) only while MOBILE_LANDING_V2 is on.
   ...(MOBILE_LANDING_V2 ? [{ route: "/how-it-works", title: HOW_IT_WORKS.title, description: HOW_IT_WORKS.description, changefreq: "monthly", priority: "0.6" } satisfies PublicRoute] : []),
   { route: "/about", title: "About us", description: "skipwait.me connects job seekers with verified employees who can refer them for a specific role at their company. What we do, what we sell, and who runs it.", changefreq: "monthly", priority: "0.4" },
@@ -93,8 +97,9 @@ export type Breadcrumb = { label: string; path: string };
  */
 export function breadcrumbsFor(route: PublicRoute): readonly Breadcrumb[] {
   if (route.route === "/") return [];
+  const home: Record<NonNullable<PublicRoute["lang"]>, string> = { hi: "होम", es: "Inicio", "pt-BR": "Início" };
   return [
-    { label: route.lang === "hi" ? "होम" : "Home", path: "/" },
+    { label: route.lang ? home[route.lang] : "Home", path: "/" },
     { label: route.title, path: route.route },
   ];
 }
