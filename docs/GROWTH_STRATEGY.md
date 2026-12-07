@@ -1,5 +1,7 @@
 # Growth strategy — becoming the go-to global site for job referrals (D-043)
 
+Operating context: [the agent-company loop](AGENT_COMPANY.md) (D-479) applies versioned skills and verified outcomes to recurring bottlenecks; the strategy, metrics and outreach authority below remain unchanged.
+
 ## v3 (Dec 1 2026, D-429): current
 
 **Where we are.** 2 of 39 directory companies have a verified referrer; no company has 3 or more people waiting; v2's day-14 stop rule passed with no reset. The plan below was right in v2; it did not run. Every engine is judged by one weekly number, **reach**: the share of searches that end at a company with a reachable verified referrer. The [REACH-dashboard execution packet](plans/REACH-dashboard.md) is now registered for Base; it does not yet collect or show that metric. Its denominator is recorded explicit company resolutions, with unavailable supply shown separately and daily opted-in signed-in distinct counts never presented as weekly unique people.

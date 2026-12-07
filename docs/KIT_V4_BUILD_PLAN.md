@@ -6,6 +6,8 @@ This is the shared plan for current task status, migrations and owner actions. K
 
 **Current owner rule:** use the official picker to claim work and follow the assigned packet; keep status and affected docs in the task branch/PR. Never write directly to `main`. Land only through the protected PR path with the required checks and reviews for the task's tier (D-082/D-200).
 
+Context: [the agent-company loop](AGENT_COMPANY.md) (D-479) documents the owner's operating ambition within the existing version/FIFO queue and packet authority.
+
 ## 0. North star and decision protocol (binding, owner Oct 14 2026)
 - **Goal:** become the go-to global site for job referrals and help people get referred faster.
 - **Protocol:** work only from an approved task packet or a P0 incident. A new product decision requires owner approval; any decision or scope conflict is reported through the official picker. Use current evidence, metrics and user impact when a packet calls for a proposal.
