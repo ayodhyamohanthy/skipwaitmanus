@@ -30,6 +30,8 @@ export type PublicRoute = {
   readonly description: string;
   readonly changefreq: ChangeFreq;
   readonly priority: string;
+  /** Set on Hindi pages: drives <html lang>, the Hindi breadcrumb label and hreflang. */
+  readonly lang?: "hi";
 };
 
 export const SITE_ORIGIN = "https://skipwait.me";
@@ -42,9 +44,9 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/referrer", title: "Verify a work email to review private referrals", description: "Employees verify a company email once, then review private referral requests for their own company and choose whether to help.", changefreq: "weekly", priority: "0.6" },
   { route: "/premium", title: "Get more referral requests", description: "Extra referral requests are paused. Existing balances still work. Get help with a recent payment.", changefreq: "weekly", priority: "0.7" },
   { route: "/plans", title: "Plans and credits", description: PAID_PLANS_SENTENCE, changefreq: "weekly", priority: "0.6" },
-  { route: "/pricing", title: "Pricing", description: "Prices are in Indian rupees (INR) for India and US dollars (USD) everywhere else. The price you pay is shown before checkout.", changefreq: "weekly", priority: "0.6" },
-  { route: "/employer", title: "Hire on skipwait.me", description: "Sponsor roles to opt-in job seekers, unlock anonymized opt-in talent, and manage a self-serve promotion budget.", changefreq: "monthly", priority: "0.4" },
-  { route: "/what-is-skipwait", title: "What is skipwait.me", seoTitle: "What is skipwait.me? A verified job referral website", description: "Skipwait is a job referral platform where verified employees refer candidates. They decide on a private request. Nobody is paid. 3 free a month.", changefreq: "monthly", priority: "0.8" },
+  { route: "/pricing", title: "Pricing", description: "skipwait.me pricing: 3 free referrals a month, extra referral requests priced in INR for India and USD elsewhere, cost shown before checkout.", changefreq: "weekly", priority: "0.6" },
+  { route: "/employer", title: "Hire: sponsor roles and find opt-in talent", description: "Sponsor roles to opt-in job seekers, unlock anonymized opt-in talent, and manage a self-serve promotion budget.", changefreq: "monthly", priority: "0.4" },
+  { route: "/what-is-skipwait", title: "What is skipwait.me", seoTitle: "What is skipwait.me? A verified job referral website", description: "skipwait.me is a job referral platform where verified employees refer candidates. They decide on a private request. Nobody is paid. 3 free a month.", changefreq: "monthly", priority: "0.8" },
   { route: "/for-employees", title: "Refer people at your company", seoTitle: "Refer people at your company (free, verified) | skipwait.me", description: "Verify your work email, review private referral requests for your company, and refer through its official process. Free; referrers are never paid.", changefreq: "monthly", priority: "0.6" },
   { route: "/how-to-apply-for-jobs", title: "How to apply for jobs", seoTitle: "How to apply for jobs: job boards, careers pages and referrals | skipwait.me", h1: "How to apply for jobs: boards, careers pages and referrals", description: "Where to apply for jobs, and how a referral from a verified employee fits next to job boards. Private, never paid, 3 free referrals a month.", changefreq: "monthly", priority: "0.7" },
   { route: "/job-applying-platforms", title: "Job applying platforms", seoTitle: "Job Applying Platforms: Where to Apply and How to Get Seen | skipwait.me", h1: "Job applying platforms: where to apply, and how to get your application read", description: "The main types of job applying platforms, how to apply online and get read, and where a referral fits. 3 free referrals a month on skipwait.me.", changefreq: "monthly", priority: "0.8" },
@@ -52,10 +54,18 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/job-referral-platforms", title: "Job referral platforms", seoTitle: "Job referral websites: how to compare them | skipwait.me", h1: "Job referral websites: how to compare them and get referred in 2026", description: "How job referral websites work, how to compare them (verified employees, privacy, cost), and how skipwait.me handles each. 3 free referrals a month.", changefreq: "monthly", priority: "0.6" },
   { route: "/choosing-a-job-referral-platform", title: "Choosing a job referral platform", description: "Four checks that separate a real referral service from a job board with extra steps, plus five red flags and a shortlist template.", changefreq: "monthly", priority: "0.6" },
   { route: "/how-employees-refer-candidates", title: "How employees refer candidates", description: "What happens between an employee deciding to help and the candidate hearing back: what the reviewer reads, how they choose, and what you get.", changefreq: "monthly", priority: "0.6" },
+  { route: "/referral-request-message-template", title: "Referral request message template", seoTitle: "Referral request message template | skipwait.me", h1: "Referral request message template", description: "A short referral request message to copy for email or LinkedIn, why each line is there, and what to leave out. Free referral requests on skipwait.me.", changefreq: "monthly", priority: "0.7" },
+  { route: "/how-to-ask-for-a-referral", title: "How to ask for a referral", seoTitle: "How to ask for a referral: steps and examples | skipwait.me", h1: "How to ask for a referral", description: "Five steps to ask for a job referral politely: pick a role, find the person, send a short message, make the yes easy, follow up once.", changefreq: "monthly", priority: "0.7" },
+  { route: "/how-to-get-a-referral-without-knowing-anyone", title: "How to get a referral without knowing anyone", seoTitle: "Get a job referral without knowing anyone | skipwait.me", h1: "How to get a job referral when you know nobody", description: "Routes to a job referral when you know nobody at the company: shared backgrounds, referral programs, communities and verified employees.", changefreq: "monthly", priority: "0.7" },
+  { route: "/linkedin-referral-message-examples", title: "LinkedIn referral message examples", seoTitle: "LinkedIn referral request message examples | skipwait.me", h1: "LinkedIn referral request messages you can copy", description: "Four LinkedIn referral request messages for different situations, how to adapt them, and a private option that avoids cold messages.", changefreq: "monthly", priority: "0.7" },
+  { route: "/referral-vs-cold-application", title: "Referral vs cold application", seoTitle: "Referral vs applying cold: what changes | skipwait.me", h1: "Referral vs applying cold", description: "How a referral differs from a cold application, with one sourced statistic from the Ashby Talent Trends Report, and why to do both.", changefreq: "monthly", priority: "0.7" },
+  { route: "/job-referral-platform-india", title: "Job referral platform in India", seoTitle: "Job referral platform in India | skipwait.me", h1: "Job referral platform in India", description: "Job referrals in India: employers listed, rupee pricing shown before you pay, and what stays private with verified employees.", changefreq: "monthly", priority: "0.7" },
+  { route: "/hi/job-referral-kaise-maange", lang: "hi", title: "नौकरी रेफरल कैसे मांगें", seoTitle: "नौकरी के लिए रेफरल कैसे मांगें: आसान तरीका और मैसेज टेम्पलेट", h1: "नौकरी रेफरल कैसे मांगें", description: "नौकरी के लिए रेफरल कैसे मांगें: पद चुनें, सही व्यक्ति से पूछें, छोटा मैसेज भेजें और 3 दिन बाद फॉलो-अप करें। मैसेज टेम्पलेट के साथ।", changefreq: "monthly", priority: "0.6" },
+  { route: "/hi/job-referral-platform", lang: "hi", title: "जॉब रेफरल प्लेटफॉर्म", seoTitle: "जॉब रेफरल प्लेटफॉर्म क्या है और कैसे चुनें", h1: "जॉब रेफरल प्लेटफॉर्म", description: "जॉब रेफरल प्लेटफॉर्म चुनने से पहले चार जांच: रेफर करने वाला सच में कंपनी में है या नहीं, क्या दिखता है, पैसे कब जाते हैं, और खतरे के संकेत।", changefreq: "monthly", priority: "0.6" },
   // MOBILE-landing-choice (D-414 rule 5): listed (sitemap, prerender) only while MOBILE_LANDING_V2 is on.
   ...(MOBILE_LANDING_V2 ? [{ route: "/how-it-works", title: HOW_IT_WORKS.title, description: HOW_IT_WORKS.description, changefreq: "monthly", priority: "0.6" } satisfies PublicRoute] : []),
-  { route: "/about", title: "About skipwait.me", description: "skipwait.me connects job seekers with verified employees who can refer them for a specific role at their company. What we do, what we sell, and who runs it.", changefreq: "monthly", priority: "0.4" },
-  { route: "/contact", title: "Contact skipwait.me", description: "Questions about a payment, a referral request, or your account? Email us and a person will reply.", changefreq: "monthly", priority: "0.4" },
+  { route: "/about", title: "About us", description: "skipwait.me connects job seekers with verified employees who can refer them for a specific role at their company. What we do, what we sell, and who runs it.", changefreq: "monthly", priority: "0.4" },
+  { route: "/contact", title: "Contact us", description: "Questions about a payment, a referral request, or your account? Email us and a person will reply.", changefreq: "monthly", priority: "0.4" },
   { route: "/support", title: "Support", description: "Most questions are answered by a screen you already have access to. Money, verification, or data questions reach an administrator.", changefreq: "monthly", priority: "0.3" },
   { route: "/privacy", title: "Privacy & trust", description: "How skipwait.me keeps a referral private: company-matched visibility, documents that stay private, and the controls your account gives you.", changefreq: "monthly", priority: "0.3" },
   { route: "/terms", title: "Terms of Service", description: "What skipwait.me does, what you agree to when you use it, and what we will never promise.", changefreq: "monthly", priority: "0.3" },
@@ -84,7 +94,7 @@ export type Breadcrumb = { label: string; path: string };
 export function breadcrumbsFor(route: PublicRoute): readonly Breadcrumb[] {
   if (route.route === "/") return [];
   return [
-    { label: "Home", path: "/" },
+    { label: route.lang === "hi" ? "होम" : "Home", path: "/" },
     { label: route.title, path: route.route },
   ];
 }
