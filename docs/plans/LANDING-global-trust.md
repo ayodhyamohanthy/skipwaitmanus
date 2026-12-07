@@ -558,6 +558,75 @@ verification, artifact freeze, browser/performance acceptance, canonical journey
 exact-head CI and release acceptance remain pending. All existing release gates
 remain unchanged.
 
+### Browser/performance acceptance checkpoint — 2026-12-07
+
+This is a factual evidence checkpoint only. It does not change the candidate frozen
+artifact already recorded above, establish acceptance, or make a release claim.
+
+- The badge geometry diagnostic completed with exit 0, eight cases, all
+  `firstVerdict: true` and `laterVerdict: true`, no page errors, and the full
+  candidate SHA. This is geometry diagnostic evidence only; external badge delivery
+  and performance contribution remain unverified. Receipt:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-badge-20261207T143648Z-41751.receipt.json`;
+  log:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-badge-20261207T143648Z-41751.log`.
+- The corrected browser matrix recorded 36 scenarios and 405 checks, with zero
+  `contractFailures`, `scenarioErrors`, `pageErrors` or `httpErrors`; its result was
+  `checked-contracts-passed-with-unverified-gaps`, and the wrapper exited 3. The
+  unverified gaps include native hidden-tab visibility because `document.hidden`
+  was unavailable, external badge request review and fixture limitations, and the
+  real Save-Data/native-zoom scope. Native external `startupfa.me` ORB
+  request-review remains retained. Receipt:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-matrix-20261207T144003Z-56119.receipt.json`;
+  log:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-matrix-20261207T144003Z-56119.log`;
+  report:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-matrix-20261207T144003Z-56119/report.json`.
+- The separate extension check recorded 44 checks and result `contract-failures`,
+  with one contract failure: scenario
+  `extension-keyboard-back-language` received an unexpected 503 from
+  `GET /api/company-demand`; the response body was unavailable after the bounded
+  5000ms read and fixture identity was unverified. The external badge fixture,
+  language control, true 200% native zoom, empty/error/offline search states and
+  console review remain unverified. This remains failed; no retry is claimed.
+  Receipt:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-extension-20261207T145019Z-13180.receipt.json`;
+  log:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-extension-20261207T145019Z-13180.log`;
+  report:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-extension-20261207T145019Z-13180/report.json`.
+- The unchanged official cold comparison exited 0: all six runs completed,
+  `fullRunSet: true`, identity was verified, and page, failed-request and HTTP
+  error counts were zero. Baseline LCP samples were `[null, null, null]` and
+  candidate LCP samples `[null, null, 9128]`; baseline usable-primary samples were
+  `[null, null, null]` and candidate samples `[null, 9970.5, 9199.600000023842]`.
+  Therefore no complete LCP or usable-primary median exists, while the observed
+  candidate readiness values exceeded 5s. CLS was zero for both builds. Complete
+  medians were: long-task count baseline 20 / candidate 17 (-15%); total duration
+  13936.3ms / 15983.1ms (+14.6868%); blocking 13386.3ms / 15233.1ms
+  (+13.7962%); largest task 8615ms / 8200ms (-4.817%); and font finish
+  8101.3ms / 7822.1ms (-3.446%). The official method supplies no speed
+  acceptance, causal claim or field-performance claim; missing LCP is unavailable
+  evidence, not zero. Receipt:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-cold-20261207T150436Z-70313.receipt.json`;
+  log:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-cold-20261207T150436Z-70313.log`;
+  report:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-cold-20261207T150436Z-70313/report.json`.
+- The cold interaction diagnostic wrapper exited 1 with `execution-error`: usable
+  native Search timed out after 15000ms. `failedChecks[]` was empty, but the
+  external badge evidence was fixture-only and remains unverified. This supplies
+  no performance or INP claim. Receipt:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-interaction-20261207T151914Z-79893.receipt.json`;
+  log:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-interaction-20261207T151914Z-79893.log`;
+  report:
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-interaction-20261207T151914Z-79893/report.json`.
+
+The release-blocking cold budgets and incomplete browser acceptance remain
+unchanged. No browser checkpoint above advances the §6 boxes, canonical journeys,
+required CI, release identity or activation.
+
 ## Status
 
 LANDING-global-trust: in progress — GPT-6.1 Sol · f4ca — 2026-12-07 — branch agent/queue/global-trust-landing-acceptance-20261207 — PR #2340; release blocked by failed cold budgets, corrected matrix unresolved (five consent failures/one timeout); canonical/CI/release acceptance incomplete
