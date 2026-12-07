@@ -62,7 +62,7 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
     {
       heading: "Referral versus applying on job boards",
       paragraphs: [
-        "Mass applying puts one more application in a pile that software screens before any person reads it. A referral puts one request in front of a verified employee. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: Jobvite, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
+        "Mass applying puts one more application in a pile that software screens before any person reads it. A referral puts one request in front of a verified employee. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: a 2019 Jobvite article, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
         "A referral is an introduction, never a promise of an interview or a job.",
       ],
     },
@@ -298,7 +298,7 @@ const WHAT_IS_SKIPWAIT: Guide = {
   route: "/what-is-skipwait",
   summary: "The plain answer: a job referral website where verified employees read your request and decide.",
   intro:
-    "skipwait.me is a job referral website. You send a private request to verified employees at the company you want to join. A verified employee reads it, decides for themselves, and can open a private conversation. Referrers are never paid, nobody can buy a referral, and you get 3 free referrals every month.",
+    "skipwait.me is a job referral platform where verified employees refer candidates. You send a private request to verified employees at the company you want to join. A verified employee reads it, decides for themselves, and can open a private conversation. Referrers are never paid, nobody can buy a referral, and you get 3 free referrals every month.",
   sections: [
     {
       heading: "How it works",
@@ -340,7 +340,7 @@ const WHAT_IS_SKIPWAIT: Guide = {
     },
   ],
   faq: [
-    { question: "What is skipwait.me?", answer: "skipwait.me is a job referral website. You send a private request to verified employees at the company you want to join, and a verified employee decides whether to open a private conversation. Referrers are never paid." },
+    { question: "What is skipwait.me?", answer: "skipwait.me is a job referral platform where verified employees refer candidates. You send a private request to verified employees at the company you want to join, and a verified employee decides whether to open a private conversation. Referrers are never paid." },
     { question: "How do I get a job referral if I don't know anyone at the company?", answer: "Send a request on skipwait.me. Pick the company and role, add your resume and a short note, and a verified employee decides whether to help. A referral is an introduction, never a promise of an interview or a job." },
     { question: "How does skipwait.me verify employees?", answer: "Every referrer proves their company email before they can see a single request." },
     { question: "Does skipwait.me pay employees for referrals?", answer: "No. Referring is always free and referrers are never paid. Nobody can buy a referral: you send a request, and a verified employee decides on their own and can always pass." },
@@ -351,8 +351,558 @@ const WHAT_IS_SKIPWAIT: Guide = {
   ],
 };
 
+const SKIPWAIT_VS_JOB_BOARDS: Guide = {
+  route: "/skipwait-vs-job-boards",
+  summary: "Referral versus job boards: who reads your application, how long it takes, and when to use each.",
+  intro:
+    "A job board lists openings and takes your application. A job referral website like skipwait.me routes a request to a verified employee at the company, who decides whether to help. They do different jobs, and you can use both for the same role.",
+  sections: [
+    {
+      heading: "Mass applying versus a referral request",
+      paragraphs: [],
+      points: [
+        "Who reads it. Mass applying: your application joins a pile that software often screens before any person reads it. Referral: one request is read by a verified employee at the company.",
+        "Who decides. Mass applying: the employer's screening process. Referral: a verified employee decides whether to help, and the employer still runs its own process after that.",
+        "Privacy. Mass applying: the employer sees your application straight away. Referral on skipwait.me: your name stays hidden until a referrer accepts.",
+        "Cost. Job boards are usually free to apply on. On skipwait.me you get 3 free referrals every month, and the cost of a request is shown before you send it.",
+        "Speed. Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: a 2019 Jobvite article, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
+      ],
+    },
+    {
+      heading: "Use both",
+      paragraphs: [
+        "Apply through the company's own site, and ask for a referral for the same role. A job board is the place to find openings. A referral request is the way to have someone inside look at your application.",
+        "A referral is an introduction, never a promise of an interview or a job.",
+      ],
+    },
+    {
+      heading: "When a job board is the right tool",
+      paragraphs: [
+        "Use a job board to find out what is open and to apply the normal way. Use a referral request when you have picked a company and a role and want a verified employee there to look at it. You can browse companies and their open jobs on skipwait.me without an account.",
+      ],
+    },
+    {
+      heading: "What skipwait.me is not",
+      paragraphs: [
+        "skipwait.me is not a public job board. A referral request is visible only to verified employees at the company behind the role you pick, and referrers are never paid.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "Is a job referral website the same as a job board?", answer: "No. A job board lists openings and takes your application. A job referral website routes your request to a verified employee at the company, who decides whether to help." },
+    { question: "Should I use a referral or a job board?", answer: "Use both. Apply through the company's site and ask for a referral for the same role." },
+    { question: "Does a referral guarantee an interview or a job?", answer: "No. A referral is an introduction. The employer's own process decides what happens next." },
+    { question: "Does skipwait.me cost anything?", answer: "You get 3 free referrals every month. The cost of a request is shown before you send it, and prices are listed on the pricing page." },
+  ],
+};
+
+const FOR_EMPLOYEES: Guide = {
+  route: "/for-employees",
+  summary: "How employees review private referral requests for their own company, for free.",
+  intro:
+    "If you work at a company, you can review private referral requests from job seekers who want to join it. You verify your work email once, you choose which requests to take, and you are never paid.",
+  sections: [
+    {
+      heading: "How it works for employees",
+      paragraphs: [],
+      points: [
+        "Verify a company email. You sign in with a one-time code sent to your work email, which ties you to your company's email domain.",
+        "Review requests when it feels right. Only verified employees at your company can see a request. You see the role and the seeker's short note, not their name, until you accept.",
+        "Decide for yourself. You can pass on any request, and you can accept the ones you want to help with.",
+        "Refer through your company's own process. Accepting is a decision to help, and the referral itself goes through your employer's official referral process.",
+      ],
+    },
+    {
+      heading: "What never changes",
+      paragraphs: [],
+      points: [
+        "Referring is free and referrers are never paid.",
+        "Nobody can buy a referral from you.",
+        "Before accepting, you confirm that you will refer only through your company's official process and accept nothing in return.",
+        "A referral is an introduction, never a promise of an interview or a job.",
+      ],
+    },
+    {
+      heading: "Why it is private",
+      paragraphs: [
+        "A seeker's name stays hidden until a referrer accepts. A request is visible only to verified employees at the company it is for, and skipwait.me is not a public job board.",
+      ],
+    },
+    {
+      heading: "What a request looks like",
+      paragraphs: [
+        "A seeker picks a company or pastes a link to a job, and sends a short note about why they are applying. You see the role and that note. The seeker's resume is shared only after you accept. If no verified employee at the company can see a request yet, it waits and is delivered when one can.",
+        "Take as many or as few as you like. Passing is always an option.",
+      ],
+    },
+    {
+      heading: "Getting started",
+      paragraphs: [
+        "Use \u201cJoin as a referrer\u201d in the site footer and verify your work email with the one-time code.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "How do I refer people at my company on skipwait.me?", answer: "Verify your company email with a one-time code, then review the private referral requests for your company and accept the ones you want to help with." },
+    { question: "Do referrers get paid?", answer: "No. Referring is always free and referrers are never paid, and nobody can buy a referral." },
+    { question: "Will a seeker see my name?", answer: "A seeker's name stays hidden from you until you accept, and you decide whether to accept." },
+    { question: "Do I have to accept requests?", answer: "No. You can pass on any request." },
+  ],
+};
+
+const HOW_TO_APPLY: Guide = {
+  route: "/how-to-apply-for-jobs",
+  summary: "Where to apply for jobs, and how a referral from a verified employee fits next to job boards and careers pages.",
+  intro:
+    "There are three places people apply for jobs: job boards, a company's own careers page, and through someone who works there. They are not rivals. Many people do the first two and skip the third, which is the one that puts a real person behind your application.",
+  sections: [
+    {
+      heading: "The three ways to apply",
+      paragraphs: [],
+      points: [
+        "A job board lists openings from many employers in one place. You search, filter and apply to each role.",
+        "A company's careers page lists that employer's own openings. The application goes straight into its hiring system.",
+        "A referral is an employee at the company choosing to put your name forward. The application still goes through the company's official process.",
+      ],
+    },
+    {
+      heading: "Where skipwait.me fits",
+      paragraphs: [
+        "skipwait.me is a job referral website, so it covers the third way. You pick a company or paste a link to a job, and send a short private note. Only employees who verified a work email at that company can see it, and each one decides for themselves whether to help. Nobody is paid, and nobody can buy a referral.",
+        "You can browse companies and their open jobs without an account. Many jobs shown come from companies' own careers sites. Sending a referral request needs a seeker account, and you get a free monthly allowance of requests.",
+      ],
+    },
+    {
+      heading: "How to apply for a job, step by step",
+      paragraphs: [],
+      points: [
+        "Find the role. Use a job board or the company's careers page, or search companies and jobs on skipwait.me.",
+        "Check who works there. A referral needs a verified employee at that company. If none has joined yet, your request still goes through, waits without spending anything, and is delivered when one can.",
+        "Send a short note. Say which role you want and why you fit it. Your name and resume stay hidden until an employee accepts.",
+        "Apply through the official route too. A referral does not replace the application. The employee refers you through their employer's own process, and you still apply the way the company asks.",
+      ],
+    },
+    {
+      heading: "What a referral does and does not do",
+      paragraphs: [
+        "A referral is an introduction from someone inside. It can get your application noticed. It is never a promise of an interview or a job, and skipwait.me does not present it as one.",
+        "The employee can pass on any request. That is by design: the people who say yes are doing it because they want to.",
+      ],
+    },
+    {
+      heading: "Using job boards and referrals together",
+      paragraphs: [
+        "Use a job board to see what is open. Use a referral on the roles you care about most. Applying on a board and asking for a referral at the same company are separate steps, and doing both is normal.",
+        "To compare how referral websites work before you pick one, read how to compare job referral websites. To see how a referral differs from a board in detail, read referral vs job boards.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "What is the best way to apply for a job?", answer: "Apply through the company's official process, and where you can, ask an employee there to refer you as well. A referral sits alongside the application, it does not replace it." },
+    { question: "Are there job applying sites where someone at the company puts my name forward?", answer: "Yes. skipwait.me is a job referral website: you send a private request, and verified employees at that company decide whether to refer you. Nobody is paid." },
+    { question: "Do I need an account to look for jobs on skipwait.me?", answer: "No. You can browse companies and their open jobs without an account. Sending a referral request needs a seeker account." },
+    { question: "What if nobody at the company has joined skipwait.me yet?", answer: "Your request still goes through. It waits, nothing is spent, and it is delivered when one can." },
+    { question: "Will a referral get me an interview?", answer: "No referral or interview is guaranteed. A referral is an introduction from someone inside the company." },
+  ],
+};
+
+const JOB_APPLYING_PLATFORMS: Guide = {
+  route: "/job-applying-platforms",
+  summary: "Where to apply for jobs online, how to get your application read, and where a referral fits.",
+  intro:
+    "Most people apply for jobs through the same few kinds of sites. Knowing what each kind of platform is for helps you decide where to spend your time.",
+  sections: [
+    {
+      heading: "The main types of job applying platforms",
+      paragraphs: [],
+      points: [
+        "Job boards. They list openings from many employers in one place, so you can search and filter. They are good for seeing what is open.",
+        "Company career sites. Each employer lists its own openings and takes applications straight into its hiring system. This is the official route, and every route ends here.",
+        "Professional networks. You can see who works at a company and message people directly. How much help you get depends on who answers.",
+        "Referral platforms. A referral platform connects you with employees at the company who can put your name forward. skipwait.me is one: a private request goes only to employees who verified a work email at that company, and each decides for themselves.",
+      ],
+    },
+    {
+      heading: "How to apply online and get your application read",
+      paragraphs: [],
+      points: [
+        "Pick fewer roles and match them closely. Mass applying puts one more application in a pile that software screens before any person reads it. Read the posting and show the match in your first lines.",
+        "Apply through the company's own career site, so your application lands in the system the employer actually uses.",
+        "Add a person. Ask someone who works there to refer you. A referral puts one request in front of an employee who chooses to help, and the application still goes through the official process.",
+      ],
+    },
+    {
+      heading: "Applying vs getting referred",
+      paragraphs: [
+        "Applying is how you enter the process. A referral is how someone inside tells the team your application is worth a look. They work together, and a referral never replaces the application.",
+        "Average hiring time is 39-55 days for job-board and career-site candidates and about 29 days for referred candidates. Source: a 2019 Jobvite article, \u201c4 Reasons to Invest in Employee Referrals\u201d (jobvite.com). These are employer-side averages, not a promise for any one person.",
+      ],
+    },
+    {
+      heading: "Where skipwait.me fits",
+      paragraphs: [
+        "You can browse companies and their open jobs without an account. Many jobs come from companies' own career sites. To ask for a referral you pick a company or paste a job link, then send a short private note. Your name and resume stay hidden until an employee accepts. If nobody at the company has joined yet, the request waits, nothing is spent, and is delivered when one can.",
+        "Referrers are never paid, and nobody can buy a referral. No referral or interview is guaranteed. There is a free monthly allowance of requests.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "What are the best job applying platforms?", answer: "There is no single best one. Use a job board to see what is open, the company's own career site to apply, and a referral platform such as skipwait.me to ask an employee to put your name forward." },
+    { question: "How do I stop my job applications being ignored?", answer: "Apply to fewer roles that match closely, apply through the company's own career site, and ask someone who works there to refer you. A referral puts your request in front of a person who chooses to help." },
+    { question: "Are there job sites besides the big job boards?", answer: "Yes: company career sites, professional networks and referral platforms. skipwait.me is a job referral website where verified employees decide whether to refer you." },
+    { question: "Does it cost anything to ask for a referral?", answer: "skipwait.me gives a free monthly allowance of referral requests, and paid plans add more. Referrers are never paid, and nobody can buy a referral. Current prices are on the pricing page." },
+  ],
+};
+
 /** Every guide, in the order the sitemap lists them. */
-export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES];
+
+const REFERRAL_REQUEST_MESSAGE_TEMPLATE: Guide = {
+  route: "/referral-request-message-template",
+  summary: "Copy-and-edit referral request messages for email and LinkedIn, and what to put in each.",
+  intro:
+    "A good referral request is short, specific and easy to say yes or no to. Below is a template you can copy, why each line is there, and a version for email and one for a direct message.",
+  sections: [
+    {
+      heading: "A referral request template that does not make the referrer do the work",
+      paragraphs: [
+        "Put the job link first, keep it to three lines, and send one follow-up after about 3 days. That is all the referrer needs to decide.",
+        "Subject (for email): Referral request for [role title] at [company].",
+        "Line 1: Hi [first name], I am applying for the [role title] role at [company]: [link to the job].",
+        "Line 2: My background in [one specific thing that matches the role] looks like a good fit, and my resume is attached with a two-line summary you can paste into a referral form.",
+        "Line 3: Would you be open to referring me? If it is not a fit or you would rather not, no problem at all. Thank you for reading. [Your name]",
+      ],
+    },
+    {
+      heading: "Why each line is there",
+      paragraphs: ["Every line makes the decision easier for the person reading it."],
+      points: [
+        "The role title and job link: the employee can check the opening in seconds and see exactly what you want.",
+        "One matching strength: a single concrete line is easier to repeat to a hiring manager than a long list.",
+        "The resume attached: they should not have to ask for it.",
+        "An easy way out: people say yes more comfortably when saying no costs nothing.",
+        "Your name and a thank you: it is a favour, and it reads like one.",
+      ],
+    },
+    {
+      heading: "A shorter version for LinkedIn",
+      paragraphs: [
+        "Direct messages have less room, so cut to the ask: Hi [first name], I am applying for [role title] at [company] ([job link]) and think [one matching strength] fits the team. Would you be open to referring me? Happy to send my resume. No worries if not.",
+        "Send it only to someone who works at the company, ideally in or near the team that is hiring. A message to a stranger in an unrelated department is more likely to be ignored.",
+      ],
+    },
+    {
+      heading: "What not to put in it",
+      paragraphs: ["Leave these out, because they make a busy person less likely to help."],
+      points: [
+        "A long life story. Save it for the interview.",
+        "A promise of anything in return, or a request for a guaranteed outcome. A referral is an introduction, never a promise of an interview or a job.",
+        "Several roles in one message. Pick the one you want most and ask once.",
+        "Pressure or a deadline. The employee decides if and when to help.",
+      ],
+    },
+    {
+      heading: "If you would rather not message a stranger",
+      paragraphs: [
+        "On skipwait.me you send a private referral request instead of a cold message. Only verified employees at that company can see it, your name stays hidden until a referrer accepts, and referrers are never paid. You get 3 free referrals every month, and the cost is shown before you send. See how it works at /how-it-works.",
+        "A referral request is used only when a verified employee can see it.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "How long should a referral request message be?", answer: "A few sentences. Name the role, link the job, give one reason you fit and attach your resume. Anything longer is harder to say yes to." },
+    { question: "Should I attach my resume to the first message?", answer: "Yes. It saves the employee a round trip and shows you respect their time. Keep the file small and the filename clear." },
+    { question: "What if they do not reply?", answer: "One polite follow-up after about 3 days is reasonable. After that, move on. They may be busy or the company's rules may not let them refer." },
+    { question: "Does a referral guarantee an interview?", answer: "No. A referral is an introduction. The company still decides whether to interview or hire you." },
+  ],
+};
+
+const HOW_TO_ASK_FOR_A_REFERRAL: Guide = {
+  route: "/how-to-ask-for-a-referral",
+  summary: "Five steps to ask for a job referral politely, with what to send and when to follow up.",
+  intro:
+    "Asking for a referral is a small favour from someone who does not owe you anything. Follow these steps and you make it easy for them to say yes, and fine for them to say no.",
+  sections: [
+    {
+      heading: "How do you ask someone to refer you to their company?",
+      paragraphs: [
+        "Send a short message that names one role, links the job, gives one reason you fit, attaches your resume and makes it fine to say no.",
+        "That is the whole ask. The steps below show how to do each part, and /referral-request-message-template has wording you can copy.",
+      ],
+    },
+    {
+      heading: "Which role should you ask about first?",
+      paragraphs: [
+        "Find an open role you actually want and would apply for anyway. Read the posting and note two or three things in your background that match it. A request for one named role is far easier to act on than a general ask for help finding a job.",
+      ],
+    },
+    {
+      heading: "Who is the right person to ask?",
+      paragraphs: ["You want someone who works at the company, ideally near the team that is hiring."],
+      points: [
+        "Friends, former colleagues, classmates and alumni who work there.",
+        "People you already know a little from communities, events or open-source projects.",
+        "A verified employee reached through a referral service, if you know nobody.",
+      ],
+    },
+    {
+      heading: "What should the message say?",
+      paragraphs: [
+        "Name the role, link the job, give one reason you fit, attach your resume and say plainly that it is fine to decline. A ready-to-edit version is at /referral-request-message-template.",
+        "Send it on the channel the person already uses with you. For someone you know well that may be a text or email. For a weaker connection, a short LinkedIn message works.",
+      ],
+    },
+    {
+      heading: "How do you make it easy to say yes?",
+      paragraphs: ["The employee often has to do a few things to refer you, so remove every step you can."],
+      points: [
+        "Give them the job link and the exact title.",
+        "Attach a current resume.",
+        "Offer a two-line summary they can paste into the company's referral form.",
+        "Apply through the official application as well, if the company asks you to, so the referral has something to attach to.",
+      ],
+    },
+    {
+      heading: "Should I ask for a referral first, or apply first?",
+      paragraphs: [
+        "Check how the company handles referrals, and when you are unsure, apply to the official job and ask in the same week. A referral usually attaches to an application for that specific role.",
+        "Ask the employee which they prefer. Some companies want the application in first, and some let the employee submit the referral and then ask you to apply.",
+      ],
+    },
+    {
+      heading: "When should you follow up, and how often?",
+      paragraphs: [
+        "If you hear nothing, one short follow-up after about 3 days is reasonable. If they decline or go quiet, thank them and move on to someone else.",
+        "If they refer you, thank them right away and keep them updated. A referral is an introduction, never a promise of an interview or a job, so be gracious about the result either way.",
+      ],
+    },
+    {
+      heading: "A way to ask that does not need a contact",
+      paragraphs: [
+        "On skipwait.me you can send a private referral request for a specific role. Only verified employees at that company see it, your name stays hidden until a referrer accepts, referrers are never paid, and a verified employee can always pass. You get 3 free referrals every month, and the cost is shown before you send. Read what skipwait.me is at /what-is-skipwait.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "Is it okay to ask a stranger for a referral?", answer: "It can be, if the message is short, specific and easy to decline. A private request through a referral service avoids the cold message." },
+    { question: "How do I ask for a referral politely?", answer: "Name one role, link it, say why you fit, attach your resume and tell them it is fine to say no. Then thank them whatever they decide." },
+    { question: "Should I apply before I ask for a referral?", answer: "Check the company's process. Many ask you to apply through their site so the referral can attach to your application. Ask the employee what they prefer, and if you are unsure, apply and ask in the same week." },
+    { question: "What if the answer is no?", answer: "Thank them and move on. An employee may not be able to refer because of company rules, and a no says little about you." },
+  ],
+};
+
+const HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE: Guide = {
+  route: "/how-to-get-a-referral-without-knowing-anyone",
+  summary: "Routes to a job referral when you know nobody at the company, from alumni to verified employees.",
+  intro:
+    "You do not need a friend inside the company to get a referral, but you do need a real person who works there. These are the routes that work when you start with no contacts.",
+  sections: [
+    {
+      heading: "Start with who you already share something with",
+      paragraphs: [
+        "You can get a referral without knowing anyone by starting with what you already share with someone who works there. Your school, a past employer, a city, a community or a project is a reason for someone to reply. Search the company's name together with your school or a former employer and see who turns up. A shared background turns a cold message into a warm one.",
+      ],
+    },
+    {
+      heading: "Check whether the company runs a referral program",
+      paragraphs: [
+        "Many companies ask their own employees to refer people and have a form for it. Their careers page or an employee can tell you. If you can reach any employee, ask whether the company has a referral process and how it works.",
+      ],
+    },
+    {
+      heading: "Show up where employees already are",
+      paragraphs: ["People help people they have seen being useful."],
+      points: [
+        "Industry communities, meetups and online groups for your field.",
+        "Open-source projects and public work that employees follow.",
+        "Alumni groups and mentoring programs from your school.",
+      ],
+    },
+    {
+      heading: "Does messaging strangers for job referrals work?",
+      paragraphs: [
+        "Sometimes. It depends on how easy you make it for the referrer to say yes.",
+        "A stranger has no reason to help you, so the message has to do the work: one role, the job link, one matching strength and a clear way to decline. Expect many people not to reply.",
+      ],
+    },
+    {
+      heading: "Send a small, specific message",
+      paragraphs: [
+        "When you do reach out to someone you do not know, keep it to a few lines: the role, the link, one reason you fit and an easy way to say no. A ready-to-edit version is at /referral-request-message-template. Expect some people not to reply, and ask a few rather than one.",
+      ],
+    },
+    {
+      heading: "Use a service built for people with no contacts",
+      paragraphs: [
+        "A referral service can introduce you to employees you have no link to. On skipwait.me you send a private referral request for a role. Only verified employees at that company can see it, because they prove a work email first. Your name stays hidden until a referrer accepts, referrers are never paid, and a verified employee can always pass.",
+        "You get 3 free referrals every month, and the cost is shown before you send. A referral is used only when a verified employee can see your request.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "Can I get a job referral if I do not know anyone?", answer: "Yes. Use a shared background, a company referral program, communities where employees are, or a referral service that connects you with verified employees." },
+    { question: "Do I have to pay for a referral?", answer: "You should not pay an employee for a yes. On skipwait.me referrers are never paid, and you get 3 free referrals every month." },
+    { question: "Will a referral from a stranger carry weight?", answer: "That is up to the company and the employee. A referral is an introduction and no one can promise an interview or a job." },
+    { question: "How do I know the person really works at the company?", answer: "Ask for proof where you can. On skipwait.me every referrer verifies a work email before they can see a request." },
+  ],
+};
+
+const LINKEDIN_REFERRAL_MESSAGE_EXAMPLES: Guide = {
+  route: "/linkedin-referral-message-examples",
+  summary: "Four LinkedIn referral request messages for different situations, and how to adapt them.",
+  intro:
+    "A LinkedIn message has a few lines to be read and answered. These examples cover four common situations. Copy one, swap in your details and keep it short.",
+  sections: [
+    {
+      heading: "Example 1: someone you know a little",
+      paragraphs: [
+        "Hi [first name], good to see you are at [company]. I am applying for [role title] there ([job link]) and my work on [one matching thing] lines up with it. Would you be open to referring me? Happy to send my resume. No worries if it is not possible.",
+      ],
+    },
+    {
+      heading: "Example 2: an alumnus you have never spoken to",
+      paragraphs: [
+        "Hi [first name], I am also a [school] graduate and saw you work on [team or area] at [company]. I am applying for [role title] ([job link]). Would you be open to referring me, or pointing me to the right person? I have my resume ready. Thank you for considering it.",
+      ],
+    },
+    {
+      heading: "Example 3: after a conversation or event",
+      paragraphs: [
+        "Hi [first name], thanks for the chat at [event or call]. You mentioned [specific thing]. I have applied for [role title] ([job link]). If you think I fit, would you be willing to refer me? I can send a short summary you can forward.",
+      ],
+    },
+    {
+      heading: "Example 4: a polite follow-up",
+      paragraphs: [
+        "Hi [first name], following up on my note about [role title] at [company]. I understand you are busy, and it is completely fine if you cannot refer me. If it helps, I can send my resume again. Thank you for your time.",
+      ],
+    },
+    {
+      heading: "How to adapt any of them",
+      paragraphs: ["Small changes make a message read like it was written for one person."],
+      points: [
+        "Open with a real reason you chose them: a shared school, team or project.",
+        "Name one role and link it, so the answer is a quick yes or no.",
+        "Keep it under about five sentences. Move the detail to the resume.",
+        "Never ask for a guaranteed outcome. A referral is an introduction, never a promise of an interview or a job.",
+        "Send to people at the company, not a mass list. Ask a few, one at a time.",
+      ],
+    },
+    {
+      heading: "If you would rather not send cold messages",
+      paragraphs: [
+        "On skipwait.me you can send a private referral request for a specific role instead of a direct message. Only verified employees at that company can see it, your name stays hidden until a referrer accepts and referrers are never paid. You get 3 free referrals every month, and the cost is shown before you send. See how it works at /how-it-works.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "How do I ask for a referral on LinkedIn?", answer: "Send a short message to someone at the company. Name the role, link it, give one reason you fit and make it easy to say no." },
+    { question: "Should I connect first or message directly?", answer: "Either can work. Keep any connection note brief and put the request in a follow-up message once they accept." },
+    { question: "How many people should I message?", answer: "A few people at the company, one at a time. A mass message to many employees reads as spam." },
+    { question: "Is there a way to ask without messaging someone I do not know?", answer: "Yes. A private referral request on skipwait.me goes only to verified employees at the company, and your name stays hidden until one accepts." },
+  ],
+};
+
+const REFERRAL_VS_COLD_APPLICATION: Guide = {
+  route: "/referral-vs-cold-application",
+  summary: "How a referral differs from applying cold, with one sourced statistic and when to do both.",
+  intro:
+    "A cold application goes into a pile. A referral puts a person's name next to yours. Here is what changes, what the data says, and why most people should do both.",
+  sections: [
+    {
+      heading: "What a cold application is",
+      paragraphs: [
+        "You find an opening and apply through the company's site or a job board. Your application joins everyone else's and is read by software and then by a recruiter, if it gets through. You control everything about the application and nothing about who sees it.",
+      ],
+    },
+    {
+      heading: "What a referral changes",
+      paragraphs: [
+        "An employee tells the company they know you and think you should be considered. Many companies run formal referral programs for exactly this. You still have to apply and pass the same interviews. A referral is an introduction, never a promise of an interview or a job.",
+      ],
+    },
+    {
+      heading: "What the data says",
+      paragraphs: [
+        "In the Ashby Talent Trends Report (2025), which reports application-to-interview rates by source, 40% of referred candidates went from application to interview, against 3% of inbound applicants.",
+        "Source: Ashby Talent Trends Report, referrals, https://www.ashbyhq.com/talent-trends-report/reports/referrals. This is employer-side data from one hiring platform. It describes groups of candidates, not a promise for any one person.",
+      ],
+    },
+    {
+      heading: "What each route costs you",
+      paragraphs: ["Both routes cost effort, in different places."],
+      points: [
+        "Cold application: low effort per application, and in the data above a small share of inbound applicants reached an interview.",
+        "Referral: more effort up front, because you need a person and a good message, and the employee decides whether to help.",
+        "Doing both: apply and ask at the same time rather than one after the other.",
+      ],
+    },
+    {
+      heading: "Why do both",
+      paragraphs: [
+        "Apply through the official site and ask for a referral for the same role. The employee can then attach their referral to your application. Pick the roles you care most about for referrals, since each ask uses someone's goodwill.",
+        "If you know nobody at the company, skipwait.me lets you send a private referral request to verified employees. Referrers are never paid, your name stays hidden until a referrer accepts, and you get 3 free referrals every month. Read the wider comparison at /skipwait-vs-job-boards and the message guides at /how-to-ask-for-a-referral.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "Is a referral better than applying cold?", answer: "In the Ashby Talent Trends Report (2025), 40% of referred candidates went from application to interview against 3% of inbound applicants. That is employer-side data from one hiring platform, not a promise for you." },
+    { question: "Do I still need to apply if I have a referral?", answer: "Usually yes. Ask the employee. Many companies attach a referral to your application." },
+    { question: "Can I apply cold and ask for a referral for the same role?", answer: "Yes, and it is the common approach. Apply through the official site and ask an employee to refer you for that role." },
+    { question: "Does a referral guarantee an interview or a job?", answer: "No. The company still decides. A referral is an introduction." },
+  ],
+};
+
+const JOB_REFERRAL_PLATFORM_INDIA: Guide = {
+  route: "/job-referral-platform-india",
+  summary: "What is specific to job referrals in India: large employers listed, rupee pricing shown before you pay, and what stays private.",
+  intro:
+    "If you are looking for a job in India, a few details matter more than the general advice on referrals. They are which employers you can ask at, what you pay and in which currency, and what the company sees about you. This page covers those points for skipwait.me.",
+  sections: [
+    {
+      heading: "What is a job referral platform in India?",
+      paragraphs: [
+        "A job referral platform is a service where you ask a person who works at a company to refer you for a role. A referral puts a real name next to your application, which a cold application on a careers page does not.",
+        "skipwait.me is a job referral platform. It is not a job board: it connects you with an employee who can refer you. For the general checks to run on any referral service, see /choosing-a-job-referral-platform.",
+      ],
+    },
+    {
+      heading: "Which employers hiring in India can you ask at?",
+      paragraphs: [
+        "The companies listed on /explore include Infosys, TCS, Wipro, Cognizant, Accenture and Capgemini, alongside other employers. Search a company there, or paste a job link, to see the open roles from its own careers site.",
+        "If no verified employee can see your request yet, it waits for one, and a referral is not guaranteed. Referrers decide each request, and some requests are not picked up.",
+      ],
+    },
+    {
+      heading: "What do prices look like in India?",
+      paragraphs: [
+        "You get 3 free referrals a month. Extra referral requests are priced in Indian rupees (INR) for India and in US dollars everywhere else, and the price is shown before you pay.",
+        "The plans and the current prices are on /pricing. Referrers are never paid and never ask you for money, so anyone who asks you to pay them for a referral is not a referrer on skipwait.me.",
+      ],
+    },
+    {
+      heading: "What does the company see about you?",
+      paragraphs: [
+        "Only employees with a verified work email can see a request. Your name and resume stay hidden until an employee accepts.",
+        "Private by default is the point: a request is meant to be read by the person who might refer you, not by everyone at the company.",
+      ],
+    },
+    {
+      heading: "How do you make a request that gets picked up?",
+      paragraphs: [
+        "Name one role, link the job, give one reason you fit and make it easy to say no. A request that takes a referrer thirty seconds to read is easier to act on than a long story.",
+        "If you do not yet know anyone at the company, /how-to-get-a-referral-without-knowing-anyone covers the other routes, and /referral-request-message-template has wording you can copy.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "Does skipwait.me show prices in rupees?", answer: "Yes, for India. Extra referral requests are priced in Indian rupees for India and in US dollars elsewhere, and the price is shown before you pay. You also get 3 free referrals a month." },
+    { question: "Which Indian employers can I ask for a referral at?", answer: "The companies on skipwait.me include Infosys, TCS, Wipro, Cognizant, Accenture and Capgemini. Search a company on /explore to see its open roles." },
+    { question: "Who can see my referral request?", answer: "Only employees with a verified work email can see a request, and your name and resume stay hidden until an employee accepts." },
+    { question: "Does a referral guarantee an interview?", answer: "No. A referral puts a person's name next to your application, and the company still decides. If no verified employee can see your request yet, it waits for one." },
+  ],
+};
+
+export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, HOW_TO_APPLY, JOB_APPLYING_PLATFORMS, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES, REFERRAL_REQUEST_MESSAGE_TEMPLATE, HOW_TO_ASK_FOR_A_REFERRAL, HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE, LINKEDIN_REFERRAL_MESSAGE_EXAMPLES, REFERRAL_VS_COLD_APPLICATION, JOB_REFERRAL_PLATFORM_INDIA];
 
 const GUIDE_BY_ROUTE: ReadonlyMap<string, Guide> = new Map(GUIDES.map(guide => [guide.route, guide]));
 

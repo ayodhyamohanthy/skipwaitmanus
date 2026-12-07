@@ -35,7 +35,7 @@ Sources: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225
 
 ## How to pick work
 - **`build`/`resume`/`continue`/`next` (D-225):** [Preflight](BUILD_CONTINUITY.md): fetch main, read instructions/decisions/prior repo-only outcome, check goal/ownership; run `node scripts/next-task.mjs --claim "<your model name>"`, do only its task. Use only its session-tagged name. Newer decisions win: `--report blocked` with ID; named work waits for `re-sync (D-nnn)` (D-202). `docs/plans/assignments.json`: red main; own unfinished (unowned pending above first); unowned pending; new. Red/blocked holds lane/dependents; unmet dependencies hold landing only (D-315); red main holds landings (D-324). No push/`--heartbeat` for 2h frees a claim. `--report` stops/landings/PRs/blocks to CEO; `--status` board. See `docs/DELEGATION.md` §4a.
-- [Sharing](plans/SHARE-waiting-request.md) (D-427/D-430): six children + release; off/planning.
+- [Sharing](plans/SHARE-waiting-request.md): proven native company/role by consent; jobs private; off.
 - [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
 - [Board discovery](plans/SEARCH-board-discovery.md): original kept; +4 rows, migration first; Wikidata enumeration refused; off/planning only.
 - D-074/D-235: follow the packet's paths, push each commit, then preflight/pick after handoff. D-370/D-373: protected PR auto-merge on green required CI, no review/model gate; QA passwords stay in Actions secrets.
@@ -47,10 +47,10 @@ Sources: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225
 - **Green before `main` (D-082/D-370).** Integrate current main; land through protected PR auto-merge (merge commit) with exact required CI and main CI green. Only main's fix lands while it is red. No independent review, landing slot, direct main push or bypass. Docs-only changes use focused checks and required CI; moving main alone needs no full local re-gate. Never weaken a test or use `--no-verify`.
 - **Release proof.** Deploys are path-filtered and wait for target main CI before migrations/uploads. Red, missing, skipped or superseded evidence refuses release. Retry/recovery: [`docs/DEPLOY.md`](DEPLOY.md). Verify web/API against expected deployed SHA, readiness and active revision; inspect changed UI at 1280/390. Clean task branches after live check (`node scripts/branch-cleanup.mjs --apply --only <id>`). Mark done only with exact release evidence.
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
-- Actions: §6. Map: `AGENTS.md`. [Outcomes off](plans/OUTCOME-tracking.md).
+- Actions §6; map `AGENTS.md`; outcomes and resume suggestions off.
 
 ## Group Plan
 
 Bulk referrals, later single seats, institution-only 10%, verified-payment activation/emails.
 [Slices](plans/GROUP-plan-split.md) preserve candidate approval; D-413 records commercial terms. Build disabled;
-registration is not shipment.
+Orders built, unmounted.

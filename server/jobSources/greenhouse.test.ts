@@ -8,6 +8,23 @@ import {
 } from "./greenhouse";
 
 describe("greenhouse source fetch (D-174-job-catalog)", () => {
+  it("forwards a stored validator only to board JSON and propagates 200 / 304 distinctly", async () => {
+    const etag = 'W/"greenhouse-v1"';
+    const urls: string[] = [];
+    const responses = [new Response('{"jobs":[]}', { headers: { etag } }), new Response(null, { status: 304 })];
+    const fetchImpl: NonNullable<NonNullable<Parameters<typeof fetchJobBoard>[1]>["fetchImpl"]> = async (url, options) => {
+      urls.push(String(url));
+      expect(options?.headers).toMatchObject({ "if-none-match": etag });
+      const response = responses.shift();
+      if (!response) throw new Error("unexpected request");
+      return response;
+    };
+    const source = { provider: "greenhouse", boardToken: "acme", etag };
+    expect(await fetchJobBoard(source, { fetchImpl })).toMatchObject({ ok: true, notModified: false, etag, jobs: [] });
+    expect(await fetchJobBoard(source, { fetchImpl })).toEqual({ ok: true, notModified: true, etag, bytes: 0 });
+    expect(urls).toEqual(Array(2).fill("https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true"));
+  });
+
   it("allows exactly the Greenhouse board API host", () => {
     expect(GREENHOUSE_API_HOST).toBe("boards-api.greenhouse.io");
   });

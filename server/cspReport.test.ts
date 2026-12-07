@@ -259,8 +259,8 @@ describe("page path privacy contract (route template, API bucket or unknown)", (
     expect(templates.filter(template => !routes.has(template))).toEqual([]);
   });
 
-  it("covers the 94 production routes App.tsx has at this row's head (DEV /components stays unknown)", () => {
-    expect(cspReport.CSP_PAGE_ROUTE_TEMPLATES).toHaveLength(94);
+  it("covers the 104 production routes App.tsx has at this row's head (DEV /components stays unknown)", () => {
+    expect(cspReport.CSP_PAGE_ROUTE_TEMPLATES).toHaveLength(104);
     expect(cspReport.CSP_PAGE_ROUTE_TEMPLATES).not.toContain("/components");
   });
 });

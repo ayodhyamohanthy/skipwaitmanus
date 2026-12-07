@@ -65,6 +65,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 
 ## 6. Status
 - FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
+- FLYWHEEL-supply-contracts: in progress — GPT-6.1 Sol · 96b3 — 2026-12-06 — contracts/419 compatibility tests, typecheck/build/audits pass; full suite incomplete (exit 143); isolation 195 pass/6 fail vs baseline 199/2, two matched failures; final three-file check 27/5, all four disputed cases still fail; exact-head CI/runtime pending; switch false.
 
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
@@ -247,12 +248,135 @@ Next free deploy SQL number on `main` at build time (check `drizzle/deploy/` bef
 
 ### 8.5 Five file-owned rows replacing the single unsplit build
 
-1. `FLYWHEEL-supply-contracts` (Tier 1, `todo`, dependsOn: `[]`) — owns `shared/supplyReward.ts`, `shared/supplyReward.test.ts`, `shared/planFamily.ts`, `shared/acceptedAskCost.ts`, `shared/acceptedAskCost.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
+1. `FLYWHEEL-supply-contracts` (Tier 1, `todo`, dependsOn: `[]`) — owns `shared/supplyReward.ts`, `shared/supplyReward.test.ts`, `shared/planFamily.ts`, `shared/planFamily.test.ts`, `shared/acceptedAskCost.ts`, `shared/acceptedAskCost.test.ts`, `client/src/components/assistants/format.ts`, `client/src/components/assistants/format.test.ts`, `server/skippieSeekerCost.ts`, `server/skippieSeekerCost.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 2. `FLYWHEEL-supply-migration` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `drizzle/deploy/`, `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/supplyRewardMigration.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 3. `FLYWHEEL-supply-backend` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts", "FLYWHEEL-supply-migration"]`) — owns `server/supplyReward.ts`, `server/supplyReward.test.ts`, `server/bandedSpend.ts`, `server/bandedSpend.test.ts`, `server/db.ts`, `server/privateReferralRoutes.ts`, `server/privacyErasureSteps.ts`, `server/privacyErasureSteps.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 4. `FLYWHEEL-supply-ui` (Tier 2, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `client/src/pages/goal/seeker-small/GoalShareHub.tsx`, `client/src/pages/goal/seeker-small/shareHubGoal.test.tsx`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 5. `FLYWHEEL-supply-reward` (retained parent, now release row, Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-backend", "FLYWHEEL-supply-ui"]`) — owns `shared/supplyReward.ts`, `shared/supplyReward.test.ts`, `design/goal-ui/captures/supply-reward/**`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`. Flips `SUPPLY_REWARD_V2_ENABLED = true` after composed MySQL concurrency/replay/non-refund/own-employer proof, 1280/390/320 captures and 24 h Sentry watch.
 
+Contract target extension (GPT-6.1 Sol · 96b3, December 6, 2026): register the
+existing plan-family tests and both exhaustive `SpendSource` label maps plus
+their focused tests before widening the union. The two maps add only
+`supply_reward: "your supply rewards"`; every existing label stays unchanged.
+No allocator, debit or refund implementation is part of this contract slice.
 
+### 8.6 Contract execution (GPT-6.1 Sol · 96b3, December 6, 2026)
 
+10/10 precheck: a seeker checking an earned allowance needs an honest count,
+the next real expiry and an unchanged paid balance, without exposing the
+employees they invited. Require strict unknown-field rejection, safe
+nonnegative integer counts, the three-company monthly ceiling, a UTC expiry
+exactly when active units remain, and canonical source/grant confirmation
+across every job band. Preserve legacy costs and frozen catalog bytes. These
+shared validators have no device, locale, network, UI, schema, provider or
+deployment side effects; the backend/UI children still owe authenticated
+desktop/phone journeys, loading/empty/error/offline behavior, keyboard and
+screen-reader proof, concurrency and live release evidence. No such proof is
+claimed by this contract slice.
 
+Public exports from `shared/supplyReward.ts`:
+
+- `SUPPLY_REWARD_V2_ENABLED = false` and frozen `SUPPLY_REWARD_RULES`:
+  `requestsPerCompany: 3`, `monthlyCompaniesCap: 3`, `expiryDays: 90`,
+  `cashValue: 0`, `refundable: false`, `transferable: false`, `convertible: false`.
+- `supplyRewardStatusSchema` / `SupplyRewardStatus`: exactly
+  `pending_first_decision | unlocked | capped | expired`.
+- `supplyRewardCycleKeySchema`: canonical `supply:<positive safe integer>`;
+  no leading zero, sign, whitespace, fraction, exponent or unsafe ID.
+- `supplyRewardSummarySchema` / `SupplyRewardSummary`: exactly the seven
+  aggregate keys in §8.4. `nextExpiresAt` is a UTC ISO timestamp iff
+  `activeRewardRequestsRemaining > 0`, otherwise null. The schema validates a
+  snapshot; the backend must exclude expired rows using its supplied clock.
+- Pure helpers: `supplyRewardMonthKey(at: Date): string` (UTC unlock month),
+  `supplyRewardUnlockStatus(monthlyCompaniesUnlocked: number): "unlocked" | "capped"`,
+  `supplyRewardExpiresAt(unlockedAt: Date): Date` (90 elapsed days),
+  `supplyRewardIsExpired(expiresAt: Date, now: Date): boolean` (inclusive boundary),
+  `supplyRewardRefundUnits(unitsSpent: number): 0` (never restores units).
+  Counts and dates are validated; helpers perform no reads or writes.
+
+`SPENDING_ORDER` / `SpendSource` and `acceptedAskCostSchema` now admit the
+new source at its D-473 position. Decoding is deliberately independent of the
+release switch so historical costs remain readable after rollback. The cost
+wire still contains only `bucket`, `units`, `cycleKey` in each source;
+`creditGrantId = grant.id` is backend ledger attribution, not a new wire field
+and never a public summary field. `sameAcceptedAskCost` already compares the
+source and complete cycle key, so swapping grants requires confirmation again.
+Existing included/free cycle rules, purchased null cycles and waiting costs
+remain accepted exactly as before. The two exhaustive label maps add only
+`"your supply rewards"`, preserving every old label.
+
+Intentional API compatibility extension: a syntactically valid supply cost can
+now pass request parsing and reach allocation comparison, changing its refusal
+from `400 invalid_input` to `409 ask_price_changed` while supply rewards are off.
+The unchanged allocator selects only included/free/purchased and compares the
+fresh allocation before any debit. This is no spend or refund implementation:
+the current generic refund branch is not supply-ready. The switch must stay
+false until the backend child uses the non-refund policy, writes idempotent
+zero-unit reversals, and proves the composed storage/spend/recovery contracts.
+
+Red-first evidence: the five changed suites initially report 9 failed / 48
+passed assertions plus two import-failed suites because the new module does
+not exist. Seven actual failures reject the new accepted-cost bucket; the
+other two expose missing supply labels (`undefined`). After implementation the
+same five suites pass 130 tests. The wider 13-suite compatibility run passes
+419 tests in 100.16s, including accepted-cost consumers, quote routes, Skippy,
+job-request UI and `server/db.askCostStored.test.ts` spend/refund regressions.
+There is no existing `server/bandedSpend.test.ts`; real-MySQL banded proof in
+`e2e/banded-spend.e2e.ts` remains a required-CI responsibility. Byte comparisons
+against the pre-edit HEAD confirm frozen catalog values are unchanged, each
+label-map file differs only by its one new label, and assignments change only
+this row's `owns`. `NODE_OPTIONS=--max-old-space-size=6144 pnpm check` passes
+without diagnostics, using the existing CI heap setting. `pnpm build` passes
+(client, prerender, server and postbuild); warnings cover unset local Vite
+placeholders, mixed JSON import attributes, dependency annotations and large
+chunks. Token audit (511 files / 233 approved tokens / 3 brand tokens),
+`bash scripts/lint-deploy-migrations.sh` and
+`node scripts/check-deploy-triggers.mjs` all exit 0. `git diff --check` passes.
+
+Full gate attempt: `LANG=en_US.UTF-8 pnpm vitest run --maxWorkers=2`, with no
+added skips or exclusions, reaches the 3600-second tool deadline and ends
+with exit 143 (SIGTERM) before final Vitest totals. The captured log reports
+10 failed tests in these eight files; no final passed/test-file totals exist:
+
+| File outside this slice's edit scope | Observed failures |
+|---|---|
+| `scripts/nextTaskCommonDirLock.test.ts` | 1: live legacy-owner wait/byte-identical lock |
+| `scripts/nextTaskSingleFlight.test.ts` | 2: live-lock queue; fresh partial/old unreadable lock |
+| `scripts/classifyCiChange.test.ts` | 1: marker branch 400 commits behind main |
+| `client/src/pages/postOpportunity.test.tsx` | 1: authenticated Hiring now publish |
+| `scripts/syncTidy.test.ts` | 1: safe-only cleanup with reasons |
+| `client/src/pages/myCompanyInbox.pendingStates.test.tsx` | 1: private pass/cancel state |
+| `server/_core/passkeyLogin.test.ts` | 2: discoverable login/options; unknown-credential login/verify |
+| `server/referralBonusRoutes.test.ts` | 1: own-domain subdomain source/activity |
+
+Eight-file isolation completes all 201 matching test identities with the same
+command and environment: changed candidate **195 passed / 6 failed**; clean
+baseline `0b7876829` **199 passed / 2 failed**. Exactly two failures match in
+case, error and assertion location: `classifyCiChange.test.ts:655`'s marker
+branch 400 commits behind main times out at 20,000 ms, and
+`syncTidy.test.ts:114` expects `/var/...` while receiving `/private/var/...`.
+The inbox, passkey and referral-bonus files pass all 103 tests in both runs.
+The other four changed-candidate failures passed baseline, so they are not
+classified as baseline failures.
+
+Final bounded check on the changed candidate (one run, no retries):
+`LANG=en_US.UTF-8 pnpm vitest run scripts/nextTaskCommonDirLock.test.ts scripts/nextTaskSingleFlight.test.ts client/src/pages/postOpportunity.test.tsx --maxWorkers=1 --reporter=verbose`
+exits **1** in **218.56s**: **3 failed files; 27 passed / 5 failed tests (32)**.
+All four disputed cases still fail: `nextTaskCommonDirLock.test.ts:102` and
+`nextTaskSingleFlight.test.ts:86,120` lack `waiting for my turn`;
+`postOpportunity.test.tsx:34` cannot find `Role or job title` in an empty
+`<div />`. The additional live-lock case at `nextTaskSingleFlight.test.ts:26`
+lacks `another picker run is in progress` (it passed both eight-file runs).
+Per-file counts are 9 passed/1 failed, 6/3 and 12/1 respectively.
+
+Read-only triage finds that the lock tests clear/age locks after fixed
+700–800 ms waits without confirming child entry; the page wrapper lazy-loads
+its goal page under `Suspense fallback={null}`. These are possible timing
+explanations, not established causes. Neither host load nor a supply-contract
+regression is proven. No source or test fix is included.
+
+Raw full-suite, isolation, baseline-comparison and final-check logs remain in
+the approved temporary `flywheel-supply-contracts-96b3-logs/` directory; the
+last run is `focused-three-changed-20261206-final.log`. The full gate remains
+incomplete, not green. Exact-head required CI, real-MySQL supply behavior and
+runtime activation remain pending; `SUPPLY_REWARD_V2_ENABLED` stays false.
