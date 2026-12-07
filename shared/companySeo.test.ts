@@ -248,7 +248,7 @@ describe("state, clock and publication invariants", () => {
   });
   it("uses fixed-origin referral metadata with no count, price or guarantee", () => {
     const doc: CompanySeoDocument = schema.parse(ready());
-    expect(companySeoMetadata(doc, NOW)).toMatchObject({ title: "Get referred at Cedar Labs", h1: "Get referred at Cedar Labs", canonicalUrl: "https://skipwait.me/explore/cedar-labs", robots: "index,follow" });
+    expect(companySeoMetadata(doc, NOW)).toMatchObject({ title: "How to get a referral at Cedar Labs", h1: "How to get a referral at Cedar Labs", canonicalUrl: "https://skipwait.me/explore/cedar-labs", robots: "index,follow" });
     expect(companySeoMetadata(doc, NOW).description).toMatch(/jobs.*private referral/i);
     expect(companySeoMetadata(doc, NOW).description).not.toMatch(/credit|guarantee|available referrer|\$|paid referral/i);
     expect(companySeoMetadata(doc, NOW + 60_000).robots).toBe("noindex,follow");
