@@ -70,9 +70,27 @@ describe("extension entry on the real Goal start page", () => {
     await settle();
     expect(screen.getByRole("alert").textContent).toContain("couldn't verify this job link");
     expect(linkInput().value).toBe(LINK);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    const retry = screen.getByRole("button", { name: "Try again" });
+    retry.focus();
+    fireEvent.click(retry);
     await settle();
     expect(screen.getByRole("status").textContent).toContain("Product designer");
+    expect(document.activeElement).toBe(linkInput());
+  });
+
+  it("ends an eight-second preview wait without losing the editable link", async () => {
+    enter(LINK);
+    vi.stubGlobal("fetch", vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const { promise, reject } = Promise.withResolvers<Response>();
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      return promise;
+    }));
+    render(<GoalStart />);
+    await settle(8001);
+    expect(linkInput().value).toBe(LINK);
+    expect(screen.queryByText("Checking the link…")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("couldn't verify this job link");
+    expect(screen.getByRole("button", { name: "Continue" }).getAttribute("aria-disabled")).toBeNull();
   });
 
   it("discards a mismatched preview instead of showing a different job", async () => {

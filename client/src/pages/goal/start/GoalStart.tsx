@@ -163,7 +163,7 @@ export default function GoalStart() {
             <p role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-g-meta text-g-ink-2">
               <span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-g-crimson" />
               <span>{previewError}</span>
-              <GoalButton variant="ghost" size="sm" flush onClick={() => setRetryNonce(current => current + 1)}>Try again</GoalButton>
+              <GoalButton variant="ghost" size="sm" flush onClick={() => { document.getElementById("goal-start-url")?.focus(); setRetryNonce(current => current + 1); }}>Try again</GoalButton>
             </p>
           ) : null}
         </section>
