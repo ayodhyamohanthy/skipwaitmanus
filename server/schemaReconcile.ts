@@ -1,14 +1,136 @@
-import { sql } from "drizzle-orm";
+import { getTableName, is, SQL, sql } from "drizzle-orm";
+import { getTableConfig, MySqlColumn, MySqlDialect } from "drizzle-orm/mysql-core";
+import { z } from "zod";
+import { userFeedback, feedbackScreenshotUploads, feedbackStatusWrites } from "../drizzle/schema";
+import { GIVE_FEEDBACK_ENABLED } from "../shared/feedback";
 import { getDb } from "./db";
 import { validateBandedSchema } from "./bandedSchemaValidation";
 import { validateGroupPlanSchema } from "./groupPlanSchema";
 import { GROUP_PLAN_COLUMNS, GROUP_PLAN_FOREIGN_KEYS, GROUP_PLAN_INDEXES, GROUP_PLAN_TABLES } from "./groupPlanSchemaMetadata";
+import { feedbackSchemaCheckExpression } from "./feedbackSchemaCheckExpression";
 
-// Columns the running code expects. Each entry is applied idempotently at boot
-// when missing (MySQL 8.0 has no ADD COLUMN IF NOT EXISTS, so check
-// information_schema first). Add new columns here AND to drizzle/schema.ts.
-// New tables are created idempotently (IF NOT EXISTS) so a drifted live DB
-// self-heals without manual migration runs. Keep in sync with drizzle/schema.ts.
+const feedbackDialect = new MySqlDialect();
+const feedbackSql = (value: SQL) => {
+  const result = feedbackDialect.sqlToQuery(value);
+  if (result.params.length) throw new Error("Feedback schema metadata cannot contain parameters");
+  return result.sql;
+};
+const feedbackSqlType = (value: string) => value.split(/('(?:''|[^'])*')/g).map((part, position) => position % 2 ? part
+  : part.toLowerCase().replace(/\bint\(\d+\)/g, "int").replace(/\s+/g, " ").replace(/\s*([(),])\s*/g, "$1")).join("").trim();
+
+// Separate, explicitly optional group: these are contracts, not row consumers.
+// Do not add them to the always-required DESIRED_* groups or generalize their exemption.
+// The immutable deploy SQL is independently compared with every declaration in tests.
+export const FEEDBACK_SCHEMA = [userFeedback, feedbackScreenshotUploads, feedbackStatusWrites].map(table => {
+  const config = getTableConfig(table);
+  const columns = config.columns.map((column, position) => {
+    const fullType = column.getSQLType();
+    const textType = /^(?:varchar|char|text|enum)\b/i.test(fullType);
+    const characterSet = /CHARACTER SET (\w+)/i.exec(fullType)?.[1] ?? (textType ? "utf8mb4" : null);
+    const collation = /COLLATE (\w+)/i.exec(fullType)?.[1] ?? (textType ? "utf8mb4_unicode_ci" : null);
+    const rawDefault = column.default === undefined ? null : is(column.default, SQL) ? feedbackSql(column.default)
+      : typeof column.default === "string" ? `'${column.default}'` : String(column.default);
+    const [defaultExpression, updateExpression] = rawDefault?.split(/ ON UPDATE /i) ?? [];
+    const generatedDefault = defaultExpression?.toLowerCase().startsWith("current_timestamp(") ?? false;
+    return { name: column.name, type: fullType.replace(/ CHARACTER SET \w+ COLLATE \w+/i, "").replace(/^boolean$/i, "tinyint(1)"),
+      nullable: column.notNull ? "NO" : "YES", ordinal: position + 1,
+      defaultValue: column.default === undefined ? null : generatedDefault ? defaultExpression?.toLowerCase() ?? null
+        : typeof column.default === "boolean" ? (column.default ? "1" : "0") : String(column.default),
+      extra: "autoIncrement" in column && column.autoIncrement === true ? "auto_increment" : generatedDefault
+        ? `default_generated${updateExpression ? ` on update ${updateExpression.toLowerCase()}` : ""}` : "",
+      characterSet, collation, precision: /^datetime\((\d+)\)$/i.test(fullType) ? 3 : null,
+      definition: `${fullType} ${column.notNull ? "NOT NULL" : "NULL"}${"autoIncrement" in column && column.autoIncrement === true ? " AUTO_INCREMENT" : ""}${rawDefault === null ? "" : ` DEFAULT ${rawDefault}`}` };
+  });
+  const indexes = [
+    ...config.columns.filter(column => column.primary).map(column => ({ name: "PRIMARY", columns: [column.name], unique: true })),
+    ...config.indexes.map(index => ({ name: index.config.name, unique: Boolean(index.config.unique), columns: index.config.columns.map(column => {
+      if (!is(column, MySqlColumn)) throw new Error("Feedback schema requires ordinary column indexes");
+      return column.name;
+    }) })),
+  ];
+  const foreignKeys = config.foreignKeys.map(key => {
+    const reference = key.reference(), column = reference.columns[0], target = reference.foreignColumns[0];
+    if (!column || !target || reference.columns.length !== 1 || reference.foreignColumns.length !== 1) throw new Error("Feedback FK must be scalar");
+    return { name: key.getName(), column: column.name, referencedTable: getTableName(reference.foreignTable), referencedColumn: target.name,
+      deleteRule: (key.onDelete ?? "restrict").toUpperCase(), updateRule: (key.onUpdate ?? "restrict").toUpperCase() };
+  });
+  return { name: config.name, columns, indexes, foreignKeys, checks: config.checks.map(check => ({ name: check.name, expression: feedbackSql(check.value) })) };
+});
+
+interface FeedbackSchemaReader { execute(query: SQL): Promise<readonly [object, object]> }
+const feedbackInteger = z.union([z.number().int().nonnegative(), z.string().regex(/^\d+$/).transform(Number)]);
+const feedbackTableRow = z.strictObject({ TABLE_NAME: z.string(), ENGINE: z.string().nullable(), TABLE_TYPE: z.string(), TABLE_COLLATION: z.string().nullable() });
+const feedbackColumnRow = z.strictObject({ TABLE_NAME: z.string(), COLUMN_NAME: z.string(), COLUMN_TYPE: z.string(),
+  IS_NULLABLE: z.enum(["YES", "NO"]), COLUMN_DEFAULT: z.union([z.string(), z.number().finite().transform(String)]).nullable(),
+  EXTRA: z.string(), ORDINAL_POSITION: feedbackInteger, DATETIME_PRECISION: feedbackInteger.nullable(),
+  CHARACTER_SET_NAME: z.string().nullable(), COLLATION_NAME: z.string().nullable() });
+const feedbackIndexRow = z.strictObject({ TABLE_NAME: z.string(), INDEX_NAME: z.string(), COLUMN_NAME: z.string().nullable(),
+  SEQ_IN_INDEX: feedbackInteger, NON_UNIQUE: feedbackInteger, SUB_PART: feedbackInteger.nullable() });
+const feedbackForeignKeyRow = z.strictObject({ TABLE_NAME: z.string(), CONSTRAINT_NAME: z.string(), COLUMN_NAME: z.string(),
+  REFERENCED_TABLE_NAME: z.string(), REFERENCED_COLUMN_NAME: z.string(), ORDINAL_POSITION: feedbackInteger,
+  DELETE_RULE: z.string(), UPDATE_RULE: z.string() });
+const feedbackCheckRow = z.strictObject({ TABLE_NAME: z.string(), CONSTRAINT_NAME: z.string(), ENFORCED: z.enum(["YES", "NO"]), CHECK_CLAUSE: z.string() });
+const feedbackNames = sql.join(FEEDBACK_SCHEMA.map(table => sql`${table.name.toLowerCase()}`), sql`, `);
+const feedbackSame = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
+
+// SELECT-only metadata validation; never queries feedback rows or issues DDL.
+// Every string column has explicit collation, so a utf8mb4 table may inherit any
+// utf8mb4 default. CHECK definitions are compared through a bounded AST grammar.
+export async function validateFeedbackSchema(db: FeedbackSchemaReader, enabled: boolean = GIVE_FEEDBACK_ENABLED): Promise<Array<{ key: string; ok: boolean }>> {
+  const [rawTables] = await db.execute(sql`SELECT TABLE_NAME,ENGINE,TABLE_TYPE,TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (${feedbackNames})`);
+  const tables = z.array(feedbackTableRow).max(3).parse(rawTables);
+  if (tables.length === 0 && !enabled) return [];
+  const [rawColumns] = await db.execute(sql`SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT,EXTRA,ORDINAL_POSITION,DATETIME_PRECISION,CHARACTER_SET_NAME,COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (${feedbackNames})`);
+  const columns = z.array(feedbackColumnRow).max(128).parse(rawColumns);
+  const [rawIndexes] = await db.execute(sql`SELECT TABLE_NAME,INDEX_NAME,COLUMN_NAME,SEQ_IN_INDEX,NON_UNIQUE,SUB_PART FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (${feedbackNames})`);
+  const indexes = z.array(feedbackIndexRow).max(128).parse(rawIndexes);
+  const [rawForeignKeys] = await db.execute(sql`SELECT k.TABLE_NAME,k.CONSTRAINT_NAME,k.COLUMN_NAME,k.REFERENCED_TABLE_NAME,k.REFERENCED_COLUMN_NAME,k.ORDINAL_POSITION,r.DELETE_RULE,r.UPDATE_RULE FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME=k.CONSTRAINT_NAME AND r.TABLE_NAME=k.TABLE_NAME WHERE k.TABLE_SCHEMA=DATABASE() AND LOWER(k.TABLE_NAME) IN (${feedbackNames}) AND k.REFERENCED_TABLE_NAME IS NOT NULL`);
+  const foreignKeys = z.array(feedbackForeignKeyRow).max(16).parse(rawForeignKeys);
+  const [rawChecks] = await db.execute(sql`SELECT t.TABLE_NAME,t.CONSTRAINT_NAME,t.ENFORCED,c.CHECK_CLAUSE FROM information_schema.TABLE_CONSTRAINTS t JOIN information_schema.CHECK_CONSTRAINTS c ON c.CONSTRAINT_SCHEMA=t.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME=t.CONSTRAINT_NAME WHERE t.TABLE_SCHEMA=DATABASE() AND t.CONSTRAINT_TYPE='CHECK' AND LOWER(t.TABLE_NAME) IN (${feedbackNames})`);
+  const constraints = z.array(feedbackCheckRow).max(64).parse(rawChecks);
+  return FEEDBACK_SCHEMA.flatMap(expected => {
+    const matching = tables.filter(row => feedbackSame(row.TABLE_NAME, expected.name)), actualTable = matching[0];
+    const belongs = (row: { TABLE_NAME: string }) => feedbackSame(row.TABLE_NAME, expected.name);
+    return [
+      { key: `table:${expected.name}`, ok: matching.length === 1 && actualTable !== undefined && feedbackSame(actualTable.ENGINE ?? "", "InnoDB")
+        && actualTable.TABLE_TYPE === "BASE TABLE" && actualTable.TABLE_COLLATION?.startsWith("utf8mb4_") === true },
+      { key: `definition:${expected.name}.columns`, ok: columns.filter(belongs).length === expected.columns.length },
+      ...expected.columns.map(column => {
+        const matches = columns.filter(row => belongs(row) && feedbackSame(row.COLUMN_NAME, column.name)), actual = matches[0];
+        const actualDefault = column.extra.startsWith("default_generated") ? actual?.COLUMN_DEFAULT?.toLowerCase() ?? null : actual?.COLUMN_DEFAULT;
+        return { key: `definition:${expected.name}.${column.name}`, ok: matches.length === 1 && actual !== undefined
+          && feedbackSqlType(actual.COLUMN_TYPE) === feedbackSqlType(column.type) && actual.IS_NULLABLE === column.nullable
+          && actualDefault === column.defaultValue && actual.EXTRA.toLowerCase() === column.extra && actual.ORDINAL_POSITION === column.ordinal
+          && actual.DATETIME_PRECISION === column.precision && actual.CHARACTER_SET_NAME === column.characterSet && actual.COLLATION_NAME === column.collation };
+      }),
+      { key: `definition:${expected.name}.indexes`, ok: indexes.filter(belongs).length === expected.indexes.reduce((sum, index) => sum + index.columns.length, 0) },
+      ...expected.indexes.map(index => {
+        const actual = indexes.filter(row => belongs(row) && feedbackSame(row.INDEX_NAME, index.name)).sort((left, right) => left.SEQ_IN_INDEX - right.SEQ_IN_INDEX);
+        return { key: `definition:${expected.name}.${index.name}`, ok: actual.length === index.columns.length && index.columns.every((column, position) => {
+          const row = actual[position];
+          return row !== undefined && feedbackSame(row.COLUMN_NAME ?? "", column) && row.SEQ_IN_INDEX === position + 1 && row.NON_UNIQUE === (index.unique ? 0 : 1) && row.SUB_PART === null;
+        }) };
+      }),
+      { key: `definition:${expected.name}.foreignKeys`, ok: foreignKeys.filter(belongs).length === expected.foreignKeys.length },
+      ...expected.foreignKeys.map(key => {
+        const matches = foreignKeys.filter(row => belongs(row) && feedbackSame(row.CONSTRAINT_NAME, key.name)), actual = matches[0];
+        return { key: `definition:${expected.name}.${key.name}`, ok: matches.length === 1 && actual !== undefined && actual.ORDINAL_POSITION === 1
+          && feedbackSame(actual.COLUMN_NAME, key.column) && feedbackSame(actual.REFERENCED_TABLE_NAME, key.referencedTable)
+          && feedbackSame(actual.REFERENCED_COLUMN_NAME, key.referencedColumn) && actual.DELETE_RULE === key.deleteRule
+          && (actual.UPDATE_RULE === key.updateRule || key.updateRule === "RESTRICT" && actual.UPDATE_RULE === "NO ACTION") };
+      }),
+      { key: `definition:${expected.name}.checks`, ok: constraints.filter(belongs).length === expected.checks.length },
+      ...expected.checks.map(check => {
+        const actual = constraints.filter(row => belongs(row) && feedbackSame(row.CONSTRAINT_NAME, check.name));
+        const expectedExpression = feedbackSchemaCheckExpression(check.expression), row = actual[0];
+        return { key: `check:${expected.name}.${check.name}`, ok: actual.length === 1 && row !== undefined && row.ENFORCED === "YES"
+          && expectedExpression !== null && feedbackSchemaCheckExpression(row.CHECK_CLAUSE) === expectedExpression };
+      }),
+    ];
+  });
+}
+
+// Required schema metadata only. Versioned deploy migrations own every DDL write.
 export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   ...GROUP_PLAN_TABLES,
   // OPEN-schema (0131): declaration metadata only, never executed by reconciliation.
@@ -677,10 +799,8 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "bandedCheckoutIntents", column: "fulfilledAt", definition: "TIMESTAMP NULL" },
 ];
 
-// Indexes for OTP lookup and idempotency/atomic-spend contracts. Applied
-// idempotently at boot: missing indexes are created, matching uniqueness is
-// skipped, and mismatched uniqueness is dropped and recreated.
-// Keep in sync with drizzle/schema.ts.
+// Required index metadata for OTP and replay contracts; validation never writes.
+// Keep in sync with drizzle/schema.ts and immutable deploy migrations.
 export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: string; nonUnique?: boolean }> = [
   ...GROUP_PLAN_INDEXES,
   // OPEN-schema (0131): include supporting indexes created by InnoDB for FKs.
@@ -951,9 +1071,7 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
 
 ];
 
-// The only DDL this module ever runs: the fixed ALTER/CREATE statements derived
-// from DESIRED_COLUMNS + DESIRED_TABLES above. Nothing request-controlled is
-// ever interpolated — the admin trigger just chooses WHEN the allowlist runs.
+// The admin trigger chooses when SELECT-only schema validation runs.
 export type ReconcileStatementResult = { statement: string; ok: boolean; error?: string; errorCode?: string };
 
 // Drizzle surfaces driver failures as DrizzleQueryError("Failed query: …
@@ -1110,6 +1228,9 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
       );
       checks.push(...await validateBandedSchema(db, DESIRED_INDEXES));
       checks.push(...await validateGroupPlanSchema(db));
+      if (GIVE_FEEDBACK_ENABLED || FEEDBACK_SCHEMA.some(table => tables.has(table.name.toLowerCase()))) {
+        checks.push(...await validateFeedbackSchema(db));
+      }
       for (const check of checks) results.push({ statement: check.key, ok: check.ok, ...(!check.ok ? { errorCode: "SCHEMA_MISMATCH" } : {}) });
       const failed = checks.filter(check => !check.ok);
       if (failed.length) lastError = `Schema validation failed (${failed.length} checks)`;
