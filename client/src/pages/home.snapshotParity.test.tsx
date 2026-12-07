@@ -119,7 +119,7 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
       const primaries = Array.from(scope?.querySelectorAll('[data-g-primary="true"]') ?? []);
       expect(primaries, source).toHaveLength(1);
       expect(primaries[0]?.matches('button[type="submit"]'), source).toBe(true);
-      expect(flat(primaries[0]?.textContent ?? null), source).toContain("Getreferred");
+      expect(flat(primaries[0]?.textContent ?? null), source).toContain("Search");
       const form = primaries[0]?.closest("form");
       expect(form?.getAttribute("action"), source).toBe("/explore");
       expect(form?.getAttribute("method"), source).toBe("get");
@@ -144,14 +144,14 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
 
   // PR #2047 (CodeQL js/bad-code-sanitization): the hero's inline mirror script moved out of the hero markup
   // template into LANDING_HERO_MIRROR_SCRIPT. The generated landing must be unchanged: the exact script, once,
-  // in the same place (right after the explore note, before the beta notice), in both layouts.
+  // in the same place (right after the explore note and the referrer link, before the beta notice), in both layouts.
   it("keeps the hero's mirror script exactly once and in place after it moved into its own constant", () => {
     expect(LANDING_HERO_MIRROR_SCRIPT.startsWith("<script>")).toBe(true);
     expect(LANDING_HERO_MIRROR_SCRIPT.endsWith("</script>")).toBe(true);
     expect(LANDING_HERO_MIRROR_SCRIPT.match(/<\/script/g)).toHaveLength(1);
     for (const html of [landingSnapshot([]), landingSnapshot([], true)]) {
       expect(html.split(LANDING_HERO_MIRROR_SCRIPT)).toHaveLength(2);
-      expect(html).toMatch(/Explore before signing in\.<\/p><script>\(function\(\)\{var i=document\.querySelector\('\[data-skipwait-snapshot="landing"\] input\[name="q"\]'\)/);
+      expect(html).toMatch(/Explore before signing in\.<\/p><a[^>]*data-testid="landing-referrer-link"[\s\S]*?<\/a><\/div><script>\(function\(\)\{var i=document\.querySelector\('\[data-skipwait-snapshot="landing"\] input\[name="q"\]'\)/);
       expect(html).toContain(`${LANDING_HERO_MIRROR_SCRIPT}<div class="mt-3"><p class="mt-3 text-g-meta text-g-ink-3" data-testid="beta-notice-line">`);
     }
   });

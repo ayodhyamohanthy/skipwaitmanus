@@ -10,7 +10,10 @@ import { Link, useLocation } from "wouter";
 import CookieConsent from "@/components/CookieConsent";
 import { GoalButton, GoalSearchInput } from "@/components/goal";
 import { GoalBrandMark } from "@/components/goal/GoalBrandMark";
+import { GoalClaimOfferButton } from "@/components/goal/GoalClaimOfferButton";
 import { GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
+import { LandingGlobe } from "./LandingGlobe";
+import { LandingMotionToggle } from "./GlobalLandingHero";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { GOAL_LANDING_H1_NAMES, GOAL_LANDING_H1_PREFIX, MOBILE_LANDING, mobileLandingFreeNote } from "@shared/landingContent";
 import { FREE_ASKS_PER_MONTH } from "@shared/moneyCopy";
@@ -62,7 +65,11 @@ export default function GoalMobileLanding() {
 
         <CompanyLogoGrid compact />
 
-        <div className="mt-auto flex items-baseline justify-between gap-3">
+        <LandingGlobe className="max-w-[300px] sw-globe-defer" />
+        <div className="-mt-1 text-right"><LandingMotionToggle /></div>
+
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
+          <GoalClaimOfferButton variant="compact" />
           <p className="text-g-meta text-g-ink-3">{MOBILE_LANDING.smallPrint}</p>
           <Link href="/how-it-works" className="shrink-0 text-g-meta font-medium text-g-ink underline underline-offset-2">{MOBILE_LANDING.howLink}</Link>
         </div>
