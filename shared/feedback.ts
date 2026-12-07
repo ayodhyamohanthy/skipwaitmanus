@@ -56,7 +56,7 @@ const staticPaths = new Set(`
   /thread /messages /share /inbox /queue /settings /referrer /referrer/impact /premium
   /plans /billing /privacy /terms /refunds /shipping /cancellations /about /how-it-works
   /contact /pricing /support /guidelines /job-referral-platforms
-  /what-is-skipwait /for-employees /how-to-apply-for-jobs /job-applying-platforms /skipwait-vs-job-boards /choosing-a-job-referral-platform /how-employees-refer-candidates /offline /wall /jobs
+  /what-is-skipwait /for-employees /how-to-apply-for-jobs /job-applying-platforms /skipwait-vs-job-boards /choosing-a-job-referral-platform /how-employees-refer-candidates /referral-request-message-template /how-to-ask-for-a-referral /how-to-get-a-referral-without-knowing-anyone /linkedin-referral-message-examples /referral-vs-cold-application /offline /wall /jobs
   /employer /employer/talent /employer/billing /employer/opportunities /post-opportunity
   /admin /admin/partners /admin/bonuses /admin/activity /admin/approvals /admin/payments
   /admin/catalog-sync /admin/privacy-requests /admin/flow-health /admin/token-recovery
