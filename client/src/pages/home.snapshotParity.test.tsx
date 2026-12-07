@@ -14,7 +14,7 @@ type LandingHandoff = {
 };
 const boot: Window & LandingHandoff = window;
 
-function createSnapshotMirror(enabled: boolean) {
+function createSnapshotMirror(enabled: boolean, configure?: (view: Window) => void) {
   const iframe = document.createElement("iframe");
   document.body.append(iframe);
   try {
@@ -25,6 +25,7 @@ function createSnapshotMirror(enabled: boolean) {
     doc.body.innerHTML = landingSnapshot([], enabled);
     const script = Array.from(doc.scripts).find(entry => entry.outerHTML === LANDING_HERO_MIRROR_SCRIPT);
     if (!script?.textContent) throw new Error("Generated snapshot mirror script is missing");
+    configure?.(view);
     view.Function("window", "document", script.textContent).call(view, view, doc);
     const mirror: typeof view & LandingHandoff = view;
     return { window: mirror, remove: () => iframe.remove() };
@@ -32,6 +33,21 @@ function createSnapshotMirror(enabled: boolean) {
     iframe.remove();
     throw error;
   }
+}
+
+function createScrollMirror(initialY = 0, fallbackY = 0) {
+  let scrollY = initialY;
+  const readScrollY = vi.fn(() => scrollY);
+  const readPageYOffset = vi.fn(() => fallbackY);
+  const frames: FrameRequestCallback[] = [];
+  const dom = createSnapshotMirror(true, view => {
+    Object.defineProperties(view, {
+      scrollY: { configurable: true, get: readScrollY },
+      pageYOffset: { configurable: true, get: readPageYOffset },
+      requestAnimationFrame: { configurable: true, value: (callback: FrameRequestCallback) => frames.push(callback) },
+    });
+  });
+  return { ...dom, frames, readScrollY, readPageYOffset, setScroll: (value: number) => { scrollY = value; } };
 }
 
 // The prerendered snapshot is the first paint on a slow or blocked bundle
@@ -188,6 +204,77 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
 
   it("the snapshot tracks pre-mount scroll for the mounted page", () => {
     expect(landingSnapshot([])).toContain("__swLandingScrollY");
+  });
+
+  it.each([[600, 0], [0, 420]])("defers initial scroll getters and restores the captured position (%i, %i)", (initialY, fallbackY) => {
+    const dom = createScrollMirror(initialY, fallbackY);
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    try {
+      expect(dom.readScrollY).not.toHaveBeenCalled();
+      expect(dom.readPageYOffset).not.toHaveBeenCalled();
+      expect(dom.window.__swLandingScrollY).toBeUndefined();
+      expect(dom.frames).toHaveLength(1);
+      dom.frames[0]?.(0);
+      expect(dom.window.__swLandingScrollY).toBe(initialY || fallbackY);
+      boot.__swLandingScrollY = dom.window.__swLandingScrollY;
+      render(<GoalLandingV9 />);
+      expect(scrollTo).toHaveBeenCalledWith(0, initialY || fallbackY);
+      expect(boot.__swLandingScrollY).toBe(0);
+    } finally { scrollTo.mockRestore(); dom.remove(); }
+  });
+
+  it("captures a real scroll immediately before the deferred frame and keeps the latest position", () => {
+    const dom = createScrollMirror();
+    try {
+      dom.setScroll(360);
+      dom.window.dispatchEvent(new dom.window.Event("scroll"));
+      expect(dom.window.__swLandingScrollY).toBe(360);
+      dom.setScroll(720);
+      dom.frames[0]?.(0);
+      expect(dom.window.__swLandingScrollY).toBe(720);
+      dom.setScroll(0);
+      dom.window.dispatchEvent(new dom.window.Event("scroll"));
+      expect(dom.window.__swLandingScrollY).toBe(0);
+    } finally { dom.remove(); }
+  });
+
+  it("captures existing restoration at parser completion before a fast mount or first frame", () => {
+    const dom = createScrollMirror(480);
+    try {
+      dom.window.document.dispatchEvent(new dom.window.Event("readystatechange"));
+      expect(dom.readScrollY).toHaveBeenCalledOnce();
+      expect(dom.window.__swLandingScrollY).toBe(480);
+      expect(dom.frames).toHaveLength(1);
+    } finally { dom.remove(); }
+  });
+
+  it("captures pageshow restoration after the initial frame without needing a scroll event", () => {
+    const dom = createScrollMirror();
+    try {
+      dom.frames[0]?.(0);
+      expect(dom.window.__swLandingScrollY).toBe(0);
+      dom.setScroll(540);
+      dom.window.dispatchEvent(new dom.window.Event("pageshow"));
+      expect(dom.window.__swLandingScrollY).toBe(540);
+    } finally { dom.remove(); }
+  });
+
+  it("leaves consumed scroll state untouched when deferred or lifecycle callbacks outlive the snapshot", () => {
+    const dom = createScrollMirror(600);
+    try {
+      dom.window.dispatchEvent(new dom.window.Event("scroll"));
+      expect(dom.window.__swLandingScrollY).toBe(600);
+      dom.window.document.body.replaceChildren();
+      dom.window.__swLandingScrollY = 0;
+      const reads = dom.readScrollY.mock.calls.length;
+      dom.setScroll(900);
+      dom.frames[0]?.(0);
+      dom.window.dispatchEvent(new dom.window.Event("scroll"));
+      dom.window.dispatchEvent(new dom.window.Event("pageshow"));
+      dom.window.document.dispatchEvent(new dom.window.Event("readystatechange"));
+      expect(dom.readScrollY).toHaveBeenCalledTimes(reads);
+      expect(dom.window.__swLandingScrollY).toBe(0);
+    } finally { dom.remove(); }
   });
 
   // PR #2047 (CodeQL js/bad-code-sanitization): the hero's inline mirror script lives in

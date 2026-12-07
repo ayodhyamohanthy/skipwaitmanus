@@ -428,6 +428,22 @@ records existing implementation/evidence, not new approval or completed acceptan
   with no causal attribution or budget waiver. Root trace and consent audits remain
   read-only before any further source repair; this checkpoint supplies no boot fix.
 
+Subsequent authorized narrow mirror checkpoint (2026-12-07):
+`LANDING_HERO_MIRROR_SCRIPT` removes the eager `sc()` scroll read while retaining
+immediate input/focus/selection/scroll listeners; initial capture uses an animation
+frame, `readystatechange` and `pageshow`, with the existing connected-node guard
+preventing callbacks from repopulating consumed scroll state after replacement.
+Executed iframe regressions went from 5 failures / 36 passes to 41 passes across
+the same three focused files; original assertions remain unchanged. Logs are
+`landing-mirror-scroll-06b773238-red.log` and
+`landing-mirror-scroll-06b773238-green.log` under the local evidence root below.
+Sequential `pnpm check` and `pnpm build` both exited 0; preflight, check, build,
+exit receipts and artifact provenance are retained in
+`landing-mirror-validation-4f05128fe-XIALfY/`. Emitted HTML identifies `4f05128fe`,
+but the build includes uncommitted mirror edits and is neither a pristine `4f`
+artifact nor frozen. Fresh performance measurements have not run; no 1,470ms
+saving or speed-budget pass is claimed, and the failed release gates remain.
+
 Local evidence root (not versioned):
 `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/`.
 Receipts: `landing-f4ca-integrated-d7eb43bc4-20261207T102941Z-ol_id3gi/results.compact.json`,

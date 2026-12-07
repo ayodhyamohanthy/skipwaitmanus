@@ -77,6 +77,8 @@ export const PUBLIC_PAGES: PublicPage[] = [
  * into globals the mounted GoalLandingV9 reads. A fixed string with nothing interpolated, kept
  * out of the hero markup template so no escaped copy is ever built into the same literal as script code
  * (CodeQL js/bad-code-sanitization, PR #2047).
+ * Scroll reads wait for a frame or lifecycle event instead of forcing layout during parser installation.
+ * Parser completion captures restored scroll before fast module boot; pageshow covers later restoration.
  */
 export const LANDING_HERO_MIRROR_SCRIPT = `<script>(function(){
 var i=document.querySelector('[data-skipwait-snapshot="landing"] input[name="q"]');if(!i)return;
@@ -88,7 +90,9 @@ i.addEventListener("focus",function(){window.__swLandingFocus=true;sync();});
 i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});
 document.addEventListener("selectionchange",function(){if(document.activeElement===i)sync();});
 window.__swLandingQuery=i.value;
-var sc=function(){if(i.isConnected)window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;};window.addEventListener("scroll",sc,{passive:true});sc();
+var sc=function(){if(i.isConnected)window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;};window.addEventListener("scroll",sc,{passive:true});
+document.addEventListener("readystatechange",sc);window.addEventListener("pageshow",sc);
+if(window.requestAnimationFrame)window.requestAnimationFrame(sc);
 })();</script>`;
 
 /**
