@@ -2525,6 +2525,30 @@ remain separate. Loop L6; measure successful additions and recovery, never an
 invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
 journey and entry/review docs use D-370's edit scope without changing other rows.
 
+## December 7 best referral bets implementation-boundary execution receipt (D-456/D-475)
+
+First integration-scope registration for `MATCH-best-bets`, holder
+`GPT-6.1 Sol · 1967`, checked through D-478. D-475 (4) reopens the D-456 dark
+build; this receipt adds no owner decision or completion/activation proof.
+
+Registered contract: authenticated self-only `GET /api/best-bets`, `private,
+no-store`, rejecting query parameters and caller-supplied actor input. Runtime
+registration and client share `BEST_BETS_ENABLED = false` in `shared/bestBets.ts`;
+off returns 404 before identity/storage reads and shows no UI. No résumé read or
+provider call: use saved role/title, experience-band and location preferences.
+Only listed, source-bound open catalog jobs with one-hour freshness qualify;
+rank deterministically by fit, then current capacity as a tie-break, at most 10,
+with no guarantee of a referral or outcome.
+
+Register mounts on `/explore` (the seeker home destination; `HomeSignedIn`
+redirects there) and `/jobs`, retaining the original referral draft through
+`/start` and existing cost/access checks. Reuse read-only own-employer/block
+exclusions; no identity, money or privacy expansion, schema, migration or new
+environment override. This is a source switch, with no Worker/env-validator
+wiring. Loop L6; measure requests from best bets and referral rate versus search.
+Runtime, local tests, required CI and canonical activation remain **UNVERIFIED /
+in progress**; `MATCH-best-bets-release` retains its own flip gates.
+
 ## December 6 referrer-search contract execution receipt (D-460/D-475)
 
 Official takeover `c6fa536b9`, GPT-6.1 Sol · a866, preserves #2154's planning
@@ -2634,6 +2658,33 @@ no issue details, clean-watch result or release acceptance is asserted. Rated
 8/10: this removes circular ordering while retaining the real-journey and full-day
 proof still outstanding. This executes existing decisions; no new owner policy
 or D-ID is added.
+
+## December 7 Meanwhile release preflight and canonical verifier (D-456 execution)
+
+Official takeover `c7ce16584`, GPT-6.1 Sol · 831f, preserves the retained carrier
+and the prior `797b`/`2549` checkpoints. Current-main baseline `00c8584a8`, current
+instructions/BRIEF/PRD, continuity/collaboration/gate, queue/roadmap, psychology,
+the parent #2122 handoff and D-474–D-478 were inspected. Main's dark-implementation
+reconciliation and staged release ruling are retained, not replaced by older notes.
+
+The [sanitized public preflight](../design/goal-ui/captures/seeker-meanwhile/preflight-20261207/README.md)
+records real directory targets but no qualifying job alternative: the observed
+TCS and skipwait.me catalog queries both returned zero eligible open matches.
+Presence is not capacity; public results omit source fetch time. This does not
+claim no real-world vacancies, no source rows or no available employees. The
+source switch remains false; no provider refresh, production seed or changed
+industry is used to manufacture proof.
+
+The existing Live QA modes lack the feature-specific assertions, so this release
+adds a manual read-only `meanwhile` mode, its strict helper and deterministic QA
+tests. Existing Actions secrets stay inside Actions. Real responses drive success;
+network-error/offline injections are labelled, and partial/off-state evidence,
+wrong identity or changing web/API releases cannot certify the matrix. The added
+script/workflow/test and execution/review paths belong to this release under
+D-370's full edit scope. No product behavior, price, money, privacy, legal text,
+schema, provider setting, dependency, secret or activation is changed. Protected
+CI, eligible real-data preflight, actual canonical journeys and the full enabled
+24-hour Sentry interval remain separate requirements. No new policy or D-ID.
 
 ## December 7 Group provider funding and claim evidence ruling (D-200/D-407/D-428/D-475)
 
