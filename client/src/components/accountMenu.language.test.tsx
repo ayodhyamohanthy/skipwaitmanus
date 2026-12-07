@@ -44,6 +44,15 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 
 describe("account-menu language choice", () => {
+  it("adds no Language entry with a single-language fixture", async () => {
+    fixture.languages = [{ code: "en", endonym: "English", script: "Latn", dir: "ltr", reviewed: true }];
+    render(<AccountMenu />);
+    await openMenu();
+    expect(screen.queryByRole("menuitem", { name: "Language" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Language" })).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("adds a Language entry for the actual reviewed registry (en, es, pt)", async () => {
     render(<AccountMenu />);
     await openMenu();

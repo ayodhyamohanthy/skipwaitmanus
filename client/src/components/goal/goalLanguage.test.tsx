@@ -34,6 +34,12 @@ beforeEach(() => { visible.list = []; setLanguage("en", { persistLocal: false })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("GoalLanguagePicker (D-093.picker)", () => {
+  it("renders nothing with a single-language fixture", () => {
+    visible.list = [{ code: "en", endonym: "English", script: "Latn", dir: "ltr", reviewed: true }];
+    const { container } = render(<GoalLanguagePicker />);
+    expect(container.innerHTML).toBe("");
+  });
+
   it("lists the reviewed registry (English, español, Português (Brasil))", () => {
     const { container } = render(<GoalLanguagePicker variant="settings" />);
     const options = Array.from(container.querySelectorAll("option"));
