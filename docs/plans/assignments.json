@@ -16122,7 +16122,7 @@
       "lane": "growth-perf-budget",
       "branch": "agent/queue/growth-perf-budget",
       "status": "todo",
-      "syncedTo": "D-451",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "owns": [
         "e2e/perfBudget.e2e.ts",
@@ -16130,7 +16130,7 @@
         "scripts/perfBudget.test.ts",
         "docs/plans/GROWTH-playbook.md"
       ],
-      "note": "Measure first, then fix the worst route in its own row; never weaken the budget to pass. Starts as a report, becomes a failing check once every route meets it.",
+      "note": "In progress: GPT-6.1 Sol · d37d, 2026-12-07; main 638f509ef integrated for PR #2216, 141 focused checks pass; exact CI pending. Benchmark heading now uses shared full GOAL_LANDING_H1 passed explicitly to serialized readiness helper; all other checks and report mode unchanged. Historical CI 47667174007 failed passwordSignIn.test.ts:300 (401, expected 429), #2249; no auth fix here. Later CI 47670768161 succeeded on fff6911ab; downloaded report source d213e1f2113319aca54398c221cc1ea6e4991bce has six valid routes, zero integrity failures and six unchanged 2500 ms overruns (6600-8114.9 ms); parent session inspected screenshots. Worst /explore #2239, canonical Inbox #2178 and buffer #2240 remain separate. Timing target, enforcement and canonical/real-device acceptance remain open; no landing or timing pass claimed.",
       "epic": "ROADMAP"
     },
     {

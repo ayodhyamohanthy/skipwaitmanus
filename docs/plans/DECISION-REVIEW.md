@@ -1677,6 +1677,38 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Action: correct the prospective public confirmation to the service's six-digit code input; retain private receipt acquisition and unchanged persisted v1 proof. Existing failed CI 47595872085 is the red evidence; post-edit checks and exact required CI remain to be recorded on #2128. Strongest counterargument: green contract tests alone leave the actual routes, selected-session authority, durable admission and hand-back composition unfinished. No switch, provider, migration, money, legal or founder-rule change; no new numbered decision.
 - Cursor: D-053 after this slice. Prior history and outstanding acceptance remain; this is not a platform-wide 10/10 verdict.
 
+### 2026-12-06, GPT-6.1 Sol · 0209 (phone performance landing and next review slice)
+
+- Read receipt: initial main `97a0d3505`, current instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, board/roadmap and GROWTH packet; decisions D-451–D-478 checked through main `6a76caa42`. Official landing takeover `ca438fd76` preserves #2216 and predecessor `7dc5a9d6b`; main integrations preserve both histories. Cancelled only this session's shared-clone waiter; the isolated clone and task worktree use the existing dependency symlink, without an install.
+- D-478 arrived during integration: active, 9/10 for private corroborated outcome checks with small-sample floors and no send blocking. Existing TRUST-scoring contract/release rows must prove corroboration, privacy and that unproven users are not scored low; outcome selection bias is the strongest counterargument. It changes neither this performance row nor D-451's budget. The first five open feedback rows rest on D-031/D-204 (active, 10/10: existing free infrastructure), D-048/D-150 (active, 9/10: existing UI releases retain real viewport proof), D-436 (active, 10/10 as the deletion requirement) and D-472 (active, 9/10: API/UI must prove independent identity and diagnostics choices). No reserved action or queue order changes.
+- Next twenty active entries from D-053, skipping the superseded D-056 freeze. Ratings are goal fit, not completed acceptance; the existing tests/releases named below are the cheapest closing checks:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-053 | Active, order amended · 9/10 | Current version/FIFO picker order wins over the historical lane order; no duplicate work. |
+| D-054 | Active, tools amended · 8/10 | Existing reach/funnel rows must supply dated useful counts, not infer growth from instrumentation. |
+| D-055 | Active, amended · 10/10 as a constraint | Measurement grants no referrer payment, reward or checkout access. |
+| D-057 | Active · 9/10 | Existing continuity integration/release still owns work-proof, private-history and employer-change acceptance. |
+| D-058 | Active, authority amended · 9/10 | Autonomous delivery retains exact required CI, identity, money and actual release proof. |
+| D-059 | Active, clauses amended · 10/10 as a constraint | Current amended frozen rules win; historical dates and retired catalog text grant no activation. |
+| D-060 | Active, reminders amended · 9/10 | Existing delivery/retry tests retain daily limits and truthful pending-action notices. |
+| D-061 | Active, expiry amended · 10/10 as a constraint | Waiting remains free with reconfirmation before old first visibility; no expiry is restored. |
+| D-062 | Active · 9/10 | Existing capacity and delivery tests must prove bounded oldest-first handoff without extra spend. |
+| D-063 | Active, wording amended · 9/10 | Existing referral terminology and source-owned money copy remain; a report-mode pass is not a speed claim. |
+| D-064 | Active, outreach gates amended · 8/10 | Existing core-journey and supply rows retain real reach/outreach evidence and founder-only sending. |
+| D-065 | Active · 10/10 as a constraint | Only disposable local fixtures are used; no real payment or production wallet measurement. |
+| D-066 | Active, lifecycle amended · 9/10 | Existing D-038/D-147 lifecycle tests retain truthful outcome counts and private pass effects. |
+| D-067 | Active · 10/10 as a constraint | No retired plan or recovery path is reintroduced by the benchmark. |
+| D-068 | Active · 9/10 | This packet/PR records actual evidence; no unrun measurement becomes a completed result. |
+| D-069 | Active, catalog amended · 10/10 as a constraint | Existing frozen catalog and owner-triggered provider writes remain untouched. |
+| D-070 | Active, navigation amended · 9/10 | Existing Goal surfaces remain the measurement target; no obsolete mode switch or Kit UI returns. |
+| D-071 | Active, design amended · 9/10 | Actual browser captures must show content rather than a shell; this row does not certify all layouts. |
+| D-072 | Active, order amended · 9/10 | Current picker ownership and independent parallel work replace the old single-lane schedule. |
+| D-073 | Active, landing amended · 10/10 as a method | Current brief plus governing decisions and protected CI determine delivery, not predecessor claims. |
+
+- Action: preserve D-451's exact six-route/2500 ms baseline, fail invalid readiness, inspect actual browser artifacts and leave enforcement off until all six valid CI measurements meet the target. Strongest counterargument: synthetic local CI timing does not establish canonical or real-phone speed; any measured worst-route fix belongs to its own existing queue path. No threshold, product, price, login, legal, provider or feature activation change; no new numbered decision.
+- Cursor: D-074 after this slice. Prior evidence gaps remain; no platform-wide 10/10 verdict.
+
 ### 2026-12-06, Cline GPT-6.1 Sol · 1886 (private outcome contracts)
 
 - Receipt: main `760b554e9`, integrated `7a399fc8f`; current instructions,
