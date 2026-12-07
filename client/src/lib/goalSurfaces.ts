@@ -53,7 +53,7 @@ export const GOAL_SURFACES = {
   "admin-approvals": ["/admin/approvals", "/admin/approvals/:kind/:id"],
   "admin-ops": ["/admin/flow-health", "/admin/schema", "/admin/smoke", "/admin/skippie", "/admin/partners"],
   "developers": ["/developers", "/developer-console"],
-  "policy": ["/privacy", "/terms", "/refunds", "/shipping", "/cancellations", "/about", "/contact", "/guidelines", "/what-is-skipwait", "/for-employees", "/how-to-apply-for-jobs", "/job-applying-platforms", "/skipwait-vs-job-boards", "/job-referral-platforms", "/choosing-a-job-referral-platform", "/how-employees-refer-candidates", "/referral-request-message-template", "/how-to-ask-for-a-referral", "/how-to-get-a-referral-without-knowing-anyone", "/linkedin-referral-message-examples", "/referral-vs-cold-application"],
+  "policy": ["/privacy", "/terms", "/refunds", "/shipping", "/cancellations", "/about", "/contact", "/guidelines", "/what-is-skipwait", "/for-employees", "/how-to-apply-for-jobs", "/job-applying-platforms", "/skipwait-vs-job-boards", "/job-referral-platforms", "/choosing-a-job-referral-platform", "/how-employees-refer-candidates", "/referral-request-message-template", "/how-to-ask-for-a-referral", "/how-to-get-a-referral-without-knowing-anyone", "/linkedin-referral-message-examples", "/referral-vs-cold-application", "/job-referral-platform-india", "/hi/job-referral-kaise-maange", "/hi/job-referral-platform", "/es/como-pedir-un-referido", "/es/elegir-plataforma-de-referidos", "/pt-br/como-pedir-uma-indicacao", "/pt-br/como-escolher-plataforma-de-indicacoes"],
   "system": ["/offline", "/emails", "/app-states"],
   "links": ["/fast/:linkCode", "/refer/:companySlug/:vanityAlias", "/share-card/:token"],
   "discovery": ["/explore", "/wall", "/jobs"],
