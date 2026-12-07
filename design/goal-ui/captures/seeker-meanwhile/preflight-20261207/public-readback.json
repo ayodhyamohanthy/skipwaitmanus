@@ -1,0 +1,150 @@
+{
+  "evidenceKind": "observed-public-readback",
+  "canonicalBase": "https://skipwait.me",
+  "serverDateWindowUtc": {
+    "start": "2026-12-06T23:43:16Z",
+    "end": "2026-12-06T23:46:11Z"
+  },
+  "identities": {
+    "apiCommitSha": "00c8584a8c8d9cb2d3d2b6684090a07fd0387d56",
+    "webGitCommitMeta": "00c8584a8c8d9cb2d3d2b6684090a07fd0387d56"
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "serverDateUtc": "2026-12-06T23:43:16Z",
+      "cacheControl": "no-store",
+      "fields": {
+        "ok": true,
+        "service": "skipwait-api",
+        "commitSha": "00c8584a8c8d9cb2d3d2b6684090a07fd0387d56",
+        "schemaReconciled": true,
+        "schemaReconcileState": "ready"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/companies",
+      "status": 200,
+      "serverDateUtc": "2026-12-06T23:43:18Z",
+      "cacheControl": "public, max-age=60",
+      "fields": {
+        "potentialPairCompanies": [
+          {"slug":"skipwait","name":"skipwait.me","industry":"Technology","functions":["Engineering","Product","Design"]},
+          {"slug":"pinterest","name":"Pinterest","industry":"Technology","functions":["Engineering","Data","Operations"]},
+          {"slug":"wipro","name":"Wipro","industry":"Technology services","functions":["Engineering","Data","Operations"]},
+          {"slug":"tcs","name":"TCS","industry":"Technology services","functions":["Engineering","Data","Operations"]},
+          {"slug":"infosys","name":"Infosys","industry":"Technology services","functions":["Consulting","Technology","Operations"]},
+          {"slug":"cognizant","name":"Cognizant","industry":"Technology services","functions":["Consulting","Technology","Operations"]}
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "serverDateUtc": "2026-12-06T23:43:20Z",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "fields": {"gitCommitMeta":"00c8584a8c8d9cb2d3d2b6684090a07fd0387d56"}
+    },
+    {
+      "method": "GET",
+      "pathsAndFields": [
+        {"path":"/api/companies/skipwait","status":200,"fields":{"slug":"skipwait","referrerPresence":"present"}},
+        {"path":"/api/companies/pinterest","status":200,"fields":{"slug":"pinterest","referrerPresence":"none"}},
+        {"path":"/api/companies/wipro","status":200,"fields":{"slug":"wipro","referrerPresence":"none"}},
+        {"path":"/api/companies/tcs","status":200,"fields":{"slug":"tcs","referrerPresence":"present"}},
+        {"path":"/api/companies/infosys","status":200,"fields":{"slug":"infosys","referrerPresence":"none"}},
+        {"path":"/api/companies/cognizant","status":200,"fields":{"slug":"cognizant","referrerPresence":"none"}},
+        {"path":"/api/companies/accenture","status":200,"fields":{"slug":"accenture","referrerPresence":"none"}},
+        {"path":"/api/companies/capgemini","status":200,"fields":{"slug":"capgemini","referrerPresence":"none"}},
+        {"path":"/api/companies/capco","status":200,"fields":{"slug":"capco","referrerPresence":"none"}},
+        {"path":"/api/companies/kraken","status":200,"fields":{"slug":"kraken","referrerPresence":"none"}},
+        {"path":"/api/companies/coinbase","status":200,"fields":{"slug":"coinbase","referrerPresence":"none"}},
+        {"path":"/api/companies/gemini","status":200,"fields":{"slug":"gemini","referrerPresence":"none"}},
+        {"path":"/api/companies/blackrock","status":200,"fields":{"slug":"blackrock","referrerPresence":"none"}},
+        {"path":"/api/companies/blackstone","status":200,"fields":{"slug":"blackstone","referrerPresence":"none"}},
+        {"path":"/api/companies/bnp-paribas","status":200,"fields":{"slug":"bnp-paribas","referrerPresence":"none"}},
+        {"path":"/api/companies/societe-generale","status":200,"fields":{"slug":"societe-generale","referrerPresence":"none"}}
+      ],
+      "serverDateUtc": null,
+      "serverDateCaptureNote": "Individual Date headers were not retained for these detail reads. They followed the directory read dated 23:43:18Z and preceded the similar read dated 23:44:24Z; this is an ordering bound, not captured individual server dates."
+    },
+    {
+      "method": "GET",
+      "path": "/api/companies/wipro/similar?q=engineer&loc=India",
+      "status": 404,
+      "serverDateUtc": "2026-12-06T23:44:24Z",
+      "cacheControl": "no-store",
+      "fields": {"error":"Not found"}
+    },
+    {
+      "method": "GET",
+      "path": "/api/jobs/results?q=TCS",
+      "status": 200,
+      "serverDateUtc": "2026-12-06T23:45:29Z",
+      "cacheControl": "public, max-age=30",
+      "fields": {"total":0,"nextOffset":null,"jobs":[],"facets":{"locations":{},"workModes":{},"levels":{},"functions":{},"posted":{"day":0,"week":0,"month":0}}}
+    },
+    {
+      "method": "GET",
+      "path": "/api/jobs/results?q=skipwait",
+      "status": 200,
+      "serverDateUtc": "2026-12-06T23:45:33Z",
+      "cacheControl": "public, max-age=30",
+      "fields": {"total":0,"nextOffset":null,"jobs":[],"facets":{"locations":{},"workModes":{},"levels":{},"functions":{},"posted":{"day":0,"week":0,"month":0}}}
+    },
+    {
+      "method": "GET",
+      "path": "/api/jobs/results?q=Pinterest",
+      "status": 200,
+      "serverDateUtc": "2026-12-06T23:45:35Z",
+      "cacheControl": "public, max-age=30",
+      "fields": {
+        "total":145,
+        "nextOffset":50,
+        "oneObservedJob":{"id":8601,"companySlug":"pinterest","companyName":"Pinterest","title":"Staff Software Engineer, Serving Infrastructure","locations":["Palo Alto, CA, US","San Francisco"],"applyUrl":"https://www.pinterestcareers.com/jobs/?gh_jid=8055266","referrerPresence":"none"}
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/health/ready",
+      "status": 200,
+      "serverDateUtc": "2026-12-06T23:45:38Z",
+      "cacheControl": "no-store",
+      "fields": {"ok":true,"state":"ready","service":"skipwait-api","commitSha":"00c8584a8c8d9cb2d3d2b6684090a07fd0387d56"}
+    },
+    {
+      "method": "GET",
+      "path": "/api/jobs/results?q=TCS&location=India",
+      "status": 200,
+      "serverDateUtc": "2026-12-06T23:46:08Z",
+      "cacheControl": "public, max-age=30",
+      "fields": {"total":0,"nextOffset":null,"jobs":[]}
+    },
+    {
+      "method": "GET",
+      "path": "/api/jobs/results?q=skipwait&location=Remote",
+      "status": 200,
+      "serverDateUtc": "2026-12-06T23:46:11Z",
+      "cacheControl": "public, max-age=30",
+      "fields": {"total":0,"nextOffset":null,"jobs":[]}
+    }
+  ],
+  "potentialPairs": [
+    {"target":"pinterest","targetPresence":"none","alternative":"skipwait","alternativePresence":"present","industry":"Technology","sharedFunctions":["Engineering"],"capacityVerdict":"unverified","sourceFreshness":"unverified","alternativeCatalogMatchesObserved":0},
+    {"target":"wipro","targetPresence":"none","alternative":"tcs","alternativePresence":"present","industry":"Technology services","sharedFunctions":["Engineering","Data","Operations"],"capacityVerdict":"unverified","sourceFreshness":"unverified","alternativeCatalogMatchesObserved":0},
+    {"target":"infosys","targetPresence":"none","alternative":"tcs","alternativePresence":"present","industry":"Technology services","sharedFunctions":["Operations"],"capacityVerdict":"unverified","sourceFreshness":"unverified","alternativeCatalogMatchesObserved":0},
+    {"target":"cognizant","targetPresence":"none","alternative":"tcs","alternativePresence":"present","industry":"Technology services","sharedFunctions":["Operations"],"capacityVerdict":"unverified","sourceFreshness":"unverified","alternativeCatalogMatchesObserved":0}
+  ],
+  "interpretationLimits": [
+    "Potential pairs are metadata/presence matches only, not release-eligible pairs.",
+    "Public presence does not establish current capacity.",
+    "Zero totals describe the observed open-job/verified-source public catalog projection, not absence of real-world jobs or absence of source records.",
+    "The similar endpoint's 404 is off-state evidence, not an empty successful suggestions response.",
+    "Public jobs results omit source provider/fetch time and do not enforce the Meanwhile one-hour source-freshness predicate.",
+    "No signed-in journey, original-request retention, enabled success, or release acceptance is established."
+  ]
+}

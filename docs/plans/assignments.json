@@ -1933,9 +1933,20 @@
         "design/goal-ui/captures/seeker-meanwhile/**",
         "docs/plans/TOP-features.md",
         "docs/plans/assignments.json",
+        "scripts/live-qa-meanwhile.mjs",
+        "scripts/liveQaMeanwhile.mjs",
+        "scripts/liveQaMeanwhileBrowser.mjs",
+        "scripts/liveQaMeanwhile.test.ts",
+        "scripts/liveQaMeanwhileRunner.test.ts",
+        "scripts/liveQaWorkflows.test.ts",
+        "scripts/liveQaJourneys.test.ts",
+        "scripts/liveQaNetwork.test.ts",
+        ".github/workflows/live-qa.yml",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md",
         "AGENTS.md"
       ],
-      "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates."
+      "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478. December 7 public preflight found only TCS/skipwait presence-positive same-industry alternatives, both with zero eligible public catalog matches; presence alone does not prove capacity and source freshness is not public. Canonical mode=meanwhile adds fail-closed read-only visitor/seeker 320/390/1280 proof, never fixture/off-state activation. Keep false and todo until real eligibility/preflight passes, then protected verification deployment, enabled canonical acceptance and a genuine release-specific 24 h Sentry watch on both projects. Retain carrier/dependency; rollback through normal protected gates."
     },
     {
       "id": "SEARCH-jobs-results-page",

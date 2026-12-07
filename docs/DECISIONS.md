@@ -2414,3 +2414,30 @@ no issue details, clean-watch result or release acceptance is asserted. Rated
 proof still outstanding. This executes existing decisions; no new owner policy
 or D-ID is added.
 
+## December 7 Meanwhile release preflight and canonical verifier (D-456 execution)
+
+Official takeover `c7ce16584`, GPT-6.1 Sol · 831f, preserves the retained carrier
+and the prior `797b`/`2549` checkpoints. Current-main baseline `00c8584a8`, current
+instructions/BRIEF/PRD, continuity/collaboration/gate, queue/roadmap, psychology,
+the parent #2122 handoff and D-474–D-478 were inspected. Main's dark-implementation
+reconciliation and staged release ruling are retained, not replaced by older notes.
+
+The [sanitized public preflight](../design/goal-ui/captures/seeker-meanwhile/preflight-20261207/README.md)
+records real directory targets but no qualifying job alternative: the observed
+TCS and skipwait.me catalog queries both returned zero eligible open matches.
+Presence is not capacity; public results omit source fetch time. This does not
+claim no real-world vacancies, no source rows or no available employees. The
+source switch remains false; no provider refresh, production seed or changed
+industry is used to manufacture proof.
+
+The existing Live QA modes lack the feature-specific assertions, so this release
+adds a manual read-only `meanwhile` mode, its strict helper and deterministic QA
+tests. Existing Actions secrets stay inside Actions. Real responses drive success;
+network-error/offline injections are labelled, and partial/off-state evidence,
+wrong identity or changing web/API releases cannot certify the matrix. The added
+script/workflow/test and execution/review paths belong to this release under
+D-370's full edit scope. No product behavior, price, money, privacy, legal text,
+schema, provider setting, dependency, secret or activation is changed. Protected
+CI, eligible real-data preflight, actual canonical journeys and the full enabled
+24-hour Sentry interval remain separate requirements. No new policy or D-ID.
+
