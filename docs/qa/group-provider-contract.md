@@ -92,6 +92,42 @@ replace D-413's approved catalog, claim-start terms and buyer-funded renewal.
 The exact remaining contract in section 2 is unchanged. No provider request,
 configuration change, payment, new SKU or activation is part of this integration.
 
+### December 7 payment-reallocation assessment
+
+Official LAND takeover `GPT-6.1 Sol · 1e7e` preserves published source
+`c295df678` and integrates main `065aa1bf8`, including the merged December 7
+funding/reservation/recurring-consent ruling. The PR was restored to draft and
+auto-merge disabled: its green source checkpoint is not complete provider acceptance.
+No provider implementation, shared paid-term validator, applied migration or switch
+is changed by this integration.
+
+Additional official sources read on 2026-12-07:
+
+| Source | Observed boundary |
+| --- | --- |
+| https://apidocs.chargebee.com/docs/api/hosted_pages/checkout-charge-items-and-one-time-charges | Hosted checkout invoices charge items or ad-hoc one-time charges. An ad-hoc invoice is not a current plan subscription or its first monthly term; no such substitution is selected. |
+| https://apidocs.chargebee.com/docs/api/invoices/remove-payment-from-an-invoice | Removing a linked payment increases the original invoice's amount due and the customer's excess balance. It is not a reservation primitive or a refund, and invoices with refunded/refund-due issued credits cannot use this operation. |
+| https://apidocs.chargebee.com/docs/api/invoices/apply-payments-for-an-invoice | A caller can select an actual transaction and amount for an existing invoice; this consumes its unused amount. This alone supplies neither a future-invoice reservation nor atomic isolation from other invoices. |
+| https://apidocs.chargebee.com/docs/api/subscriptions/create-subscription-for-items | Available customer credits/excess apply automatically. Per-subscription `billing_override.max_excess_payment_usage=0` can disable auto-application, but the documentation requires Support enablement and excludes consolidated invoices. Site availability and complete isolation are not established here. |
+| https://www.chargebee.com/docs/payments/2.0/payment-gateways-and-configuration/razorpay-cards | Other subscriptions require new payment-method setup through checkout or Pay Now. A saved prepayment method therefore cannot stand in for independently claim-created subscriptions' recurring consent. |
+
+**Assessment, not an implementation:** collect a one-time invoice, remove its payment,
+then apply unused transaction funds on claim is not yet a supported complete mapping.
+It reopens a collectible funding invoice and exposes funds to customer-level application;
+the examined APIs do not make that sequence an allocation reservation. Credit-note,
+refund, concurrency and crash behavior, plus each subscription's recurring mandate,
+remain unproven. Do not send an ad-hoc plan-equivalent charge, create balances, fabricate
+paid terms, or relax the existing refusal to make this sequence appear supported.
+
+The available `banded-test-card-qa.yml` read-only `probe` calls the catalog only;
+its other modes provision, pay, inspect a fixed payment, or perform the consumer
+handshake. None inspects this reservation/mandate lifecycle. Its secret remains
+Actions-only. No mode was dispatched, no account setting is assumed absent, and no
+founder-only or universal provider-impossibility conclusion follows. The exact next
+evidence is a supported resource/setting sequence and authorized TEST proof for all
+three plan shapes, preserving the packet's policy, refunds and recovery. The current
+one-time/event source may be verified independently, but this row remains incomplete.
+
 
 ## 3. Component mapping (packet §6.2)
 

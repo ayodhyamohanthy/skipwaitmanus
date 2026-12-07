@@ -53,6 +53,12 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/guidelines",
   "/help",
   "/how-employees-refer-candidates",
+  "/referral-request-message-template",
+  "/how-to-ask-for-a-referral",
+  "/how-to-get-a-referral-without-knowing-anyone",
+  "/linkedin-referral-message-examples",
+  "/referral-vs-cold-application",
+  "/job-referral-platform-india", "/hi/job-referral-kaise-maange", "/hi/job-referral-platform",
   "/how-it-works",
   "/inbox",
   "/invite",
@@ -99,6 +105,11 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/thread/:requestId",
   "/verify",
   "/wall",
+  "/for-employees",
+  "/how-to-apply-for-jobs",
+  "/job-applying-platforms",
+  "/skipwait-vs-job-boards",
+  "/what-is-skipwait",
   "/wallet",
   "/work",
   "/admin",
@@ -176,6 +187,14 @@ export function referrerPolicyFor(pathname: string): string {
   return pathname === "/reset-password" || pathname === "/reset-password/" ? "no-referrer" : "strict-origin-when-cross-origin";
 }
 
+/**
+ * Search-engine ownership files (Yandex: /yandex_<hex>.html) are real static HTML files, not app screens.
+ * Pages serves them at the extensionless path after its own 308, so they must keep their 200.
+ */
+export function isVerificationFile(pathname: string): boolean {
+  return /^\/yandex_[0-9a-f]+(?:\.html)?$/.test(pathname);
+}
+
 export const onRequest: PagesFunction = async context => {
   const url = new URL(context.request.url);
 
@@ -203,6 +222,6 @@ export const onRequest: PagesFunction = async context => {
 
   // Only a successful HTML page for an unrouted path becomes a 404. Anything
   // already non-200 keeps its own status so real failures stay visible.
-  const status = response.status === 200 && isHtml && !isKnownRoute(url.pathname) ? 404 : response.status;
+  const status = response.status === 200 && isHtml && !isKnownRoute(url.pathname) && !isVerificationFile(url.pathname) ? 404 : response.status;
   return new Response(response.body, { status, statusText: response.statusText, headers });
 };

@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DESIRED_COLUMNS, DESIRED_FOREIGN_KEYS, DESIRED_INDEXES, DESIRED_TABLES } from "./schemaReconcile";
 import { BANDED_CHECK_CONSTRAINTS, BANDED_PLAN_COLUMNS } from "./bandedSchemaValidation";
+// Group's parsed definition reads and fail-closed integration have their own
+// exhaustive suite; these fixtures isolate the pre-existing readiness contract.
+vi.mock("./groupPlanSchema", () => ({ validateGroupPlanSchema: async () => [] }));
 function definitionRows(text:string){
  if(text.includes("TABLE_CONSTRAINTS"))return BANDED_CHECK_CONSTRAINTS.map(x=>({TABLE_NAME:x.table,CONSTRAINT_NAME:x.name,ENFORCED:"YES"}));
  if(text.includes("SEQ_IN_INDEX"))return DESIRED_INDEXES.filter(x=>x.table.startsWith("banded")).flatMap(x=>x.columns.replaceAll("`","").split(",").map((column,index)=>({TABLE_NAME:x.table,INDEX_NAME:x.name,COLUMN_NAME:column,SEQ_IN_INDEX:index+1,NON_UNIQUE:x.nonUnique?1:0,SUB_PART:null})));
@@ -26,6 +29,18 @@ function validRows(){return [
 const validFks=DESIRED_FOREIGN_KEYS.map(fk=>({TABLE_NAME:fk.table,COLUMN_NAME:fk.column,CONSTRAINT_NAME:`fk_${fk.table}_${fk.column}`,REFERENCED_TABLE_NAME:fk.referencedTable,REFERENCED_COLUMN_NAME:fk.referencedColumn}));
 afterEach(()=>vi.restoreAllMocks());
 describe("read-only schema validation",()=>{
+ it("declares the migrated nullable VARCHAR(255) source validator",()=>{
+  expect(DESIRED_COLUMNS.find(row=>row.table==="companyJobSources"&&row.column==="etag")).toEqual({table:"companyJobSources",column:"etag",definition:"VARCHAR(255) NULL"});
+  expect(DESIRED_TABLES.find(row=>row.table==="companyJobSources")?.createSql).toContain("`etag` varchar(255) NULL");
+ });
+ it("refuses readiness when the migrated source validator is missing without running DDL",async()=>{
+  const rows=validRows().filter(row=>row.TABLE_NAME!=="companyJobSources"||row.COLUMN_NAME!=="etag");
+  const{module,calls}=await load(rows,validFks);
+  await module.reconcileSchema();
+  expect(module.isSchemaReconciled()).toBe(false);
+  expect(module.getLastReconcileResults()).toContainEqual({statement:"column:companyJobSources.etag",ok:false,errorCode:"SCHEMA_MISMATCH"});
+  expect(calls.every(text=>text.trimStart().startsWith("SELECT"))).toBe(true);
+ });
  it("accepts the migrated schema using SELECT only",async()=>{const{module,calls}=await load(validRows(),validFks);await module.reconcileSchema();expect(module.isSchemaReconciled()).toBe(true);expect(calls).toHaveLength(5);expect(calls.every(x=>x.trimStart().startsWith("SELECT"))).toBe(true)});
  it.each([
   "domain", "companyId", "schemaVersion", "refreshGeneration", "generation", "payload",
