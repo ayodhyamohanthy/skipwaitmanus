@@ -96,7 +96,7 @@ export const LANDING_GUIDES: readonly LandingLink[] = [
   { href: "/how-to-get-a-referral-without-knowing-anyone", label: "How to get a referral without knowing anyone", summary: "Routes to a job referral when you know nobody at the company, from alumni to verified employees." },
   { href: "/linkedin-referral-message-examples", label: "LinkedIn referral message examples", summary: "Four LinkedIn referral request messages for different situations, and how to adapt them." },
   { href: "/referral-vs-cold-application", label: "Referral vs cold application", summary: "How a referral differs from applying cold, with one sourced statistic and when to do both." },
-  { href: "/job-referral-platform-india", label: "Job referral platform in India", summary: "How job referral platforms differ, what to check before you use one in India, and how skipwait.me handles each point." },
+  { href: "/job-referral-platform-india", label: "Job referral platform in India", summary: "What is specific to job referrals in India: employers listed, rupee pricing shown before you pay, and what stays private." },
 ];
 
 export const LANDING_FAQ_HEADING = "Common questions, answered plainly.";

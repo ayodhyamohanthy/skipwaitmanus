@@ -854,69 +854,51 @@ const REFERRAL_VS_COLD_APPLICATION: Guide = {
 
 const JOB_REFERRAL_PLATFORM_INDIA: Guide = {
   route: "/job-referral-platform-india",
-  summary: "How job referral platforms differ, what to check before you use one in India, and how skipwait.me handles each point.",
+  summary: "What is specific to job referrals in India: large employers listed, rupee pricing shown before you pay, and what stays private.",
   intro:
-    "A job referral platform connects you with an employee who can refer you to their company. In India you will find free and paid versions, platforms with verified employees and open boards. This guide lists what to check before you choose one.",
+    "If you are looking for a job in India, a few details matter more than the general advice on referrals. They are which employers you can ask at, what you pay and in which currency, and what the company sees about you. This page covers those points for skipwait.me.",
   sections: [
     {
-      heading: "What is a job referral platform?",
+      heading: "What is a job referral platform in India?",
       paragraphs: [
         "A job referral platform is a service where you ask a person who works at a company to refer you for a role. A referral puts a real name next to your application, which a cold application on a careers page does not.",
-        "Platforms differ in who the referrers are, what the referrer sees, and who pays. Those three differences matter more than the logo or the number of companies listed.",
+        "skipwait.me is a job referral platform. It is not a job board: it connects you with an employee who can refer you. For the general checks to run on any referral service, see /choosing-a-job-referral-platform.",
       ],
     },
     {
-      heading: "What types of referral platform are there in India?",
+      heading: "Which employers hiring in India can you ask at?",
       paragraphs: [
-        "Platforms tend to fall into a few groups. Knowing the group tells you a lot about what to expect.",
-      ],
-      points: [
-        "Verified-employee platforms, where each referrer proves a work email at the employer before they can see requests.",
-        "Open boards, where anyone can post that they work somewhere and offer referrals, with little or no check.",
-        "Paid-referrer services, where the person who refers you is paid by you or by a third party.",
-        "Free-for-referrers services, where employees refer candidates without being paid.",
+        "The companies listed on /explore include Infosys, TCS, Wipro, Cognizant, Accenture and Capgemini, alongside other employers. Search a company there, or paste a job link, to see the open roles from its own careers site.",
+        "If no verified employee can see your request yet, it waits for one, and a referral is not guaranteed. Referrers decide each request, and some requests are not picked up.",
       ],
     },
     {
-      heading: "What should you check before you pick one?",
+      heading: "What do you pay in India, and in which currency?",
       paragraphs: [
-        "Ask four questions of any platform, and compare the answers side by side. The longer version with red flags is at /choosing-a-job-referral-platform.",
-      ],
-      points: [
-        "How is a referrer tied to the company? A code sent to a work email address ties a person to a domain. A self-declared job title does not.",
-        "Does your employer or recruiter see your name and resume before anyone accepts your request?",
-        "Is the referrer paid, and by whom? Find out before you send anything.",
-        "Is the price shown in rupees before you pay, and can you see what you get for it?",
+        "You get 3 free referrals a month. Extra referral requests are priced in Indian rupees (INR) for India and in US dollars everywhere else, and the cost is shown before checkout. INR is charged only with an Indian billing address, and payments in rupees go through Razorpay.",
+        "The plans and the current prices are on /pricing. Referrers are never paid and never ask you for money, so anyone who asks you to pay them for a referral is not a referrer on skipwait.me.",
       ],
     },
     {
-      heading: "How does skipwait.me handle these checks?",
+      heading: "What does the company see about you?",
       paragraphs: [
-        "On skipwait.me, only employees with a verified work email can see a request. Your name and resume stay hidden until an employee accepts. Referrers are never paid and never ask you for money.",
-        "You get 3 free referrals a month. If you buy more, the price is shown in Indian rupees for India, and you see the cost before checkout. The plans and prices are on /pricing.",
-        "No referral or interview is guaranteed. A referrer decides each request, and some requests are not picked up. skipwait.me is not a job board: it connects you with a person who can refer you.",
+        "Only employees with a verified work email can see a request. Your name and resume stay hidden until an employee accepts.",
+        "Private by default is the point: a request is meant to be read by the person who might refer you, not by everyone at the company.",
       ],
     },
     {
-      heading: "Which companies can you ask for a referral at?",
+      heading: "How do you make a request that gets picked up?",
       paragraphs: [
-        "The companies listed on skipwait.me are on /explore. Where no verified employee is on the platform yet, the page says so, and your request waits. Search a company there, or paste a job link, to see where you stand.",
-        "If you do not yet have a contact at the company, /how-to-get-a-referral-without-knowing-anyone covers the other routes, and /referral-request-message-template has wording you can copy.",
-      ],
-    },
-    {
-      heading: "Is a referral platform worth using?",
-      paragraphs: [
-        "It is worth using when the platform is clear about who the referrers are, what they see, and what you pay. A referral does not replace a good resume or a role that fits you. It gets your application seen by a person at the company.",
-        "Try one request for a role you want, written in a few lines, before you pay for anything. That tells you more about a platform than its home page does.",
+        "Name one role, link the job, give one reason you fit and make it easy to say no. A request that takes a referrer thirty seconds to read is easier to act on than a long story.",
+        "If you do not yet know anyone at the company, /how-to-get-a-referral-without-knowing-anyone covers the other routes, and /referral-request-message-template has wording you can copy.",
       ],
     },
   ],
   faq: [
-    { question: "What is a job referral platform?", answer: "A service where you ask someone who works at a company to refer you for a role. The useful ones tell you how referrers are verified, what they can see, and what you pay." },
-    { question: "Is there a free job referral platform in India?", answer: "On skipwait.me you get 3 free referrals a month, and referrers are never paid. Extra referral requests are priced in Indian rupees for India, and the cost is shown before checkout." },
-    { question: "How do I know a referrer really works at the company?", answer: "Look for verification tied to the employer's email domain. On skipwait.me only employees with a verified work email can see requests." },
-    { question: "Does a referral guarantee an interview?", answer: "No. A referral puts a person's name next to your application, and the company still decides. No platform can honestly promise an interview." },
+    { question: "Is there a job referral platform in India that charges in rupees?", answer: "skipwait.me prices extra referral requests in Indian rupees for India and in US dollars elsewhere, and shows the cost before checkout. You also get 3 free referrals a month." },
+    { question: "Which Indian employers can I ask for a referral at?", answer: "The companies on skipwait.me include Infosys, TCS, Wipro, Cognizant, Accenture and Capgemini. Search a company on /explore to see its open roles." },
+    { question: "Who can see my referral request?", answer: "Only employees with a verified work email can see a request, and your name and resume stay hidden until an employee accepts." },
+    { question: "Does a referral guarantee an interview?", answer: "No. A referral puts a person's name next to your application, and the company still decides. If no verified employee can see your request yet, it waits for one." },
   ],
 };
 
