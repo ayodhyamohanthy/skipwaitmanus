@@ -10,7 +10,7 @@
  * Nothing here may state an outcome, count, or identity that the product does
  * not produce itself.
  */
-import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, REFERRERS_NEVER_PAID, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
+import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
 
 /** The first-pack claim, from the catalog the server sells (POSTMERGE-oct22 #534). */
@@ -19,6 +19,7 @@ const FIRST_PACK_USD = firstPackClaim("USD") ?? "our smallest pack";
 
 export type LandingStep = { title: string; body: string };
 export type LandingLink = { href: string; label: string; summary: string };
+export type LandingFaqItem = { readonly question: string; readonly answer: string };
 
 export const LANDING_TITLE = "Get referred by a verified employee";
 /**
@@ -244,13 +245,49 @@ export const GLOBAL_LANDING = {
   steps: [
     { title: "Find your company.", body: "Search a company or bring a job link." },
     { title: "Make your case.", body: "Share the role and why you're a good fit." },
-    { title: "Let them choose.", body: "A verified employee decides whether to refer." },
+    { title: "Let them choose.", body: "A work-email-verified employee chooses whether to help and can always pass." },
   ],
   fairH3: "Fair rules. Real trust.",
   fairParagraphs: [
-    `Employees aren't paid by skipwait.me. Your name and résumé stay private until an employee accepts. If no eligible employee can review your request yet, it waits.`,
+    "Employees aren't paid by skipwait.me. Your name and résumé stay hidden from each reviewer until their own acceptance, and are visible only while their access remains authorized.",
     "A request is not a guaranteed referral.",
+    LANDING_REFERRAL_COST.fairRule,
   ],
+  /** Landing-only questions: React, initial HTML and FAQ JSON-LD must use these same entries. */
+  faq: [
+    {
+      question: "What does work-email verification prove?",
+      answer: "A work-email code proves control of a work-email address. It is not a background check, proof of current employment or employer endorsement. Reviewing a request requires authorized access for its target company.",
+    },
+    {
+      question: "Who can see my name and résumé?",
+      answer: "Each reviewer can see your name and résumé only after their own acceptance and while their access remains authorized. Claiming a request does not grant that access. You can still access your own files. Authorized SkipWait operations follow the service's access rules.",
+    },
+    {
+      question: "Do employees have to refer me?",
+      answer: `No. Employees choose whether to help and can always pass. They should follow their employer's official referral rules; if the policy does not allow a referral, they should pass. ${REFERRERS_NEVER_PAID} skipwait.me does not pay employees for referring.`,
+    },
+    {
+      question: "What does a referral request cost?",
+      answer: `${FREE_ASKS_CHIP}. ${LANDING_REFERRAL_COST.stepBody} ${LANDING_REFERRAL_COST.fairRule}`,
+    },
+    {
+      question: "What if no employee can review my request yet?",
+      answer: COVERAGE_WAIT_REASON,
+    },
+    {
+      question: "When is a request charged, and can it be refunded?",
+      answer: CREDIT_RULE,
+    },
+    {
+      question: "What do progress updates mean?",
+      answer: "Participants record request and referral progress; updates are not independently verified by an employer. Requested, accepted and Referred are distinct stages. Acceptance does not mean a referral has been submitted through the employer's process.",
+    },
+    {
+      question: "Does sending a request guarantee a result?",
+      answer: "No. There is no guaranteed human read, referral, interview or job. Employees choose whether to help, and an accepted request is not a completed referral.",
+    },
+  ] satisfies readonly LandingFaqItem[],
 } as const;
 
 /** The landing h1's full accessible name: the two light lines plus the visually hidden continuation. */
