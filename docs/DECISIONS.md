@@ -2623,3 +2623,69 @@ relaxing refusals; a new DTO or mock cannot supply missing provider support.
 Keep the existing task/carrier/dependency and all sales switches unchanged.
 Ruling publication and its focused/required CI are distinct from provider,
 TEST-payment, migration and complete Group release proof.
+
+## December 7 global landing continuation and acceptance recovery (D-200/D-202/D-373 (6))
+
+This dated reconciliation restores the approved landing direction preserved at
+`2fa251e721e1b3f95578804b2002881a139abcc3` together with the later exact-concept
+owner instruction `phonemsg-01M97J2Q9XFY5KK7KECC1V6PGC`, recorded in
+[PR #2321](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2321).
+The later correction governs header, hero, story band, motion and breakpoints:
+preserve black/white, embedded Instrument Sans, the two-line heading, stable
+wordmark/slot geometry, dotted globe, one Search GET to `/explore` and the work-email
+referrer action. The landing photo band, logo grid, proof sections and Ashby hero
+line were deliberately removed; earlier general trust guidance does not restore
+them. `/how-it-works`, crawler-linked company pages and metadata keep their existing
+contracts. This executes existing approval and adds no owner policy or decision ID.
+
+PR #2321 merged final head `1309959223062258ccc5236733dbdc81cae12b9f` as
+`628ede1f847fb6669bc6476ab944428ba486398e` at `2026-12-07T07:16:27Z`.
+Acceptance remains incomplete. Apply `BUILD_CONTINUITY.md` checklist 13 / D-373 (6)
+and the existing docs-only queue rule: correct the existing `LANDING-global-trust`
+row from the wrong `OPS-seo-what-is` packet to its own packet, tier 3→2,
+`in-review`→`todo`, checked D-477→D-478, and fresh uncreated carrier
+`agent/queue/global-trust-landing-acceptance-20261207`. Keep its task ID, FIFO
+position, lane, version, dependencies and existing ownership. Ordinary picker
+claim, protected merge, required CI and canonical acceptance still apply; this
+registration supplies no claim, verdict, completion, runtime fix or activation.
+
+The [reconciled packet](plans/LANDING-global-trust.md) bounds remaining work to one
+responsive query/focus tree, shared `SEARCH_QUERY_MAX`, a universal accessible
+search name with the approved visible placeholder, initial phone h1/unique IDs,
+desktop action/consent clearance and dynamic reduced motion. Correct existing
+trust copy to each reviewer's own acceptance with continuing authorization;
+import current `shared/moneyCopy.ts` lines and retain allowance, first-visibility,
+waiting, decline, withdrawal, refund and reconfirmation qualifications. Do not edit
+money, auth or privacy enforcement. Add exact ownership for the reported critical
+reveal/font diagnosis in `client/index.html` / `client/src/main.tsx`, the two
+existing boot tests, `Home.tsx` and `CookieConsent.tsx`, plus the entry docs. Preserve
+canonical-snapshot/signed-in guards and existing assets; no font or library addition.
+
+The existing demo navigate runner visits portal routes but omits canonical `/`.
+Add `scripts/live-qa-signed-in.mjs` and its existing
+`scripts/liveQaSignedIn.test.ts` to this row's verification ownership solely for
+`/`→own-home checks for the authorized demo seeker/referrer at 1280/390, using
+the current workflow and screenshot artifacts. Source implementation first
+inspects those contracts. D-373/D-374 credential rules remain: no new workflow
+inputs, secret transport, auth methods, email, referral-request send or spend.
+No script is changed by this docs-only registration.
+
+Supplied canonical evidence at `2026-12-07T07:55:06.820Z` reports web/API HTTP 200
+on `628ede1f`, API ready; [main CI 47770505108](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770505108),
+[Pages 47770504976](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770504976)
+and [API 47770505005](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770505005)
+succeeded. Prior local baseline: 6 files / 46 tests passed, exit 0, on `628ede1f`;
+the exact command is in the packet. These prove the baseline, not the remaining
+repair. Local candidate Search-ready samples were 17922.3/12975.5/7245.7ms; LCP
+was 17804/14376/null ms. The retained script/report confirm the configured
+conditions: 390×844, DPR 1, mobile/touch, 150ms latency, 200,000 B/s down,
+93,750 B/s up, 4× CPU, fresh contexts, disabled cache and blocked service workers.
+Sampling overhead may affect timing; CPU attribution remains unproven. Null baseline
+LCP prevents a valid paired LCP comparison or proven improvement/regression claim.
+Keep the 390px Slow 4G budgets
+unchanged: 150ms, 1.6Mbps down, 750kbps up, 4× CPU, LCP ≤4s, action ≤5s,
+art ≤30KB gzip. Browser/signed-in/performance acceptance and Gauge/Agent scores
+remain unverified; no new runtime test pass is claimed by this documentation.
+Affects tasks: LANDING-global-trust. Growth loops L1/L4; retain existing
+consent-respecting conversion and paid-send measures. No queue promotion, new
+product approval, money/login/legal/schema/deploy change or spending permission.

@@ -27,6 +27,8 @@ import { GOAL_FOOTER_COLS, GOAL_LANDING_FOOTER_BLURB, LANDING_COMPANIES, LANDING
 import { publicRoute } from "../shared/publicRoutes";
 import { GUIDES } from "../client/src/content/guides";
 import { HI_GUIDES } from "../client/src/content/guidesHi";
+import { ES_GUIDES } from "../client/src/content/guidesEs";
+import { PT_BR_GUIDES } from "../client/src/content/guidesPtBr";
 import { GlobalLandingTrust } from "../client/src/pages/goal/home/GlobalLandingTrust";
 import { LandingHeader, LandingHero } from "../client/src/pages/goal/home/GlobalLandingHero";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
@@ -63,7 +65,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
   ...(MOBILE_LANDING_V2 ? [{ route: "/how-it-works", load: () => import("../client/src/pages/goal/how-it-works/GoalHowItWorks") }] : []),
   // One component behind every guide; it reads its own path from the router.
   // Derived from the content module so a guide cannot exist without a page.
-  ...[...GUIDES, ...HI_GUIDES].map(guide => ({
+  ...[...GUIDES, ...HI_GUIDES, ...ES_GUIDES, ...PT_BR_GUIDES].map(guide => ({
     route: guide.route,
     load: () => import("../client/src/pages/GuidePage"),
     extraJsonLd: () => [faqJsonLd(guide.faq)],
