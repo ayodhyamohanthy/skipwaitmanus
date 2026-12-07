@@ -2,9 +2,9 @@
 
 | Field | Contract |
 | --- | --- |
-| Status | `todo` continuation; PR #2321 merged, remaining repair and acceptance unverified |
+| Status | in progress — GPT-6.1 Sol · f4ca; PR #2321 merged, remaining repair and acceptance unverified |
 | Authority | Dec 7 approval preserved at `2fa251e721e1b3f95578804b2002881a139abcc3`, later exact-concept correction in PR #2321; reconciled in `docs/DECISIONS.md`, checked through D-478 |
-| Task / branch | `LANDING-global-trust` / `agent/queue/global-trust-landing-acceptance-20261207` (fresh carrier, not created by registration) |
+| Task / branch | `LANDING-global-trust` / `agent/queue/global-trust-landing-acceptance-20261207` (claimed at `7bb6763b3`) |
 | Tier / lane / size | 2 / `landing-global-trust` / M, one bounded presentation slice |
 | Version / order | Existing `ROADMAP` row and FIFO position retained; no Base/v1 promotion or new version gate |
 | Dependencies | None: required landing/search primitives are already merged; file overlap is not an output dependency (D-314) |
@@ -244,6 +244,8 @@ or a paid-send drop, and report insufficient volume rather than claiming uplift.
 
 ## 7. December 7 continuation recovery and read receipt
 
+Registration and baseline history, before the continuation claim (retained):
+
 Read: the existing row/packet, approval preserved in git object
 `2fa251e721e1b3f95578804b2002881a139abcc3`, PR #2321's later exact-concept
 correction, current entry/continuity/collaboration rules and register through D-478,
@@ -298,6 +300,54 @@ art ≤30KB gzip budgets; repeat comparable cold runs and canonical audience jou
 Source repairs, full applicable runtime checks, exact required CI, new canonical
 acceptance, Gauge/Agent evidence and the remaining release gates are still owed.
 
+### Claimed continuation checkpoint — 2026-12-07
+
+Holder: `GPT-6.1 Sol · f4ca`, branch
+`agent/queue/global-trust-landing-acceptance-20261207`, claim HEAD
+`7bb6763b3187ea36212b57dc299a8d670ec4b77e`. Its parent and the observed local
+`origin/main` are registration merge `7ed5ab278aaa5091d61a06a718c05245f3609d4f`
+([PR #2325](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2325)).
+The continuation inherits the approval preserved at `2fa251e7` and PR #2321's later
+exact concept, merged as `628ede1f`; their local git records were inspected.
+The goal remains a clear, truthful entry for seekers and voluntary referrers
+within that concept, supporting L1/L4.
+
+Read for this checkpoint: inherited `AGENTS.md`, `COLLABORATION.md`,
+`docs/BRIEF.md`, `docs/PRD.md`, `docs/BUILD_CONTINUITY.md`, this packet,
+`docs/DECISIONS.md` D-474–D-478 and its December 7 continuation/acceptance
+addendum, plus the original December 7 approval addendum preserved at `2fa251e7`.
+This worker's edit scope is this packet only; no new decision or product ruling
+is made. The supplied deployment, probe and 46-test results above remain dated
+historical evidence; live CI, release identities and runtime behavior were not
+rechecked by this checkpoint.
+
+Remaining repairs from the packet and historical probe, not reproduced anew here:
+
+- Keep query/focus through 1280→390→1280 in one responsive tree, preserving the
+  delayed-mount query/focus/scroll handoff; replace the local 120-character cap with
+  `SEARCH_QUERY_MAX` and supply the universal-search accessible name.
+- Expose the initial phone h1 and correct labels/anchors with unique content/SVG
+  IDs; clear desktop consent/action collisions at 1024/1280, preserving offer and
+  consent controls; honor reduced-motion changes after load and manual pause.
+- Correct landing-only privacy copy to each reviewer's own acceptance and ongoing
+  authorization; import current money copy with all §3 qualifications. Diagnose the
+  reported `Instrument Sans` / `SW Instrument Sans` and hidden-root/font wait at
+  the bounded boot boundary before claiming a cause or repair.
+
+Acceptance still owed: the §5 focused regressions and unchanged controls,
+typecheck/token audit/build/prerender, rendered no-JS/React/JSON-LD parity and the
+full accessibility/responsive/error/offline checks; existing demo navigate-runner
+canonical `/`→own-home proof for both roles at 1280/390 with screenshots;
+comparable repeated cold Slow 4G measurements against the unchanged budgets;
+integrated required CI, protected release and exact canonical web/API identities;
+and evidence-backed Human/Gauge/Agent results. The existing §6 10/10 plan is
+unchanged and its completion evidence remains pending. No acceptance box or score
+is advanced by this documentation checkpoint.
+
 ## Status
+
+LANDING-global-trust: in progress — GPT-6.1 Sol · f4ca — 2026-12-07 — branch agent/queue/global-trust-landing-acceptance-20261207
+
+Historical registration status before claim:
 
 2026-12-07: existing row corrected to `todo` on a fresh uncreated acceptance carrier, synced through D-478; PR #2321's merged/deployed baseline and prior 46-test pass are recorded in §7, while repairs, signed-in/browser/performance acceptance and completion remain unverified.
