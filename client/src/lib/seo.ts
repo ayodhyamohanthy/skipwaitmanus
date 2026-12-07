@@ -11,6 +11,38 @@ const SITE = "https://skipwait.me";
 const SUFFIX = " · skipwait.me";
 const JSON_LD_MARKER = "data-skipwait-jsonld";
 
+export interface SeoInput {
+  title?: string;
+  fullTitle?: string;
+  description?: string;
+  path?: string;
+  canonicalUrl?: string | null;
+  robots?: string;
+  jsonLd?: unknown;
+}
+
+let ownedSeo: { token: symbol; path: string; description?: string } | undefined;
+let seoRevision = 0;
+
+/** A meaningful company head wins over generic same-route loading effects.
+ * A subsequent ordinary route always supersedes it, including its cleanup. */
+export function applyOwnedSeo(input: SeoInput): () => void {
+  const token = Symbol("route SEO");
+  const path = input.path ?? location.pathname;
+  ownedSeo = undefined;
+  applySeo(input);
+  ownedSeo = { token, path, description: input.description };
+  const revision = seoRevision;
+  const title = document.title;
+  const nodes = Array.from(document.querySelectorAll('meta[name="description"], meta[name="robots"], meta[property="og:description"], meta[property="og:title"], meta[property="og:url"], link[rel="canonical"], script[data-skipwait-jsonld]'), node => ({ node, html: node.outerHTML }));
+  return () => {
+    if (ownedSeo?.token !== token || seoRevision !== revision) return;
+    ownedSeo = undefined;
+    for (const { node, html } of nodes) if (node.outerHTML === html) node.remove();
+    if (document.title === title) document.title = "skipwait.me — Job Referrals";
+  };
+}
+
 function upsertMeta(attribute: "name" | "property", key: string, content: string) {
   if (typeof document === "undefined") return;
   let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
@@ -25,10 +57,18 @@ function upsertCanonical(href: string) {
   link.href = href;
 }
 
-export function applySeo(input: { title?: string; fullTitle?: string; description?: string; path?: string; jsonLd?: unknown }) {
+export function applySeo(input: SeoInput) {
   if (typeof document === "undefined") return;
   const path = input.path ?? (typeof location !== "undefined" ? location.pathname : "/");
-  const url = `${SITE}${path}`;
+  if (ownedSeo?.path === path) return;
+  if (ownedSeo?.description && !input.description) {
+    for (const tag of document.querySelectorAll('meta[name="description"], meta[property="og:description"]')) {
+      if (tag.getAttribute("content") === ownedSeo.description) tag.remove();
+    }
+  }
+  ownedSeo = undefined;
+  seoRevision += 1;
+  const url = input.canonicalUrl === undefined ? `${SITE}${path}` : input.canonicalUrl;
   const title = input.fullTitle ?? (input.title ? `${input.title}${SUFFIX}` : "skipwait.me — Job Referrals");
   document.title = title;
   if (input.description) {
@@ -36,8 +76,14 @@ export function applySeo(input: { title?: string; fullTitle?: string; descriptio
     upsertMeta("property", "og:description", input.description);
   }
   upsertMeta("property", "og:title", title);
-  upsertMeta("property", "og:url", url);
-  upsertCanonical(url);
+  if (url === null) {
+    document.querySelectorAll('link[rel="canonical"], meta[property="og:url"]').forEach(node => node.remove());
+  } else {
+    upsertMeta("property", "og:url", url);
+    upsertCanonical(url);
+  }
+  if (input.robots) upsertMeta("name", "robots", input.robots);
+  else document.querySelectorAll('meta[name="robots"]').forEach(node => node.remove());
 
   // Every script this module owns is tagged so a route change clears all of
   // them. A route's own structured data and its breadcrumb trail are separate

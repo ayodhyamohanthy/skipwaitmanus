@@ -1,0 +1,141 @@
+// @vitest-environment jsdom
+import React, { useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Route, Router } from "wouter";
+import { memoryLocation } from "wouter/memory-location";
+import type * as Goal from "@/components/goal";
+import type * as SeoContract from "@shared/companySeo";
+import type { CompanySeoDocument, CompanySeoJob } from "@shared/companySeo";
+import ExploreCompany from "./ExploreCompany";
+
+const flags = vi.hoisted(() => ({ enabled: true }));
+vi.mock("@shared/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof SeoContract>(),
+  get COMPANY_SEO_ENABLED() { return flags.enabled; },
+}));
+vi.mock("@/components/goal", async importOriginal => ({
+  ...await importOriginal<typeof Goal>(),
+  GoalAppShell: ({ children, drawer }: { children: React.ReactNode; drawer?: React.ReactNode }) => <main>{children}{drawer}</main>,
+}));
+vi.mock("@/components/demand/CompanyDemandLine", () => ({ CompanyDemandLine: () => null }));
+vi.mock("@/lib/companyResponseSignal", () => ({ useCompanyResponseSignal: () => ({ data: undefined }) }));
+vi.mock("@/lib/companyOpportunities", () => ({ useCompanyOpportunities: () => ({ data: [] }) }));
+vi.mock("@/lib/clarity", () => ({ trackClarityEvent: vi.fn() }));
+vi.mock("./explore/useAskComposer", () => ({ useAskComposer: () => {
+  const [url, setUrl] = useState("");
+  return { url, onUrlChange: setUrl, selectPost: vi.fn(), selectJob: vi.fn(), clearAfterClose: vi.fn() };
+} }));
+vi.mock("./explore/AskDrawer", () => ({ AskDrawer: ({ open, url }: { open: boolean; url: string }) => open ? <section aria-label="Existing request drawer"><input aria-label="Selected job link" value={url} readOnly /></section> : null }));
+
+const now = Date.parse("2026-12-06T12:00:00.000Z");
+const checked = new Date(now - 1_000).toISOString();
+const company = { slug: "example-works", name: "Example Works", initials: "EW", industry: "", location: "", functions: [], blurb: "", domains: ["example.com"] };
+const job: CompanySeoJob = { id: "role-701", sourceKey: "board-1", title: "Platform Engineer", locations: ["Remote"], level: 5, jobFunction: "Engineering", publishedAt: null, applyUrl: "https://example.com/careers/platform-engineer" };
+function documentFor(slug = "example-works", domain = "example.com", name = "Example Works"): CompanySeoDocument {
+  return {
+    version: 1, state: "ready", identity: { kind: "directory", slug, domain }, canonicalPath: `/explore/${slug}`,
+    name, officialWebsite: `https://${domain}`, jobs: [{ ...job, applyUrl: `https://${domain}/careers/platform-engineer` }],
+    sources: [{ key: "board-1", provider: "greenhouse", boardUrl: `https://${domain}/careers`, checkedAt: checked }],
+    checkedAt: checked, total: 1, truncated: false, generatedAt: checked,
+    validUntil: new Date(now + 60_000).toISOString(), digest: "a".repeat(64), indexable: true, presence: "none",
+  };
+}
+function bootstrap(value: CompanySeoDocument) {
+  const script = document.createElement("script");
+  script.id = "skipwait-company-seo-data";
+  script.type = "application/json";
+  script.textContent = JSON.stringify(value);
+  document.body.appendChild(script);
+}
+const response = (value: object, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+function mount(path = "/explore/example-works") {
+  const location = memoryLocation({ path, record: true });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  render(<QueryClientProvider client={client}><Router hook={location.hook}><Route path="/explore/:slug" component={ExploreCompany} /><Route path="/jobs"><h1>Other jobs</h1></Route></Router></QueryClientProvider>);
+  return location;
+}
+beforeEach(() => {
+  flags.enabled = true;
+  vi.spyOn(Date, "now").mockReturnValue(now);
+  window.history.replaceState({}, "", "/explore/example-works");
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.head.innerHTML = ""; document.getElementById("skipwait-company-seo-data")?.remove(); });
+
+describe("directory company SEO navigation", () => {
+  it("keeps matching initial jobs and shared metadata visible while normal reads are pending", () => {
+    bootstrap(documentFor());
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    mount();
+    expect(screen.getByRole("heading", { name: "Get referred at Example Works" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: job.title })).toBeTruthy();
+    expect(document.title).toContain("Get referred at Example Works");
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://skipwait.me/explore/example-works");
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("index,follow");
+    expect(screen.queryByRole("status", { name: "Loading careers-site jobs" })).toBeNull();
+  });
+  it("passes an initial public job's exact URL to the existing drawer without inventing a catalog ID", () => {
+    bootstrap(documentFor());
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    mount();
+    const jobs = screen.getByRole("region", { name: "Jobs from the company careers site" });
+    fireEvent.click(within(jobs).getByRole("button", { name: "Ask for a referral" }));
+    expect(screen.getByRole("textbox", { name: "Selected job link" }).getAttribute("value")).toBe(job.applyUrl);
+  });
+
+  it("revalidates a ready bootstrap to healthy empty instead of retaining removed jobs", async () => {
+    const ready = documentFor();
+    bootstrap(ready);
+    const pending = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => String(input).startsWith("/api/company-seo/") ? pending.promise : response({ company })));
+    mount();
+    expect(screen.getByRole("heading", { name: job.title })).toBeTruthy();
+    await act(async () => { pending.resolve(response({ ...ready, state: "empty", jobs: [], total: 0, indexable: false })); });
+    await screen.findByText("No listed jobs were found in the latest careers-source check.");
+    expect(screen.queryByRole("heading", { name: job.title })).toBeNull();
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
+    expect(screen.getByRole("button", { name: "Ask for a referral" })).toBeTruthy();
+  });
+
+  it("keeps a source outage distinct from no jobs, with retry and a usable company link", async () => {
+    const ready = documentFor();
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? { ...ready, state: "unavailable", jobs: [], sources: [], checkedAt: null, total: null, indexable: false } : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));
+    mount();
+    await screen.findByText("We couldn’t check the careers sources. This does not mean there are no jobs.");
+    expect(screen.getByRole("button", { name: "Retry careers check" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Example Works’s website" }).getAttribute("href")).toBe("https://example.com");
+    expect(screen.queryByText(/No listed jobs were found/)).toBeNull();
+  });
+
+  it("cannot bleed a bootstrap or selected drawer into another company", async () => {
+    bootstrap(documentFor());
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => String(input).includes("another-works") ? new Promise<Response>(() => {}) : response(String(input).startsWith("/api/company-seo/") ? documentFor() : { company })));
+    const location = mount();
+    fireEvent.click(screen.getAllByRole("button", { name: "Ask for a referral" })[0]);
+    await act(async () => { location.navigate("/explore/another-works"); });
+    expect(screen.queryByRole("heading", { name: job.title })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Existing request drawer" })).toBeNull();
+    expect(document.getElementById("skipwait-company-seo-data")).toBeNull();
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).not.toBe("https://skipwait.me/explore/example-works");
+  });
+
+  it("refuses a hidden/not-found company even if normal directory data was cached", async () => {
+    const missing = { version: 1, state: "not_found", generatedAt: checked, validUntil: new Date(now + 60_000).toISOString(), digest: "b".repeat(64), indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? missing : { company }, String(input).startsWith("/api/company-seo/") ? 404 : 200)));
+    mount();
+    await screen.findByRole("heading", { name: "This door doesn’t lead anywhere." });
+    expect(screen.queryByRole("button", { name: "Ask for a referral" })).toBeNull();
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
+  });
+
+  it("makes no SEO read and retains the original door while the switch is off", async () => {
+    flags.enabled = false;
+    const fetchMock = vi.fn((input: RequestInfo | URL) => response(String(input).endsWith("/jobs") ? { jobs: [], nextCursor: null, facets: { locations: {}, levels: {}, functions: {} }, source: null, syncedAt: null, completeness: "unavailable" } : { company }));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await screen.findByRole("heading", { name: "Get referred at Example Works." });
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/jobs"))).toBe(true));
+    expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("/api/company-seo/"))).toBe(false);
+  });
+});

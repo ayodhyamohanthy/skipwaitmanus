@@ -3054,7 +3054,7 @@
       "lane": "seo-company-web",
       "branch": "agent/queue/seo-company-web",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-478",
       "dependsOn": [
         "SEO-company-backend"
       ],
@@ -3063,6 +3063,9 @@
         "client/src/lib/companySeo.test.ts",
         "client/src/pages/ExploreDiscoveredCompany.tsx",
         "client/src/pages/companySeo.test.tsx",
+        "client/src/pages/companySeoWorld.test.tsx",
+        "client/src/pages/explore/CompanySeoDirectory.tsx",
+        "client/src/pages/explore/CompanySeoLoading.tsx",
         "client/src/App.tsx",
         "client/src/lib/companyDirectory.ts",
         "client/src/lib/seo.ts",
@@ -3082,6 +3085,7 @@
         "AGENTS.md",
         "docs/PRD.md",
         "docs/plans/SEO-company-pages.md",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/assignments.json"
       ],
       "note": "Preserve the existing goal door and scannable jobs. Match initial public bootstrap and React Query by canonical identity/expiry; keep metadata and robots consistent across navigation. Add the worldwide domain route, exact role/company sign-in carry and one work-email invite using existing helpers, with all failure/offline states and functional 1280/390 proof. Never build another creator, wallet or auth flow.",

@@ -6,6 +6,7 @@
 // the presence label is honest (D-360 (5), D-439). Mounted only while
 // DISCOVERED_JOBS_ENABLED is true. Never an invented job: no verified board says so plainly.
 import { useEffect, useId, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
@@ -77,11 +78,17 @@ function Select({ id, label, value, onChange, options }: { id: string; label: st
 const withCounts = (counts: Record<string, number> | undefined, all: string, label: (key: string) => string | null = key => key): [string, string][] =>
   [["", all], ...Object.entries(counts ?? {}).flatMap(([key, count]): [string, string][] => { const text = label(key); return text ? [[key, `${text} (${count})`]] : []; })];
 
-export function DiscoveredCompanyJobs({ company }: { company: Pick<DiscoveredCompany, "name" | "domain"> }) {
-  return <DiscoveredCompanyJobsContent key={`${company.domain}|${company.name}`} company={company} />;
+type DiscoveredCompanyJobsProps = {
+  company: Pick<DiscoveredCompany, "name" | "domain">;
+  initialContent?: ReactNode;
+  embedded?: boolean;
+};
+
+export function DiscoveredCompanyJobs(props: DiscoveredCompanyJobsProps) {
+  return <DiscoveredCompanyJobsContent key={`${props.company.domain}|${props.company.name}`} {...props} />;
 }
 
-function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCompany, "name" | "domain"> }) {
+function DiscoveredCompanyJobsContent({ company, initialContent, embedded = false }: DiscoveredCompanyJobsProps) {
   const id = useId();
   const online = useOnlineStatus();
   const [keyword, setKeyword] = useState("");
@@ -109,28 +116,34 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
   const clear = () => { setKeyword(""); setFilters(NO_FILTERS); trackClarityEvent("journey_discovered_jobs_filtered"); };
   const websiteUrl = `https://${company.domain}`;
   const [, navigate] = useLocation();
+  const [storageError, setStorageError] = useState(false);
   // D-439: every listed job can start a waiting request for this company, with the job's link filled in.
   const askForJob = (job: DiscoveredJob) => {
-    saveAskPrefill({ companySlug: null, targetRoleUrl: job.applyUrl, note: "", discoveredCompany: { name: company.name, domain: company.domain } });
+    const saved = saveAskPrefill({ companySlug: null, targetRoleUrl: job.applyUrl, note: "", discoveredCompany: { name: company.name, domain: company.domain } });
+    setStorageError(!saved);
+    if (!saved) return;
     trackClarityEvent("journey_job_picked");
     navigate("/ask");
   };
 
+  // Parent owns identity/freshness. A successful ordinary result supersedes the snapshot,
+  // including no readable board or zero jobs; never revive it on a later failed refresh.
+  const fallback = !hasFilters && (!first || first.state === "degraded") ? initialContent : undefined;
   let body;
   if (!online && !first) {
-    body = <p role="status" className="mt-4 text-g-meta text-g-ink-2">You’re offline. Connect to load {company.name}’s jobs.</p>;
+    body = <><p role="status" className="mt-4 text-g-meta text-g-ink-2">You’re offline. {fallback ? "Showing the source-checked jobs already loaded below." : `Connect to load ${company.name}’s jobs.`}</p>{fallback}</>;
   } else if (query.isPending || (query.isPlaceholderData && listed)) {
-    body = <div role="status" aria-label={`Loading ${company.name} jobs`}><GoalSkeletonRows density="company" count={3} className="mt-4 px-0" /></div>;
+    body = fallback ?? <div role="status" aria-label={`Loading ${company.name} jobs`}><GoalSkeletonRows density="company" count={3} className="mt-4 px-0" /></div>;
   } else if (query.isError && !query.isFetchNextPageError) {
-    body = <div role="alert" className="mt-4">
-      <p className="text-g-meta text-g-ink-2">We couldn’t load {company.name}’s jobs.</p>
+    body = <><div role="alert" className="mt-4">
+      <p className="text-g-meta text-g-ink-2">{fallback ? `We couldn’t refresh ${company.name}’s jobs. The source-checked jobs below are still current.` : `We couldn’t load ${company.name}’s jobs.`}</p>
       <GoalButton variant="ghost" flush className="mt-1" busy={query.isFetching} busyLabel="Trying again…" disabledReason={!online ? "Go online to try again" : undefined} onClick={() => { void query.refetch(); }}>Try again</GoalButton>
-    </div>;
+    </div>{fallback}</>;
   } else if (first?.state === "degraded") {
-    body = <div role="status" className="mt-4">
-      <p className="text-g-meta text-g-ink-2">We couldn’t reach {company.name}’s careers board just now, so we can’t say yet which jobs it lists.</p>
-      <GoalButton variant="ghost" flush className="mt-1" busy={query.isFetching} busyLabel="Trying again…" onClick={() => { void query.refetch(); }}>Try again</GoalButton>
-    </div>;
+    body = <><div role="status" className="mt-4">
+      <p className="text-g-meta text-g-ink-2">{fallback ? `We couldn’t refresh ${company.name}’s careers board just now. The source-checked jobs below are still current.` : `We couldn’t reach ${company.name}’s careers board just now, so we can’t say yet which jobs it lists.`}</p>
+      <GoalButton variant="ghost" flush className="mt-1" busy={query.isFetching} busyLabel="Trying again…" disabledReason={!online ? "Go online to try again" : undefined} onClick={() => { void query.refetch(); }}>Try again</GoalButton>
+    </div>{fallback}</>;
   } else if (first?.state === "none") {
     body = <div className="mt-4 text-g-meta text-g-ink-2">
       <p>No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>
@@ -152,11 +165,11 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
           <div className="min-w-0 flex-1">
             <h3 className="break-words text-g-label text-g-ink">{job.title}</h3>
             <p className="mt-1 break-words text-g-meta text-g-ink-3">{jobMeta(job)}</p>
-            <p className="mt-2 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel("none", company.name)}</p>
+            {!embedded ? <p className="mt-2 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel("none", company.name)}</p> : null}
             {job.publishedAt ? <p className="mt-1 text-g-meta text-g-ink-3">Posted <GoalNum>{formatDay(job.publishedAt)}</GoalNum></p> : null}
           </div>
           <div className="flex shrink-0 flex-col items-start gap-1 gdesk:items-end">
-            {DISCOVERED_REQUEST_ENABLED ? <GoalButton variant="outline" onClick={() => askForJob(job)}>Ask for a referral</GoalButton> : null}
+            {DISCOVERED_REQUEST_ENABLED ? <GoalButton variant="outline" aria-label={embedded ? `Request a referral for ${job.title}` : undefined} onClick={() => askForJob(job)}>Ask for a referral</GoalButton> : null}
             <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" aria-label={`Apply on the careers site for ${job.title}`} className={`inline-flex min-h-11 items-center text-g-meta ${TEXT_LINK}`}>Apply on the careers site<span className="sr-only"> (opens in a new tab)</span></a>
           </div>
         </li>)}
@@ -170,10 +183,11 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
   const facets = first?.facets;
   return (
     <section aria-label={`Jobs at ${company.name}`} data-testid="discovered-company-jobs" className="mt-6">
-      <h2 className="text-g-heading text-g-ink">Jobs at {company.name}</h2>
+      {!embedded ? <h2 className="text-g-heading text-g-ink">Jobs at {company.name}</h2> : null}
       {listed && first?.source ? <p className="mt-1 text-g-meta text-g-ink-3">
         <GoalNum className="text-g-ink-2">{first.total}</GoalNum> open {first.total === 1 ? "job" : "jobs"} on {company.name}’s public {PROVIDER_LABELS[first.source.provider]} careers board. You apply on the company’s own site.{" "}
         <a href={first.source.boardUrl} target="_blank" rel="noopener noreferrer" className={TEXT_LINK}>Open the careers board<span className="sr-only"> (opens in a new tab)</span></a>
+        {embedded && first.checkedAt ? <> · Checked <GoalNum>{formatDay(first.checkedAt)}</GoalNum></> : null}
       </p> : null}
       {first?.state !== "none" ? <CareersPageLinkView companyName={company.name} careersUrl={careersLink} className="mt-1" /> : null}
       {listed && first && first.total > 0 ? <div className="mt-4 grid min-w-0 gap-3">
@@ -187,6 +201,7 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
         </div>
         {hasFilters ? <GoalButton variant="ghost" flush className="justify-self-start" onClick={clear}>Clear filters</GoalButton> : null}
       </div> : null}
+      {storageError ? <p role="alert" className="mt-3 text-g-meta text-g-ink-2">We couldn’t save your company and role for the request. Allow session storage in your browser and try again. Nothing was sent.</p> : null}
       <div aria-live="polite">{body}</div>
     </section>
   );
