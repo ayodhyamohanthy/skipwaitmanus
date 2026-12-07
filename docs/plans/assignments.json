@@ -1949,7 +1949,18 @@
     "design/goal-ui/captures/seeker-meanwhile/**",
     "docs/plans/TOP-features.md",
     "docs/plans/assignments.json",
-    "AGENTS.md"
+    "AGENTS.md",
+    "scripts/live-qa-meanwhile.mjs",
+    "scripts/liveQaMeanwhile.mjs",
+    "scripts/liveQaMeanwhileBrowser.mjs",
+    "scripts/liveQaMeanwhile.test.ts",
+    "scripts/liveQaMeanwhileRunner.test.ts",
+    "scripts/liveQaWorkflows.test.ts",
+    "scripts/liveQaJourneys.test.ts",
+    "scripts/liveQaNetwork.test.ts",
+    ".github/workflows/live-qa.yml",
+    "docs/DECISIONS.md",
+    "docs/plans/DECISION-REVIEW.md"
    ],
    "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates."
   },
@@ -16292,7 +16303,7 @@
   {
    "row": "ROADMAP",
    "packet": "docs/plans/TOP-features.md",
-   "syncedTo": "D-475",
+   "syncedTo": "D-478",
    "status": "todo",
    "epic": "ROADMAP",
    "id": "MATCH-best-bets",
@@ -16310,9 +16321,26 @@
     "shared/bestBets.test.ts",
     "client/src/components/home/BestBets.tsx",
     "client/src/components/home/BestBets.test.tsx",
-    "docs/plans/TOP-features.md"
+    "docs/plans/TOP-features.md",
+    "server/bestBetsStore.ts",
+    "server/bestBetsStore.test.ts",
+    "server/bestBetsRoutes.ts",
+    "server/bestBetsRoutes.test.ts",
+    "server/_core/index.ts",
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "client/src/pages/bestBets.integration.test.tsx",
+    "client/src/components/goal/goalBoundary.test.ts",
+    "client/src/test/goalPagesBoundary.test.ts",
+    "design/goal-ui/captures/match-best-bets/**",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/PRD.md",
+    "docs/BRIEF.md",
+    "AGENTS.md",
+    ".env.example"
    ],
-   "note": "Switch BEST_BETS_ENABLED off. Deterministic matching, no paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+   "note": "D-475 (4) reopens this dark build under D-456; the D-461 go-live parking hold is superseded. BEST_BETS_ENABLED stays default-off as the shared source constant in shared/bestBets.ts, with no environment override. Saved-profile-only role/title, experience-band and location preferences; deterministic fit-first ranking with current capacity only as a tie-break, no resume/provider call or paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search. First integration-scope registration checked through D-478; runtime/local tests/required CI/canonical activation remain unverified/in progress. MATCH-best-bets-release retains its own flip gates."
   },
   {
    "id": "MATCH-best-bets-release",
@@ -18479,7 +18507,9 @@
     "client/src/components/accountMenu.language.test.tsx",
     "client/src/components/goal/goalLanguage.test.tsx",
     "client/src/pages/goal/settings/regionSection.language.test.tsx",
-    "shared/i18n/hi.test.ts"
+    "shared/i18n/hi.test.ts",
+    "shared/i18n/catalog.ts",
+    "shared/i18n/locales/**"
    ],
    "note": "Coordinator request Dec 7 2026: i18n foundation on the existing D-093 system, no i18next, sign-in founder-locked; landing locale twins follow the guides pattern; es/pt registered reviewed:false (hidden) until a recorded native-level review; each landing PR gated on an independent reviewer. Wave A registry+resolver, wave B Spanish landing, wave C Portuguese landing."
   }
