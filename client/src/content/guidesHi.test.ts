@@ -32,6 +32,6 @@ describe("Hindi guides", () => {
 
   it("makes no unverified claim: no rupee amounts, no checkout provider, no rivals", () => {
     const text = JSON.stringify(HI_GUIDES);
-    expect(text).not.toMatch(/₹|Rs\.?\s?\d|Razorpay|LinkedIn Premium|Naukri|Indeed/i);
+    expect(text).not.toMatch(/₹|रुपये|रुपए|रुपया|Rs\.?\s?\d|Razorpay|LinkedIn Premium|Naukri|Indeed/i);
   });
 });

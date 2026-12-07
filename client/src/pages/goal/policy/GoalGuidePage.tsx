@@ -18,7 +18,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
   const related = hindi ? HI_GUIDES.filter(candidate => candidate.route !== guide.route) : relatedGuides(guide);
   const twin = hreflangFor(route.route)?.find(item => item.hreflang === (hindi ? "en" : "hi"));
   return (
-    <GoalStaticFrame>
+    <GoalStaticFrame chromeLang={hindi ? "en" : undefined}>
       <div data-testid="goal-policy" data-skipwait-screen={guide.route}>
         <GoalBreadcrumbs path={route.route} />
         <header className="mt-6">

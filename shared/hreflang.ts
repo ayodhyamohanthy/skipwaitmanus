@@ -1,7 +1,7 @@
 /**
  * English and Hindi twins. One table drives the <html lang>, the hreflang links
- * in the prerendered head and the client head, and the sitemap alternates, so a
- * pair cannot be declared on one side only (search engines ignore one-way pairs).
+ * in the prerendered head and the client head, and the visible twin link on each
+ * page, so a pair cannot be declared on one side only (search engines ignore one-way pairs).
  * No IP redirect: every visitor gets the URL they asked for.
  */
 export const HI_TWINS: readonly { readonly en: string; readonly hi: string }[] = [

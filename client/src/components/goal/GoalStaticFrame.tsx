@@ -29,12 +29,14 @@ export type GoalStaticFrameProps = {
   /** One honest status line for the page (dot + text), e.g. "Free to read". */
   status?: string;
   children: ReactNode;
+  /** Language of the header and footer text (English), set when the page body is in another language. */
+  chromeLang?: string;
 };
 
-export function GoalStaticFrame({ status, children }: GoalStaticFrameProps) {
+export function GoalStaticFrame({ status, children, chromeLang }: GoalStaticFrameProps) {
   return (
     <div className="min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
-      <header className="border-b border-g-hairline bg-g-surface">
+      <header lang={chromeLang} className="border-b border-g-hairline bg-g-surface">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-5">
           <a href="/" aria-label="skipwait.me home" className="inline-flex items-center">
             <img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-4 w-auto gdesk:h-5" />
@@ -58,7 +60,7 @@ export function GoalStaticFrame({ status, children }: GoalStaticFrameProps) {
         </p>
       ) : null}
       <main className="mx-auto max-w-3xl px-5 py-8">{children}</main>
-      <footer className="border-t border-g-hairline">
+      <footer lang={chromeLang} className="border-t border-g-hairline">
         <div className="mx-auto max-w-3xl px-5 py-8">
           <nav aria-label="Policies" className="flex flex-wrap gap-x-4 gap-y-2 text-g-meta text-g-ink-2">
             {FRAME_FOOTER.map(item => (
