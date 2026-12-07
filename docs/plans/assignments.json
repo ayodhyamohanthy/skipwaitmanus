@@ -18492,7 +18492,13 @@
     "server/appTitle.test.ts",
     "client/public/llms.txt",
     "client/public/llms-full.txt",
-    "design/goal-ui/captures/i18n-es-pt/**"
+    "design/goal-ui/captures/i18n-es-pt/**",
+    "client/src/components/accountMenu.language.test.tsx",
+    "client/src/components/goal/goalLanguage.test.tsx",
+    "client/src/pages/goal/settings/regionSection.language.test.tsx",
+    "shared/i18n/hi.test.ts",
+    "shared/i18n/catalog.ts",
+    "shared/i18n/locales/**"
    ],
    "note": "Coordinator request Dec 7 2026: i18n foundation on the existing D-093 system, no i18next, sign-in founder-locked; landing locale twins follow the guides pattern; es/pt registered reviewed:false (hidden) until a recorded native-level review; each landing PR gated on an independent reviewer. Wave A registry+resolver, wave B Spanish landing, wave C Portuguese landing."
   }
