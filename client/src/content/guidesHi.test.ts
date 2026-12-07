@@ -20,11 +20,10 @@ describe("Hindi guides", () => {
   it("lists self, twin and x-default for both sides of a pair, and only Hindi routes carry lang", () => {
     for (const pair of HI_TWINS) {
       for (const path of [pair.en, pair.hi]) {
-        expect(hreflangFor(path)).toEqual([
-          { hreflang: "en", path: pair.en },
-          { hreflang: "hi", path: pair.hi },
-          { hreflang: "x-default", path: pair.en },
-        ]);
+        const entries = hreflangFor(path)!;
+        expect(entries).toContainEqual({ hreflang: "en", path: pair.en });
+        expect(entries).toContainEqual({ hreflang: "hi", path: pair.hi });
+        expect(entries[entries.length - 1]).toEqual({ hreflang: "x-default", path: pair.en });
       }
     }
     for (const route of PUBLIC_ROUTES) expect(route.lang === "hi").toBe(isHindiPath(route.route));

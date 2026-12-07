@@ -13,6 +13,7 @@ import { useGoalShellMeta } from "@/components/goal/useGoalShellMeta";
 import { GoalLanguageConsent } from "@/components/goal/GoalLanguageConsent";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
+import { useShellClaimOfferSlots } from "@/components/goal/GoalClaimOfferButton";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { useMemo, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
@@ -36,13 +37,19 @@ function initialsFor(name: string | null | undefined, email: string | null | und
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [path] = useLocation();
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, getToken } = useAuth();
   const { user } = useUser();
   const access = useReferrerAccess();
   // D-057 (§0b.8c): a server-verified referrer whose session is code_required keeps
   // the referrer navigation; the surfaces themselves show the in-place step-up.
   const verifiedReferrer = access.status === "verified" || access.status === "code_required";
   const onReferrerSurface = REFERRER_SURFACE.test(path);
+  const claimOfferSlots = useShellClaimOfferSlots({
+    isLoaded,
+    isSignedIn: Boolean(isSignedIn),
+    getToken,
+    onReferrerSurface,
+  });
 
   // One person-owned balance query for the whole app; the existing hook owns
   // its fetch, error and retry. A failed load says so, never 0 (D-222).
@@ -75,6 +82,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       credits={credits}
       referralCountLinked={!onReferrerSurface}
       currentPath={path}
+      claimOfferSlot={claimOfferSlots.desktop}
+      phoneClaimOfferSlot={claimOfferSlots.mobile}
       account={account}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
