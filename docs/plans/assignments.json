@@ -2224,11 +2224,12 @@
    "owns": [
     "drizzle/deploy/*_privacy_erasure_recovery.sql",
     "e2e/privacy-erasure-recovery-schema.e2e.ts",
+    "e2e/privacy-erasure-recovery-schema.fixture.ts",
     "docs/KIT_V4_BUILD_PLAN.md",
     "docs/plans/PRIVACY-erasure-recovery.md",
     "docs/plans/assignments.json"
    ],
-   "note": "0141_privacy_erasure_recovery.sql reserved December 7, 2026 on this branch; draft PR #2347. Empty additive recovery table per locked packet blueprint; no backfill/runtime/activation, and rollback retains receipts. Apply-twice, checksum, schema and production proof remain pending; required CI and production application/checksum/schema proof precede runtime consumers.",
+   "note": "0142_privacy_erasure_recovery.sql reserved December 7, 2026 on this branch; draft PR #2347. Empty additive recovery table per locked packet blueprint; no backfill/runtime/activation, and rollback retains receipts. Apply-twice, checksum, schema and production proof remain pending; required CI and production application/checksum/schema proof precede runtime consumers.",
    "epic": "ROADMAP"
   },
   {

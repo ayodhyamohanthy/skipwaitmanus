@@ -344,7 +344,7 @@ root proof, consumed liability, counters and receipts survive reruns and rollbac
 No backfill, wallet, provider or feature activation. Production guarded application,
 checksum/schema readback and readiness remain unverified before runtime landing.
 
-**Reserved December 7, 2026:** `0141_privacy_erasure_recovery.sql` for
+**Reserved December 7, 2026:** `0142_privacy_erasure_recovery.sql` for
 `PRIVACY-erasure-recovery-migration` on `agent/queue/privacy-erasure-recovery-migration`,
 reserved in draft [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347).
 The empty additive recovery table follows the locked packet blueprint; there is no
