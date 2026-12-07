@@ -196,6 +196,15 @@ Money rules in `docs/DECISIONS.md`:
 8. **Proof before "done" (founder, Oct 22 2026: "Don't give me a word, give me some kind of proof"; "Make this as a rule").** Nothing is reported done, ready or verified without proof the founder can see: a screenshot, or log or command output, from a real test run before handover (for UI, captures at 1280 and 390 from a clean browser; for server work, a real request or CI run link). Anything without that proof is labelled "unverified" in the report.
 9. **Subtasks, not whole priorities (D-223, Oct 27).** Split every priority into rows that one agent finishes alone. Each row has its own branch, lane, `owns` (the files it may touch), its parent as `epic`, and `dependsOn` only on rows whose output it needs. Each lands by itself on green required CI, behaviour-preserving or behind a switch that starts off, and the parent's release row turns the switch on after review. Split by owned files, never by step, and keep the hot shared files in as few rows as possible.
 
+## Referrer candidate search contracts (D-460/D-475)
+
+`shared/referrerSearch.ts` defines versioned consent snapshots, strict anonymous
+job-fact projections, complete canonical-person own-employer/block proof and
+bounded interest admission/transitions. Acceptance reuses the existing creator's
+candidate fields and confirmed allocation; schemas alone do not prove its runtime
+call or transaction. `REFERRER_SEARCH_ENABLED=false`; no route, migration,
+notification, money or UI activation. Handoff: `docs/plans/REFERRER-search.md`.
+
 ## 0. Active program (read first): goal-focused product build (D-120, D-150)
 - **North-star goal (owner, Oct 14 2026):** SkipWait becomes the go-to, preferred **global** site for job referrals — and gets people referred **faster**. Every task, design and decision must be justified by how it moves that goal.
 - **Long-range vision (owner, Dec 2 2026, D-446):** like Amazon started with books, SkipWait starts with job referrals and becomes the world's platform for introductions from verified insiders (verified work identity, private consent-based request rails, a private outcome record, agent access). Nothing beyond job referrals starts before the D-426 go-live gate, and no copy promises it (D-153). The extreme version, its evidence-gated ladder, the building blocks and the next builds are in [`docs/VISION.md`](./docs/VISION.md) (D-448).
