@@ -127,10 +127,11 @@ worker failed to start before Vitest's startup timeout on the busy host. An isol
 fork-pool rerun hit the same startup timeout without collecting a test, so the next
 focused check uses a thread pool with the repository's pinned en-US locale and
 passes all 10 client helper tests (82.24s, exit 0), for 202 focused REACH tests passed
-across the two completed runs. Both project/E2E typechecks remain running at this
-checkpoint. The temporary E2E typecheck initially failed to resolve Vite types outside
-the repository; its config was corrected without any source/dependency change.
-Required CI remains pending on the final candidate.
+across the two completed runs. The E2E-inclusive strict TypeScript check passes
+(exit 0); the full project check is still running at this checkpoint. The temporary
+E2E typecheck initially failed to resolve Vite types outside the repository; its
+config was corrected without any source/dependency change. Required CI remains
+pending on the final candidate.
 
 Registry validation passes through D-478; only REACH-ui/REACH-dashboard rows change,
 with all 772 IDs/order and unrelated rows preserved. Direct scope validation passes;
