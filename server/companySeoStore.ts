@@ -153,7 +153,7 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
           const result = inspect(row, row.domain, nowMs);
           if (result.status !== "corrupt" && time(row.updatedAt) <= cutoff) domains.add(row.domain);
         }
-        return [...domains];
+        return Array.from(domains);
       });
     },
     async listCurrent(afterDomain, limit, nowMs) {
