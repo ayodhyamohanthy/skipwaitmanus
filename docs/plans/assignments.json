@@ -2206,7 +2206,7 @@
    "lane": "privacy-erasure-recovery-migration",
    "branch": "agent/queue/privacy-erasure-recovery-migration",
    "status": "todo",
-   "syncedTo": "D-438",
+   "syncedTo": "D-478",
    "dependsOn": [
     "PRIVACY-erasure-recovery-contracts"
    ],
@@ -2217,7 +2217,7 @@
     "docs/plans/PRIVACY-erasure-recovery.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Allocate next free SQL number at build after checking main/open PRs. Additive, unique request/notice receipt, claim/version fences and minimized recipient lifecycle per contracts. Apply-twice and production migration proof before schema-dependent code; no activation.",
+   "note": "0141_privacy_erasure_recovery.sql reserved December 7, 2026 on this branch; draft PR #2347. Empty additive recovery table per locked packet blueprint; no backfill/runtime/activation, and rollback retains receipts. Apply-twice, checksum, schema and production proof remain pending; required CI and production application/checksum/schema proof precede runtime consumers.",
    "epic": "ROADMAP"
   },
   {
