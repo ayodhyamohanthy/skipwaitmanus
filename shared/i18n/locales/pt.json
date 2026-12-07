@@ -19,8 +19,8 @@
     },
     {
      "id": "asks",
-     "label": "Minhas solicitações",
-     "railLabel": "Minhas solicitações",
+     "label": "Minhas indicações",
+     "railLabel": "Minhas indicações",
      "icon": "send",
      "href": "/requests"
     },
@@ -344,7 +344,7 @@
      }
     ],
     "usedBy": "Ledger mostra o recibo mais o detalhe. Triage Desk e Signal mostram a linha mais o detalhe. Os mesmos dados nos dois casos.",
-    "placement": "Rodapé do drawer, visível desde que ele abre, ao lado ou acima de Enviar solicitação.",
+    "placement": "Rodapé do painel, visível desde que ele abre, ao lado ou acima de Enviar solicitação.",
     "source": "Help.tsx linha 13 (regra em produção). Plano Free: 3 créditos por mês civil, 3 solicitações abertas por vez (shared/planCatalog.ts)."
    },
    "primaryAction": {
@@ -1047,11 +1047,11 @@
  "shareImpact": {
   "heading": "Seu impacto, compartilhável",
   "intro": "Um cartão para sua bio ou sua próxima postagem. Somente o nome de tela: nenhum solicitante jamais aparece.",
-  "verifiedLine": "{screenName} · Verificado na {company}",
+  "verifiedLine": "{screenName} · Verificado · {company}",
   "referredBig": "{count} indicações",
   "referredBigOne": "{count} indicação",
   "referredBigZero": "Nenhuma indicação",
-  "referredLine": "para a {company} este mês.",
+  "referredLine": "para {company} este mês.",
   "medianReplyValue": "{hours}h",
   "medianReplyLabel": "mediana da primeira resposta, todo o período",
   "acceptRateValue": "{pct}%",
@@ -1063,7 +1063,7 @@
  },
  "shareWin": {
   "heading": "Compartilhar a conquista?",
-  "intro": "Sua solicitação foi aceita na {company}. Conte às pessoas se quiser: é sempre sua escolha.",
+  "intro": "Sua solicitação foi aceita em {company}. Conte às pessoas se quiser: é sempre sua escolha.",
   "badgeAccepted": "Aceita",
   "badgeReferred": "Indicada",
   "quote": "Alguém que trabalha lá está me recomendando. Pedi pelo skipwait.me: meu nome ficou privado até dizerem sim.",
@@ -1074,7 +1074,7 @@
   "note": "Nada se publica sozinho. O cartão nunca nomeia seu indicador: a ajuda dele fica entre vocês dois, a menos que ele diga o contrário."
  },
  "companySignal": {
-  "intro": "O que quem pede pode esperar aqui: de atividade real, atualizado todo mês.",
+  "intro": "O que quem pede pode esperar aqui, com base em atividade real, atualizada todo mês.",
   "usualFirstReply": "primeira resposta habitual",
   "answeredThisMonth": "solicitações respondidas este mês",
   "referrersInside": "indicadores dentro",
