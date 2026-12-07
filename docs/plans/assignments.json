@@ -18431,6 +18431,7 @@
     "shared/hreflang.ts",
     "client/src/App.tsx",
     "client/src/lib/goalSurfaces.ts",
+    "client/src/lib/landingLocale.ts",
     "client/src/lib/seo.ts",
     "client/src/pages/GoalLanding.tsx",
     "client/src/pages/GoalLandingV9.tsx",
