@@ -209,3 +209,4 @@ Packet first: the seeker's own connections export, matched in memory against dir
 - PUSH-notifications: packet prepared — GPT-6.1 Sol · 3f3c — 2026-12-02 — claim `50228ce23`; six file-owned v1 children and retained release; runtime, migration, secure keys, legal/device readiness and activation remain unimplemented/unverified.
 - SHARE-impact-card-ui: packet prepared — GPT-6.1 Sol · 9bcb — 2026-12-04 — goal-home mount and copy/error states remain unimplemented and default-off.
 - SHARE-impact-card-release: packet takeover — Codex GPT-6 · 203a — 2026-12-04 — prior draft `d954c2d37` preserved, claim `92e46f919`; safety/UI children, guarded local ready proof and canonical demo suppression specified. Runtime, activation and release acceptance remain unverified.
+- AGENT-release: takeover — ZCode GPT-6.1 Sol · 8355 — 2026-12-07 — D-412 takeover `f073c555d`; current main integrated; D-178 section 8 sandbox/captures/live proof remains **UNVERIFIED**.

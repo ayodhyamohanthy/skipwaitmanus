@@ -5,7 +5,8 @@
 // Titles, descriptions and canonical URLs are declared per route in
 // @shared/publicRoutes so the <head> a crawler reads cannot drift from the
 // no-JavaScript HTML the build writes.
-import { breadcrumbJsonLd } from "@shared/publicRoutes";
+import { breadcrumbJsonLd, publicRoute } from "@shared/publicRoutes";
+import { hreflangFor } from "@shared/hreflang";
 
 const SITE = "https://skipwait.me";
 const SUFFIX = " · skipwait.me";
@@ -38,6 +39,15 @@ export function applySeo(input: { title?: string; fullTitle?: string; descriptio
   upsertMeta("property", "og:title", title);
   upsertMeta("property", "og:url", url);
   upsertCanonical(url);
+  document.documentElement.lang = publicRoute(path)?.lang ?? "en";
+  document.head.querySelectorAll("link[rel=alternate][hreflang]").forEach(stale => stale.remove());
+  for (const item of hreflangFor(path) ?? []) {
+    const link = document.createElement("link");
+    link.rel = "alternate";
+    link.hreflang = item.hreflang;
+    link.href = `${SITE}${item.path}`;
+    document.head.appendChild(link);
+  }
 
   // Every script this module owns is tagged so a route change clears all of
   // them. A route's own structured data and its breadcrumb trail are separate
