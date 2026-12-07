@@ -84,6 +84,7 @@ describe("PlansV2Connected early bird audience boundary (D-055, D-474)", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Choose your referrers." })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Beta early bird offer" })).toBeNull();
     expect(screen.queryByText(EARLY_BIRD_OFFER_COPY.heading)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/early bird|most popular/i);
     expect(screen.getAllByText("Checkout not switched on yet")).toHaveLength(PLAN_FAMILY.length);
     const purchaseAction = /^(claim|buy|apply)\b/i;
     expect(screen.queryAllByRole("button", { name: purchaseAction })).toEqual([]);

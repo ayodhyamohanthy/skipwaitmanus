@@ -70,7 +70,7 @@ function BandRow({ planId }: { planId: PlanFamilyId }) {
 
 function FreePlanCard({ book }: { book: PlanPriceBook }) {
   return (
-    <section aria-label="Free" className="flex flex-col rounded-2xl border border-g-hairline bg-g-surface p-4 gdesk:p-6">
+    <section aria-label="Free" className="flex flex-col rounded-2xl border border-g-hairline bg-g-surface p-4 max-gdesk:order-1 gdesk:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex w-fit rounded-full border border-g-hairline bg-g-surface-sunken px-2.5 py-0.5 text-g-badge font-medium text-g-ink-2">Always free to start</span>
       </div>
@@ -110,11 +110,13 @@ function PlanCard({ planId, book, sales, phoneHidden, earlyBirdEnabled }: { plan
       data-featured={isPopular ? "true" : undefined}
       className={`flex flex-col rounded-2xl bg-g-surface p-4 gdesk:p-6 ${isPopular ? "border-2 border-g-ink" : "border border-g-hairline"}${phoneHidden ? " max-gdesk:hidden" : ""}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 max-gdesk:mb-2">
-        <span className={`inline-flex w-fit rounded-full px-2.5 py-0.5 text-g-badge font-semibold ${isPopular ? "bg-g-ink text-g-surface" : "border border-g-hairline bg-g-surface-sunken text-g-ink-2"}`}>
-          {isPopular ? "Beta early bird · Most popular" : entry.byApplication ? "Beta early bird · By application" : "Beta early bird"}
-        </span>
-      </div>
+      {earlyBirdEnabled ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 max-gdesk:mb-2">
+          <span className={`inline-flex w-fit rounded-full px-2.5 py-0.5 text-g-badge font-semibold ${isPopular ? "bg-g-ink text-g-surface" : "border border-g-hairline bg-g-surface-sunken text-g-ink-2"}`}>
+            {entry.byApplication ? `${EARLY_BIRD_OFFER_COPY.cardBadge} · By application` : EARLY_BIRD_OFFER_COPY.cardBadge}
+          </span>
+        </div>
+      ) : null}
       {/* On a phone the plan picker right above already names the plan. */}
       <p className="mt-3 font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3 max-gdesk:sr-only">{entry.label}</p>
       <h2 className="mt-2 text-[22px] font-semibold leading-tight tracking-[-0.01em] max-gdesk:mt-0 max-gdesk:text-[19px]">{copy.tagline}</h2>
@@ -201,18 +203,22 @@ export default function PlansV2({ book = "INR", onBookChange, sales, offerHighli
   const shown = picked ?? recommended;
   return (
     <div className="mx-auto max-w-[1200px] px-5 py-6 gdesk:px-8 gdesk:py-12">
-      <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-g-hairline bg-g-surface px-3 py-1 text-g-badge font-medium text-g-ink-2">
-        <span className="rounded-g-control bg-g-ink px-1.5 py-0.5 font-g-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-g-surface">Beta</span>
-        <span>Early bird pricing — lock in founding rates while your membership stays active</span>
-      </div>
+      {earlyBirdEnabled ? (
+        <div className={`inline-flex flex-wrap items-center gap-2 rounded-full border border-g-hairline bg-g-surface px-3 py-1 text-g-badge font-medium text-g-ink-2${offerHighlight ? " max-gdesk:hidden" : ""}`}>
+          <span className="rounded-g-control bg-g-ink px-1.5 py-0.5 font-g-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-g-surface">Beta</span>
+          <span>Early bird pricing — lock in founding rates while your membership stays active</span>
+        </div>
+      ) : null}
       {earlyBirdEnabled && offerHighlight ? (
-        <section aria-label="Beta early bird offer" className="mt-4 rounded-2xl border border-g-ink bg-g-surface-sunken p-4 gdesk:p-5">
-          <p className="flex items-center gap-2 text-g-label font-semibold text-g-ink">
-            <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
-            <span>{EARLY_BIRD_OFFER_COPY.heading}</span>
-          </p>
-          <p className="mt-1 text-g-small text-g-ink-2">{EARLY_BIRD_OFFER_COPY.rateLock}</p>
-          <p className="mt-1 text-g-meta text-g-ink-3">{EARLY_BIRD_OFFER_COPY.summary}</p>
+        <section aria-label="Beta early bird offer" className="mt-4 rounded-2xl border border-g-ink bg-g-surface-sunken px-4 gdesk:px-5">
+          <details>
+            <summary className="g-hit flex min-h-11 cursor-pointer items-center gap-2 py-2 text-g-label font-semibold text-g-ink">
+              <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+              <span>{EARLY_BIRD_OFFER_COPY.heading}</span><span className="text-g-meta font-normal">— terms</span>
+            </summary>
+            <p className="mt-1 text-g-small text-g-ink-2">{EARLY_BIRD_OFFER_COPY.rateLock}</p>
+            <p className="mt-1 pb-4 text-g-meta text-g-ink-3">{EARLY_BIRD_OFFER_COPY.summary}</p>
+          </details>
         </section>
       ) : null}
       <div className="mt-4 flex flex-col gap-4 gdesk:flex-row gdesk:items-end gdesk:justify-between">

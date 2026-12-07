@@ -567,7 +567,7 @@
       "lane": "offer-early-bird-release",
       "branch": "agent/queue/offer-early-bird-release",
       "status": "todo",
-      "syncedTo": "D-474",
+      "syncedTo": "D-480",
       "dependsOn": [
         "OFFER-claim-button-shell",
         "OFFER-early-bird-pricing-ui"
@@ -576,6 +576,15 @@
       "owns": [
         "shared/earlyBirdOffer.ts",
         "shared/earlyBirdOffer.test.ts",
+        "client/src/components/goal/GoalClaimOfferButton.tsx",
+        "client/src/components/goal/goalClaimOfferButton.test.tsx",
+        "client/src/pages/PlansV2.tsx",
+        "client/src/pages/PlansV2.test.tsx",
+        "client/src/pages/PlansV2Connected.tsx",
+        "client/src/pages/PlansV2Connected.test.tsx",
+        "client/src/pages/goal/pricing/GoalPricing.tsx",
+        "client/src/pages/pricingGoal.test.tsx",
+        "docs/plans/DECISION-REVIEW.md",
         "design/goal-ui/captures/early-bird-offer/**",
         "docs/plans/OFFER-early-bird-claim.md",
         "docs/plans/assignments.json"

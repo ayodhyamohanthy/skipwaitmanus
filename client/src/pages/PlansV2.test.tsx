@@ -160,7 +160,7 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
 
   it("D-477: shows 4 columns (Free + 3 bands), BETA Early bird pill, highlighted Mid to Senior, and inline INR/USD currency switcher", () => {
     window.history.pushState({}, "", "/plans");
-    render(<PlansV2 book="INR" />);
+    render(<PlansV2 book="INR" earlyBirdEnabled />);
     expect(screen.getByText(/Early bird pricing/)).toBeTruthy();
     expect(screen.getByRole("region", { name: "Free" }).textContent).toContain("₹0");
     expect(screen.getByRole("region", { name: "Mid to Senior" }).getAttribute("data-featured")).toBe("true");
@@ -188,5 +188,17 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     );
     expect(screen.getByRole("region", { name: "Beta early bird offer" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /^Claim / }).length).toBe(2);
+    expect(document.body.textContent).not.toMatch(/most popular/i);
+    const terms = screen.getByRole("region", { name: "Beta early bird offer" }).querySelector("details");
+    expect(terms?.open).toBe(false);
+    expect(screen.getByRole("region", { name: "Beta early bird offer" }).textContent).toContain("A lapse ends the rate lock.");
+    expect(screen.getByRole("region", { name: "Free" }).className).toContain("max-gdesk:order-1");
+  });
+
+  it("keeps all early-bird promotion off when disabled, including a carried offer link", () => {
+    render(<PlansV2 book="INR" earlyBirdEnabled={false} offerHighlight />);
+    expect(screen.queryByRole("region", { name: "Beta early bird offer" })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/early bird|most popular/i);
+    expect(screen.getByRole("region", { name: "Mid to Senior" }).getAttribute("data-featured")).toBe("true");
   });
 });
