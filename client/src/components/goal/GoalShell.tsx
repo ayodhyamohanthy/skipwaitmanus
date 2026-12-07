@@ -37,6 +37,8 @@ export type GoalShellProps = {
   currentPath?: string;
   /** Reserved bottom-left sidebar slot for Claim offer pill (OFFER-claim-button-shell). */
   claimOfferSlot?: ReactNode;
+  /** Compact mobile top-bar slot for Claim offer pill when enabled (OFFER-claim-button-shell). */
+  phoneClaimOfferSlot?: ReactNode;
   /** Reserved bottom-left sidebar slot for Give Feedback trigger (FEEDBACK-ui). */
   feedbackSlot?: ReactNode;
   /** Flagged sidebar routes shown only when explicitly enabled (`D-153` zero dead ends). */
@@ -159,6 +161,7 @@ export function GoalShell({
   drawer,
   currentPath,
   claimOfferSlot,
+  phoneClaimOfferSlot,
   feedbackSlot,
   warmPathsHref = null,
   agentsHref = null,
@@ -276,6 +279,7 @@ export function GoalShell({
         </span>
         <h1 className="max-gdesk:hidden text-g-meta text-g-ink-3">{pageTitle}</h1>
         <span className="ml-auto flex items-center gap-2">
+          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden">{phoneClaimOfferSlot}</span> : null}
           {languagePicker}
           <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={referralCountLinked} /></span>
           <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>

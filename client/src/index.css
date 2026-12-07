@@ -392,3 +392,25 @@ html[lang="hi"] {
 .share-win-ghost{background:transparent;color:var(--foreground);border:1px solid var(--border)}
 .share-win-primary:focus-visible,.share-win-ghost:focus-visible{outline:2px solid var(--foreground);outline-offset:3px}
 .share-win-card .sharecard__status{display:flex;align-items:center;gap:7px;color:var(--foreground);font-family:var(--font-label)}
+
+/* LANDING-global-trust: globe stage, tiles and the page-level motion state. Transform and opacity only. */
+.sw-globe-stage { position: relative; width: 100%; max-width: 440px; aspect-ratio: 680 / 660; margin-inline: auto; }
+.sw-globe-drift { position: absolute; inset: 0; }
+@keyframes sw-globe-in { from { opacity: 0; } to { opacity: 1; } }
+.sw-globe-art, .sw-globe-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sw-globe-art { animation: sw-globe-in 1.2s ease both; }
+/* Tiles appear only once the globe art is in, so logos never float without the globe. */
+.sw-globe-tile { opacity: 0; transition: opacity 0.4s ease; }
+.sw-globe-stage[data-art="true"] .sw-globe-tile { opacity: 1; }
+.sw-globe-tile { position: absolute; display: flex; align-items: center; justify-content: center; border: 1px solid var(--g-hairline); border-radius: 10px; background: var(--g-surface); }
+.sw-globe-tile img { height: 52%; width: auto; max-width: 78%; object-fit: contain; filter: grayscale(1); opacity: 0.8; }
+@keyframes sw-globe-drift { from { transform: rotate(-2deg) scale(1); } to { transform: rotate(2deg) scale(1.015); } }
+html[data-landing-motion] .sw-globe-drift { animation: sw-globe-drift 26s ease-in-out infinite alternate; }
+html[data-landing-motion="paused"] .sw-globe-drift, html[data-landing-away] .sw-globe-drift { animation-play-state: paused; }
+/* Phones: the globe sits below the actions, so it renders only when scrolled to (its box stays reserved). */
+.sw-globe-defer { content-visibility: auto; contain-intrinsic-size: auto 300px; }
+/* The logo rotator stands on its first logo until the page can run and pause it (no unpausable loop without JavaScript). */
+html:not([data-landing-motion]) .sw-logo-slot img { animation: none; opacity: 0; }
+html:not([data-landing-motion]) .sw-logo-slot img:first-child { opacity: 0.9; }
+html[data-landing-motion="paused"] .sw-logo-slot img, html[data-landing-away] .sw-logo-slot img { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .sw-globe-drift { animation: none !important; } }
