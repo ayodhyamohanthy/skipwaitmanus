@@ -118,7 +118,7 @@ with no API, persistence or authentication contract changes.
   boot handoff; preserve public-route output and escaping outside the landing.
 - `client/src/index.css`: scoped landing motion only, existing `--g-*` tokens;
   no global reskin, font, library, video or WebGL overhead.
-- New `client/public/brand/landing/globe.svg` and `client/public/brand/landing/README.md`.
+- New `client/src/brand/globeArt.ts` (inline vector art, never an LCP candidate, no extra request) and `client/public/brand/landing/README.md`.
 - Existing tests: `client/src/pages/GoalLandingV9.test.tsx`,
   `client/src/pages/landingMobileChoice.test.tsx`,
   `client/src/pages/home.snapshotParity.test.tsx`,
