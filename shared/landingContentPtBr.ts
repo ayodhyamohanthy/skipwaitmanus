@@ -34,7 +34,7 @@ const FAQ_PT_BR: LandingContent["faq"] = [
 
 export const LANDING_PT_BR: LandingContent = {
   title: "Consiga uma indicação de um funcionário verificado",
-  summary: "Com uma indicação é muito mais provável conseguir uma entrevista. skipwait.me é a plataforma onde funcionários verificados indicam candidatos.",
+  summary: "Uma indicação pode aumentar suas chances de conseguir uma entrevista. skipwait.me é uma plataforma onde funcionários verificados indicam candidatos.",
   h1Lines: ["Indicações de emprego privadas.", "Um caminho mais humano"],
   h1: "Indicações de emprego privadas. Um caminho mais humano.",
   heroLeadParts: ["Conecte-se com pessoas dentro das empresas onde você quer entrar.", "Uma apresentação real. Não mais uma candidatura no vazio."],
@@ -134,7 +134,7 @@ export const LANDING_PT_BR: LandingContent = {
     seekerPlaceholder: "Buscar empresas",
     navHowItGoes: "Como funciona",
     navFairRules: "Regras justas",
-    navGiveReferral: "Dê uma indicação",
+    navGiveReferral: "Indique alguém",
     menuLabel: "Menu",
     cookieStrong: "Cookies, sem rodeios.",
     cookieBody: "Os essenciais mantêm você conectado. As analíticas opcionais nos ajudam a melhorar: nunca são vendidas, nunca anúncios.",
