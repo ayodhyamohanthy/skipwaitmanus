@@ -2420,6 +2420,24 @@ remain separate. Loop L6; measure successful additions and recovery, never an
 invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
 journey and entry/review docs use D-370's edit scope without changing other rows.
 
+## December 6 external-posting receiver execution receipt (D-427/D-475)
+
+Official `EXTENSION-handoff` takeover `GPT-6.1 Sol · dbca` preserves the prior
+documentation-only carrier, integrating main `92e826703` at `7c5d62989`.
+Current instructions, continuity/collaboration, queue/packet, previous outcome
+and decisions through D-478 were read. No prior runtime PR existed.
+
+This executes the planned `readExtensionJobUrl` contract and existing prefill
+reader: public HTTPS only, bounded before and after normalization, stripped
+credentials, canonical IPv4/IPv6 safety and saved-work precedence. The existing
+preview remains responsible for DNS, redirects and employer proof; its result
+never authorizes a send. Start preview recovery and the normal sign-in handoff
+remain visible. No money, price, identity, legal text, provider setting,
+migration, dependency or store publication changes. Packaging and extension
+acceptance remain separate. Loop L6; measure successful handoffs without URL
+or identity properties, not an invented baseline. Verification belongs to the
+packet/PR; this is no release claim, new owner ruling or numbered D-ID.
+
 ## December 6 private outcome contract execution receipt (D-200/D-426)
 
 Official takeover `Cline GPT-6.1 Sol · 1886`, `331d7129f`, preserves the

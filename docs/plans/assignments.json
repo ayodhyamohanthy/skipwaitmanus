@@ -15910,7 +15910,7 @@
       "lane": "extension-handoff",
       "branch": "agent/queue/extension-handoff",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -15918,10 +15918,14 @@
         "shared/extensionHandoff.test.ts",
         "client/src/pages/goal/start/GoalStart.tsx",
         "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+        "client/src/pages/startGoal.test.tsx",
+        "client/src/lib/askPrefill.ts",
+        "client/src/lib/askPrefill.test.ts",
+        "client/src/pages/ask.startHandoff.test.tsx",
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and preserves across sign-in."
+      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and direct /ask only when no existing draft overrides it, then uses the existing preview resolver."
     },
     {
       "id": "EXTENSION-mv3-package",
@@ -18286,6 +18290,48 @@
         "shared/publicRoutes.test.ts",
         "scripts/seoRouteCoverage.test.ts",
         "client/src/components/goal/GoalStaticFrame.tsx"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "LANDING-global-trust",
+      "title": "Global landing: dotted globe, two clear actions (Search, I can refer at my company), motion controls, landing-only trust explanation",
+      "tier": 3,
+      "lane": "landing-global-trust",
+      "branch": "agent/queue/global-trust-landing",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/LANDING-global-trust.md",
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/home/HeroLogoSlot.tsx",
+        "client/src/pages/goal/home/CompanyLogoGrid.tsx",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/goal/home/LandingGlobe.tsx",
+        "client/src/pages/goal/home/GlobalLandingTrust.tsx",
+        "shared/landingContent.ts",
+        "scripts/prerender-public-pages.tsx",
+        "client/src/index.css",
+        "client/public/brand/landing/globe.svg",
+        "client/public/brand/landing/README.md",
+        "client/src/pages/GoalLandingV9.test.tsx",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "client/src/pages/homeSignedIn.goal.test.tsx",
+        "client/src/pages/landingEarlyReveal.test.tsx",
+        "client/src/pages/goal/home/companyLogoGrid.test.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/prerenderOutput.test.ts",
+        "shared/landingGlobalTrust.test.ts",
+        "client/src/pages/goal/home/globalLanding.test.tsx",
+        "e2e/mobile-v2-release.e2e.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
