@@ -98,11 +98,18 @@ export type Breadcrumb = { label: string; path: string };
  * `Home > Page` for every public route. The public tree is flat, so the trail
  * never invents a section that does not exist as a page of its own.
  */
+/** The localized landing a locale's breadcrumb "home" crumb points to. Wave C flips pt-BR to "/pt-br". */
+export function localeHomeFor(lang: PublicRoute["lang"]): string {
+  if (lang === "es") return "/es";
+  return "/";
+}
+
 export function breadcrumbsFor(route: PublicRoute): readonly Breadcrumb[] {
-  if (route.route === "/") return [];
+  // A locale home, like the home page, has nothing above it in the trail.
+  if (route.route === "/" || (route.lang !== undefined && route.route === localeHomeFor(route.lang))) return [];
   const home: Record<NonNullable<PublicRoute["lang"]>, string> = { hi: "होम", es: "Inicio", "pt-BR": "Início" };
   return [
-    { label: route.lang ? home[route.lang] : "Home", path: "/" },
+    { label: route.lang ? home[route.lang] : "Home", path: route.lang ? localeHomeFor(route.lang) : "/" },
     { label: route.title, path: route.route },
   ];
 }

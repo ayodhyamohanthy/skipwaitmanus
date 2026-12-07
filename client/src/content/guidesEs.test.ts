@@ -14,7 +14,8 @@ describe("Spanish guides", () => {
       expect(guide.sections.length).toBeGreaterThanOrEqual(4);
       expect(route!.description.length).toBeLessThanOrEqual(160);
     }
-    expect(ES_GUIDES).toHaveLength(ES_TWINS.length);
+    // ES_TWINS also carries the home pair { "/", "/es" } (I18N-es-pt-landing wave B).
+    expect(ES_GUIDES).toHaveLength(ES_TWINS.filter(pair => pair.es !== "/es").length);
   });
 
   it("lists self, twin and x-default for both sides of a pair, and only Spanish routes carry lang es", () => {

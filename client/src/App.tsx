@@ -136,14 +136,9 @@ function Router() {
       <Suspense fallback={<LoadingScreen />}>
         <Switch>
           <Route path="/" component={Home} />
-          {/* I18N-es-pt-landing: locale landings render Home's landing with the twin copy. Signed-in visitors keep the account router, as on /. */}
+          {/* I18N-es-pt-landing (wave B): the locale landing renders Home's landing with the twin copy. Signed-in visitors keep the account router, as on /. Wave C adds /pt-br. */}
           <Route path="/es">
             <LandingContentProvider value={landingContentFor("es")}>
-              <Home />
-            </LandingContentProvider>
-          </Route>
-          <Route path="/pt-br">
-            <LandingContentProvider value={landingContentFor("pt-BR")}>
               <Home />
             </LandingContentProvider>
           </Route>
