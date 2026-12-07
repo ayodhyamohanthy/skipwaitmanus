@@ -1787,6 +1787,38 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Action within existing authority: all-or-nothing bounded parsing, exact/ambiguity-safe matching, complete-domain exclusion and fixed non-PII errors. Correct the packet's secure-byte-wipe claim: JavaScript releases references, not guaranteed physical erasure. Strongest counterargument: a pure utility cannot prevent a later consumer from serializing contacts; WARM-ui and the retained browser-network release must prove that boundary. No D-ID, legal text, spending, migration, money rule or activation change.
 - Cursor: D-074. Historical lane-only D-072 was read but not counted; prior history and outstanding product/owner proof remain, not a platform-wide 10/10 claim.
 
+### 2026-12-06, GPT-6.1 Sol · 7185 (agent payment contract foundation)
+
+- Read receipt: initial main `6ec74bda4`, isolated-clone main `ee3e57321`, official takeover `ca5b918ff`, then current-main integration `de457182c`. BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate, board/roadmap, the current packet, payment runbook, agent/gauge/psychology guidance and D-468–D-478 were read. Prior carrier `d052e576f` contains only its claim; no implementation or PR existed. A private clone avoids the shared-clone cleanup/queue delay without removing another session's lock; dependencies remain symlinked, with no install.
+- D-478 (active, 9/10) adds private corroborated scoring but changes no payment-contract scope; its existing TRUST rows retain floor/privacy/release proof. The five initial open feedback rows rest on D-031/D-204 (10/10 as free-infrastructure constraints), D-048/D-150 (9/10: actual UI proof remains), D-436 (10/10 as deletion requirement) and D-472 (9/10: independent identity/diagnostics need composed proof). No new reserved action or queue order.
+- The twenty-entry slice below started from D-053 on the initial-main snapshot, in parallel with 60ee's review. Ratings apply only to surviving clauses under current amendments, not historical prices, roles or completed product acceptance.
+
+| Decision | Status · rating | Evidence gap / action within existing rows |
+| --- | --- | --- |
+| D-053 | Active, order amended · 8/10 | Current version order and the official claim win; no restored kit or refund lane. |
+| D-054 | Active, tool choice amended · 9/10 | Existing consent-respecting funnel work owns measured success; no invented delegated-sales baseline. |
+| D-055 | Active, priority-plan scope amended · 10/10 as a constraint | No referrer payment, reward or checkout privilege is added. |
+| D-056 | Active, freeze amended · 9/10 | Reuse current frozen price-book selectors; no price or allowance change. |
+| D-057 | Active, employment rules amended · 9/10 | Existing identity/continuity proof owns the person; an agent body supplies no account identity. |
+| D-058 | Active, gates/roles amended · 9/10 | Build under the official takeover and current protected CI; no direct-main push. |
+| D-059 | Active, retained clauses amended · 9/10 | Preserve real legal, identity and money constraints, not superseded catalog rules. |
+| D-060 | Active · 9/10 | Existing downstream notification/cap rules apply; schemas send no email. |
+| D-061 | Active, expiry removed · 9/10 | Zero-cost waiting quotes survive; deferred first visibility still needs live grant/budget checks. |
+| D-062 | Active · 9/10 | An agent scope cannot manufacture verified supply or bypass delivery capacity. |
+| D-063 | Active, wording amended · 9/10 | Preparation says awaiting human checkout, never payment or a bought referral. |
+| D-064 | Active, dates/order amended · 8/10 | Existing supply/reach outcomes, not another contract module, establish growth. |
+| D-065 | Active · 10/10 as a constraint | No provider call or real payment; focused synthetic validation only. |
+| D-066 | Active, resend/refund amended · 9/10 | Existing lifecycle and D-147 remain; no new refund or timer effect. |
+| D-067 | Active · 9/10 | Retired Pro/Max cannot appear in new checkout intents; recovery remains untouched. |
+| D-068 | Active · 10/10 as a requirement | Publish exact contracts and downstream authorization limits with the module. |
+| D-069 | Active, catalog amended · 9/10 | Reuse the current banded checkout body; no provider settings or catalog writes. |
+| D-070 | Active, navigation amended · 9/10 | Existing UI child owns comprehensible controls and viewport/accessibility proof. |
+| D-071 | Active, design amendments apply · 9/10 | No fabricated purchase data or claim of a shipped agent interface. |
+| D-072 | Historical lane order, amended · 8/10 | Current versions/FIFO supersede one-lane timing; preserve all real ownership gates. |
+
+- Action: explicit independent scopes/consent, bounded unique allowlists and exact existing quote/checkout contracts; no default-on capability or caller-set money/identity. Strongest counterargument: structural schemas cannot prove grant ownership, durable budget admission, idempotency or Chargebee-site ownership. Those obligations remain explicit in the existing migration/backend/release rows. No D-ID, legal, price, provider, database, spending or activation change.
+- Retain D-074 as the shared cursor established by 60ee; do not rewind it because this concurrent slice overlaps. No platform-wide 10/10 or live-payment claim.
+
 ### 2026-12-06, GPT-6.1 Sol · 6bf5 (CLARIFY contracts and next review slice)
 
 - Read receipt: main `ee3e57321`, current BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate, board/roadmap, psychology/gauges, D-475–D-478 and TOP-ten-ten-gaps. Official takeover `40ecf8c7c` preserves predecessor `8073ef07d` and merge `9cff1159c`; no prior implementation or PR existed. Integration `f534cdf30` retains main. Dependencies are symlinked, not installed; only this session's waiting picker processes were cancelled before a normal isolated-clone claim.
