@@ -10,7 +10,7 @@
  * Nothing here may state an outcome, count, or identity that the product does
  * not produce itself.
  */
-import { CREDIT_RULE, FREE_ASKS_CHIP, REFERRERS_NEVER_PAID, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
+import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, REFERRERS_NEVER_PAID, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
 
 /** The first-pack claim, from the catalog the server sells (POSTMERGE-oct22 #534). */
@@ -238,7 +238,7 @@ export const MOBILE_LANDING = {
   seekerTitle: "I want a referral",
   seekerPlaceholder: "Company, job title or job link",
   seekerSubmit: "Search",
-  referrerTitle: "I can refer someone",
+  referrerTitle: "I can refer at my company",
   referrerBody: "Help good people in through your company's own process. Always free.",
   smallPrint: "A referral is an introduction, never a promise of a job.",
   howLink: "How it works",
@@ -257,4 +257,29 @@ export const HOW_IT_WORKS = {
   lead: "Verified employees at the company see your request privately and decide. Here is what that changes, with the figures and their source.",
   nextStepReason: "Search a company, job title or job link to see who can refer you.",
   nextStepCta: "Find your company",
+} as const;
+
+/**
+ * LANDING-global-trust (owner-approved Dec 7 2026): the two audience actions, the motion control and the short
+ * trust explanation under the hero. Every fact below already holds in the product and in the landing FAQ; nothing
+ * here claims employment checks, endorsement, coverage, live activity or an outcome.
+ */
+export const GLOBAL_LANDING = {
+  seekerSubmit: "Search",
+  referrerLink: "I can refer at my company",
+  pauseLabel: "Pause motion",
+  playLabel: "Play motion",
+  trustH2: ["A real person.", "On the inside."],
+  steps: [
+    { title: "Find your company.", body: "Search a company or bring a job link." },
+    { title: "Make your case.", body: "Share the role and why you're a good fit." },
+    { title: "Let them choose.", body: "A verified employee decides whether to refer." },
+  ],
+  checks: [
+    { title: "A verified work email", body: "A referrer enters a code sent to their company email, which shows they control that address." },
+    { title: "Hidden until accepted", body: "Your name and resume stay hidden until a referrer accepts." },
+    { title: "Their choice, never paid", body: `Employees decide whether to help and can pass. ${REFERRERS_NEVER_PAID}` },
+    { title: "Requests can wait", body: COVERAGE_WAIT_REASON },
+  ],
+  closing: "A referral is an introduction, never a promise of an interview or a job.",
 } as const;
