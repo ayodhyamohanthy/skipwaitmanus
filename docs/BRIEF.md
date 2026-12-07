@@ -34,11 +34,12 @@ Sources: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225
 - Never override a decision; recommend a better one with evidence. Value-adding features are pre-approved (D-091); the owner's word is still needed for real cash, posts in his name, prices or credit rules going live, new charges and anything that could upset users (D-123). Record decisions once in the register at highest ID + 1 across main/open branches; sync affected docs in the same push (D-068).
 
 ## How to pick work
-- **`build`/`resume`/`continue`/`next` (D-225):** [Preflight](BUILD_CONTINUITY.md): fetch main, read instructions/decisions/prior repo-only outcome, check goal/ownership; run `node scripts/next-task.mjs --claim "<your model name>"`, do only its task. Use only its session-tagged name. Newer decisions win: `--report blocked` with ID; named work waits for `re-sync (D-nnn)` (D-202). `docs/plans/assignments.json`: red main; own unfinished (unowned pending above first); unowned pending; new. Red/blocked holds lane/dependents; unmet dependencies hold landing only (D-315); red main holds landings (D-324). No push/`--heartbeat` for 2h frees a claim. `--report` stops/landings/PRs/blocks to CEO; `--status` board. See `docs/DELEGATION.md` §4a.
+- **`build`/`resume`/`continue`/`next` (D-225):** [Preflight](BUILD_CONTINUITY.md): fetch main; read instructions/decisions/prior repo-only outcome; check goal/ownership. Run `node scripts/next-task.mjs --claim "<your model name>"`; use only its task/session-tagged name. Newer rulings win: `--report blocked` by ID; named work needs re-sync (D-202). `docs/plans/assignments.json`: red main; own unfinished (unowned pending above first); unowned pending; new. Red/blocked holds lane/dependents; unmet dependencies hold landing only (D-315); red main holds landings (D-324). Claims free after 2h without push/heartbeat. `--report` stops/landings/PRs/blocks to CEO; `--status` board; `docs/DELEGATION.md` §4a.
 - [Sharing](plans/SHARE-waiting-request.md) (D-427/D-430): six children + release; off/planning.
 - [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
-- [Board discovery](plans/SEARCH-board-discovery.md): original kept; +4 rows, migration first; Wikidata enumeration refused; off/planning only.
-- D-074/D-235: follow the packet's paths, push each commit, then preflight/pick after handoff. D-370/D-373: protected PR auto-merge on green required CI, no review/model gate; QA passwords stay in Actions secrets.
+- [Board discovery](plans/SEARCH-board-discovery.md): original +4 rows, migration first; no Wikidata enumeration; off/planning.
+- [Landing](plans/LANDING-global-trust.md): approved Dec 7; unverified.
+- D-074/D-235: follow packet paths; push each commit; preflight/pick after handoff. D-370/D-373: protected PR auto-merge on green required CI; no review/model gate; QA passwords in Actions secrets.
 
 ## How to ship
 - Stack: Express, React, TypeScript, Azure MySQL (Drizzle), Tailwind, React Query; Cloudflare Containers and Pages; pnpm 10, Node 22+.

@@ -87,6 +87,7 @@ readiness or activation proof; status lives in the packet.
 
 | # | Task (audit feature names) | Depends on | Size | Status |
 |---|---|---|---|---|
+| LANDING-global-trust | [Owner-approved global landing](plans/LANDING-global-trust.md), Tier 2, lane `landing-global-trust`; truthful explanation, decorative globe and both audience paths, preserving current contracts. | — | M | ready packet — 2026-12-07, checked through D-478; one `todo` row appended FIFO. Implementation and canonical accessibility/performance/journey proof unverified. |
 | PREMIUM-total-label | Owner-registered narrow Pay selected-total label repair; packet `docs/plans/PREMIUM-total-label.md`, Tier 1, lane premium-display. | — | S | done — Gemini 3.8 Flash · 8f37 — PR #467 (independent review passed). |
 | D-067-outbox-fixture-repair | Owner-registered stale test paths and precise MySQL FK error assertion repair; packet `docs/plans/D-067-outbox-fixture-repair.md`, Tier 1, lane outbox-test-evidence. No runtime/SQL change. | — | S | done — Gemini 3.8 Flash · 8f37 — PR #514 (independent review passed). |
 | **P0 — approved Oct 14 (D-012), preempts everything** |||||

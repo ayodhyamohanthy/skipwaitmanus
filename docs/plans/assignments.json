@@ -18112,6 +18112,50 @@
         "client/src/metadataAndRouteLoading.test.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "id": "LANDING-global-trust",
+      "title": "Implement the owner-approved global landing: truthful referral explanation, accessible globe and clear seeker/referrer paths",
+      "row": "ROADMAP",
+      "packet": "docs/plans/LANDING-global-trust.md",
+      "tier": 2,
+      "lane": "landing-global-trust",
+      "branch": "agent/queue/global-trust-landing",
+      "status": "todo",
+      "syncedTo": "D-478",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/home/HeroLogoSlot.tsx",
+        "client/src/pages/goal/home/CompanyLogoGrid.tsx",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/goal/home/LandingGlobe.tsx",
+        "client/src/pages/goal/home/GlobalLandingTrust.tsx",
+        "shared/landingContent.ts",
+        "scripts/prerender-public-pages.tsx",
+        "client/src/index.css",
+        "client/public/brand/landing/globe.svg",
+        "client/public/brand/landing/README.md",
+        "client/src/pages/GoalLandingV9.test.tsx",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "client/src/pages/homeSignedIn.goal.test.tsx",
+        "client/src/pages/landingEarlyReveal.test.tsx",
+        "client/src/pages/goal/home/companyLogoGrid.test.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/prerenderOutput.test.ts",
+        "shared/landingGlobalTrust.test.ts",
+        "client/src/pages/goal/home/globalLanding.test.tsx",
+        "docs/plans/LANDING-global-trust.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "docs/KIT_V4_BUILD_PLAN.md"
+      ],
+      "note": "Owner-approved Dec 7 global concept, recorded in DECISIONS.md addendum; checked through D-478. Existing landing refinement appended in ordinary FIFO, no version promotion or queue waiver. Reuse the current logo component, preserve universal search, GET/boot continuity, referrer work-email entry and any integrated early-bird CTA. Decorative globe only; truthful landing-only explanation/FAQ, initial HTML parity, accessible motion and measured D-438 performance required. No migrations, settings, spending, legal or flag change; implementation and release proof remain unverified."
     }
   ]
 }

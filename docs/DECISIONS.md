@@ -2393,3 +2393,42 @@ no issue details, clean-watch result or release acceptance is asserted. Rated
 proof still outstanding. This executes existing decisions; no new owner policy
 or D-ID is added.
 
+## December 7 owner-approved global trustworthy landing (D-200/D-202)
+
+The owner reviewed the global landing concept and explicitly approved production
+implementation on 2026-12-07: make the landing understandable, trustworthy and
+reliable toward the goal of becoming the preferred global job-referral platform.
+This records the authenticated local owner direction without publishing private
+conversation or preview artifacts. It does not claim that SkipWait is already #1.
+
+Register `LANDING-global-trust` with the ready [implementation packet](plans/LANDING-global-trust.md),
+Tier 2, branch `agent/queue/global-trust-landing`, checked through D-478. Preserve
+Instrument Sans, white/ink Goal tokens and the Dec 7 headline “Get referred by
+people who work at” with authentic changing company wordmarks; add a decorative
+Natural Earth dotted globe, restrained motion, the black Search action and a
+visible work-email referrer path. Both audience actions precede artwork on phones.
+This supersedes D-449's older landing presentation only; D-477 search/shell work
+keeps its own scope and all existing route, auth and commercial contracts stand.
+
+Trust explanations and FAQ describe only proven behavior: work-email address
+control, same-company review authorization, name/résumé hidden from each reviewing
+employee until their own acceptance, voluntary unpaid referring through employer
+rules, current allowance/waiting rules, and participant-recorded progress. No
+employment/background certification, guaranteed read/outcome, employer endorsement,
+coverage map, invented people/counts or unreleased coaching/scoring claims.
+D-478 scoring stays private and off; money copy comes from `shared/moneyCopy.ts`.
+
+Affects tasks: LANDING-global-trust. Append one row without reordering existing
+work or adding shared-file dependencies (D-314). Preserve current early-bird CTA
+behavior when integrating overlapping work. No migration, provider setting,
+feature activation, new dependency, spending, legal change or permission change.
+Rating 9/10 as a direction: clearer seeker/referrer actions and specific trust
+facts reduce effort (Fogg) and protect employee autonomy (Ryan & Deci; `docs/PSYCHOLOGY.md`).
+The strongest counterargument is that globe motion can slow the first action or
+suggest supply that does not exist; the packet requires decorative-only framing,
+motion controls and measured slow-network comparison. Growth loops L1/L4; measure
+landing-to-search, work-email starts, completed thoughtful requests and paid sends
+without predicting uplift. Status: approved direction and ready packet; production
+implementation, Gauge/Agent scores, required CI and canonical journey proof remain
+unverified. Registration is not a release or a queue waiver.
+
