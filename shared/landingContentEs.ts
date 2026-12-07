@@ -131,6 +131,7 @@ export const LANDING_ES: LandingContent = {
     support: "Una mejor vía hacia tu próximo puesto. Pide un referido a un empleado verificado.",
     choice: ["Los empleados deciden si te refieren.", "Las solicitudes pueden esperar."],
     seekerSubmit: "Buscar",
+    seekerPlaceholder: "Buscar empresas",
     beforeSignin: "Explora antes de iniciar sesión.",
     referrerLink: "Puedo referir en mi empresa",
     qualifier: ["Logotipos de empresas ilustrativos", "La disponibilidad de quienes refieren varía", "Sin respaldo de los empleadores."],

@@ -231,6 +231,7 @@ export const GLOBAL_LANDING = {
   support: "A better way into your next role. Request a referral from a verified employee.",
   choice: ["Employees choose whether to refer.", "Requests may wait."],
   seekerSubmit: "Search",
+  seekerPlaceholder: "Search companies",
   beforeSignin: "Explore before signing in.",
   referrerLink: "I can refer at my company",
   qualifier: ["Illustrative company logos", "Referrer availability varies", "No employer endorsement."],
@@ -278,6 +279,7 @@ export type LandingGlobalContent = {
   support: string;
   choice: readonly string[];
   seekerSubmit: string;
+  seekerPlaceholder: string;
   beforeSignin: string;
   referrerLink: string;
   qualifier: readonly string[];

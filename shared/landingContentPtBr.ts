@@ -131,6 +131,7 @@ export const LANDING_PT_BR: LandingContent = {
     support: "Um caminho melhor para sua próxima vaga. Peça uma indicação a um funcionário verificado.",
     choice: ["Os funcionários decidem se indicam.", "As solicitações podem esperar."],
     seekerSubmit: "Buscar",
+    seekerPlaceholder: "Buscar empresas",
     beforeSignin: "Explore antes de entrar.",
     referrerLink: "Posso indicar na minha empresa",
     qualifier: ["Logotipos de empresas ilustrativos", "A disponibilidade de quem indica varia", "Sem endosso dos empregadores."],

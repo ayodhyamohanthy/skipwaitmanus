@@ -87,7 +87,7 @@ function LandingSearchForm() {
     <form className="sw-search-form" role="search" aria-label="Company search" action="/explore" method="get" onSubmit={submit} data-testid="goal-next-step">
       <label className="sw-sr" htmlFor="landing-company-search">Search companies</label>
       <div className="sw-search-bar">
-        <input ref={inputRef} className="sw-search-input" id="landing-company-search" name="q" type="search" placeholder="Search companies" maxLength={120} autoComplete="off" value={q} onChange={event => setQ(event.target.value)} />
+        <input ref={inputRef} className="sw-search-input" id="landing-company-search" name="q" type="search" placeholder={copy.seekerPlaceholder} maxLength={120} autoComplete="off" value={q} onChange={event => setQ(event.target.value)} />
         <button className="sw-primary" type="submit" data-g-primary="true">{copy.seekerSubmit}</button>
       </div>
     </form>
