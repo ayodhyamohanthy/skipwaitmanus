@@ -68,7 +68,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     // company-page function fills; it is not a route and is checked on its own below.
     const written = [
       ...readdirSync(dist).filter(name => name.endsWith(".html") && name !== APP_SHELL_FILE),
-      ...(existsSync(path.join(dist, "hi")) ? readdirSync(path.join(dist, "hi")).map(name => `hi/${name}`) : []),
+      ...["hi", "es", "pt-br"].flatMap(dir => (existsSync(path.join(dist, dir)) ? readdirSync(path.join(dist, dir)).map(name => `${dir}/${name}`) : [])),
     ].sort();
     expect(written).toEqual(PUBLIC_ROUTES.map(route => fileFor(route.route)).sort());
   });
