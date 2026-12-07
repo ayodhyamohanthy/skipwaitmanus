@@ -27,6 +27,7 @@ import { LandingContentProvider } from "../client/src/lib/landingLocale";
 import { landingContentFor } from "../shared/landingLocales";
 import type { LandingLocaleCode } from "../shared/landingContent";
 import { LANDING_ES } from "../shared/landingContentEs";
+import { LANDING_PT_BR } from "../shared/landingContentPtBr";
 import { LANDING_COMPANIES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { publicRoute } from "../shared/publicRoutes";
 import { hreflangFor } from "../shared/hreflang";
@@ -291,6 +292,11 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const homeEs = require("/es");
   const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es");
   write("/es", renderPublicPage(template, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)] }), landingEs.length);
+
+  // I18N-es-pt-landing (wave C): the Brazilian Portuguese landing twin.
+  const homePtBr = require("/pt-br");
+  const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR");
+  write("/pt-br", renderPublicPage(template, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)] }), landingPtBr.length);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main().catch(error => { console.error(error); process.exit(1); });
