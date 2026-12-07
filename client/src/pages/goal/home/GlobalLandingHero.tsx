@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
-import { GLOBAL_LANDING } from "@shared/landingContent";
+import { useLandingContent } from "@/lib/landingLocale";
 import { HeroLogoSlot } from "./HeroLogoSlot";
 import { LandingGlobe } from "./LandingGlobe";
 
@@ -15,13 +15,15 @@ import { LandingGlobe } from "./LandingGlobe";
  * cannot drift. referrerSignInHref keeps the founder-locked work-email referrer sign-in (D-030).
  */
 
-const NAV_LINKS: ReadonlyArray<{ href: string; label: string; referrer?: boolean }> = [
-  { href: "#how-it-goes", label: "How it goes" },
-  { href: "#fair-rules", label: "Fair rules" },
-  { href: referrerSignInHref(), label: "Give a referral", referrer: true },
-];
+function navLinks(copy: { navHowItGoes: string; navFairRules: string; navGiveReferral: string }): ReadonlyArray<{ href: string; label: string; referrer?: boolean }> {
+  return [
+    { href: "#how-it-goes", label: copy.navHowItGoes },
+    { href: "#fair-rules", label: copy.navFairRules },
+    { href: referrerSignInHref(), label: copy.navGiveReferral, referrer: true },
+  ];
+}
 
-function navLink(link: (typeof NAV_LINKS)[number], onClick?: (event: MouseEvent<HTMLAnchorElement>) => void) {
+function navLink(link: { href: string; label: string; referrer?: boolean }, onClick?: (event: MouseEvent<HTMLAnchorElement>) => void) {
   return (
     <Link key={link.label} href={link.href} onClick={onClick}>
       {link.label}
@@ -30,6 +32,8 @@ function navLink(link: (typeof NAV_LINKS)[number], onClick?: (event: MouseEvent<
 }
 
 export function LandingHeader() {
+  const { global: copy } = useLandingContent();
+  const links = navLinks(copy);
   const closeMenu = (event: MouseEvent<HTMLAnchorElement>) => {
     const menu = event.currentTarget.closest("details");
     if (menu) menu.open = false;
@@ -41,10 +45,10 @@ export function LandingHeader() {
         <span className="sw-beta">BETA</span>
       </Link>
       <div className="sw-header-actions">
-        <nav className="sw-navigation" aria-label="Main navigation">{NAV_LINKS.map(link => navLink(link))}</nav>
+        <nav className="sw-navigation" aria-label="Main navigation">{links.map(link => navLink(link))}</nav>
         <details className="sw-mobile-nav">
-          <summary>Menu</summary>
-          <nav className="sw-mobile-links" aria-label="Mobile navigation">{NAV_LINKS.map(link => navLink(link, closeMenu))}</nav>
+          <summary>{copy.menuLabel}</summary>
+          <nav className="sw-mobile-links" aria-label="Mobile navigation">{links.map(link => navLink(link, closeMenu))}</nav>
         </details>
         <Link href="/sign-in" className="sw-sign-in">Sign in</Link>
       </div>
@@ -53,14 +57,16 @@ export function LandingHeader() {
 }
 
 export function LandingReferrerLink({ className = "" }: { className?: string }) {
+  const { global: copy } = useLandingContent();
   return (
     <Link href={referrerSignInHref()} data-testid="landing-referrer-link" className={`sw-referrer-link ${className}`}>
-      {GLOBAL_LANDING.referrerLink} <span className="sw-arrow" aria-hidden="true">&rarr;</span>
+      {copy.referrerLink} <span className="sw-arrow" aria-hidden="true">&rarr;</span>
     </Link>
   );
 }
 
 function LandingSearchForm() {
+  const { global: copy } = useLandingContent();
   const [, setLocation] = useLocation();
   // A visitor can type into the prerendered snapshot's identical form while
   // the bundle is still loading; mounting must not eat that input. The
@@ -83,10 +89,10 @@ function LandingSearchForm() {
   // the page keeps one identifiable next step after mount for people, screen readers and agents.
   return (
     <form className="sw-search-form" role="search" aria-label="Company search" action="/explore" method="get" onSubmit={submit} data-testid="goal-next-step">
-      <label className="sw-sr" htmlFor="landing-company-search">Search companies</label>
+      <label className="sw-sr" htmlFor="landing-company-search">{copy.seekerPlaceholder}</label>
       <div className="sw-search-bar">
-        <input ref={inputRef} className="sw-search-input" id="landing-company-search" name="q" type="search" placeholder="Search companies" maxLength={120} autoComplete="off" value={q} onChange={event => setQ(event.target.value)} />
-        <button className="sw-primary" type="submit" data-g-primary="true">{GLOBAL_LANDING.seekerSubmit}</button>
+        <input ref={inputRef} className="sw-search-input" id="landing-company-search" name="q" type="search" placeholder={copy.seekerPlaceholder} maxLength={120} autoComplete="off" value={q} onChange={event => setQ(event.target.value)} />
+        <button className="sw-primary" type="submit" data-g-primary="true">{copy.seekerSubmit}</button>
       </div>
     </form>
   );
@@ -102,6 +108,7 @@ type MotionState = "pre" | "running" | "paused" | "reduced" | "saver";
  * reason as its label. Hidden tabs and an off-screen stage pause the animation via data-landing-away.
  */
 export function LandingMotionToggle() {
+  const { global: copy } = useLandingContent();
   const [state, setState] = useState<MotionState>("pre");
   useEffect(() => {
     const root = document.documentElement;
@@ -146,10 +153,10 @@ export function LandingMotionToggle() {
   if (state === "pre") return null;
   const constrained = state === "reduced" || state === "saver";
   const label =
-    state === "reduced" ? GLOBAL_LANDING.reducedLabel
-    : state === "saver" ? GLOBAL_LANDING.saveDataLabel
-    : state === "paused" ? GLOBAL_LANDING.resumeLabel
-    : GLOBAL_LANDING.pauseLabel;
+    state === "reduced" ? copy.reducedLabel
+    : state === "saver" ? copy.saveDataLabel
+    : state === "paused" ? copy.resumeLabel
+    : copy.pauseLabel;
   const glyph = state === "paused" ? "\u25B7" : "\u2161";
   return (
     <button type="button" className="sw-motion-control" disabled={constrained} aria-pressed={state !== "running"} aria-label={label} data-testid="landing-motion-toggle" onClick={() => setState(value => (value === "running" ? "paused" : "running"))}>
@@ -160,29 +167,30 @@ export function LandingMotionToggle() {
 }
 
 export function LandingHero() {
+  const { global: copy } = useLandingContent();
   return (
     <section className="sw-width sw-hero" aria-labelledby="landing-heading">
       <div className="sw-hero-grid">
         <div className="sw-copy">
-          <p className="sw-eyebrow">{GLOBAL_LANDING.eyebrow}</p>
+          <p className="sw-eyebrow">{copy.eyebrow}</p>
           <h1 className="sw-heading" id="landing-heading">
-            <span className="sw-heading-line">{GLOBAL_LANDING.h1Lines[0]} </span>
-            <span className="sw-heading-line">{GLOBAL_LANDING.h1Lines[1]} </span>
-            <span className="sw-sr">{GLOBAL_LANDING.h1Sr}</span>
+            <span className="sw-heading-line">{copy.h1Lines[0]} </span>
+            <span className="sw-heading-line">{copy.h1Lines[1]} </span>
+            <span className="sw-sr">{copy.h1Sr}</span>
           </h1>
           <HeroLogoSlot />
-          <p className="sw-support">{GLOBAL_LANDING.support}</p>
-          <p className="sw-choice">{GLOBAL_LANDING.choice.map((line, index) => <Fragment key={line}>{index > 0 ? " " : ""}<span>{line}</span></Fragment>)}</p>
+          <p className="sw-support">{copy.support}</p>
+          <p className="sw-choice">{copy.choice.map((line, index) => <Fragment key={line}>{index > 0 ? " " : ""}<span>{line}</span></Fragment>)}</p>
           <LandingSearchForm />
           <div className="sw-action-helper">
-            <p className="sw-before-signin">{GLOBAL_LANDING.beforeSignin}</p>
+            <p className="sw-before-signin">{copy.beforeSignin}</p>
             <LandingReferrerLink />
           </div>
         </div>
         <LandingGlobe />
       </div>
       <div className="sw-hero-footer">
-        <p className="sw-qualifier">{GLOBAL_LANDING.qualifier.map(line => <span key={line}>{line}</span>)}</p>
+        <p className="sw-qualifier">{copy.qualifier.map(line => <span key={line}>{line}</span>)}</p>
         <LandingMotionToggle />
       </div>
     </section>
