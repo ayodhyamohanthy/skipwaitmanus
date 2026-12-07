@@ -39,7 +39,7 @@ describe("functions/explore/[slug]", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
     expect(response.headers.get("cache-control")).toBe("public, max-age=300");
-    expect(html).toContain("<h1>Get referred at OpenAI.</h1>");
+    expect(html).toContain("<h1>How to get a referral at OpenAI.</h1>");
     expect(html).toContain("Engineer");
     expect(String(assets.mock.calls[0][0])).toBe("https://skipwait.me/app-shell");
     expect(next).not.toHaveBeenCalled();
@@ -60,7 +60,7 @@ describe("functions/explore/[slug]", () => {
   it("keeps readable metadata for an incomplete public detail but omits the client snapshot", async () => {
     api(new Response(JSON.stringify({ company: { slug: "openai", name: "OpenAI" } })));
     const html = await (await run(context("openai").ctx)).text();
-    expect(html).toContain("Get referred at OpenAI.");
+    expect(html).toContain("How to get a referral at OpenAI.");
     expect(html).not.toContain('id="skipwait-company-data"');
   });
 
@@ -87,7 +87,7 @@ describe("functions/explore/[slug]", () => {
     const { ctx } = context("openai");
     const response = await run({ ...ctx, env: { ...ctx.env, API: { fetch: binding }, API_ORIGIN: "https://elsewhere.example" } });
     expect(response.status).toBe(200);
-    expect(await response.text()).toContain("<h1>Get referred at OpenAI.</h1>");
+    expect(await response.text()).toContain("<h1>How to get a referral at OpenAI.</h1>");
     expect(binding.mock.calls.map(call => String(call[0])).sort()).toEqual(["https://skipwait.me/api/companies/openai", "https://skipwait.me/api/companies/openai/jobs"]);
     expect(globalFetch).not.toHaveBeenCalled();
   });

@@ -91,6 +91,11 @@ export const LANDING_GUIDES: readonly LandingLink[] = [
   { href: "/job-referral-platforms", label: "What a job referral platform is", summary: "The three models, how each charges, and what a referral changes." },
   { href: "/choosing-a-job-referral-platform", label: "Choosing one", summary: "Four checks, five red flags, and a shortlist template." },
   { href: "/how-employees-refer-candidates", label: "How referrals actually happen", summary: "What the employee reads, and what comes back to you." },
+  { href: "/referral-request-message-template", label: "Referral request message template", summary: "Copy-and-edit referral request messages for email and LinkedIn, and what to put in each." },
+  { href: "/how-to-ask-for-a-referral", label: "How to ask for a referral", summary: "Five steps to ask for a job referral politely, with what to send and when to follow up." },
+  { href: "/how-to-get-a-referral-without-knowing-anyone", label: "How to get a referral without knowing anyone", summary: "Routes to a job referral when you know nobody at the company, from alumni to verified employees." },
+  { href: "/linkedin-referral-message-examples", label: "LinkedIn referral message examples", summary: "Four LinkedIn referral request messages for different situations, and how to adapt them." },
+  { href: "/referral-vs-cold-application", label: "Referral vs cold application", summary: "How a referral differs from applying cold, with one sourced statistic and when to do both." },
 ];
 
 export const LANDING_FAQ_HEADING = "Common questions, answered plainly.";
