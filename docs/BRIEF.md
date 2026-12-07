@@ -39,6 +39,7 @@ Sources: `docs/DECISIONS.md` (latest owner rulings, frozen until reopened, D-225
 - [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
 - [Board discovery](plans/SEARCH-board-discovery.md): original kept; +4 rows, migration first; Wikidata enumeration refused; off/planning only.
 - D-074/D-235: packet paths only; push each commit; preflight/pick after handoff. D-370/D-373: protected PR auto-merge, green required CI, no review/model gate. QA passwords: Actions secrets only.
+- [Candidate contracts](plans/REFERRER-search.md): off.
 
 ## How to ship
 - Stack: Express, React, TypeScript, Azure MySQL (Drizzle), Tailwind, React Query; Cloudflare Containers and Pages; pnpm 10, Node 22+.
