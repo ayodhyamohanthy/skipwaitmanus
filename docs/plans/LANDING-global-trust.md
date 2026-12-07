@@ -61,10 +61,11 @@ claim or proof that the already-deployed landing passes its acceptance.
   is retained for provenance, not an instruction to recreate the removed grid.
 - English `GlobalLandingFaq` keeps the eight `GLOBAL_LANDING.faq` entries as the
   unchanged source for React, initial HTML and FAQ JSON-LD; do not substitute
-  `LANDING_EN.homeFaq`. The landed Spanish `/es` integration uses its existing
-  localized `homeFaq` fallback, with FAQ JSON-LD taking that exact same array.
-  Preserve that locale behavior; this task invents no Portuguese (Brazil) landing
-  route. `LandingFaq.tsx` / `HOME_FAQ` and `/how-it-works` copy/defaults stay unchanged;
+  `LANDING_EN.homeFaq`. The landed Spanish `/es` and Brazilian Portuguese `/pt-br`
+  integrations use their existing localized `homeFaq` fallbacks, with FAQ JSON-LD
+  taking the exact same `global.faq ?? homeFaq` array as each visible FAQ.
+  Preserve these existing locale routes; this task invents neither route.
+  `LandingFaq.tsx` / `HOME_FAQ` and `/how-it-works` copy/defaults stay unchanged;
   the shared footer has only the narrow Startup Fame sizing exception in §4.
 - `scripts/prerender-public-pages.tsx` / `landingSnapshot` builds one responsive
   initial tree, h1, labelled native search and mirror script, with unique content/SVG
@@ -513,6 +514,49 @@ and badge classes. The artifact bakes `48e26457450a1c0fd7bcbca8690d246b0cddd4d0`
 it is not clean-SHA, performance, canonical or CI acceptance. Browser/consent
 acceptance and all existing release gates remain pending; these passes are no
 completion or release claim.
+
+### Portuguese home integration checkpoint — 2026-12-07
+
+At clean HEAD `188f3e57526899afd676693cbd4902091b49216b`, the authorized native
+no-commit merge integrates only fetched main
+`8e143c4486e6db9c004854631de3c76289c47234`. The prerender import/body conflicts
+retain the shared persistent landing tree, deferred mirror, native GET search,
+200-character cap, numeric selection handoff and existing badge attributes/classes.
+The incoming Portuguese home and all other upstream changes are preserved.
+English uses its eight global FAQ entries; Spanish and Portuguese use their three
+existing localized entries, with the visible FAQ and JSON-LD sharing the same
+`global.faq ?? homeFaq` source. The added emitted-output regression covers all
+three locales and preserves the original English and `/how-it-works` controls.
+
+The four bounded validation commands passed: the focused suite passed **414 tests
+across 33 files**, and `pnpm check`, the token audit and `pnpm build` each exited 0.
+Exact commands, durations and raw logs are retained under
+`landing-ptbr-integration-koi0dpup/` in the local evidence root above.
+
+Both external verifier reports remain **failed**, and artifact identity remains
+unaccepted. The original verifier expected directory-index locale files instead of
+the existing flat `es.html` / `pt-br.html` output and expected a full SHA where this
+dirty local build emitted `188f3e575`. Its failed report is
+`landing-verification-20261207/built-locales-188f3e575-ptbr-24e4e78e46924f559f469c71f075a95b.json`.
+The separately reviewed flat-path copy changed only the two file mappings and a
+comment. It passed **118 of 121 assertions**, including exact ordered visible FAQ
+and JSON-LD parity at **8 / 3 / 3**, native search, the single landing tree/h1,
+badge dimensions, language and hreflang. Its three failures were exclusively the
+full-SHA expectation versus the emitted short `188f3e575` metadata, one per locale.
+Its failed report is
+`landing-verification-20261207/built-locales-flat-188f3e575-ptbr-294fb5ddf98046da82c6ebf5a5fbcc5a.json`;
+the command log/receipt and script diff are in `landing-ptbr-integration-koi0dpup/`.
+The original `results.compact.json` outcome remains `failed`.
+
+These source checks support the bounded integration checkpoint, not artifact
+acceptance. Full-SHA verification stays strict; the existing local metadata default
+and build configuration remain under investigation. The build used uncommitted
+`8e143c4486e6db9c004854631de3c76289c47234` integration sources on HEAD
+`188f3e57526899afd676693cbd4902091b49216b`; its short metadata does not establish
+clean artifact identity. A clean postcommit full-SHA build, strict flat-path
+verification, artifact freeze, browser/performance acceptance, canonical journeys,
+exact-head CI and release acceptance remain pending. All existing release gates
+remain unchanged.
 
 ## Status
 

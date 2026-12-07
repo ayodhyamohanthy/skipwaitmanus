@@ -9,6 +9,7 @@ import { ES_TWINS, HI_TWINS, PT_BR_TWINS } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
 import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
 import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "../shared/landingContent";
+import { landingContentFor } from "../shared/landingLocales";
 import { JSDOM } from "jsdom";
 
 /**
@@ -176,6 +177,32 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       expect(proof.window.document.body.textContent).toContain(entry.answer);
     }
     proof.window.close();
+    dom.window.close();
+  });
+
+  it.each([
+    { route: "/", locale: "en", count: 8 },
+    { route: "/es", locale: "es", count: 3 },
+    { route: "/pt-br", locale: "pt-BR", count: 3 },
+  ] as const)("matches the ordered visible FAQ and JSON-LD to shared $locale content", ({ route, locale, count }) => {
+    const content = landingContentFor(locale);
+    const faq = content.global.faq ?? content.homeFaq;
+    const dom = new JSDOM(readFileSync(path.join(dist, fileFor(route)), "utf8"));
+    const doc = dom.window.document;
+    const section = Array.from(doc.querySelectorAll("section")).find(item =>
+      item.getAttribute("aria-label") === (content.global.faq ? "Common questions" : content.faqKicker));
+    const visibleFaq = Array.from(section?.querySelectorAll(content.global.faq ? "details" : "h3") ?? [], item => ({
+      question: content.global.faq ? item.querySelector("summary")?.textContent : item.textContent,
+      answer: content.global.faq ? item.querySelector("p")?.textContent : item.nextElementSibling?.textContent,
+    }));
+    expect(visibleFaq).toHaveLength(count);
+    expect(visibleFaq).toEqual(faq);
+    const schema = doc.querySelector('script[data-skipwait-jsonld="prerender"]')?.textContent;
+    expect(schema?.match(/"@type":"FAQPage"/g)).toHaveLength(1);
+    expect(JSON.parse(schema ?? "null")).toEqual(expect.arrayContaining([{
+      "@context": "https://schema.org", "@type": "FAQPage",
+      mainEntity: visibleFaq.map(entry => ({ "@type": "Question", name: entry.question, acceptedAnswer: { "@type": "Answer", text: entry.answer } })),
+    }]));
     dom.window.close();
   });
 

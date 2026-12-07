@@ -303,6 +303,12 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es");
   const contentEs = landingContentFor("es");
   write("/es", renderPublicPage(template, homeEs, landingEs, { extraJsonLd: [faqJsonLd(contentEs.global.faq ?? contentEs.homeFaq)] }), landingEs.length);
+
+  // I18N-es-pt-landing (wave C): the Brazilian Portuguese landing twin.
+  const homePtBr = require("/pt-br");
+  const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR");
+  const contentPtBr = landingContentFor("pt-BR");
+  write("/pt-br", renderPublicPage(template, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(contentPtBr.global.faq ?? contentPtBr.homeFaq)] }), landingPtBr.length);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main().catch(error => { console.error(error); process.exit(1); });
