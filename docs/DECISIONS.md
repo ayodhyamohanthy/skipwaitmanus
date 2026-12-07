@@ -623,6 +623,111 @@ and picker reports. Only this build row's note and decision stamp change; its
 status, order, scope, dependencies, carrier and release gate remain unchanged.
 Affects tasks: SEARCH-full-description. No new owner policy or numbered decision.
 
+### December 6 company SEO copy and partial-merge continuation (D-200/D-202/D-378)
+
+Official unblock `Codex GPT-6 · e7bf` checked builder `Codex GPT-6 · ec45`'s
+blocked report `24ace6e69`, naming source `691998ce7` and superseded “No referrers
+yet” wording. The builder published docs-only `91675c50e4ab20c7d33af092bef6a7a3d3901dde`
+in draft [PR #2197](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2197).
+Main `4e91d180115abbd9db036ad8637ee5b5a09c2df9` already carries the same D-439
+presence correction through PR #2188; neither checkpoint implements the web feature.
+
+**Ruling:** D-439 resolves the old copy conflict. The builder keeps the current
+claim, `agent/queue/seo-company-web` carrier and PR #2197, merges current main
+including this ruling, and preserves `91675c50e4` and later published work. Advance
+its stamp to D-477 and clear only the copy/stale-packet block; no duplicate web
+implementation, handoff or takeover.
+
+The dependency audit at that main found partial merges. Backend
+[PR #2176](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2176)
+(`730da63162`, an ancestor of main) adds only store e2e and packet evidence after
+PR #1994's storage checkpoint. Lookup routes, trusted-source admission, refresh
+and the public publication collection/cursor schema remain missing; internal
+`listCurrent` is not that feed. Edge
+[PR #2188](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2188) adds the
+renderer/selector and tests/docs, not `src/companySeoEdge.ts`, Worker delivery or
+server/Pages sitemap wiring. Its escaped `CompanySeoDocument` bootstrap JSON
+establishes no DOM element-ID contract.
+
+Under D-373 (6)/D-475, give those unfinished rows fresh carriers
+`agent/queue/seo-company-backend-runtime` and `agent/queue/seo-company-edge-runtime`
+so partial merges cannot satisfy dependency gates. Preserve their published
+checkpoints; both stay `todo` with the same IDs/order/lanes/tiers/dependencies/owns.
+Only their branch/note fields and backend's D-475 → D-477 stamp change; edge is
+already D-477. Dec 6 ref/PR checks found the old work branches absent and neither
+new name published. New runtime work still requires an official picker claim;
+this ruling takes none and assigns no builder. Isolated dark build-ahead remains
+allowed under D-315; actual missing output/acceptance still holds landing.
+
+Required CI, migration/dependency gates, source permissions, privacy, money,
+authentication and parent activation/acceptance remain unchanged.
+`COMPANY_SEO_ENABLED=false`; runtime integration, web completion and live journeys
+remain unverified. Recommendation 9/10: remove the stale-copy loop and restore real
+dependency gates. Strongest counterarguments: docs do not prove integration, and
+unpublished work may be duplicated. Never copy or discard another writer's dirty
+files; subsequent official owners reconcile any new publication before integration.
+Affects tasks: SEO-company-web, SEO-company-backend, SEO-company-edge.
+No new owner policy or numbered decision.
+
+
+### December 7 company SEO execution continuation (D-200/D-202/D-373 (6)/D-378)
+
+Official UNBLOCK `GPT-6.1 Sol · 1126`, marker `b8da0f42f`, continues the
+December 6 ruling preserved in `d469856de` and draft
+[PR #2203](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2203), against main
+`e03c21628b828605ff3f708091f2fdfd148ff330`. Read receipt: D-430–D-478 and the
+existing SEO packet/ruling; D-478 changes no SEO runtime contract. This is a
+bounded execution correction, with no new numbered decision or owner policy.
+
+The latest web block is `GPT-6.1 Sol · 2b48`'s report `49c8a7934`, against
+published `982e8e33e` in draft
+[PR #2197](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2197). That web
+checkpoint establishes `script#skipwait-company-seo-data` and the direct DTO
+endpoint/status/redirect handoff; the December 6 absence of an element-ID
+contract is historical, not current. The earlier ec45 claim statement is dated
+December 6; current ownership follows the official picker. Preserve the same web
+task/carrier/PR and all published work. Prior
+[CI 47709988996](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47709988996)
+reported six TypeScript diagnostics and 11 failing tests; this ruling neither
+reproduces nor fixes them.
+
+At this main, #2176/`730da63162` adds only packet/store-e2e evidence after #1994's
+storage checkpoint. `server/companySeoRoutes.ts`, `server/companySeoRefresh.ts`,
+app/scheduler integration, trusted-source admission/current visibility and
+presence/demand joins, and the public collection/cursor schema remain missing.
+Internal `listCurrent` is evidence inventory, not an authoritative public feed.
+#2188 supplies renderer/selector helpers, without `src/companySeoEdge.ts`,
+Worker/Pages delivery or server/Pages sitemap wiring and origin smoke. The
+published ref/PR audit found no old or proposed runtime work branches and no open
+renewed backend PR. Backend heartbeat `b691e3e2c` (ea25, Dec 5) and edge heartbeat
+`361c713b5` (6c11, Dec 6) are history, not current ownership or completion proof.
+
+Restore fresh `agent/queue/seo-company-backend-runtime` and
+`agent/queue/seo-company-edge-runtime` carriers under D-373 (6)/D-475, preserving
+both merged checkpoints. Future runtime work requires official claims; no
+unpublished work is consumed or discarded. Keep all three rows `todo`, their
+IDs/FIFO positions/lanes/tiers/owns/dependencies unchanged, and stamp only those
+three D-478. Web still depends on real `SEO-company-backend` output. D-470 (3)(a)
+holds review, fix, make-green and landing until that output is done; D-412 (3)
+allows keeping an existing withheld draft current only when its dependencies
+already have current green open PRs making landing imminent. There is no such
+backend PR here. Isolated dark BUILD/AHEAD remains possible only through the
+normal picker; never label missing output done. Clear only the false-completion/
+dispatch block after this correction lands, not the upstream completion hold;
+this is no MAKE GREEN dispatch or web-source takeover.
+
+Recommendation 9/10: restore truthful dependency gates while retaining useful
+published work. Strongest counterargument: docs do not build upstream output,
+and unpublished work must not be consumed. Human: an arriving seeker wants real
+company/jobs/waiting facts and fears losing a selected role or trusting false
+supply; uncertainty reduction (Hirsh, Mar & Peterson 2012, cited in
+[`docs/PSYCHOLOGY.md`](PSYCHOLOGY.md)) makes the limits explicit and worth thanking
+us for. The 10/10 bar remains truthful facts and exact selected-role carry through
+sign-in at 1280/390, with keyboard/screen-reader, supported-language, any-location/
+entry-path and slow/empty/error/offline proof. Runtime and live proof remain
+UNVERIFIED. Money, privacy, auth, migration, source permissions, protected CI and
+live release gates stay intact; `COMPANY_SEO_ENABLED=false`.
+Affects tasks: SEO-company-web, SEO-company-backend, SEO-company-edge.
 
 ### December 2 employer-talent acceptance ruling (D-200)
 
