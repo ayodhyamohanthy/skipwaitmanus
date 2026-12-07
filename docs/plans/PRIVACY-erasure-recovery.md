@@ -187,5 +187,6 @@ Rating 9/10: a durable recovery boundary addresses reproduced false completion a
 
 ## Status
 
+- PRIVACY-erasure-recovery-migration: in progress — GPT-6.1 Sol · 4925 — 2026-12-07 — branch agent/queue/privacy-erasure-recovery-migration; SQL, production migration and runtime recovery remain unverified/off.
 - Cline GPT-6 · f00f — 2026-12-02 — two probe violations reproduced against main `a6e060f44`; 187 picker + 29 queue/scope tests pass, 596 assignments valid with unrelated rows/order preserved; three repair children registered; runtime, migration, provider guarantees and activation remain unverified/off.
 - PRIVACY-erasure-recovery-contracts: built — GPT-6.1 Sol · ab1b — 2026-12-06 — [claim 84343ed52](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/84343ed52383f5b0cdcdb76d01c43526f35ebfde); final-code contract tests 29/29 and focused strict TypeScript pass; earlier six-suite run 92/92, full typecheck and broader rerun timed out; protected CI, runtime repair, SQL, provider capability and activation remain unverified/off.
