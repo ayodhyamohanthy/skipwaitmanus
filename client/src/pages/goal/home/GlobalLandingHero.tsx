@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
@@ -172,7 +172,7 @@ export function LandingHero() {
           </h1>
           <HeroLogoSlot />
           <p className="sw-support">{GLOBAL_LANDING.support}</p>
-          <p className="sw-choice">{GLOBAL_LANDING.choice.map((line, index) => <span key={line}>{index > 0 ? "\u00a0" : ""}{line}</span>)}</p>
+          <p className="sw-choice">{GLOBAL_LANDING.choice.map((line, index) => <Fragment key={line}>{index > 0 ? " " : ""}<span>{line}</span></Fragment>)}</p>
           <LandingSearchForm />
           <div className="sw-action-helper">
             <p className="sw-before-signin">{GLOBAL_LANDING.beforeSignin}</p>
