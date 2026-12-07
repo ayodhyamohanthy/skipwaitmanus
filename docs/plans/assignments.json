@@ -18204,7 +18204,13 @@
         "client/src/components/goal/GoalBrandMark.tsx",
         "client/src/pages/goal/system/GoalEmails.tsx",
         "client/src/pages/goal/developers/GoalDeveloperConsole.tsx",
-        "client/src/pages/AskInviteLink.tsx"
+        "client/src/pages/AskInviteLink.tsx",
+        "client/src/pages/GoalLanding.tsx",
+        "client/public/brand/lockup-horizontal-v2.svg",
+        "client/public/brand/lockup-horizontal-dark-v2.svg",
+        "client/public/brand/lockup-horizontal-mono.svg",
+        "client/public/brand/wordmark.svg",
+        "client/public/brand/mark.svg"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     },
