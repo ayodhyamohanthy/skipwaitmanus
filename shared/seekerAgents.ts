@@ -12,6 +12,10 @@ import { z } from "zod";
 export const AGENT_KEY_PREFIX = "swa_";
 export const AGENT_KEY_PATTERN = /^swa_[0-9a-f]{64}$/;
 
+/** Signed-in account availability only; reveals no grants, keys or allowlist entries. */
+export const seekerAgentAccessSchema = z.strictObject({ available: z.boolean() });
+export type SeekerAgentAccess = z.infer<typeof seekerAgentAccessSchema>;
+
 /**
  * Scopes. `send` (SKIPPY-6, D-290 (1)) is off by default and only lets an agent
  * *request* a send: the seeker approves every one in their own session.

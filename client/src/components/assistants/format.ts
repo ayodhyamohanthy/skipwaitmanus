@@ -56,6 +56,7 @@ export type AssistantApproval = {
 const COST_SOURCE_LABEL: Readonly<Record<SpendSource, string>> = {
   included: "your included allowance",
   free: "your monthly free allowance",
+  supply_reward: "your supply rewards",
   purchased: "your purchased referrals",
 };
 

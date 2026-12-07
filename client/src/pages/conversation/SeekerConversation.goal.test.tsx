@@ -93,6 +93,15 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("seeker /conversation on the goal doctrine (D-150)", () => {
+  it("uses referral-request wording throughout the visible seeker conversation (D-180)", async () => {
+    const { container } = renderConversation(base);
+    await screen.findByTestId("goal-status");
+    expect((container.textContent ?? "").replace(REFERRER_MONEY_SENTENCE, "")).not.toMatch(/\basks?\b/i);
+    fireEvent.click(screen.getByRole("button", { name: "Withdraw request" }));
+    expect(screen.getByRole("group", { name: "Withdraw this request" })).toBeTruthy();
+    expect((container.textContent ?? "").replace(REFERRER_MONEY_SENTENCE, "")).not.toMatch(/\basks?\b/i);
+  });
+
   it("opens with the seeker's goal line in their words, not the product's label", async () => {
     renderConversation(base);
     // Goal contract: the page opens with the seeker's goal, company-specific.
@@ -103,10 +112,17 @@ describe("seeker /conversation on the goal doctrine (D-150)", () => {
     renderConversation(base);
     const next = await screen.findByRole("region", { name: "Your next step" });
     expect(next.textContent).toContain("Waiting for a verified Acme referrer");
-    const withdraw = within(next as HTMLElement).queryByRole("button", { name: /Withdraw/ }) ?? screen.getByRole("button", { name: /Withdraw ask/ });
+    const withdraw = within(next as HTMLElement).queryByRole("button", { name: /Withdraw/ }) ?? screen.getByRole("button", { name: /Withdraw request/ });
     expect(withdraw.getAttribute("data-g-primary")).not.toBe("true");
     // A waiting seeker has nothing to commit: no black commit on this screen state.
     expect(document.querySelectorAll("main [data-g-primary]")).toHaveLength(0);
+  });
+
+  it("labels the Conversation section in the mono kicker, never the numeral style that squeezes words together (D-467 F3)", async () => {
+    renderConversation(base);
+    const label = await screen.findByRole("heading", { level: 2, name: "Conversation" });
+    expect(label.classList.contains("g-num")).toBe(false);
+    expect(label.classList.contains("font-g-mono")).toBe(true);
   });
 
   it("shows status as a dot with text (pin: existing behaviour survives the redesign)", async () => {
@@ -182,8 +198,8 @@ describe("seeker /conversation terminal and withdraw-confirm copy come from the 
 
   it("withdraw confirm on a request that never reached an employee uses the helper's awaiting line", async () => {
     renderConversation({ ...base, referrerId: 77, queueStatus: "waiting_for_coverage", unclaimedAssignment: true });
-    fireEvent.click(await screen.findByRole("button", { name: /Withdraw ask/ }));
-    const group = await screen.findByRole("group", { name: "Withdraw this ask" });
+    fireEvent.click(await screen.findByRole("button", { name: /Withdraw request/ }));
+    const group = await screen.findByRole("group", { name: "Withdraw this request" });
     const copy = group.querySelectorAll("p")[1].textContent ?? "";
     expect(copy).toBe(WITHDRAW_CONFIRM_AWAITING);
     expect(copy).toBe(withdrawConfirmLine("waiting_for_coverage"));
@@ -192,8 +208,8 @@ describe("seeker /conversation terminal and withdraw-confirm copy come from the 
 
   it("withdraw confirm on a request an employee can see uses the helper's visible line", async () => {
     renderConversation({ ...base, referrerId: 77, queueStatus: "available_for_review", unclaimedAssignment: true });
-    fireEvent.click(await screen.findByRole("button", { name: /Withdraw ask/ }));
-    const group = await screen.findByRole("group", { name: "Withdraw this ask" });
+    fireEvent.click(await screen.findByRole("button", { name: /Withdraw request/ }));
+    const group = await screen.findByRole("group", { name: "Withdraw this request" });
     const copy = group.querySelectorAll("p")[1].textContent ?? "";
     expect(copy).toBe(WITHDRAW_CONFIRM_VISIBLE);
     expect(copy).toBe(withdrawConfirmLine("available_for_review"));

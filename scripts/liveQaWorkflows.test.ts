@@ -45,6 +45,60 @@ describe("reviewer password reset workflow", () => {
 describe("live QA workflow", () => {
   it("can be dispatched with the roles input the reset job sends", () => {
     expect(LIVE_QA).toMatch(/^on:\n  workflow_dispatch:\n    inputs:\n      roles:/m);
-    expect(LIVE_QA).toMatch(/options: \[both, seeker, referrer\]/);
+    const options = LIVE_QA.match(/options: \[([^\]\n]+)\]/)?.[1].split(", ").map(value => value.trim());
+    expect(options).toContain("both");
+  });
+});
+
+// QA-auto-issues (D-409): scheduled every 6 hours, and failures become bug issues from this job only.
+describe("live QA files its own bugs (D-409)", () => {
+  it("also runs on a 6-hour schedule, never on push or pull_request", () => {
+    expect(LIVE_QA).toMatch(/schedule:\n\s+- cron: "17 \*\/6 \* \* \*"/);
+    expect(LIVE_QA).toContain("github.event_name == 'schedule'");
+    expect(LIVE_QA).not.toMatch(/^\s+(push|pull_request|pull_request_target):/m);
+  });
+
+  it("grants issues: write to the live-qa job only, keeping the workflow token read-only", () => {
+    expect(LIVE_QA).toMatch(/^permissions:\n  contents: read\n/m);
+    expect(LIVE_QA).toMatch(/    permissions:\n      contents: read\n      issues: write/);
+  });
+
+  it("files bugs after every navigate run, even a failing one, with the run link and no secret", () => {
+    const step = LIVE_QA.slice(LIVE_QA.indexOf("name: File bugs for failures"), LIVE_QA.indexOf("name: Upload screenshots and summary"));
+    expect(step).toContain("always()");
+    expect(step).toContain("inputs.mode != 'journeys'");
+    expect(step).toContain("node scripts/qa-file-bugs.mjs live-qa/summary.json");
+    expect(step).toContain("GH_TOKEN: ${{ github.token }}");
+    expect(step).not.toMatch(/secrets\./);
+    expect(LIVE_QA.indexOf("node scripts/live-qa-signed-in.mjs")).toBeLessThan(LIVE_QA.indexOf("node scripts/qa-file-bugs.mjs"));
+  });
+});
+
+// Both mutating UI journeys are manual-only and use the same existing secret transport.
+describe.each(["referrer", "seeker"])("live QA %s journey mode", audience => {
+  const mode = `${audience}-journey`;
+  const start = LIVE_QA.indexOf(`\n  ${mode}:\n`);
+  const next = LIVE_QA.slice(start + 1).search(/\n  (?:# |[a-z0-9-]+:\n)/);
+  const job = next < 0 ? LIVE_QA.slice(start) : LIVE_QA.slice(start, start + 1 + next);
+
+  it("is a dispatch option that the navigate job leaves alone", () => {
+    const options = LIVE_QA.match(/options: \[(navigate[^\]\n]+)\]/)?.[1].split(", ").map(value => value.trim());
+    expect(options).toContain(mode);
+    expect(LIVE_QA).toContain(`inputs.mode != '${mode}'`);
+  });
+
+  it("runs only when dispatched, never on a schedule or a deploy, since each run decides demo requests", () => {
+    expect(job).toContain(`\n  ${mode}:\n    if: github.event_name == 'workflow_dispatch' && inputs.mode == '${mode}'\n`);
+  });
+
+  it("passes both demo passwords only through env after masking them, then files bugs and uploads the evidence", () => {
+    const command = `pnpm exec tsx scripts/live-qa-${mode}.mjs`;
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeGreaterThan(0);
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeLessThan(job.indexOf(command));
+    expect(job).toContain("REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}");
+    expect(job).toContain(`node scripts/qa-file-bugs.mjs live-qa/${mode}/summary.json`);
+    expect(job).toContain(`path: live-qa/${mode}/`);
+    expect(job).toMatch(/    permissions:\n      contents: read\n      issues: write/);
+    expect(job).not.toContain("live-qa-network.mjs");
   });
 });

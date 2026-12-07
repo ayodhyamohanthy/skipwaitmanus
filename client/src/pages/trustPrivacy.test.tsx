@@ -27,7 +27,15 @@ describe("TrustPrivacy", () => {
     expect(screen.getByRole("heading", { name: "The short version" })).toBeTruthy();
     expect(screen.getByText(/Resumes and identities stay private/i)).toBeTruthy();
     expect(screen.getByRole("heading", { name: /Conversation opens after acceptance/i })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /open privacy controls/i }).getAttribute("href")).toBe("/settings");
+    const controls = screen.getByRole("link", { name: "Open privacy controls" });
+    expect(controls.getAttribute("href")).toBe("/settings");
+    expect(controls.getAttribute("data-testid")).toBe("goal-button");
+    expect(controls.classList.contains("border-g-ink")).toBe(true);
+    expect(controls.hasAttribute("data-g-primary")).toBe(false);
+    expect(controls.hasAttribute("type")).toBe(false);
+    expect(controls.getAttribute("aria-disabled")).not.toBe("true");
+    controls.focus();
+    expect(document.activeElement).toBe(controls);
   });
 
   it("keeps every live disclosure as a numbered section and never ships the kit draft banner", () => {
@@ -45,6 +53,8 @@ describe("TrustPrivacy", () => {
       /Requests are reviewed rather than silently deleting records/,
       /not a substitute for jurisdiction-specific legal notices/,
     ]) expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.getByText("Your language choice and, when you sign up, your browser's main language (for example Telugu), used only to decide which languages to offer and to count sign-ups by language.")).toBeTruthy();
+    expect(screen.getByText("Your language and display choices are saved on this device.")).toBeTruthy();
     const anchors = Array.from(screen.getByRole("navigation", { name: "On this page" }).querySelectorAll("a"));
     expect(anchors).toHaveLength(9);
     for (const anchor of anchors) expect(container.querySelector(anchor.getAttribute("href") ?? "#missing")).toBeTruthy();

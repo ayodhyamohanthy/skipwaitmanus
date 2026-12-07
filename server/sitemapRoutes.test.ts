@@ -1,6 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
+import { MOBILE_LANDING_V2 } from "@shared/landingContent";
 import { registerSitemapRoutes } from "./sitemapRoutes";
 
 const appFor = (deps: Parameters<typeof registerSitemapRoutes>[1]) => { const app = express(); registerSitemapRoutes(app, deps); return app; };
@@ -19,7 +20,9 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
     expect(res.text).toContain("<loc>https://skipwait.me/jobs?job=7</loc>");
     expect(res.text).toContain("<lastmod>2026-10-20</lastmod>");
     expect(res.text).toContain("<loc>https://skipwait.me/explore/wipro</loc>");
-    expect(res.text.match(/<loc>/g)).toHaveLength(20 + 2);
+    // 25 static routes, plus /how-it-works while MOBILE_LANDING_V2 is on, plus one job and one company.
+    expect(res.text.match(/<loc>/g)).toHaveLength((MOBILE_LANDING_V2 ? 26 : 25) + 2);
+    expect(res.text.includes("<loc>https://skipwait.me/how-it-works</loc>")).toBe(MOBILE_LANDING_V2);
   });
 
   it("a failing read is loud: error log, stamped note, static routes still served", async () => {

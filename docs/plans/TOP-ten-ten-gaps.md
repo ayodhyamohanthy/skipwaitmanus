@@ -1,0 +1,183 @@
+# Packet TOP-ten-ten-gaps: four 10/10 moats to make SkipWait the #1 job referral platform (D-475)
+
+> Read `docs/BRIEF.md`, `docs/MAGIC_GAUGE.md`, `docs/AGENT_READY.md`, `docs/PSYCHOLOGY.md` and `docs/DECISIONS.md` (D-179, D-442, D-443, D-445, D-454, D-475) first. Approved by the owner on Dec 5 2026 ("all the planned features should be built by agents keeping nothing pending or in todo. should stick to our goal making skipwait a #1 platform for job referrals. i auto approve 10/10 recommended features or solutions which we are lacking or not built yet"). Every slice builds behind its own default-`false` switch and keeps every frozen price, money, privacy and login rule untouched.
+
+---
+
+## Feature 1: Pre-accept anonymous 1-question micro-clarification (`CLARIFY-*`, D-475)
+
+### Why it is a 10/10 gap
+`FOR_AI_BUILDERS.md` §3 ("Referrer decisions: Accept, **Ask one question (anonymous)**, Pass") and `client/src/content/guides.ts:218` ("accept and pass your application on, ask you one question, or pass") both describe this core trust mechanic, yet in runtime a referrer reviewing a request can only **Accept** (revealing identities and unlocking the resume) or **Pass** (`not_enough_context` closes the referrer's review permanently!). Busy referrers hesitate to accept when one key fact is unclear (e.g., *"Are you open to relocating to Hyderabad?"* or *"Do you have hands-on Rust in production?"*), causing preventable passes.
+
+- **Human (`docs/PSYCHOLOGY.md`):**
+  1. **Who & when:** a verified referrer on the fence while reviewing an anonymous request, and the seeker waiting on an answer.
+  2. **Want, fear, expect:** the referrer wants one quick factual answer before staking their work reputation, and fears getting trapped in an awkward back-and-forth chat; the seeker wants a chance to clarify instead of a silent rejection.
+  3. **Principle:** autonomy & effort reduction (Ryan & Deci 2000; Fogg B = MAP) + uncertainty reduction (Hirsh et al. 2012) — **strictly 1 question (max 280 chars) and 1 reply (max 500 chars)** per claim, completely anonymous on both sides until acceptance.
+  4. **Would they thank us?** Yes: rescues borderline requests into real referrals without opening an unaccepted DM thread (`dmReferrerGate` stays untouched).
+- **Invariants:**
+  - Switch `PRE_ACCEPT_QUESTION_ENABLED = false` (`shared/preAcceptQuestion.ts`).
+  - Only the currently claiming/reviewing verified employee on a `pending` request may send **at most one** question; both identities and documents stay 100% hidden (D-019(e)), and a regex/PII guard warns against sharing emails/phones/URLs in the pre-accept reply.
+  - Asking pauses or extends no D-038 48-hour claim clock beyond a single bounded 24-hour answer grace (or runs strictly inside the existing claim window so credits are never locked longer), moves zero credits, and triggers one transactional notification + D-060 daily-capped email to the seeker; the seeker's reply notifies the referrer once so they can Accept or Pass with confidence.
+- **Rows:**
+  1. `CLARIFY-contracts` (Tier 1, `todo`, dependsOn: `[]`) — `shared/preAcceptQuestion.ts`, `shared/preAcceptQuestion.test.ts`.
+  2. `CLARIFY-migration` (Tier 1, `todo`, dependsOn: `["CLARIFY-contracts"]`) — `drizzle/deploy/*_pre_accept_questions.sql`, `e2e/pre-accept-question-migration.e2e.ts`.
+  3. `CLARIFY-backend` (Tier 1, `todo`, dependsOn: `["CLARIFY-contracts", "CLARIFY-migration"]`) — `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/preAcceptQuestionStore.ts`, `server/preAcceptQuestionRoutes.ts`, `server/preAcceptQuestion.test.ts`, `server/privacyErasureSteps.ts`, `server/privacyErasureSteps.test.ts`, `server/_core/index.ts`, `AGENTS.md`.
+  4. `CLARIFY-ui` (Tier 1, `todo`, dependsOn: `["CLARIFY-contracts"]`) — `client/src/components/requests/PreAcceptQuestionPanel.tsx`, `client/src/components/requests/preAcceptQuestionPanel.test.tsx`, `client/src/pages/MyCompanyInbox.tsx`, `client/src/pages/conversation/ReferrerConversation.tsx`, `client/src/pages/conversation/SeekerConversation.tsx`, `docs/plans/GOAL_UI_COVERAGE.md`.
+  5. `CLARIFY-release` (Tier 1, `todo`, dependsOn: `["CLARIFY-backend", "CLARIFY-ui"]`) — flips `PRE_ACCEPT_QUESTION_ENABLED = true`, composed MySQL + 1280/390/320 captures + 24 h Sentry.
+
+### CLARIFY contract handoff (D-475; default off)
+
+`shared/preAcceptQuestion.ts` freezes the ask/reply bodies, identity-free read and
+mutation unions, fixed error messages and advisory `preAcceptQuestionContactWarnings`.
+Text is trimmed plain text, limited to 280/500 JavaScript string units; no arrays,
+unknown fields or authority/document fields are admitted. Both composers show
+`PRE_ACCEPT_QUESTION_PRIVACY_LINE`; warnings cover recognizable email/phone/link
+patterns, never return matches and are not anonymization or a guarantee that names
+or obfuscated contact details are absent. Render text as text, never HTML.
+
+**10/10 precheck:** one factual question rescues uncertainty without a DM thread,
+identity disclosure, extra spend or a longer claim. Backend/UI/release must prove
+current work-code authority, seeker ownership, blocks and own-employer exclusion,
+replay/conflict/concurrent writes, claim changes and exact deadline boundaries;
+keyboard/screen-reader and 1280/390/320 flows; translated text and slow/offline/error
+recovery without duplicate sends. No score or completed journey is claimed by this
+contract child (L4/L6); the existing release row owns those proofs.
+
+**Backend/UI boundary:** request id is route-bound. An ask contains the expected
+`claimEventId`, a UUID `idempotencyKey` and `question`; only the currently claiming
+verified work-code session may receive `can_ask` and that event id. The seeker may
+reply once using the opaque UUID `questionId`, its own UUID key and `reply`.
+`awaiting_reply`/`answered` expose only that opaque id, plain text and UTC timestamps;
+no actor/account ids, names, employer emails, documents or claim event id. `unavailable`
+has no other fields. An output parser is not authorization or a text anonymizer.
+
+**No answer grace:** `replyDeadlineAt` is exactly `claimLapseAtMs` for the locked
+current claim event, never derived from the question time. Asking/replying changes
+no lifecycle, ledger, allocation, grant or D-038 timer. Admit at `now < deadline`;
+at the deadline deny. Re-authorize the current request, company, claim and both
+participants before every read/write/receipt replay; no old exchange follows a
+new claimer. The shared exchange parser also refuses reversed/over-48-hour windows
+and replies before the question or at/after the deadline.
+
+**Migration/storage handoff:** additive `preAcceptQuestions` rows have an opaque
+unique UUID `questionId`, `referralRequestId`, the authoritative `claimEventId`,
+the two server-derived canonical participant owners, question text/ask time/existing
+deadline and nullable reply text/time. `UNIQUE(referralRequestId, claimEventId)`
+enforces one question. Lock the request then exchange, recheck authority/state and
+set the previously-null reply atomically; reply text/time are both null or both set.
+Each operation retains a durable owner/request/claim/operation-bound UUID key and
+normalized-body fingerprint: same key/body replays once, changed body conflicts,
+and a new key cannot replace an existing question/reply. Exactly one transactional
+notice/outbox obligation per operation, with existing D-060 preferences/daily email
+cap and retry recovery; no text or contact match in telemetry. Erasure removes the
+owned exchange and associated private receipts/outbox contents. Migration owns the
+next free SQL number, real-MySQL uniqueness/replay/drift proof and production apply;
+backend owns the matching models, stores, authorization, routes and delivery.
+
+No route, schema, migration number, UI mount, message, public agent capability or
+feature activation is added by this child. All client/server consumers import the
+one source switch, which remains false until `CLARIFY-release` passes.
+
+---
+
+## Feature 2: Instant deterministic resume-to-profile & 3-reasons autofill (`AUTOFILL-*`, D-475)
+
+### Why it is a 10/10 gap
+`docs/MAGIC_GAUGE.md` ("In 30 seconds they should get the dopamine wow; know the intent before they type") and `docs/AGENT_READY.md` §3 ("wherever AI/software can do the work for the person, it does, labelled as a suggestion they approve"): today a seeker uploads their PDF resume on `/onboarding`, `/start` or `/ask`, and then has to manually type their job function, level band, skills, years of experience and pitch from scratch. Meanwhile `pdf-parse` is already installed (`package.json`) and used in `server/skippieSeekerDeps.ts`.
+
+- **Human (`docs/PSYCHOLOGY.md`):**
+  1. **Who & when:** a first-time seeker uploading their resume on `/onboarding` or `/ask`.
+  2. **Want, fear, expect:** wants the product to immediately recognize their craft, seniority and strongest factual highlights in under 2 seconds; fears hallucinated claims or losing control of their words; expects editable suggestions they confirm in one tap.
+  3. **Principle:** endowed progress (Nunes & Drèze 2006) + labour illusion (Buell & Norton 2011) + IKEA effect (Norton et al. 2012) — extracting real facts deterministically (zero paid LLM needed, $0 cost under D-031; optional `modelRouter` polish when configured) gives an instant 30-second win while keeping every field 100% user-approved.
+  4. **Would they thank us?** Yes: saves 3 minutes of typing on a phone keyboard and never invents a metric, employer or degree not in the uploaded PDF.
+- **Invariants:**
+  - Switch `RESUME_AUTOFILL_ENABLED = false` (`shared/resumeAutofill.ts`).
+  - `POST /api/profile/resume-autofill` (authenticated, owner-checked against the user's own uploaded `resumeUploadSessions` / `referralAttachments`, 20/hour per user, `private, no-store`) extracts plain text from the owned PDF via `pdf-parse` (bounded size/timeout, untrusted-data parser) and deterministically derives suggested `{ jobFunction, levelBand, yearsExperience, topSkills, suggestedHighlights }` — never auto-saving to `profiles` or `referralRequests` without the user's explicit click!
+- **Backend-only 10/10 acceptance (`AUTOFILL-contracts-backend`):**
+  - Scope: the implemented backend reuses the existing function and referral-level contracts; no new product policy.
+  - [x] Strict typed, validated suggestion-only request/response contracts; invalid/unknown input refused.
+  - [x] Authenticated owned-attachment evidence before file reads/parsing; missing/unowned evidence refused.
+  - [x] `RESUME_AUTOFILL_ENABLED = false`; disabled endpoint returns `404` before reads, parsing or side effects.
+  - [x] PDF byte/page/text/time bounds, killable parsing, malformed/over-limit refusal and cancellation.
+  - [x] Conservative factual suggestions; uncertain fields and unsupported claims omitted.
+  - [x] Durable 20/account/UTC-hour admission before costly work; private/no-store success and errors, closed telemetry.
+  - [x] No external model, caller-controlled fetch, profile/referral/identity write, migration or activation.
+  - Proof: [exact CI 47679838090](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47679838090) passes on integrated `7392e9dae` (typecheck, production build, all unit shards, aggregate gate and E2E). Local native reruns timed out under host saturation; direct actual-Node worker checks and Node-target bundling passed. `AUTOFILL-ui`/`AUTOFILL-release` still own real upload-to-apply journeys, 1280/390/320 captures, canonical checks and the 24 h watch. Two-second wall-time usefulness and typing-time savings are **UNVERIFIED**; the controlled-clock deadline check proves termination, not speed. Manual entry is unchanged.
+- **Backend contract:** strict `{ attachmentId }` input refers to a completed owned `referralAttachments` row, including an upload finalized by the existing session flow. Output has nullable `jobFunction`/`levelBand`/`yearsExperience`, up to 12 stated skills and three original factual highlights (240 characters each); `levelBand` reuses `early | mid | senior | executive`. Unknown fields and caller URLs/text/owner IDs are refused. The endpoint never stores suggestions or changes any profile/request.
+- **Bounds and recovery:** 5 MiB, 10 total pages and 100,000 extracted characters; killable heap-limited parsing with a two-second deadline, client-disconnect cancellation and at most two concurrent parser children per API process. Durable admission uses the existing MySQL limiter, 20 checks per signed-in account per UTC hour; failures consume an attempt. Admission/storage/parser failure leaves manual entry intact. Missing/unowned files share 404; unsupported PDFs and limits have closed, private errors. No raw resume, filename or parser exception is sent to telemetry.
+- **Rows:**
+  1. `AUTOFILL-contracts-backend` (Tier 2, `todo`, dependsOn: `[]`) — `shared/resumeAutofill.ts`, `shared/resumeAutofill.test.ts`, `server/resumeAutofill.ts`, `server/resumeAutofillRoutes.ts`, `server/resumeAutofill.test.ts`, `server/_core/index.ts`, `AGENTS.md`.
+  2. `AUTOFILL-ui` (Tier 2, `todo`, dependsOn: `["AUTOFILL-contracts-backend"]`) — `client/src/components/onboarding/ResumeAutofillBanner.tsx`, `client/src/components/onboarding/resumeAutofillBanner.test.tsx`, `client/src/pages/goal/onboarding/GoalOnboarding.tsx`, `client/src/pages/explore/useAskComposer.tsx`, `docs/plans/GOAL_UI_COVERAGE.md`.
+  3. `AUTOFILL-release` (Tier 2, `todo`, dependsOn: `["AUTOFILL-contracts-backend", "AUTOFILL-ui"]`) — flips `RESUME_AUTOFILL_ENABLED = true`, 1280/390/320 phone & desktop proof, 24 h Sentry.
+
+---
+
+## Feature 3: Bounded user-scoped agent payment & spend grants (`AGENT-PAY-*`, D-443 §5, D-475)
+
+### Why it is a 10/10 gap
+`docs/AGENT_READY.md` §5 explicitly names this missing gap from the owner's Dec 2 mandate (*"agents should be able to pay and use our platform"*):
+> *"5. Pay: no agent payment path is open. Banded checkout is a hosted page for a person, and agent spend of a paid balance waits on the D-178 grant work. This needs queued work: a bounded agent payment grant on the existing checkout and spend paths, plus a test-mode proof."*
+
+- **Human & Agent (`docs/AGENT_READY.md`, `docs/PSYCHOLOGY.md`):**
+  1. **Who & when:** a seeker delegating job-referral outreach to their AI assistant (Claude, ChatGPT, OpenCode, MCP client) under a `/agents` grant.
+  2. **Want, fear, expect:** wants their agent to quotereferral costs, spend from an explicitly authorized allowance budget, and prepare a one-tap hosted Chargebee checkout link when out of referrals — while **fearing** surprise charges, runaway loops or card exposure.
+  3. **Principle:** autonomy & bounded delegation (D-141, D-178, D-443) — the user sets an explicit `maxPaidReferrals` / `allowedBands` budget on the grant, can pause or revoke in one tap, and card entry / 3-D Secure always stays on Chargebee's hosted page with the human present.
+  4. **Would they thank us?** Yes: makes SkipWait genuinely AI-native (`Agent: read 2 · act 2 = 4/4`) with ironclad financial safety.
+- **Invariants:**
+  - Switch `AGENT_PAYMENT_GRANTS_ENABLED = false` (`shared/agentPaymentGrants.ts`).
+  - Never stores or touches card numbers; never auto-charges a saved card off-session.
+  - Two capabilities under an explicit `spend:referrals` / `checkout:prepare` scope on `seekerAgentGrants` (additive columns in migration):
+    1. **Bounded balance spend:** when the seeker explicitly enables `allowPaidBalanceSpend` with `maxReferralsPerGrant` (`0..10`) on `/agents`, the agent's approved/auto-send request path (`SKIPPY-6`/`SKIPPY-7`) may spend up to that exact count under a `FOR UPDATE` grant counter lock, matching the quoted `acceptedAskCostSchema` (`409 cost_changed` on any mismatch).
+    2. **Checkout link preparation:** `POST /api/agent/v1/checkout-intent` creates a recoverable banded plan or in-band extra-referral checkout proposal (`bandedCheckout.ts` hosted page URL, idempotency-keyed) and surfaces it in the seeker's approval card + returns the hosted checkout URL for the human to complete with 3DS.
+- **Rows:**
+  1. `AGENT-PAY-contracts` (Tier 1, `todo`, dependsOn: `[]`) — `shared/agentPaymentGrants.ts`, `shared/agentPaymentGrants.test.ts`.
+  2. `AGENT-PAY-migration` (Tier 1, `todo`, dependsOn: `["AGENT-PAY-contracts"]`) — `drizzle/deploy/*_agent_payment_grants.sql`, `e2e/agent-payment-grants-migration.e2e.ts`.
+  3. `AGENT-PAY-backend` (Tier 1, `todo`, dependsOn: `["AGENT-PAY-contracts", "AGENT-PAY-migration"]`) — `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/agentPaymentGrants.ts`, `server/agentPaymentGrants.test.ts`, `server/seekerAgentRoutes.ts`, `AGENTS.md`.
+  4. `AGENT-PAY-ui` (Tier 1, `todo`, dependsOn: `["AGENT-PAY-contracts"]`) — `client/src/pages/goal/agents/AgentSpendGrantControls.tsx`, `client/src/pages/goal/agents/agentSpendGrantControls.test.tsx`, `client/src/pages/goal/agents/GoalAgents.tsx`, `client/src/PublicLlmsTxt.test.ts` (updates `llms.txt` only at release), `docs/plans/GOAL_UI_COVERAGE.md`.
+  5. `AGENT-PAY-release` (Tier 1, `todo`, dependsOn: `["AGENT-PAY-backend", "AGENT-PAY-ui", "AGENT-release"]`) — Chargebee TEST-site sandbox proof, 1280/390 captures, flips `AGENT_PAYMENT_GRANTS_ENABLED = true`, updates `client/public/llms.txt` to document the live agent capability truthfully (D-153).
+
+---
+
+## Feature 4: Company-specific WhatsApp/LinkedIn link unfurling for `/refer/:company/:alias`, `/fast/:code` & `/r/:token` (`UNFURL-invite-links`, D-028, D-445, D-475)
+
+### Why it is a 10/10 gap
+`docs/GROWTH_STRATEGY.md` §v3.1 ("Every public page is shareable with a preview that states the fact") and Move 6 ("verified live, `/fast/...` unfurls as the generic homepage card, which looks like an ad or phishing on WhatsApp"): company pages `/explore/:slug` got edge HTML in `AGENT-READ-company-pages`, but **referrer personal links** (`/refer/:companySlug/:vanityAlias`, `/fast/:linkCode`) and **seeker BYOR invite links** (`/r/:token`) still serve the generic landing `index.html` `<title>` and `og:description` to WhatsApp, iMessage, Slack, LinkedIn and X crawlers!
+
+- **Human (`docs/PSYCHOLOGY.md`):**
+  1. **Who & when:** a verified employee posting their `/refer/stripe/priya` link in their LinkedIn bio or DM, or a seeker texting a `/r/<token>` invite link on WhatsApp to an acquaintance at the company.
+  2. **Want, fear, expect:** wants the link preview card to look trustworthy, specific and crisp (*"Request a referral at Stripe · SkipWait — Verified employee link, private until accepted"*); fears generic/spammy previews that recipients ignore, AND fears leaking private seeker names, resumes or referrer work emails in the preview!
+  3. **Principle:** social currency (Berger 2013, *Contagious*) + trust from the first interaction (`docs/MAGIC_GAUGE.md` check 3).
+  4. **Would they thank us?** Yes: raises click-through on every shared link (loops L2 & L4) while revealing **zero** seeker identity, resume or private employee email.
+- **Invariants:**
+  - Switch `INVITE_UNFURL_ENABLED = false` (`shared/inviteUnfurl.ts`).
+  - Edge Pages Functions (`functions/refer/[companySlug]/[vanityAlias].ts`, `functions/fast/[linkCode].ts`, `functions/r/[token].ts`) call a read-only, rate-limited public metadata endpoint on the API Worker via the `API` service binding (never consuming a single-use token, never recording a view, and never exposing seeker names, notes, resumes or referrer emails — strictly public company name + screen name where already public on `/refer/:company/:alias`, or generic neutral fallback on expired/invalid tokens with `X-Robots-Tag: noindex`).
+  - Any failure falls back to `context.next()` (the SPA shell) just like `functions/explore/[slug].ts`.
+- **Rows:**
+  1. `UNFURL-invite-links` (Tier 2, `todo`, dependsOn: `[]`) — `shared/inviteUnfurl.ts`, `shared/inviteUnfurl.test.ts`, `server/inviteUnfurlRoutes.ts`, `server/inviteUnfurlRoutes.test.ts`, `server/_core/index.ts`, `functions/refer/[companySlug]/[vanityAlias].ts`, `functions/fast/[linkCode].ts`, `functions/r/[token].ts`, `scripts/inviteUnfurlEdge.test.ts`, `AGENTS.md`.
+  2. `UNFURL-invite-release` (Tier 2, `todo`, dependsOn: `["UNFURL-invite-links"]`) — flips `INVITE_UNFURL_ENABLED = true`, `curl` + crawler unfurl proof on `/refer/...`, `/fast/...` and `/r/...` verifying `noindex`, zero token consumption and zero PII leakage, 24 h Sentry watch.
+
+---
+
+## Feature 5: Privacy-safe ATS referral-confirmation proof via candidate-received ATS acknowledgement (`ATS-CONFIRM-*`, D-179, D-475)
+
+### Why it is a 10/10 gap
+In D-179 (`docs/plans/D-179-ats-referral-validation.md`), the founder asked to technically validate completed referrals while noting that employer-admin Harvest/Lever API keys require HR partnership and over-broad HR read scopes. However, in real life, when an employee submits a referral in **Greenhouse, Lever, Ashby, Workday or SmartRecruiters**, the ATS immediately emails the candidate a standardized referral confirmation link/notice (or gives the employee an ATS referral confirmation ID / candidate portal URL on the employer's ATS domain). Today SkipWait only has an unverified click (`Mark as referred` / `I got the referral email`), and `D-179` requires distinguishing **"Reported by referrer"** from **"ATS-confirmed"** in UI and copy without ever risking HR credentials or over-broad data collection!
+
+- **Human (`docs/PSYCHOLOGY.md`):**
+  1. **Who & when:** a seeker wondering whether their accepted referral was actually entered into the employer's ATS, and an honest referrer who wants clean proof they completed it.
+  2. **Want, fear, expect:** wants truthful, tamper-evident distinction between self-reported and ATS-evidenced referrals; fears giving SkipWait inbox read access or employer credentials; expects optional, zero-credential verification that never penalizes honest self-reports at employers whose ATS sends no candidate email.
+  3. **Principle:** labour illusion & certainty (`docs/PSYCHOLOGY.md`, Buell & Norton 2011; Hirsh et al. 2012) — showing truthful provenance (*"Reported by referrer"* vs *"Confirmed from ATS referral receipt"*) deepens trust without touching money/credit rules (D-179: zero money coupling).
+- **Invariants:**
+  - Switch `ATS_RECEIPT_PROOF_ENABLED = false` (`shared/atsReferralProof.ts`).
+  - Zero employer API keys, zero OAuth inbox read access, zero money/ledger coupling (D-038 / D-219 unchanged).
+  - Supports verifiable `.eml` DKIM-signed ATS referral-receipt upload (parsed & DKIM-verified in memory against known ATS sender domains `greenhouse.io`, `hire.lever.co`, `ashbyhq.com`, `myworkday.com`, `smartrecruiters.com` matching the request's company & candidate email, storing **only** the boolean verdict, ATS provider enum, header timestamp and SHA-256 message-id replay digest — **never** storing the raw email body!). Unconfirmed referrals display honestly as *"Reported submitted by referrer"* per D-179's product truth rule.
+- **Rows:**
+  1. `ATS-CONFIRM-contracts` (Tier 1, `todo`, dependsOn: `[]`) — `shared/atsReferralProof.ts`, `shared/atsReferralProof.test.ts` (DKIM header + ATS domain + company/recipient match schemas, zero raw-body storage).
+  2. `ATS-CONFIRM-backend-ui` (Tier 1, `todo`, dependsOn: `["ATS-CONFIRM-contracts"]`) — `drizzle/deploy/*_ats_referral_proofs.sql`, `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/atsReferralProof.ts`, `server/atsReferralProof.test.ts`, `server/privacyErasureSteps.ts`, `client/src/components/requests/AtsProofBadge.tsx`, `client/src/components/requests/atsProofBadge.test.tsx`, `docs/plans/GOAL_UI_COVERAGE.md`, `AGENTS.md`.
+  3. `ATS-CONFIRM-release` (Tier 1, `todo`, dependsOn: `["ATS-CONFIRM-backend-ui"]`) — flips `ATS_RECEIPT_PROOF_ENABLED = true` after MySQL apply-twice, DKIM fixture verification (valid Greenhouse/Lever/Ashby/Workday `.eml` passes, forged/wrong-company `.eml` rejected), 1280/390 captures and 24 h Sentry watch.
+
+## Status
+
+- Packet authored and 15 file-owned build/release rows registered across `CLARIFY-*`, `AUTOFILL-*`, `AGENT-PAY-*`, `UNFURL-*` and `ATS-CONFIRM-*` (D-475) — Claude Code — 2026-12-05. Every switch starts `false`.
+- AUTOFILL-contracts-backend: backend verified — GPT-6.1 Sol · 83c7 — 2026-12-06 — [PR #2262](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2262), integrated `7392e9dae`, [exact CI green](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47679838090); protected landing and UI/timing/canonical release acceptance pending. Picker report attempts failed; latest returned `STOP: authoritative ref refresh failed`, with no marker written; PR comments carry the delivered evidence.
+- CLARIFY-contracts: GPT-6.1 Sol · 6bf5, 2026-12-06 — takeover `40ecf8c7c`, main integration `f534cdf30`; 83 focused/config tests and scoped TypeScript passed (71 contract cases rechecked after the final code edit); full `pnpm check` timed out without diagnostics, exact required CI and backend/migration/UI/release unverified.

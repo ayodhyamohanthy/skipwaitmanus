@@ -10,7 +10,7 @@
  * Nothing here may state an outcome, count, or identity that the product does
  * not produce itself.
  */
-import { CREDIT_RULE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
+import { CREDIT_RULE, FREE_ASKS_CHIP, REFERRERS_NEVER_PAID, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
 
 /** The first-pack claim, from the catalog the server sells (POSTMERGE-oct22 #534). */
@@ -20,18 +20,18 @@ const FIRST_PACK_USD = firstPackClaim("USD") ?? "our smallest pack";
 export type LandingStep = { title: string; body: string };
 export type LandingLink = { href: string; label: string; summary: string };
 
-export const LANDING_TITLE = "Request a job referral from a verified employee";
+export const LANDING_TITLE = "Get referred by a verified employee";
 /**
  * The hero headline, one line per row; the page breaks between them and adds the brand dot after the last.
- * D-063: asking is free only for a monthly allowance, so the headline never says "free".
+ * Legacy lines, no longer the hero h1. D-063: asking is free only for a monthly allowance, so no headline says "free".
  */
 export const LANDING_H1_LINES = ["Private job referrals.", "A warmer way in"] as const;
 export const LANDING_H1 = `${LANDING_H1_LINES[0]} ${LANDING_H1_LINES[1]}.`;
 /** The hero paragraph, one sentence group per row (the page breaks between them on wide screens). */
 export const LANDING_HERO_LEAD_PARTS = ["Connect with people inside the companies you want to join.", "A real introduction. Not another application into the unknown."] as const;
 export const LANDING_HERO_LEAD = LANDING_HERO_LEAD_PARTS.join(" ");
-/** The search snippet (160 characters at most): how it works, then both money facts (D-063). */
-export const LANDING_SUMMARY = `Verified employees privately decide whether to refer you. ${MONEY_SENTENCE_SHORT}`;
+/** The search snippet (160 characters at most): the sourced benefit, then what the site is. D-063: the full credit rule is not in the snippet; it stays in the FAQ copy. */
+export const LANDING_SUMMARY = `Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.`;
 
 export const LANDING_SEEKER_STEPS: readonly LandingStep[] = [
   { title: "Start with the role", body: "Paste the job link for the company you want to join." },
@@ -58,7 +58,7 @@ export const LANDING_EXPLORE: readonly LandingLink[] = [
   ...(CREDIT_PACKS_ON_SALE
     ? [{ href: "/premium", label: "Buy credits", summary: "Extra referral credits are sold in one-time packs that never expire." }]
     : [{ href: "/premium", label: "Credit packs", summary: "Credit packs are paused while we update our plans." }]),
-  { href: "/pricing", label: "Pricing", summary: "The free monthly allowance, extra credits, and what a credit buys." },
+  { href: "/pricing", label: "Pricing", summary: "The free monthly allowance, extra referral credits, and what a referral credit buys." },
   { href: "/plans", label: "Plans and credits", summary: PAID_PLANS_SENTENCE },
   { href: "/about", label: "About us", summary: "Who runs skipwait.me and what it sells." },
   { href: "/contact", label: "Contact us", summary: "Reach the team about your account, a payment, or privacy." },
@@ -83,6 +83,11 @@ export const LANDING_EMPLOYER_LINK: LandingLink = {
  * crawler reach the same three pages.
  */
 export const LANDING_GUIDES: readonly LandingLink[] = [
+  { href: "/for-employees", label: "Refer people at your company", summary: "Verify your work email and review private referral requests, for free." },
+  { href: "/how-to-apply-for-jobs", label: "How to apply for jobs", summary: "Job boards, careers pages and referrals, and how to use them together." },
+  { href: "/job-applying-platforms", label: "Job applying platforms", summary: "Where to apply for jobs, and how to get your application read." },
+  { href: "/skipwait-vs-job-boards", label: "Referral vs job boards", summary: "How a referral differs from applying on a job board, and why to use both." },
+  { href: "/what-is-skipwait", label: "What is skipwait.me", summary: "The plain answer: a job referral website where verified employees decide." },
   { href: "/job-referral-platforms", label: "What a job referral platform is", summary: "The three models, how each charges, and what a referral changes." },
   { href: "/choosing-a-job-referral-platform", label: "Choosing one", summary: "Four checks, five red flags, and a shortlist template." },
   { href: "/how-employees-refer-candidates", label: "How referrals actually happen", summary: "What the employee reads, and what comes back to you." },
@@ -97,8 +102,8 @@ export const LANDING_FAQ_HEADING = "Common questions, answered plainly.";
  */
 export const LANDING_FAQ: readonly { question: string; answer: string }[] = [
   { question: "Is skipwait.me a public job board?", answer: "No. A referral request is visible only to verified employees at the company behind the role link you paste, and your resume stays private." },
-  { question: "Who can review my request?", answer: "Only employees who verified a company email at that employer. They see the role, your resume, and your short note — never your contact details." },
-  { question: "What does it cost?", answer: `${MONEY_SENTENCE} Extra credits are sold in one-time packs (from ${FIRST_PACK_INR} in India, ${FIRST_PACK_USD} elsewhere) and never expire. ${CREDIT_RULE}` },
+  { question: "Who can review my request?", answer: "Only employees who verified a company email at that employer. They see the role and your short note. Your name and resume stay hidden until a referrer accepts." },
+  { question: "What does it cost?", answer: `${MONEY_SENTENCE} Extra referral credits are sold in one-time packs (from ${FIRST_PACK_INR} in India, ${FIRST_PACK_USD} elsewhere) and never expire. ${CREDIT_RULE}` },
   { question: "Does a referral guarantee an interview?", answer: "No. Employees choose whether to help, and a referral never guarantees an interview, an offer, or a job. You can withdraw an unclaimed request at any time." },
 ];
 
@@ -108,8 +113,40 @@ export const LANDING_FAQ: readonly { question: string; answer: string }[] = [
  * landing (D-048-fix-landing-load-flash): on a slow or blocked bundle the
  * reveal failsafe paints the snapshot, and painting the old design is the bug.
  */
-export const GOAL_LANDING_H1 = "Nobody reads the pile.";
-export const GOAL_LANDING_HERO_LEAD = "Mass applications meet software, not people. skipwait.me matches your referral request to verified employees at the company you want to join. They read it privately and decide for themselves. Nobody is paid to say yes.";
+/** The sourced benefit line, shown under the h1 (the h1 itself no longer carries it). Source: GOAL_LANDING_H1_SOURCE_TEXT. */
+export const GOAL_LANDING_BENEFIT = "Referred candidates are far more likely to get an interview.";
+/** The definition stays on the page as the lead under the h1, so the page still says what skipwait.me is. */
+export const GOAL_LANDING_DEFINITION = "skipwait.me is a job referral platform where verified employees refer candidates.";
+/** Source for the h1: Ashby Talent Trends Report (May 2025), application-to-interview rate by source: referral 40%, inbound 3%. Employer-side data, not a promise for one person. */
+export const GOAL_LANDING_H1_SOURCE_TEXT = "Source: Ashby Talent Trends Report, 2025: 40% of referred applicants reached an interview, against 3% of inbound applicants. Employer-side data, not a promise for any one person.";
+export const GOAL_LANDING_H1_SOURCE_WORD = "Ashby Talent Trends Report";
+export const GOAL_LANDING_H1_SOURCE_HREF = "https://www.ashbyhq.com/talent-trends-report/reports/referrals";
+export const GOAL_LANDING_HERO_CTA = "Get referred";
+/** Owner, Dec 7 2026: logos and names in the hero. Only companies that already have a /explore/<slug> page on skipwait.me; files in client/public/brand/companies. */
+export const LANDING_COMPANIES = [
+  { name: "Stripe", slug: "stripe" },
+  { name: "OpenAI", slug: "openai" },
+  { name: "Coinbase", slug: "coinbase" },
+  { name: "Pinterest", slug: "pinterest" },
+  { name: "MongoDB", slug: "mongodb" },
+  { name: "IBM", slug: "ibm" },
+  { name: "Accenture", slug: "accenture" },
+  { name: "Infosys", slug: "infosys" },
+] as const;
+/**
+ * Owner, Dec 7 2026 (3:27 AM): the h1 reads "Get referred by people who work at" and one company logo at a time fades
+ * in and out where the word "there" was. Crawlers and screen readers get the static sentence: the slot is aria-hidden and
+ * the names come from the visually hidden span, so GOAL_LANDING_H1 is the full text of the heading.
+ */
+export const GOAL_LANDING_H1_PREFIX = "Get referred by people who work at";
+const COMPANY_NAMES = LANDING_COMPANIES.map(c => c.name);
+export const GOAL_LANDING_H1_NAMES = `companies like ${COMPANY_NAMES.slice(0, -1).join(", ")} and ${COMPANY_NAMES[COMPANY_NAMES.length - 1]}.`;
+export const GOAL_LANDING_H1 = `${GOAL_LANDING_H1_PREFIX} ${GOAL_LANDING_H1_NAMES}`;
+/** Seconds each logo stays; the cycle is this times the number of logos (keep in step with .sw-logo-slot in index.css). */
+export const HERO_LOGO_SECONDS = 2;
+export const LANDING_COMPANIES_HEADING = "Companies you can search and ask on skipwait.me";
+export const LANDING_COMPANIES_NOTE = "Logos belong to their owners. Their appearance here does not mean the company endorses or partners with skipwait.me.";
+export const GOAL_LANDING_HERO_LEAD = `${GOAL_LANDING_DEFINITION} They decide for themselves, and nobody is paid to say yes. ${FREE_ASKS_CHIP}.`;
 export const GOAL_LANDING_QUOTE_LEAD = "A referral is an introduction,";
 export const GOAL_LANDING_QUOTE_REST = "never a promise of an interview or a job.";
 export const GOAL_LANDING_QUOTE = `${GOAL_LANDING_QUOTE_LEAD} ${GOAL_LANDING_QUOTE_REST}`;
@@ -139,7 +176,7 @@ export const GOAL_LANDING_KICKER = "Verified referral matching";
 export const GOAL_LANDING_FOOTER_BLURB = "A warmer way in. Verified employees, private requests, their decision. skipwait.me is in beta.";
 export const GOAL_LANDING_COMPARE_COLUMN = "One request on skipwait.me";
 
-/** The three hero steps the goal landing renders; the cost body follows the D-132 flag. */
+/** The three hero steps the goal landing renders, with its shared current cost body. */
 export function goalLandingSteps(costCopy: { stepBody: string }): Array<{ title: string; body: string }> {
   return [
     { title: "Pick where you want in", body: "See the companies with verified employees inside, and the roles you can request a referral for." },
@@ -148,7 +185,7 @@ export function goalLandingSteps(costCopy: { stepBody: string }): Array<{ title:
   ];
 }
 
-/** The trust cards; the spend wording follows the D-132 flag. */
+/** The trust cards, including the shared first-visibility charge wording. */
 export function goalLandingTrust(costCopy: { waitBody: string }): Array<{ title: string; body: string; blue: boolean }> {
   return [
     { title: "A real insider reads you", body: "Every referrer proves their company email before they can see a single request.", blue: true },
@@ -157,7 +194,7 @@ export function goalLandingTrust(costCopy: { waitBody: string }): Array<{ title:
   ];
 }
 
-/** The "What never changes" list; the cost rule follows the D-132 flag. */
+/** The "What never changes" list, including the current request-level allowance rule. */
 export function goalLandingFairRules(costCopy: { fairRule: string }): string[] {
   return [
     REFERRING_FREE_LINE,
@@ -173,5 +210,43 @@ export function goalLandingFairRules(costCopy: { fairRule: string }): string[] {
 export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, string]> }> = [
   { title: "Product", links: [["/explore", "Explore companies"], ["/jobs", "Browse roles"], ["/pricing", "Pricing"], ["/plans", "Plans"]] },
   { title: "People", links: [["/referrer", "Join as a referrer"], ["/help", "Help"], ["/contact", "Contact"]] },
+  { title: "Guides", links: [["/what-is-skipwait", "What is skipwait.me"], ["/how-to-apply-for-jobs", "How to apply for jobs"], ["/job-applying-platforms", "Job applying platforms"], ["/skipwait-vs-job-boards", "Referral vs job boards"], ["/job-referral-platforms", "Job referral platforms"]] },
   { title: "Legal", links: [["/terms", "Terms"], ["/privacy", "Privacy"], ["/refunds", "Refunds"], ["/cancellations", "Cancellation"]] },
 ];
+
+/**
+ * MOBILE-landing-choice (D-414): the one-screen phone landing and the /how-it-works page.
+ * The phone entry has a matching responsive snapshot. On under D-435 (4) after agent journeys
+ * at 390 and 320 (MOBILE-v2-release); the comparison runs after launch and rollback is false.
+ * Desktop keeps GoalLandingV9 either way.
+ */
+export const MOBILE_LANDING_V2 = true;
+
+/** The owner-approved phone landing words (D-414, packet docs/plans/MOBILE-app-flow.md). */
+export const MOBILE_LANDING = {
+  h1: GOAL_LANDING_H1,
+  lead: "Verified employees, private requests, no application pile.",
+  question: "What brings you here?",
+  seekerTitle: "I want a referral",
+  seekerPlaceholder: "Company, job title or job link",
+  seekerSubmit: "Search",
+  referrerTitle: "I can refer someone",
+  referrerBody: "Help good people in through your company's own process. Always free.",
+  smallPrint: "A referral is an introduction, never a promise of a job.",
+  howLink: "How it works",
+} as const;
+
+/** "3 free requests a month": the number follows the Free plan, never hard-coded. */
+export function mobileLandingFreeNote(freePerMonth: number): string {
+  return `${freePerMonth} free requests a month`;
+}
+
+/** /how-it-works: the landing's proof content on one indexable page (D-414 rule 5). */
+export const HOW_IT_WORKS = {
+  title: "How SkipWait works",
+  description: "How a private referral request works, with sourced hiring-time figures, verified employees and the fair rules both sides keep.",
+  h1: "How a referral request works.",
+  lead: "Verified employees at the company see your request privately and decide. Here is what that changes, with the figures and their source.",
+  nextStepReason: "Search a company, job title or job link to see who can refer you.",
+  nextStepCta: "Find your company",
+} as const;

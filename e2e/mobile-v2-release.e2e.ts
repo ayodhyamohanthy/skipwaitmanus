@@ -1,0 +1,307 @@
+// MOBILE-v2-release (D-435 (4)): the released phone landing and sign-in, journeyed against the
+// shared, disposable MySQL E2E server with both switches really on (no in-memory transform).
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { BrowserContext } from "playwright/test";
+import { createServer, type ViteDevServer } from "vite";
+import { z } from "zod";
+import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
+import { GOAL_LANDING_H1, MOBILE_LANDING } from "../shared/landingContent";
+import { lockedAskAttachmentSchema } from "../shared/referrerAskView";
+import { referrerAccessResponseSchema } from "../shared/referrerAccess";
+import { devSignIn, expect, expectCreated, REASONS, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
+import { capture } from "./mobileV2Capture";
+
+const ORIGIN = "http://127.0.0.1:4312";
+const root = fileURLToPath(new URL("../", import.meta.url));
+const hash = (source: string) => createHash("sha256").update(source).digest("hex");
+let preview: ViteDevServer | undefined;
+let envDir: string | undefined;
+let slug = "";
+let companyName = "";
+let referrerCookie = "";
+// The released source itself: both switches must read true on disk, and the defaults must use them.
+const flags = [
+  { file: "shared/landingContent.ts", declaration: "export const MOBILE_LANDING_V2 = true;" },
+  { file: "client/src/pages/Home.tsx", declaration: "<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />" },
+  { file: "client/src/pages/goal/sign-in/GoalSignInPage.tsx", declaration: "export const MOBILE_SIGNIN_V2 = true;" },
+  { file: "client/src/pages/goal/sign-in/GoalSignInPage.tsx", declaration: "mobileSignInEnabled = MOBILE_SIGNIN_V2" },
+];
+let originals: { file: string; sourceSHA256: string; declaration: string }[] = [];
+test.use({ baseURL: ORIGIN, contextOptions: { baseURL: ORIGIN }, serviceWorkers: "block", trace: "off" });
+
+test.beforeAll(async ({ request }) => {
+  originals = flags.map(({ file, declaration }) => {
+    const source = readFileSync(join(root, file), "utf8");
+    expect(source.split(declaration).length - 1, `Released switch in ${file}: ${declaration}`).toBe(1);
+    return { file, sourceSHA256: hash(source), declaration };
+  });
+  envDir = mkdtempSync(join(tmpdir(), "mobile-v2-e2e-"));
+  preview = await createServer({
+    configFile: join(root, "vite.config.ts"), mode: "production", envDir,
+    define: { "import.meta.env.VITE_WORKOS_CLIENT_ID": JSON.stringify("") },
+    server: { host: "127.0.0.1", port: 4312, strictPort: true, open: false,
+      proxy: { "/api": { target: `http://127.0.0.1:${process.env.E2E_PORT || 3100}`, changeOrigin: false } } },
+  });
+  await preview.listen();
+  const seed = z.object({ accounts: z.record(z.string(), z.string()) }).parse(JSON.parse(readFileSync(join(root, "e2e/.auth/seed.json"), "utf8")));
+  const cookie = seed.accounts["qa.admin@example.com"];
+  if (!cookie) throw new Error("Seeded administrator session is required");
+  referrerCookie = seed.accounts[SEEDED_REFERRER_EMAIL] ?? "";
+  if (!referrerCookie) throw new Error("Seeded referrer session is required");
+  const headers = { Cookie: `app_session_id=${cookie}` };
+  const listed = await request.get("/api/admin/companies?q=acme", { headers });
+  expect(listed.status()).toBe(200);
+  let company = adminCompanyListResponseSchema.parse(await listed.json()).companies.find(item => item.primaryDomain === "acme.example");
+  if (!company) {
+    const created = await request.post("/api/admin/companies", { headers, data: {
+      name: "acme.example", slug: "acme-e2e", initials: "AC", industry: "Technology", location: "Remote",
+      functions: ["Design", "Engineering"], blurb: "Synthetic E2E employer.", primaryDomain: "acme.example", status: "listed",
+    } });
+    expect(created.status()).toBe(201);
+    company = adminCompanyResponseSchema.parse(await created.json()).company;
+  }
+  expect(company.status).toBe("listed");
+  slug = company.slug;
+  companyName = company.name;
+});
+test.afterAll(async () => {
+  try {
+    for (const target of originals) expect(hash(readFileSync(join(root, target.file), "utf8"))).toBe(target.sourceSHA256);
+  } finally {
+    await preview?.close();
+    if (envDir) rmSync(envDir, { recursive: true });
+  }
+});
+
+async function isolate(context: BrowserContext) {
+  await context.route("**/*", async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== ORIGIN) return route.abort("blockedbyclient");
+    // This exact POST only generates/stores a local WebAuthn challenge; it contacts no provider.
+    if (route.request().method() === "POST" && url.pathname === "/api/auth/passkey/login/options") return route.continue();
+    // Never contact an email provider or payment endpoint accidentally.
+    if (route.request().method() !== "GET" && /^\/api\/(?:auth\/|chargebee\/|payments?\/)/.test(url.pathname)) {
+      throw new Error(`Unexpected provider mutation: ${url.pathname}`);
+    }
+    return route.continue();
+  });
+  await context.routeWebSocket(/.*/, socket => {
+    if (new URL(socket.url()).host === "127.0.0.1:4312") socket.connectToServer();
+    else socket.close();
+  });
+}
+
+for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }]) {
+  test(`mobile released real-api journey ${viewport.width}x${viewport.height}`, async ({ context, page, referrerPage, newContext }, info) => {
+    test.setTimeout(180_000);
+    context.setDefaultNavigationTimeout(60_000);
+    await page.setViewportSize(viewport);
+    await referrerPage.setViewportSize(viewport);
+    await isolate(context);
+    await isolate(referrerPage.context());
+    let requestId: number | undefined;
+    let withdrawn = false;
+    let sessionVerified = false;
+    let ownRequestSelected = false;
+    let accepted = false;
+    let steppedBack = false;
+    let referrerSignedIn = false;
+    let attachmentId: number | undefined;
+    const marker = `mobile-v2-${viewport.width}-${Date.now()}`;
+    const jobLink = `https://careers.acme.example/jobs/${marker}-product-designer`;
+    // Only these two seeker provider boundaries are simulated. The session is genuine local dev-auth.
+    await context.route("**/api/auth/workos/email-code/send", route => route.fulfill({ json: { sent: true } }));
+    await context.route("**/api/auth/workos/email-code/verify", async route => {
+      await devSignIn(context, "Mobile E2E Seeker");
+      await route.fulfill({ json: { signedIn: true } });
+    });
+    await context.route("**/api/job-link/preview", route => route.fulfill({ json: {
+      canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
+    } }));
+    const openCompany = async () => {
+      await page.getByLabel("Search companies", { exact: true }).fill(companyName);
+      const find = page.getByRole("button", { name: "Find your company", exact: true });
+      await expect(find).not.toHaveAttribute("aria-disabled", "true");
+      await find.click();
+      await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);
+      await expect(page.getByTestId("goal-drawer").getByText(`Only verified ${companyName} employees can see it`, { exact: true })).toBeVisible();
+    };
+    try {
+      await page.goto("/");
+      const search = page.getByRole("searchbox").first();
+      const referrerEntry = page.getByTestId("mobile-landing-referrer");
+      await capture(page, info, "landing", [search, page.getByRole("button", { name: "Search", exact: true }), referrerEntry], true);
+      await referrerEntry.click();
+      expect(new URL(page.url()).searchParams.get("intent")).toBe("referrer");
+      await capture(page, info, "referrer-initial", [page.getByLabel("Work email", { exact: true }), page.getByRole("button", { name: "Send my code", exact: true })], true);
+      await expect(page.getByRole("button", { name: /Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/ })).toHaveCount(0);
+      await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+      // Referrer sign-in, completed in its own signed-out context. Only the work-email code send/verify
+      // provider boundary is simulated; verify lands the seeded verified referrer's genuine local session.
+      const referrerContext = await newContext();
+      await isolate(referrerContext);
+      await referrerContext.route("**/api/auth/otp/send", route => route.fulfill({ json: { sent: true } }));
+      await referrerContext.route("**/api/auth/otp/verify", async route => {
+        await referrerContext.addCookies([{ name: "app_session_id", value: referrerCookie, url: ORIGIN }]);
+        await route.fulfill({ json: { signedIn: true } });
+      });
+      const referrerSignIn = await referrerContext.newPage();
+      await referrerSignIn.setViewportSize(viewport);
+      await referrerSignIn.goto("/");
+      await referrerSignIn.getByTestId("mobile-landing-referrer").click();
+      await referrerSignIn.getByLabel("Work email", { exact: true }).fill(SEEDED_REFERRER_EMAIL);
+      await referrerSignIn.getByRole("button", { name: "Send my code", exact: true }).click();
+      const verifyCode = referrerSignIn.getByRole("button", { name: "Verify & sign in", exact: true });
+      await capture(referrerSignIn, info, "referrer-code", [referrerSignIn.getByLabel("Six-digit code", { exact: true }), verifyCode], true);
+      await referrerSignIn.getByLabel("Six-digit code", { exact: true }).fill("123456");
+      await verifyCode.click();
+      await expect(referrerSignIn).toHaveURL(`${ORIGIN}/referrer-setup`);
+      await expect(referrerSignIn.getByRole("heading", { level: 1, name: "Help people get referred at your company.", exact: true })).toBeVisible();
+      referrerSignedIn = true;
+      await capture(referrerSignIn, info, "referrer-signed-in");
+      // An unqualified phone entry asks for the role first, with both roles on one screen.
+      await page.goto("/sign-in");
+      await expect(page.getByRole("heading", { level: 1, name: "What brings you here?", exact: true })).toBeVisible();
+      await capture(page, info, "sign-in-role", [page.getByRole("button", { name: /I want a referral/ }), page.getByRole("button", { name: /I can refer someone/ })], true);
+      await page.goto("/");
+      await search.fill("acme.example");
+      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await openCompany();
+      await capture(page, info, "signed-out-company");
+      await page.getByTestId("goal-drawer").getByRole("button", { name: "Close", exact: true }).click();
+      await page.goto("/sign-in?intent=seeker");
+      await capture(page, info, "seeker-initial", [page.getByLabel("Email address", { exact: true }), page.getByRole("button", { name: "Email me a sign-in link", exact: true })], true);
+      await page.getByLabel("Email address", { exact: true }).fill("mobile.candidate@example.com");
+      await page.getByRole("button", { name: "Email me a sign-in link", exact: true }).click();
+      await capture(page, info, "seeker-code", [page.getByLabel("Six-digit code", { exact: true }), page.getByRole("button", { name: "Sign in", exact: true })], true);
+      await page.getByLabel("Six-digit code", { exact: true }).fill("123456");
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await expect(page).toHaveURL(`${ORIGIN}/explore`);
+      const me = await context.request.get("/api/trpc/auth.me?batch=1");
+      expect(me.status()).toBe(200);
+      z.array(z.object({ result: z.object({ data: z.object({ json: z.object({ id: z.number().int().positive() }) }) }) })).min(1).parse(await me.json());
+      sessionVerified = true;
+      await openCompany();
+      const drawer = page.getByTestId("goal-drawer");
+      await drawer.getByLabel("Job link", { exact: true }).fill(jobLink);
+      await drawer.getByLabel("Job link", { exact: true }).blur();
+      await drawer.getByPlaceholder(/One result/).fill(`${marker}: Built an accessible onboarding flow used by forty teams.`);
+      await drawer.getByPlaceholder(/Another result/).fill(REASONS[1]);
+      await drawer.getByPlaceholder(/A third reason/).fill(REASONS[2]);
+      const fileName = `${marker}-resume.pdf`;
+      await drawer.locator('input[type="file"]').setInputFiles({ name: fileName, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% skipwait e2e resume\n%%EOF\n") });
+      const quote = await context.request.get("/api/company-referrals/quote", { params: { url: jobLink } });
+      expect(quote.status()).toBe(200);
+      z.object({ cost: z.number().nonnegative(), shortfall: z.literal(0) }).parse(await quote.json());
+      await capture(page, info, "composer-company", [drawer.getByRole("button", { name: "Send referral request", exact: true })]);
+      const upload = page.waitForResponse(result => result.request().method() === "POST" && /^\/api\/documents\/uploads\/[^/]+\/complete$/.test(new URL(result.url()).pathname));
+      const response = page.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === "/api/company-referrals");
+      const { status } = await sendAsk(page);
+      expectCreated(status);
+      requestId = z.object({ requestId: z.number().int().positive() }).parse(await (await response).json()).requestId;
+      expect((await upload).status()).toBe(201);
+      attachmentId = z.object({ id: z.number().int().positive() }).parse(await (await upload).json()).id;
+      await expect(drawer.getByText(`Referral request sent to ${companyName}.`, { exact: true })).toBeVisible();
+      await expect(drawer.getByRole("link", { name: "Track this request", exact: true })).toHaveAttribute("href", `/conversation/${requestId}`);
+      await capture(page, info, "request-success", [drawer.getByRole("link", { name: "Track this request", exact: true })]);
+      const access = await referrerPage.context().request.get("/api/company-referrals/access");
+      expect(access.status()).toBe(200);
+      const verdict = referrerAccessResponseSchema.parse(await access.json());
+      expect(verdict.verifiedCompanyAccess).toBe(true);
+      expect(verdict.workEmailDomain).toBe("acme.example");
+      expect(verdict.codeRequired).not.toBe(true);
+      await referrerPage.goto("/");
+      await expect(referrerPage).toHaveURL(/\/referrer-home$/);
+      await expect(referrerPage.getByRole("heading", { name: "Help people get referred at your company.", exact: true })).toBeVisible();
+      await capture(referrerPage, info, "referrer-home");
+      const inbox = await referrerPage.context().request.get("/api/company-referrals/inbox");
+      expect(inbox.status()).toBe(200);
+      const rows = z.object({ requests: z.array(z.object({ id: z.number().int().positive() })) }).parse(await inbox.json()).requests;
+      expect(rows.some(row => row.id === requestId), "The covered request must reach this verified referrer's real inbox").toBe(true);
+      const previewResponse = await referrerPage.context().request.get(`/api/company-referrals/${requestId}/preview`);
+      expect(previewResponse.status()).toBe(200);
+      const previewBody = z.object({ request: z.object({ id: z.literal(requestId), candidateName: z.never().optional(), candidateMessage: z.string(), attachments: z.array(lockedAskAttachmentSchema.strict()).length(1) }) }).parse(await previewResponse.json());
+      expect(previewBody.request.candidateMessage).toContain(marker);
+      expect((await referrerPage.request.get(`/api/documents/${attachmentId}`)).status()).toBe(404);
+      await referrerPage.goto(`/queue?request=${requestId}`);
+      const detail = referrerPage.getByRole("region", { name: "Request detail" });
+      await expect(detail.getByText(new RegExp(marker)).first()).toBeVisible();
+      await expect(detail.getByText("Mobile E2E Seeker", { exact: true })).toHaveCount(0);
+      await expect(detail.getByText(fileName, { exact: true })).toHaveCount(0);
+      ownRequestSelected = true;
+      const accept = detail.getByRole("button", { name: "Accept & connect", exact: true });
+      await expect(accept).not.toHaveAttribute("aria-disabled", "true");
+      await capture(referrerPage, info, "referrer-queue", [accept]);
+      const decision = referrerPage.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === `/api/company-referrals/${requestId}/one-click-review`);
+      await accept.click();
+      const answer = await decision;
+      expect(answer.status()).toBe(200);
+      z.object({ status: z.literal("approved") }).parse(await answer.json());
+      accepted = true;
+      await expect(referrerPage).toHaveURL(`${ORIGIN}/conversation/${requestId}?from=inbox`);
+      await expect(referrerPage.getByRole("region", { name: "The referral request" }).getByText("Mobile E2E Seeker", { exact: true })).toBeVisible();
+      await expect(referrerPage.getByRole("link", { name: fileName, exact: true })).toHaveAttribute("href", `/api/documents/${attachmentId}`);
+      expect((await referrerPage.request.get(`/api/documents/${attachmentId}`)).status()).toBe(200);
+      await capture(referrerPage, info, "referrer-accepted", [referrerPage.getByRole("link", { name: fileName, exact: true })]);
+    } finally {
+      try {
+        if (requestId !== undefined) {
+          // Reconcile from the seeker's own read even if the acceptance response/UI failed.
+          const mine = await context.request.get("/api/company-referrals/mine");
+          expect(mine.status()).toBe(200);
+          const own = z.object({ requests: z.array(z.object({ id: z.number(), status: z.string() })) }).parse(await mine.json()).requests.find(row => row.id === requestId);
+          if (!own) throw new Error("The newly created request is missing from its owner's read");
+          if (own.status === "approved") {
+            const back = await referrerPage.request.post(`/api/company-referrals/${requestId}/step-back`);
+            expect(back.status()).toBe(200);
+            z.object({ steppedBack: z.literal(true) }).parse(await back.json());
+            steppedBack = true;
+            expect((await referrerPage.request.get(`/api/documents/${attachmentId}`)).status()).toBe(404);
+          }
+          const result = await context.request.post(`/api/company-referrals/${requestId}/withdraw`);
+          expect(result.status(), "Withdraw only this test's own request").toBe(200);
+          z.object({ withdrawn: z.literal(true), requestId: z.literal(requestId), status: z.literal("withdrawn") }).parse(await result.json());
+          withdrawn = true;
+        }
+      } finally {
+        const diskSourceUnchanged = originals.every(target => hash(readFileSync(join(root, target.file), "utf8")) === target.sourceSHA256);
+        const receipt = info.outputPath("mobile-v2-receipt.json");
+        writeFileSync(receipt, JSON.stringify({
+          viewport, mode: "production", source: "released switches on disk, no transform", releasedFlags: originals,
+          diskSourceUnchanged, sessionVerified, referrerSignedIn, requestCreated: requestId !== undefined, withdrawn, ownRequestSelected, accepted, steppedBack,
+          realBoundaries: ["local dev-auth session", "directory", "access", "quote", "resume upload", "request creation", "locked preview/document denial", "acceptance/document access", "referrer step-back", "owner withdrawal", "MySQL E2E harness"],
+          realAllowedAuthPosts: ["/api/auth/passkey/login/options"],
+          simulated: ["seeker email-code send", "seeker email-code verify provider boundary", "referrer work-email code send", "referrer work-email code verify provider boundary", "job-link preview"],
+          gaps: ["real email/provider login", "desktop", "physical device/AT/languages", "offline/slow network", "canonical-live release"],
+          activationProof: false,
+        }, null, 2) + "\n");
+        await info.attach("mobile-v2-receipt", { contentType: "application/json", path: receipt });
+        expect(diskSourceUnchanged).toBe(true);
+      }
+    }
+  });
+}
+
+test("desktop 1280x800 keeps the incumbent landing and sign-in with both switches on", async ({ context, page }, info) => {
+  test.setTimeout(120_000);
+  context.setDefaultNavigationTimeout(60_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await isolate(context);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: GOAL_LANDING_H1, exact: true })).toBeVisible();
+  await expect(page.getByTestId("goal-mobile-landing")).toHaveCount(0);
+  await capture(page, info, "desktop-landing", [page.getByRole("button", { name: /Get referred/ }).first()], true);
+  await page.goto("/sign-in");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in to find or give a referral.", exact: true })).toBeVisible();
+  await expect(page.getByRole("group", { name: "I am here to" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "What brings you here?" })).toHaveCount(0);
+  await capture(page, info, "desktop-sign-in", [page.getByRole("button", { name: /Find a referral/ })], true);
+  await page.goto("/sign-in?intent=referrer");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in to find or give a referral.", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/ })).toHaveCount(0);
+  await capture(page, info, "desktop-sign-in-referrer", [page.getByLabel("Company email", { exact: true })], true);
+});
