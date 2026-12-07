@@ -187,7 +187,7 @@ Strict diagnostics parsing/scrubbing applies on both admission and read. The dat
 
 - `FEEDBACK-contracts`: done — merged in [PR #2157](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2157) (`shared/feedback.ts`, `GIVE_FEEDBACK_ENABLED = false`).
 - `FEEDBACK-migration`: in progress — GPT-6.1 Sol · b4c3 — 2026-12-07 — [PR #2272](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2272): explicit enum collations and exact CHECK validation; 191 focused tests + 21 local MySQL tests, final typecheck/export/lint passed; broader CI and production migration remain unverified.
-- `FEEDBACK-api`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
+- `FEEDBACK-api`: unblocked by D-480 (2)(a) — Claude Code — 2026-12-07 — `endAccess` suspends before `documents_deleted`; screenshot upload checks non-suspended actor before staging and `stored`, uses `maxAttempts: 1` + 15 s timeout; erasure marks `delete_pending`, retries if any `pending` upload is `< 60 s` old, then prefix-lists `intendedKey` (`ListObjectsV2`), deletes & `HeadObject`-confirms all `_8hex` objects + `actualKey`, and marks `deleted` (no new migration needed; `server/storageCloudflare.ts` and `server/feedbackScreenshots.test.ts` added to `owns`).
 - `FEEDBACK-ui`: in progress — Gemini · d477 — 2026-12-06 — branch `agent/queue/feedback-ui`; builds Radix/Goal `GoalFeedbackModal` + `GoalMoreMenu`, `AccountMenu`, and `Settings > App` triggers behind `GIVE_FEEDBACK_ENABLED = false`.
 - `FEEDBACK-admin-ui`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
 - `FEEDBACK-release`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
