@@ -36,7 +36,7 @@ describe("renderCompanySeoHtml", () => {
     const input = ready();
     const rendered = renderCompanySeoHtml(input, NOW);
     const dom = parse(rendered.rootHtml);
-    expect(dom.querySelector("h1")?.textContent).toBe("Get referred at Cedarworks");
+    expect(dom.querySelector("h1")?.textContent).toBe("How to get a referral at Cedarworks");
     expect(rendered.metadata).toEqual(companySeoMetadata(input, NOW));
     expect(rendered.metadata.canonicalUrl).toBe("https://skipwait.me/explore/cedarworks");
     expect(rendered.metadata.robots).toBe("index,follow");
@@ -99,7 +99,7 @@ describe("renderCompanySeoHtml", () => {
     const dom = parse(`<div id="root">${rendered.rootHtml}</div><script type="application/json" id="bootstrap">${rendered.bootstrapJson}</script><script type="application/ld+json" id="structured">${rendered.jsonLdJson}</script>`);
     expect(dom.querySelectorAll("script")).toHaveLength(2);
     expect(dom.querySelector("img, svg, iframe, style, [onerror], [onload]")).toBeNull();
-    expect(dom.querySelector("h1")?.textContent).toBe(`Get referred at ${hostile}`);
+    expect(dom.querySelector("h1")?.textContent).toBe(`How to get a referral at ${hostile}`);
     expect(dom.querySelector("h3")?.textContent).toBe(hostile);
     expect(dom.querySelector('[aria-label="Careers-site jobs"] a')?.getAttribute("href")).toBe(input.jobs[0]?.applyUrl);
     expect(JSON.parse(dom.querySelector("#bootstrap")?.textContent ?? "")).toEqual(input);

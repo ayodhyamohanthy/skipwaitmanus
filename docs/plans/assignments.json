@@ -1292,13 +1292,16 @@
       "lane": "search-board-conditional-reads",
       "branch": "agent/queue/search-board-conditional-reads",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-478",
       "dependsOn": [
         "SEARCH-board-validator-migration"
       ],
       "owns": [
         "drizzle/schema.ts",
         "server/schemaReconcile.ts",
+        "server/schemaReconcile.test.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/jobCatalogRoutes.test.ts",
         "server/jobSources/fetch.ts",
         "server/jobSources/fetch.test.ts",
         "server/jobSources/greenhouse.ts",
@@ -1309,6 +1312,14 @@
         "server/jobSources/lever.test.ts",
         "server/jobSources/sync.ts",
         "server/jobSources/sync.test.ts",
+        "server/jobSources/syncAtomic.test.ts",
+        "server/jobSources/catalogSyncStore.ts",
+        "server/jobSources/catalogSyncStore.test.ts",
+        "server/jobSources/locationFiltering.test.ts",
+        "e2e/job-catalog-sync.e2e.ts",
+        "scripts/buildGazetteer.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
@@ -18138,7 +18149,32 @@
         "shared/publicRoutes.ts",
         "shared/sitemap.ts",
         "client/public/llms.txt",
-        "client/public/llms-full.txt"
+        "client/public/llms-full.txt",
+        "server/sitemapRoutes.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/cspReport.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-company-titles",
+      "title": "Company pages: title and crawler h1 'How to get a referral at <Company>' (query-matching)",
+      "tier": 3,
+      "lane": "ops-seo-company-titles",
+      "branch": "agent/instinct/company-titles",
+      "dependsOn": [],
+      "owns": [
+        "shared/companyPageHtml.ts",
+        "shared/companySeo.ts",
+        "shared/companyPageHtml.test.ts",
+        "shared/companySeo.test.ts",
+        "shared/companySeoHtml.test.ts",
+        "scripts/companyPageFunction.test.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
