@@ -14,7 +14,8 @@ describe("Portuguese (Brazil) guides", () => {
       expect(guide.sections.length).toBeGreaterThanOrEqual(4);
       expect(route!.description.length).toBeLessThanOrEqual(160);
     }
-    expect(PT_BR_GUIDES).toHaveLength(PT_BR_TWINS.length);
+    // PT_BR_TWINS also carries the home pair { "/", "/pt-br" } (I18N-es-pt-landing wave C).
+    expect(PT_BR_GUIDES).toHaveLength(PT_BR_TWINS.filter(pair => pair.ptBr !== "/pt-br").length);
   });
 
   it("lists self, twin and x-default for both sides of a pair, and only pt-BR routes carry lang pt-BR", () => {

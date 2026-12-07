@@ -61,6 +61,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/job-referral-platform-india", "/hi/job-referral-kaise-maange", "/hi/job-referral-platform",
   "/es",
   "/es/como-pedir-un-referido", "/es/elegir-plataforma-de-referidos",
+  "/pt-br",
   "/pt-br/como-pedir-uma-indicacao", "/pt-br/como-escolher-plataforma-de-indicacoes",
   "/how-it-works",
   "/inbox",
