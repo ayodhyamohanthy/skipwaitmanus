@@ -13,8 +13,10 @@ import { GoalBrandMark } from "@/components/goal/GoalBrandMark";
 import { GoalClaimOfferButton } from "@/components/goal/GoalClaimOfferButton";
 import { GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
-import { MOBILE_LANDING, mobileLandingFreeNote } from "@shared/landingContent";
+import { GOAL_LANDING_H1_NAMES, GOAL_LANDING_H1_PREFIX, MOBILE_LANDING, mobileLandingFreeNote } from "@shared/landingContent";
 import { FREE_ASKS_PER_MONTH } from "@shared/moneyCopy";
+import { HeroLogoSlot } from "./HeroLogoSlot";
+import { CompanyLogoGrid } from "./CompanyLogoGrid";
 import { LandingFaq } from "./LandingFaq";
 
 export default function GoalMobileLanding() {
@@ -41,7 +43,7 @@ export default function GoalMobileLanding() {
       </header>
 
       <main className="flex flex-1 flex-col gap-3 px-4 pb-3 pt-3.5 max-[360px]:gap-2 max-[360px]:pb-2 max-[360px]:pt-3">
-        <h1 className="text-[26px] font-semibold leading-[1.05] tracking-[-0.03em] max-[360px]:text-[23px]">{MOBILE_LANDING.h1}</h1>
+        <h1 className="text-[26px] font-semibold leading-[1.05] tracking-[-0.03em] max-[360px]:text-[23px]">{GOAL_LANDING_H1_PREFIX} <HeroLogoSlot /><span className="sr-only">{GOAL_LANDING_H1_NAMES}</span></h1>
         <p className="text-g-small leading-[1.45] text-g-ink-2 max-[360px]:text-g-meta">{MOBILE_LANDING.lead}</p>
         <p className="text-g-label font-semibold text-g-ink">{MOBILE_LANDING.question}</p>
 
@@ -58,6 +60,8 @@ export default function GoalMobileLanding() {
           <span className="block text-[17px] font-semibold">{MOBILE_LANDING.referrerTitle} <span aria-hidden="true">&rarr;</span></span>
           <span className="mt-0.5 block text-g-small leading-[1.45] text-g-ink-2 max-[360px]:text-g-meta">{MOBILE_LANDING.referrerBody}</span>
         </Link>
+
+        <CompanyLogoGrid compact />
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
           <GoalClaimOfferButton variant="compact" />

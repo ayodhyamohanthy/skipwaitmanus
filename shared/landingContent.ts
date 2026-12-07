@@ -20,18 +20,18 @@ const FIRST_PACK_USD = firstPackClaim("USD") ?? "our smallest pack";
 export type LandingStep = { title: string; body: string };
 export type LandingLink = { href: string; label: string; summary: string };
 
-export const LANDING_TITLE = "Request a job referral from a verified employee";
+export const LANDING_TITLE = "Get referred by a verified employee";
 /**
  * The hero headline, one line per row; the page breaks between them and adds the brand dot after the last.
- * D-063: asking is free only for a monthly allowance, so the headline never says "free".
+ * Legacy lines, no longer the hero h1. D-063: asking is free only for a monthly allowance, so no headline says "free".
  */
 export const LANDING_H1_LINES = ["Private job referrals.", "A warmer way in"] as const;
 export const LANDING_H1 = `${LANDING_H1_LINES[0]} ${LANDING_H1_LINES[1]}.`;
 /** The hero paragraph, one sentence group per row (the page breaks between them on wide screens). */
 export const LANDING_HERO_LEAD_PARTS = ["Connect with people inside the companies you want to join.", "A real introduction. Not another application into the unknown."] as const;
 export const LANDING_HERO_LEAD = LANDING_HERO_LEAD_PARTS.join(" ");
-/** The search snippet (160 characters at most): how it works, then both money facts (D-063). */
-export const LANDING_SUMMARY = `skipwait.me is a job referral platform where verified employees refer candidates. ${FREE_ASKS_CHIP}. ${REFERRERS_NEVER_PAID}`;
+/** The search snippet (160 characters at most): the sourced benefit, then what the site is. D-063: the full credit rule is not in the snippet; it stays in the FAQ copy. */
+export const LANDING_SUMMARY = `Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.`;
 
 export const LANDING_SEEKER_STEPS: readonly LandingStep[] = [
   { title: "Start with the role", body: "Paste the job link for the company you want to join." },
@@ -113,9 +113,40 @@ export const LANDING_FAQ: readonly { question: string; answer: string }[] = [
  * landing (D-048-fix-landing-load-flash): on a slow or blocked bundle the
  * reveal failsafe paints the snapshot, and painting the old design is the bug.
  */
-/** D-449 (owner, Dec 2 2026): the headline says what a person gets, in their words, not a riddle. */
-export const GOAL_LANDING_H1 = "Get referred by people who work there.";
-export const GOAL_LANDING_HERO_LEAD = `Ask verified employees at any company, privately. They read your request and decide for themselves, and nobody is paid to say yes. ${FREE_ASKS_CHIP}.`;
+/** The sourced benefit line, shown under the h1 (the h1 itself no longer carries it). Source: GOAL_LANDING_H1_SOURCE_TEXT. */
+export const GOAL_LANDING_BENEFIT = "Referred candidates are far more likely to get an interview.";
+/** The definition stays on the page as the lead under the h1, so the page still says what skipwait.me is. */
+export const GOAL_LANDING_DEFINITION = "skipwait.me is a job referral platform where verified employees refer candidates.";
+/** Source for the h1: Ashby Talent Trends Report (May 2025), application-to-interview rate by source: referral 40%, inbound 3%. Employer-side data, not a promise for one person. */
+export const GOAL_LANDING_H1_SOURCE_TEXT = "Source: Ashby Talent Trends Report, 2025: 40% of referred applicants reached an interview, against 3% of inbound applicants. Employer-side data, not a promise for any one person.";
+export const GOAL_LANDING_H1_SOURCE_WORD = "Ashby Talent Trends Report";
+export const GOAL_LANDING_H1_SOURCE_HREF = "https://www.ashbyhq.com/talent-trends-report/reports/referrals";
+export const GOAL_LANDING_HERO_CTA = "Get referred";
+/** Owner, Dec 7 2026: logos and names in the hero. Only companies that already have a /explore/<slug> page on skipwait.me; files in client/public/brand/companies. */
+export const LANDING_COMPANIES = [
+  { name: "Stripe", slug: "stripe" },
+  { name: "OpenAI", slug: "openai" },
+  { name: "Coinbase", slug: "coinbase" },
+  { name: "Pinterest", slug: "pinterest" },
+  { name: "MongoDB", slug: "mongodb" },
+  { name: "IBM", slug: "ibm" },
+  { name: "Accenture", slug: "accenture" },
+  { name: "Infosys", slug: "infosys" },
+] as const;
+/**
+ * Owner, Dec 7 2026 (3:27 AM): the h1 reads "Get referred by people who work at" and one company logo at a time fades
+ * in and out where the word "there" was. Crawlers and screen readers get the static sentence: the slot is aria-hidden and
+ * the names come from the visually hidden span, so GOAL_LANDING_H1 is the full text of the heading.
+ */
+export const GOAL_LANDING_H1_PREFIX = "Get referred by people who work at";
+const COMPANY_NAMES = LANDING_COMPANIES.map(c => c.name);
+export const GOAL_LANDING_H1_NAMES = `companies like ${COMPANY_NAMES.slice(0, -1).join(", ")} and ${COMPANY_NAMES[COMPANY_NAMES.length - 1]}.`;
+export const GOAL_LANDING_H1 = `${GOAL_LANDING_H1_PREFIX} ${GOAL_LANDING_H1_NAMES}`;
+/** Seconds each logo stays; the cycle is this times the number of logos (keep in step with .sw-logo-slot in index.css). */
+export const HERO_LOGO_SECONDS = 2;
+export const LANDING_COMPANIES_HEADING = "Companies you can search and ask on skipwait.me";
+export const LANDING_COMPANIES_NOTE = "Logos belong to their owners. Their appearance here does not mean the company endorses or partners with skipwait.me.";
+export const GOAL_LANDING_HERO_LEAD = `${GOAL_LANDING_DEFINITION} They decide for themselves, and nobody is paid to say yes. ${FREE_ASKS_CHIP}.`;
 export const GOAL_LANDING_QUOTE_LEAD = "A referral is an introduction,";
 export const GOAL_LANDING_QUOTE_REST = "never a promise of an interview or a job.";
 export const GOAL_LANDING_QUOTE = `${GOAL_LANDING_QUOTE_LEAD} ${GOAL_LANDING_QUOTE_REST}`;
@@ -193,7 +224,7 @@ export const MOBILE_LANDING_V2 = true;
 
 /** The owner-approved phone landing words (D-414, packet docs/plans/MOBILE-app-flow.md). */
 export const MOBILE_LANDING = {
-  h1: "Referrals, straight from people inside.",
+  h1: GOAL_LANDING_H1,
   lead: "Verified employees, private requests, no application pile.",
   question: "What brings you here?",
   seekerTitle: "I want a referral",

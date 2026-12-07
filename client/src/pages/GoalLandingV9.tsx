@@ -16,7 +16,9 @@ import { GoalLanguageConsent } from "@/components/goal/GoalLanguageConsent";
 import { BetaBadge, BetaNoticeLine } from "@/components/BetaNotice";
 import { Kicker, Reveal } from "./GoalLanding";
 import { LandingFooter, LandingProofSections } from "./goal/how-it-works/LandingProofSections";
-import { GOAL_LANDING_BAND_H2, GOAL_LANDING_BAND_LEAD, GOAL_LANDING_H1, GOAL_LANDING_HERO_LEAD, GOAL_LANDING_KICKER } from "@shared/landingContent";
+import { HeroLogoSlot } from "./goal/home/HeroLogoSlot";
+import { CompanyLogoGrid } from "./goal/home/CompanyLogoGrid";
+import { GOAL_LANDING_BAND_H2, GOAL_LANDING_BAND_LEAD, GOAL_LANDING_BENEFIT, GOAL_LANDING_H1_NAMES, GOAL_LANDING_H1_PREFIX, GOAL_LANDING_H1_SOURCE_HREF, GOAL_LANDING_H1_SOURCE_TEXT, GOAL_LANDING_H1_SOURCE_WORD, GOAL_LANDING_HERO_CTA, GOAL_LANDING_HERO_LEAD, GOAL_LANDING_KICKER } from "@shared/landingContent";
 
 // Benefit-led copy (owner 17:59:41 phonemsg-01M5F70MEJM3WQEYVW9JZJKP6N; designer m3do sheets relayed by
 // main 18:02): the V9 steps and trust arrays now live with the proof sections
@@ -65,7 +67,7 @@ function SearchCTA() {
         <span className="sr-only">Search companies</span>
         <input ref={inputRef} type="search" name="q" autoComplete="off" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search companies" className="w-full min-w-0 bg-transparent text-g-small text-g-ink outline-none placeholder:text-g-ink-3" />
       </label>
-      <button type="submit" data-g-primary="true" className="h-12 w-full shrink-0 rounded-[10px] bg-g-ink px-5 text-g-small font-semibold text-g-ink-inverse hover:bg-g-primary-hover gdesk:h-11 gdesk:w-auto">Find your company <span aria-hidden="true">&rarr;</span></button>
+      <button type="submit" data-g-primary="true" className="h-12 w-full shrink-0 rounded-[10px] bg-g-ink px-5 text-g-small font-semibold text-g-ink-inverse hover:bg-g-primary-hover gdesk:h-11 gdesk:w-auto">{GOAL_LANDING_HERO_CTA} <span aria-hidden="true">&rarr;</span></button>
     </form>
   );
 }
@@ -102,13 +104,16 @@ export default function GoalLandingV9() {
 
       {/* Stark white hero, left-aligned (Uber style). No colour here. */}
       <section className="border-b border-g-hairline">
-        <div className="mx-auto max-w-[1120px] px-5 pb-16 pt-14 gdesk:px-8 gdesk:pb-24 gdesk:pt-24">
+        <div className="mx-auto max-w-[1120px] px-5 pb-16 pt-14 gdesk:px-8 gdesk:pb-14 gdesk:pt-12">
           <Kicker>{GOAL_LANDING_KICKER}</Kicker>
-          <h1 className="mt-5 text-[56px] font-semibold leading-[0.98] tracking-[-0.045em] gdesk:text-[96px]">{GOAL_LANDING_H1}</h1>
-          <p className="mt-5 max-w-[520px] text-g-body leading-[1.6] text-g-ink-2">{GOAL_LANDING_HERO_LEAD}</p>
+          <h1 className="mt-4 max-w-[1056px] text-[32px] font-semibold leading-[1.08] tracking-[-0.035em] gdesk:text-[clamp(26px,calc((100vw_-_64px)/22),48px)]">{GOAL_LANDING_H1_PREFIX} <HeroLogoSlot /><span className="sr-only">{GOAL_LANDING_H1_NAMES}</span></h1>
+          <p className="mt-4 max-w-[720px] text-[18px] font-medium leading-[1.4] text-g-ink">{GOAL_LANDING_BENEFIT}</p>
+          <p className="mt-1 max-w-[720px] text-[12px] leading-[1.45] text-g-ink-3">{GOAL_LANDING_H1_SOURCE_TEXT.split(GOAL_LANDING_H1_SOURCE_WORD)[0]}<a href={GOAL_LANDING_H1_SOURCE_HREF} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{GOAL_LANDING_H1_SOURCE_WORD}</a>{GOAL_LANDING_H1_SOURCE_TEXT.split(GOAL_LANDING_H1_SOURCE_WORD)[1]}</p>
+          <p className="mt-4 max-w-[720px] text-g-body leading-[1.55] text-g-ink-2">{GOAL_LANDING_HERO_LEAD}</p>
           <SearchCTA />
           <p className="mt-3 text-[13px] text-g-ink-3">Explore before signing in.</p>
           <div className="mt-3"><BetaNoticeLine tone="goal" /></div>
+          <CompanyLogoGrid />
         </div>
       </section>
 
