@@ -2333,6 +2333,27 @@ remain separate. Loop L6; measure successful additions and recovery, never an
 invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
 journey and entry/review docs use D-370's edit scope without changing other rows.
 
+## December 6 private outcome contract execution receipt (D-200/D-426)
+
+Official takeover `Cline GPT-6.1 Sol · 1886`, `331d7129f`, preserves the
+published tests-only checkpoint `48fc7d91d`; main `760b554e9` is integrated at
+`7a399fc8f`. Current build instructions, BRIEF/PRD/AGENTS, continuity,
+collaboration/gate, prior carrier and decisions D-432–D-477 were checked.
+No newer entry changes this child's independent reporting/privacy contract.
+
+`shared/referralOutcomes.ts` supplies strict wire/storage validators, canonical
+whole-body replay bytes and deterministic private/company projections. Removal
+and nonconsent are selected before filtering; public buckets retain the distinct
+three-seeker and three-accepted-referrer floors. The packet locks the additive
+DDL handoff without allocating or executing SQL. This follows the existing
+L3 scope and asserts no new product ruling or D-ID. The source switch stays
+false; no route, database model, lifecycle, money, identity, document, email,
+provider, legal text or production behavior is changed. Red-first import
+failures and 54 passing contract checks are observed; remaining local/required
+CI evidence belongs to the packet and PR. Storage/API/UI/QA/release acceptance
+remains separate. Scope includes source-constant documentation and entry/review
+doc truth under D-370; all unrelated queue rows/order are preserved.
+
 ## December 6 deterministic resume-suggestion backend (D-475 execution)
 
 Official takeover `3af29a987`, GPT-6.1 Sol · 83c7, preserves the existing
@@ -2380,3 +2401,45 @@ decision-sync stamp are expanded; other queue rows and ordering stay intact.
 This is implementation preparation under an existing decision, with no new
 owner ruling or D-ID. Loop L6; local runtime tests, browser journeys, measured
 gauges, exact required CI and canonical release proof remain separately pending.
+
+## December 7 Meanwhile release execution ruling (D-200/D-434/D-456/D-475)
+
+Official unblock `c4945cabd`, GPT-6.1 Sol · d3dc, on baseline `7766836c4`,
+checked through D-478. [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122)
+merged final head `4d23027380583af99468bb352d83b262330250fe` as
+`5542d59be2bfec0c328efc15b0fab9ca6904202c`; exact final/merge CI and both deploys
+succeeded. Its [canonical handoff](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122#issuecomment-7442067620)
+records web/API identities and the similar route's 404/no-store. Reconcile only
+`SEEKER-meanwhile` dark implementation as done; retain `SEEKER-meanwhile-release`
+as todo, its carrier `agent/queue/seeker-meanwhile-release` and parent dependency.
+Fixture viewport captures remain useful regression proof, not signed-in or
+enabled canonical acceptance.
+
+The release builder may prepare the branch/PR and preflight while completion is
+held. Preflight verifies real valid target/candidate coverage, fresh matching
+jobs, title/location filters and original-request retention, signed in and out,
+with success/empty/error/offline and keyboard/screen-reader proof at 320/390/1280.
+Source stays `MEANWHILE_ENABLED=false` until the assigned release builder uses
+existing D-200/D-434 authority, after preflight, for the separate verification
+deployment through current green exact required CI, protected merge and normal
+deploy gates. No additional founder or model-specific approval gate is introduced;
+only actual founder-reserved matters require founder action. This docs ruling
+neither changes the switch nor certifies activation. After actual enablement,
+record separate expected canonical frontend/API SHAs, real on-state journey
+captures, and an actual 24-hour production Sentry interval for both releases,
+with UTC start/end, results and rollback decision. The watch starts after the
+enabled deployment; an empty, short or off-state query cannot prove a clean day.
+Failed acceptance returns `MEANWHILE_ENABLED=false` through the normal protected
+rollback path. Ordinary live, CI, money and privacy gates remain; escalate only a
+demonstrated founder-reserved device/account dependency, not missing proof alone.
+
+Explicit production issue-list read access for `skipwait/skipwait-backend` and
+`skipwait/skipwait-webapp` was verified on 2026-12-07; CLI autodetection error 22
+was an unspecified-project input. Select each project explicitly, scope to
+`environment:production`, its expected release and the absolute UTC watch window,
+and inspect the full interval. The bounded probes establish read capability only;
+no issue details, clean-watch result or release acceptance is asserted. Rated
+8/10: this removes circular ordering while retaining the real-journey and full-day
+proof still outstanding. This executes existing decisions; no new owner policy
+or D-ID is added.
+
