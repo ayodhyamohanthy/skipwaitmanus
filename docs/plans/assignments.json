@@ -18183,6 +18183,30 @@
         "scripts/companyPageFunction.test.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-lockup-one-source",
+      "title": "Inner pages and system states: current lockup everywhere via one brandAssets constant (old navy/gold header logo removed)",
+      "tier": 3,
+      "lane": "ops-lockup-one-source",
+      "branch": "agent/instinct/lockup-fix",
+      "dependsOn": [],
+      "owns": [
+        "client/src/lib/brandAssets.ts",
+        "client/src/components/app-states/SystemStates.tsx",
+        "client/src/components/PolicyPageShell.tsx",
+        "client/src/components/goal/GoalStaticFrame.tsx",
+        "client/src/components/goal/GoalBrandMark.tsx",
+        "client/src/pages/goal/system/GoalEmails.tsx",
+        "client/src/pages/goal/developers/GoalDeveloperConsole.tsx",
+        "client/src/pages/AskInviteLink.tsx"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
   ]
 }
