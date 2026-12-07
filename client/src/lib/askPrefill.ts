@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { discoveredCompanyRequestSchema } from "@shared/companies";
+import { readExtensionJobUrl } from "@shared/extensionHandoff";
 
 /**
  * Hand-off from a company door's request dialog (/explore/:slug) into the real
@@ -50,18 +51,21 @@ export function saveAskPrefill(input: Omit<AskPrefill, "savedAt">, storage: Stor
   try { storage.setItem(ASK_PREFILL_KEY, JSON.stringify(parsed.data)); return true; } catch { return false; }
 }
 
-export function readAskPrefill(storage: StorageLike | null = sessionStore(), now: number = Date.now()): AskPrefill | null {
-  if (!storage) return null;
+export function readAskPrefill(
+  storage: StorageLike | null = sessionStore(),
+  now: number = Date.now(),
+  search: string = typeof window !== "undefined" && window.location.pathname === "/ask" ? window.location.search : "",
+): AskPrefill | null {
   try {
-    const raw = storage.getItem(ASK_PREFILL_KEY);
-    if (!raw) return null;
-    const parsed = askPrefillSchema.safeParse(JSON.parse(raw));
-    if (parsed.success && now - parsed.data.savedAt <= ASK_PREFILL_TTL_MS) return parsed.data;
-    storage.removeItem(ASK_PREFILL_KEY);
-    return null;
-  } catch {
-    return null;
-  }
+    const raw = storage?.getItem(ASK_PREFILL_KEY);
+    if (raw) {
+      const parsed = askPrefillSchema.safeParse(JSON.parse(raw));
+      if (parsed.success && now - parsed.data.savedAt <= ASK_PREFILL_TTL_MS) return parsed.data;
+      storage?.removeItem(ASK_PREFILL_KEY);
+    }
+  } catch { /* A blocked store must not prevent a fresh, validated URL handoff. */ }
+  const targetRoleUrl = readExtensionJobUrl(search);
+  return targetRoleUrl ? { companySlug: null, targetRoleUrl, note: "", savedAt: now } : null;
 }
 
 export function clearAskPrefill(storage: StorageLike | null = sessionStore()): void {

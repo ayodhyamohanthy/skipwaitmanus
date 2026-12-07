@@ -157,10 +157,20 @@ Provider-contract evidence decides the supported hosted-page composition; do not
 one consumer subscription. Quote/confirmation must show any separate payment steps before commitment.
 
 Webhook, authenticated return recovery and scheduled reconciliation call one settlement service. Match
-site, buyer's provider customer, immutable component/intent, exact items/quantities, amount, currency, paid
-invoice and term. Subscription `active` or browser success alone is not paid evidence. A recognized group event
-cannot credit the buyer through a legacy path. Unknown/mismatched events create a durable review obligation;
+site, buyer's provider customer, immutable component/intent, exact items/quantities, amount and currency.
+The December 7 technical ruling in [DECISIONS](../DECISIONS.md) separates verified preclaim funding from
+claim-time service evidence: funding proves only money actually received and attributable to an allocation
+and buyer, never a monthly term or grant. Candidate claim must establish independent actual provider
+subscription, paid invoice and current-term evidence bound to that allocation and buyer before grants.
+The buyer remains the recurring payer; no term begins before claim, each term is a full month and no
+proration is introduced. Catalog, discounts, founding caps/price locks and refund rights remain unchanged.
+Subscription `active` or browser success alone is not paid evidence. A recognized group event cannot
+credit the buyer through a legacy path. Unknown/mismatched events create a durable review obligation;
 retryable database failure returns non-2xx and rolls back. Both obligations in a combined event remain recoverable.
+
+Retain explicit partial/uncertain funding and refund recovery independently of term confirmation. Preserve
+applied `0128_group_plan.sql` unchanged; any genuinely new storage obligation needs normal ownership and
+migration-first coordination. This packet clarification changes no shared contract, SQL or runtime itself.
 
 Grant keys include site, allocation, provider invoice/term, level and grant kind. Preserve lot ids through spend,
 withdrawal and provider refund. The same invoice funding different candidates must not collide. Full refunds
@@ -263,6 +273,46 @@ Tests verify exact form fields, nonempty idempotency key, bounded deadlines, saf
 wrong-site refusal and page-loss recovery. Any TEST I/O uses the existing Actions-only key, no automatic card
 attempt, captcha workaround, live customer/price modification or settings change. An unsupported API is reported
 with its documented limit and a bounded alternative, not hidden behind a successful fixture.
+
+**December 7 execution ruling (D-200/D-407/D-428/D-475):** continue disabled implementation, keeping
+`GROUP-provider` at `todo`. The recurring `paid` component's subscription/current-term requirement cannot
+represent a preclaim funding receipt; separate the evidence phases under §4.4 without weakening that
+existing validator. The actual provider mapping remains implementation/acceptance work. No indispensable
+unavailable capability, paid setting or account denial is proven, so do not repark the Group chain at `owner`.
+Only a newly evidenced indispensable founder account/capability/settings/spend step is routed separately.
+
+Preserve [draft #1631](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1631) and
+[source receipt c295df678](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/c295df678c51c793f5c36a5c85d8eab65906dfa3/docs/qa/group-provider-contract.md#2-supported-boundary-and-remaining-provider-contract);
+no unlanded source or QA document is imported by this ruling. Its adapter's pre-HTTP plan refusal remains
+until documented hosted funding, allocation reservation/application, the claim-start first invoice, buyer
+recurring consent/renewal and refund/replay/crash recovery are demonstrated for all three plan order shapes.
+Local deterministic contracts and mocked HTTP may proceed; fixtures never establish provider support.
+Do not invent provider calls, change the approved payment semantics or declare provider acceptance complete.
+
+Official sources checked 2026-12-07: [hosted collection](https://apidocs.chargebee.com/docs/api/hosted_pages/collect-now.md)
+collects due invoices without a documented arbitrary amount; [customer collection](https://apidocs.chargebee.com/docs/api/customers/collect-payment-for-customer.md)
+describes due/unpaid invoices and surplus, while [excess-payment recording](https://apidocs.chargebee.com/docs/api/customers/record-an-excess-payment-for-a-customer.md)
+records offline money. [Subscription creation](https://apidocs.chargebee.com/docs/api/subscriptions/create-subscription-for-items.md)
+starts immediately by default and applies available balances. [Hierarchy](https://www.chargebee.com/docs/billing/2.0/customers/account-hierarchy)
+has separate payment/invoice owners but select-plan/support prerequisites; its necessity/availability here
+is unproven. [Gifts](https://www.chargebee.com/docs/billing/2.0/subscriptions/gift-subscriptions) exclude
+Razorpay and are non-renewing; [advance renewals](https://apidocs.chargebee.com/docs/api/subscriptions/charge-future-renewals.md)
+require an active subscription and enabled feature. These limits narrow options; they neither prove a full
+approved funding-to-claim mapping nor universal provider impossibility. Full lifecycle and TEST proof remain.
+
+Additional sources checked 2026-12-07: the [advance-payment FAQ](https://www.chargebee.com/docs/billing/2.0/kb/billing/can-i-collect-advance-payment-from-customers-for-multiple-months-and-do-the-billing-monthly-or-quarterly)
+does not support online collection for its manual-credit workflow; this is not a universal API prohibition.
+[Apply payments](https://apidocs.chargebee.com/docs/api/invoices/apply-payments-for-an-invoice.md) consumes
+unused transaction money against an existing invoice, not a future allocation reservation. Prove isolation
+from unrelated invoices and earlier seats' renewals before using any shared customer surplus; the
+[Credits Flexibility settings](https://www.chargebee.com/docs/billing/2.0/invoices-credit-notes-and-quotes/credit-notes#credits-flexibility)
+are not permission to change this site's configuration. [Razorpay Cards](https://www.chargebee.com/docs/payments/2.0/payment-gateways-and-configuration/razorpay-cards)
+requires new payment-method setup for other subscriptions; a funding card alone proves no claim-time mandate.
+The [Advance Invoices guide](https://www.chargebee.com/docs/billing/2.0/invoices-credit-notes-and-quotes/advance-invoices)
+permits basic generation by default; scheduling requires support/dunning, while the API cited above requires
+an active subscription. No unavailable paid feature is inferred. Document the actual provider-resource,
+reservation and consent sequence before adding funding DTOs/storage; the phase split is not a substitute
+for that proof. Preserve the recurring-paid validator and applied 0128 unchanged.
 
 ### 6.3 GROUP-migration and GROUP-schema
 
@@ -503,7 +553,7 @@ payment, claimed allocation, activated benefits, provider-accepted email and com
 - GROUP-plan-split: original packet/registry work by GPT-6.1 Sol · 01aa — 2026-11-25 — claim `d16a563a7`, implementation `369f8d1dd`; prior evidence: `pnpm check`, focused `nextTask`/`queueGate`/`decisionIdCheck` 208/208, five registry integration tests, 455-row/20-child order validation and picker simulation passed. PR #1609 merged 2026-11-25T08:55:21Z as `dadc0528975dc4bc7fc6fefb8adc1799fe36acee` from exact head `c0cc452c8c84cb02a1ad937a5a4c55f885e87067`; required CI [run](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/45579946145) passed typecheck, 3 unit shards, aggregate tests, production build and e2e journeys. Reconciled by Codex GPT-6.1 Sol · 721e against main `f7020bb37`, D-398–D-405, sources `BRIEF`, `AGENTS`, `BUILD_CONTINUITY`, `COLLABORATION`, `PRD`, `DECISIONS`, `GROUP-bulk-oct31`, packet, `PRICING`, `DELEGATION`, and actual prior outcome. Fresh standard focused run is blocked by sparse setup: missing `server/_core/testCredentialGuard.ts`; no runtime/payment/email/migration/activation.
 - GROUP-terms: done — Claude Code · 33aa, 2026-11-27 — owner answer recorded as D-413 (4) and in §8 above; Group sales stay off until GROUP-release.
 - GROUP-contracts: in progress — GPT-6.1 Sol · e09c — 2026-11-29 — integrated carrier `55af16a92d` from current main `a71286d89d`; shared strict contracts, pure transitions, default-off flags/config passthrough, and DDL blueprint implemented. Proof: focused contract/config suite 156/156, `pnpm check`, token audit, migration/deploy-trigger checks, and `pnpm build` pass. Required CI, MySQL/apply-twice proof, production migration acceptance, and Group activation remain UNVERIFIED; no provider, payment, email, or runtime switch was enabled.
-- GROUP-provider: todo — §6.2.
+- GROUP-provider: ruling publication — GPT-6.1 Sol · e164, 2026-12-07 — [#1677](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1677) preserves `eadf1e11b`, integrates main `7012b20cd` at `c8a3a2f63`, and adds reservation/recurring-consent evidence; [#1631](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1631) stays incomplete/dark with plan refusal; provider/TEST/release proof remains unverified.
 - GROUP-migration: implementation pushed — GPT-6.1 Sol · 27e6 — 2026-11-30 — nine-table migration and five MySQL scenarios in [#1685](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1685), implementation `a78f200ecb`; local typecheck/lint/blueprint parity pass, and CI [46417293605](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46417293605) typecheck/build pass. MySQL execution, merge and production checksum acceptance remain unverified: GitHub API returned 403 rate-limit exceeded at 12:20:38 UTC. Official report/next claim require that API and were not retried; no manual marker, global task block or Group activation.
 - GROUP-schema: in progress — GPT-6.1 Sol · 6383 — 2026-12-06 — [#1649](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1649): nine exact-0128 Drizzle models, SELECT-only definition/key/FK/CHECK readiness and lossless MySQL BIGINT transport; local focused 265/265, all seven MySQL 8.0.46 scenarios, application/static-test typechecks, build and migration lint pass; production 0128 checksum/apply accepted by [46419612119](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46419612119). Required CI and canonical runtime acceptance remain unverified; Group switches stay off.
 - GROUP-orders: implemented locally — GPT-6.1 Sol · 5dee — 2026-12-06 — [#1634](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1634), takeover `98a52d669`, integration `e5c03709f`; 198 focused tests, six MySQL journeys, focused source/test typecheck and build pass; full local typecheck timed out without diagnostics, exact-head CI/composed acceptance pending, Group switches off.
