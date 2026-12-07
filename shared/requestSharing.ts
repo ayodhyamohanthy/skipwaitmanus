@@ -39,7 +39,7 @@ export const requestSharePublicationSchema = z.strictObject({
   companyName: safeLabelSchema,
   status: z.literal("pending"),
   visibility: z.enum(["waiting", "visible"]),
-  isPrivate: z.literal(false),
+  kind: z.literal("company_request"),
   role: roleWitnessSchema,
 });
 export type RequestSharePublication = z.infer<typeof requestSharePublicationSchema>;
