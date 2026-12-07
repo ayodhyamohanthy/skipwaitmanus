@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GOAL_LANDING_H1, GOAL_LANDING_H1_NAMES, GOAL_LANDING_H1_PREFIX, LANDING_COMPANIES } from "../shared/landingContent";
+import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "../shared/landingContent";
 import { PERF_ROUTES, newPerfEvidence, perfDataReady, perfDomReady, recordPerfResponse, type PerfRouteId } from "../e2e/perfBudgetReady";
 
 const domReady = (id: PerfRouteId) => perfDomReady({ id, homeHeading: GOAL_LANDING_H1 });
@@ -8,7 +8,7 @@ const domReady = (id: PerfRouteId) => perfDomReady({ id, homeHeading: GOAL_LANDI
 const empty = (title: string) => `<div data-testid="goal-empty-state"><p>${title}</p><p>Details</p></div>`;
 const row = '<div data-testid="goal-list-row">A real request</div>';
 const content: Record<PerfRouteId, string> = {
-  home: `<div data-testid="goal-mobile-landing"><main><h1>${GOAL_LANDING_H1_PREFIX} <span aria-hidden="true" data-testid="hero-logo-slot">${LANDING_COMPANIES.map(company => `<img src="/brand/companies/${company.slug}.svg" alt="">`).join("")}</span><span class="sr-only">${GOAL_LANDING_H1_NAMES}</span></h1><form role="search"><input name="q"><button type="submit">Search</button></form></main></div>`,
+  home: `<div data-testid="goal-mobile-landing"><main><h1><span class="sw-heading-line">${GLOBAL_LANDING.h1Lines[0]} </span><span class="sw-heading-line">${GLOBAL_LANDING.h1Lines[1]} </span><span class="sw-sr">${GLOBAL_LANDING.h1Sr}</span></h1><span aria-hidden="true" data-testid="hero-logo-slot"></span><form role="search"><input name="q"><button type="submit">Search</button></form></main></div>`,
   explore: '<main data-skipwait-screen="find-a-referral"><p data-testid="goal-directory-summary">1 company</p><ul aria-label="Companies"><li data-testid="goal-company-acme">Acme</li></ul></main>',
   requests: '<main data-skipwait-screen="my-requests"><section aria-labelledby="requests-next-step"><button data-g-primary="true">Explore</button></section></main>',
   "referrer-home": '<main data-skipwait-screen="referrer-home"><div role="progressbar" aria-label="3 of 3 monthly referral capacity remaining"></div><section aria-labelledby="referrer-requests-heading"><h2 id="referrer-requests-heading">Requests waiting</h2></section></main>',
