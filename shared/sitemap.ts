@@ -33,6 +33,7 @@ export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; pr
   { path: "/job-referral-platform-india", changefreq: "monthly", priority: "0.7" },
   { path: "/hi/job-referral-kaise-maange", changefreq: "monthly", priority: "0.6" },
   { path: "/hi/job-referral-platform", changefreq: "monthly", priority: "0.6" },
+  { path: "/es", changefreq: "daily", priority: "1.0" },
   { path: "/es/como-pedir-un-referido", changefreq: "monthly", priority: "0.6" },
   { path: "/es/elegir-plataforma-de-referidos", changefreq: "monthly", priority: "0.6" },
   { path: "/pt-br/como-pedir-uma-indicacao", changefreq: "monthly", priority: "0.6" },

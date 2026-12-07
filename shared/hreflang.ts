@@ -11,6 +11,8 @@ export const HI_TWINS: readonly { readonly en: string; readonly hi: string }[] =
 ];
 
 export const ES_TWINS: readonly { readonly en: string; readonly es: string }[] = [
+  // I18N-es-pt-landing (wave B): the home cluster. The pt-BR home twin lands in wave C.
+  { en: "/", es: "/es" },
   { en: "/how-to-ask-for-a-referral", es: "/es/como-pedir-un-referido" },
   { en: "/choosing-a-job-referral-platform", es: "/es/elegir-plataforma-de-referidos" },
 ];

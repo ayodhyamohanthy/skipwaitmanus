@@ -13,6 +13,7 @@
  * renders: no count, price, or outcome the product does not itself produce.
  */
 import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2 } from "./landingContent";
+import { LANDING_ES } from "./landingContentEs";
 import { PAID_PLANS_SENTENCE } from "./moneyCopy";
 
 export type ChangeFreq = "hourly" | "daily" | "weekly" | "monthly";
@@ -60,6 +61,8 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/linkedin-referral-message-examples", title: "LinkedIn referral message examples", seoTitle: "LinkedIn referral request message examples | skipwait.me", h1: "LinkedIn referral request messages you can copy", description: "Four LinkedIn referral request messages for different situations, how to adapt them, and a private option that avoids cold messages.", changefreq: "monthly", priority: "0.7" },
   { route: "/referral-vs-cold-application", title: "Referral vs cold application", seoTitle: "Referral vs applying cold: what changes | skipwait.me", h1: "Referral vs applying cold", description: "How a referral differs from a cold application, with one sourced statistic from the Ashby Talent Trends Report, and why to do both.", changefreq: "monthly", priority: "0.7" },
   { route: "/job-referral-platform-india", title: "Job referral platform in India", seoTitle: "Job referral platform in India | skipwait.me", h1: "Job referral platform in India", description: "Job referrals in India: employers listed, rupee pricing shown before you pay, and what stays private with verified employees.", changefreq: "monthly", priority: "0.7" },
+  // I18N-es-pt-landing (wave B): the Spanish landing twin. Meta copy comes from the twin file.
+  { route: "/es", lang: "es", title: LANDING_ES.title, h1: LANDING_ES.h1, description: LANDING_ES.summary, changefreq: "daily", priority: "1.0" },
   { route: "/hi/job-referral-kaise-maange", lang: "hi", title: "नौकरी रेफरल कैसे मांगें", seoTitle: "नौकरी के लिए रेफरल कैसे मांगें: आसान तरीका और मैसेज टेम्पलेट", h1: "नौकरी रेफरल कैसे मांगें", description: "नौकरी के लिए रेफरल कैसे मांगें: पद चुनें, सही व्यक्ति से पूछें, छोटा मैसेज भेजें और 3 दिन बाद फॉलो-अप करें। मैसेज टेम्पलेट के साथ।", changefreq: "monthly", priority: "0.6" },
   { route: "/hi/job-referral-platform", lang: "hi", title: "जॉब रेफरल प्लेटफॉर्म", seoTitle: "जॉब रेफरल प्लेटफॉर्म क्या है और कैसे चुनें", h1: "जॉब रेफरल प्लेटफॉर्म", description: "जॉब रेफरल प्लेटफॉर्म चुनने से पहले चार जांच: रेफर करने वाला सच में कंपनी में है या नहीं, क्या दिखता है, पैसे कब जाते हैं, और खतरे के संकेत।", changefreq: "monthly", priority: "0.6" },
   { route: "/es/como-pedir-un-referido", lang: "es", title: "Cómo pedir un referido", seoTitle: "Cómo pedir un referido de trabajo: pasos y plantilla de mensaje", h1: "Cómo pedir un referido", description: "Cómo pedir un referido de trabajo: elige un puesto, pregunta a la persona adecuada, envía un mensaje corto y da seguimiento a los 3 días. Con plantilla.", changefreq: "monthly", priority: "0.6" },
