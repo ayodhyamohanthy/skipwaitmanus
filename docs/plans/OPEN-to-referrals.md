@@ -404,7 +404,29 @@ Paths: `server/openToReferralsReferrerRoutes.ts`, `server/openToReferralsReferre
 
 Keep switch false and pilot empty; use current work-email verification, no new age cutoff. 0131 adds no mutex shared with external block/work-email writers: prove safe locking/gap-range reads and concurrent changes on real MySQL or report blocked. Register routes only after the real adapter passes this gate. Test off/auth/rate/schema refusals; D-471 ceiling, policy, privacy filters and k; cursor scope/staleness; role ownership, replay, pair/quota races/rollback; real-MySQL isolation and cross-user behavior; UI privacy, loading/empty/error/offline and lost-response retry. No activation or production proof is implied.
 
+## OPEN-interest-inbox integration preflight — December 7, 2026
+
+The [executed receipt](../qa/open-interest-inbox-preflight-20261207.md) confirms
+that the strict interest-decision body cannot carry the seeker's résumé/note,
+and the ordinary creator owns its transaction with no transaction-sharing seam.
+Do not implement acceptance as separate creator and interest commits. Lock the
+seeker-confirmed request-selection contract and typed same-transaction creator
+integration first, preserving existing quote/spend, privacy, ownership and replay
+checks. The prerequisite source adapters and mounts remain unimplemented despite
+merged partial carriers. This is a bounded technical blocker; runtime/UI and
+release remain unverified, with the switch false and pilot list empty.
+
+10/10 precheck: a seeker reviewing interest sees the real company/role, exact
+cost and their selected note/résumé before confirming. Keyboard/screen-reader,
+1280/390/320, supported-language, empty/error/slow/offline paths preserve choices;
+retry creates one request/debit and only the referrer's later acceptance opens
+identity/documents/messaging. Human: autonomy and uncertainty reduction
+(`docs/PSYCHOLOGY.md`, Ryan & Deci 2000; Hirsh, Mar & Peterson 2012) require explicit
+selection and truthful progress. They would thank us for control and no partial
+charge. No surface or new product policy is supplied by this handoff.
+
 ## Status
+- OPEN-interest-inbox: technical blocker — Codex GPT-6 Cline10 · 9336 — 2026-12-07 — [executed preflight](../qa/open-interest-inbox-preflight-20261207.md): résumé/note selection contract and atomic creator seam missing; 101 focused tests pass, runtime/UI/CI/release unverified, switch off.
 - OPEN-referrer-cards: integration and compatibility fix complete — GPT-6.1 Sol · f7df — 2026-12-06 — carrier [draft PR #2194](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2194), `agent/queue/open-referrer-cards`: shared contracts, filtered cohort evaluator and signed cursor implemented; focused suites 192/192, evaluator suite 40/40, and `pnpm check` green. Actual routes/services/UI, required CI and signed-in/live acceptance remain unverified; switch off, pilot list empty.
 - OPEN-metrics: takeover — GPT-6.1 Sol · d626 — 2026-12-05 — `agent/queue/open-metrics` at `6bbdcfcb1`: strict aggregate contract and source-injected pure calculator; red-first 2 missing-module suites, then focused 16/16, `pnpm check` and whitespace check passed. Drizzle reads, private admin route/panel, required CI and signed-in/live proof remain unimplemented/unverified; feature off, no commit or publication by this worker.
 - OPEN-seeker-optin: current-main integration/implementation under way — Codex GPT-6 · de10 — 2026-12-06 — `agent/session/de10-open-seeker-optin`: integrating `origin/main` `27d24e590`; historical preview block resolved by D-471 maximum-fields preview; runtime/UI/CI and acceptance UNVERIFIED; `OPEN_TO_REFERRALS_ENABLED = false`, pilot list empty.
