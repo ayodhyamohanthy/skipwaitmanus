@@ -12,6 +12,12 @@ const mocks = vi.hoisted(() => ({
   revokeUserSessions: vi.fn<(openId: string) => Promise<void>>(),
 }));
 vi.mock("../db", () => mocks);
+const revocations = vi.hoisted(() => ({
+  chains: new Set<string>(),
+  isSessionChainRevoked: vi.fn<(chain: string) => Promise<boolean>>(),
+  revokeSessionChain: vi.fn<(input: { sessionChainId: string; userId: number; revokedAt: Date }) => Promise<void>>(),
+}));
+vi.mock("./sessionRevocations", () => revocations);
 vi.mock("./env", () => ({
   ENV: { cookieSecret: "test-secret-at-least-32-characters-long", appId: "skipwait-app" },
 }));
@@ -74,6 +80,9 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(START_MS);
   globalCutoff = new Date(0);
+  revocations.chains.clear();
+  revocations.isSessionChainRevoked.mockReset().mockImplementation(async chain => revocations.chains.has(chain));
+  revocations.revokeSessionChain.mockReset().mockImplementation(async input => { revocations.chains.add(input.sessionChainId); });
   mocks.getUserByOpenId.mockReset();
   mocks.getUserByOpenId.mockImplementation(readAccount);
   mocks.revokeUserSessions.mockReset();
@@ -97,6 +106,8 @@ describe("per-device sign-out (D-437)", () => {
 
     expect(await sdk.verifySession(tokenA)).toBeNull();
     expect(await sdk.verifySession(tokenB)).toMatchObject({ openId: PERSON_OPEN_ID, ssid: deviceB.ssid });
+    expect(mocks.revokeUserSessions).not.toHaveBeenCalled();
+    expect(revocations.revokeSessionChain).toHaveBeenCalledExactlyOnceWith({ sessionChainId: deviceA.ssid, userId: 7, revokedAt: new Date(START_MS + 1000) });
   });
 
   it("does not renew the original cookie after its chain is signed out", async () => {
