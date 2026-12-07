@@ -7,7 +7,7 @@
 | Parent / status | `SHARE-waiting-request`, shared §3b `ROADMAP`; each row records one Status line here |
 | Source audit | Main `55f7eaab0b323752104822cae17e947865ec2f8a`, December 1, 2026; architect claim `1ddba9368`, Cline GPT-6 · 1d9a |
 | Prior outcome | Re-sync PR #1870, head `5af49f88d`, merged; D-428–D-430 requirements survive this split. No sharing implementation was found. |
-| Decisions | Through D-430; D-019(e), D-030/D-057/D-245, D-034/D-047, D-055, D-087/D-089, D-097, D-147, D-153/D-173/D-180, D-200/D-223, D-323, D-393, D-414/D-415, D-426–D-430 |
+| Decisions | Original packet through D-430; December 7 SHARE-storage execution ruling checked through D-478 (§3.1.1). D-019(e), D-030/D-057/D-245, D-034/D-047, D-055, D-087/D-089, D-097, D-147, D-153/D-173/D-180, D-200/D-223, D-323, D-393, D-414/D-415, D-426–D-430 remain binding. |
 | Goal / loop | L2: a seeker's own network brings verified employees into the existing private referral flow |
 | Tier / branches | Privacy/storage/API/UI/QA/release Tier 1; branches and exact owned files in §5 |
 | Switch | Shared `REQUEST_SHARING_ENABLED = false`; no new environment variable, provider, dependency or secret |
@@ -43,13 +43,100 @@ This source audit establishes no new live journey or funnel uplift.
 
 ### 3.1 Publication and safe facts
 
-Use `/request-share/:token`, separate from BYOR. Only the request's canonical owner may create/read metadata/revoke; use existing person resolution, never client IDs or identity merging. Creation requires an existing pending request, waiting or visible. Refuse suspension, historic own-employer requests, private referrals or missing authoritative company identity. No allowance or notification moves.
+Use `/request-share/:token`, separate from BYOR. Only the request's canonical owner may create/read metadata/revoke; use existing person resolution, never client IDs or identity merging. Creation requires an existing pending native company request, waiting or visible, with the stored provenance in §3.1.1. Its private backing job stays excluded from public jobs and saved roles while the owner explicitly confirms only the dedicated company/safe-role projection. Refuse noncompany/custom private-job sources, ambiguous legacy provenance, suspension, historic own-employer requests, missing listed directory identity or any independently established confidentiality veto. Sharing never clears/backfills private bits, relaxes the private-job predicate or public indexes/saves, or reuses a whole job/request DTO. No allowance or notification moves.
 
-Backend depends on `XP-request-role-title`'s title/private-job contract. Read its completed source: company name plus a trusted catalog/presentation role label, never `jobs.title` blindly, private-target URL, note, reasons, location, identity, files or sequential request ID. Without a trusted role label use `an open role`, never a URL guess. No editable public free text. Preview the exact public text before creating the link: `Anyone at {Company} who can refer me for {role}? I'm on SkipWait.`
+Backend depends on `XP-request-role-title`'s title/private-job contract. After eligibility, extract only the directory company name and an independently proven exact catalog title or XP server-owned presentation snapshot tied to the validated request/company. XP clones use `presentation`; the request has no persisted `catalogJobId`, so a similar title/URL never proves a catalog source. Never fall back to raw `jobs.title`, private-target URL, note, reasons, location, identity, files or sequential request ID. Missing, generic (`Open referral request`), sentinel, unsafe or unproven role text becomes `an open role`; an unproven request itself is denied. No editable public free text. Preview the exact public text before creating the link: `Anyone at {Company} who can refer me for {role}? I'm on SkipWait.`
+
+#### 3.1.1 December 7 execution ruling and required proof
+
+Under D-200/D-427/D-430, independent unblock `GPT-6.1 Sol · 3e60`, architect
+claim `eb422ff0c`, checks main `1de16ae7ea0a13b4161af8f8ec745b6ba21df70d`
+and current entry docs/packet/source through D-478. Preserve the December 6
+`ZCode GPT-6.1 Sol · ef4b` block in draft
+[PR #2158](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2158), head
+`1226c2c8b77a031c94117c8a13817cc7190a461a`, as dated prior evidence;
+[CI 47556794446](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47556794446)
+was green on that prior head, not on this docs ruling. Reconcile its unresolved
+boundary paragraph with this ruling when integrating; do not import it as an
+active block or claim its passing suites prove a storage implementation.
+
+| Source on this baseline | Consequence |
+|---|---|
+| `XP-request-role-title.md` §2.1; `server/db.ts:2420-2421` | Every native company-request insert has a private synthetic job and a request idempotency key, including catalog/opportunity/URL/linkless branches. Job-directory privacy is independent of the owner-confirmed minimal share. |
+| `drizzle/deploy/0130_referral_role_title.sql:29-39`; legacy existing-job creator | The migration already uses the exact request→job join and non-null request idempotency key as a company-request witness. A legacy existing-job referral lacks this witness; its public job stays public. |
+| `server/privateReferralJob.ts`; `shared/requestSharing.ts:37-44,64,85`; `drizzle/schema.ts` `referralRequests` | The private predicate must remain intact; `isPrivate:false` is an internal publication-schema requirement, absent from POST/public DTOs. There is no separate durable publication-privacy discriminator or persisted request `catalogJobId`. |
+
+**Required storage witness, before extracting any public fact:**
+
+1. Read the requested referral through the exact
+   `referralRequests.jobId = jobs.id` join. Require non-null
+   `referralRequests.idempotencyKey` and the expected
+   `jobs.isPrivateReferral = true` backing-job marker together; neither the bit,
+   a legacy sentinel nor an attractive title alone proves native provenance.
+2. Resolve `referralRequests.jobSeekerId` through the existing canonical-person
+   authority; create must belong to the caller, and each public read/resolve
+   must still bind the request to the link's canonical owner. Resolve stored
+   `jobs.company` through the authoritative directory/domain relationships to
+   one current listed company. No client company, guessed name or URL match
+   replaces this chain.
+3. Require current pending status, waiting/visible state and applicable token
+   validity; recheck suspension, own-employer, strict two-way blocks and sandbox
+   isolation under §3.3. Missing/inconsistent/legacy-ambiguous evidence denies;
+   failed authorization reads return sanitized 503, never an anonymous fallback.
+   No independent confidentiality-veto column was found: do not invent one or
+   default a veto to false; any real independent veto encountered still denies.
+
+The same storage builder must document its exact query, selected witnesses,
+canonical/directory resolution and recheck boundaries and prove them with tests
+before runtime implementation. First correct `requestSharePublicationSchema`
+to replace internal `isPrivate:false` with strict server-derived
+`kind:'company_request'`. Parse a fresh allowlisted company/role object only
+after eligibility; the kind tag and a raw private-job parameter are never
+eligibility shortcuts. POST still accepts exactly `{operationId}` and public
+DTOs stay unchanged. This adds no privacy flag, column, migration or default.
+Exact owner preview/consent, hash-only revocable links and dynamic rechecks
+remain required; a share grants no review, delivery, claim, document access,
+charge, notification or rank change.
+
+The builder owes these contract/consumer and storage regressions, including
+actual query results rather than only hand-built tagged projections:
+
+| Case | Required result |
+|---|---|
+| Marked native catalog clone, pending waiting and visible | Complete witness permits only directory company/safe role; XP snapshot is `presentation`, never an inferred `catalog` tag. Backing job remains private. |
+| Marked native opportunity request, pending waiting and visible | Same minimal projection from the validated request/company snapshot; first look, allocation and native review remain unchanged. |
+| Marked native pasted-URL request, pending waiting and visible | Only its validated XP snapshot may supply the role; no URL/raw-title/notes fallback, new fetch or public job exposure. |
+| Marked native linkless request, pending waiting and visible | Only company and a proven safe snapshot, otherwise `an open role`; generic `Open referral request` is treated as missing. |
+| Public existing job or legacy existing-job referral | Unsupported without the complete native company-request witness above; public visibility/title never authorizes a share and the original public job remains unchanged. |
+| Custom private job, sentinel-only row, missing key/join/marker, mismatched company or ambiguous legacy source | Deny even with a safe title or fabricated kind/source tag. No private bit is cleared/backfilled. |
+| Eligible request with blank/missing/generic/sentinel/unsafe role, wrong-company or otherwise unproven role source | Use `missing` → `an open role`; cover markup, controls/format characters, URL/email and oversized labels. Never fall back to raw `jobs.title`. An independently proven exact catalog source alone may use `catalog`. |
+| Cross-owner/alias mismatch, unresolved canonical identity, missing/unlisted directory, suspension, own employer, two-way block or sandbox crossover | Deny; failed identity/directory/block reads stay closed with sanitized 503. Alias cap/ownership checks remain canonical. |
+| Revoke/expiry or later lifecycle, owner, source/company, marker, suspension, block or sandbox change | Every public read/resolve rechecks the stored chain and current guards; unavailable means no stale facts or private target. |
+| Sharing off; sharing on in isolated QA | Off has no UI/fetch/store/identity effect. In QA, whole private jobs remain excluded from all public/search/sitemap/save paths; sharing itself never grants review or changes native delivery, claim, grants, ledger, notifications or rank. |
+
+**Human:** at the sent-request moment the seeker wants reach without exposing
+identity/files or pressuring an employee; the referrer wants to choose freely.
+Social currency (Berger 2013) and autonomy (Ryan & Deci 2000), cited in
+`docs/PSYCHOLOGY.md`, support exact preview and the user's choice to post; no
+automatic publication or promise of a referral. The user should thank us even
+after seeing the exact projection and what outside copies retain.
+
+**10/10 precheck (D-437; target, not achieved):** every audience, including
+visitors, seekers, referrers, employers/admins and agents, keeps the same access
+ceiling on every device/entry path, in every country and supported language.
+Prove readable exact preview and revocation at 1280/390/320 with long/Unicode
+labels, keyboard and screen-reader controls; explicit loading, empty,
+unavailable, error, slow-network and offline recovery must never imply
+publication/revocation succeeded. Trust requires one-time link display,
+response-loss recovery, honest outside-copy limits and no private fact in a
+cache, error or public DTO. Contract/query and real-MySQL proof belongs to
+SHARE-storage; API/UI/QA children still owe their composed signed-in journeys,
+captures and canonical release proof. This docs ruling supplies none of that
+runtime evidence or a measured L2 gain.
 
 ### 3.2 Lifetime, idempotency and limits
 
-One active public token per request, valid for seven days; link expiry never expires the request. Revoke is idempotent and effective at the next authoritative read/action. A terminal/private/own-employer/suspended request is unavailable on every subsequent read even if its token row remains. A new link requires revoking/expiring the old one; sharing never closes a request or an existing BYOR reservation. Existing external posts and cached social previews cannot be erased; say so before publishing. Never put private facts in link previews.
+One active public token per request, valid for seven days; link expiry never expires the request. Revoke is idempotent and effective at the next authoritative read/action. A terminal/own-employer/suspended request, lost native provenance, unlisted company or independently established confidentiality veto makes every subsequent read unavailable even if its token row remains. The expected private backing-job bit is retained and is not itself a veto of the minimal share. A new link requires revoking/expiring the old one; sharing never closes a request or an existing BYOR reservation. Existing external posts and cached social previews cannot be erased; say so before publishing. Never put private facts in link previews.
 
 Generate 32 random bytes, unpadded base64url (43 chars), store only SHA-256, return raw token/URL once in the create response, never a metadata/list read. No local/session storage of the token. Create receives a UUID operation ID: durable uniqueness binds retries to owner, request and generation. A committed retry returns `already_created` metadata without the raw URL; if the response was lost, explain revoke/create-new instead of minting another active link or storing plaintext for replay. A revoked/expired generation cannot be resurrected by its old operation ID. A second operation while active returns `link_active` without spending a cap slot. Race errors re-read and return the winner, never an unconditional retry insert.
 
@@ -65,7 +152,7 @@ Contracts use strict shared Zod schemas, reject extra fields and parse DB/output
 - `GET /api/request-shares/:token`: either `{state:'open',companyName,roleTitle}` or neutral unavailable 404; no requester/assignee IDs, note, files, job URL, counts or eligibility facts. HTML/JSON carry `private, no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow, noarchive` on error too. Initial HTML has generic metadata; no token page in sitemap/prerender/service-worker runtime caches. Do not fetch external content from this route.
 - `POST /api/request-shares/:token/resolve`, strict empty JSON and trusted JSON origin, needs current work-email-code proof and same-company verified account. A token is never that proof. Signed-out: 401; step-up needed: 403 existing `work_email_code_required`; other-company: generic `not_available` with ordinary `/referrer` setup action, no target/request data. A valid same-company result is one of `{state:'review',nextHref:'/queue?request=<id>'}`, `{state:'waiting'}`, `{state:'awaiting_reconfirm'}`, `{state:'held'}`, `{state:'not_available'}`. Only this authenticated, fully authorized response may carry the existing local queue target; validate its exact numeric-path contract. Never put it in public landing JSON, prepared text or outbound share URL. The existing `/queue` selection code reads this private target and still rechecks inbox membership/preview. Replace the token page in local navigation when continuing.
 
-Every public read repeats current request/private/own-employer/suspension/token checks. With a supplied session, resolve its identity and deny known blocked pairs and sandbox crossover; a failed identity/block read is 503, never anonymous fallback. Anonymous views contain only the explicitly published company/role, never a proof of private access. Create/resolve repeat owner canonical-company and suspension checks, pair-block denial, current request/first-look/assignment/pass and sandbox rules, and fresh token validity. Authorization-read failures deny with sanitized 503; reuse the authoritative strict block reader, not BYOR's fail-open convenience. Same-company does not mean entitled: preserve another employee's allocation/reservation and all native preview/claim guards. Revoke can remove the public pointer, never already-granted normal review rights. No new login method, DM or document grant.
+Every public read repeats the native request→private backing-job/canonical-owner/listed-company witness in §3.1.1 and current lifecycle, own-employer, suspension, token and any independent confidentiality-veto checks. With a supplied session, resolve its identity and deny known blocked pairs and sandbox crossover; a failed identity/block read is 503, never anonymous fallback. Anonymous views contain only the explicitly published company/role, never a proof of private access. Create/resolve repeat owner canonical-company and suspension checks, pair-block denial, current request/first-look/assignment/pass and sandbox rules, and fresh token validity. Authorization-read failures deny with sanitized 503; reuse the authoritative strict block reader, not BYOR's fail-open convenience. Same-company does not mean entitled: preserve another employee's allocation/reservation and all native preview/claim guards. Revoke can remove the public pointer, never already-granted normal review rights. No new login method, DM or document grant.
 
 ### 3.4 Normal flow, never a second delivery path
 
@@ -142,10 +229,17 @@ CREATE TABLE requestShareLinks (
 The pure shared schemas lock this row shape and seven-day duration; they do not
 prove uniqueness, foreign keys, locking, quota enforcement or authorization.
 Those require the migration/storage children's real-MySQL and request guards.
-`requestSharePublicationSchema` accepts a pending waiting/visible request only,
-an explicit false private marker and a role witness tagged `catalog`,
-`presentation` or `missing`; missing means `an open role`. A tag is not proof:
-the storage row must derive it from the title/private-job authority, not a body.
+The December 7 ruling requires SHARE-storage to correct the internal
+`requestSharePublicationSchema`: pending waiting/visible request,
+`kind:'company_request'` and a role witness tagged `catalog`, `presentation` or
+`missing`, replacing the incompatible `isPrivate:false` requirement. The kind
+is server-derived after §3.1.1's full eligibility checks, never a body field,
+stored privacy default or authorization proof. An XP clone's server-owned
+snapshot is `presentation`; `catalog` needs independent exact-source evidence,
+never a similar URL/title. Missing/generic/sentinel/unsafe/unproven role labels
+become `missing` → `an open role` after request eligibility; raw `jobs.title`
+never supplies a fallback. Parse only allowlisted facts, never a whole private
+job/request DTO. POST/public DTOs and the locked DDL remain unchanged.
 Labels are 1–200 characters, trimmed, without markup, controls, format characters,
 URLs or email addresses. Only canonical HTTPS skipwait.me share URLs and positive
 signed-INT `/queue?request=<id>` targets validate; token output is canonical
@@ -191,13 +285,13 @@ Landing uses React Query, `referrerSignInHref` and existing `GoalWorkEmailStepUp
 
 ## 5. Runnable file-owned rows
 
-Insert six children immediately before the retained parent at its existing v1 position in this order. All use this packet, row/epic `ROADMAP`, `syncedTo:D-430`, initial `todo`. Preserve unrelated objects/order and parent ID/branch/lane. Common docs: this packet and assignments status only. Dependencies express outputs; filenames alone create no gate. Keep other holders' changes on integration.
+The original December 1 registration inserted six children immediately before the retained parent at its existing v1 position in this order, using this packet, row/epic `ROADMAP`, `syncedTo:D-430` and initial `todo`. Current statuses/stamps live in assignments; the December 7 ruling changes only SHARE-storage's three prerequisite contract/test paths, execution note and stamp to D-478. Preserve every row's carrier, dependencies, status/order and all unrelated objects. Common docs: this packet and assignments status only. Dependencies express outputs; filenames alone create no gate. Keep other holders' changes on integration.
 
 | Row / branch / tier | Output dependencies | Owned files and output |
 |---|---|---|
 | `SHARE-contracts` / `agent/queue/share-contracts` / 1 | none | `shared/requestSharing.ts`, `shared/requestSharing.test.ts`, `server/requestSharingContracts.test.ts`; strict API/persistence/state schemas, pure prepared text and off switch. No runtime. |
 | `SHARE-migration` / `agent/queue/share-migration` / 1 | SHARE-contracts | `drizzle/deploy/*_request_sharing.sql` (allocate exact free number against main/open reservations before editing), `e2e/request-sharing-migration.e2e.ts`, `docs/KIT_V4_BUILD_PLAN.md` migration/status; additive SQL, real apply-twice/drift and production checksum/application proof. |
-| `SHARE-storage` / `agent/queue/share-storage` / 1 | SHARE-migration, XP-request-role-title | `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/requestShareStore.ts`, `server/requestShareEligibility.ts`, their `.test.ts` peers, `e2e/request-sharing-store.e2e.ts`; canonical cap, hash-only lifecycle and safe projection. Existing identity/title/block helpers are read-only inputs. |
+| `SHARE-storage` / `agent/queue/share-storage` / 1 | SHARE-migration, XP-request-role-title | `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/requestShareStore.ts`, `server/requestShareEligibility.ts`, their `.test.ts` peers, `e2e/request-sharing-store.e2e.ts`; add only `shared/requestSharing.ts`, `shared/requestSharing.test.ts`, `server/requestSharingContracts.test.ts` for §3.1.1's prerequisite internal publication-kind correction and consumer regressions, then canonical cap, hash-only lifecycle and safe projection. Existing identity/title/block helpers are read-only inputs. No private-bit/predicate/public-job change. |
 | `SHARE-api` / `agent/queue/share-api` / 1 | SHARE-storage | `server/requestSharing.ts`, `server/requestShareRoutes.ts`, their `.test.ts` peers, `server/_core/index.ts`, `shared/telemetryScrub.ts`, `shared/telemetryScrub.test.ts`, `server/referrerSessionGate.ts`, `server/referrerSessionGate.test.ts`, `AGENTS.md`, `docs/PRD.md`; owner/public/resolve routes, native work-code gate and safe observability. No delivery fork. |
 | `SHARE-ui` / `agent/queue/share-ui` / 1 | SHARE-api | `client/src/components/requests/RequestShareSheet.tsx`, `requestSharingApi.ts` and their test peers in that folder; `client/src/pages/RequestShare.tsx`, `requestShare.test.tsx`, `MyRequests.tsx`, `myRequests.share.test.tsx`; `client/src/pages/explore/AskDrawer.tsx`, `useAskComposer.tsx`, `askDrawer.share.test.tsx`; `client/src/App.tsx`, `client/src/lib/clarity.ts`, `client/src/lib/clarity.test.ts`, `functions/_middleware.ts`, `scripts/seoRouteCoverage.test.ts`, `vite.config.ts`, `design/goal-ui/captures/request-sharing/`; mounted flow and token-page security/cache exclusion, still off. |
 | `SHARE-qa` / `agent/queue/share-qa` / 1 | SHARE-ui | `e2e/request-sharing.e2e.ts`, `scripts/live-qa-request-sharing.mjs`, `.github/workflows/live-qa.yml`, `docs/qa/request-sharing.md`, `design/goal-ui/captures/request-sharing/`; local/MySQL and D-393 demo-only QA; no production activation/post. |
@@ -209,10 +303,10 @@ Out of scope: prices/allowances/refunds/charging, legal pages, identity merging,
 
 Each row is one protected PR; install pinned dependencies in a fresh worktree. Re-read targets/current decisions before edits. Add behavioral tests, observe missing behavior fail, then implement; no skipped/loosened assertions, source-string wiring tests, placeholder handlers or runtime stubs.
 
-1. **Contracts**: strict request/response unions, lifecycle types, cap/token/operation constants, persistence invariants and pure post formatter. `pnpm vitest run shared/requestSharing.test.ts server/requestSharingContracts.test.ts`; valid waiting/visible cases round-trip. Reject extra identity/text fields, markup/control characters, invalid UUID/date/URL, private-job source and impossible lifecycle. Commit `feat(sharing): lock private request-share contracts`.
+1. **Contracts**: strict request/response unions, lifecycle types, cap/token/operation constants, persistence invariants and pure post formatter. `pnpm vitest run shared/requestSharing.test.ts server/requestSharingContracts.test.ts`; valid native waiting/visible minimal projections round-trip. Under §3.1.1, SHARE-storage corrects the internal kind contract first; reject extra identity/text/raw-job fields, old false-private shortcuts, unsupported source kinds, markup/control characters, invalid UUID/date/URL and impossible lifecycle. Native private backing jobs remain private while the dedicated safe projection is eligible; noncompany/custom/ambiguous sources deny. Commit `feat(sharing): lock private request-share contracts`.
 2. **Migration**: allocate free SQL number, pin path/checksum here and plan §5. Real MySQL applies the actual guarded file twice, proves unique hash/active key/operation, FKs, binary collation and UTC checks; populated replay preserves rows, incompatible definitions fail. Production application/checksum precedes schema-dependent code. Commit `feat(sharing): add additive public-link storage`.
-3. **Storage**: typed Drizzle/readiness and transaction/eligibility seams, no routes. `pnpm vitest run server/requestShareStore.test.ts server/requestShareEligibility.test.ts`; real MySQL tests same-request concurrent create, six different requests/person, aliases, rollback at each write, lost response/replay after rotation and exact time cutoffs. One active link and at most five new generations even across processes. Nonowner, private/own-employer, missing identity/source and suspension deny. Commit `feat(sharing): persist owner-bound revocable links`.
-4. **API**: off-gated routes, code-session enforcement, origin guard, projections, rate rails and scrubbers. `pnpm vitest run server/requestSharing.test.ts server/requestShareRoutes.test.ts server/referrerSessionGate.test.ts shared/telemetryScrub.test.ts`. Raw-token/email/note/file/job-URL canaries never enter errors, spans/logs, metadata or responses except one create URL. Denial/error paths have security headers. Token GET/prefetch cannot create/consume/charge/notify/reserve. Mutations require owner/auth+origin. After revoke commits, subsequent resolution denies. Changed employer/private/closed state, two-way block/block-read failure, stale proof, wrong domain, self/alias, pass/first look/other allocation and sandbox crossover deny without effects. Commit `feat(sharing): expose guarded public-link navigation`.
+3. **Storage**: document the exact §3.1.1 query/witness and prove its source/consumer matrix before runtime logic; correct only the internal publication-kind contract, then typed Drizzle/readiness and transaction/eligibility seams, no routes. `pnpm vitest run shared/requestSharing.test.ts server/requestSharingContracts.test.ts server/requestShareStore.test.ts server/requestShareEligibility.test.ts`; real MySQL tests actual marked catalog/opportunity/URL/linkless rows, same-request concurrent create, six different requests/person, aliases, rollback at each write, lost response/replay after rotation and exact time cutoffs. One active link and at most five new generations even across processes. Nonowner, own-employer, noncompany/custom/ambiguous source, missing/inconsistent native witness/listed company, independent veto and suspension deny. Unsafe or missing role evidence on an eligible request uses `an open role`; public jobs/saves still exclude every private backing job. Commit `feat(sharing): persist owner-bound revocable links`.
+4. **API**: off-gated routes, code-session enforcement, origin guard, projections, rate rails and scrubbers. `pnpm vitest run server/requestSharing.test.ts server/requestShareRoutes.test.ts server/referrerSessionGate.test.ts shared/telemetryScrub.test.ts`. Raw-token/email/note/file/job-URL canaries never enter errors, spans/logs, metadata or responses except one create URL. Denial/error paths have security headers. Token GET/prefetch cannot create/consume/charge/notify/reserve. Mutations require owner/auth+origin. After revoke commits, subsequent resolution denies. Lost/inconsistent native source/owner/listed-company evidence, independent confidentiality veto, changed employer/closed state, two-way block/block-read failure, stale proof, wrong domain, self/alias, pass/first look/other allocation and sandbox crossover deny without effects. The expected private backing-job marker alone never vetoes the minimal share or grants review. Commit `feat(sharing): expose guarded public-link navigation`.
 5. **UI**: owner/sent/landing tests use real response contracts; actual before/after 1280/390 captures. Prove explicit create, retained operation, reload one-time-display explanation, revoke/recreate, cap/clipboard/cancel/offline recovery, account switching and malicious nested return. Public DOM/network excludes private fields/tracking including initial HTML/service-worker replay. Off means no action/fetch. Track/BYOR/reconfirm/composer controls stay functional. Commit `feat(sharing): connect sent requests to verified review`.
 6. **QA**: real app/isolated MySQL via `docs/LOCAL_E2E_DATABASE.md`, then D-393 demo-only sandbox when source is deployed. Force sharing on only in isolated QA until release. Public landing → work-code session → inbox → native decision; documents locked until acceptance and after access revocation. Public reads/resolve move no ledger; normal delivery debits once under its existing key. Existing decline/withdraw amounts stay exact. Include waiting/held/reconfirm/capacity, competing employee/queue delivery, denials and cleanup. Commit `test(sharing): verify composed privacy and recovery journeys`.
 
@@ -229,9 +323,9 @@ Real MySQL: normal `node scripts/e2e-server.mjs prepare`, then `pnpm exec playwr
 
 ## 8. Review questions and owner-only boundary
 
-Can a crawler/token-only caller mutate state? Is the public projection independent of the DB row? Can aliases evade quota or replay revive a revoked link? Can changed private/own-employer state leak? Is work-code proof checked here rather than only at a later inbox? Are first look/passes/blocks/BYOR/capacity/reconfirmation/charging unchanged? Are encoded sign-in returns/initial HTML/error spans safe? Do all error/terminal screens have working actions? Do actual MySQL races and sandbox ledger rows prove the assertions? Are unrelated queue objects/holders preserved?
+Can a crawler/token-only caller mutate state? Does every share prove the exact native request→private backing-job/canonical-owner/listed-company chain before extracting only allowlisted facts? Do marked native catalog/opportunity/URL/linkless requests get only their owner-confirmed company/safe role while whole private jobs remain excluded from public discovery/saves? Do custom, noncompany and ambiguous legacy sources deny even with a plausible title or tag? Do XP snapshots use `presentation`, independently proven catalog sources alone use `catalog`, and missing/unsafe role evidence use `an open role` without a raw-title/URL fallback? Can aliases evade quota or replay revive a revoked link? Can loss of provenance, an independent confidentiality veto or own-employer state leak on later reads? Is work-code proof checked here rather than only at a later inbox? Are first look/passes/blocks/BYOR/capacity/reconfirmation/charging unchanged? Are encoded sign-in returns/initial HTML/error spans safe? Do all error/terminal screens have working actions? Do actual MySQL query/source races and sandbox ledger rows prove the assertions? Are unrelated queue objects/holders preserved?
 
-Recommendation **9/10** for L2 reach under D-427, not a measured gain. Strongest downside: public posting reveals a seeker's search through their social account and outside copies cannot be revoked. Explicit preview, no auto-post, minimal facts and honest revocation text reduce surprise; adoption, verified-employee conversion and annoyance reports are needed before claiming 10/10. No new owner decision is requested. Prices/legal/founder-locked rules or unavoidable paid/secret/account actions remain owner-only. Report specific conflicts and hold only that action; continue default-off work. Missing screenshots or routine dependencies are not permission questions.
+Recommendation **9/10** for preserving L2 reach under D-427 with stronger privacy/source guards, not a measured gain. Strongest downside: public posting reveals a seeker's search through their social account and outside copies cannot be revoked; ambiguous historical sources also lose sharing eligibility. Explicit preview, no auto-post, minimal facts and honest revocation text reduce surprise; adoption, verified-employee conversion and annoyance reports are needed before claiming 10/10. No new owner decision is requested. Prices/legal/founder-locked rules or unavoidable paid/secret/account actions remain owner-only. Report specific conflicts and hold only that action; continue default-off work. Missing screenshots or routine dependencies are not permission questions.
 
 ## Status
 
@@ -239,3 +333,5 @@ SHARE-waiting-request: packet/queue verified — Cline GPT-6 · 1d9a — 2026-12
 SHARE-migration: in progress — GPT-6.1 Sol · 13ce — 2026-12-02 — draft PR #1928, head `b9b48ac96`; migration 0134 SHA `76cfc691`; MySQL 8.0.46 E2E 13/13, `pnpm check`, design-token, migration-lint, deploy-trigger and scope checks pass. Full local Vitest timed out at 1,800s with failures in unmodified suites; build/CI and production application/checksum remain pending/unverified.
 
 SHARE-contracts: implemented — GPT-6.1 Sol · e707 — 2026-12-01 — `agent/queue/share-contracts`; strict public/owner/persistence schemas and locked DDL, 103 contract tests plus typecheck/build/guards pass; migration, runtime integration and feature release remain unverified/off.
+
+SHARE-storage: ruling continued — GPT-6.1 Sol · 942f — 2026-12-07 — [takeover 770a2a61b](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/770a2a61b) preserves the native-publication ruling and integrates current main; ruling CI, runtime contract/query correction, MySQL and release proof remain unverified/off.

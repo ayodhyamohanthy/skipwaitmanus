@@ -29,6 +29,18 @@ function validRows(){return [
 const validFks=DESIRED_FOREIGN_KEYS.map(fk=>({TABLE_NAME:fk.table,COLUMN_NAME:fk.column,CONSTRAINT_NAME:`fk_${fk.table}_${fk.column}`,REFERENCED_TABLE_NAME:fk.referencedTable,REFERENCED_COLUMN_NAME:fk.referencedColumn}));
 afterEach(()=>vi.restoreAllMocks());
 describe("read-only schema validation",()=>{
+ it("declares the migrated nullable VARCHAR(255) source validator",()=>{
+  expect(DESIRED_COLUMNS.find(row=>row.table==="companyJobSources"&&row.column==="etag")).toEqual({table:"companyJobSources",column:"etag",definition:"VARCHAR(255) NULL"});
+  expect(DESIRED_TABLES.find(row=>row.table==="companyJobSources")?.createSql).toContain("`etag` varchar(255) NULL");
+ });
+ it("refuses readiness when the migrated source validator is missing without running DDL",async()=>{
+  const rows=validRows().filter(row=>row.TABLE_NAME!=="companyJobSources"||row.COLUMN_NAME!=="etag");
+  const{module,calls}=await load(rows,validFks);
+  await module.reconcileSchema();
+  expect(module.isSchemaReconciled()).toBe(false);
+  expect(module.getLastReconcileResults()).toContainEqual({statement:"column:companyJobSources.etag",ok:false,errorCode:"SCHEMA_MISMATCH"});
+  expect(calls.every(text=>text.trimStart().startsWith("SELECT"))).toBe(true);
+ });
  it("accepts the migrated schema using SELECT only",async()=>{const{module,calls}=await load(validRows(),validFks);await module.reconcileSchema();expect(module.isSchemaReconciled()).toBe(true);expect(calls).toHaveLength(5);expect(calls.every(x=>x.trimStart().startsWith("SELECT"))).toBe(true)});
  it.each([
   "domain", "companyId", "schemaVersion", "refreshGeneration", "generation", "payload",
