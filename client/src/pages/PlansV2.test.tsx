@@ -169,4 +169,24 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     expect(screen.getByRole("region", { name: "Free" }).textContent).toContain("$0");
     expect(screen.getByRole("region", { name: "Early to Mid" }).textContent).toContain("$4.49");
   });
+
+  it("OFFER-early-bird-pricing-ui: shows offer callout strip and Claim CTAs when earlyBirdEnabled is true", () => {
+    render(
+      <PlansV2
+        book="INR"
+        earlyBirdEnabled
+        offerHighlight
+        sales={{
+          offer: { status: "ready", offer },
+          book: "INR",
+          buying: null,
+          failure: null,
+          buyPlan: async () => undefined,
+          buyReferrals: async () => undefined,
+        }}
+      />,
+    );
+    expect(screen.getByRole("region", { name: "Beta early bird offer" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Claim / }).length).toBe(2);
+  });
 });

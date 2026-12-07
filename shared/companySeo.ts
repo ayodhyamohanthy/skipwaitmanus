@@ -211,7 +211,7 @@ export function companySeoMetadata(document: CompanySeoDocument, nowMs: number =
   };
   const identity = companySeoIdentitySchema.parse(document.identity);
   return {
-    title: `Get referred at ${document.name}`, h1: `Get referred at ${document.name}`,
+    title: `How to get a referral at ${document.name}`, h1: `How to get a referral at ${document.name}`,
     description: `Browse jobs at ${document.name} and request a private referral. Verified employees decide whether to refer.`,
     canonicalUrl: `${ORIGIN}${pathOf(identity)}`, robots: isCompanySeoIndexable(document, nowMs) ? "index,follow" as const : "noindex,follow" as const,
   };

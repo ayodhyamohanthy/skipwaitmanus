@@ -4,7 +4,9 @@
 // opens upward, no colour/pill/black commit style. AccountMenu stays unchanged.
 import { Ellipsis } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
 import { cn } from "@/lib/utils";
+import { GoalFeedbackModal } from "./GoalFeedbackModal";
 
 const MORE_LINKS = [
   { label: "Help & safety", href: "/help" },
@@ -13,8 +15,9 @@ const MORE_LINKS = [
   { label: "Support", href: "/support" },
 ] as const;
 
-export function GoalMoreMenu({ variant }: { variant: "rail" | "bar" }) {
+export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { variant: "rail" | "bar"; feedbackEnabled?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -67,8 +70,22 @@ export function GoalMoreMenu({ variant }: { variant: "rail" | "bar" }) {
               {link.label}
             </a>
           ))}
+          {feedbackEnabled ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                setFeedbackOpen(true);
+              }}
+              className="flex h-11 w-full items-center border-t border-g-hairline px-4 text-left text-sm text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover"
+            >
+              Give Feedback
+            </button>
+          ) : null}
         </div>
       ) : null}
+      {feedbackOpen ? <GoalFeedbackModal open={feedbackOpen} onOpenChange={setFeedbackOpen} /> : null}
     </div>
   );
 }

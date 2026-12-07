@@ -85,6 +85,13 @@ Current integration is incomplete. Passkey behavior must use the actual D-408 im
 
 Employment handoff: instantiate `createReferrerEmploymentService` with the existing `workEmailOtpService`, actual selected-session/freshness assertion, `handBackOldWorkTx`, `deliverCurrentCompany` and sanitized `reportDeliveryFailure`. The required hand-back runs inside the employment transaction under the person/version lock and returns strict count-only `EmploymentDisposition`; no no-op is provided. `verifyEmploymentChange` obtains/pins the existing enrollment receipt itself; public confirm additionally carries the transient exact email, compared to the stored HMAC, never persisted in the intent. Recovery/cancel retain owner/session/revocation scope after switch-off. `assertCurrentEmploymentTx` must precede request locks in claim/allocation/accept/grant/dispatch paths; no existing caller is cut over by the service row. Work aliases use an opaque 64-character openId, so ordinary OTP issuance must resolve the canonical account rather than reconstruct that alias key. Private history uses `readPrivateReferrerHistory` and the shared acceptance-epoch reader, not the wallet-bearing impact summary.
 
+Public employment confirmation is `{ intentId, email, code }` through
+`employmentChangeConfirmSchema` and `verifyEmploymentChange`. The code is six
+ASCII digits, including leading zeros. The service alone issues, pins and
+consumes the enrollment receipt; receipt-only and code-plus-receipt public
+bodies are refused. This corrects the unmounted HTTP contract without changing
+v1 stored intents, proofs, results, SQL or either creation switch.
+
 
 ## Red-first controls and acceptance
 
@@ -125,14 +132,40 @@ Verified personal email resolution now discovers `identityEmailOwners` before th
 
 Evidence: regressions first failed 9/11 against the original resolver while the two existing files passed 9/9. After repair, the six-file resolver/ownership/explicit-linking/founder run passed 80/80. Further bounded-lock and legacy consistency controls are included in final verification. `git diff --check`, token audit, deploy-migration lint and trigger coverage passed. Exact final typecheck/build/full-suite/required-CI and canonical deployment remain pending until recorded below. Real-MySQL contention, browser continuity and activation remain with the owning QA/release rows; fixture scheduling is not database proof. Both creation switches remain off.
 
+Continuation preflight, December 8: `GPT-6.1 Sol · 84c0` read main
+`27afc941d430b81385973fdaaac007237cda50b9`, BRIEF/PRD, current instructions,
+continuity/collaboration/delegation/gate, board/roadmap, this packet and the
+storage/linking boundaries. PR #2177's prior receipt reports 32 focused tests
+but no completed required CI on its published tip. D-480 authorizes the clean
+worktree continuation and registers the existing founder/map paths; D-478 adds
+no resolver authority. Preserve every published commit and both packet histories,
+using D-480's decision stamp. The existing 10/10 precheck remains binding; this
+server-only integration supplies no UI, provider or real-MySQL journey proof.
+Current work is the bounded merge and resolver/caller validation, not an account
+merge, new sign-in method, money change or continuity activation. Dependencies
+were symlinked immediately; neither package manifest is edited by this task.
+
+Current local proof: six focused files pass **82/82**, including additional-email
+resolution, unverified isolation, exact-alias precedence, retirement/conflicting
+ownership refusal, bounded retries, rollback and founder preservation. Registry
+validation passes 781 rows with zero violations; task-owned whitespace is clean.
+The first caller run timed out after reporting three WorkOS route failures;
+`pnpm check` also hit its 180-second deadline without diagnostics. The host's
+observed load average was 116.95; this is not a claim that CI or those tests pass.
+The WorkOS route file mocks `resolveLoginIdentity`, so its reported failures do
+not establish a resolver defect. Required CI must resolve the integrated head's
+actual state. Whole-merge whitespace warnings are in unchanged incoming main
+files (`client/src/index.css`, `scripts/liveQaSeekerJourneySetup.test.ts`,
+`server/feedbackMigration.test.ts`); this task does not restyle or edit them.
+
 ## Status
 
 - D-057-referrer-continuity.session-provenance: done in this pull request — Claude Code · db76, 2026-12-04, from GPT-6.1 Sol · d212's commits `1e3a11d9d` and `a86b55013` on `agent/queue/d057-continuity-integration`. Session tokens carry `credential_open_id`; a legacy token reads its account as the credential, and a malformed claim signs out. Step-up renewal keeps `auth_time`, the session chain and the credential. Before, it minted a fresh sign-in time, so an old session looked freshly authenticated. Merged with main and fixed against it: `GateIdentity` gains the `authTime` devAuth already projects, and the renewed cookie keeps a passkey or work-code `amr`. The session-scoped logout test and a current-employment gate stub were unfinished work for `.revocation` and `.employment-access`, so main's logout test is back. `pnpm check` is clean, and the 15 session-related server test files pass (348 tests).
-- D-057-referrer-continuity.resolver: in progress — Cline · bbef, 2026-12-06, takeover `6db8004c2` preserves PR #2177 and integrates main `6b9128a2a`; shared-owner resolver implemented, red-first 9 failures reproduced and first focused run 80/80 passed; final focused/typecheck/build/full gate, required CI and live acceptance remain pending.
-- D-057-referrer-continuity.routes: todo
+- D-057-referrer-continuity.resolver: make-green — GPT-6.1 Sol · 84c0 — 2026-12-08 — takeover `34ae9ad09` preserves [PR #2177](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2177) and source `4a49b1426`; main `27afc941d` integrated under D-480; 82 resolver/ownership/linking/founder tests and registry validation pass; local typecheck/caller run timed out, required CI and canonical acceptance remain unverified.
+- D-057-referrer-continuity.routes: make-green — GPT-6.1 Sol · a2db — 2026-12-06 — [PR #2128](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2128); public work-code contract and internal receipt boundary aligned; focused validation/required CI, real route/source registration and composed acceptance remain unverified.
 - D-057-referrer-continuity.google-callback: todo
 - D-057-referrer-continuity.otp-canonical: todo
-- D-057-referrer-continuity.employment-access: todo
+- D-057-referrer-continuity.employment-access: unblocked by D-480 (2)(d) — Claude Code — 2026-12-07 — finish and wire `assertCurrentEmploymentTx` + transactional `handBackOldWorkTx` in-app `notifications` rows and post-commit `D-060`-capped email via `operationalActivityLogs` daily dedupe key (no new migration needed; `AGENTS.md` and `server/referrerEmploymentAccess.test.ts` added to `owns`).
 - D-057-referrer-continuity.enrollment-cutover: todo
 - D-057-referrer-continuity.revocation: todo
 - D-057-referrer-continuity.integration: composed acceptance, waiting on the eight child rows; fresh branch `agent/queue/d057-continuity-compose` (Claude Code · db76, 2026-12-04). Before the split: GPT-6.1 Sol · d212 checked `e0822aa93`; an early combined run of uncommitted work was 255 passed and 24 failed. That work was never pushed and is not counted here.

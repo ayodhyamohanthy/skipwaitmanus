@@ -9,14 +9,16 @@
 // status hues are audited away outside the goal primitive tree (R3).
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
-import { BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, LogOut, MessageSquare, Settings, Share2, UserRound, type LucideIcon } from "lucide-react";
+import { BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, LogOut, MessageSquare, MessageSquarePlus, Settings, Share2, UserRound, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth, useUser } from "@/_core/auth";
 import { NotificationBell } from "@/components/NotificationBell";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
+import { GoalFeedbackModal } from "@/components/goal/GoalFeedbackModal";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
+import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
 import { visibleLanguages } from "@shared/languages";
 
 /** One menu row: the goal label type in ink-2, tinted on hover and on keyboard highlight. */
@@ -51,13 +53,14 @@ function ReferrerMenuItems() {
   </>;
 }
 
-export function AccountMenu() {
+export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedbackEnabled?: boolean } = {}) {
   const { isLoaded, isSignedIn, signOut } = useAuth();
   const { user } = useUser();
   const [, setLocation] = useLocation();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const [languageOpen, setLanguageOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   // Closing the dropdown must not steal focus from the language popover.
   const openingLanguage = useRef(false);
@@ -113,6 +116,7 @@ export function AccountMenu() {
                 <MenuItem icon={Settings} label="Settings" onSelect={() => setLocation("/settings")} />
                 {showLanguage && <MenuItem icon={Languages} label="Language" className="min-h-11" onSelect={() => { openingLanguage.current = true; setLanguageOpen(true); }} />}
                 <ReferrerMenuItems />
+                {feedbackEnabled ? <MenuItem icon={MessageSquarePlus} label="Give Feedback" onSelect={() => setFeedbackOpen(true)} /> : null}
                 <DropdownMenu.Separator className="my-1 h-px bg-g-hairline" />
                 {signOutError && <p role="alert" className="px-3 py-2 text-g-label text-g-ink">{signOutError}</p>}
                 <MenuItem
@@ -141,6 +145,7 @@ export function AccountMenu() {
           </Popover.Close>
         </Popover.Content>
       </Popover.Portal>}
+      {feedbackOpen ? <GoalFeedbackModal open={feedbackOpen} onOpenChange={setFeedbackOpen} /> : null}
     </Popover.Root>
   );
 }

@@ -18,8 +18,9 @@ const EMPLOYER_PW = "employer-fixture-password-03";
 const API_SHA = "a".repeat(40);
 const WEB_SHA = "b".repeat(40);
 
-type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; signOutVisible?: boolean; throws?: string };
+type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; signOutVisible?: boolean; throws?: string; savedStatus?: number; savedNetworkFailure?: boolean; savedRenderError?: boolean; savedNeverSettles?: boolean; savedSideways?: boolean };
 type ScreenshotOptions = { path: string; fullPage: boolean; animations?: "disabled" | "allow" };
+type ReadResponse = { status: () => number; ok: () => boolean; url: () => string; request: () => { method: () => string } };
 
 /** A fake Playwright: records every call so the tests can prove what was (and was not) requested. */
 function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Record<string, number>, pages = {} as Record<string, PageScript>, echoPasswordInError = false } = {}) {
@@ -42,7 +43,8 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
         },
         newPage: async () => {
           const handlers: Record<string, (arg: unknown) => void> = {};
-          let width = 0, current = "", menuOpen = false;
+          let width = 0, current = "", menuOpen = false, savedOpen = false, savedSettled = false;
+          let savedResponse: (() => void) | undefined;
           const appeared = new Set<string>(); // QA-account-menu-wait: a late button shows once waited for
           const pageScript = () => pages[`${role}${current}@${width}`] ?? pages[`${role}${current}`] ?? {};
           return {
@@ -51,6 +53,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
             goto: async (url: string) => {
               calls.push(`GOTO ${url} ${width}`);
               current = new URL(url).pathname;
+              savedOpen = false; savedSettled = false;
               const s = pages[`${role}${current}@${width}`] ?? pages[`${role}${current}`] ?? {};
               if (s.throws) throw new Error(echoPasswordInError ? `${s.throws} ${SEEKER_PW}` : s.throws);
               if (s.pageError) handlers.pageerror?.(new Error(echoPasswordInError ? `${s.pageError} ${SEEKER_PW}` : s.pageError));
@@ -60,13 +63,42 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
               if (s.finalPath) current = s.finalPath;
               return { status: () => s.status ?? 200 };
             },
-            waitForLoadState: async () => {},
+            waitForLoadState: async () => { if (savedOpen) calls.push(`IDLE Saved alerts ${role}${current}@${width}`); },
+            waitForResponse: (predicate: (response: ReadResponse) => boolean, opts: { timeout: number }) => new Promise<ReadResponse>((resolve, reject) => {
+              calls.push(`WAIT saved response ${role}${current}@${width} ${opts.timeout}`);
+              savedResponse = () => {
+                if (pageScript().savedNetworkFailure) { reject(new Error(`network failure ${SEEKER_PW} ?token=private`)); return; }
+                const status = pageScript().savedStatus ?? 200;
+                const response = { status: () => status, ok: () => status >= 200 && status < 300, url: () => `${ORIGIN}/api/seeker-alerts`, request: () => ({ method: () => "GET" }) };
+                if (!predicate(response)) { reject(new Error("unexpected response predicate")); return; }
+                handlers.response?.(response); resolve(response);
+              };
+            }),
             title: async () => `Title ${current}`,
             url: () => `${ORIGIN}${current}`,
-            evaluate: async () => Boolean((pages[`${role}${current}@${width}`] ?? pages[`${role}${current}`] ?? {}).sideways),
+            evaluate: async () => Boolean(pageScript().sideways || (savedOpen && pageScript().savedSideways)),
+            locator: (selector: string) => {
+              if (selector !== '[data-skipwait-saved-alerts="live"]') throw new Error("unexpected selector");
+              const terminal = {
+                or: () => terminal, first: () => terminal,
+                waitFor: async (opts: { state: string; timeout: number }) => {
+                  calls.push(`SETTLE Saved alerts ${role}${current}@${width} ${opts.timeout}`);
+                  if (!savedOpen || pageScript().savedNeverSettles) throw new Error("saved alerts still loading");
+                  savedSettled = true;
+                },
+                isVisible: async () => Boolean(pageScript().savedNetworkFailure || pageScript().savedRenderError || (pageScript().savedStatus ?? 200) >= 400),
+              };
+              return { getByRole: () => terminal };
+            },
             getByRole: (roleName: string, options: { name: string; exact?: boolean }) => {
               const key = `${role}${current}@${width}`;
               calls.push(`LOCATOR ${roleName} ${options.name} ${key}`);
+              if (roleName === "button" && options.name === "Saved alerts" && options.exact === true) {
+                return { click: async () => {
+                  calls.push(`CLICK Saved alerts ${key}`); savedOpen = true;
+                  calls.push(`GET ${ORIGIN}/api/seeker-alerts`); savedResponse?.();
+                } };
+              }
               if (roleName === "button" && options.name === "Account menu" && options.exact === true) {
                 return {
                   waitFor: async (opts: { state: string; timeout: number }) => {
@@ -94,7 +126,10 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
               throw new Error("unexpected role locator");
             },
             keyboard: { press: async (key: string) => { calls.push(`KEY ${key} ${role}${current}@${width}`); menuOpen = false; } },
-            screenshot: async (o: ScreenshotOptions) => { screenshots.push({ ...o }); calls.push(`SCREENSHOT ${o.path}`); files.set(o.path, "png"); },
+            screenshot: async (o: ScreenshotOptions) => {
+              if (o.path.includes("alerts-saved-") && !savedSettled) throw new Error("saved capture before settled view");
+              screenshots.push({ ...o }); calls.push(`SCREENSHOT ${o.path}`); files.set(o.path, "png");
+            },
             close: async () => {},
           };
         },
@@ -243,7 +278,8 @@ describe("runLiveQa", () => {
       }
     }
     const visited = summary.roles[0].routes.map((r: { route: string; width: number }) => `seeker${r.route}@${r.width}`);
-    expect(h.calls.filter(c => c.startsWith("CLICK "))).toEqual(visited.map((key: string) => `CLICK Account menu ${key}`));
+    expect(h.calls.filter(c => c.startsWith("CLICK "))).toEqual(visited.flatMap((key: string) => key.startsWith("seeker/alerts@")
+      ? [`CLICK Saved alerts ${key}`, `CLICK Account menu ${key}`] : [`CLICK Account menu ${key}`]));
     expect(h.calls.filter(c => c.startsWith("KEY "))).toEqual(visited.map((key: string) => `KEY Escape ${key}`));
     expect(JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}")).toEqual(summary);
   });
@@ -275,7 +311,7 @@ describe("runLiveQa", () => {
     expect(saved.roles[0].routes[0].accountMenuCapture).toBe("seeker/plans-1280-account-menu.png");
   });
 
-  it("fast-forwards only open-menu capture animations on every role, route and viewport", async () => {
+  it("fast-forwards open-menu and settled Saved alerts capture animations on every role, route and viewport", async () => {
     const h = harness();
     const roles = parseRoles("all");
     const { code } = await run(h, { roles, passwords: { seeker: SEEKER_PW, referrer: REFERRER_PW, employer: EMPLOYER_PW } });
@@ -284,9 +320,66 @@ describe("runLiveQa", () => {
       const file = captureName(route, width);
       return [
         { path: path.join("live-qa", role, file), fullPage: true },
+        ...(role === "seeker" && route === "/alerts" ? [{ path: path.join("live-qa", role, `alerts-saved-${width}.png`), fullPage: true, animations: "disabled" }] : []),
         { path: path.join("live-qa", role, file.replace(/\.png$/, "-account-menu.png")), fullPage: true, animations: "disabled" },
       ];
     }))));
+  });
+
+  it("opens the actual Saved alerts button after Notifications, settles its GET and captures both widths without writes", async () => {
+    const h = harness();
+    const { code, summary } = await run(h);
+    expect(code).toBe(0);
+    expect(h.calls.filter(c => c.startsWith("CLICK Saved alerts"))).toEqual(VIEWPORTS.map(({ width }) => `CLICK Saved alerts seeker/alerts@${width}`));
+    expect(h.calls.filter(c => c.startsWith("GET "))).toEqual(VIEWPORTS.map(() => `GET ${ORIGIN}/api/seeker-alerts`));
+    expect(h.calls.filter(c => /^(POST|PUT|PATCH|DELETE) /.test(c))).toEqual([
+      `POST ${ORIGIN}/api/auth/reviewer/sign-in seeker@reviewer.skipwait.me`,
+      `POST ${ORIGIN}/api/auth/reviewer/sign-in referrer@reviewer.skipwait.me`,
+    ]);
+    for (const { width } of VIEWPORTS) {
+      const before = h.calls.indexOf(`SCREENSHOT live-qa/seeker/alerts-${width}.png`);
+      const click = h.calls.indexOf(`CLICK Saved alerts seeker/alerts@${width}`);
+      const settled = h.calls.indexOf(`SETTLE Saved alerts seeker/alerts@${width} 10000`);
+      const idle = h.calls.indexOf(`IDLE Saved alerts seeker/alerts@${width}`);
+      const capture = h.calls.indexOf(`SCREENSHOT live-qa/seeker/alerts-saved-${width}.png`);
+      expect(click).toBeGreaterThan(before);
+      expect(settled).toBeGreaterThan(click);
+      expect(idle).toBeGreaterThan(settled);
+      expect(capture).toBeGreaterThan(idle);
+      expect(h.calls.indexOf(`CLICK Account menu seeker/alerts@${width}`)).toBeGreaterThan(capture);
+      expect(summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/alerts" && r.width === width)).toMatchObject({
+        savedAlertsStatus: 200, savedAlertsCapture: `seeker/alerts-saved-${width}.png`, fails: [], findings: [],
+      });
+    }
+    expect(JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}")).toEqual(summary);
+  });
+
+  it.each([
+    { script: { savedStatus: 503 }, failure: "GET /api/seeker-alerts answered 503" },
+    { script: { savedNetworkFailure: true }, failure: "GET /api/seeker-alerts failed or timed out" },
+    { script: { savedRenderError: true }, failure: "view shows a load error" },
+    { script: { savedNeverSettles: true }, failure: "view could not settle within 10000 ms" },
+  ])("fails Saved alerts read/render errors through the existing issue pipeline: $failure", async ({ script, failure }) => {
+    const h = harness({ pages: { "seeker/alerts@390": script } });
+    const { code, summary } = await run(h);
+    expect(code).toBe(1);
+    const route = summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/alerts" && r.width === 390);
+    expect(route.fails).toContain(`saved alerts: ${failure}`);
+    expect(route.capture).toBe("seeker/alerts-390.png");
+    expect(route.accountMenuCapture).toBe("seeker/alerts-390-account-menu.png");
+    const bugs = bugsFromSummary(summary);
+    expect(bugs.map(bug => bug.key)).toEqual(["seeker:/alerts"]);
+    expect(bugs[0]?.body).toContain(`saved alerts: ${failure}`);
+    expect(everything(h)).not.toMatch(/token=private|seeker-fixture-password/);
+  });
+
+  it("checks overflow again after Saved alerts settles without losing existing mobile findings", async () => {
+    const h = harness({ pages: { "seeker/alerts@390": { savedSideways: true } } });
+    const { code, summary } = await run(h);
+    expect(code).toBe(0);
+    const route = summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/alerts" && r.width === 390);
+    expect(route.findings).toEqual(["scrolls sideways at 390"]);
+    expect(bugsFromSummary(summary).map(bug => bug.key)).toEqual(["seeker:/alerts"]);
   });
 
   it("QA-account-menu-wait: waits for an account button that renders late instead of failing the page (#1771, #1794, #1830, #1866)", async () => {

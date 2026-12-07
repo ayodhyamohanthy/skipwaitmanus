@@ -5,7 +5,9 @@
 // banded offer passed in as `sales`: with no offer, or an offer that is not on
 // sale, every card keeps the read-only "not switched on" state.
 import { useEffect, useId, useRef, useState } from "react";
+import { Check, Gift } from "lucide-react";
 import { Link } from "wouter";
+import { EARLY_BIRD_OFFER_COPY, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import {
   BAND_LEVELS,
   FOUNDING_TERMS,
@@ -83,9 +85,9 @@ function FreePlanCard({ book }: { book: PlanPriceBook }) {
         {FREE_REFERRALS_PER_MONTH} referral requests every month at any level
       </p>
       <ul className="mt-4 space-y-1.5 border-t border-g-hairline pt-4">
-        <li className="flex items-start gap-2 text-g-small text-g-ink-2"><span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-g-ink" />Every seniority level unlocked with no card charge while requests wait</li>
-        <li className="flex items-start gap-2 text-g-small text-g-ink-2"><span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-g-ink" />Your name and resume stay hidden until a verified employee accepts</li>
-        <li className="flex items-start gap-2 text-g-small text-g-ink-2"><span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-g-ink" />Bring your own referrer invite links work free</li>
+        <li className="flex items-start gap-2 text-g-small text-g-ink-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-g-ink" strokeWidth={1.75} />Every seniority level unlocked with no card charge while requests wait</li>
+        <li className="flex items-start gap-2 text-g-small text-g-ink-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-g-ink" strokeWidth={1.75} />Your name and resume stay hidden until a verified employee accepts</li>
+        <li className="flex items-start gap-2 text-g-small text-g-ink-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-g-ink" strokeWidth={1.75} />Bring your own referrer invite links work free</li>
       </ul>
       <div className="mt-auto pt-5 max-gdesk:pt-4">
         <Link href="/explore" className={outlineButton}>Start with {FREE_REFERRALS_PER_MONTH} free</Link>
@@ -96,7 +98,7 @@ function FreePlanCard({ book }: { book: PlanPriceBook }) {
 
 // BUG-1760 (D-414 rules 1 and 5): on phones one plan shows at a time and its price and action sit right under its
 // name; the details follow. Desktop keeps all four cards side by side (Free + 3 bands, D-477).
-function PlanCard({ planId, book, sales, phoneHidden }: { planId: PlanFamilyId; book: PlanPriceBook; sales?: BandedSales; phoneHidden: boolean }) {
+function PlanCard({ planId, book, sales, phoneHidden, earlyBirdEnabled }: { planId: PlanFamilyId; book: PlanPriceBook; sales?: BandedSales; phoneHidden: boolean; earlyBirdEnabled: boolean }) {
   const entry = PLAN_FAMILY.find(p => p.id === planId)!;
   const copy = CARD_COPY[planId];
   const fee = planFeeMinor(planId, book);
@@ -122,12 +124,12 @@ function PlanCard({ planId, book, sales, phoneHidden }: { planId: PlanFamilyId; 
       <div className="max-gdesk:order-2"><IncludedList planId={planId} book={book} /></div>
       <div className="max-gdesk:order-2"><BandRow planId={planId} /></div>
       <ul className="mt-4 space-y-1.5 border-t border-g-hairline pt-4 max-gdesk:order-2">
-        <li className="flex items-start gap-2 text-g-small text-g-ink-2"><span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-g-ink" />Founding member {entry.foundingCap} spots - price locked while your membership stays active</li>
-        <li className="flex items-start gap-2 text-g-small text-g-ink-2"><span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-g-ink" />Extra referrals only inside your band - buying never unlocks another level</li>
-        <li className="flex items-start gap-2 text-g-small text-g-ink-2"><span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-g-ink" />Cost shown before every referral - included first, then your free allowance, then bought</li>
+        <li className="flex items-start gap-2 text-g-small text-g-ink-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-g-ink" strokeWidth={1.75} />Founding member {entry.foundingCap} spots - price locked while your membership stays active</li>
+        <li className="flex items-start gap-2 text-g-small text-g-ink-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-g-ink" strokeWidth={1.75} />Extra referrals only inside your band - buying never unlocks another level</li>
+        <li className="flex items-start gap-2 text-g-small text-g-ink-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-g-ink" strokeWidth={1.75} />Cost shown before every referral - included first, then your free allowance, then bought</li>
       </ul>
       <div className="mt-auto pt-5 max-gdesk:order-1 max-gdesk:pt-4">
-        <BandedPlanAction planId={planId} sales={sales} primary={bandedPrimaryTarget(sales) === planId} offPrimary={copy.primary} />
+        <BandedPlanAction planId={planId} sales={sales} primary={bandedPrimaryTarget(sales) === planId} offPrimary={copy.primary} earlyBirdEnabled={earlyBirdEnabled} />
       </div>
     </section>
   );
@@ -165,7 +167,7 @@ function OfferError({ sales }: { sales?: BandedSales }) {
   );
 }
 
-export default function PlansV2({ book = "INR", onBookChange, sales }: { book?: PlanPriceBook; onBookChange?: (book: PlanPriceBook) => void; seekerLevel?: number | null; onPickLevel?: (level: number | null) => void; sales?: BandedSales }) {
+export default function PlansV2({ book = "INR", onBookChange, sales, offerHighlight = false, earlyBirdEnabled = EARLY_BIRD_OFFER_ENABLED }: { book?: PlanPriceBook; onBookChange?: (book: PlanPriceBook) => void; seekerLevel?: number | null; onPickLevel?: (level: number | null) => void; sales?: BandedSales; offerHighlight?: boolean; earlyBirdEnabled?: boolean }) {
   const [localBook, setLocalBook] = useState<PlanPriceBook>(book);
   useEffect(() => { setLocalBook(book); }, [book]);
   const activeBook = onBookChange ? book : localBook;
@@ -203,6 +205,16 @@ export default function PlansV2({ book = "INR", onBookChange, sales }: { book?: 
         <span className="rounded-g-control bg-g-ink px-1.5 py-0.5 font-g-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-g-surface">Beta</span>
         <span>Early bird pricing — lock in founding rates while your membership stays active</span>
       </div>
+      {earlyBirdEnabled && offerHighlight ? (
+        <section aria-label="Beta early bird offer" className="mt-4 rounded-2xl border border-g-ink bg-g-surface-sunken p-4 gdesk:p-5">
+          <p className="flex items-center gap-2 text-g-label font-semibold text-g-ink">
+            <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+            <span>{EARLY_BIRD_OFFER_COPY.heading}</span>
+          </p>
+          <p className="mt-1 text-g-small text-g-ink-2">{EARLY_BIRD_OFFER_COPY.rateLock}</p>
+          <p className="mt-1 text-g-meta text-g-ink-3">{EARLY_BIRD_OFFER_COPY.summary}</p>
+        </section>
+      ) : null}
       <div className="mt-4 flex flex-col gap-4 gdesk:flex-row gdesk:items-end gdesk:justify-between">
         <div>
           <h1 className="text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">Choose your referrers.</h1>
@@ -258,7 +270,7 @@ export default function PlansV2({ book = "INR", onBookChange, sales }: { book?: 
       </fieldset>
       <div className="mt-8 grid gap-4 max-gdesk:mt-3 gdesk:grid-cols-4">
         <FreePlanCard book={activeBook} />
-        {PLAN_FAMILY.map(plan => <PlanCard key={plan.id} planId={plan.id} book={activeBook} sales={sales} phoneHidden={plan.id !== shown} />)}
+        {PLAN_FAMILY.map(plan => <PlanCard key={plan.id} planId={plan.id} book={activeBook} sales={sales} phoneHidden={plan.id !== shown} earlyBirdEnabled={earlyBirdEnabled} />)}
       </div>
       <TopUpTable book={activeBook} />
       <BandedExtraReferrals sales={sales} primary={bandedPrimaryTarget(sales) === "referrals"} />

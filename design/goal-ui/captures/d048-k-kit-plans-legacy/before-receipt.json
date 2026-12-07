@@ -1,0 +1,2513 @@
+{
+  "task": "D-048-K-kit-plans-legacy",
+  "phase": "before",
+  "base": "http://127.0.0.1:33146",
+  "synthetic": true,
+  "commit": "9085a10dfc3f7b4c58bedf8fb81888743de53a24",
+  "generatedAt": "2026-12-06T01:47:23.182Z",
+  "fixtureSources": [
+    "shared/billingCatalog.ts#planCatalogResponse",
+    "shared/subscriptionManagement.ts#bandedOfferResponseSchema",
+    "docs/evidence/D-048-K-inplace/captureFixtures.mjs",
+    "design/goal-ui/captures/premium/capture.mjs",
+    "client/src/components/plans/PlansKitSections.tsx#readPendingCheckout"
+  ],
+  "scope": "Local running Vite server; all API traffic intercepted; third-party requests blocked; rollback flag overridden only in the browser's module response.",
+  "expectedLocalDiagnostics": [
+    "SDK-free auth fallback when VITE_WORKOS_CLIENT_ID is absent",
+    "A synthetic 404 for any unmatched API is a capture-fixture gap, never a production failure or a successful empty response"
+  ],
+  "results": [
+    {
+      "name": "pending-no-receipt",
+      "route": "/plans?payment=pending",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "rollback": false,
+      "initialReceipt": null,
+      "apiCalls": [
+        {
+          "method": "GET",
+          "path": "/api/trpc/auth.me",
+          "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language",
+          "query": "",
+          "fixture": true,
+          "status": 204
+        },
+        {
+          "method": "GET",
+          "path": "/api/plans/catalog",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/company-referrals/access",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        }
+      ],
+      "unmatchedApi": [],
+      "blockedExternal": [],
+      "console": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connecting..."
+        },
+        {
+          "type": "debug",
+          "text": "[Manus] Debug collector initialized (no rrweb, UI events only)"
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connected."
+        },
+        {
+          "type": "info",
+          "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+        },
+        {
+          "type": "info",
+          "text": "[Sentry] client reporting INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"
+        },
+        {
+          "type": "info",
+          "text": "[Clarity] replay reporting INACTIVE (set VITE_CLARITY_PROJECT_ID and restart dev to enable)"
+        },
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        }
+      ],
+      "pageErrors": [],
+      "failedRequests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff"
+        }
+      ],
+      "moduleOverrides": [],
+      "proof": {
+        "title": "Plans and credits · skipwait.me",
+        "text": "skipwait.me\nFind\nMy referrals\nInbox\nMore\nGive a referral\nWork email only\nPlans\nBETA\n3\nreferrals left\nWe’re confirming your payment.\n\nAccess starts only after the verified payment event reaches our server.\n\nView my requests",
+        "horizontalOverflowPx": 0,
+        "finalReceipt": null,
+        "goalPages": [],
+        "primaries": 0
+      },
+      "recoveryCalls": 0,
+      "screenshot": "before-pending-no-receipt-1280.png",
+      "sha256": "a5600a0d3e96b1ac4fa280f2527afbf790267ad21d98d165400e1d643107b93f",
+      "unexpectedConsole": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        }
+      ],
+      "expectedMissingLocalApi": []
+    },
+    {
+      "name": "pending-no-receipt",
+      "route": "/plans?payment=pending",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rollback": false,
+      "initialReceipt": null,
+      "apiCalls": [
+        {
+          "method": "GET",
+          "path": "/api/trpc/auth.me",
+          "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language",
+          "query": "",
+          "fixture": true,
+          "status": 204
+        },
+        {
+          "method": "GET",
+          "path": "/api/plans/catalog",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/company-referrals/access",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        }
+      ],
+      "unmatchedApi": [],
+      "blockedExternal": [],
+      "console": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connecting..."
+        },
+        {
+          "type": "debug",
+          "text": "[Manus] Debug collector initialized (no rrweb, UI events only)"
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connected."
+        },
+        {
+          "type": "info",
+          "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+        },
+        {
+          "type": "info",
+          "text": "[Sentry] client reporting INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"
+        },
+        {
+          "type": "info",
+          "text": "[Clarity] replay reporting INACTIVE (set VITE_CLARITY_PROJECT_ID and restart dev to enable)"
+        },
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        }
+      ],
+      "pageErrors": [],
+      "failedRequests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff"
+        }
+      ],
+      "moduleOverrides": [],
+      "proof": {
+        "title": "Plans and credits · skipwait.me",
+        "text": "Give a referral\nWork email only\n3\nreferrals\nWe’re confirming your payment.\n\nAccess starts only after the verified payment event reaches our server.\n\nView my requests\nFind\nMy referrals\nInbox\nMore",
+        "horizontalOverflowPx": 0,
+        "finalReceipt": null,
+        "goalPages": [],
+        "primaries": 0
+      },
+      "recoveryCalls": 0,
+      "screenshot": "before-pending-no-receipt-390.png",
+      "sha256": "a0c32a5918590693e22babf018da2ba14f6244c309ea1c9caa02ce438e4c2e2d",
+      "unexpectedConsole": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        }
+      ],
+      "expectedMissingLocalApi": []
+    },
+    {
+      "name": "pending-no-receipt",
+      "route": "/plans?payment=pending",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "rollback": false,
+      "initialReceipt": null,
+      "apiCalls": [
+        {
+          "method": "GET",
+          "path": "/api/trpc/auth.me",
+          "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language",
+          "query": "",
+          "fixture": true,
+          "status": 204
+        },
+        {
+          "method": "GET",
+          "path": "/api/plans/catalog",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/company-referrals/access",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        }
+      ],
+      "unmatchedApi": [],
+      "blockedExternal": [],
+      "console": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connecting..."
+        },
+        {
+          "type": "debug",
+          "text": "[Manus] Debug collector initialized (no rrweb, UI events only)"
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connected."
+        },
+        {
+          "type": "info",
+          "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+        },
+        {
+          "type": "info",
+          "text": "[Sentry] client reporting INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"
+        },
+        {
+          "type": "info",
+          "text": "[Clarity] replay reporting INACTIVE (set VITE_CLARITY_PROJECT_ID and restart dev to enable)"
+        },
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        }
+      ],
+      "pageErrors": [],
+      "failedRequests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff"
+        }
+      ],
+      "moduleOverrides": [],
+      "proof": {
+        "title": "Plans and credits · skipwait.me",
+        "text": "Give a referral\nWork email only\n3\nreferrals\nWe’re confirming your payment.\n\nAccess starts only after the verified payment event reaches our server.\n\nView my requests\nFind\nMy referrals\nInbox\nMore",
+        "horizontalOverflowPx": 0,
+        "finalReceipt": null,
+        "goalPages": [],
+        "primaries": 0
+      },
+      "recoveryCalls": 0,
+      "screenshot": "before-pending-no-receipt-320.png",
+      "sha256": "80da00cf3b7a85204caa9ab8ec71561aa254e045692cf0baf812034f26af5011",
+      "unexpectedConsole": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        }
+      ],
+      "expectedMissingLocalApi": []
+    },
+    {
+      "name": "rollback",
+      "route": "/plans",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "rollback": true,
+      "initialReceipt": null,
+      "apiCalls": [
+        {
+          "method": "GET",
+          "path": "/api/trpc/auth.me",
+          "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language",
+          "query": "",
+          "fixture": true,
+          "status": 204
+        },
+        {
+          "method": "GET",
+          "path": "/api/plans/catalog",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/company-referrals/mine",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/company-referrals/access",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        }
+      ],
+      "unmatchedApi": [],
+      "blockedExternal": [],
+      "console": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connecting..."
+        },
+        {
+          "type": "debug",
+          "text": "[Manus] Debug collector initialized (no rrweb, UI events only)"
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connected."
+        },
+        {
+          "type": "info",
+          "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+        },
+        {
+          "type": "info",
+          "text": "[Sentry] client reporting INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"
+        },
+        {
+          "type": "info",
+          "text": "[Clarity] replay reporting INACTIVE (set VITE_CLARITY_PROJECT_ID and restart dev to enable)"
+        },
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        }
+      ],
+      "pageErrors": [],
+      "failedRequests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+ibm-plex-mono@5.3.0/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+ibm-plex-mono@5.3.0/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+ibm-plex-mono@5.3.0/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+ibm-plex-mono@5.3.0/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff"
+        }
+      ],
+      "moduleOverrides": [
+        "PLAN_FAMILY_V2_CLIENT=false (browser only)"
+      ],
+      "proof": {
+        "title": "Plans and credits · skipwait.me",
+        "text": "skipwait.me\nFind\nMy referrals\nInbox\nMore\nGive a referral\nWork email only\nPlans\nBETA\n3\nreferrals left\nPLANS · MANAGE PLAN\nChoose how much help you need.\n\nEveryone starts free — no card needed. 3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money. Queue position never changes.\n\n3 credits\nFree\n\nFor getting started: a few private asks at a time.\n\n$0\nalways\n3 referral requests open at once\nTrack every request in one place\nSame referrer queue as every plan\nAsk for a referral\nCREDIT PACKS\nAdd credits that never expire.\n\nPay once per pack. Each ask a verified employee can see uses 1 credit; nothing is used while it waits for coverage, it does not expire, and the charge is refunded once if you withdraw before pickup, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.\n\n5 credits\n$5\none time\n5 private asks a verified employee can see\nCredits never expire\nNot on sale yet\nBest value\n25 credits\n$22\none time\n25 private asks a verified employee can see\nCredits never expire\nNot on sale yet\n60 credits\n$48\none time\n60 private asks a verified employee can see\nCredits never expire\nNot on sale yet\n150 credits\n$105\none time\n150 private asks a verified employee can see\nCredits never expire\nNot on sale yet\n\nEvery account starts on the free tier, and tracking every request is free. A referral request at a company where no verified employee is available yet waits at no cost, and it does not expire. If it has waited more than 30 days when one becomes able to see it, we ask you to confirm it once before it is sent or charged. The moment a verified employee can see your referral request, 1 is deducted from your balance; if your balance is empty then, we hold the referral request until you add to it. It stays open until someone answers it or you withdraw it. The charge is refunded once if you withdraw before someone picks it up, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund. Once someone picks the referral request up, it stays charged, even if they pass. If an accepted referral request is not marked Referred in time, or the referrer steps back, the referral request reopens to other employees with its charge still on it, and the charge is refunded if it is then withdrawn, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.\n\nPayPal (USD) · Secure hosted checkout via Chargebee.\n\n3 free referrals every month; extra referral requests use your balance.\nPaying never moves you up a referrer's queue.\nReferrers are never paid and never ask you for money.\nNo commissions on hires. No paid priority.\nReferrers: never charged, never paid.\n\nOpen your door, keep your capacity and build a verified impact record. Referrers never pay to review requests.\n\nReferrer workspace\nQUESTIONS\nStraight answers\nDoes paying help me get referred?\nHow many referral requests can I have open?\nWhat are credits for?\nDo unused credits expire?\nDo referrers pay?\nIs pricing local?\n\nRefund & cancellation policy\nHiring? See skipwait.me for companies",
+        "horizontalOverflowPx": 0,
+        "finalReceipt": null,
+        "goalPages": [],
+        "primaries": 0
+      },
+      "recoveryCalls": 0,
+      "screenshot": "before-rollback-1280.png",
+      "sha256": "2a053378d97b6bcaeb7f416fd03815aa02110ceba1b716358d0ccd6fcd093b90",
+      "unexpectedConsole": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        }
+      ],
+      "expectedMissingLocalApi": []
+    },
+    {
+      "name": "rollback",
+      "route": "/plans",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rollback": true,
+      "initialReceipt": null,
+      "apiCalls": [
+        {
+          "method": "GET",
+          "path": "/api/trpc/auth.me",
+          "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language",
+          "query": "",
+          "fixture": true,
+          "status": 204
+        },
+        {
+          "method": "GET",
+          "path": "/api/plans/catalog",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/company-referrals/mine",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/company-referrals/access",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        }
+      ],
+      "unmatchedApi": [],
+      "blockedExternal": [],
+      "console": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connecting..."
+        },
+        {
+          "type": "debug",
+          "text": "[Manus] Debug collector initialized (no rrweb, UI events only)"
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connected."
+        },
+        {
+          "type": "info",
+          "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+        },
+        {
+          "type": "info",
+          "text": "[Sentry] client reporting INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"
+        },
+        {
+          "type": "info",
+          "text": "[Clarity] replay reporting INACTIVE (set VITE_CLARITY_PROJECT_ID and restart dev to enable)"
+        },
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        }
+      ],
+      "pageErrors": [],
+      "failedRequests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+ibm-plex-mono@5.3.0/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+ibm-plex-mono@5.3.0/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+ibm-plex-mono@5.3.0/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+ibm-plex-mono@5.3.0/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff"
+        }
+      ],
+      "moduleOverrides": [
+        "PLAN_FAMILY_V2_CLIENT=false (browser only)"
+      ],
+      "proof": {
+        "title": "Plans and credits · skipwait.me",
+        "text": "Give a referral\nWork email only\n3\nreferrals\nPLANS · MANAGE PLAN\nChoose how much help you need.\n\nEveryone starts free — no card needed. 3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money. Queue position never changes.\n\n3 credits\nFree\n\nFor getting started: a few private asks at a time.\n\n$0\nalways\n3 referral requests open at once\nTrack every request in one place\nSame referrer queue as every plan\nAsk for a referral\nCREDIT PACKS\nAdd credits that never expire.\n\nPay once per pack. Each ask a verified employee can see uses 1 credit; nothing is used while it waits for coverage, it does not expire, and the charge is refunded once if you withdraw before pickup, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.\n\n5 credits\n$5\none time\n5 private asks a verified employee can see\nCredits never expire\nNot on sale yet\nBest value\n25 credits\n$22\none time\n25 private asks a verified employee can see\nCredits never expire\nNot on sale yet\n60 credits\n$48\none time\n60 private asks a verified employee can see\nCredits never expire\nNot on sale yet\n150 credits\n$105\none time\n150 private asks a verified employee can see\nCredits never expire\nNot on sale yet\n\nEvery account starts on the free tier, and tracking every request is free. A referral request at a company where no verified employee is available yet waits at no cost, and it does not expire. If it has waited more than 30 days when one becomes able to see it, we ask you to confirm it once before it is sent or charged. The moment a verified employee can see your referral request, 1 is deducted from your balance; if your balance is empty then, we hold the referral request until you add to it. It stays open until someone answers it or you withdraw it. The charge is refunded once if you withdraw before someone picks it up, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund. Once someone picks the referral request up, it stays charged, even if they pass. If an accepted referral request is not marked Referred in time, or the referrer steps back, the referral request reopens to other employees with its charge still on it, and the charge is refunded if it is then withdrawn, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.\n\nPayPal (USD) · Secure hosted checkout via Chargebee.\n\n3 free referrals every month; extra referral requests use your balance.\nPaying never moves you up a referrer's queue.\nReferrers are never paid and never ask you for money.\nNo commissions on hires. No paid priority.\nReferrers: never charged, never paid.\n\nOpen your door, keep your capacity and build a verified impact record. Referrers never pay to review requests.\n\nReferrer workspace\nQUESTIONS\nStraight answers\nDoes paying help me get referred?\nHow many referral requests can I have open?\nWhat are credits for?\nDo unused credits expire?\nDo referrers pay?\nIs pricing local?\n\nRefund & cancellation policy\nHiring? See skipwait.me for companies\n\nFind\nMy referrals\nInbox\nMore",
+        "horizontalOverflowPx": 0,
+        "finalReceipt": null,
+        "goalPages": [],
+        "primaries": 0
+      },
+      "recoveryCalls": 0,
+      "screenshot": "before-rollback-390.png",
+      "sha256": "c2a7d5732db6399205d4e128c72ddd82316bfcecfc2d746b62c67cbb6b7c3890",
+      "unexpectedConsole": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        }
+      ],
+      "expectedMissingLocalApi": []
+    },
+    {
+      "name": "rollback",
+      "route": "/plans",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "rollback": true,
+      "initialReceipt": null,
+      "apiCalls": [
+        {
+          "method": "GET",
+          "path": "/api/trpc/auth.me",
+          "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language",
+          "query": "",
+          "fixture": true,
+          "status": 204
+        },
+        {
+          "method": "GET",
+          "path": "/api/plans/catalog",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/company-referrals/mine",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/company-referrals/access",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        }
+      ],
+      "unmatchedApi": [],
+      "blockedExternal": [],
+      "console": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connecting..."
+        },
+        {
+          "type": "debug",
+          "text": "[Manus] Debug collector initialized (no rrweb, UI events only)"
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connected."
+        },
+        {
+          "type": "info",
+          "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+        },
+        {
+          "type": "info",
+          "text": "[Sentry] client reporting INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"
+        },
+        {
+          "type": "info",
+          "text": "[Clarity] replay reporting INACTIVE (set VITE_CLARITY_PROJECT_ID and restart dev to enable)"
+        },
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        }
+      ],
+      "pageErrors": [],
+      "failedRequests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+ibm-plex-mono@5.3.0/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+ibm-plex-mono@5.3.0/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+ibm-plex-mono@5.3.0/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+ibm-plex-mono@5.3.0/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff"
+        }
+      ],
+      "moduleOverrides": [
+        "PLAN_FAMILY_V2_CLIENT=false (browser only)"
+      ],
+      "proof": {
+        "title": "Plans and credits · skipwait.me",
+        "text": "Give a referral\nWork email only\n3\nreferrals\nPLANS · MANAGE PLAN\nChoose how much help you need.\n\nEveryone starts free — no card needed. 3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money. Queue position never changes.\n\n3 credits\nFree\n\nFor getting started: a few private asks at a time.\n\n$0\nalways\n3 referral requests open at once\nTrack every request in one place\nSame referrer queue as every plan\nAsk for a referral\nCREDIT PACKS\nAdd credits that never expire.\n\nPay once per pack. Each ask a verified employee can see uses 1 credit; nothing is used while it waits for coverage, it does not expire, and the charge is refunded once if you withdraw before pickup, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.\n\n5 credits\n$5\none time\n5 private asks a verified employee can see\nCredits never expire\nNot on sale yet\nBest value\n25 credits\n$22\none time\n25 private asks a verified employee can see\nCredits never expire\nNot on sale yet\n60 credits\n$48\none time\n60 private asks a verified employee can see\nCredits never expire\nNot on sale yet\n150 credits\n$105\none time\n150 private asks a verified employee can see\nCredits never expire\nNot on sale yet\n\nEvery account starts on the free tier, and tracking every request is free. A referral request at a company where no verified employee is available yet waits at no cost, and it does not expire. If it has waited more than 30 days when one becomes able to see it, we ask you to confirm it once before it is sent or charged. The moment a verified employee can see your referral request, 1 is deducted from your balance; if your balance is empty then, we hold the referral request until you add to it. It stays open until someone answers it or you withdraw it. The charge is refunded once if you withdraw before someone picks it up, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund. Once someone picks the referral request up, it stays charged, even if they pass. If an accepted referral request is not marked Referred in time, or the referrer steps back, the referral request reopens to other employees with its charge still on it, and the charge is refunded if it is then withdrawn, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.\n\nPayPal (USD) · Secure hosted checkout via Chargebee.\n\n3 free referrals every month; extra referral requests use your balance.\nPaying never moves you up a referrer's queue.\nReferrers are never paid and never ask you for money.\nNo commissions on hires. No paid priority.\nReferrers: never charged, never paid.\n\nOpen your door, keep your capacity and build a verified impact record. Referrers never pay to review requests.\n\nReferrer workspace\nQUESTIONS\nStraight answers\nDoes paying help me get referred?\nHow many referral requests can I have open?\nWhat are credits for?\nDo unused credits expire?\nDo referrers pay?\nIs pricing local?\n\nRefund & cancellation policy\nHiring? See skipwait.me for companies\n\nFind\nMy referrals\nInbox\nMore",
+        "horizontalOverflowPx": 0,
+        "finalReceipt": null,
+        "goalPages": [],
+        "primaries": 0
+      },
+      "recoveryCalls": 0,
+      "screenshot": "before-rollback-320.png",
+      "sha256": "263705b57864099c9075db19d3a27831651771724bd8f94de57fbcef37cb09d9",
+      "unexpectedConsole": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        }
+      ],
+      "expectedMissingLocalApi": []
+    },
+    {
+      "name": "referrer",
+      "route": "/plans?role=referrer",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "rollback": false,
+      "initialReceipt": null,
+      "apiCalls": [
+        {
+          "method": "GET",
+          "path": "/api/trpc/auth.me",
+          "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language",
+          "query": "",
+          "fixture": true,
+          "status": 204
+        },
+        {
+          "method": "GET",
+          "path": "/api/plans/catalog",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/company-referrals/access",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/trpc/profile.level",
+          "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "fixture": true,
+          "status": 200
+        }
+      ],
+      "unmatchedApi": [],
+      "blockedExternal": [],
+      "console": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connecting..."
+        },
+        {
+          "type": "debug",
+          "text": "[Manus] Debug collector initialized (no rrweb, UI events only)"
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connected."
+        },
+        {
+          "type": "info",
+          "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+        },
+        {
+          "type": "info",
+          "text": "[Sentry] client reporting INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"
+        },
+        {
+          "type": "info",
+          "text": "[Clarity] replay reporting INACTIVE (set VITE_CLARITY_PROJECT_ID and restart dev to enable)"
+        },
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        }
+      ],
+      "pageErrors": [],
+      "failedRequests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff"
+        }
+      ],
+      "moduleOverrides": [],
+      "proof": {
+        "title": "Request a job referral from a verified employee — skipwait.me",
+        "text": "skipwait.me\nFind\nMy referrals\nInbox\nMore\nGive a referral\nWork email only\nPlans\nBETA\n3\nreferrals left\nChoose your referrers.\n\nEvery account starts with 3 free referrals every month at any level, with a verified card. Plans add monthly referrals inside a band of referrer levels.\n\nFounding-member global prices - set by your profile location, confirmed against your card's billing country at checkout.\n\nPlan names say which referrers you can reach, not how senior you are.\n\nReach sets who you can ask. It never changes your place in a queue.\n\nBands overlap at Mid and Senior on purpose. The free allowance spans every level, Executive included.\n\nCounts are referral requests that reach a verified employee; they never promise or guarantee an accepted, submitted or completed referral.\n\nEARLY TO MID\n\nStart your search with early and mid-career referrers.\n\nFounding price $4.49 / month\n\nEarly referrals\n3 / month\nMid referrals\n1 / month\n\nREFERRERS YOU CAN REACH\n\nEarly + Mid\n\nFounding member 500 spots - price locked while your membership stays active\nExtra referrals only inside your band - buying never unlocks another level\nCost shown before every referral - included first, then your free allowance, then bought\n\nCheckout not switched on yet\n\nThese are the frozen founding prices. Billing is not switched on yet.\n\nMID TO SENIOR\n\nReach mid and senior professionals who can refer you.\n\nFounding price $17.99 / month\n\nMid referrals\n3 / month\nSenior referrals\n2 / month\n\nREFERRERS YOU CAN REACH\n\nMid + Senior\n\nFounding member 250 spots - price locked while your membership stays active\nExtra referrals only inside your band - buying never unlocks another level\nCost shown before every referral - included first, then your free allowance, then bought\n\nCheckout not switched on yet\n\nThese are the frozen founding prices. Billing is not switched on yet.\n\nSENIOR TO EXECUTIVE\n\nSenior and executive referrers, by application.\n\nFounding price $25.99 / month - by application\n\nSenior referrals\n3 / month\nExecutive referrals\n1 / month\n\nREFERRERS YOU CAN REACH\n\nSenior + Executive\n\nFounding member 100 spots - price locked while your membership stays active\nExtra referrals only inside your band - buying never unlocks another level\nCost shown before every referral - included first, then your free allowance, then bought\n\nCheckout not switched on yet\n\nThese are the frozen founding prices. Billing is not switched on yet.\n\nEXTRA REFERRALS\n\nOne price per level, the same in every plan. Buy only within your band. Volume saves up to 20% at 200+ referrals.\n\nEARLY\n\n$1\n\nper referral\n\nMID\n\n$4\n\nper referral\n\nSENIOR\n\n$8\n\nper referral\n\nEXECUTIVE\n\n$16\n\nper referral\n\nFOUNDING-MEMBER TERMS\n\nLimited memberships per plan, counted as issued - a cancelled membership does not reopen its spot.\nYour founding price stays while your membership stays continuously active.\nIf payment lapses, the lock ends.",
+        "horizontalOverflowPx": 0,
+        "finalReceipt": null,
+        "goalPages": [],
+        "primaries": 1
+      },
+      "recoveryCalls": 0,
+      "screenshot": "before-referrer-1280.png",
+      "sha256": "6ac4dd43c53dcf165599d8ab167f5dfb011a8b72daf1cfafd79d433d555d218c",
+      "unexpectedConsole": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        }
+      ],
+      "expectedMissingLocalApi": []
+    },
+    {
+      "name": "referrer",
+      "route": "/plans?role=referrer",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "rollback": false,
+      "initialReceipt": null,
+      "apiCalls": [
+        {
+          "method": "GET",
+          "path": "/api/trpc/auth.me",
+          "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language",
+          "query": "",
+          "fixture": true,
+          "status": 204
+        },
+        {
+          "method": "GET",
+          "path": "/api/plans/catalog",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/company-referrals/access",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/trpc/profile.level",
+          "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "fixture": true,
+          "status": 200
+        }
+      ],
+      "unmatchedApi": [],
+      "blockedExternal": [],
+      "console": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connecting..."
+        },
+        {
+          "type": "debug",
+          "text": "[Manus] Debug collector initialized (no rrweb, UI events only)"
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connected."
+        },
+        {
+          "type": "info",
+          "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+        },
+        {
+          "type": "info",
+          "text": "[Sentry] client reporting INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"
+        },
+        {
+          "type": "info",
+          "text": "[Clarity] replay reporting INACTIVE (set VITE_CLARITY_PROJECT_ID and restart dev to enable)"
+        },
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        }
+      ],
+      "pageErrors": [],
+      "failedRequests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff"
+        }
+      ],
+      "moduleOverrides": [],
+      "proof": {
+        "title": "Request a job referral from a verified employee — skipwait.me",
+        "text": "Give a referral\nWork email only\n3\nreferrals\nChoose your referrers.\n\nEvery account starts with 3 free referrals every month at any level, with a verified card. Plans add monthly referrals inside a band of referrer levels.How plans work\n\nShow plan\nEarly to Mid\nMid to Senior\nSenior to Executive\n\nMID TO SENIOR\n\nReach mid and senior professionals who can refer you.\n\nFounding price $17.99 / month\n\nMid referrals\n3 / month\nSenior referrals\n2 / month\n\nREFERRERS YOU CAN REACH\n\nMid + Senior\n\nFounding member 250 spots - price locked while your membership stays active\nExtra referrals only inside your band - buying never unlocks another level\nCost shown before every referral - included first, then your free allowance, then bought\n\nCheckout not switched on yet\n\nThese are the frozen founding prices. Billing is not switched on yet.\n\nEXTRA REFERRALS\n\nOne price per level, the same in every plan. Buy only within your band. Volume saves up to 20% at 200+ referrals.\n\nEARLY\n\n$1\n\nper referral\n\nMID\n\n$4\n\nper referral\n\nSENIOR\n\n$8\n\nper referral\n\nEXECUTIVE\n\n$16\n\nper referral\n\nFOUNDING-MEMBER TERMS\n\nLimited memberships per plan, counted as issued - a cancelled membership does not reopen its spot.\nYour founding price stays while your membership stays continuously active.\nIf payment lapses, the lock ends.\nFind\nMy referrals\nInbox\nMore",
+        "horizontalOverflowPx": 0,
+        "finalReceipt": null,
+        "goalPages": [],
+        "primaries": 1
+      },
+      "recoveryCalls": 0,
+      "screenshot": "before-referrer-390.png",
+      "sha256": "571c500659d52941f2c7f14320c930fb2a6ab67636f19e4e379d1cb9afd8b6d8",
+      "unexpectedConsole": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        }
+      ],
+      "expectedMissingLocalApi": []
+    },
+    {
+      "name": "referrer",
+      "route": "/plans?role=referrer",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "rollback": false,
+      "initialReceipt": null,
+      "apiCalls": [
+        {
+          "method": "GET",
+          "path": "/api/trpc/auth.me",
+          "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/account/preferences",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language",
+          "query": "",
+          "fixture": true,
+          "status": 204
+        },
+        {
+          "method": "GET",
+          "path": "/api/plans/catalog",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/company-referrals/access",
+          "query": "",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/credits/summary",
+          "query": "?role=job_seeker",
+          "fixture": true,
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/trpc/profile.level",
+          "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "fixture": true,
+          "status": 200
+        }
+      ],
+      "unmatchedApi": [],
+      "blockedExternal": [],
+      "console": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connecting..."
+        },
+        {
+          "type": "debug",
+          "text": "[Manus] Debug collector initialized (no rrweb, UI events only)"
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connected."
+        },
+        {
+          "type": "info",
+          "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+        },
+        {
+          "type": "info",
+          "text": "[Sentry] client reporting INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"
+        },
+        {
+          "type": "info",
+          "text": "[Clarity] replay reporting INACTIVE (set VITE_CLARITY_PROJECT_ID and restart dev to enable)"
+        },
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        },
+        {
+          "type": "error",
+          "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+        }
+      ],
+      "pageErrors": [],
+      "failedRequests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "httpErrors": [
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+instrument-sans@5.3.0/node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-700-normal.woff"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2"
+        },
+        {
+          "status": 403,
+          "url": "http://127.0.0.1:33146/@fs/Users/ayodhyarammohanthy/Documents/GitHub/skipwaitmanus/node_modules/.pnpm/@fontsource+jetbrains-mono@5.3.0/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff"
+        }
+      ],
+      "moduleOverrides": [],
+      "proof": {
+        "title": "Request a job referral from a verified employee — skipwait.me",
+        "text": "Give a referral\nWork email only\n3\nreferrals\nChoose your referrers.\n\nEvery account starts with 3 free referrals every month at any level, with a verified card. Plans add monthly referrals inside a band of referrer levels.How plans work\n\nShow plan\nEarly to Mid\nMid to Senior\nSenior to Executive\n\nMID TO SENIOR\n\nReach mid and senior professionals who can refer you.\n\nFounding price $17.99 / month\n\nMid referrals\n3 / month\nSenior referrals\n2 / month\n\nREFERRERS YOU CAN REACH\n\nMid + Senior\n\nFounding member 250 spots - price locked while your membership stays active\nExtra referrals only inside your band - buying never unlocks another level\nCost shown before every referral - included first, then your free allowance, then bought\n\nCheckout not switched on yet\n\nThese are the frozen founding prices. Billing is not switched on yet.\n\nEXTRA REFERRALS\n\nOne price per level, the same in every plan. Buy only within your band. Volume saves up to 20% at 200+ referrals.\n\nEARLY\n\n$1\n\nper referral\n\nMID\n\n$4\n\nper referral\n\nSENIOR\n\n$8\n\nper referral\n\nEXECUTIVE\n\n$16\n\nper referral\n\nFOUNDING-MEMBER TERMS\n\nLimited memberships per plan, counted as issued - a cancelled membership does not reopen its spot.\nYour founding price stays while your membership stays continuously active.\nIf payment lapses, the lock ends.\nFind\nMy referrals\nInbox\nMore",
+        "horizontalOverflowPx": 0,
+        "finalReceipt": null,
+        "goalPages": [],
+        "primaries": 1
+      },
+      "recoveryCalls": 0,
+      "screenshot": "before-referrer-320.png",
+      "sha256": "f561c343f3f45b6b40d49e3fa7f42a43e5c5456cf6d1ede84aace0a6fc28f580",
+      "unexpectedConsole": [
+        {
+          "type": "error",
+          "text": "Permissions policy violation: unload is not allowed in this document."
+        }
+      ],
+      "expectedMissingLocalApi": []
+    }
+  ],
+  "complete": true
+}

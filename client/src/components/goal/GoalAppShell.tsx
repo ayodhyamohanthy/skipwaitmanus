@@ -11,6 +11,7 @@ import { AccountMenu } from "@/components/AccountMenu";
 import { GoalLanguageConsent } from "./GoalLanguageConsent";
 import { GoalLanguagePicker } from "./GoalLanguagePicker";
 import { GoalShell } from "./GoalShell";
+import { useShellClaimOfferSlots } from "./GoalClaimOfferButton";
 import { PasskeyAddOffer } from "./GoalPasskeySignIn";
 import type { GoalNavId } from "./nav";
 
@@ -30,7 +31,7 @@ function initialsOf(user: ReturnType<typeof useUser>["user"]): string {
 export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = active === "queue", children }: { active: GoalNavId; pageTitle: string; drawer?: ReactNode; referrerSurface?: boolean; children: ReactNode }) {
   const [path] = useLocation();
   const onReferrerSurface = referrerSurface || /^\/(referrer(?:\/|-|$)|verify(?:\/|$)|post-opportunity(?:\/|$))/.test(path);
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, getToken } = useAuth();
   const { user } = useUser();
   const access = useReferrerAccess();
   // D-057 (§0b.8c): a server-verified referrer whose session is code_required keeps
@@ -39,6 +40,12 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
   // D-467: a two-role person still needs their allowance while acting as a seeker.
   // Conversation callers mark the referrer side explicitly, including inbox entry.
   const credits = useCreditBalance(Boolean(isSignedIn) && !onReferrerSurface);
+  const claimOfferSlots = useShellClaimOfferSlots({
+    isLoaded,
+    isSignedIn: Boolean(isSignedIn),
+    getToken,
+    onReferrerSurface,
+  });
   return (
     <GoalShell
       active={active}
@@ -47,6 +54,8 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       credits={credits}
       referralCountLinked={!onReferrerSurface}
       currentPath={path}
+      claimOfferSlot={claimOfferSlots.desktop}
+      phoneClaimOfferSlot={claimOfferSlots.mobile}
       // P0-goal-shell-sign-out (D-019, D-412 (6)): the avatar opens the same account menu AppShell renders, so a
       // signed-in person can reach Settings and Sign out from every goal-shell page. Signed out there is no avatar.
       account={{ initials: isSignedIn && isLoaded ? initialsOf(user) : "", menu: isSignedIn && isLoaded ? <AccountMenu /> : undefined }}
