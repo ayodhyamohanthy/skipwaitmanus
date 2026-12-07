@@ -1949,7 +1949,18 @@
     "design/goal-ui/captures/seeker-meanwhile/**",
     "docs/plans/TOP-features.md",
     "docs/plans/assignments.json",
-    "AGENTS.md"
+    "AGENTS.md",
+    "scripts/live-qa-meanwhile.mjs",
+    "scripts/liveQaMeanwhile.mjs",
+    "scripts/liveQaMeanwhileBrowser.mjs",
+    "scripts/liveQaMeanwhile.test.ts",
+    "scripts/liveQaMeanwhileRunner.test.ts",
+    "scripts/liveQaWorkflows.test.ts",
+    "scripts/liveQaJourneys.test.ts",
+    "scripts/liveQaNetwork.test.ts",
+    ".github/workflows/live-qa.yml",
+    "docs/DECISIONS.md",
+    "docs/plans/DECISION-REVIEW.md"
    ],
    "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates."
   },
