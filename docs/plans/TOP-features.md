@@ -172,6 +172,7 @@ No new secret, runtime flag, dependency or product/API contract is introduced.
 
 ## Status
 
+- MATCH-best-bets: takeover — GPT-6.1 Sol · 4b4d — 2026-12-07 — [PR #2276](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2276); registration only, source absent; runtime/validation/activation unverified; `BEST_BETS_ENABLED=false` remains required; separate release row retained.
 - REFER-packet-release: in progress — GPT-6.1 Sol · 441a — 2026-12-06 — QA checker and existing journey wiring based on `b4468d979`; missing-helper red reproduced, 3 focused suites/56 tests, both JavaScript syntax checks, `tsx` runner-import smoke, `pnpm check` and `git diff --check` pass; draft PR #2160 carries the release checkpoint, canonical QA not yet rerun; prior PR #2135 merged, dark baseline retained; canonical signed-in on-state and 24h Sentry proof still unverified; `REFERRAL_PACKET_ENABLED=false`.
 - REFER-packet: registration repair — GPT-6.1 Sol · 8092 — 2026-12-05 — PR #2135; fixes the established registration misses (initial baseline 3 failed/73 passed) and preserves the existing DiscoveredCompaniesView entry; focused run 6 suites/123 tests, `pnpm check` and `git diff --check` pass; PR CI/landing and canonical activation remain unverified, switch off.
 - Dec 3 2026: registered by Claude Code · a746 (D-456). No switch is turned on by this packet.

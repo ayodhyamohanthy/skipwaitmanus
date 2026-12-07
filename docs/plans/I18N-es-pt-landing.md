@@ -108,3 +108,18 @@ the coordinator, per the standing merge boundary.
 - Search Console inspection or indexing requests (SEO-10, separate agent).
 - Redesign, motion, or English landing copy changes.
 - Translated Terms/Privacy.
+
+## Live verification log
+
+### 2026-12-07 - registry flip merge 01abb017 (es/pt visible)
+
+- Deploy Web + Deploy API green; `/api/health/ready` commitSha flipped to the merge SHA at ~15:10 UTC.
+- BLOCKER (open): Cloudflare Pages regional propagation gap. The SIN colo 404s
+  `/assets/seo-Bsqtiwmc.js` (cf-cache-status MISS, branded text/html 404) while PDX serves it
+  200 (REVALIDATED). Lazy-loaded routes (`/explore` verified) fail to boot in the SIN region:
+  `Cannot read properties of undefined (reading 'default')` followed by
+  `Failed to fetch dynamically imported module: /assets/seo-Bsqtiwmc.js`. Service-worker shell
+  cache (`skipwait-shell-01abb0176`) unregistered and retested; not SW-related. First seen
+  15:11 UTC, still failing at 15:52 IST-log time. Language-picker live verification (English /
+  espanol / Portugues (Brasil); hi hidden) is blocked on this. Not a code defect: the chunk set
+  is consistent with the deployed HTML; curl from another region fetches every chunk 200.
