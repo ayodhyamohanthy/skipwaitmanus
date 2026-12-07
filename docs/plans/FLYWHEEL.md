@@ -67,6 +67,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 - FLYWHEEL-colleague-invite-release: in progress — GPT-6.1 Sol · e063 — 2026-12-07 — [task carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-colleague-invite-release); 136 focused tests pass; CI/enabled proof/24 h watch pending.
 - FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
 - FLYWHEEL-supply-contracts: in progress — GPT-6.1 Sol · 96b3 — 2026-12-06 — contracts/419 compatibility tests, typecheck/build/audits pass; full suite incomplete (exit 143); isolation 195 pass/6 fail vs baseline 199/2, two matched failures; final three-file check 27/5, all four disputed cases still fail; exact-head CI/runtime pending; switch false.
+- FLYWHEEL-supply-migration: in progress — GPT-6.1 Sol · 5342 — 2026-12-07 — [task carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-supply-migration); additive SQL-first build, with migration, required-CI and production proof still pending.
 
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
@@ -277,7 +278,7 @@ Next free deploy SQL number on `main` at build time (check `drizzle/deploy/` bef
 ### 8.5 Five file-owned rows replacing the single unsplit build
 
 1. `FLYWHEEL-supply-contracts` (Tier 1, `todo`, dependsOn: `[]`) — owns `shared/supplyReward.ts`, `shared/supplyReward.test.ts`, `shared/planFamily.ts`, `shared/planFamily.test.ts`, `shared/acceptedAskCost.ts`, `shared/acceptedAskCost.test.ts`, `client/src/components/assistants/format.ts`, `client/src/components/assistants/format.test.ts`, `server/skippieSeekerCost.ts`, `server/skippieSeekerCost.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
-2. `FLYWHEEL-supply-migration` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `drizzle/deploy/`, `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/supplyRewardMigration.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
+2. `FLYWHEEL-supply-migration` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `drizzle/deploy/`, `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/supplyRewardMigration.test.ts`, `e2e/supply-reward-migration.e2e.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 3. `FLYWHEEL-supply-backend` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts", "FLYWHEEL-supply-migration"]`) — owns `server/supplyReward.ts`, `server/supplyReward.test.ts`, `server/bandedSpend.ts`, `server/bandedSpend.test.ts`, `server/db.ts`, `server/privateReferralRoutes.ts`, `server/privacyErasureSteps.ts`, `server/privacyErasureSteps.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 4. `FLYWHEEL-supply-ui` (Tier 2, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `client/src/pages/goal/seeker-small/GoalShareHub.tsx`, `client/src/pages/goal/seeker-small/shareHubGoal.test.tsx`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 5. `FLYWHEEL-supply-reward` (retained parent, now release row, Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-backend", "FLYWHEEL-supply-ui"]`) — owns `shared/supplyReward.ts`, `shared/supplyReward.test.ts`, `design/goal-ui/captures/supply-reward/**`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`. Flips `SUPPLY_REWARD_V2_ENABLED = true` after composed MySQL concurrency/replay/non-refund/own-employer proof, 1280/390/320 captures and 24 h Sentry watch.
@@ -408,3 +409,62 @@ the approved temporary `flywheel-supply-contracts-96b3-logs/` directory; the
 last run is `focused-three-changed-20261206-final.log`. The full gate remains
 incomplete, not green. Exact-head required CI, real-MySQL supply behavior and
 runtime activation remain pending; `SUPPLY_REWARD_V2_ENABLED` stays false.
+
+### 8.7 Migration execution checkpoint (GPT-6.1 Sol · 5342, December 7, 2026)
+
+Read receipt: base `origin/main` is
+`eb91c673784d6f6d55c1655677cd8580dc59e4a7`; BRIEF, PRD, AGENTS,
+COLLABORATION, this packet, the assignment and D-450/D-457/D-473 through
+D-478 checked. No newer entry changes §8.1 storage; only this migration row
+advances `syncedTo` to D-478. The prior carrier contained claims/takeovers and
+main merges only, no task-file delta and no earlier migration PR. Upstream
+contracts [PR #2220](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2220)
+merged as `92e826703b1f41ed4e3897c7279f8567dfbe52f0`, with
+[CI 47673954595](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47673954595)
+green; this receipt does not change the contracts holder or status.
+
+Human: a seeker bringing in an employee expects earned requests to be recorded
+once without disturbing paid balances; the employee expects voluntary,
+unpaid participation. Predictable storage protects that trust (uncertainty,
+Hirsh, Mar & Peterson 2012; autonomy, Ryan & Deci 2000, `docs/PSYCHOLOGY.md`).
+No user metrics or growth outcome are claimed by this empty-storage build.
+
+10/10 precheck: create an initially empty additive table, preserving existing
+coverage rewards, wallets and ledger rows. Prove exact §8.1 signed INT IDs,
+five cascading foreign keys, three uniqueness rules, lookup indexes,
+nullability, enum/defaults and `DATETIME(3)` precision; apply twice with
+populated rows preserved, and make deliberate SQL drift fail loudly in focused
+proof. Boot remains SELECT-only, with the new checks landing only after
+production-table proof. This slice adds no API, UI, privacy exposure or locale,
+device, network or entry-path behavior; downstream children own signed-in
+journeys, accessibility, loading/empty/error/offline and composed release proof.
+
+1. **SQL-first stage:** add only
+   `drizzle/deploy/0141_supply_reward_grants.sql` plus focused
+   `server/supplyRewardMigration.test.ts` and
+   `e2e/supply-reward-migration.e2e.ts` proof and these task docs. `0141` is free
+   on the read base; recheck numbering before implementation/integration.
+   The e2e file uses the existing Playwright CI MySQL service and collection;
+   no workflow change. Pass fresh/apply-twice/populated-replay and drift checks,
+   then use the normal migration workflow's exact filename/checksum gate and
+   retain its verified production apply receipt. No manual production DDL or
+   broader mutation authority is granted by this checkpoint.
+2. **Model/reconcile stage, after that production receipt:** export
+   `supplyRewardGrants` from `drizzle/schema.ts` with only §8.1 fields; extend
+   SELECT-only `server/schemaReconcile.ts` parity and focused serializability
+   proof. Use explicit foreign-key names `supply_reward_inviter_person_fk`,
+   `supply_reward_inviter_user_fk`, `supply_reward_joiner_person_fk`,
+   `supply_reward_joiner_user_fk` and `supply_reward_invitation_fk` (each under
+   MySQL's 64-character limit), and no extra FK on `unlockTransitionEventId`.
+   Unconditional `DESIRED_*` entries cannot land before the production table:
+   missing requirements keep readiness at 503 even while the feature is off.
+   When the SQL PR lands, keep this unfinished row `todo` and move its remaining
+   work to a fresh carrier under D-373 (6), so a partial merge cannot count it
+   done; the carrier is unchanged in this checkpoint.
+
+Backend handoff: `tokenTransactions.sourceCycleKey` currently has length 16,
+but `supply:2147483647` is 17 characters for a valid signed INT grant ID.
+`FLYWHEEL-supply-backend` must reconcile that contract/storage boundary before
+enablement; this checkpoint does not widen the ledger. SQL, model/reconcile,
+focused/MySQL proof, production application and activation remain pending;
+`SUPPLY_REWARD_V2_ENABLED` stays false.
