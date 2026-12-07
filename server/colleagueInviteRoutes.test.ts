@@ -25,14 +25,18 @@ function fixture() {
     [companyCoverageRewards, []], [personalReferralRewards, []],
   ]);
 }
-function appFor(overrides: Partial<ColleagueInviteRouteDeps> = {}) {
+function appFor(overrides: Partial<ColleagueInviteRouteDeps> = {}, options: { useDefaultSwitch?: boolean } = {}) {
   const data = fixture();
   const resolveIdentity = vi.fn<ColleagueInviteRouteDeps["resolveIdentity"]>(async () => ({ account: { id: 7, openId: "employee-7" }, sessionAmr: "work_email_otp" }));
   const getAccess = vi.fn(async () => ({ workEmailDomain: "lumen.example" }));
   const loadCount = vi.fn(async (id: number, domain: string) => countColleagueWaitingRequests(id, domain, data.db));
   const gate = { store: createMemoryStepUpStore(), verifySessionCookie: async () => null, getAccountByOpenId: async () => undefined, getProfile: async () => undefined };
   const app = express();
-  registerColleagueInviteRoutes(app, { resolveIdentity, getAccess, loadCount, gate, enabled: () => true, ...overrides });
+  registerColleagueInviteRoutes(app, {
+    resolveIdentity, getAccess, loadCount, gate,
+    ...(options.useDefaultSwitch ? {} : { enabled: () => true }),
+    ...overrides,
+  });
   return { app, data, resolveIdentity, getAccess, loadCount };
 }
 afterEach(() => vi.clearAllMocks());
@@ -50,6 +54,15 @@ describe("colleague invite contract", () => {
 });
 
 describe("GET colleague invite", () => {
+  it("uses the production default-off switch before identity, access or count reads", async () => {
+    const { app, resolveIdentity, getAccess, loadCount } = appFor({}, { useDefaultSwitch: true });
+    const response = await request(app).get(COLLEAGUE_INVITE_PATH).expect(404);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body).toEqual({ error: "Not found" });
+    expect(resolveIdentity).not.toHaveBeenCalled();
+    expect(getAccess).not.toHaveBeenCalled();
+    expect(loadCount).not.toHaveBeenCalled();
+  });
   it("stays dark without resolving identity, company, session proof or count", async () => {
     const { app, resolveIdentity, getAccess, loadCount } = appFor({ enabled: () => false });
     const response = await request(app).get(COLLEAGUE_INVITE_PATH).expect(404);

@@ -64,6 +64,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 **What a smart critic says:** none of these turns until a few companies have referrers. Facebook didn't go viral on day one; it went dense at one campus first. Our first move stays founder seeding at 5 companies, and the loops above keep the wheel turning once seeded.
 
 ## 6. Status
+- FLYWHEEL-colleague-invite-release: in progress — GPT-6.1 Sol · e063 — 2026-12-07 — [task carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-colleague-invite-release); 136 focused tests pass; CI/enabled proof/24 h watch pending.
 - FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
 - FLYWHEEL-supply-contracts: in progress — GPT-6.1 Sol · 96b3 — 2026-12-06 — contracts/419 compatibility tests, typecheck/build/audits pass; full suite incomplete (exit 143); isolation 195 pass/6 fail vs baseline 199/2, two matched failures; final three-file check 27/5, all four disputed cases still fail; exact-head CI/runtime pending; switch false.
 
@@ -175,6 +176,33 @@ reason to rerun a red check before repair. The next exact-head CI is required;
 the original failure is retained, not called green.
 After that correction, the unchanged catalogue check passes all four tests
 locally. No runtime delta or repeat local production build is introduced.
+
+### Release verification checkpoint, December 7 (GPT-6.1 Sol · e063)
+
+Main `9f3e911ab` is an ancestor of the starting merge `02eab1705`;
+AGENTS, BRIEF, PRD, BUILD_CONTINUITY, COLLABORATION, queue and D-450/D-475
+through D-478 checked. Prior [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124)
+merged dark as `4f893e6f3`. `COLLEAGUE_INVITE_ENABLED` remains false.
+
+The previously absent `shared/colleagueInvite.test.ts` now checks the strict
+empty query, normalized domain/safe integer count, private/extra-field
+refusals and company-only canonical URL/injection refusal. A new route test
+omits the injected switch: the production default returns 404 with
+`private, no-store` before identity/access/count reads. The explicit false
+rollback and existing privacy/no-write assertions remain unchanged.
+
+`LANG=en_US.UTF-8 pnpm vitest run shared/colleagueInvite.test.ts server/colleagueInviteRoutes.test.ts client/src/pages/referrerHomeGoal.test.tsx --maxWorkers=1`
+passes 3 files/136 tests (101 shared, 10 route, 25 home/setup), zero failures,
+exit 0 in 46.45 seconds. The run used the starting merge plus this checkpoint
+before commit.
+
+The Human/10/10 bar remains §7: voluntary copying of the safe company link,
+accessible loading/zero/error/offline/clipboard-refusal recovery, no rewards,
+contact sending or private identities. Still unverified: enabled signed-in
+canonical 1280/390/320 journeys, privacy/zero-write and recovery proof on the
+exact web/API release, required CI and the post-enable 24 h Sentry watch.
+These fixture results and the earlier Lumen captures establish no activation,
+canonical acceptance or completed release.
 
 ## 8. Supply-reward executable contract and child rows (CEO ruling D-473, Dec 5 2026)
 
