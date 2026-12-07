@@ -36,7 +36,7 @@ Owner, Dec 3 2026: "idea is to generate demand and supply". Each side becomes th
 
 ## RSEARCH-contracts checkpoint (D-475)
 
-**Read receipt:** current main `5542d59be`; claim `01e371e9a`; decisions read: D-460, D-475 and D-476; prior repo-only outcome: no existing RSEARCH implementation. The feature and its release are not implemented. D-475 reopens the dark build and supersedes D-461's queue hold; `REFERRER_SEARCH_ENABLED` and release remain off.
+**Read receipt:** integrated main `89ab670ac`; takeover `07bacd181`, GPT-6.1 Sol · 1560, 2026-12-07; decisions checked: D-460 and D-470–D-478. Prior repo-only outcome `961fa5f6b` on preserved [PR #2154](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2154) includes the implemented shared consent/card/filter/interest contracts and tests. Composed API/persistence/UI, required CI on this integration and runtime/release acceptance remain unverified. D-475 supersedes D-461's queue hold; `REFERRER_SEARCH_ENABLED=false` and release remain off.
 
 **Contracts 10/10 precheck:** plain privacy language and consent; an anonymous job-facts allow-list only; no own-employer visibility across every verified employer alias of the canonical person; blocked or unknown proof stays hidden; the existing quote is shown before the existing request creator is called; decline is silent; replay is idempotent with no duplicate interest, delivery or charge; enforce the 7-day unanswered-interest expiry, 90-day post-decline quiet period and 5-interests-per-referrer-per-day bound. Contracts remain locale-neutral and UI work must later prove every supported screen, device, language and loading, empty, error and offline state. This is a source-contract precheck, not runtime or screen proof.
 
@@ -64,7 +64,7 @@ Implementation targets: `shared/referrerSearch.ts`, its tests, source-switch doc
 
 ## Status
 
-RSEARCH-contracts: GPT-6.1 Sol · a866 — 2026-12-06 — contracts implemented on preserved [PR #2154](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2154); local validation, required CI and composed runtime/release acceptance unverified at this write.
+RSEARCH-contracts: GPT-6.1 Sol · 1560 — 2026-12-07 — takeover preserves [PR #2154](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2154)/`961fa5f6b`; main `89ab670ac` integrated with conflicts resolved; all 213 focused checks pass across the original run and brief/config retries, 6144-MB typecheck running; required CI and composed runtime/release acceptance unverified; `REFERRER_SEARCH_ENABLED=false`.
 
 - Dec 3 2026: the owner approved the design ("let referrer search anonymously and send interest if its 8/10"): searching is invisible to seekers, an interest names only the company, and the word is "interest", not "offer".
 

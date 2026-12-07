@@ -274,11 +274,15 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const whole = companiesFor(query);
   const companies = whole.length > 0 || !split ? whole : companiesFor(split.query);
   const searchText = split && whole.length === 0 ? split.query : query;
+  const effectiveLocation = location ?? (searchText === query ? undefined : split?.location);
   const outcome = await discoverSafely(deps, searchText, clientKey);
   const discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
-  const jobs = deps.catalogEnabled()
-    ? (await rankedSearchJobs(deps, searchText, location ?? (searchText === query ? undefined : split?.location))).map(row => jobHit(row, snapshot.presentIds, locationDetails))
-    : [];
+  const rankedJobs = catalogState === "ok" ? await rankedSearchJobs(deps, searchText, effectiveLocation) : [];
+  const jobs = rankedJobs.map(row => jobHit(row, snapshot.presentIds, locationDetails));
+  const locationResult: SearchResponse["locationResult"] = locationDetails && effectiveLocation ? {
+    location: effectiveLocation,
+    state: catalogState === "unavailable" ? "unavailable" : rankedJobs.some(row => row.locationMatch === true) ? "matched" : "none",
+  } : undefined;
   const kind: SearchInputKind = companies.length > 0 || discovered.length > 0 ? "company-name" : "job-title";
   return searchResponseSchema.parse({
     kind,
@@ -289,6 +293,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     jobLink: null,
     jobs,
     catalogState,
+    ...(locationResult ? { locationResult } : {}),
   });
 }
 

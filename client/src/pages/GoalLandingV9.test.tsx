@@ -2,6 +2,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import GoalLandingV9 from "./GoalLandingV9";
+import GoalHowItWorks from "./goal/how-it-works/GoalHowItWorks";
+import { GLOBAL_LANDING } from "@shared/landingContent";
 
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.resetModules(); });
 
@@ -12,28 +14,19 @@ describe("GoalLandingV9", () => {
     expect(screen.getByRole("dialog", { name: /cookie choices/i })).toBeTruthy();
   });
 
-  it("loads the band photo lazily with its size reserved, so phones and deep-linked pages never download it up front (BUG-2077)", () => {
+  it("renders the owner-approved concept copy (Dec 7 2026)", () => {
     render(<GoalLandingV9 />);
-    const banner = screen.getByTestId("goal-v9-banner");
-    expect(banner.getAttribute("loading")).toBe("lazy");
-    expect(banner.getAttribute("decoding")).toBe("async");
-    expect([banner.getAttribute("width"), banner.getAttribute("height")]).toEqual(["1600", "1067"]);
+    expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.support)).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.fairH3)).toBeTruthy();
   });
 
-  it("renders the kicker, both new fair rules and the new employee lead (D-323)", () => {
-    render(<GoalLandingV9 />);
-    expect(screen.getByText("Verified referral matching")).toBeTruthy();
-    expect(screen.getByText(/Nobody can buy a referral/)).toBeTruthy();
-    expect(screen.getByText(/The employer's process, every time/)).toBeTruthy();
-    expect(screen.getByText(/Review requests when it feels right, and refer only people you believe in, through your company's own referral process/)).toBeTruthy();
-  });
-
-  it.each(["", "false", "true"])("explains current referral allowances regardless of the retired level switch (%s)", async flag => {
+  it.each(["", "false", "true"])("explains current referral allowances on /how-it-works regardless of the retired level switch (%s)", async flag => {
     vi.stubEnv("VITE_ASK_LEVEL_COST", flag);
     vi.resetModules();
     // Reload after the stub: the regression is the old module-time flag selection.
-    const { default: Landing } = await import("./GoalLandingV9");
-    const { container } = render(<Landing />);
+    const { default: HowItWorks } = await import("./goal/how-it-works/GoalHowItWorks");
+    const { container } = render(<HowItWorks />);
     const step = container.querySelector("#how li:nth-child(2)")?.textContent ?? "";
     const rules = container.querySelector("#rules")?.textContent ?? "";
     expect(step).toMatch(/cost before you send/i);

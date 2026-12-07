@@ -9,27 +9,34 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon.png" />
+    <!-- The owner-approved landing (Dec 7) renders its headline in SW Instrument Sans 500; preloading both
+         weights keeps the h1 from a late font-swap repaint on slow networks, which would become the LCP. -->
+    <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-400.woff2" type="font/woff2" crossorigin />
     <meta name="git-commit" content="%VITE_GIT_COMMIT_SHA%" />
     <meta name="application-name" content="skipwait.me" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <title>Request a job referral from a verified employee — skipwait.me</title>
-    <meta name="description" content="Verified employees privately decide whether to refer you. 3 free referrals every month; extra referral requests use your balance. Referrers are never paid." />
+    <title>Get referred by a verified employee — skipwait.me</title>
+    <meta name="description" content="Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates." />
     <link rel="canonical" href="https://skipwait.me/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="skipwait.me" />
-    <meta property="og:title" content="Request a job referral from a verified employee — skipwait.me" />
-    <meta property="og:description" content="Verified employees privately decide whether to refer you. 3 free referrals every month; extra referral requests use your balance. Referrers are never paid." />
+    <meta property="og:title" content="Get referred by a verified employee — skipwait.me" />
+    <meta property="og:description" content="Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates." />
     <meta property="og:url" content="https://skipwait.me/" />
-    <meta property="og:image" content="https://skipwait.me/brand/og.png" />
-    <meta property="og:image:alt" content="skipwait.me private job referral workflow" />
+    <meta property="og:image" content="https://skipwait.me/brand/og-v2.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="skipwait.me: Get referred by a verified employee" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Request a job referral from a verified employee — skipwait.me" />
-    <meta name="twitter:description" content="Verified employees privately decide whether to refer you. 3 free referrals every month; extra referral requests use your balance. Referrers are never paid." />
-    <meta name="twitter:image" content="https://skipwait.me/brand/og.png" />
+    <meta name="twitter:title" content="Get referred by a verified employee — skipwait.me" />
+    <meta name="twitter:description" content="Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates." />
+    <meta name="twitter:image" content="https://skipwait.me/brand/og-v2.png" />
       <script type="application/ld+json">
-      {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me","url":"https://skipwait.me/","description":"Request a job referral from a verified employee. Job seekers get real referrals; referrers stay anonymous.","logo":"https://skipwait.me/brand/icon-512.png"},{"@type":"WebSite","@id":"https://skipwait.me/#website","url":"https://skipwait.me/","name":"skipwait.me","publisher":{"@id":"https://skipwait.me/#organization"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://skipwait.me/jobs?q={search_term_string}"},"query-input":"required name=search_term_string"}}]}
+      {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me","alternateName":["Skipwait","SkipWait","Skip Wait","skipwait.me"],"url":"https://skipwait.me/","description":"Get referred by a verified employee. Job seekers get real referrals; referrers stay anonymous.","logo":"https://skipwait.me/brand/icon-512.png","sameAs":["https://www.linkedin.com/company/skipwaitme","https://x.com/skipwaitme","https://dev.to/skipwaitme","https://www.reddit.com/user/skipwaitme","https://hashnode.com/@skipwaitme","https://medium.com/@skipwaitme","https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]},{"@type":"WebSite","@id":"https://skipwait.me/#website","url":"https://skipwait.me/","name":"skipwait.me","publisher":{"@id":"https://skipwait.me/#organization"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://skipwait.me/jobs?q={search_term_string}"},"query-input":"required name=search_term_string"}}]}
     </script>
   </head>
   <body>

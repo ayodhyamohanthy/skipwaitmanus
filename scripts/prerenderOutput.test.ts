@@ -5,8 +5,10 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main } from "./prerender-public-pages";
 import { PUBLIC_ROUTES } from "../shared/publicRoutes";
+import { HI_TWINS } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
-import { GOAL_LANDING_H1 } from "../shared/landingContent";
+import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
+import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "../shared/landingContent";
 import { JSDOM } from "jsdom";
 
 /**
@@ -64,8 +66,26 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
   it("writes one <route>.html per public route and nothing extra", () => {
     // AGENT-READ-company-pages (D-443): app-shell.html is the one deliberate extra, the untouched shell the
     // company-page function fills; it is not a route and is checked on its own below.
-    const written = readdirSync(dist).filter(name => name.endsWith(".html") && name !== APP_SHELL_FILE).sort();
+    const written = [
+      ...readdirSync(dist).filter(name => name.endsWith(".html") && name !== APP_SHELL_FILE),
+      ...["hi", "es", "pt-br"].flatMap(dir => (existsSync(path.join(dist, dir)) ? readdirSync(path.join(dist, dir)).map(name => `${dir}/${name}`) : [])),
+    ].sort();
     expect(written).toEqual(PUBLIC_ROUTES.map(route => fileFor(route.route)).sort());
+  });
+
+  it("writes hreflang pairs and html lang for the Hindi guides and their English twins", () => {
+    for (const pair of HI_TWINS) {
+      const hi = readFileSync(path.join(dist, fileFor(pair.hi)), "utf8");
+      const en = readFileSync(path.join(dist, fileFor(pair.en)), "utf8");
+      expect(hi).toContain('<html lang="hi"');
+      expect(en).toContain('<html lang="en"');
+      for (const html of [hi, en]) {
+        expect(html).toContain(`<link rel="alternate" hreflang="hi" href="https://skipwait.me${pair.hi}" />`);
+        expect(html).toContain(`<link rel="alternate" hreflang="en" href="https://skipwait.me${pair.en}" />`);
+        expect(html).toContain(`<link rel="alternate" hreflang="x-default" href="https://skipwait.me${pair.en}" />`);
+      }
+      expect(hi).toContain(`<link rel="canonical" href="https://skipwait.me${pair.hi}" />`);
+    }
   });
 
   it("keeps the untouched shell as app-shell.html for functions/explore/[slug].ts (D-443)", () => {
@@ -113,14 +133,24 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     }
   });
 
-  it("gives each responsive home view one headline and no unprinted FAQ markup", () => {
+  it("gives the home page one h1 across its responsive views and FAQPage markup that matches its printed questions", () => {
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
-    expect(home).toContain(GOAL_LANDING_H1);
-    expect(home).not.toContain('"@type":"FAQPage"');
+    expect(home).toContain(GLOBAL_LANDING.h1Lines[0]);
+    expect(home).toContain(GLOBAL_LANDING.h1Sr);
+    expect(home).toContain('"@type":"FAQPage"');
+    expect(HOME_FAQ.length).toBeGreaterThanOrEqual(3);
+    for (const entry of HOME_FAQ) {
+      expect(home, `printed question: ${entry.question}`).toContain(`>${entry.question}</h3>`);
+    }
     const dom = new JSDOM(home);
     const views = dom.window.document.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
     expect(views.length).toBeGreaterThan(0);
-    for (const view of views) expect(view.querySelectorAll("h1").length).toBe(1);
+    // The page holds both views, so only the desktop headline is an h1: one h1 for the whole document.
+    expect(dom.window.document.querySelectorAll("h1").length).toBe(1);
+    for (const view of views) {
+      expect(view.querySelectorAll("h1").length).toBe(view.getAttribute("data-skipwait-snapshot") === "landing" ? 1 : 0);
+    }
+    expect(dom.window.document.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
     dom.window.close();
   });
 
@@ -136,6 +166,18 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       // is not a breadcrumb, so it is the one page that must not carry one.
       expect(html.includes('aria-label="Breadcrumb"'), `${route.route} should ${route.route === "/" ? "not " : ""}have a breadcrumb`).toBe(route.route !== "/");
     }
+  });
+});
+
+describe("the organization is named for search engines", () => {
+  it("names the organization with its alternate names and profile links, and says what skipwait is", () => {
+    const home = readFileSync(path.join(dist, "index.html"), "utf8");
+    const shell = readFileSync(path.join(__dirname, "../client/index.html"), "utf8");
+    const blocks = [...shell.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(match => JSON.parse(match[1]));
+    const org = blocks.flatMap(block => (block["@graph"] ?? [block]) as Record<string, unknown>[]).find(node => node["@type"] === "Organization");
+    expect(org?.alternateName).toEqual(["Skipwait", "SkipWait", "Skip Wait", "skipwait.me"]);
+    expect(org?.sameAs).toEqual(["https://www.linkedin.com/company/skipwaitme", "https://x.com/skipwaitme", "https://dev.to/skipwaitme", "https://www.reddit.com/user/skipwaitme", "https://hashnode.com/@skipwaitme", "https://medium.com/@skipwaitme", "https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]);
+    expect(home).toContain("skipwait.me is a job referral platform where verified employees refer candidates.");
   });
 });
 
