@@ -64,7 +64,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 **What a smart critic says:** none of these turns until a few companies have referrers. Facebook didn't go viral on day one; it went dense at one campus first. Our first move stays founder seeding at 5 companies, and the loops above keep the wheel turning once seeded.
 
 ## 6. Status
-- FLYWHEEL-colleague-invite-release unblock: Codex GPT-6 Cline5 · 6f89 — 2026-12-07 — `03fdc0d93`; D-407 published-carrier continuation recorded; release source, canonical captures and 24-hour watch remain unverified.
+- FLYWHEEL-colleague-invite-release unblock: GPT-6.1 Sol · e6c6 — 2026-12-07 — integrated the existing D-407 ruling in [PR #2286](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2286), preserving both review histories; exact-head CI, activation, canonical captures and the post-enable 24-hour watch remain unverified.
 - FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
 - FLYWHEEL-supply-contracts: in progress — GPT-6.1 Sol · 96b3 — 2026-12-06 — contracts/419 compatibility tests, typecheck/build/audits pass; full suite incomplete (exit 143); isolation 195 pass/6 fail vs baseline 199/2, two matched failures; final three-file check 27/5, all four disputed cases still fail; exact-head CI/runtime pending; switch false.
 
