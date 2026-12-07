@@ -2,6 +2,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { GOAL_LANDING_H1 } from "../shared/landingContent";
 import type { BrowserContext, Page, Response } from "playwright/test";
 import { test, expect, devSignIn, SEEDED_REFERRER_EMAIL, REFERRER_COMPANY } from "./fixtures";
 import { PHONE, throttleSlow4G } from "../scripts/liveQaNetwork.mjs";
@@ -117,11 +118,11 @@ test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL 
         if (!perfDataReady(route.id, evidence)) return false;
         // Scroll is measured. A below-fold DOM marker alone never proves a visible main-content paint.
         await samplePage.evaluate(selector => document.querySelector(selector)?.scrollIntoView({ block: "center", behavior: "instant" }), anchors[route.id]);
-        return samplePage.evaluate(perfDomReady, route.id);
+        return samplePage.evaluate(perfDomReady, { id: route.id, homeHeading: GOAL_LANDING_H1 });
       }, { timeout: 45_000, intervals: [25, 50, 100], message: `${route.id}: resolved_content_missing` }).toBe(true);
       // Observe a paint opportunity after all required data and content have resolved.
       await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-      result.ready = await page.evaluate(perfDomReady, route.id) && perfDataReady(route.id, evidence) && !runtimeFailed;
+      result.ready = await page.evaluate(perfDomReady, { id: route.id, homeHeading: GOAL_LANDING_H1 }) && perfDataReady(route.id, evidence) && !runtimeFailed;
       result.realPageMs = await page.evaluate(() => performance.now());
       result.routeMatched = exactRoute(page, origin, route);
       if (result.routeMatched) result.finalPath = route.path;

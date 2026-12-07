@@ -118,6 +118,19 @@ product result is reported, never suppressed or rerun merely to obtain green.
 The QA row is done when the runner, guard tests, complete attempted-run evidence
 and cleanup proof land; the parent requires a fully passing journey after fixes.
 
+Implementation read receipt (December 6): `GPT-6.1 Sol · 0e90` took official
+claim `382f05c69`, preserved every published carrier commit and merged main
+`730da63162ce45d1d8f71c75cbb88229465ffd64` in `609ec53a3`. BRIEF/PRD,
+AGENTS, continuity/collaboration, gate/queue, this packet and decisions through
+D-477 were read. Prior published work contained claim/merge checkpoints only,
+with no runner or PR. The existing referrer/network runners and typed sandbox,
+quote and ledger contracts are reused; no existing bug owner is replaced.
+Scope is the runner/helper/tests, existing workflow, local E2E and named QA docs;
+the directly affected network-mode assertion and issue-filer/closure regression
+are included so an incomplete UI run cannot close unattempted-step issues.
+The precheck above remains binding; UI/320, failure, outcome and release gaps stay
+open until observed evidence closes each one. No product redesign or activation.
+
 #### December 6 execution continuation
 
 The [D-200/D-407/D-412/D-462 ruling](../DECISIONS.md#december-6-seeker-journey-continuation-d-200d-407d-412d-462)
@@ -277,10 +290,43 @@ Neither that source nor its test differs from integrated main. No authentication
 fix, weakened assertion or retry-for-green is included. Protected landing stays
 held; the queue row remains `todo` until its required exact-head checks pass.
 
+Later evidence, December 7: [CI 47670768161](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47670768161)
+succeeded on `fff6911ab`. Its downloaded report identifies source
+`d213e1f2113319aca54398c221cc1ea6e4991bce`: six valid routes, zero integrity
+failures and **six overruns (6600–8114.9 ms)**. The parent session inspected the
+screenshots. All-route 2500 ms timing, enforcement and canonical/real-device
+acceptance remain open; this newly integrated source still needs exact required CI.
+A separate pinned-Node-22 diagnostic on `3d932ee75` passed all 21 password-sign-in
+tests without edits. The observed 15-minute real-clock boundary is a flake
+hypothesis, not a deterministic reproduction or an authentication fix; #2249
+remains tracked.
+
+December 7 integration updates only the benchmark's home-heading contract to the
+current shared `GOAL_LANDING_H1`. Both browser evaluations pass the full heading
+as an explicit argument to the self-contained `perfDomReady({ id, homeHeading })`;
+the serialized helper closes over no imported copy. The home fixture matches the
+prefix, decorative `aria-hidden` logos and `sr-only` company names. Before the
+helper changed, current-heading acceptance and retired-heading rejection both
+failed (23 passed, two failed); after the change, the four focused report/readiness/
+CI-marker/network suites pass **141 tests**. Exact full-heading matching and all
+existing readiness checks remain. No product component, auth, threshold or mode
+change is included.
+
+The integrated source passes `pnpm check`, the token audit (515 files, 233 approved
+tokens), migration lint, deploy-trigger checks and `pnpm build`; the build retains
+its large-chunk warning. The normal scope command exits zero by failing open on
+queue/scope `spawnSync git ENOBUFS` (#2240), so it is not a validation pass. Direct
+unchanged pure validators find zero errors across 773 tasks and 447 decisions;
+the integrated nine-path task diff has four expected D-370 scope notices. All
+other registry rows/order/metadata and main's newer statuses are preserved.
+Required exact CI, the actual composed browser benchmark and release acceptance
+remain pending; no local MySQL/browser bootstrap or full unit suite was repeated.
+
 ## Status
 
-- GROWTH-perf-budget — baseline ready, landing held — GPT-6.1 Sol · 0209 — 2026-12-06 — [PR #2216](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2216); [CI 47667174007](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47667174007) passes browser/build/typecheck but fails the unrelated password-lock assertion (#2249). All six valid timing samples exceed 2500 ms; #2239/#2240 retain speed/tooling fixes. No landing, enforcement or canonical/real-phone timing pass is claimed.
+- GROWTH-perf-budget — in progress — GPT-6.1 Sol · d37d — 2026-12-07 — current main `638f509ef` integrated / [PR #2216](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2216), 141 focused checks pass; exact CI pending. All six valid routes remain over 2500 ms; #2239/#2240 retain speed/tooling fixes. No landing, enforcement or canonical/real-phone timing pass is claimed.
+- GROWTH-assistant-listings-draft: in progress — GPT-6.1 Sol · 9489 — 2026-12-06 — [PR #2246](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2246); promised document absent at takeover; preparation and validation pending.
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
 - JOURNEY-seeker-10: audit takeover — GPT-6.1 Sol · 0c45 — 2026-12-04 — [inspected runs and captures](../../design/goal-ui/captures/journey-seeker-10/PROOF.md); #2030/#2089 and UI/320/outcome gaps keep certification open; missing runner registered, remaining acceptance retained on a fresh carrier.
-- QA-seeker-journey-live — Codex GPT-6 · 6756 — 2026-12-06 — documented bounded continuation after [47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039) failed during setup before UI; [PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) head `a999ae3` has [green CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325), but a fresh canonical attempt, actual UI steps and cleanup proof remain unverified.
+- QA-seeker-journey-live: in progress — GPT-6.1 Sol · 8f95 — 2026-12-06 — main `4b444631e` integrated for draft PR #2183; [continuation evidence](../../design/goal-ui/captures/journey-seeker-10/runner/2026-12-06-8f95/PROOF.md): 350 focused tests, typecheck, token/migration/deploy audits and build pass; local full Vitest is incomplete (SIGTERM/143, six observed failures in five files), and the five-file diagnostic exits 1 (114 pass, six fail in four files); new-head required CI, the one authorized diagnostic live follow-up, UI proof and cleanup remain pending.
 - JOURNEY-referrer-10: audit only — GPT-6.1 Sol · 0b50 — 2026-12-06 — [four-run evidence and retained captures](../../design/goal-ui/captures/journey-referrer-10/rerun-2026-12-06/PROOF.md): UI 43/44 fails Inbox slow-4G budget ([#2178](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2178)); navigation 14/14, referrer a11y 10/10 and privacy/ledger 45/45 pass with cleanup. Acceptance remains `todo` on `agent/queue/journey-referrer-10-acceptance`; real inbox/code, real referral outcome and the listed evidence gaps remain unverified. No 10/10 verdict or warm outreach.

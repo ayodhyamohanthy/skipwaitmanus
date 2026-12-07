@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GOAL_LANDING_H1, GOAL_LANDING_H1_NAMES, GOAL_LANDING_H1_PREFIX, LANDING_COMPANIES } from "../shared/landingContent";
 import { PERF_ROUTES, newPerfEvidence, perfDataReady, perfDomReady, recordPerfResponse, type PerfRouteId } from "../e2e/perfBudgetReady";
+
+const domReady = (id: PerfRouteId) => perfDomReady({ id, homeHeading: GOAL_LANDING_H1 });
 
 const empty = (title: string) => `<div data-testid="goal-empty-state"><p>${title}</p><p>Details</p></div>`;
 const row = '<div data-testid="goal-list-row">A real request</div>';
 const content: Record<PerfRouteId, string> = {
-  home: '<main data-testid="goal-mobile-landing"><h1>Referrals, straight from people inside.</h1><form role="search"><input name="q"><button type="submit">Search</button></form></main>',
+  home: `<div data-testid="goal-mobile-landing"><main><h1>${GOAL_LANDING_H1_PREFIX} <span aria-hidden="true" data-testid="hero-logo-slot">${LANDING_COMPANIES.map(company => `<img src="/brand/companies/${company.slug}.svg" alt="">`).join("")}</span><span class="sr-only">${GOAL_LANDING_H1_NAMES}</span></h1><form role="search"><input name="q"><button type="submit">Search</button></form></main></div>`,
   explore: '<main data-skipwait-screen="find-a-referral"><p data-testid="goal-directory-summary">1 company</p><ul aria-label="Companies"><li data-testid="goal-company-acme">Acme</li></ul></main>',
   requests: '<main data-skipwait-screen="my-requests"><section aria-labelledby="requests-next-step"><button data-g-primary="true">Explore</button></section></main>',
   "referrer-home": '<main data-skipwait-screen="referrer-home"><div role="progressbar" aria-label="3 of 3 monthly referral capacity remaining"></div><section aria-labelledby="referrer-requests-heading"><h2 id="referrer-requests-heading">Requests waiting</h2></section></main>',
@@ -32,43 +35,48 @@ describe("performance readiness is resolved content, not the shell", () => {
   });
   it.each(PERF_ROUTES)("rejects shell-only $id and accepts its populated content", ({ id }) => {
     document.body.innerHTML = '<nav>SkipWait</nav><main><h1>Page</h1><a href="/queue">Queue</a></main>';
-    expect(perfDomReady(id)).toBe(false);
+    expect(domReady(id)).toBe(false);
     mount(id);
-    expect(perfDomReady(id)).toBe(true);
+    expect(domReady(id)).toBe(true);
+  });
+  it("rejects the retired home heading even with ready search controls", () => {
+    mount("home");
+    document.querySelector("h1")?.replaceChildren("Referrals, straight from people inside.");
+    expect(domReady("home")).toBe(false);
   });
   it.each(['data-testid="goal-skeleton-rows"', 'data-testid="goal-error-state"', 'data-testid="asks-slots-error"', 'data-skipwait-loading="true"', 'aria-busy="true"', 'data-skipwait-screen="referrer-step-up"', 'data-testid="goal-offline-state"', 'role="alert"'])("rejects %s beside otherwise ready content", marker => {
     mount("inbox", `<div ${marker}>Not ready</div>`);
-    expect(perfDomReady("inbox")).toBe(false);
+    expect(domReady("inbox")).toBe(false);
   });
   it.each(["display:none", "visibility:hidden", "opacity:0"])("rejects a hidden ready marker (%s)", style => {
     mount("requests");
     document.querySelector("section")?.setAttribute("style", style);
-    expect(perfDomReady("requests")).toBe(false);
+    expect(domReady("requests")).toBe(false);
   });
   it("rejects below-fold markers, hidden ancestors and disabled landing search", () => {
     mount("inbox"); document.querySelector('[data-testid="goal-list-row"]')?.setAttribute("data-below-fold", "");
-    expect(perfDomReady("inbox")).toBe(false);
+    expect(domReady("inbox")).toBe(false);
     mount("inbox"); document.querySelector("main")?.setAttribute("hidden", "");
-    expect(perfDomReady("inbox")).toBe(false);
+    expect(domReady("inbox")).toBe(false);
     mount("home"); document.querySelector("button")?.setAttribute("disabled", "");
-    expect(perfDomReady("home")).toBe(false);
+    expect(domReady("home")).toBe(false);
   });
   it("accepts only the route's honest empty state", () => {
     document.body.innerHTML = `<main data-skipwait-screen="find-a-referral">${empty("No matching companies yet")}</main>`;
-    expect(perfDomReady("explore")).toBe(true);
+    expect(domReady("explore")).toBe(true);
     for (const title of ["New requests are paused", "No requests right now.", "Ready to help?"]) {
-      document.body.innerHTML = `<main>${empty(title)}</main>`; expect(perfDomReady("queue")).toBe(true);
+      document.body.innerHTML = `<main>${empty(title)}</main>`; expect(domReady("queue")).toBe(true);
     }
     document.body.innerHTML = `<main>${empty("Verify your work email.")}</main>`;
-    expect(perfDomReady("queue")).toBe(false);
+    expect(domReady("queue")).toBe(false);
     document.body.innerHTML = '<main data-skipwait-screen="inbox"><section aria-labelledby="goal-next-step-heading"><p>No conversations yet.</p></section></main>';
-    expect(perfDomReady("inbox")).toBe(true);
+    expect(domReady("inbox")).toBe(true);
   });
   it("rejects partial inbox alerts and the still-loading sentence even with rows", () => {
     mount("inbox", '<p role="status">Still checking for replies and new referral requests.</p>');
-    expect(perfDomReady("inbox")).toBe(false);
+    expect(domReady("inbox")).toBe(false);
     mount("inbox", '<div role="alert">Some conversations could not load.</div>');
-    expect(perfDomReady("inbox")).toBe(false);
+    expect(domReady("inbox")).toBe(false);
   });
 });
 

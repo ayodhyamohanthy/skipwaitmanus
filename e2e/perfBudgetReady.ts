@@ -89,7 +89,7 @@ export function perfDataReady(id: PerfRouteId, evidence: PerfEvidence): boolean 
 }
 
 /** Self-contained so Playwright can serialize it directly into the browser. */
-export function perfDomReady(id: PerfRouteId): boolean {
+export function perfDomReady({ id, homeHeading }: { id: PerfRouteId; homeHeading: string }): boolean {
   const visible = (element: Element | null, inViewport = true): element is HTMLElement => {
     if (!(element instanceof HTMLElement)) return false;
     for (let node: HTMLElement | null = element; node; node = node.parentElement) {
@@ -118,7 +118,7 @@ export function perfDomReady(id: PerfRouteId): boolean {
   switch (id) {
     case "home": {
       const submit = root.querySelector('form[role="search"] button[type="submit"]');
-      return exactParagraph("h1", "Referrals, straight from people inside.") && has('form[role="search"] input[name="q"]')
+      return exactParagraph("h1", homeHeading) && has('form[role="search"] input[name="q"]')
         && visible(submit) && !submit.hasAttribute("disabled") && submit.getAttribute("aria-disabled") !== "true" && submit.textContent?.trim() === "Search";
     }
     case "explore": return (has('[data-testid="goal-directory-summary"]') && has('ul[aria-label="Companies"] [data-testid^="goal-company-"]')) || emptyTitle(["No matching companies yet"]);
