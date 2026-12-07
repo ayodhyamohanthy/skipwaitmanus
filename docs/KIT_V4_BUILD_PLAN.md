@@ -86,17 +86,19 @@ New behaviour starts off. Registration is not runtime, migration, key/legal/devi
 readiness or activation proof; status lives in the packet.
 
 December 7 landing continuation: [LANDING-global-trust](plans/LANDING-global-trust.md)
-is in progress on its existing claim/carrier, draft PR #2340; FIFO position, lane,
-dependencies, ownership, registry `todo` and D-478 sync stay unchanged. PR #2321's
-exact concept/removals and incoming main SEO/I18N rulings are preserved. Packet §7
-records d7eb43bc4 local 298-test/22-file build proof, the later test-only typecheck
-repair and the distinct frozen build identity. Official six-load cold comparison
-completed: all three candidates fail both speed budgets (median Search-ready
-8,369.7ms / LCP 15,168ms), blocking release. The corrected 405-record browser matrix
-completed exit 1 with five consent bounds failures and one no-JS navigation timeout;
-causes remain under review, not passed. Extension/cold interaction, native gaps,
-canonical `/`→own-home role QA at 1280/390, all required CI and exact web/API release
-acceptance remain pending. No completion, queue promotion or activation is supplied.
+remains in progress on its existing carrier, draft PR #2340; FIFO position, lane,
+dependencies, ownership, registry `todo` and D-478 sync stay unchanged. Main
+`67f112bbb` (required CI run 47869356512 green) is integrated at `98f84d60a`.
+The product-copy guard repair and one-line initial scroll-rAF removal pass focused
+suites (28 tests before the latest-main merge); integrated-head typecheck, token
+audit, production build and exact-head CI remain pending. Frozen latest cold evidence
+has incomplete LCP/readiness samples with observed values above budget, so no valid
+median or acceptance claim exists; previous complete medians remain historical.
+The latest 405-check matrix has zero contract/scenario/page/HTTP errors but retains
+native hidden-tab, external badge, Save-Data/zoom and request-review gaps. Extension
+and interaction diagnostics remain failed/unverified. Canonical `/`→own-home role QA,
+browser/performance acceptance and exact web/API release proof remain pending. No
+completion, queue promotion or activation is supplied.
 
 | # | Task (audit feature names) | Depends on | Size | Status |
 |---|---|---|---|---|

@@ -171,6 +171,10 @@ with no API, persistence or authentication contract changes.
   `scripts/prerenderPublicPages.test.ts`, `scripts/prerenderOutput.test.ts`.
 - Existing focused contracts: `shared/landingGlobalTrust.test.ts` and
   `client/src/pages/goal/home/globalLanding.test.tsx`.
+- `scripts/productCopyGuard.mjs` and `scripts/productCopyGuard.test.ts`: narrowly
+  repair the product-copy acceptance scanner's false positive on a standalone
+  guarantee question whose associated landing FAQ explicitly denies the outcome.
+  Preserve all approved product copy; no runtime or dependency change.
 - `client/src/pages/goal/how-it-works/landingFooterBadges.test.tsx`: existing focused
   Startup Fame React/snapshot sizing regression; run unchanged for this repair.
 - `e2e/mobile-v2-release.e2e.ts`: its desktop-landing capture names the hero's one black commit, which
@@ -623,13 +627,59 @@ artifact already recorded above, establish acceptance, or make a release claim.
   report:
   `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/landing-verification-20261207/931eb1942-interaction-20261207T151914Z-79893/report.json`.
 
+### Current-main integration checkpoint — 2026-12-07
+
+Fetched and integrated `origin/main` at `eb91c673784d6f6d55c1655677cd8580dc59e4a7`
+as merge commit `bef9d126d4ad133b47f23dfc9c33711134a5e177`, preserving the landing
+branch and all incoming main changes. This includes reviewed Spanish/Portuguese
+language selection, the locale/SEO work and the regional Pages asset-hash repair
+(PR #2354); the preceding regional-404 report in the I18N packet remains history.
+Main's CI run [47859841580](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47859841580)
+is green on `eb91c673`. The latest numbered decision remains D-478; the incoming
+decision receipts did not change this task's scope. At that checkpoint, the merge
+head was local and its required CI and release proof were pending.
+
+The earlier PR head `809ffbd3edee2cea5756e5f927fd0261f3237fa2` failed unit shard 1
+in [run 47856414284](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47856414284),
+with a reproducible product-copy-guard false positive at
+`shared/landingContent.ts:301`: the English FAQ asks whether sending guarantees a
+result, while its answer explicitly says no. This is acceptance-tool behavior, not
+a reason to alter approved copy. The focused scanner regression suite passed 1 file/8
+tests after the narrow fix; approved landing FAQ copy is unchanged. Exact
+integrated-head validation was pending at that checkpoint.
+
+### Acceptance-tool and scroll-mirror checkpoint — 2026-12-07
+
+The productCopyGuard focused suite passed 1 file/8 tests, and the snapshot parity
+focused suite passed 1 file/20 tests. Only the prerender mirror's unconditional initial
+`requestAnimationFrame` was removed; the scroll, `readystatechange` and `pageshow`
+handlers remain. This establishes no performance improvement or browser restoration
+claim. The exact build/cold rerun remains pending.
+
 The release-blocking cold budgets and incomplete browser acceptance remain
 unchanged. No browser checkpoint above advances the §6 boxes, canonical journeys,
 required CI, release identity or activation.
 
+### Latest-main integration — 2026-12-07
+
+Fetched `origin/main` at `67f112bbbca305a9f14f983dd460abf5ad96f635`; its required CI
+run [47869356512](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47869356512)
+is green. The intervening main change is the separate SHARE-storage contract/query
+work; no landing source overlap or new landing-affecting decision was found (register
+through D-478). Integrated it without conflict as `98f84d60a531e7f88ee78e4663f216a72ab41209`.
+The combined copy-guard and snapshot-parity suites passed 28 tests just before this
+merge; rerun integrated-head checks, `pnpm check`, token audit and production build
+are pending. Draft PR #2340 is published at this merge head and remains blocked.
+Exact-head CI, browser acceptance and release remain unverified.
+
+The product-copy guard false positive is fixed and its regression is included in
+the 8-test suite; no landing copy changed. The initial scroll-mirror rAF removal is
+in commit `9b1c25e63`, with the acceptance-tool fix in `b1cde78db`; no measured
+performance gain or browser scroll-restoration result is claimed.
+
 ## Status
 
-LANDING-global-trust: in progress — GPT-6.1 Sol · f4ca — 2026-12-07 — branch agent/queue/global-trust-landing-acceptance-20261207 — PR #2340; release blocked by failed cold budgets, corrected matrix unresolved (five consent failures/one timeout); canonical/CI/release acceptance incomplete
+LANDING-global-trust: in progress — GPT-6.1 Sol · f4ca — 2026-12-07 — branch agent/queue/global-trust-landing-acceptance-20261207 — PR #2340; current main `67f112bbb` integrated at `98f84d60a`; two focused suites pass 28 tests before latest-main merge; post-merge check/build/CI pending; release blocked by cold budgets and incomplete browser acceptance; canonical/release acceptance incomplete
 
 Historical registration status before claim:
 
