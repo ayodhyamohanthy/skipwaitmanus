@@ -41,6 +41,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, shellAssetFiles, VITE_MANIFEST_PATH, withPagePreloads } from "./routePreload";
 
 /** Route is declared here; its title and description come from @shared/publicRoutes. */
 export type PublicPage = {
@@ -248,9 +249,14 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   if (!/<div id="root">\s*<\/div>/.test(template)) throw new Error("prerender: #root placeholder not found in index.html");
   // D-443 / Refs #2088: the company function fills this shell with live public facts. Its static route
   // graph starts downloading with the HTML; the landing and other pages keep the original template.
-  // Manifest-free fixtures retain their plain-shell contract; an existing malformed manifest fails loudly.
-  const manifestFile = path.join(dist, ".vite/manifest.json");
-  const preloads = existsSync(manifestFile) ? companyPagePreloads(JSON.parse(readFileSync(manifestFile, "utf8")), template) : "";
+  // Refs #2087, #2326: Explore gets its own static graph in explore.html only. Validate both graphs before
+  // writing any output; manifest-free fixtures retain their plain-shell contract.
+  const manifestFile = path.join(dist, VITE_MANIFEST_PATH);
+  const manifest = existsSync(manifestFile) ? parseViteManifest(readFileSync(manifestFile, "utf8")) : null;
+  const preloads = manifest ? companyPagePreloads(manifest, template) : "";
+  const exploreTemplate = manifest
+    ? withPagePreloads(template, pagePreloadFiles(manifest, ROUTE_PAGE_MODULES["/explore"], shellAssetFiles(template)))
+    : template;
   writeFileSync(path.join(dist, "app-shell.html"), template.replace("</head>", () => `${preloads}</head>`));
 
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
@@ -278,7 +284,8 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
 
   for (const snapshot of publicSnapshots()) {
     const route = require(snapshot.route);
-    write(snapshot.route, renderPublicPage(template, route, snapshot.markup, { prependBody: breadcrumbsHtml(route) }), snapshot.markup.length);
+    const snapshotTemplate = snapshot.route === "/explore" ? exploreTemplate : template;
+    write(snapshot.route, renderPublicPage(snapshotTemplate, route, snapshot.markup, { prependBody: breadcrumbsHtml(route) }), snapshot.markup.length);
   }
 
   const policyLinks = PUBLIC_PAGES.map(page => ({ route: page.route, title: require(page.route).title }));

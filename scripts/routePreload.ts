@@ -1,0 +1,90 @@
+/**
+ * Refs #2087, #2326: start Explore's static page graph beside the app entry, avoiding a second download
+ * waterfall on slow networks. Adapted from unpublished PR #2102, head a40b911e, with CSS and path validation.
+ * Vite's manifest owns the graph; dynamic imports, fonts and images never become route preload hints.
+ */
+import { z } from "zod";
+
+export const VITE_MANIFEST_PATH = ".vite/manifest.json";
+
+/** Each module must match the public route's lazy import in client/src/App.tsx. */
+export const ROUTE_PAGE_MODULES = Object.freeze({
+  "/explore": "src/pages/Explore.tsx",
+});
+
+const assetFile = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/);
+const moduleAsset = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.js$/);
+const styleAsset = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.css$/);
+const manifestChunkSchema = z.object({
+  file: assetFile,
+  src: z.string().optional(),
+  isEntry: z.boolean().optional(),
+  isDynamicEntry: z.boolean().optional(),
+  imports: z.array(z.string().min(1)).optional(),
+  dynamicImports: z.array(z.string().min(1)).optional(),
+  css: z.array(styleAsset).optional(),
+  assets: z.array(assetFile).optional(),
+  name: z.string().optional(),
+});
+export const viteManifestSchema = z.record(z.string(), manifestChunkSchema);
+export type ViteManifest = z.infer<typeof viteManifestSchema>;
+export type PagePreloadFiles = { readonly modules: readonly string[]; readonly styles: readonly string[] };
+
+/** An existing broken manifest must fail before prerender writes any HTML. */
+export function parseViteManifest(text: string): ViteManifest {
+  try {
+    const parsed = viteManifestSchema.safeParse(JSON.parse(text));
+    if (!parsed.success) {
+      throw new Error(`routePreload: the Vite manifest does not match its schema (${parsed.error.issues[0]?.path.join(".") ?? "root"})`);
+    }
+    return parsed.data;
+  } catch (error) {
+    if (error instanceof SyntaxError) throw new Error("routePreload: the Vite manifest is not valid JSON");
+    throw error;
+  }
+}
+
+/** Page first, then transitive static imports, once per asset; the HTML already loads entry chunks. */
+export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alreadyLoaded: ReadonlySet<string> = new Set()): PagePreloadFiles {
+  const page = Object.hasOwn(manifest, pageModule) ? manifest[pageModule] : undefined;
+  if (!page) throw new Error(`routePreload: ${pageModule} is not in the Vite manifest`);
+  if (!page.isDynamicEntry || page.isEntry || (page.src !== undefined && page.src !== pageModule)) {
+    throw new Error(`routePreload: ${pageModule} is not a matching lazy page chunk`);
+  }
+  const seen = new Set<string>();
+  const modules = new Set<string>();
+  const styles = new Set<string>();
+  const visit = (key: string): void => {
+    if (seen.has(key)) return;
+    const chunk = Object.hasOwn(manifest, key) ? manifest[key] : undefined;
+    if (!chunk) throw new Error(`routePreload: ${pageModule} imports ${key}, which is not in the Vite manifest`);
+    seen.add(key);
+    const file = moduleAsset.parse(chunk.file);
+    if (chunk.isEntry) return;
+    modules.add(file);
+    for (const css of chunk.css ?? []) styles.add(styleAsset.parse(css));
+    for (const imported of chunk.imports ?? []) visit(imported);
+  };
+  visit(pageModule);
+  return {
+    modules: [...modules].filter(file => !alreadyLoaded.has(file)),
+    styles: [...styles].filter(file => !alreadyLoaded.has(file)),
+  };
+}
+
+/** Vite emits double-quoted absolute asset URLs for the entry script, modulepreloads and stylesheets. */
+export function shellAssetFiles(html: string): Set<string> {
+  return new Set(Array.from(html.matchAll(/(?:src|href)="\/(assets\/[^"]+)"/g), match => match[1]));
+}
+
+/** Validate again at the HTML boundary, deduplicate shell assets, and append only script/style hints. */
+export function withPagePreloads(html: string, files: PagePreloadFiles): string {
+  const loaded = shellAssetFiles(html);
+  const modules = [...new Set(files.modules.map(file => moduleAsset.parse(file)))].filter(file => !loaded.has(file));
+  const styles = [...new Set(files.styles.map(file => styleAsset.parse(file)))].filter(file => !loaded.has(file));
+  if (modules.length === 0 && styles.length === 0) return html;
+  if (!html.includes("</head>")) throw new Error("routePreload: the page has no </head> to add its preloads to");
+  const links = modules.map(file => `<link rel="modulepreload" crossorigin href="/${file}" />`).join("")
+    + styles.map(file => `<link rel="stylesheet" href="/${file}" />`).join("");
+  return html.replace("</head>", () => `${links}</head>`);
+}
