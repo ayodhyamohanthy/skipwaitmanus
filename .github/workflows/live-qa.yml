@@ -14,10 +14,10 @@ on:
         options: [both, seeker, referrer, employer, all]
         default: both
       mode:
-        description: "navigate, journeys, passkey, a11y, network, referrer-journey, or seeker-journey (manual demo UI journeys; no payment)"
+        description: "navigate, journeys, passkey, a11y, network, referrer-journey, seeker-journey, or meanwhile (manual canonical UI proof; no payment)"
         required: false
         type: choice
-        options: [navigate, journeys, passkey, a11y, network, referrer-journey, seeker-journey]
+        options: [navigate, journeys, passkey, a11y, network, referrer-journey, seeker-journey, meanwhile]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   live-qa:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'seeker-journey') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'seeker-journey' && inputs.mode != 'meanwhile') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     # QA-auto-issues (D-409): each QA job may update only its own keyed bug issues.
     permissions:
@@ -278,6 +278,50 @@ jobs:
         with:
           name: live-qa-seeker-journey-${{ steps.seeker_journey.outputs.web_sha || github.run_id }}
           path: live-qa/seeker-journey/
+          retention-days: 14
+
+  # SEEKER-meanwhile-release: real public alternatives only; deliberate error/offline faults are not bug reports.
+  meanwhile:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'meanwhile'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the existing demo seeker password
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+      - name: Prove the canonical Meanwhile UI
+        id: meanwhile
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+        run: pnpm exec tsx scripts/live-qa-meanwhile.mjs
+      - name: Upload Meanwhile UI evidence
+        if: ${{ always() && hashFiles('live-qa/meanwhile/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-meanwhile-${{ steps.meanwhile.outputs.web_sha || github.run_id }}
+          path: live-qa/meanwhile/
           retention-days: 14
 
   # QA-slow-network: phone budgets and a cleaned-up demo-seeker offline retry.
