@@ -1787,6 +1787,38 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Action: choose the packet's existing-claim-window option, freeze strict identity-free envelopes and durable one-question/reply handoff, and label contact detection honestly as advisory. Strongest counterargument: regexes cannot guarantee anonymous free text and schemas cannot enforce concurrency; the existing backend/UI/release rows must prove authority, current-claim isolation, durable uniqueness, notices, error/offline recovery and actual pixels. No new D-ID, spending, legal text, migration or activation.
 - Cursor: D-094 after this slice. Prior history and outstanding product/owner proof remain; no platform-wide 10/10 or shipped-clarification claim.
 
+### 2026-12-07, Codex GPT-6 Cline5 · 6f89 (colleague-release unblock)
+
+- Read receipt: main `f48f9473d`, official unblock `03fdc0d93`, published release `2e482074a`, block `e1b3b6635`, instructions/BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate, current queue, FLYWHEEL packet, Live QA workflow and D-407/D-450/D-475–D-478. Both prior release checkouts were inspected read-only. No newer numbered entry follows the preceding review; D-478 remains active at 9/10 pending private corroboration and release proof, with no scoring change here.
+- The top five unfinished feedback rows rest on D-031/D-204 (10/10 constraints: existing/free tools), D-048/D-150 (9/10: pixels and real journeys still decide acceptance), D-436 (10/10 deletion constraint) and D-472 (9/10: anonymous submission and private diagnostics still need composed proof). No feedback scope or order changes. D-407 is 10/10 as the applicable continuation rule; D-450/D-475 are 9/10 pending the existing colleague release. Clearing an unsupported global hold is not activating the card.
+- Next twenty entries from the prior D-094 cursor, rating only surviving clauses under current amendments:
+
+| Decision | Status · rating | Existing evidence or closing check |
+|---|---|---|
+| D-094 | Active, provider amended · 9/10 | Existing coach release owns durable free-only admission and editable suggestions. |
+| D-095 | Landed · 9/10 | Existing journey checks retain prefill and the fewest honest actions. |
+| D-096 | Active · 10/10 constraint | User/employee/company benefit and pressure-free psychology remain required. |
+| D-097 | Active, gates amended · 10/10 constraint | Exact required CI and canonical acceptance; no flag change in this ruling. |
+| D-098 | Draft/history · 7/10 | No new paid insight or privacy perk is authorized; current catalog governs. |
+| D-099 | Active, D-374 narrowed · 9/10 | Existing sourced company-fact release owns freshness and no bonus-led outreach. |
+| D-100 | Active, split · 9/10 | Existing audit/hardening acceptance owns provider and security evidence. |
+| D-101 | Historical build direction · 9/10 | Current admin/directory reads determine coverage; no unverified company claim. |
+| D-102 | Active, launch amended · 9/10 | Current D-426/D-430 launch bar supersedes dated rollout claims. |
+| D-103 | Active, timers implemented · 9/10 | Existing timer tests retain current claim/referred deadlines and idempotency. |
+| D-104 | Active · 10/10 constraint | No public ranking, pressure or paid signal enters colleague invitations. |
+| D-105 | Active, release-dependent · 9/10 | Existing share release must keep accepted/referred distinct and sharing voluntary. |
+| D-106 | Active, release-dependent · 9/10 | Existing impact-card release owns aggregate floors and private data boundaries. |
+| D-107 | Active, dark · 9/10 | Existing company-claim release owns same-account mailbox and aggregate proof. |
+| D-108 | Active, wording amended · 9/10 | Current approved brand/copy sources govern; no naming change here. |
+| D-109 | Active, roles/gates amended · 9/10 | Current picker ownership and D-370/D-407 replace historical model/review holds. |
+| D-110 | Pricing superseded by D-219 · 10/10 retirement | Keep legacy per-level credit pricing out of new behavior. |
+| D-111 | Active, gates amended · 9/10 | Publication precedes execution; present CI/release gates still apply. |
+| D-112 | Off-sale history · 10/10 constraint | No Stealth sale or price is revived. |
+| D-113 | Superseded · 10/10 retirement | No retired dropdown/pack price is restored. |
+
+- Action: apply existing D-407 to preserve unpublished files, continue from the published carrier and keep real release/capture/watch work on its row. Strongest objection: preserving unpublished work alone does not integrate it; the next authorized builder must compare any later published changes and prove the default/rollback contract. No policy, D-ID, price, legal, login, reward or activation change.
+- Cursor: D-114 next. This is a bounded execution review, not evidence of platform-wide 10/10 acceptance or a completed release.
+
 ### 2026-12-06, GPT-6.1 Sol · 83c7 (resume suggestions and next review slice)
 
 - Read receipt: main `3293d1b08`, current instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, board/roadmap, psychology/gauges and TOP-ten-ten-gaps. Official takeover `3af29a987` preserves the `be4002b4c` checklist; no prior runtime or PR existed. Isolated claiming retained origin ownership after claim races; dependencies are the existing symlink, never a new install.
@@ -1932,3 +1964,35 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
   policy, flag, price, legal text, money rule, migration or provider change.
 - Cursor: D-154; superseded proposals are skipped by the next review. No
   platform-wide 10/10 claim; test outputs belong in the QA receipt once observed.
+
+### 2026-12-07, GPT-6.1 Sol · e6c6 (colleague-release ruling integration)
+
+- Receipt: main `638f509ef`, official unblock `517ee0380`, existing [PR #2286](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2286), published release `2e482074a` and report `e1b3b6635`; current brief/instructions/PRD, continuity/collaboration/gate, board/roadmap, psychology, FLYWHEEL packet and D-407/D-450/D-475–D-478 read. Dependency [#2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124) merged as `4f893e6f3`; no release PR exists. The shared source switch remains false. Existing private worktrees are untouched; dependencies are symlinked, not installed.
+- No numbered decision is newer than the preceding review. D-478 remains active, 9/10: corroborated private scoring retains its own sample/privacy/release proof. First-five feedback rows retain D-031/D-204 (10/10 free-only constraints), D-436 (10/10 erasure requirement), D-048/D-150 (9/10; actual viewport proof remains) and D-472 (9/10; identity/diagnostics require composed API/UI proof). No scope, order or founder-reserved matter changes.
+- Next twenty surviving entries from the accepted D-154 cursor, skipping superseded, draft-only and obsolete compatibility/model-review clauses. Ratings concern current constraints, not achieved acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-162 | Active, ordering amended · 9/10 | Published decisions and unique IDs prevent hidden direction; current picker and release proof still govern. |
+| D-163 | Active, scope/gates amended · 9/10 | Existing identity, scrubber and sourced-fact acceptance remain; no rejected decline refund returns. |
+| D-165 | Recovery constraints retained, pricing replaced · 9/10 | Current banded source/refund tests govern paid allowances; this ruling changes no wallet or checkout. |
+| D-166 | Active, review/model rules removed · 10/10 constraint | Protected required CI and the registered carrier remain; historical independent-review requirements do not return. |
+| D-167 | Active, design amended · 9/10 | Existing coverage and release checks own actual Goal surfaces and desktop/phone proof. |
+| D-170 | Active, sources expanded · 9/10 | Existing search acceptance must prove permitted, current jobs; a company invite asserts no job coverage. |
+| D-171 | Active · 9/10 | Existing composer must preserve a draft and obtain confirmation before a verified company switch. |
+| D-172 | Active, login/release amended · 9/10 | Existing device releases own real ceremonies; a public company link grants no identity or passkey proof. |
+| D-173 | Active terminology, catalog amended · 10/10 constraint | Referral-only wording retains current server quotes and frozen prices. |
+| D-174 | Active, released clocks amended · 9/10 | Existing no-expiry/reconfirm and referrer-timer tests remain; invitations do not move requests or charges. |
+| D-175 | Active, source policy narrowed · 9/10 | Existing coverage rows retain permitted sources, freshness and honest incomplete-list wording. |
+| D-176 | Active · 10/10 constraint | Private waiting counts do not create public employee-availability badges or routing guarantees. |
+| D-177 | Active, execution split · 9/10 | Existing posts/drive releases own provenance, privacy and composed journeys. |
+| D-178 | Active, grants amended · 9/10 | Existing agent release owns user-scoped permission and same-path spend proof; no grant bypass here. |
+| D-179 | Active, confirmation split · 10/10 constraint | Self-reported referral remains distinct from verified ATS evidence, with no money coupling. |
+| D-180 | Active · 10/10 constraint | Requested, accepted and referred stay distinct; an unblocked row is not a released feature. |
+| D-181 | Active · 10/10 constraint | Agent allowance eligibility never supplies another person's grant or spending authority. |
+| D-182 | Active · 10/10 constraint | Required GitHub CI and the normal deploy path govern; optional Workers Builds is not a second release gate. |
+| D-183 | Active, landing amended · 10/10 constraint | Preserve both append-only review histories and current main; inherited text supplies no new policy. |
+| D-186 | Public-data/CI constraints retained · 10/10 constraint | Publish capability and safety evidence, never private customer counts or an unobserved clean watch. |
+
+- Action: finish the existing D-407 continuation ruling rather than duplicate it. Human basis: effort reduction and autonomy (Fogg; Ryan & Deci 2000, `docs/PSYCHOLOGY.md`): employees choose whom to invite and receive no reward. Strongest counterargument: a merged docs ruling cannot establish on-state privacy, current authenticated pixels or a full day of monitoring. The existing release retains default/false rollback, same-company/session/privacy, zero ledger/reward writes, canonical 1280/390/320, exact release identities and post-enable 24-hour Sentry proof. No new D-ID, runtime, flag, migration, price, legal text or activation change.
+- Cursor: D-187. Prior history and all unfinished product acceptance remain; no platform-wide 10/10 or completed release claim.
