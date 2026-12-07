@@ -41,7 +41,7 @@ export const CSP_PAGE_ROUTE_TEMPLATES: readonly string[] = [
   "/conversation/:requestId", "/messages", "/share", "/inbox", "/queue", "/settings", "/referrer",
   "/referrer/impact", "/premium", "/plans", "/billing", "/privacy", "/terms", "/refunds", "/shipping",
   "/cancellations", "/about", "/contact", "/pricing", "/support", "/guidelines", "/job-referral-platforms",
-  "/what-is-skipwait", "/for-employees", "/how-to-apply-for-jobs", "/job-applying-platforms", "/skipwait-vs-job-boards", "/choosing-a-job-referral-platform", "/how-employees-refer-candidates", "/offline", "/wall", "/jobs",
+  "/what-is-skipwait", "/for-employees", "/how-to-apply-for-jobs", "/job-applying-platforms", "/skipwait-vs-job-boards", "/choosing-a-job-referral-platform", "/how-employees-refer-candidates", "/referral-request-message-template", "/how-to-ask-for-a-referral", "/how-to-get-a-referral-without-knowing-anyone", "/linkedin-referral-message-examples", "/referral-vs-cold-application", "/offline", "/wall", "/jobs",
   "/employer", "/employer/talent", "/employer/billing", "/employer/opportunities", "/admin",
   "/admin/partners", "/post-opportunity", "/admin/activity", "/admin/approvals",
   "/admin/approvals/:kind/:id", "/admin/payments", "/admin/catalog-sync", "/admin/privacy-requests",
