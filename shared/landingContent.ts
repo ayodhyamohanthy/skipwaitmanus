@@ -328,6 +328,7 @@ export type LandingGlobalContent = {
   steps: readonly LandingStep[];
   fairH3: string;
   fairParagraphs: readonly string[];
+  faq: readonly LandingFaqItem[];
 };
 
 export type LandingContent = {

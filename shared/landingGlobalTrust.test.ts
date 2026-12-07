@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { GlobalLandingFaq } from "../client/src/pages/goal/home/GlobalLandingTrust";
 import { HOME_FAQ, LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
-import { GLOBAL_LANDING, LANDING_FAQ, LANDING_FAQ_HEADING } from "./landingContent";
+import { GLOBAL_LANDING, LANDING_EN, LANDING_FAQ, LANDING_FAQ_HEADING, type LandingFaqItem } from "./landingContent";
 import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID } from "./moneyCopy";
 
 const text = JSON.stringify(GLOBAL_LANDING);
@@ -22,6 +22,21 @@ function renderedFaq(): HTMLDivElement {
 }
 
 describe("global landing copy (LANDING-global-trust, owner concept Dec 7 2026)", () => {
+  it("exposes the same qualified eight-entry FAQ through the English global contract", () => {
+    expectTypeOf(LANDING_EN.global.faq).toEqualTypeOf<readonly LandingFaqItem[]>();
+    expect(LANDING_EN.global.faq).toBe(GLOBAL_LANDING.faq);
+    expect(LANDING_EN.global.faq.map(item => item.question)).toEqual([
+      "What does work-email verification prove?",
+      "Who can see my name and résumé?",
+      "Do employees have to refer me?",
+      "What does a referral request cost?",
+      "What if no employee can review my request yet?",
+      "When is a request charged, and can it be refunded?",
+      "What do progress updates mean?",
+      "Does sending a request guarantee a result?",
+    ]);
+  });
+
   it("keeps the two audience actions and the black Search label", () => {
     expect(GLOBAL_LANDING.seekerSubmit).toBe("Search");
     expect(GLOBAL_LANDING.referrerLink).toBe("I can refer at my company");
