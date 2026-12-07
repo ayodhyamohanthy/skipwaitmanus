@@ -42,7 +42,7 @@ These are separate from the artifact's initial API/web pair. They do not establi
 
 ## Main-session browser observations and missing proof
 
-At desktop **1280 px**, the main session actually pressed **Give a referral** and inspected the sign-in snapshot: a **Company email** textbox, disabled **Send code**, no social/personal sign-in methods, privacy copy saying the name and résumé stay hidden until acceptance, and the correct referring-is-free footer. This is an entry snapshot observation, not proof of sign-in completion or document-access enforcement.
+At desktop **1280 px**, the main session inspected the referrer-intent sign-in snapshot with **Give a referral** selected: a **Company email** textbox, disabled **Send sign-in code**, no social/personal sign-in methods, privacy copy saying the name and résumé stay hidden until acceptance, and the correct referring-is-free footer. This is an entry snapshot observation, not proof of sign-in completion or document-access enforcement.
 
 At **320 × 568**, the viewport change applied, but the screenshot and then a fresh snapshot each timed out after **32,000 ms**. There is no new 320 px capture, layout, keyboard or Slow-4G entry proof from those attempts. No browser code email was sent, and no new workflow was dispatched in this continuation.
 
