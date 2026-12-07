@@ -85,6 +85,19 @@ fences keep payload-free browser updates private and optional; email is unchange
 New behaviour starts off. Registration is not runtime, migration, key/legal/device
 readiness or activation proof; status lives in the packet.
 
+December 7 landing continuation: [LANDING-global-trust](plans/LANDING-global-trust.md)
+keeps its existing FIFO position, lane, dependencies and ownership, correcting the
+packet/tier/sync and returning to `todo` on fresh uncreated
+`agent/queue/global-trust-landing-acceptance-20261207` under D-373 (6).
+PR #2321 merged as `628ede1f` (head `13099592`); its later exact-concept correction
+controls presentation and removed landing sections stay removed. The packet adds
+bounded reveal/font, responsive/semantic/consent/motion/copy repairs and existing
+demo navigate `/`→own-home proof at 1280/390, without runtime or workflow edits in
+this registration. Canonical baseline deployment/ready evidence and the prior
+6-file/46-test pass are preserved; source repairs, signed-in/browser/performance
+acceptance and exact future CI/release proof remain unverified. No new approval,
+claim, completion, queue promotion or runtime pass is supplied by this docs change.
+
 | # | Task (audit feature names) | Depends on | Size | Status |
 |---|---|---|---|---|
 | PREMIUM-total-label | Owner-registered narrow Pay selected-total label repair; packet `docs/plans/PREMIUM-total-label.md`, Tier 1, lane premium-display. | — | S | done — Gemini 3.8 Flash · 8f37 — PR #467 (independent review passed). |
@@ -319,6 +332,17 @@ source-discriminated candidates, monthly budgets/cursors and source-wide fenced
 backoff. No backfill, old-table change, source request or activation. Local MySQL,
 production apply/checksum/schema and readiness remain unverified. Rollback retains
 all tables, candidates, consumed budgets and source cooldowns.
+
+**0138 `reasons_coach_budget`** is reserved by `REASONS-coach-migration` on
+`agent/queue/reasons-coach-migration` (December 6, 2026), carrying the published
+`a3f3` recovery SQL `ce766c0e2` without changing it. Main `27d24e590`, 1,073
+published origin tips and open PRs checked: main ends at 0137, no competing 0138.
+Five additive tables plus one fresh-table-only disabled/uninitialized control
+seed follow [the coach packet](plans/REASONS-coach-release.md#migration-handoff-0138-december-6-2026).
+MySQL 8.0.46 passes 32 exact-schema/apply/replay/drift/partial-install scenarios;
+root proof, consumed liability, counters and receipts survive reruns and rollback.
+No backfill, wallet, provider or feature activation. Production guarded application,
+checksum/schema readback and readiness remain unverified before runtime landing.
 
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.

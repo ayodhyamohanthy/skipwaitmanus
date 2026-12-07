@@ -1,9 +1,9 @@
 // D-099 slice A (D-374): the referral-bonus reads and writes. server/db.ts is not
 // touched (packet §5.3). Every public payload is built from an allow-list here, so
 // no id, status, report count or reporter data can leak into a public response.
-import { and, count, desc, eq, gte } from "drizzle-orm";
-import { companies, companyBonusReports, companyDomains, companyReferralBonuses } from "../drizzle/schema";
-import { isFresh, sourceHostOf, type BonusReportInput, type PublicBonus } from "../shared/referralBonus";
+import { and, asc, count, desc, eq, gte, inArray } from "drizzle-orm";
+import { canonicalPeople, companies, companyBonusReports, companyDomains, companyReferralBonuses, users } from "../drizzle/schema";
+import { BONUS_REPORTS_PER_DAY, isFresh, sourceHostOf, type BonusReportInput, type PublicBonus } from "../shared/referralBonus";
 import { getDb } from "./db";
 
 export type BonusCompanyIdentity = { id: number; slug: string; name: string; initials: string; status: "listed" | "hidden" };
@@ -47,8 +47,7 @@ export type ReferralBonusStore = {
   upsert(companyId: number, input: { amountMinor: number; currency: string; upTo: boolean; scopeNote: string | null; sourceUrl: string; checkedAt: Date }, userId: number, now: Date): Promise<void>;
   withdraw(companyId: number, userId: number, now: Date): Promise<boolean>;
   listAdmin(now: Date): Promise<AdminBonusRow[]>;
-  countReportsSince(reporterUserId: number, since: Date): Promise<number>;
-  createReport(companyId: number, reporterUserId: number, input: BonusReportInput, now: Date): Promise<void>;
+  createReport(companyId: number, reporterUserId: number, input: BonusReportInput, now: Date): Promise<"created" | "limited">;
   listReports(status: "open" | "fixed" | "dismissed"): Promise<AdminReportRow[]>;
   decideReport(id: number, decision: "fixed" | "dismissed", userId: number, now: Date): Promise<boolean>;
 };
@@ -86,6 +85,30 @@ const storedOf = (row: typeof companyReferralBonuses.$inferSelect): StoredBonus 
 });
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Match the identity writers' lock order, then recheck the actor's observed binding. */
+async function lockedReporterUserIds(tx: Parameters<Parameters<Db["transaction"]>[0]>[0], reporterUserId: number): Promise<readonly number[]> {
+  const [observed] = await tx.select({ id: users.id, canonicalPersonId: users.canonicalPersonId })
+    .from(users).where(eq(users.id, reporterUserId)).limit(1);
+  if (!observed) throw new Error("Reporter identity is unavailable");
+
+  if (observed.canonicalPersonId === null) {
+    const [account] = await tx.select({ id: users.id, canonicalPersonId: users.canonicalPersonId })
+      .from(users).where(eq(users.id, reporterUserId)).limit(1).for("update");
+    if (!account || account.canonicalPersonId !== null) throw new Error("Canonical identity changed during bonus reporting");
+    return [account.id];
+  }
+
+  const [person] = await tx.select({ id: canonicalPeople.id }).from(canonicalPeople)
+    .where(eq(canonicalPeople.id, observed.canonicalPersonId)).limit(1).for("update");
+  if (!person) throw new Error("Canonical identity is unavailable");
+  const accounts = await tx.select({ id: users.id, canonicalPersonId: users.canonicalPersonId })
+    .from(users).where(eq(users.canonicalPersonId, person.id)).orderBy(asc(users.id)).for("update");
+  const actor = accounts.find(account => account.id === reporterUserId);
+  if (!actor || actor.canonicalPersonId !== person.id) throw new Error("Canonical identity changed during bonus reporting");
+  return accounts.map(account => account.id);
+}
 
 export function createReferralBonusStore(db: Db): ReferralBonusStore {
   return {
@@ -175,22 +198,20 @@ export function createReferralBonusStore(db: Db): ReferralBonusStore {
       }));
     },
 
-    async countReportsSince(reporterUserId, since) {
-      const [row] = await db.select({ total: count() }).from(companyBonusReports)
-        .where(and(eq(companyBonusReports.reporterUserId, reporterUserId), gte(companyBonusReports.createdAt, since)));
-      return Number(row?.total ?? 0);
-    },
-
     async createReport(companyId, reporterUserId, input, now) {
-      await db.insert(companyBonusReports).values({
-        companyId,
-        reporterUserId,
-        reason: input.reason,
-        note: input.note,
-        suggestedSourceUrl: input.suggestedSourceUrl,
-        status: "open",
-        createdAt: now,
-      });
+      // A waiter must count reports committed after its initial identity read.
+      return db.transaction(async tx => {
+        const userIds = await lockedReporterUserIds(tx, reporterUserId);
+        const since = new Date(now.getTime() - DAY_MS);
+        const [row] = await tx.select({ total: count() }).from(companyBonusReports)
+          .where(and(inArray(companyBonusReports.reporterUserId, [...userIds]), gte(companyBonusReports.createdAt, since)));
+        if (Number(row?.total ?? 0) >= BONUS_REPORTS_PER_DAY) return "limited";
+        await tx.insert(companyBonusReports).values({
+          companyId, reporterUserId, reason: input.reason, note: input.note,
+          suggestedSourceUrl: input.suggestedSourceUrl, status: "open", createdAt: now,
+        });
+        return "created";
+      }, { isolationLevel: "read committed" });
     },
 
     async listReports(status) {

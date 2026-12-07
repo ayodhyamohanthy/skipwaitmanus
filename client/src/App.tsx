@@ -13,6 +13,8 @@ import { markSecureSessionVerified } from "./lib/pwaContinuity";
 import { askRedirectTarget } from "./lib/fastTrackHandoff";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import Home from "./pages/Home";
+import { LandingContentProvider } from "@/lib/landingLocale";
+import { landingContentFor } from "@shared/landingLocales";
 import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
@@ -134,6 +136,12 @@ function Router() {
       <Suspense fallback={<LoadingScreen />}>
         <Switch>
           <Route path="/" component={Home} />
+          {/* I18N-es-pt-landing (wave B): the locale landing renders Home's landing with the twin copy. Signed-in visitors keep the account router, as on /. Wave C adds /pt-br. */}
+          <Route path="/es">
+            <LandingContentProvider value={landingContentFor("es")}>
+              <Home />
+            </LandingContentProvider>
+          </Route>
           <Route path="/fast/:linkCode" component={FastTrackLink} />
           <Route path="/refer/:companySlug/:vanityAlias" component={VanityFastTrackLink} />
           <Route path="/share-card/:token" component={ShareCard} />
@@ -253,9 +261,26 @@ function Router() {
           <Route path="/pricing" component={Pricing} />
           <Route path="/support" component={SupportRoute} />
           <Route path="/guidelines" component={Guidelines} />
+          <Route path="/what-is-skipwait" component={GuidePage} />
+          <Route path="/for-employees" component={GuidePage} />
+          <Route path="/how-to-apply-for-jobs" component={GuidePage} />
+          <Route path="/job-applying-platforms" component={GuidePage} />
+          <Route path="/skipwait-vs-job-boards" component={GuidePage} />
           <Route path="/job-referral-platforms" component={GuidePage} />
           <Route path="/choosing-a-job-referral-platform" component={GuidePage} />
           <Route path="/how-employees-refer-candidates" component={GuidePage} />
+          <Route path="/referral-request-message-template" component={GuidePage} />
+          <Route path="/how-to-ask-for-a-referral" component={GuidePage} />
+          <Route path="/how-to-get-a-referral-without-knowing-anyone" component={GuidePage} />
+          <Route path="/linkedin-referral-message-examples" component={GuidePage} />
+          <Route path="/referral-vs-cold-application" component={GuidePage} />
+          <Route path="/job-referral-platform-india" component={GuidePage} />
+          <Route path="/hi/job-referral-kaise-maange" component={GuidePage} />
+          <Route path="/hi/job-referral-platform" component={GuidePage} />
+          <Route path="/es/como-pedir-un-referido" component={GuidePage} />
+          <Route path="/es/elegir-plataforma-de-referidos" component={GuidePage} />
+          <Route path="/pt-br/como-pedir-uma-indicacao" component={GuidePage} />
+          <Route path="/pt-br/como-escolher-plataforma-de-indicacoes" component={GuidePage} />
           <Route path="/offline" component={Offline} />
           <Route path="/wall" component={OpportunityWall} />
           <Route path="/jobs" component={JobExplorer} />

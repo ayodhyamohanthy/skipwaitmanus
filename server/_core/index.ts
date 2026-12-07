@@ -4,6 +4,7 @@ import { initServerSentry, captureServerError, flushServerSentry, isServerSentry
 import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
 import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
 import { registerInviteUnfurlRoutes } from "../inviteUnfurlRoutes";
+import { registerResumeAutofillRoutes } from "../resumeAutofillRoutes";
 
 initServerSentry();
 if (process.env.NODE_ENV !== "production") {
@@ -197,6 +198,7 @@ async function startServer() {
   };
   registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl });
   registerReasonsCoachRoutes(app, { resolveIdentity });
+  registerResumeAutofillRoutes(app, { resolveIdentity, storageGetBytes });
   registerJobExplorerRoutesWithDrizzle(app);
   // BYOR off must answer before body parsers and session renewal can reach any user/database state.
   app.use(askInviteFeatureGateMiddleware);

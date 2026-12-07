@@ -38,7 +38,7 @@ export const REVIEW_DELIVERY_PENDING_GRACE_MS = 10 * 60_000;
 
 export type DueReviewDelivery = { id: number; requestId: number; referrerId: number; attemptCount: number };
 type ReviewLink = { referrerId: number; email: string; linkToken: string; companyDomain: string; roleTitle?: string };
-type CompleteResult = { status: "sent" | "failed" | "unknown"; providerMessageId?: string; error?: string };
+type CompleteResult = { status: "sent" | "failed" | "unknown" | "suppressed"; providerMessageId?: string; error?: string };
 
 export type ReviewDeliveryRetryDeps = {
   listDue: (now: Date, limit: number) => Promise<DueReviewDelivery[]>;
@@ -125,7 +125,7 @@ export function createReviewDeliveryRetry(overrides: Partial<ReviewDeliveryRetry
         let result: CompleteResult;
         try {
           const sent = await deps.send({ to: link.email, companyDomain: link.companyDomain, reviewUrl: `${origin}/email-review/${encodeURIComponent(link.linkToken)}`, ...(link.roleTitle === undefined ? {} : { roleTitle: link.roleTitle }) });
-          result = sent.sent ? { status: "sent" } : { status: "failed", error: deliveryError(sent) };
+          result = sent.sent ? { status: "sent" } : sent.reason === "suppressed" ? { status: "suppressed", error: "suppressed" } : { status: "failed", error: deliveryError(sent) };
         } catch (error) {
           result = { status: "unknown", error: error instanceof Error ? error.message : "delivery interrupted" };
         }
@@ -133,6 +133,7 @@ export function createReviewDeliveryRetry(overrides: Partial<ReviewDeliveryRetry
           const recorded = await deps.complete(claim.id, leaseOwner, result);
           if (!recorded.recorded) { fail(new Error("Review email retry could not record its delivery outcome")); continue; }
           if (result.status === "sent") { output.processed += 1; continue; }
+          if (result.status === "suppressed") continue; // terminal: an address that can never receive mail is not a failure to retry or alert on
           fail(new Error(`review email retry ${result.status}: ${result.error ?? "unknown"}`));
         } catch (error) { fail(error); }
       }

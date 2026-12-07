@@ -108,8 +108,10 @@ export function memoIo(io: BoardIo): BoardIo {
   return { text: (url, host) => once(texts, url, () => io.text(url, host)), json: (url, host) => once(jsons, url, () => io.json(url, host)), leverPace: io.leverPace };
 }
 
-const transientRead = (result: { ok: false; reason: string; status?: number }) =>
-  result.reason === "network_error" || (result.reason === "http_error" && (result.status === undefined || result.status >= 500 || result.status === 429));
+// A redirect, byte cap or host refusal leaves the page unread, never proof that no careers page exists.
+const transientRead = (result: GuardedFetchFailure) =>
+  result.reason === "network_error" || result.reason === "redirect_refused" || result.reason === "over_cap"
+  || (result.reason === "http_error" && (result.status === undefined || result.status >= 500 || result.status === 429 || result.status === 403));
 const unique = (urls: string[]) => Array.from(new Set(urls));
 function mergeDetections(found: AtsDetection[]): AtsDetection[] {
   const merged = new Map<string, AtsDetection>();

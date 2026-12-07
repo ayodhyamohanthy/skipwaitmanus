@@ -94,7 +94,7 @@ export async function resolveDevIdentity(req: Request): Promise<DevIdentity | un
       account,
       primaryEmail,
       emailAddresses: primaryEmail ? [primaryEmail] : [],
-      sessionOpenId: session.openId,
+      sessionOpenId: session.credentialOpenId ?? session.openId,
       ...(session.amr ? { sessionAmr: session.amr } : {}),
       ...(sessionKey ? { sessionKey } : {}),
       ...(session.authTime ? { authTime: session.authTime } : {}),

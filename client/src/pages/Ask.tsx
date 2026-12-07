@@ -167,7 +167,11 @@ export default function Ask() {
                   </GoalButton>
                 )}
               </div>
-                <p className="mt-3 text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
+                <div className="mt-3 rounded-g-control border border-g-hairline bg-g-surface-sunken px-3.5 py-2.5 text-g-meta text-g-ink-2">
+                  <p className="font-semibold text-g-ink">Before you send:</p>
+                  <p className="mt-0.5">{MONEY_SENTENCE}</p>
+                  <p className="mt-0.5 text-g-ink-3">Your identity and resume stay hidden until accepted.</p>
+                </div>
               </GoalNextStep>
             </div>
           </>
@@ -183,62 +187,70 @@ function AskFields({ composer, company, companies }: { composer: AskComposer; co
   const resumeId = useId();
   const linkCompany = composer.discoveredCompany ? { name: composer.discoveredCompany.name, domains: [composer.discoveredCompany.domain] } : company;
   return (
-    <>
-      <GoalField
-        label={composer.linkOptional ? "Job link (optional)" : "Job link"}
-        htmlFor={linkId}
-        hint={composer.hint && composer.hint.tone !== "error" ? { icon: Info, text: composer.hint.text, tone: composer.hint.tone === "pass" ? "pass" : "muted" } : composer.linkOptional ? { icon: Info, text: "Add a link if you have a specific role in mind.", tone: "muted" } : undefined}
-        error={composer.hint?.tone === "error" ? composer.hint.text : undefined}
-      >
-        <GoalTextInput
-          id={linkId}
-          type="url"
-          inputMode="url"
-          autoCapitalize="none"
-          autoComplete="url"
-          spellCheck={false}
-          placeholder={company ? `https://careers.${company.domains[0]}/…` : "Paste the job posting link…"}
-          value={composer.url}
-          invalid={composer.hint?.tone === "error"}
-          onChange={event => composer.onUrlChange(event.target.value, (event.nativeEvent as InputEvent).inputType === "insertFromPaste")}
-          onBlur={composer.onUrlBlur}
-        />
-      </GoalField>
-      {/* MOBILE-device-native (switch off): paste a job link in one tap while the field is empty. */}
-      {!composer.url.trim() ? <GoalPasteButton label="Paste job link" className="-mt-4" onPaste={text => composer.onUrlChange(text, true)} /> : null}
-      {/* D-094 item 2 (switch off): what the posting says, under its link. */}
-      <JobLinkFromPosting url={composer.url} company={linkCompany} companies={companies} />
-      {composer.postSelection ? (
-        <p className="-mt-4 text-pretty text-g-meta text-g-ink-3">The employee who posted this role sees your ask first, for 48 hours. After that, other verified referrers at the company can pick it up.</p>
-      ) : null}
+    <div className="grid gap-6 rounded-g-popover border border-g-hairline bg-g-surface p-5 max-gdesk:p-4">
+      <div className="grid gap-2">
+        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">01 · Official job posting</p>
+        <GoalField
+          label={composer.linkOptional ? "Job link (optional)" : "Job link"}
+          htmlFor={linkId}
+          hint={composer.hint && composer.hint.tone !== "error" ? { icon: Info, text: composer.hint.text, tone: composer.hint.tone === "pass" ? "pass" : "muted" } : composer.linkOptional ? { icon: Info, text: "Add a link if you have a specific role in mind.", tone: "muted" } : undefined}
+          error={composer.hint?.tone === "error" ? composer.hint.text : undefined}
+        >
+          <GoalTextInput
+            id={linkId}
+            type="url"
+            inputMode="url"
+            autoCapitalize="none"
+            autoComplete="url"
+            spellCheck={false}
+            placeholder={company ? `https://careers.${company.domains[0]}/…` : "Paste the job posting link…"}
+            value={composer.url}
+            invalid={composer.hint?.tone === "error"}
+            onChange={event => composer.onUrlChange(event.target.value, (event.nativeEvent as InputEvent).inputType === "insertFromPaste")}
+            onBlur={composer.onUrlBlur}
+          />
+        </GoalField>
+        {/* MOBILE-device-native (switch off): paste a job link in one tap while the field is empty. */}
+        {!composer.url.trim() ? <GoalPasteButton label="Paste job link" className="-mt-2" onPaste={text => composer.onUrlChange(text, true)} /> : null}
+        {/* D-094 item 2 (switch off): what the posting says, under its link. */}
+        <JobLinkFromPosting url={composer.url} company={linkCompany} companies={companies} />
+        {composer.postSelection ? (
+          <p className="text-pretty text-g-meta text-g-ink-3">The employee who posted this role sees your ask first, for 48 hours. After that, other verified referrers at the company can pick it up.</p>
+        ) : null}
+      </div>
 
-      <GoalField
-        label="Resume"
-        htmlFor={resumeId}
-        hint={{ icon: Lock, text: composer.resumeView ? "Shared after a referrer accepts" : "Add the resume you want a referrer to see", tone: "muted" }}
-        error={composer.resumeError || undefined}
-      >
-        {!composer.signedIn ? (
-          <p className="text-pretty text-g-meta text-g-ink-2">You’ll add your resume after you sign in.</p>
-        ) : composer.resumeView ? (
-          <div className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-g-control border border-g-hairline py-2 pr-1.5 pl-3.5 max-gdesk:pr-1 max-gdesk:pl-3">
-            <FileText aria-hidden="true" className="size-5 text-g-ink-2" strokeWidth={1.75} />
-            <span title={composer.resumeView.name} className="min-w-0 truncate text-g-body text-g-ink">{composer.resumeView.name}</span>
-            <label className="relative inline-flex h-9 cursor-pointer items-center rounded-g-control px-3 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-11">
-              Change
+      <div className="grid gap-2 border-t border-g-hairline pt-5">
+        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">02 · Resume (locked until accepted)</p>
+        <GoalField
+          label="Resume"
+          htmlFor={resumeId}
+          hint={{ icon: Lock, text: composer.resumeView ? "Shared after a referrer accepts" : "Add the resume you want a referrer to see", tone: "muted" }}
+          error={composer.resumeError || undefined}
+        >
+          {!composer.signedIn ? (
+            <p className="text-pretty text-g-meta text-g-ink-2">You’ll add your resume after you sign in.</p>
+          ) : composer.resumeView ? (
+            <div className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-g-control border border-g-hairline bg-g-surface-sunken py-2 pr-1.5 pl-3.5 max-gdesk:pr-1 max-gdesk:pl-3">
+              <FileText aria-hidden="true" className="size-5 text-g-ink-2" strokeWidth={1.75} />
+              <span title={composer.resumeView.name} className="min-w-0 truncate text-g-body text-g-ink">{composer.resumeView.name}</span>
+              <label className="relative inline-flex h-9 cursor-pointer items-center rounded-g-control px-3 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-11">
+                Change
+                <input id={resumeId} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" className="sr-only" onChange={event => { composer.pickResume(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} />
+              </label>
+            </div>
+          ) : (
+            <label className="flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-g-control border border-dashed border-g-control-edge bg-g-surface-sunken px-4 py-5 text-center text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:border-g-ink hover:bg-g-surface-hover">
+              <FileText aria-hidden="true" className="size-5 text-g-ink-2" strokeWidth={1.75} />
+              <span>Add your resume</span>
+              <span className="text-g-meta font-normal text-g-ink-3">PDF, Word document, PNG, or JPEG — shared only after acceptance</span>
               <input id={resumeId} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" className="sr-only" onChange={event => { composer.pickResume(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} />
             </label>
-          </div>
-        ) : (
-          <label className="relative inline-flex h-10 w-fit cursor-pointer items-center gap-2 rounded-g-control border border-g-control-edge px-3.5 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-12">
-            <FileText aria-hidden="true" className="size-4" strokeWidth={1.75} />
-            Add your resume
-            <input id={resumeId} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" className="sr-only" onChange={event => { composer.pickResume(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} />
-          </label>
-        )}
-      </GoalField>
+          )}
+        </GoalField>
+      </div>
 
-      <fieldset className="grid gap-2">
+      <fieldset className="grid gap-2 border-t border-g-hairline pt-5">
+        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">03 · Strong-fit note</p>
         <legend className="text-g-label text-g-ink">Why me</legend>
         <p className="-mt-1 mb-1 text-pretty text-g-meta text-g-ink-3">Three reasons, up to <GoalNum>{WHY_ME_MAX}</GoalNum> characters each. One specific result beats a list of skills.</p>
         {composer.reasons.map((reason, index) => (
@@ -249,6 +261,6 @@ function AskFields({ composer, company, companies }: { composer: AskComposer; co
       </fieldset>
 
       <PinnedWorkPicker work={composer.work} />
-    </>
+    </div>
   );
 }

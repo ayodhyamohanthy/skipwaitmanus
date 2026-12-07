@@ -3,6 +3,8 @@ import { sql } from "drizzle-orm";
 import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import type { ContinuityProofReceipt, ContinuityResult } from "../shared/referrerContinuity";
 import type { CompanySeoSnapshotPayload } from "../server/companySeoSnapshot";
+import type { GroupPlanOrder, GroupPlanAllocation, SendApproval } from "../shared/groupPlan";
+import type { FeedbackDiagnostics, FeedbackStatus, FeedbackType } from "../shared/feedback";
 
 
 export const canonicalPeople = mysqlTable("canonicalPeople", {
@@ -427,6 +429,7 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   verifiedAt: timestamp("verifiedAt"),
   lastFetchedAt: timestamp("lastFetchedAt"),
   lastCount: int("lastCount"),
+  etag: varchar("etag", { length: 255 }), // 0136; exact strong/weak board validator, never public
   status: mysqlEnum("status", ["verified", "unverified", "failing"]).default("unverified").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
@@ -1936,3 +1939,396 @@ export type OpenReferralInterest = typeof openReferralInterests.$inferSelect;
 export type InsertOpenReferralInterest = typeof openReferralInterests.$inferInsert;
 export type OpenReferralOutbox = typeof openReferralOutbox.$inferSelect;
 export type InsertOpenReferralOutbox = typeof openReferralOutbox.$inferInsert;
+
+// GROUP-schema (0128): retained paid evidence, never authority to access another
+// candidate. Services must still enforce canonical-person/group/order ownership.
+const groupPlanAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+
+export const groupPlanGroups = mysqlTable("groupPlanGroups", {
+  id: groupPlanAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  buyerCanonicalPersonId: int("buyerCanonicalPersonId").notNull(),
+  buyerUserId: int("buyerUserId").notNull(),
+  site: varchar("site", { length: 50 }).notNull(),
+  environment: mysqlEnum("environment", ["test", "live"]).notNull(),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: timestamp("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_groups_buyer_site_unique").on(table.buyerCanonicalPersonId, table.site, table.environment),
+  index("group_plan_groups_buyer_idx").on(table.buyerCanonicalPersonId, table.createdAt),
+  foreignKey({ name: "group_plan_groups_buyer_person_fk", columns: [table.buyerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_groups_buyer_user_fk", columns: [table.buyerUserId], foreignColumns: [users.id] }).onDelete("restrict"),
+  check("group_plan_groups_time_ck", sql`updatedAt >= createdAt`),
+]);
+
+export const groupPlanOrders = mysqlTable("groupPlanOrders", {
+  id: groupPlanAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  groupId: groupPlanAsciiChar("groupId", { length: 36 }).notNull(),
+  buyerCanonicalPersonId: int("buyerCanonicalPersonId").notNull(),
+  kind: mysqlEnum("kind", ["initial", "addition"]).notNull(),
+  state: mysqlEnum("state", ["draft", "quoted", "creating_checkout", "pending_payment", "partially_paid", "paid", "activating", "complete", "requires_review", "cancelled"]).notNull(),
+  site: varchar("site", { length: 50 }).notNull(),
+  environment: mysqlEnum("environment", ["test", "live"]).notNull(),
+  currency: mysqlEnum("currency", ["INR", "USD"]).notNull(),
+  billingRoute: mysqlEnum("billingRoute", ["chargebee_hosted"]).notNull(),
+  policyVersion: varchar("policyVersion", { length: 128 }).notNull(),
+  catalogVersion: varchar("catalogVersion", { length: 128 }).notNull(),
+  quoteFingerprint: groupPlanAsciiChar("quoteFingerprint", { length: 64 }),
+  idempotencyKey: groupPlanAsciiChar("idempotencyKey", { length: 64 }).notNull(),
+  recipientCount: int("recipientCount", { unsigned: true }).notNull(),
+  subtotal: bigint("subtotal", { mode: "bigint", unsigned: true }).notNull(),
+  discount: bigint("discount", { mode: "bigint", unsigned: true }).notNull(),
+  total: bigint("total", { mode: "bigint", unsigned: true }).notNull(),
+  normalizedRecipients: json("normalizedRecipients").$type<GroupPlanOrder["recipients"]>().notNull(),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: timestamp("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_orders_idempotency_unique").on(table.buyerCanonicalPersonId, table.site, table.environment, table.idempotencyKey),
+  index("group_plan_orders_group_state_idx").on(table.groupId, table.state, table.createdAt),
+  index("group_plan_orders_recovery_idx").on(table.state, table.updatedAt),
+  foreignKey({ name: "group_plan_orders_group_fk", columns: [table.groupId], foreignColumns: [groupPlanGroups.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_orders_buyer_fk", columns: [table.buyerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  check("group_plan_orders_count_ck", sql`recipientCount BETWEEN 1 AND 500`),
+  check("group_plan_orders_discount_ck", sql`discount <= subtotal`),
+  check("group_plan_orders_total_ck", sql`total = subtotal - discount`),
+  check("group_plan_orders_fingerprint_ck", sql`quoteFingerprint IS NULL OR CHAR_LENGTH(quoteFingerprint) = 64`),
+  check("group_plan_orders_kind_group_ck", sql`kind = 'initial' OR groupId IS NOT NULL`),
+  check("group_plan_orders_time_ck", sql`updatedAt >= createdAt`),
+]);
+
+export const groupPlanPaymentComponents = mysqlTable("groupPlanPaymentComponents", {
+  id: groupPlanAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  orderId: groupPlanAsciiChar("orderId", { length: 36 }).notNull(),
+  site: varchar("site", { length: 50 }).notNull(),
+  environment: mysqlEnum("environment", ["test", "live"]).notNull(),
+  purpose: mysqlEnum("purpose", ["plan", "referrals"]).notNull(),
+  kind: mysqlEnum("kind", ["recurring", "one_time"]).notNull(),
+  itemPriceId: varchar("itemPriceId", { length: 128 }).notNull(),
+  quantity: bigint("quantity", { mode: "bigint", unsigned: true }).notNull(),
+  amount: bigint("amount", { mode: "bigint", unsigned: true }).notNull(),
+  currency: mysqlEnum("currency", ["INR", "USD"]).notNull(),
+  state: mysqlEnum("state", ["pending", "creating_checkout", "pending_payment", "paid", "requires_review", "cancelled", "refunded"]).notNull(),
+  idempotencyKey: groupPlanAsciiChar("idempotencyKey", { length: 64 }).notNull(),
+  providerCustomerId: varchar("providerCustomerId", { length: 255 }),
+  providerPageId: varchar("providerPageId", { length: 255 }),
+  providerInvoiceId: varchar("providerInvoiceId", { length: 255 }),
+  providerSubscriptionId: varchar("providerSubscriptionId", { length: 255 }),
+  termStart: timestamp("termStart", { fsp: 3 }),
+  termEnd: timestamp("termEnd", { fsp: 3 }),
+  paidAt: timestamp("paidAt", { fsp: 3 }),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: timestamp("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_components_order_key_unique").on(table.orderId, table.idempotencyKey),
+  uniqueIndex("group_plan_components_page_unique").on(table.site, table.environment, table.providerPageId),
+  uniqueIndex("group_plan_components_invoice_unique").on(table.site, table.environment, table.providerInvoiceId),
+  index("group_plan_components_recovery_idx").on(table.state, table.updatedAt),
+  foreignKey({ name: "group_plan_components_order_fk", columns: [table.orderId], foreignColumns: [groupPlanOrders.id] }).onDelete("restrict"),
+  check("group_plan_components_amount_ck", sql`quantity > 0 AND amount > 0`),
+  check("group_plan_components_term_ck", sql`termEnd IS NULL OR termStart IS NOT NULL AND termEnd > termStart`),
+  check("group_plan_components_time_ck", sql`updatedAt >= createdAt`),
+]);
+
+export const groupPlanAllocations = mysqlTable("groupPlanAllocations", {
+  id: groupPlanAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  groupId: groupPlanAsciiChar("groupId", { length: 36 }).notNull(),
+  orderId: groupPlanAsciiChar("orderId", { length: 36 }).notNull(),
+  recipientIndex: int("recipientIndex", { unsigned: true }).notNull(),
+  normalizedEmail: varchar("normalizedEmail", { length: 320 }).notNull(),
+  buyerCanonicalPersonId: int("buyerCanonicalPersonId").notNull(),
+  candidateCanonicalPersonId: int("candidateCanonicalPersonId"),
+  verifiedAliasId: int("verifiedAliasId"),
+  plan: varchar("plan", { length: 32 }).notNull(),
+  extras: json("extras").$type<GroupPlanAllocation["extras"]>().notNull(),
+  currency: mysqlEnum("currency", ["INR", "USD"]).notNull(),
+  subtotal: bigint("subtotal", { mode: "bigint", unsigned: true }).notNull(),
+  discount: bigint("discount", { mode: "bigint", unsigned: true }).notNull(),
+  total: bigint("total", { mode: "bigint", unsigned: true }).notNull(),
+  state: mysqlEnum("state", ["awaiting_payment", "paid", "claimed", "activating", "active", "requires_review", "refunded", "cancelled"]).notNull(),
+  paymentComponentId: groupPlanAsciiChar("paymentComponentId", { length: 36 }),
+  paidAt: timestamp("paidAt", { fsp: 3 }),
+  claimedAt: timestamp("claimedAt", { fsp: 3 }),
+  activatedAt: timestamp("activatedAt", { fsp: 3 }),
+  refundedAt: timestamp("refundedAt", { fsp: 3 }),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: timestamp("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_allocations_order_recipient_unique").on(table.orderId, table.recipientIndex),
+  index("group_plan_allocations_group_state_idx").on(table.groupId, table.state, table.createdAt),
+  index("group_plan_allocations_candidate_idx").on(table.candidateCanonicalPersonId, table.state),
+  foreignKey({ name: "group_plan_allocations_group_fk", columns: [table.groupId], foreignColumns: [groupPlanGroups.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_allocations_order_fk", columns: [table.orderId], foreignColumns: [groupPlanOrders.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_allocations_buyer_fk", columns: [table.buyerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_allocations_candidate_fk", columns: [table.candidateCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_allocations_alias_fk", columns: [table.verifiedAliasId], foreignColumns: [verifiedLoginAliases.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_allocations_component_fk", columns: [table.paymentComponentId], foreignColumns: [groupPlanPaymentComponents.id] }).onDelete("restrict"),
+  check("group_plan_allocations_share_ck", sql`discount <= subtotal AND total = subtotal - discount`),
+  check("group_plan_allocations_index_ck", sql`recipientIndex BETWEEN 0 AND 499`),
+  check("group_plan_allocations_binding_ck", sql`(candidateCanonicalPersonId IS NULL AND verifiedAliasId IS NULL AND claimedAt IS NULL) OR (candidateCanonicalPersonId IS NOT NULL AND verifiedAliasId IS NOT NULL AND claimedAt IS NOT NULL)`),
+  check("group_plan_allocations_claimed_ck", sql`state NOT IN ('claimed','activating','active') OR (candidateCanonicalPersonId IS NOT NULL AND verifiedAliasId IS NOT NULL AND claimedAt IS NOT NULL)`),
+  check("group_plan_allocations_payment_ck", sql`state NOT IN ('paid','claimed','activating','active') OR (paymentComponentId IS NOT NULL AND paidAt IS NOT NULL)`),
+  check("group_plan_allocations_active_ck", sql`state <> 'active' OR activatedAt IS NOT NULL`),
+  check("group_plan_allocations_refund_ck", sql`state <> 'refunded' OR refundedAt IS NOT NULL`),
+  check("group_plan_allocations_time_ck", sql`updatedAt >= createdAt`),
+]);
+
+export const groupPlanProviderEvents = mysqlTable("groupPlanProviderEvents", {
+  id: bigint("id", { mode: "bigint", unsigned: true }).autoincrement().primaryKey(),
+  site: varchar("site", { length: 50 }).notNull(),
+  environment: mysqlEnum("environment", ["test", "live"]).notNull(),
+  eventId: varchar("eventId", { length: 255 }).notNull(),
+  refundId: varchar("refundId", { length: 255 }),
+  componentId: groupPlanAsciiChar("componentId", { length: 36 }),
+  outcome: mysqlEnum("outcome", ["paid", "partially_paid", "refunded", "cancelled", "requires_review"]).notNull(),
+  amount: bigint("amount", { mode: "bigint", unsigned: true }).notNull(),
+  currency: mysqlEnum("currency", ["INR", "USD"]).notNull(),
+  providerInvoiceId: varchar("providerInvoiceId", { length: 255 }),
+  providerTermKey: varchar("providerTermKey", { length: 255 }),
+  processedAt: timestamp("processedAt", { fsp: 3 }),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_events_site_event_unique").on(table.site, table.environment, table.eventId),
+  uniqueIndex("group_plan_events_site_refund_unique").on(table.site, table.environment, table.refundId),
+  index("group_plan_events_component_idx").on(table.componentId, table.createdAt),
+  foreignKey({ name: "group_plan_events_component_fk", columns: [table.componentId], foreignColumns: [groupPlanPaymentComponents.id] }).onDelete("restrict"),
+  check("group_plan_events_amount_ck", sql`amount >= 0`),
+]);
+
+export const groupPlanGrantReceipts = mysqlTable("groupPlanGrantReceipts", {
+  id: bigint("id", { mode: "bigint", unsigned: true }).autoincrement().primaryKey(),
+  allocationId: groupPlanAsciiChar("allocationId", { length: 36 }).notNull(),
+  componentId: groupPlanAsciiChar("componentId", { length: 36 }).notNull(),
+  providerTermKey: varchar("providerTermKey", { length: 255 }).notNull(),
+  level: varchar("level", { length: 32 }).notNull(),
+  grantKind: mysqlEnum("grantKind", ["included", "purchased"]).notNull(),
+  ledgerTransactionId: int("ledgerTransactionId"),
+  grantedUnits: bigint("grantedUnits", { mode: "bigint", unsigned: true }).notNull(),
+  remainingUnits: bigint("remainingUnits", { mode: "bigint", unsigned: true }).notNull(),
+  revokedUnits: bigint("revokedUnits", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+  candidateProofAt: timestamp("candidateProofAt", { fsp: 3 }).notNull(),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_grants_allocation_term_level_kind_unique").on(table.allocationId, table.providerTermKey, table.level, table.grantKind),
+  index("group_plan_grants_component_idx").on(table.componentId, table.createdAt),
+  foreignKey({ name: "group_plan_grants_allocation_fk", columns: [table.allocationId], foreignColumns: [groupPlanAllocations.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_grants_component_fk", columns: [table.componentId], foreignColumns: [groupPlanPaymentComponents.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_grants_ledger_fk", columns: [table.ledgerTransactionId], foreignColumns: [tokenTransactions.id] }).onDelete("restrict"),
+  check("group_plan_grants_units_ck", sql`remainingUnits + revokedUnits <= grantedUnits`),
+]);
+
+export const groupPlanEmailOutbox = mysqlTable("groupPlanEmailOutbox", {
+  id: bigint("id", { mode: "bigint", unsigned: true }).autoincrement().primaryKey(),
+  allocationId: groupPlanAsciiChar("allocationId", { length: 36 }).notNull(),
+  purpose: mysqlEnum("purpose", ["activation"]).notNull(),
+  destination: varchar("destination", { length: 320 }).notNull(),
+  tokenHash: groupPlanAsciiChar("tokenHash", { length: 64 }),
+  tokenExpiresAt: timestamp("tokenExpiresAt", { fsp: 3 }),
+  attempts: int("attempts", { unsigned: true }).notNull().default(0),
+  leaseUntil: timestamp("leaseUntil", { fsp: 3 }),
+  nextAttemptAt: timestamp("nextAttemptAt", { fsp: 3 }).notNull(),
+  providerState: mysqlEnum("providerState", ["pending", "accepted", "failed", "unknown", "review"]).notNull(),
+  providerMessageId: varchar("providerMessageId", { length: 255 }),
+  failureCode: varchar("failureCode", { length: 80 }),
+  acknowledgedAt: timestamp("acknowledgedAt", { fsp: 3 }),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: timestamp("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("group_plan_email_allocation_purpose_unique").on(table.allocationId, table.purpose),
+  index("group_plan_email_lease_idx").on(table.providerState, table.nextAttemptAt, table.leaseUntil),
+  foreignKey({ name: "group_plan_email_allocation_fk", columns: [table.allocationId], foreignColumns: [groupPlanAllocations.id] }).onDelete("restrict"),
+  check("group_plan_email_attempts_ck", sql`attempts <= 5`),
+  check("group_plan_email_time_ck", sql`updatedAt >= createdAt`),
+]);
+
+export const groupPlanDelegations = mysqlTable("groupPlanDelegations", {
+  id: groupPlanAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  groupId: groupPlanAsciiChar("groupId", { length: 36 }).notNull(),
+  allocationId: groupPlanAsciiChar("allocationId", { length: 36 }).notNull(),
+  buyerCanonicalPersonId: int("buyerCanonicalPersonId").notNull(),
+  candidateCanonicalPersonId: int("candidateCanonicalPersonId").notNull(),
+  revision: int("revision", { unsigned: true }).notNull(),
+  scope: mysqlEnum("scope", ["draft_and_propose"]).notNull(),
+  consentVersion: varchar("consentVersion", { length: 128 }).notNull(),
+  consentedAt: timestamp("consentedAt", { fsp: 3 }).notNull(),
+  expiresAt: timestamp("expiresAt", { fsp: 3 }).notNull(),
+  revokedAt: timestamp("revokedAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("group_plan_delegations_allocation_revision_unique").on(table.allocationId, table.revision),
+  index("group_plan_delegations_candidate_idx").on(table.candidateCanonicalPersonId, table.expiresAt, table.revokedAt),
+  foreignKey({ name: "group_plan_delegations_group_fk", columns: [table.groupId], foreignColumns: [groupPlanGroups.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_delegations_allocation_fk", columns: [table.allocationId], foreignColumns: [groupPlanAllocations.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_delegations_buyer_fk", columns: [table.buyerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_delegations_candidate_fk", columns: [table.candidateCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  check("group_plan_delegations_time_ck", sql`expiresAt > consentedAt AND (revokedAt IS NULL OR revokedAt >= consentedAt)`),
+]);
+
+export const groupPlanSendApprovals = mysqlTable("groupPlanSendApprovals", {
+  id: groupPlanAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  groupId: groupPlanAsciiChar("groupId", { length: 36 }).notNull(),
+  delegationId: groupPlanAsciiChar("delegationId", { length: 36 }).notNull(),
+  delegationRevision: int("delegationRevision", { unsigned: true }).notNull(),
+  buyerCanonicalPersonId: int("buyerCanonicalPersonId").notNull(),
+  candidateCanonicalPersonId: int("candidateCanonicalPersonId").notNull(),
+  jobUrl: varchar("jobUrl", { length: 2048 }).notNull(),
+  companySlug: varchar("companySlug", { length: 160 }).notNull(),
+  candidateMessage: text("candidateMessage").notNull(),
+  documentIds: json("documentIds").$type<SendApproval["documentIds"]>().notNull(),
+  acceptedCost: json("acceptedCost").$type<SendApproval["acceptedCost"]>().notNull(),
+  quoteFingerprint: groupPlanAsciiChar("quoteFingerprint", { length: 64 }).notNull(),
+  idempotencyKey: groupPlanAsciiChar("idempotencyKey", { length: 64 }).notNull(),
+  state: mysqlEnum("state", ["proposed", "approved", "executing", "sent", "denied", "expired", "requires_review"]).notNull(),
+  createdAt: timestamp("createdAt", { fsp: 3 }).notNull(),
+  expiresAt: timestamp("expiresAt", { fsp: 3 }).notNull(),
+  approvedAt: timestamp("approvedAt", { fsp: 3 }),
+  requestId: int("requestId"),
+}, table => [
+  uniqueIndex("group_plan_send_approval_idempotency_unique").on(table.candidateCanonicalPersonId, table.idempotencyKey),
+  index("group_plan_send_approval_delegation_idx").on(table.delegationId, table.delegationRevision, table.state),
+  foreignKey({ name: "group_plan_send_approval_group_fk", columns: [table.groupId], foreignColumns: [groupPlanGroups.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_send_approval_delegation_fk", columns: [table.delegationId], foreignColumns: [groupPlanDelegations.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_send_approval_buyer_fk", columns: [table.buyerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_send_approval_candidate_fk", columns: [table.candidateCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict"),
+  foreignKey({ name: "group_plan_send_approval_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("restrict"),
+  check("group_plan_send_approval_time_ck", sql`expiresAt > createdAt AND (approvedAt IS NULL OR approvedAt >= createdAt)`),
+  check("group_plan_send_approval_request_ck", sql`(state = 'sent') = (requestId IS NOT NULL)`),
+]);
+
+// FEEDBACK-migration (0140): private contracts only; no row consumers or activation.
+const feedbackAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const feedbackAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 24 | 64 | 512 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const feedbackUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 320 | 1000 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+});
+const feedbackUtf8Text = customType<{ data: string; driverData: string }>({
+  dataType: () => "text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+});
+// Uppercase ENUM preserves the full custom SQL type in drizzle-kit's snapshot;
+// its lowercase enum rewriter assumes the closing parenthesis is the final byte.
+const feedbackTypeColumn = customType<{ data: FeedbackType; driverData: string }>({
+  dataType: () => "ENUM('bug_report','feature_request','auth_and_billing','referral_or_company_issue','general_feedback') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+});
+const feedbackStatusColumn = customType<{ data: FeedbackStatus; driverData: string }>({
+  dataType: () => "ENUM('new','triaged','planned','resolved','archived') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+});
+const feedbackUploadStateColumn = customType<{ data: "pending" | "stored" | "consumed" | "delete_pending" | "deleted"; driverData: string }>({
+  dataType: () => "ENUM('pending','stored','consumed','delete_pending','deleted') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+});
+
+export const userFeedback = mysqlTable("userFeedback", {
+  id: int("id").autoincrement().primaryKey(),
+  publicRef: feedbackAsciiVarchar("publicRef", { length: 24 }).notNull(),
+  clientRequestId: feedbackAsciiChar("clientRequestId", { length: 36 }).notNull(),
+  actorDigest: feedbackAsciiChar("actorDigest", { length: 64 }).notNull(),
+  payloadHash: feedbackAsciiChar("payloadHash", { length: 64 }).notNull(),
+  feedbackType: feedbackTypeColumn("feedbackType").notNull(),
+  description: feedbackUtf8Text("description").notNull(),
+  stepsToReproduce: feedbackUtf8Text("stepsToReproduce"),
+  userId: int("userId"),
+  canonicalPersonId: int("canonicalPersonId"),
+  contactEmail: feedbackUtf8Varchar("contactEmail", { length: 320 }),
+  contactEmailVerified: boolean("contactEmailVerified").default(false).notNull(),
+  screenshotKey: feedbackAsciiVarchar("screenshotKey", { length: 512 }),
+  screenshotMime: feedbackAsciiVarchar("screenshotMime", { length: 64 }),
+  screenshotBytes: int("screenshotBytes"),
+  diagnosticsJson: json("diagnosticsJson").$type<FeedbackDiagnostics>(),
+  status: feedbackStatusColumn("status").default("new").notNull(),
+  adminNote: feedbackUtf8Varchar("adminNote", { length: 1000 }),
+  reviewedByUserId: int("reviewedByUserId"),
+  reviewedAt: datetime("reviewedAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  // Drizzle's datetime builder lacks onUpdateNow; this literal emits MySQL's full default/update clause.
+  updatedAt: datetime("updatedAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)`).notNull(),
+}, table => [
+  uniqueIndex("feedback_public_ref_unique").on(table.publicRef),
+  uniqueIndex("feedback_request_unique").on(table.clientRequestId),
+  index("feedback_user_created_idx").on(table.userId, table.createdAt),
+  index("feedback_person_created_idx").on(table.canonicalPersonId, table.createdAt),
+  index("feedback_status_created_idx").on(table.status, table.createdAt),
+  index("feedback_type_created_idx").on(table.feedbackType, table.createdAt),
+  foreignKey({ name: "feedback_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("set null"),
+  check("feedback_ref_ck", sql`REGEXP_LIKE(publicRef, '^FB-[1-9][0-9]{0,20}$', 'c')`),
+  check("feedback_request_ck", sql`REGEXP_LIKE(clientRequestId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')`),
+  check("feedback_digests_ck", sql`REGEXP_LIKE(actorDigest, '^[0-9a-f]{64}$', 'c') AND REGEXP_LIKE(payloadHash, '^[0-9a-f]{64}$', 'c')`),
+  check("feedback_text_ck", sql`CHAR_LENGTH(description) BETWEEN 1 AND 4000 AND (stepsToReproduce IS NULL OR CHAR_LENGTH(stepsToReproduce) <= 4000)
+    AND (feedbackType = 'bug_report' OR stepsToReproduce IS NULL OR stepsToReproduce = '')`),
+  // SET NULL FK columns cannot participate in MySQL CHECKs. Identity/consent binding is API-owned.
+  check("feedback_contact_ck", sql`contactEmailVerified IN (0, 1) AND (contactEmailVerified = 0 OR contactEmail IS NOT NULL)`),
+  check("feedback_screenshot_ck", sql`(screenshotKey IS NULL AND screenshotMime IS NULL AND screenshotBytes IS NULL)
+    OR (screenshotKey IS NOT NULL AND screenshotMime IS NOT NULL AND screenshotBytes IS NOT NULL
+      AND CHAR_LENGTH(screenshotKey) > 0 AND screenshotMime IN ('image/png', 'image/jpeg', 'image/webp') AND screenshotBytes BETWEEN 1 AND 5242880)`),
+  check("feedback_diagnostics_ck", sql`diagnosticsJson IS NULL OR (JSON_TYPE(diagnosticsJson) = 'OBJECT' AND OCTET_LENGTH(CAST(diagnosticsJson AS CHAR CHARACTER SET utf8mb4)) <= 2048)`),
+  check("feedback_time_ck", sql`updatedAt >= createdAt AND (reviewedAt IS NULL OR reviewedAt >= createdAt AND reviewedAt <= updatedAt)`),
+]);
+
+// Register before R2 writes. Retain through uncertain sends and deletion; never cascade with feedback.
+export const feedbackScreenshotUploads = mysqlTable("feedbackScreenshotUploads", {
+  uploadId: feedbackAsciiChar("uploadId", { length: 36 }).notNull().primaryKey(),
+  clientRequestId: feedbackAsciiChar("clientRequestId", { length: 36 }).notNull(),
+  actorDigest: feedbackAsciiChar("actorDigest", { length: 64 }).notNull(),
+  userId: int("userId"),
+  canonicalPersonId: int("canonicalPersonId"),
+  intendedKey: feedbackAsciiVarchar("intendedKey", { length: 512 }).notNull(),
+  actualKey: feedbackAsciiVarchar("actualKey", { length: 512 }),
+  mimeType: feedbackAsciiVarchar("mimeType", { length: 64 }).notNull(),
+  byteSize: int("byteSize").notNull(),
+  state: feedbackUploadStateColumn("state").default("pending").notNull(),
+  consumedFeedbackId: int("consumedFeedbackId"),
+  consumedAt: datetime("consumedAt", { fsp: 3 }),
+  storedAt: datetime("storedAt", { fsp: 3 }),
+  deletePendingAt: datetime("deletePendingAt", { fsp: 3 }),
+  deletedAt: datetime("deletedAt", { fsp: 3 }),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)`).notNull(),
+}, table => [
+  uniqueIndex("feedback_upload_intended_unique").on(table.intendedKey),
+  uniqueIndex("feedback_upload_actual_unique").on(table.actualKey),
+  index("feedback_upload_request_actor_idx").on(table.clientRequestId, table.actorDigest),
+  index("feedback_upload_user_idx").on(table.userId, table.state),
+  index("feedback_upload_person_idx").on(table.canonicalPersonId, table.state),
+  index("feedback_upload_consumed_idx").on(table.consumedFeedbackId),
+  index("feedback_upload_cleanup_idx").on(table.state, table.expiresAt),
+  foreignKey({ name: "feedback_upload_consumed_fk", columns: [table.consumedFeedbackId], foreignColumns: [userFeedback.id] }).onDelete("set null"),
+  check("feedback_upload_uuid_ck", sql`REGEXP_LIKE(uploadId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')
+    AND REGEXP_LIKE(clientRequestId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')`),
+  check("feedback_upload_digest_ck", sql`REGEXP_LIKE(actorDigest, '^[0-9a-f]{64}$', 'c')`),
+  check("feedback_upload_metadata_ck", sql`mimeType IN ('image/png', 'image/jpeg', 'image/webp') AND byteSize BETWEEN 1 AND 5242880`),
+  // Keep the ASCII pattern's CASE/CONCAT encoding explicit on both DDL paths;
+  // otherwise MySQL inserts context-dependent CONVERT nodes into CHECK metadata.
+  check("feedback_upload_keys_ck", sql`REGEXP_LIKE(intendedKey, CONCAT(_ascii'^feedback-screenshots/[0-9]{4}-(0[1-9]|1[0-2])/', uploadId, _ascii'[.]', CASE mimeType WHEN _ascii'image/png' THEN _ascii'png' WHEN _ascii'image/jpeg' THEN _ascii'jpg' WHEN _ascii'image/webp' THEN _ascii'webp' END, _ascii'$'), 'c')
+    AND (actualKey IS NULL OR REGEXP_LIKE(actualKey, CONCAT(_ascii'^', SUBSTRING_INDEX(intendedKey, _ascii'.', 1), _ascii'_[0-9a-f]{8}[.]', SUBSTRING_INDEX(intendedKey, _ascii'.', -1), _ascii'$'), 'c'))`),
+  check("feedback_upload_state_ck", sql`((state = 'pending' AND actualKey IS NULL AND storedAt IS NULL AND consumedAt IS NULL AND deletePendingAt IS NULL AND deletedAt IS NULL)
+    OR (state = 'stored' AND actualKey IS NOT NULL AND storedAt IS NOT NULL AND consumedAt IS NULL AND deletePendingAt IS NULL AND deletedAt IS NULL)
+    OR (state = 'consumed' AND actualKey IS NOT NULL AND storedAt IS NOT NULL AND consumedAt IS NOT NULL AND deletePendingAt IS NULL AND deletedAt IS NULL)
+    OR (state = 'delete_pending' AND deletePendingAt IS NOT NULL AND deletedAt IS NULL)
+    OR (state = 'deleted' AND deletePendingAt IS NOT NULL AND deletedAt IS NOT NULL))
+    AND (actualKey IS NULL) = (storedAt IS NULL) AND (consumedAt IS NULL OR storedAt IS NOT NULL)`),
+  check("feedback_upload_time_ck", sql`expiresAt > createdAt AND updatedAt >= createdAt
+    AND (storedAt IS NULL OR storedAt >= createdAt AND storedAt <= updatedAt)
+    AND (consumedAt IS NULL OR consumedAt >= storedAt AND consumedAt <= updatedAt)
+    AND (deletePendingAt IS NULL OR deletePendingAt >= createdAt AND deletePendingAt <= updatedAt)
+    AND (deletedAt IS NULL OR deletedAt >= deletePendingAt AND deletedAt <= updatedAt)`),
+]);
+
+// One immutable result per admin write, including older writes retried after later triage.
+export const feedbackStatusWrites = mysqlTable("feedbackStatusWrites", {
+  clientRequestId: feedbackAsciiChar("clientRequestId", { length: 36 }).notNull().primaryKey(),
+  actorDigest: feedbackAsciiChar("actorDigest", { length: 64 }).notNull(),
+  payloadHash: feedbackAsciiChar("payloadHash", { length: 64 }).notNull(),
+  feedbackId: int("feedbackId").notNull(),
+  status: feedbackStatusColumn("status").notNull(),
+  adminNote: feedbackUtf8Varchar("adminNote", { length: 1000 }),
+  reviewedByUserId: int("reviewedByUserId").notNull(),
+  reviewedAt: datetime("reviewedAt", { fsp: 3 }).notNull(),
+}, table => [
+  index("feedback_status_write_target_idx").on(table.feedbackId, table.reviewedAt),
+  foreignKey({ name: "feedback_status_write_target_fk", columns: [table.feedbackId], foreignColumns: [userFeedback.id] }).onDelete("cascade"),
+  check("feedback_status_write_uuid_ck", sql`REGEXP_LIKE(clientRequestId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')`),
+  check("feedback_status_write_digests_ck", sql`REGEXP_LIKE(actorDigest, '^[0-9a-f]{64}$', 'c') AND REGEXP_LIKE(payloadHash, '^[0-9a-f]{64}$', 'c')`),
+  check("feedback_status_write_reviewer_ck", sql`reviewedByUserId > 0`),
+]);

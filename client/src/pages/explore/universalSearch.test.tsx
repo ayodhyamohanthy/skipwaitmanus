@@ -214,14 +214,22 @@ describe("D-441 location first", () => {
     const fetchMock = stub(200, answer());
     await fetchUniversalSearch("designer", " Pune ");
     await fetchUniversalSearch("designer");
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/search?q=designer&loc=Pune", "/api/search?q=designer"]);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/search?q=designer&loc=Pune&locationDetails=1", "/api/search?q=designer"]);
   });
 
   it("lists jobs in the location under their own heading, then other locations", () => {
-    const jobs = [job({ id: 1, title: "Designer London", locations: ["London"] }), job({ id: 2, title: "Designer Bengaluru", locations: ["Bangalore"] })];
+    const jobs = [job({ id: 1, title: "Designer London", locations: ["London"], locationMatch: false }), job({ id: 2, title: "Designer Bengaluru", locations: ["Bangalore"], locationMatch: true })];
     render(<UniversalSearchResults state={readyState({ jobs, location: "Bengaluru" })} onOpenJobLink={vi.fn()} />);
     expect(within(screen.getByRole("list", { name: "Matching jobs in Bengaluru" })).getByText("Designer Bengaluru")).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Matching jobs in other locations" })).getByText("Designer London")).toBeTruthy();
+    expect(screen.queryByTestId("universal-search-no-location-jobs")).toBeNull();
+  });
+
+  it("uses the server hierarchy verdict without rewriting the posting's location", () => {
+    const jobs = [job({ title: "Designer Bengaluru", locations: ["Bengaluru"], locationMatch: true })];
+    render(<UniversalSearchResults state={readyState({ jobs, location: "Karnataka" })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in Karnataka" })).getByText("Designer Bengaluru")).toBeTruthy();
+    expect(screen.getByText("Acme · Bengaluru")).toBeTruthy();
     expect(screen.queryByTestId("universal-search-no-location-jobs")).toBeNull();
   });
 

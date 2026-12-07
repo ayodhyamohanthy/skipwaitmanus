@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { DESIRED_COLUMNS, DESIRED_FOREIGN_KEYS, DESIRED_INDEXES, DESIRED_TABLES } from "./schemaReconcile";
+// Keep banded definition fixtures independent of Group's separately tested reads.
+vi.mock("./groupPlanSchema", () => ({ validateGroupPlanSchema: async () => [] }));
 
 const walletEnum = "enum('free','pro','max','start','momentum','land_100','land_200','land_500','keep_warm','land_focus','land_sprint','land_concierge','early_to_mid','mid_to_senior','senior_to_executive')";
 const intentEnum = walletEnum.replace("'free',", "");
