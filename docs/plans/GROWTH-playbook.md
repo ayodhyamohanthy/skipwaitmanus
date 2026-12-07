@@ -324,6 +324,7 @@ remain pending; no local MySQL/browser bootstrap or full unit suite was repeated
 
 ## Status
 
+- GROWTH-activation-metric: unblocked by D-480 (2)(e) — Claude Code — 2026-12-07 — under `D-204`/`D-466` (no new unconsented client SDK), the pure consent-respecting weekly cohort aggregator (`shared/activationMetric.ts`, `server/activationMetric.ts`) declaring `history: "partial"` when no consented first-visit export is configured fulfills this row's core contract; PR #2251 merges `origin/main` and lands as `done`, with external Clarity export wiring deferred until an analytics export adapter is enabled.
 - GROWTH-perf-budget — in progress — GPT-6.1 Sol · d37d — 2026-12-07 — current main `638f509ef` integrated / [PR #2216](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2216), 141 focused checks pass; exact CI pending. All six valid routes remain over 2500 ms; #2239/#2240 retain speed/tooling fixes. No landing, enforcement or canonical/real-phone timing pass is claimed.
 - GROWTH-assistant-listings-draft: in progress — GPT-6.1 Sol · 9489 — 2026-12-06 — [PR #2246](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2246); promised document absent at takeover; preparation and validation pending.
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).
