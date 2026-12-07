@@ -147,8 +147,9 @@ for this evidence-only delta.
 
 The parent inspected current Live QA inputs/job semantics and runner guards,
 and reported no active or pending Live QA runs before this checkpoint. **No new
-dispatch has happened.** Next: open the draft PR, obtain exact required green CI
-for its resulting evidence head, then make **one guarded existing Actions
+dispatch has happened.** The parent opened [draft PR #2322](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2322)
+for coordination and required CI. Next: obtain exact required green CI for its
+resulting evidence head, then make **one guarded existing Actions
 `seeker-journey` follow-up** on this corrected branch for the concrete #2312
 boundary. Recheck current workflow activity, stable canonical API/web readiness,
 exact demo actor, sandbox company, shared-link and free-wallet guards first.
