@@ -97,6 +97,8 @@ export const LANDING_GUIDES: readonly LandingLink[] = [
   { href: "/linkedin-referral-message-examples", label: "LinkedIn referral message examples", summary: "Four LinkedIn referral request messages for different situations, and how to adapt them." },
   { href: "/referral-vs-cold-application", label: "Referral vs cold application", summary: "How a referral differs from applying cold, with one sourced statistic and when to do both." },
   { href: "/job-referral-platform-india", label: "Job referral platform in India", summary: "What is specific to job referrals in India: employers listed, rupee pricing shown before you pay, and what stays private." },
+  { href: "/hi/job-referral-kaise-maange", label: "नौकरी रेफरल कैसे मांगें (हिंदी)", summary: "हिंदी में: रेफरल मांगने के आसान कदम और मैसेज टेम्पलेट।" },
+  { href: "/hi/job-referral-platform", label: "जॉब रेफरल प्लेटफॉर्म कैसे चुनें (हिंदी)", summary: "हिंदी में: प्लेटफॉर्म चुनने से पहले चार जांच और खतरे के संकेत।" },
 ];
 
 export const LANDING_FAQ_HEADING = "Common questions, answered plainly.";

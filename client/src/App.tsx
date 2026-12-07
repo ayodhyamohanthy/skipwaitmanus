@@ -267,6 +267,8 @@ function Router() {
           <Route path="/linkedin-referral-message-examples" component={GuidePage} />
           <Route path="/referral-vs-cold-application" component={GuidePage} />
           <Route path="/job-referral-platform-india" component={GuidePage} />
+          <Route path="/hi/job-referral-kaise-maange" component={GuidePage} />
+          <Route path="/hi/job-referral-platform" component={GuidePage} />
           <Route path="/offline" component={Offline} />
           <Route path="/wall" component={OpportunityWall} />
           <Route path="/jobs" component={JobExplorer} />
