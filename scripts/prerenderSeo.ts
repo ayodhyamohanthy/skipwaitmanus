@@ -76,7 +76,7 @@ export function pageJsonLd(route: PublicRoute, extra: ReadonlyArray<Record<strin
       name: route.title,
       description: route.description,
       isPartOf: { "@id": "https://skipwait.me/#website" },
-      inLanguage: "en",
+      inLanguage: route.lang ?? "en",
     },
   ];
   const crumbs = breadcrumbJsonLd(route);
