@@ -1,0 +1,148 @@
+{
+  "state": "create",
+  "width": 320,
+  "height": 740,
+  "paths": {
+    "full": "before/create-320-page.png",
+    "panel": "before/create-320-panel.png"
+  },
+  "initialScroll": {
+    "x": 0,
+    "y": 0
+  },
+  "viewport": {
+    "width": 320,
+    "height": 740
+  },
+  "scroll": {
+    "x": 0,
+    "y": 732
+  },
+  "pageHeight": 1489,
+  "horizontalOverflowPx": 0,
+  "panelRect": {
+    "x": 20,
+    "y": 129.64,
+    "width": 280,
+    "height": 480.13,
+    "pageY": 861.64
+  },
+  "paragraphs": [
+    {
+      "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+      "className": "",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "400",
+      "display": "block"
+    },
+    {
+      "text": "We'll email you a link to set your password. It's how we know the address is yours.",
+      "className": "text-xs leading-relaxed text-muted-foreground",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "400",
+      "display": "block"
+    },
+    {
+      "text": "Use a personal email address. Work emails at companies on skipwait.me sign in with a work-email code under Give a referral.",
+      "className": "text-xs leading-relaxed text-muted-foreground",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "400",
+      "display": "block"
+    },
+    {
+      "text": "Already have an account? Sign in",
+      "className": "auth-new",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "400",
+      "display": "block"
+    }
+  ],
+  "alert": null,
+  "controls": [
+    {
+      "tag": "INPUT",
+      "id": "seeker-email",
+      "name": "",
+      "type": "email",
+      "autocomplete": "username",
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 57.31,
+        "y": 250.31,
+        "width": 230.69,
+        "height": 21,
+        "pageY": 982.31
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "Create account",
+      "type": "submit",
+      "autocomplete": null,
+      "disabled": true,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 20,
+        "y": 464.77,
+        "width": 280,
+        "height": 54,
+        "pageY": 1196.77
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "Use another method",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 20,
+        "y": 527.77,
+        "width": 280,
+        "height": 36,
+        "pageY": 1259.77
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "Sign in",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 205.53,
+        "y": 573.77,
+        "width": 76.02,
+        "height": 36,
+        "pageY": 1305.77
+      },
+      "focused": true
+    }
+  ],
+  "overflowElements": []
+}
