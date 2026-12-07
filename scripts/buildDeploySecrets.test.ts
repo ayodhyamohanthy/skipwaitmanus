@@ -197,5 +197,45 @@ describe("build-deploy-secrets", () => {
       expect(JSON.parse(r.body ?? "")).toEqual({});
       neverPrinted(r, SEEKER_PLAIN, REFERRER_PLAIN);
     });
+
+    describe("optional employer password", () => {
+      const employerPassword = "employer-synthetic-pass-0003";
+
+      it.each([plain, { REVIEWER_RESET: "true", REVIEWER_SEEKER_PASSWORD_HASH: SEEKER, REVIEWER_REFERRER_PASSWORD_HASH: REFERRER }])("derives a private employer hash alongside either supported reset pair", pair => {
+        const r = run({ ...pair, REVIEWER_EMPLOYER_PASSWORD: employerPassword });
+        expect(r.status).toBe(0);
+        const body = JSON.parse(r.body ?? "");
+        expect(body.REVIEWER_EMPLOYER_PASSWORD_HASH).toMatch(/^scrypt\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
+        expect(verifyReviewerPassword(employerPassword, body.REVIEWER_EMPLOYER_PASSWORD_HASH)).toBe(true);
+        expect(verifyReviewerPassword("wrong-employer-password", body.REVIEWER_EMPLOYER_PASSWORD_HASH)).toBe(false);
+        expect(r.mode).toBe(0o600);
+        expect(body).not.toHaveProperty("REVIEWER_EMPLOYER_PASSWORD");
+        neverPrinted(r, employerPassword, body.REVIEWER_EMPLOYER_PASSWORD_HASH);
+      });
+
+      it.each(["short-password", "employer-password\nsecond-line", "employer-password\rsecond-line"])("refuses invalid employer material before a file or preflight succeeds", bad => {
+        for (const validateOnly of [false, true]) {
+          const r = run({ ...plain, REVIEWER_EMPLOYER_PASSWORD: bad }, validateOnly);
+          expect(r.status).toBe(3);
+          expect(r.files).toEqual([]);
+          expect(r.stderr).toContain("REVIEWER_EMPLOYER_PASSWORD");
+          neverPrinted(r, bad, SEEKER_PLAIN, REFERRER_PLAIN);
+        }
+      });
+
+      it("keeps an existing employer binding untouched when the optional password is empty", () => {
+        const r = run({ REVIEWER_RESET: "true", REVIEWER_SEEKER_PASSWORD_HASH: SEEKER, REVIEWER_REFERRER_PASSWORD_HASH: REFERRER, REVIEWER_EMPLOYER_PASSWORD: "", REVIEWER_EMPLOYER_PASSWORD_HASH: "existing-employer-binding" });
+        expect(r.status).toBe(0);
+        expect(JSON.parse(r.body ?? "")).toEqual({ REVIEWER_SEEKER_PASSWORD_HASH: SEEKER, REVIEWER_REFERRER_PASSWORD_HASH: REFERRER });
+        neverPrinted(r, "existing-employer-binding");
+      });
+
+      it.each(["", "false"])("does not rotate the employer binding on an ordinary deploy with reset=%s", reset => {
+        const r = run({ ...plain, REVIEWER_RESET: reset, REVIEWER_EMPLOYER_PASSWORD: "short" });
+        expect(r.status).toBe(0);
+        expect(JSON.parse(r.body ?? "")).toEqual({});
+        neverPrinted(r, "short", SEEKER_PLAIN, REFERRER_PLAIN);
+      });
+    });
   });
 });

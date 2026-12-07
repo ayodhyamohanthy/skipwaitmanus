@@ -27,6 +27,8 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [passed, setPassed] = useState(false);
+  // #2078: a step back ends this referrer's access, so the page closes in place instead of reloading a refused request.
+  const [steppedBack, setSteppedBack] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [messageError, setMessageError] = useState("");
@@ -116,11 +118,12 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
         onReload={() => { void reload(); }}
         returnPath={returnPath}
         passed={passed}
-        ownName={request && isAccepted(request) ? user?.fullName ?? null : null}
+        steppedBack={steppedBack}
+        ownName={request && isAccepted(request) && !steppedBack ? user?.fullName ?? null : null}
         messages={messages}
         messageError={messageError}
         referenceId={referenceId}
-        canMessage={Boolean(request) && canMessage(role, request!)}
+        canMessage={!steppedBack && Boolean(request) && canMessage(role, request!)}
         draft={draft}
         setDraft={setDraft}
         sending={sending}
@@ -129,7 +132,7 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
         onPass={async (reason, passReason) => { await decideReview(request!.id, "declined", reason, fetchToken, passReason); setPassed(true); }}
         onMarkReferred={async reference => { await recordProgress(request!.id, "intro_made", fetchToken, reference); await reload(); }}
         onExtendReferredDeadline={async () => { await extendReferredDeadline(request!.id, fetchToken); await reload(); }}
-        onStepBack={async () => { await stepBackFromReferral(request!.id, fetchToken); await reload(); }}
+        onStepBack={async () => { await stepBackFromReferral(request!.id, fetchToken); setMessages([]); setSteppedBack(true); }}
       />
   );
 }

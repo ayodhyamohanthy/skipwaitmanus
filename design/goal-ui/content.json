@@ -392,7 +392,7 @@
     "navActive": "queue",
     "pageTitle": "Referral queue",
     "heading": "Referral queue",
-    "subheading": "Asks for Kestrel Pay roles. Names and resumes stay hidden until you accept.",
+    "subheading": "Requests for Kestrel Pay roles. Names and resumes stay hidden until you accept.",
     "verifiedMark": {
       "icon": "badge-check",
       "label": "Verified · Kestrel Pay",
@@ -402,13 +402,13 @@
     "neverCharged": "Referrers are never charged.",
     "position": {
       "text": "1 / 5",
-      "ariaLabel": "Ask 1 of 5",
+      "ariaLabel": "Request 1 of 5",
       "previous": {
-        "label": "Previous ask",
+        "label": "Previous request",
         "icon": "chevron-up"
       },
       "next": {
-        "label": "Next ask",
+        "label": "Next request",
         "icon": "chevron-down"
       },
       "usedBy": "Triage Desk signature. Optional in the other two."
@@ -520,15 +520,15 @@
         ]
       },
       "quality": {
-        "label": "Ask quality",
+        "label": "Request quality",
         "icon": "check",
         "chips": [
           "Official job link",
           "Specific proof of fit",
           "Resume attached",
-          "Ask strength: Strong"
+          "Request strength: Strong"
         ],
-        "note": "Checks on the ask, never a score of the person.",
+        "note": "Checks on the request, never a score of the person.",
         "source": "shared/askQuality.ts checks and the inbox askStrength field"
       },
       "locked": {
@@ -661,11 +661,11 @@
     "persona": "The same job seeker as screen A: Free plan, 2 credits, not a verified referrer.",
     "route": "/requests",
     "navActive": "asks",
-    "pageTitle": "My asks",
-    "heading": "My asks",
-    "subheading": "Where each ask stands and what happens next.",
+    "pageTitle": "My referrals",
+    "heading": "My referrals",
+    "subheading": "Where each request stands and what happens next.",
     "slots": {
-      "text": "Open asks 2 of 3 · Free plan",
+      "text": "Open requests 2 of 3 · Free plan",
       "open": 2,
       "cap": 3,
       "plan": "Free"
@@ -1031,12 +1031,12 @@
     "rendered": false,
     "note": "Live copy kept for the build phase. Not drawn in the three comps.",
     "queueEmpty": {
-      "title": "No asks right now.",
+      "title": "No requests right now.",
       "body": "Enjoy the quiet."
     },
     "asksEmpty": {
-      "title": "No asks yet.",
-      "body": "Pick a company, find a verified referrer, and write one great ask."
+      "title": "No referral requests yet.",
+      "body": "Pick a company, find a verified referrer, and write a referral request."
     },
     "directoryNoResults": {
       "title": "No matching companies yet",
@@ -1048,8 +1048,8 @@
       "action": "Try again"
     },
     "asksError": {
-      "title": "We couldn’t load your asks",
-      "body": "Your asks are still active and nothing was lost.",
+      "title": "We couldn’t load your requests",
+      "body": "Your requests are still active and nothing was lost.",
       "action": "Try again"
     },
     "balanceError": {

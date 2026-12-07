@@ -113,15 +113,25 @@ describe("company directory contract", () => {
     ["uppercase slug", { slug: "Wipro" }],
     ["slug longer than 48", { slug: "a".repeat(49) }],
     ["initials longer than 4", { initials: "ABCDE" }],
-    ["empty functions", { functions: [] }],
     ["duplicate functions", { functions: ["Data", "data"] }],
     ["no domains", { domains: [] }],
     ["a personal-mail domain", { domains: ["gmail.com"] }],
     ["a domain without a TLD", { domains: ["localhost"] }],
     ["a non-boolean availability", { openToReferrals: "yes" }],
-    ["an empty blurb", { blurb: "  " }],
   ])("rejects %s", (_label, patch) => {
     expect(publicCompanySchema.safeParse({ ...entry, ...patch }).success).toBe(false);
+  });
+
+  it("keeps undisclosed discovery metadata empty instead of inventing company facts", () => {
+    const discovered = { ...entry, industry: "", location: "", functions: [], blurb: "" };
+    expect(publicCompanySchema.parse(discovered)).toEqual(discovered);
+    expect(adminCompanyCreateSchema.safeParse({ name: entry.name, primaryDomain: entry.domains[0], industry: "", location: "", functions: [], blurb: "" }).success).toBe(false);
+  });
+
+  it("reads an official dual-use company domain without authorizing that host for work-email verification", () => {
+    expect(publicCompanySchema.parse({ ...entry, domains: ["zoho.com"] }).domains).toEqual(["zoho.com"]);
+    expect(companyDomainSchema.safeParse("zoho.com").success).toBe(false);
+    expect(adminCompanyCreateSchema.safeParse({ name: "Zoho", industry: "Software", location: "Global", functions: ["Engineering"], blurb: "Software company", primaryDomain: "zoho.com" }).success).toBe(false);
   });
 
   it("normalizes domains to lowercase and validates slugs", () => {

@@ -3,9 +3,10 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import type { ReactNode } from "react";
 
-export function GoalSheet({ open, onOpenChange, title, description, children }: { open: boolean; onOpenChange(open: boolean): void; title: string; description?: string; children: ReactNode }) {
+export function GoalSheet({ open, onOpenChange, title, description, trigger, children }: { open: boolean; onOpenChange(open: boolean): void; title: string; description?: string; trigger?: ReactNode; children: ReactNode }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange} modal>
+      {trigger ? <Dialog.Trigger asChild>{trigger}</Dialog.Trigger> : null}
       <Dialog.Portal>
         <Dialog.Overlay className="animate-g-fade-in fixed inset-0 z-40 bg-g-scrim data-[state=closed]:animate-g-fade-out motion-reduce:animate-none" />
         <Dialog.Content

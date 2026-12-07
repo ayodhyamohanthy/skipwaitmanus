@@ -6,10 +6,11 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { slugOf } from "./nextTaskCore.mjs";
+import { bugIssueBranch, eligibleBugIssue, slugOf } from "./nextTaskCore.mjs";
 
 const ASSIGNMENTS = "docs/plans/assignments.json";
 const NO_ROW = "This branch matches no queue row. Nothing merges to main outside the queue (D-166). Register a row in docs/plans/assignments.json with a docs-only pull request (any session may, D-200), or work on the row's own branch.";
+const BUG_ISSUE_UNKNOWN = "queue-gate: the bug issue could not be verified as an open eligible issue; refusing this issue-fix branch.";
 const git = args => execFileSync("git", args, { encoding: "utf8" }).trim();
 
 function ensureOriginMainHistory() {
@@ -43,12 +44,36 @@ function isDocumentPath(path) {
   return underGithub.endsWith(".md") && !underGithub.includes("/");
 }
 
+const bugBranchNumber = branch => /^agent\/bug\/([1-9][0-9]*)-[a-z0-9.-]+$/.exec(branch ?? "")?.[1] ?? null;
+const closingReference = (text, number) => new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s*(?:[: ]\\s*)?#${number}\\b`, "i").test(String(text ?? ""));
+const nonClosingReference = (text, number) => new RegExp(`\\bRefs\\s+#${number}\\b`).test(String(text ?? ""));
+
+/** D-418: issue branches need an exact live issue, stable branch slug and non-closing association. */
+function bugIssueGate({ branch, issues, pullRequestBody, commitMessages = [], closingIssues = [] }) {
+  const number = bugBranchNumber(branch);
+  if (!number) return null;
+  if (!Array.isArray(issues)) return BUG_ISSUE_UNKNOWN;
+  const issue = issues.find(candidate => Number(candidate?.number) === Number(number) && !candidate?.pull_request);
+  const eligibility = eligibleBugIssue(issue);
+  if (!issue || issue.state !== "open" || !eligibility) return BUG_ISSUE_UNKNOWN;
+  if (bugIssueBranch(issue) !== branch) return `queue-gate: ${BUG_ISSUE_UNKNOWN.slice("queue-gate: ".length)} branch slug does not match issue #${number}.`;
+  const messages = Array.isArray(commitMessages) ? commitMessages.join("\n") : String(commitMessages ?? "");
+  if (!nonClosingReference(pullRequestBody, number)) return `queue-gate: issue branch ${branch} must use the exact non-closing reference Refs #${number}.`;
+  if (closingReference(pullRequestBody, number) || closingReference(messages, number) || (Array.isArray(closingIssues) && closingIssues.includes(Number(number)))) {
+    return `queue-gate: issue #${number} has a closing association; use Refs #${number} and leave it open until matching QA passes.`;
+  }
+  return null;
+}
+
 /** Pure rule function so every exception and denial can be tested without git or GitHub. */
-export function queueGateViolation({ tasks, branch, changed, labels = [] } = {}) {
+export function queueGateViolation({ tasks, branch, changed, labels = [], issues = null, pullRequestBody = "", commitMessages = [], closingIssues = [] } = {}) {
   if (!knownTaskList(tasks) || typeof branch !== "string" || !Array.isArray(changed) ||
       !changed.every(path => typeof path === "string") || !Array.isArray(labels) ||
       !labels.every(label => typeof label === "string")) return null;
 
+  const issueViolation = bugIssueGate({ branch, issues, pullRequestBody, commitMessages, closingIssues });
+  if (issueViolation) return issueViolation;
+  if (bugBranchNumber(branch)) return null;
   if (tasks.some(task => task.branch === branch)) return null;
 
   const markerBranch = /^agent\/(architect|review|heartbeat)\/([^/]+)$/.exec(branch);
@@ -73,7 +98,7 @@ export function ownerDirectWarning(labels, pullRequestNumber) {
 
 function readPullRequestEvent() {
   const eventPath = process.env.GITHUB_EVENT_PATH;
-  if (!eventPath) return { labels: [], pullRequestNumber: null };
+  if (!eventPath) return { labels: [], pullRequestNumber: null, body: "" };
 
   const event = JSON.parse(readFileSync(eventPath, "utf8"));
   const pullRequest = event && typeof event === "object" ? event.pull_request : null;
@@ -84,7 +109,25 @@ function readPullRequestEvent() {
   const pullRequestNumber = Number.isInteger(pullRequest?.number)
     ? pullRequest.number
     : Number.isInteger(event?.number) ? event.number : null;
-  return { labels, pullRequestNumber };
+  return { labels, pullRequestNumber, body: typeof pullRequest?.body === "string" ? pullRequest.body : "" };
+}
+
+function repositoryName() {
+  if (typeof process.env.GITHUB_REPOSITORY === "string" && process.env.GITHUB_REPOSITORY.includes("/")) return process.env.GITHUB_REPOSITORY;
+  const remote = git(["config", "--get", "remote.origin.url"]);
+  const match = /github\.com[/:]([^/]+\/[^/.]+)(?:\.git)?$/.exec(remote);
+  return match?.[1] ?? null;
+}
+
+function readIssueForGate(repo, number) {
+  return JSON.parse(execFileSync("gh", ["api", `repos/${repo}/issues/${number}`], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+}
+
+function readClosingIssuesForGate(repo, pullRequestNumber) {
+  const [owner, name] = repo.split("/");
+  const query = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){closingIssuesReferences(first:100){nodes{number}}}}}";
+  const body = JSON.parse(execFileSync("gh", ["api", "graphql", "-f", `query=${query}`, "-F", `owner=${owner}`, "-F", `name=${name}`, "-F", `number=${pullRequestNumber}`], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+  return body?.data?.repository?.pullRequest?.closingIssuesReferences?.nodes?.map(node => Number(node?.number)).filter(Number.isSafeInteger) ?? [];
 }
 
 /** Run the gate in CI or locally; internal tool/data errors fail open with a warning. */
@@ -106,12 +149,37 @@ export function runQueueGate() {
     const branch = process.env.GITHUB_HEAD_REF || git(["rev-parse", "--abbrev-ref", "HEAD"]);
     // --no-renames: a file moved into docs/ must still count its old path, or it would pass as docs-only.
     const changed = git(["diff", "--name-only", "--no-renames", "origin/main...HEAD"]).split("\n").filter(Boolean);
-    const { labels, pullRequestNumber } = readPullRequestEvent();
-    const violation = queueGateViolation({ tasks, branch, changed, labels });
+    const event = readPullRequestEvent();
+    const issueNumber = bugBranchNumber(branch);
+    let repo = null;
+    if (issueNumber) {
+      try { repo = repositoryName(); }
+      catch (error) {
+        console.error(`${BUG_ISSUE_UNKNOWN} (${error instanceof Error ? error.message : String(error)})`);
+        return 1;
+      }
+    }
+    let issues = null;
+    let closingIssues = [];
+    if (issueNumber) {
+      if (!repo) {
+        console.error(BUG_ISSUE_UNKNOWN);
+        return 1;
+      }
+      try {
+        issues = [readIssueForGate(repo, issueNumber)];
+        if (event.pullRequestNumber) closingIssues = readClosingIssuesForGate(repo, event.pullRequestNumber);
+      } catch (error) {
+        console.error(`${BUG_ISSUE_UNKNOWN} (${error instanceof Error ? error.message : String(error)})`);
+        return 1;
+      }
+    }
+    const commitMessages = issueNumber ? git(["log", "--format=%B", "origin/main..HEAD"]) : [];
+    const violation = queueGateViolation({ tasks, branch, changed, labels: event.labels, issues, pullRequestBody: event.body, commitMessages, closingIssues });
 
-    if (labels.includes("owner-direct") && violation === null) {
-      const withoutOwnerDirect = queueGateViolation({ tasks, branch, changed, labels: labels.filter(label => label !== "owner-direct") });
-      if (withoutOwnerDirect !== null) console.warn(ownerDirectWarning(labels, pullRequestNumber));
+    if (event.labels.includes("owner-direct") && violation === null) {
+      const withoutOwnerDirect = queueGateViolation({ tasks, branch, changed, labels: event.labels.filter(label => label !== "owner-direct"), issues, pullRequestBody: event.body, commitMessages, closingIssues });
+      if (withoutOwnerDirect !== null) console.warn(ownerDirectWarning(event.labels, event.pullRequestNumber));
     }
     if (violation) {
       console.error(violation);

@@ -35,9 +35,9 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
   expectCreated(status);
   await expect(seekerPage.getByText(`Ask sent to ${REFERRER_COMPANY}.`)).toBeVisible();
 
-  // Seeker navigates My asks -> View ask -> /conversation/<id>
+  // Seeker opens a referral request from My referrals -> /conversation/<id>
   await seekerPage.getByRole("link", { name: "See my asks" }).click();
-  await seekerPage.getByRole("link", { name: "View ask" }).first().click();
+  await seekerPage.getByRole("link", { name: "View request" }).first().click();
   await expect(seekerPage).toHaveURL(/\/conversation\/\d+/);
   const askUrl = seekerPage.url();
   const match = askUrl.match(/\/conversation\/(\d+)/);

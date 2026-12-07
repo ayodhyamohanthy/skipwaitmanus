@@ -193,6 +193,18 @@ describe("goal /admin/privacy-requests (D-048-p3-admin-people)", () => {
     expect(await screen.findByText("Nothing is waiting for review.")).toBeTruthy();
   });
 
+  it("offers a reload, not a disabled 'Choose a request', when the queue is empty", async () => {
+    const fetchMock = stub({ list: reply({ requests: [] }) });
+    const { container } = renderPage(<GoalAdminPrivacyRequests />);
+    await screen.findByText("Nothing is waiting for review.");
+    expect(within(nextStep()).getByText("Nothing is waiting for a decision right now. Reload to check again.")).toBeTruthy();
+    expect(within(nextStep()).queryByRole("button", { name: "Choose a request" })).toBeNull();
+    const before = fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/admin/privacy-requests")).length;
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Reload the queue" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/admin/privacy-requests")).length).toBeGreaterThan(before));
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
   it("shows a failed load with a retry that runs the request again", async () => {
     const fetchMock = stub({ list: reply({ error: "boom" }, 500) });
     renderPage(<GoalAdminPrivacyRequests />);
@@ -215,5 +227,103 @@ describe("goal /admin/privacy-requests (D-048-p3-admin-people)", () => {
     renderPage(<GoalAdminPrivacyRequests />);
     expect(screen.getByRole("button", { name: /Sign in/ })).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// PRIVACY-erasure-workflow (D-436): the completion mode, behind ERASURE_COMPLETION_ENABLED (off).
+describe("goal /admin/privacy-requests erasure completion (D-436)", () => {
+  const LOG_FAILED = "Identity review started\nerasure-v1:" + JSON.stringify({ v: 1, s: "dddfpppp", f: "documents_deleted", r: "storage_unconfirmed", n: 1, at: "2026-12-02T10:00:00.000Z" });
+  const LOG_DONE = "erasure-v1:" + JSON.stringify({ v: 1, s: "dddddddd", n: 2, at: "2026-12-02T11:00:00.000Z" });
+  const completeCalls = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.filter(([url, init]) => String(url).includes("/review") && String((init as RequestInit | undefined)?.body).includes("completed"));
+
+  function stubErasure(answer: () => Reply | Promise<Reply>, rows: Array<Record<string, unknown>> = REQUESTS) {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => String(url).includes("/review") ? answer() : reply({ requests: rows }));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  it("keeps the switch off by default: an in-review request offers only the review start and the blocked line", async () => {
+    stub();
+    renderPage(<GoalAdminPrivacyRequests />);
+    fireEvent.click(await screen.findByRole("button", { name: /User 12/ }));
+    await screen.findByRole("button", { name: "Start review" });
+    expect(screen.queryByRole("button", { name: /erasure/i })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Erasure steps" })).toBeNull();
+    expect(screen.getByText("Completion is blocked until a verified erasure workflow records every resource step and any approved retained-data exception.")).toBeTruthy();
+  });
+
+  it("with the switch on, completes an in-review request only after the identity check is confirmed", async () => {
+    const fetchMock = stubErasure(() => reply({ request: { id: 8, status: "completed", resolution: LOG_DONE }, erasure: { outcome: "completed", failedStep: null, reason: null } }));
+    const { container } = renderPage(<GoalAdminPrivacyRequests completionEnabled />);
+    fireEvent.click(await screen.findByRole("button", { name: /User 12/ }));
+    const steps = await screen.findByRole("region", { name: "Erasure steps" });
+    expect(within(steps).getAllByTestId("goal-status").map(node => node.textContent?.trim())).toEqual(Array(8).fill("Not started"));
+    const commit = within(nextStep()).getByRole("button", { name: "Complete erasure" });
+    expect(commit.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(commit);
+    expect(completeCalls(fetchMock)).toHaveLength(0);
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Complete erasure" }));
+    await waitFor(() => expect(completeCalls(fetchMock)).toHaveLength(1));
+    const [url, init] = completeCalls(fetchMock)[0] as [string, RequestInit];
+    expect(url).toBe("/api/admin/privacy-requests/8/review");
+    expect(JSON.parse(String(init.body))).toEqual({ status: "completed" });
+    expect(await within(row(/User 12/)).findByText("Completed")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Erasure steps" })).getAllByTestId("goal-status").map(node => node.textContent?.trim())).toEqual(Array(8).fill("Done"));
+    expect(within(nextStep()).getByRole("button", { name: "Erasure complete" }).getAttribute("aria-disabled")).toBe("true");
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
+  it("names a failed step in plain words and offers the retry", async () => {
+    stubErasure(() => reply({ request: { id: 8, status: "in_review", resolution: LOG_FAILED }, erasure: { outcome: "incomplete", failedStep: "documents_deleted", reason: "storage_unconfirmed" } }));
+    renderPage(<GoalAdminPrivacyRequests completionEnabled />);
+    fireEvent.click(await screen.findByRole("button", { name: /User 12/ }));
+    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Complete erasure" }));
+    const steps = await screen.findByRole("region", { name: "Erasure steps" });
+    await waitFor(() => expect(within(steps).getAllByTestId("goal-status").map(node => node.textContent?.trim())).toEqual(["Done", "Done", "Done", "Failed", "Not started", "Not started", "Not started", "Not started"]));
+    expect(within(steps).getByRole("status").textContent).toContain("The storage provider did not confirm that every file is gone.");
+    expect(within(nextStep()).getByRole("button", { name: "Retry erasure" })).toBeTruthy();
+    expect(screen.getByText("Note: Identity review started")).toBeTruthy();
+    expect(within(row(/User 12/)).getByText("In review")).toBeTruthy();
+  });
+
+  it("shows the founder refusal in its own words, never as an access problem", async () => {
+    stubErasure(() => reply({ error: "The founder's account cannot be erased" }, 403));
+    renderPage(<GoalAdminPrivacyRequests completionEnabled />);
+    fireEvent.click(await screen.findByRole("button", { name: /User 12/ }));
+    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Complete erasure" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("The founder's account cannot be erased.");
+    expect(screen.queryByText("Administrator access is required.")).toBeNull();
+  });
+
+  it("re-reads the recorded steps after a lost response instead of guessing", async () => {
+    let calls = 0;
+    const rows: Array<Record<string, unknown>> = REQUESTS.map(item => ({ ...item }));
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes("/review")) { rows[1] = { ...rows[1], resolution: LOG_FAILED }; return Promise.reject(new TypeError("Failed to fetch")); }
+      calls += 1;
+      return reply({ requests: rows.map(item => ({ ...item })) });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(<GoalAdminPrivacyRequests completionEnabled />);
+    fireEvent.click(await screen.findByRole("button", { name: /User 12/ }));
+    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Complete erasure" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not reach skipwait.me.");
+    expect(alert.textContent).toContain("The steps above are what the server recorded.");
+    expect(calls).toBe(2);
+    await waitFor(() => expect(within(screen.getByRole("region", { name: "Erasure steps" })).getAllByText("Failed")).toHaveLength(1));
+  });
+
+  it("still starts a review for a newly requested deletion when the switch is on", async () => {
+    const fetchMock = stub();
+    renderPage(<GoalAdminPrivacyRequests completionEnabled />);
+    fireEvent.click(await screen.findByRole("button", { name: /avery@example.com/ }));
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Start review" }));
+    await waitFor(() => expect(reviewCall(fetchMock)?.body).toEqual({ status: "in_review" }));
   });
 });

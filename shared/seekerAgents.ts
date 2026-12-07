@@ -12,6 +12,10 @@ import { z } from "zod";
 export const AGENT_KEY_PREFIX = "swa_";
 export const AGENT_KEY_PATTERN = /^swa_[0-9a-f]{64}$/;
 
+/** Signed-in account availability only; reveals no grants, keys or allowlist entries. */
+export const seekerAgentAccessSchema = z.strictObject({ available: z.boolean() });
+export type SeekerAgentAccess = z.infer<typeof seekerAgentAccessSchema>;
+
 /**
  * Scopes. `send` (SKIPPY-6, D-290 (1)) is off by default and only lets an agent
  * *request* a send: the seeker approves every one in their own session.
@@ -36,6 +40,15 @@ export const AGENT_SEND_DAILY_CAP = 60;
  * The approve path refuses a request whose fresh quote costs more.
  */
 export const AGENT_SEND_PER_REQUEST_CEILING = 1;
+
+/**
+ * D-178.mcp-grant: the approvals-queue `provider` an MCP `propose_ask` writes
+ * when the caller holds a D-141 grant. Such a row was proposed under the
+ * grant's draft scope (D-290 A5: an OAuth grant is look up and draft, and the
+ * consent page promises an unverified client read and draft only), so its
+ * approve needs `canDraft`; a REST send request (provider "agent") needs `canSend`.
+ */
+export const MCP_GRANT_PROVIDER = "mcp";
 
 export const AGENT_EXPIRY_DEFAULT_DAYS = 7;
 export const AGENT_EXPIRY_MAX_DAYS = 30;

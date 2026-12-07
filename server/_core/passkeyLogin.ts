@@ -28,15 +28,20 @@ import { getSessionCookieOptions } from "./cookies";
 import { sdk, SESSION_ACCESS_TTL_MS } from "./sdk";
 import { resolveTrustedClientIp } from "./trustedClientIp";
 import { isServerSentryActive } from "../sentry";
-import { recordAuthEvent, type AuthReason } from "../authEvents";
+import { recordAuthEvent, reduceUserAgent, type AuthReason } from "../authEvents";
 
-// D-097-style switch: off until QA passes on a non-production deploy.
-const PASSKEY_SIGNIN_ENABLED = false;
+// D-408 (1) seeker release: on with the owner present for the real phone and
+// laptop check (D-415 (4)(d), (5)). Rollback: set false (rollback.yml); seekers
+// keep every other sign-in method and referrer openIds stay refused either way.
+const PASSKEY_SIGNIN_ENABLED = true;
 
 function passkeySignInOn() {
-  // Test-mode rule (same as goalSurfaces): tests may enable via env; the
-  // production gate is only the in-code constant above, flipped after QA.
-  return PASSKEY_SIGNIN_ENABLED || (process.env.NODE_ENV === "test" && process.env.PASSKEY_SIGNIN_ENABLED === "true");
+  // Test-mode rule: tests may set the env either way to cover the live value
+  // and the rollback; production reads only the in-code constant above.
+  if (process.env.NODE_ENV === "test" && process.env.PASSKEY_SIGNIN_ENABLED !== undefined) {
+    return process.env.PASSKEY_SIGNIN_ENABLED === "true";
+  }
+  return PASSKEY_SIGNIN_ENABLED;
 }
 
 const RP_NAME = "skipwait.me";
@@ -61,10 +66,22 @@ async function isReferrerAccount(openId: string): Promise<boolean> {
   return false;
 }
 
-// In-memory rate limiting per client IP (sliding 60-second window, 10 requests max)
+/** D-437 (3): a name the person recognises in their passkey list ("iPhone · Safari"), from the browser's own user agent. */
+export function passkeyDeviceName(userAgent: string | undefined): string | null {
+  const { browser, os, device } = reduceUserAgent(userAgent);
+  const ua = userAgent ?? "";
+  const place = /iPad/.test(ua) ? "iPad" : /iPhone|iPod/.test(ua) ? "iPhone" : os === "macOS" ? "Mac" : os === "Android" ? (device === "tablet" ? "Android tablet" : "Android phone")
+    : os === "Windows" ? "Windows PC" : os === "ChromeOS" ? "Chromebook" : os === "Linux" ? "Linux computer" : null;
+  if (!place) return browser === "Other" ? null : browser;
+  return browser === "Other" ? place : `${place} · ${browser}`;
+}
+
+// In-memory rate limiting per client IP and per action (60-second window). D-437 (4) any user, any location:
+// mobile carriers put thousands of people behind one address, so each action has its own generous allowance;
+// the WebAuthn signature check, not the limit, is what stops guessing.
 const ipCallCounts = new Map<string, { count: number; windowStart: number }>();
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX_REQUESTS = 10;
+const RATE_LIMIT_MAX_REQUESTS = 60;
 
 const RATE_LIMIT_PRUNE_AT = 10_000;
 
@@ -127,9 +144,9 @@ export function registerPasskeyLoginRoutes(app: Express, opts: { resolveIdentity
 
   const rateLimitGuard = (req: Request, res: Response, next: () => void) => {
     const clientIp = resolveTrustedClientIp(req);
-    if (!checkPasskeyRateLimit(clientIp)) {
+    if (!checkPasskeyRateLimit(`${req.path}|${clientIp}`)) {
       if (req.path === "/api/auth/passkey/login/verify") passkeyEvent(req, "auth.passkey_sign_in", "denied", { reason: "rate_limited" });
-      res.status(429).json({ error: "Too many requests. Please try again later." });
+      res.status(429).json({ error: "Too many requests from this network. Wait a minute and try again." });
       return;
     }
     next();
@@ -183,7 +200,7 @@ export function registerPasskeyLoginRoutes(app: Express, opts: { resolveIdentity
         publicKey: Buffer.from(credential.publicKey).toString("base64url"),
         counter: credential.counter,
         transports: Array.isArray(req.body?.response?.transports) ? req.body.response.transports.join(",") : null,
-        deviceName: typeof req.body?.deviceName === "string" ? req.body.deviceName.slice(0, 120) : null,
+        deviceName: typeof req.body?.deviceName === "string" && req.body.deviceName.trim() ? req.body.deviceName.slice(0, 120) : passkeyDeviceName(req.get("user-agent")),
       });
       passkeyEvent(req, "auth.passkey_registered", "success", { userId: me.account.id });
       res.json({ registered: true });

@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 import { MySqlDialect, type MySqlTable, type SelectedFields } from "drizzle-orm/mysql-core";
 import { jobs, messages, profiles, referralAttachments, referralRequests, tokenBalances, tokenTransactions } from "../drizzle/schema";
 import { createCompanyReferralRequest, getClaimedCompanyReferralDetail, getUnclaimedCompanyReferralPreview, listCompanyReferralInboxByState, listJobSeekerCompanyReferrals } from "./db";
+import { referralDisplayTitle } from "./referralTitle";
 
 /*
  * D-019 seeker basics, persistence side of askNoteRoundTrip.test.ts: the
@@ -131,14 +132,23 @@ describe("referrer-facing reads", () => {
     expect(JSON.stringify(rows)).not.toContain("approvals product");
   });
 
-  it("the unclaimed preview keeps its current fields, with the note as candidateMessage", async () => {
-    rowsByTable.set(referralRequests, []);
-    await getUnclaimedCompanyReferralPreview(REFERRER, 501);
+  it.each<{ label: string; referralRoleTitle: string | null; expectedTitle: string }>([
+    { label: "nonblank snapshot", referralRoleTitle: "  Senior Product Designer  ", expectedTitle: "Senior Product Designer" },
+    { label: "null snapshot", referralRoleTitle: null, expectedTitle: "Original Product Designer" },
+    { label: "whitespace snapshot", referralRoleTitle: " \t\n ", expectedTitle: "Original Product Designer" },
+  ])("the unclaimed preview preserves its public fields and note with a $label", async ({ referralRoleTitle, expectedTitle }) => {
+    rowsByTable.set(referralRequests, [{ id: 501, title: "Original Product Designer", referralRoleTitle, targetRoleUrl: ROLE_URL, companyDomain: "acme.com", jobFunction: "Design", candidateMessage: NOTE, askChannel: "agent", isPrivateReferral: true, name: "Hidden Seeker", candidateName: "Hidden Seeker" }]);
+    const result = await getUnclaimedCompanyReferralPreview(REFERRER, 501);
     const preview = selectFrom(referralRequests);
-    // No seeker name before acceptance (#224); the route strips it as well (privateReferralRoutes.integration.test.ts).
-    // SKIPPY-6 (D-142): askChannel is the only added field, and it carries no identity.
-    expect(columnsOf(preview)).toEqual(["askChannel", "candidateMessage", "companyDomain", "id", "jobFunction", "targetRoleUrl", "title"]);
+    // The raw snapshot is read for display only, alongside the unchanged original title and note.
+    expect(columnsOf(preview)).toEqual(["askChannel", "candidateMessage", "companyDomain", "id", "jobFunction", "referralRoleTitle", "targetRoleUrl", "title"]);
+    expect(preview?.projection?.title).toBe(jobs.title);
+    expect(preview?.projection?.referralRoleTitle).toBe(jobs.referralRoleTitle);
     expect(preview?.projection?.candidateMessage).toBe(referralRequests.personalPitch);
+    // Exact returned shape, including normal work/attachment fields: no raw snapshot or seeker identity.
+    expect(result).toEqual({ id: 501, title: expectedTitle, targetRoleUrl: ROLE_URL, companyDomain: "acme.com", jobFunction: "Design", candidateMessage: NOTE, askChannel: "agent", sentViaAssistant: true, attachments: [], workItems: [] });
+    for (const internal of ["referralRoleTitle", "isPrivateReferral", "name", "candidateName"]) expect(result).not.toHaveProperty(internal);
+    expect(JSON.stringify(result)).not.toContain("Hidden Seeker");
   });
 
   it("the assigned referrer's detail reads the note and what access needs, and reveals identity only to the accepting referrer", async () => {
@@ -154,7 +164,7 @@ describe("referrer-facing reads", () => {
     // referrer's own thread must show it too. Same field name as the preview and
     // the client's detailSchema.
     expect(select?.projection?.candidateMessage).toBe(referralRequests.personalPitch);
-    expect(select?.projection?.title).toBe(jobs.title);
+    expect(select?.projection?.title).toBe(referralDisplayTitle);
     expect(exposesNote(select)).toBe(true);
     // `coverageVisibleAt` joined the projection with D-038-A: the decision deadline for an allocated ask is
     // computed from first visibility. It stays internal — the returned object names its fields one by one.

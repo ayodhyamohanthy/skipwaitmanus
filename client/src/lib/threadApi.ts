@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { notifyInstallSuccess } from "@/lib/appBadge";
 import { companyIdentityFieldsSchema } from "@shared/companies";
 import { jobFunctionFieldSchema, type JobFunction } from "@shared/jobFunctions";
 import { isPostApprovalReferralStatus, referralStatuses, type ReferralStatus } from "@shared/referral";
@@ -206,11 +207,13 @@ export async function sendConversationMessage(requestId: number, body: string, g
 }
 
 export async function decideReview(requestId: number, decision: "approved" | "declined", declineReason: string | undefined, getToken: TokenGetter, passReason?: string) {
-  return authedFetch(`/api/company-referrals/${requestId}/one-click-review`, getToken, {
+  const result = await authedFetch(`/api/company-referrals/${requestId}/one-click-review`, getToken, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(declineReason ? { decision, declineReason, ...(passReason ? { passReason } : {}) } : decision === "approved" ? { decision, ethicsConfirmed: true } : { decision }),
   });
+  if (decision === "approved") notifyInstallSuccess();
+  return result;
 }
 
 export async function recordProgress(requestId: number, status: string, getToken: TokenGetter, referenceId?: string) {

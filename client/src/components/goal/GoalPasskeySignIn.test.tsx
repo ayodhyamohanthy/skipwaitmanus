@@ -78,6 +78,17 @@ describe("PasskeySignInButton honest states", () => {
     fireEvent.click(screen.getByRole("button", { name: /Use a saved passkey/ }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Try again later"));
   });
+  it.each(["NotSupportedError", "SecurityError"])("shows %s after an explicit passkey action and permits retry", async name => {
+    postJSON.mockResolvedValueOnce({ ok: true, data: { challenge: "x" } });
+    startAuthentication.mockRejectedValueOnce(new DOMException("Passkeys unavailable", name));
+    render(<PasskeySignInButton enabled returnTo="/explore" />);
+    fireEvent.click(screen.getByRole("button", { name: /Use a saved passkey/ }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/device could not start/i));
+    expect(screen.getByRole("button", { name: /Use a saved passkey/ }).getAttribute("aria-busy")).toBeNull();
+    postJSON.mockResolvedValueOnce({ ok: false, data: { error: "Try again later" } });
+    fireEvent.click(screen.getByRole("button", { name: /Use a saved passkey/ }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Try again later"));
+  });
   it("does not mislabel authenticator faults as cancellation", async () => {
     postJSON.mockResolvedValueOnce({ ok: true, data: { challenge: "x" } });
     startAuthentication.mockRejectedValueOnce(new Error("authenticator unavailable"));
@@ -106,6 +117,30 @@ describe("enrollment and autofill recovery", () => {
     render(<PasskeyAutofill returnTo="/explore" />);
     expect(postJSON).not.toHaveBeenCalled();
     expect(startAuthentication).not.toHaveBeenCalled();
+  });
+  it.each(["NotSupportedError", "SecurityError", "NotAllowedError", "AbortError"])("keeps background autofill %s silent without verifying a credential", async name => {
+    autofillSupported = true;
+    postJSON.mockResolvedValueOnce({ ok: true, data: { challenge: "x", ceremonyId: 101 } });
+    startAuthentication.mockRejectedValueOnce(new DOMException("No discoverable passkey provider", name));
+    const { container } = render(<PasskeyAutofill enabled returnTo="/explore" />);
+    await waitFor(() => expect(startAuthentication).toHaveBeenCalledWith({
+      optionsJSON: { challenge: "x", ceremonyId: 101 }, useBrowserAutofill: true,
+    }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(container.textContent).toBe("");
+    expect(postJSON).toHaveBeenCalledTimes(1);
+    expect(postJSON).not.toHaveBeenCalledWith("/api/auth/passkey/login/verify", expect.anything());
+  });
+  it("keeps a browser capability error wrapped by SimpleWebAuthn silent", async () => {
+    autofillSupported = true;
+    postJSON.mockResolvedValueOnce({ ok: true, data: { challenge: "x" } });
+    const error = new Error("Invalid relying party", { cause: new DOMException("Unsupported context", "SecurityError") });
+    error.name = "WebAuthnError";
+    startAuthentication.mockRejectedValueOnce(error);
+    render(<PasskeyAutofill enabled returnTo="/explore" />);
+    await waitFor(() => expect(startAuthentication).toHaveBeenCalled());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(postJSON).toHaveBeenCalledTimes(1);
   });
   it("autofill shows a failed network request instead of silently swallowing it", async () => {
     autofillSupported = true;

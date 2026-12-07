@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { getTableName, is } from "drizzle-orm";
+import { foreignKey, getTableConfig, int, MySqlTable, mysqlTable } from "drizzle-orm/mysql-core";
 import { describe, expect, it } from "vitest";
+import * as schema from "../drizzle/schema";
 import { DESIRED_COLUMNS, DESIRED_FOREIGN_KEYS, DESIRED_INDEXES, DESIRED_TABLES } from "./schemaReconcile";
 
 // #90 guard. The runtime schema check only READS production. Anything it
@@ -149,28 +152,51 @@ const deploySql = readdirSync(deployDir).filter(name => name.endsWith(".sql")).m
 const has = (pattern: RegExp) => pattern.test(deploySql);
 const esc = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// drizzle/schema.ts is the only description of the schema anything can generate
-// DDL from, so a requirement it does not describe cannot exist in a rebuilt
-// database. Parse the declarations instead of trusting the "keep in sync" notes.
-const schemaTs = readFileSync(join(__dirname, "..", "drizzle", "schema.ts"), "utf8");
-const tableDeclarations = [...schemaTs.matchAll(/export const (\w+) = mysqlTable\("([^"]+)"/g)];
-const symbolByTable = new Map<string, string>();
-const blockByTable = new Map<string, string>();
-tableDeclarations.forEach((declaration, position) => {
-  const symbol = declaration[1];
-  const table = declaration[2];
-  if (!symbol || !table) return;
-  symbolByTable.set(table, symbol);
-  blockByTable.set(table, schemaTs.slice(declaration.index ?? 0, tableDeclarations[position + 1]?.index ?? schemaTs.length));
-});
-const declaresForeignKey = (fk: { table: string; column: string; referencedTable: string; referencedColumn: string }) => {
-  const symbol = symbolByTable.get(fk.referencedTable);
-  const block = blockByTable.get(fk.table);
-  if (!symbol || !block) return false;
-  const line = block.split("\n").find(candidate => candidate.trimStart().startsWith(`${fk.column}:`));
-  return Boolean(line && new RegExp(`\\.references\\(\\(\\)\\s*=>\\s*${esc(symbol)}\\.${esc(fk.referencedColumn)}\\b`).test(line));
-};
-const fkKey = (fk: { table: string; column: string; referencedTable: string; referencedColumn: string }) => `${fk.table}.${fk.column}->${fk.referencedTable}.${fk.referencedColumn}`;
+type RequiredForeignKey = (typeof DESIRED_FOREIGN_KEYS)[number];
+interface ForeignKeyTuple {
+  table: string;
+  columns: string[];
+  referencedTable: string;
+  referencedColumns: string[];
+}
+const fkKey = (fk: RequiredForeignKey) => `${fk.table}.${fk.column}->${fk.referencedTable}.${fk.referencedColumn}`;
+const hasForeignKey = (keys: ForeignKeyTuple[], fk: RequiredForeignKey) => keys.some(key =>
+  key.table === fk.table && key.referencedTable === fk.referencedTable && key.columns.length > 0 &&
+  key.columns.length === key.referencedColumns.length && key.columns.some((column, position) =>
+    column === fk.column && key.referencedColumns[position] === fk.referencedColumn));
+
+// Inspect the actual DDL-generating metadata, including inline and table-level FKs.
+function tableForeignKeys(table: MySqlTable): ForeignKeyTuple[] {
+  return getTableConfig(table).foreignKeys.map(key => {
+    const reference = key.reference();
+    return { table: getTableName(table), columns: reference.columns.map(column => column.name),
+      referencedTable: getTableName(reference.foreignTable), referencedColumns: reference.foreignColumns.map(column => column.name) };
+  });
+}
+const declaredForeignKeys = Object.values(schema).flatMap(value => is(value, MySqlTable) ? tableForeignKeys(value) : []);
+const identifier = "(?:`[A-Za-z_][\\w$]*`|[A-Za-z_][\\w$]*)";
+function columnNames(text: string): string[] | null {
+  const names = text.split(",").map(value => value.trim());
+  return names.every(name => new RegExp(`^${identifier}$`).test(name)) ? names.map(name => name.replaceAll("`", "")) : null;
+}
+function sqlForeignKeys(text: string): ForeignKeyTuple[] {
+  return text.replace(/--.*$/gm, "").split(";").flatMap(statement => {
+    const embeddedDdl = [...statement.matchAll(/'((?:''|[^'])*)'/g)]
+      .map(match => (match[1] ?? "").replaceAll("''", "'"))
+      .filter(value => /\b(?:CREATE\s+TABLE|ALTER\s+TABLE)\b/i.test(value));
+    return [statement, ...embeddedDdl].flatMap(candidate => {
+      const table = candidate.match(new RegExp(`\\b(?:CREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?|ALTER\\s+TABLE\\s+)(${identifier})(?=\\s|\\()`, "i"))?.[1]?.replaceAll("`", "");
+      if (!table) return [];
+      const pattern = new RegExp(`\\bFOREIGN\\s+KEY(?:\\s+${identifier})?\\s*\\(([^()]*)\\)\\s*REFERENCES\\s*(${identifier})\\s*\\(([^()]*)\\)`, "gi");
+      return [...candidate.matchAll(pattern)].flatMap(match => {
+        const columns = columnNames(match[1] ?? ""), referencedColumns = columnNames(match[3] ?? "");
+        if (!columns || !referencedColumns || columns.length !== referencedColumns.length || !match[2]) return [];
+        return [{ table, columns, referencedTable: match[2].replaceAll("`", ""), referencedColumns }];
+      });
+    });
+  });
+}
+const deployedForeignKeys = sqlForeignKeys(deploySql);
 
 describe("schema check requirements are created by deploy migrations (#90)", () => {
   it("every new required table has a CREATE TABLE in drizzle/deploy", () => {
@@ -190,15 +216,60 @@ describe("schema check requirements are created by deploy migrations (#90)", () 
     expect(loose, "put new SQL in drizzle/deploy/ (see scripts/apply-deploy-migrations.sh)").toEqual([]);
   });
   it("every required foreign key is declared in drizzle/schema.ts or baselined as production-only", () => {
-    const undeclared = DESIRED_FOREIGN_KEYS.filter(fk => !declaresForeignKey(fk) && !BASELINE.foreignKeys.includes(fkKey(fk))).map(fk => `${fk.table}.${fk.column} -> ${fk.referencedTable}.${fk.referencedColumn}`);
+    const undeclared = DESIRED_FOREIGN_KEYS.filter(fk => !hasForeignKey(declaredForeignKeys, fk) && !BASELINE.foreignKeys.includes(fkKey(fk))).map(fk => `${fk.table}.${fk.column} -> ${fk.referencedTable}.${fk.referencedColumn}`);
     expect(undeclared, "a FK reconcile requires that nothing in this repository declares can never exist in a rebuilt database").toEqual([]);
   });
   it("every new required foreign key is created in drizzle/deploy", () => {
-    const missing = DESIRED_FOREIGN_KEYS.filter(fk => !BASELINE.foreignKeys.includes(fkKey(fk)) && !has(new RegExp(`FOREIGN\\s+KEY\\s*\\(\\s*\`?${esc(fk.column)}\`?\\s*\\)\\s*REFERENCES\\s*\`?${esc(fk.referencedTable)}\`?\\s*\\(\\s*\`?${esc(fk.referencedColumn)}\`?`, "i"))).map(fk => `${fk.table}.${fk.column}->${fk.referencedTable}.${fk.referencedColumn}`);
+    const missing = DESIRED_FOREIGN_KEYS.filter(fk => !BASELINE.foreignKeys.includes(fkKey(fk)) && !hasForeignKey(deployedForeignKeys, fk)).map(fkKey);
     expect(missing, "add a drizzle/deploy migration that creates these foreign keys").toEqual([]);
   });
   it("keeps the foreign-key baseline honest", () => {
     const stale = BASELINE.foreignKeys.filter(key => !DESIRED_FOREIGN_KEYS.some(fk => fkKey(fk) === key));
     expect(stale, "this FK is no longer required by schemaReconcile; drop the baseline entry").toEqual([]);
+  });
+});
+
+describe("foreign-key guard fixtures", () => {
+  const required = [
+    { table: "child", column: "owner", referencedTable: "parent", referencedColumn: "id" },
+    { table: "child", column: "revision", referencedTable: "parent", referencedColumn: "version" },
+  ];
+  it("reads inline scalar and named composite Drizzle FKs, not merely matching columns", () => {
+    const parent = mysqlTable("parent", { id: int("id"), version: int("version") });
+    const child = mysqlTable("child", { owner: int("owner").references(() => parent.id), revision: int("revision") }, table => [
+      foreignKey({ name: "child_parent_fk", columns: [table.owner, table.revision], foreignColumns: [parent.id, parent.version] }),
+    ]);
+    const keys = tableForeignKeys(child);
+    expect(keys).toEqual([
+      { table: "child", columns: ["owner"], referencedTable: "parent", referencedColumns: ["id"] },
+      { table: "child", columns: ["owner", "revision"], referencedTable: "parent", referencedColumns: ["id", "version"] },
+    ]);
+    for (const fk of required) {
+      expect(hasForeignKey(keys, fk)).toBe(true);
+      expect(hasForeignKey(keys, { ...fk, referencedColumn: "other" })).toBe(false);
+      expect(hasForeignKey(tableForeignKeys(mysqlTable("child", { owner: int("owner"), revision: int("revision") })), fk)).toBe(false);
+    }
+  });
+  it.each(["", "CONSTRAINT `child_parent_fk` "])("accepts scalar/composite CREATE and ALTER FKs (prefix %j)", prefix => {
+    for (const [columns, references, count] of [["`owner`", "`id`", 1], ["owner, `revision`", "id, `version`", 2]] as const) {
+      const clause = `${prefix}FOREIGN KEY (${columns}) REFERENCES \`parent\` (${references})`;
+      for (const text of [`CREATE TABLE IF NOT EXISTS \`child\` (${clause});`, `ALTER TABLE child ADD ${clause};`, `SET @ddl = IF(@c = 0, 'ALTER TABLE child ADD ${clause}', 'SELECT 1');`]) {
+        for (const fk of required.slice(0, count)) expect(hasForeignKey(sqlForeignKeys(text), fk)).toBe(true);
+      }
+    }
+  });
+  it.each([
+    ["reversed reference columns", "ALTER TABLE child ADD FOREIGN KEY (owner, revision) REFERENCES parent (version, id)", [false, false]],
+    ["reversed source columns", "ALTER TABLE child ADD FOREIGN KEY (revision, owner) REFERENCES parent (id, version)", [false, false]],
+    ["wrong source table", "ALTER TABLE child_other ADD FOREIGN KEY (owner, revision) REFERENCES parent (id, version)", [false, false]],
+    ["wrong referenced table", "ALTER TABLE child ADD FOREIGN KEY (owner, revision) REFERENCES parent_other (id, version)", [false, false]],
+    ["wrong referenced column", "ALTER TABLE child ADD FOREIGN KEY (owner, revision) REFERENCES parent (id, other)", [true, false]],
+    ["short referenced tuple", "ALTER TABLE child ADD FOREIGN KEY (owner, revision) REFERENCES parent (id)", [false, false]],
+    ["short source tuple", "ALTER TABLE child ADD FOREIGN KEY (owner) REFERENCES parent (id, version)", [false, false]],
+    ["empty column", "ALTER TABLE child ADD FOREIGN KEY (owner, revision,) REFERENCES parent (id, version,)", [false, false]],
+    ["crossed scalar pairs", "ALTER TABLE child ADD FOREIGN KEY (owner) REFERENCES parent (version), ADD FOREIGN KEY (revision) REFERENCES parent (id)", [false, false]],
+    ["FK belongs to the next table", "CREATE TABLE child (owner int); CREATE TABLE other (FOREIGN KEY (owner, revision) REFERENCES parent (id, version))", [false, false]],
+  ] as const)("rejects %s", (_reason, text, expected) => {
+    expect(required.map(fk => hasForeignKey(sqlForeignKeys(text), fk))).toEqual(expected);
   });
 });

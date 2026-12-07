@@ -1,0 +1,37 @@
+{
+  "phase": "signed-out; controlled HTTP503 transport simulation",
+  "states": [
+    {
+      "step": "before",
+      "hasValue": true,
+      "sameInput": true,
+      "oldNodePresent": true,
+      "oldNodeConnected": true,
+      "alerts": 1,
+      "retryDisabled": null
+    },
+    {
+      "step": "after-buffer-screenshot",
+      "hasValue": true,
+      "sameInput": true,
+      "oldNodePresent": true,
+      "oldNodeConnected": true,
+      "alerts": 1,
+      "retryDisabled": null
+    },
+    {
+      "step": "after-explicit-file-write",
+      "hasValue": true,
+      "sameInput": true,
+      "oldNodePresent": true,
+      "oldNodeConnected": true,
+      "alerts": 1,
+      "retryDisabled": null
+    }
+  ],
+  "events": [
+    {
+      "type": "connected"
+    }
+  ]
+}

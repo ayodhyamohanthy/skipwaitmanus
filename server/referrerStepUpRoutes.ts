@@ -46,6 +46,71 @@ const WRONG_CODE = "That code did not work. Check the newest code or send a new 
 const lockKeyOf = (userId: number) => `stepup-user:${userId}`;
 const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1);
 
+type OwnCookieSession = {
+  openId: string;
+  name: string;
+  sid?: string;
+  amr?: GateIdentity["sessionAmr"];
+  ssid?: string;
+  authTime?: number;
+  credentialOpenId?: string;
+};
+type OwnCookieRenewalOptions = {
+  name?: string;
+  sid?: string;
+  amr?: GateIdentity["sessionAmr"];
+  ssid?: string;
+  authTime?: number;
+  credentialOpenId?: string;
+};
+type OwnCookieRenewalDeps = {
+  verifySession: (token: string) => Promise<OwnCookieSession | null>;
+  getUserByOpenId: (openId: string) => Promise<{ id: number } | undefined>;
+  createSessionToken: (openId: string, options: OwnCookieRenewalOptions) => Promise<string>;
+};
+
+/** Re-sign only the selected account credential and retain its authentication/session provenance. */
+export async function reSignOwnCookie(
+  req: Pick<Request, "headers">,
+  identity: GateIdentity,
+  deps: OwnCookieRenewalDeps,
+): Promise<{ token: string; sessionKey: string } | null> {
+  const token = parseCookieHeader(req.headers.cookie ?? "")[COOKIE_NAME];
+  const session = token ? await deps.verifySession(token) : null;
+  if (!session) return null;
+
+  // Keep the canonical-account check; the account's other credentials are not interchangeable here.
+  const account = await deps.getUserByOpenId(session.openId);
+  if (!account || account.id !== identity.account.id) return null;
+
+  const credentialOpenId = session.credentialOpenId ?? session.openId;
+  if (identity.sessionOpenId && credentialOpenId !== identity.sessionOpenId) return null;
+  if (identity.authTime !== undefined && session.authTime !== identity.authTime) return null;
+  const selectedCookieSessionKey = session.sid ? `workos:${session.sid}` : session.ssid ? `app:${session.ssid}` : undefined;
+  if (identity.sessionKey && identity.sessionKey !== selectedCookieSessionKey) return null;
+
+  const renewed = await deps.createSessionToken(session.openId, {
+    name: session.name,
+    ...(session.sid ? { sid: session.sid } : {}),
+    ...(session.amr ? { amr: session.amr } : {}),
+    ...(session.ssid ? { ssid: session.ssid } : {}),
+    // An explicit undefined preserves a legacy session without auth_time; omission would mint a new time.
+    authTime: session.authTime,
+    credentialOpenId,
+  });
+  const verified = await deps.verifySession(renewed);
+  if (!verified
+    || verified.openId !== session.openId
+    || (verified.credentialOpenId ?? verified.openId) !== credentialOpenId
+    || verified.authTime !== session.authTime
+    || verified.sid !== session.sid
+    || (session.ssid !== undefined && verified.ssid !== session.ssid)
+    || verified.amr !== session.amr) return null;
+
+  const sessionKey = verified.sid ? `workos:${verified.sid}` : verified.ssid ? `app:${verified.ssid}` : null;
+  return sessionKey ? { token: renewed, sessionKey } : null;
+}
+
 /** Production wiring for limits, locks, delivery and the own-cookie re-sign; each one is replaceable in tests. */
 async function productionDeps(): Promise<Required<Pick<ReferrerStepUpRouteDeps, "sendCode" | "consumeLimits" | "lock" | "reSignOwnCookie" | "captureError">>> {
   const [{ consumeLimits, limiterKey, activeLockUntil, recordVerifyFailure, otpEmailMessage }, { getDb, getUserByOpenId }, { sendTransactionalEmail }, { sdk }, { captureServerError }] = await Promise.all([
@@ -65,18 +130,11 @@ async function productionDeps(): Promise<Required<Pick<ReferrerStepUpRouteDeps, 
       activeUntil: async (key, ip, now) => activeLockUntil(await database(), key, ip, now),
       recordFailure: async (key, ip, now) => recordVerifyFailure(await database(), key, ip, now),
     },
-    reSignOwnCookie: async (req, identity) => {
-      const token = parseCookieHeader(req.headers.cookie ?? "")[COOKIE_NAME];
-      const session = token ? await sdk.verifySession(token) : null;
-      if (!session) return null;
-      // Only the caller's own session for the same account: never resolveLoginIdentity, never another openId.
-      const account = await getUserByOpenId(session.openId);
-      if (!account || account.id !== identity.account.id) return null;
-      const renewed = await sdk.createSessionToken(session.openId, { name: session.name, ...(session.sid ? { sid: session.sid } : {}), ...(session.amr ? { amr: session.amr } : {}) });
-      const verified = await sdk.verifySession(renewed);
-      const sessionKey = verified?.sid ? `workos:${verified.sid}` : verified?.ssid ? `app:${verified.ssid}` : null;
-      return sessionKey ? { token: renewed, sessionKey } : null;
-    },
+    reSignOwnCookie: (req, identity) => reSignOwnCookie(req, identity, {
+      verifySession: token => sdk.verifySession(token),
+      getUserByOpenId,
+      createSessionToken: (openId, options) => sdk.createSessionToken(openId, options),
+    }),
     captureError: (error, context) => captureServerError(error, context),
   };
 }

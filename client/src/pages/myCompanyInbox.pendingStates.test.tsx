@@ -6,6 +6,12 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../../../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import MyCompanyInbox from "./MyCompanyInbox";
 
@@ -49,7 +55,7 @@ describe("My Company Inbox pending states", () => {
       return {};
     });
     render(<Queue />);
-    fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Pass privately/ }));
     const sheet = await screen.findByTestId("goal-sheet");
     expect(sheet.textContent).toContain("Never your name.");
@@ -94,13 +100,13 @@ describe("My Company Inbox pending states", () => {
       return {};
     });
     render(<Queue />);
-    fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Accept & connect/ }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Accept failed");
     expect(alert.textContent).toContain("Another employee accepted this request a moment earlier. Nothing was charged to your credits.");
     // The list stays in view; the referrer picks the next ask.
-    expect(screen.getByRole("button", { name: /Private ask/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Private referral request/ })).toBeTruthy();
   });
 
   it("shows the mono ask countdown on the row and the detail", async () => {
@@ -111,7 +117,7 @@ describe("My Company Inbox pending states", () => {
       return {};
     });
     render(<Queue />);
-    const row = await screen.findByRole("button", { name: /Private ask/ });
+    const row = await screen.findByRole("button", { name: /Private referral request/ });
     expect(row.textContent).toMatch(/\d+ days left/);
     fireEvent.click(row);
     const detail = await screen.findByTestId("goal-detail-pane");
@@ -140,7 +146,7 @@ describe("queue empty state follows routing state", () => {
   it("paused referrers see the paused state with a settings path and no open-capacity button", async () => {
     stubRouting("paused");
     render(<Queue />);
-    expect(await screen.findByText("New asks are paused")).toBeTruthy();
+    expect(await screen.findByText("New requests are paused")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open settings" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
   });
@@ -148,8 +154,8 @@ describe("queue empty state follows routing state", () => {
   it("active referrers with capacity left see the quiet state and no open-capacity button", async () => {
     stubRouting("active");
     render(<Queue />);
-    expect(await screen.findByText("No asks right now.")).toBeTruthy();
-    expect(screen.getByText(/New asks show up here/)).toBeTruthy();
+    expect(await screen.findByText("No requests right now.")).toBeTruthy();
+    expect(screen.getByText(/New requests show up here/)).toBeTruthy();
     // No email promise until the Resend key is live in prod (designer copy-truth rule).
     expect(screen.queryByText(/email you/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
@@ -186,7 +192,7 @@ describe("queue empty state follows routing state", () => {
         return {};
       });
       render(<Queue />);
-      fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+      fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
 
       const acceptBtn = await screen.findByRole("button", { name: /Accept & connect/ });
       // The exact attestation sentence renders next to / directly above Accept with the company name
@@ -205,7 +211,7 @@ describe("queue empty state follows routing state", () => {
         return {};
       });
       render(<Queue />);
-      fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+      fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
 
       const acceptBtn = await screen.findByRole("button", { name: /Accept & connect/ });
       fireEvent.click(acceptBtn);
@@ -227,7 +233,7 @@ describe("queue empty state follows routing state", () => {
         return {};
       });
       render(<Queue />);
-      fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+      fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
       await screen.findByRole("button", { name: /Accept & connect/ });
 
       await waitFor(() => expect(screen.getByRole("button", { name: /Accept & connect/ }).getAttribute("aria-disabled")).not.toBe("true"));
@@ -250,7 +256,7 @@ describe("queue empty state follows routing state", () => {
         return {};
       });
       render(<Queue />);
-      fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+      fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
       fireEvent.click(await screen.findByRole("button", { name: /Pass privately/ }));
       const reason = await screen.findByRole("button", { name: /Not my team or function/ });
       reason.focus();
@@ -278,7 +284,7 @@ describe("queue empty state follows routing state", () => {
         return {};
       });
       render(<Queue />);
-      fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+      fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
       fireEvent.click(await screen.findByRole("button", { name: /Pass privately/ }));
       fireEvent.click(await screen.findByRole("button", { name: /Not my team or function/ }));
 

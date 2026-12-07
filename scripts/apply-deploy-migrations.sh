@@ -13,9 +13,14 @@ bash scripts/lint-deploy-migrations.sh "$dir"
 export MYSQL_PWD
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 mysql_cmd=(mysql --host="$DB_HOST" --port="${DB_PORT:-3306}" --user="$DB_USER" --ssl-mode=REQUIRED --connect-timeout=15 --batch --skip-column-names "$DB_NAME")
+log_dir=$(mktemp -d "${TMPDIR:-/tmp}/skipwait-deploy-migrations.XXXXXX")
+trap 'rm -rf -- "$log_dir"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
-if ! "${mysql_cmd[@]}" -e "SELECT 1" >/dev/null 2>/tmp/mysql-connect.err; then
-  echo "::error title=Database unreachable::Could not connect to $DB_HOST as $DB_USER: $(head -c 300 /tmp/mysql-connect.err). If this is a timeout, the Azure MySQL firewall is blocking GitHub runners."
+if ! "${mysql_cmd[@]}" -e "SELECT 1" >/dev/null 2>"$log_dir/mysql-connect.err"; then
+  echo "::error title=Database unreachable::Could not connect to $DB_HOST as $DB_USER: $(head -c 300 "$log_dir/mysql-connect.err"). If this is a timeout, the Azure MySQL firewall is blocking GitHub runners."
   echo "### Migration gate FAILED: database unreachable" >> "$summary"
   exit 2
 fi
@@ -38,14 +43,27 @@ for file in $(printf '%s\n' "$dir"/*.sql | sort); do
     continue
   fi
   echo "apply $name"
-  if ! "${mysql_cmd[@]}" < "$file" > "/tmp/$name.out" 2> "/tmp/$name.err"; then
-    echo "::error title=Migration failed::$name: $(head -c 600 "/tmp/$name.err")"
+  if ! "${mysql_cmd[@]}" < "$file" > "$log_dir/$name.out" 2> "$log_dir/$name.err"; then
+    echo "::error title=Migration failed::$name: $(head -c 600 "$log_dir/$name.err")"
     echo "### Migration gate FAILED: $name" >> "$summary"
-    printf '```\n%s\n```\n' "$(head -c 2000 "/tmp/$name.err")" >> "$summary"
+    printf '```\n%s\n```\n' "$(head -c 2000 "$log_dir/$name.err")" >> "$summary"
     exit 3
   fi
-  cat "/tmp/$name.out"
+  cat "$log_dir/$name.out"
+  # The SQL creates empty additive storage. Ownership needs the application's
+  # NFKC normalizer and a complete writer-fenced transaction before its receipt.
+  if [[ "$name" == "0129_referrer_continuity.sql" ]]; then
+    if ! pnpm exec tsx scripts/import-referrer-continuity-owners.ts; then
+      echo "::error title=Ownership import refused::Continuity ownership was not completed; migration remains pending for safe replay."
+      echo "### Migration gate FAILED: continuity ownership import" >> "$summary"
+      exit 3
+    fi
+  fi
   "${mysql_cmd[@]}" -e "INSERT INTO schemaDeployMigrations (filename, sha256, commitSha) VALUES ('${name//\'/}', '$sum', '${GITHUB_SHA:-local}')"
+  if [[ "$name" == "0129_referrer_continuity.sql" ]]; then
+    "${mysql_cmd[@]}" -e "SELECT CONCAT('continuity receipt: ', filename, ' sha256=', sha256, ' commit=', commitSha) FROM schemaDeployMigrations WHERE filename='$name' AND sha256='$sum'"
+    "${mysql_cmd[@]}" -e "SELECT CONCAT('continuity schema: tables=', (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('identityEmailOwners','referrerContinuityIntents','referrerEmploymentEvents')), ' retirement_columns=', (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='verifiedLoginAliases' AND COLUMN_NAME IN ('retiredAt','retiredEmploymentVersion','retirementReason')))"
+  fi
   echo "- applied \`$name\`" >> "$summary"
   applied=$((applied + 1))
 done

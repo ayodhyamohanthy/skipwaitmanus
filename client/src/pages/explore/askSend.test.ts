@@ -68,4 +68,30 @@ describe("ask send body", () => {
     expect(body).not.toHaveProperty("catalogJobId");
     expect(body).not.toHaveProperty("expectedCost");
   });
+
+  it("sends a discovered company with waiting consent and no invented job or directory identity", () => {
+    expect(buildAskBody({
+      targetRoleUrl: "", reasons: ["Built reliable services"], resumeId: 44,
+      companySlug: null, fastTrack: {}, confirmedCompanyDomain: undefined,
+      discoveredCompany: { name: "Acme Corp", domain: "acme.example" },
+    })).toEqual({
+      attachmentIds: [44], candidateMessage: "Built reliable services",
+      discoveredCompany: { name: "Acme Corp", domain: "acme.example" },
+      expectedCoverage: "waiting_for_company_coverage",
+    });
+  });
+
+  it("keeps a real optional link but never mixes a discovery pick with another route identity", () => {
+    const body = buildAskBody({
+      targetRoleUrl: "  https://careers.acme.example/jobs/1  ", reasons: ["One"], resumeId: 44,
+      discoveredCompany: { name: "Acme Corp", domain: "acme.example" },
+      companySlug: "unrelated", fastTrack: { fastTrackCode: "private" },
+      confirmedCompanyDomain: "unrelated.example", catalogJobId: 99, opportunityId: 88,
+    });
+    expect(body).toEqual({
+      targetRoleUrl: "https://careers.acme.example/jobs/1", attachmentIds: [44], candidateMessage: "One",
+      discoveredCompany: { name: "Acme Corp", domain: "acme.example" },
+      expectedCoverage: "waiting_for_company_coverage",
+    });
+  });
 });

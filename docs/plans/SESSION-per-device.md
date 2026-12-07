@@ -1,0 +1,103 @@
+# SESSION-per-device: signed in on every device, for as long as possible (D-437)
+
+> Read `docs/BRIEF.md` first. Two Tier 1 rows through the picker: `SESSION-revocation-migration`, then `SESSION-per-device-signout`.
+
+## Status
+SESSION-revocation-migration: focused-verified locally — GPT-6.1 Sol · a035 — 2026-12-02; 21 migration checks, typechecks and 27 Vitest pass; exact-head CI/production pending.
+SESSION-per-device-signout: todo — declaration/readiness and auth implementation follow recorded production migration proof.
+
+## 10/10 precheck (D-437 (4))
+**What a person expects:**
+- Signed in on laptop and phone at once.
+- Signing out on the phone leaves the laptop signed in.
+- Never asked to sign in again on a device they use.
+- If a device is lost, one tap in Settings signs out everywhere.
+
+**What would break trust:**
+- Being signed out unexpectedly.
+- A signed-out device that still works.
+- A stolen cookie that outlives a password reset.
+
+### Migration-only 10/10 precheck (D-437/D-438)
+Acceptance defined before implementation in checkpoint `01c33210a`; local migration evidence follows below, not production or journey proof:
+- **User moment:** a seeker returns to finish a request, a referrer returns to review, or an administrator returns to manage the service. The additive migration must leave their sessions, permissions and journeys unchanged across every supported language, keyboard and screen-reader use, device, entry path and country, including slow or offline networks. No UI or auth behavior is activated here.
+- **Empty, populated and repeated apply:** clean-schema creation and repeated application, including populated replay, must preserve every existing revocation and user without deleting or reviving any session or changing users. A replay must never reassign a session chain to another owner.
+- **Schema contract:** verify valid column types, nullability, primary-key uniqueness, the user index, timestamp precision compatible with application timestamps, and key/ownership constraints against the actual schema. The implementation contract below finalizes the foreign key, reason and enforced checks without changing authentication.
+- **Privacy and trust:** no raw tokens, cookies, credentials or email addresses in the table, fixtures, logs or verification evidence; only the required session-chain identifier and revocation metadata. Preserve sign-in methods, referrer work-email proof and founder access.
+- **Visible failure:** an unavailable database or incompatible schema must visibly fail migration/verification, never be reported as success or permit the dependent auth activation. Leave existing auth behavior unchanged and record a safe retry or forward-fix path without deleting revocations.
+- **Proof boundary:** `SESSION-per-device-signout` owns the signed-in desktop/phone journeys for each audience and the slow-network/offline sign-out and retry behavior. Those journeys, accessibility/language behavior and live screenshots are not proven here; D-438's dedicated QA and Hindi rows remain separate.
+
+## Today (main, Dec 1 2026)
+- `sdk.revokeSession` (used by `/api/auth/workos/logout`, `/api/auth/otp/logout` and dev logout) calls `db.revokeUserSessions`. That moves `sessionsValidAfter` on the user and on the canonical person, so every device is signed out.
+- WorkOS logout also revokes every hosted session for every subject (`revokeHostedSessions`).
+- `ACCESS_TTL_MS` is 30 days, sliding (renewed once a day while in use).
+
+## Rows
+**SESSION-revocation-migration.** An additive table `sessionRevocations`:
+- columns `sessionChainId` (the token's `ssid`, primary key), `userId`, `revokedAt` and `reason`;
+- an index on `userId`;
+- idempotent, applies twice cleanly, and is verified in production before the next row lands.
+
+### Migration contract and reservation (0135)
+
+**Finalized reservation: 0135.** `drizzle/deploy/0135_session_revocations.sql`, paired with `e2e/session-revocation-schema.e2e.ts`, on this row's branch. Before SQL creation, fresh main `f247678831dcfde89b7be8232a5d21750e4dba15` ended at 0134; all 98 open PR file lists, including paginated files for #1932, had no competing migration. Rechecked against the same main on December 2 at 09:30 UTC; fresh main `b60f64b55e19a1d616b8da6957a017fa45733a5f` still ends at 0134. Recheck main/open PRs immediately before integration. Local SQL SHA-256: `cad42392a793ffc99248ca3e423c5cac992243c5ea2ccb9638666abf76d98187`.
+
+| Column | Final contract |
+|---|---|
+| `sessionChainId` | `CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL`, primary key; the app token's `ssid`, never `jti`, WorkOS `sid`, a token or cookie. |
+| `userId` | Signed `INT NOT NULL`, positive via `session_revocations_user_ck`; `session_revocations_user_idx (userId)`; `session_revocations_user_fk` references same-database `users(id)` with `ON DELETE RESTRICT ON UPDATE RESTRICT`. |
+| `revokedAt` | `DATETIME(3) NOT NULL`, supplied by the application in UTC, with no default, database clock or automatic update. |
+| `reason` | `ENUM('logout') NOT NULL`; `session_revocations_reason_ck` requires `reason = 'logout'`, including rejection of non-strict empty-enum coercion. |
+
+`session_revocations_uuid_ck` matches the existing SDK validator exactly: `^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`. It accepts lowercase versions 1–8 with the existing variant bits, not arbitrary strings, uppercase, nil or max UUIDs. The global primary key permits multiple chains for one user but refuses a duplicate chain for either the same or another owner. Global reset, suspension, administrator and all-device revocation continue to use the existing global cutoff, not additional table reasons.
+
+**Preflight and scope:** SELECT-only `information_schema` inspection checks the base table/InnoDB engine, exact columns/defaults/nullability/extra attributes, binary UUID collation, complete visible BTREE indexes, restrictive same-database FK and named enforced check expressions. Missing or partial metadata is not permission to repair. An incompatible existing table raises `ER_INVALID_JSON_TEXT_IN_PARAM` before `CREATE TABLE IF NOT EXISTS`; there is no ALTER, backfill, user/cutoff write, cleanup, token storage or activation. Compatible empty and populated retries retain all rows. No schema manifest is required. This supports continuity of saved progress (loop L6); this slice changes no user-facing flow or analytics.
+
+**Apply, retry and forward fix:**
+1. Require the protected exact-head CI and guarded production migration path; verify the applied SQL checksum and schema metadata before any schema-dependent code lands or activates. Local proof and a reserved number are not production application proof.
+2. On connection failure or lost response, retry the same unchanged file through the guarded runner. An absent table is created; a compatible existing table is retained. Never delete a receipt to make a replay succeed or reassign its owner.
+3. On drift, stop the dependent runtime release, retain the table and all receipts, inspect the mismatch read-only and register a separately numbered, reviewed forward fix. Do not silently ALTER the table or rewrite an applied migration/checksum.
+4. Rollback means retaining this additive storage while the existing auth implementation remains in use; never DROP the table, delete revocations, reset cutoffs or restore old sessions.
+
+**Schema ownership handoff (D-200/D-314/D-370):** this migration stays SQL-only; inspected `drizzle/schema.ts` and `server/schemaReconcile.ts` remain unchanged. The dependent sign-out row explicitly owns the matching declaration/readiness work below, implemented only after recorded production migration proof. Keeping unused declarations with their first consumer avoids two-PR churn; this is execution scope/ownership clarification, not a new product decision.
+
+### Local verification (December 2, 2026)
+
+The DB-only temporary Playwright config omits the app web server. Every database test creates only its own random localhost `sw_session_*` database on the shared localhost service and closes connections/drops that database in nested `finally` cleanup; no existing application database is selected; no service is started, stopped or reconfigured; no global sweep is used. Fixtures contain only fictional numeric owners and UUIDs. The temporary config is removed after the focused runs.
+
+| Actual command | Result |
+|---|---|
+| `pnpm install --frozen-lockfile` | Existing locked dependencies installed; first 120-second attempt timed out, retry succeeded. No dependency/lockfile change. |
+| `pnpm exec playwright test -c e2e/playwright.config.ts session-revocation-schema.e2e.ts --list` before creating SQL | Red first: exit 1, `Error: ENOENT: no such file or directory, open '…/drizzle/deploy/0135_session_revocations.sql'`, at `session-revocation-schema.e2e.ts:7`; `Total: 0 tests in 0 files`. SQL is loaded at module scope, so this proof needed no MySQL. |
+| Same collection command after SQL | Exit 0; `Total: 21 tests in 1 file`. |
+| `pnpm exec playwright test -c /private/tmp/opencode/session-revocation-a035.playwright.config.mjs` | Final run: **21 passed (10.1s)**, comprising one static and 20 real local-MySQL tests. |
+| `pnpm check` | Passed. |
+| `pnpm exec tsc --noEmit --strict --target esnext --module esnext --moduleResolution bundler --esModuleInterop --skipLibCheck e2e/session-revocation-schema.e2e.ts` | Passed; separately checks the e2e file outside the normal tsconfig include. |
+| `bash scripts/lint-deploy-migrations.sh` | Passed. |
+| `pnpm vitest run server/schemaDeployGuard.test.ts server/schemaReconcile.test.ts --maxWorkers=1` | **27 passed**, two files. |
+| `git diff --check` | Passed. |
+
+Coverage includes empty and populated apply-twice, unchanged users/canonical-person cutoffs, millisecond preservation across UTC/+05:30/−07:00 sessions, all SDK UUID versions/variants, multiple chains and cross-owner duplicate refusal, exact column/index/FK/check metadata, nulls, invalid UUID/time/reason/owner values, non-strict ENUM coercion and FK delete/update restriction. Thirteen drift cases plus an incompatible table prove visible refusal without changing rows or DDL.
+
+Failures encountered and resolved, not hidden: the initial static assertion mistook `REPLACE(...)` and FK clauses for mutation; its replacement checks SQL statement constructs and has unsafe/safe regression examples. The first complete DB run had 20 passes and one fixture error: MySQL forbids `ON UPDATE CASCADE` on checked `userId`. That fixture now changes only the update rule to valid `NO ACTION`, isolating drift from the exact `RESTRICT` contract without removing the positive CHECK or weakening the refusal assertion. No SQL contract change was needed after real execution.
+
+**Remaining proof:** exact-head CI and guarded production apply/checksum/schema evidence remain unverified. The dependent sign-out row implements declaration/readiness only after that proof. No full suite/build was run in this worker slice. Signed-in seeker/referrer/admin desktop/phone journeys, accessibility/language behavior, slow/offline sign-out/retry and live screenshots belong to the next child and D-438 QA/language rows, not this local migration proof.
+
+**SESSION-per-device-signout.**
+- **Schema/readiness:** owns the `sessionRevocations` export in `drizzle/schema.ts`, matching the frozen 0135 SQL, and its SELECT-only readiness contract in `server/schemaReconcile.ts`; implement only after recorded production migration apply/checksum/schema proof.
+- **Sign-out:** writes this session's chain id to `sessionRevocations`, and revokes only this device's WorkOS hosted session (the token's `sid`). `verifySession` refuses a revoked chain, and renewal keeps the chain id.
+- **Unchanged:** password reset, suspension, admin action and Settings → "Sign out of all devices" still move `sessionsValidAfter` and end every session.
+- **Session length:** `ACCESS_TTL_MS` becomes 365 days, with the same daily sliding renewal and matching cookie `maxAge`.
+- **Tests (red first):**
+  - signing out on device A leaves device B signed in;
+  - a revoked chain is refused even with a valid signature;
+  - renewal does not resurrect a revoked chain;
+  - revoke-others and password reset still end every session;
+  - a token older than 365 days is refused.
+- **Journey:** two browser contexts (one desktop, one phone viewport) on the same account.
+- **Captures:** at 1280 and 375.
+
+## Unchanged
+- Sign-in methods and the founder-locked login rule.
+- Referrer work-email proof for referrer actions (D-057, D-245).
+- Founder access (D-400).

@@ -1,5 +1,6 @@
 import type { SQL } from "drizzle-orm";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
+import { drizzle } from "drizzle-orm/mysql2";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The MySQL store's correctness lives in its WHERE clauses: the unique-key
@@ -78,6 +79,47 @@ describe("MySQL job run store", () => {
     expect(compiled(last().where).params).toEqual(["ask-expiry-sweep"]);
     await store.latest("ask-expiry-sweep", "succeeded");
     expect(compiled(last().where).params).toEqual(["ask-expiry-sweep", "succeeded"]);
+  });
+
+  // SENTRY-dec3: the public health probe reads every job's last success in one statement, not one query per job.
+  describe("latestSucceededByName", () => {
+    function fakeMysql(rows: unknown[]) {
+      const sent: Array<{ sql: string; params: unknown[] }> = [];
+      const client = { query: async (query: { sql: string }, params: unknown[]) => { sent.push({ sql: query.sql, params }); return [rows, []]; } };
+      state.db = drizzle(client as unknown as Parameters<typeof drizzle>[0]);
+      return sent;
+    }
+
+    it("sends one flat UNION ALL of the per-job LIMIT 1 reads", async () => {
+      const sent = fakeMysql([]);
+      await createMysqlJobRunStore().latestSucceededByName?.(["a-job", "b-job", "c-job"]);
+      expect(sent).toHaveLength(1);
+      const branch = "(select `jobName`, `startedAt`, `finishedAt` from `jobRuns` where (`jobRuns`.`jobName` = ? and `jobRuns`.`status` = ?) order by `jobRuns`.`startedAt` desc, `jobRuns`.`id` desc limit ?)";
+      expect(sent[0].sql).toBe([branch, branch, branch].join(" union all "));
+      expect(sent[0].params).toEqual(["a-job", "succeeded", 1, "b-job", "succeeded", 1, "c-job", "succeeded", 1]);
+    });
+
+    it("maps each job to its finish (its start when unfinished) read as UTC, and leaves never-run jobs out", async () => {
+      fakeMysql([
+        { jobName: "a-job", startedAt: "2026-11-20 10:00:00", finishedAt: "2026-11-20 10:01:30.250" },
+        { jobName: "b-job", startedAt: "2026-11-20 11:00:00", finishedAt: null },
+      ]);
+      const found = await createMysqlJobRunStore().latestSucceededByName?.(["a-job", "b-job", "c-job"]);
+      expect(found).toEqual(new Map([["a-job", new Date("2026-11-20T10:01:30.250Z")], ["b-job", new Date("2026-11-20T11:00:00.000Z")]]));
+    });
+
+    it("rejects a row it cannot read instead of guessing a time", async () => {
+      fakeMysql([{ jobName: "a-job", startedAt: "yesterday", finishedAt: null }]);
+      await expect(createMysqlJobRunStore().latestSucceededByName?.(["a-job"])).rejects.toThrow();
+    });
+
+    it("asks nothing for no jobs and fails closed without a database", async () => {
+      const sent = fakeMysql([]);
+      expect(await createMysqlJobRunStore().latestSucceededByName?.([])).toEqual(new Map());
+      expect(sent).toHaveLength(0);
+      state.db = null;
+      await expect(createMysqlJobRunStore().latestSucceededByName?.(["a-job"])).rejects.toBeInstanceOf(JobRunStoreUnavailableError);
+    });
   });
 
   it("fails closed with a typed error when there is no database", async () => {

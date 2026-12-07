@@ -31,7 +31,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { formatDay, useDisplayPrefs } from "@/lib/displayPrefs";
 import { BYOR_LINK } from "@/lib/flags";
 
-const SUBTITLE = "Where each ask stands and what happens next.";
+const SUBTITLE = "Where each request stands and what happens next.";
 
 /**
  * The row's third line (my-asks comp): the next real step in plain words. Only
@@ -47,9 +47,9 @@ function askNextLine(request: ReferralRequest, nowMs: number, company: string): 
   if ((request.status === "approved" || request.status === "intro_made") && request.unreadMessageCount > 0) return requestNote(request, nowMs);
   if (request.status === "approved") return `Your referrer submits it through ${company}’s process, then marks it Referred.`;
   if (request.status === "intro_made") return `Watch your email for ${company}’s recruiters. Companies decide hiring.`;
-  if (request.status === "declined") return request.referrerMessage ?? "The referrer declined this ask.";
-  if (request.status === "withdrawn") return "You withdrew this ask.";
-  if (request.status === "closed") return request.referrerId ? "This ask is closed." : "No verified employee picked it up in time.";
+  if (request.status === "declined") return request.referrerMessage ?? "The referrer declined this request.";
+  if (request.status === "withdrawn") return "You withdrew this request.";
+  if (request.status === "closed") return request.referrerId ? "This request is closed." : "No verified employee picked it up in time.";
   return requestNote(request, nowMs);
 }
 
@@ -119,21 +119,21 @@ function PageHeading({ slots, loading, failed = false, onReload, showAction = tr
   return (
     <header className="grid gap-1 px-4 pt-6 pb-1 gdesk:px-5 gdesk:pt-7 gdesk:pb-2">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="text-g-display text-g-ink">Get your asks answered.</h1>
+        <h1 className="text-g-display text-g-ink">Get your referral requests answered.</h1>
         {showAction ? (
           <GoalButton variant="ghost" asChild>
-            <Link href="/explore"><Plus aria-hidden="true" className="size-4" strokeWidth={1.75} />New ask</Link>
+            <Link href="/explore"><Plus aria-hidden="true" className="size-4" strokeWidth={1.75} />New request</Link>
           </GoalButton>
         ) : null}
       </div>
       <p className="text-g-body text-g-ink-2">{SUBTITLE}</p>
       {loading || failed ? null : slots ? (
         <p data-testid="asks-slots" className="mt-1 text-g-meta text-g-ink-2">
-          Open asks <GoalNum>{slots.open}</GoalNum> of <GoalNum>{slots.cap}</GoalNum> · {slots.planLabel} plan
+          Open requests <GoalNum>{slots.open}</GoalNum> of <GoalNum>{slots.cap}</GoalNum> · {slots.planLabel} plan
         </p>
       ) : (
         <p data-testid="asks-slots-error" className="mt-1 flex items-center gap-2 text-g-meta text-g-ink-2">
-          Open asks didn’t load.
+          Open requests didn’t load.
           <GoalButton size="xs" variant="ghost" onClick={onReload}>Reload</GoalButton>
         </p>
       )}
@@ -149,11 +149,11 @@ function NextStep({ requests }: { requests: ReferralRequest[] }) {
     ?? requests.find(request => !isClosedRequest(request));
   const referred = target?.status === "intro_made";
   const unread = target?.status === "approved" && target.unreadMessageCount > 0;
-  const label = referred ? "Check referral update" : unread ? "Read update" : target ? "View ask" : "Find a company";
+  const label = referred ? "Check referral update" : unread ? "Read update" : target ? "View request" : "Find a company";
   const detail = referred ? "Open the conversation to check the referral update and any next steps."
-    : unread ? "Your accepted ask has an unread update. Open the conversation to read it."
-    : target ? "Open your ask to see its latest status and what happens next."
-    : "Find a company and write one great ask. You’ll see the cost before sending.";
+    : unread ? "Your accepted request has an unread update. Open the conversation to read it."
+    : target ? "Open your request to see its latest status and what happens next."
+    : "Find a company and write a referral request. You’ll see the cost before sending.";
   return (
     <section aria-labelledby="requests-next-step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
       <h2 id="requests-next-step" className="text-g-heading text-g-ink">Your next step</h2>
@@ -178,7 +178,7 @@ export default function MyRequests() {
   const loading = isSignedIn && (requestsQuery.isPending || (requestsQuery.isError && requestsQuery.isFetching));
   const { showSkeleton, isSlow } = useSlowLoad(loading);
 
-  const shell = (body: ReactNode) => <GoalAppShell active="asks" pageTitle="My asks">{body}</GoalAppShell>;
+  const shell = (body: ReactNode) => <GoalAppShell active="asks" pageTitle="My referrals">{body}</GoalAppShell>;
 
   if (!isLoaded) {
     return shell(
@@ -252,8 +252,8 @@ export default function MyRequests() {
             </GoalListSection>
           ) : requests.length > 0 ? (
             <section className="px-3 pt-5" aria-labelledby="no-open-asks">
-              <h2 id="no-open-asks" className="text-g-label text-g-ink">No open asks.</h2>
-              <p className="mt-1 text-g-meta text-g-ink-2">Pick a company, find a verified referrer, and write one great ask.</p>
+              <h2 id="no-open-asks" className="text-g-label text-g-ink">No open requests.</h2>
+              <p className="mt-1 text-g-meta text-g-ink-2">Pick a company, find a verified referrer, and write a referral request.</p>
             </section>
           ) : null}
           {closed.length > 0 ? (
@@ -263,13 +263,13 @@ export default function MyRequests() {
           ) : requests.length === 0 ? null : (
             <section className="px-3 pt-5" aria-labelledby="nothing-closed">
               <h2 id="nothing-closed" className="text-g-label text-g-ink">Nothing closed yet.</h2>
-              <p className="mt-1 text-g-meta text-g-ink-3">Closed asks will appear here.</p>
+              <p className="mt-1 text-g-meta text-g-ink-3">Closed requests will appear here.</p>
             </section>
           )}
         </div>
         {requests.length === 0 ? (
           <>
-            <GoalEmptyState className="pb-3" title="No asks yet." body="Pick a company, find a verified referrer, and write one great ask." action={{ label: "Explore companies", onClick: () => go("/explore") }} />
+            <GoalEmptyState className="pb-3" title="No referral requests yet." body="Pick a company, find a verified referrer, and write a referral request." action={{ label: "Explore companies", onClick: () => go("/explore") }} />
             <p className="px-5 pb-6 max-gdesk:px-4">
               <Link href="/onboarding" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Finish setup</Link>
             </p>

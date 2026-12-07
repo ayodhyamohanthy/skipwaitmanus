@@ -15,9 +15,8 @@ import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { seekerTerminalLine, withdrawConfirmLine } from "@shared/conversationCopy";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { askView } from "@/components/requests/askView";
-import { SEEKER_MILESTONES } from "@/components/thread/ThreadDecisionPanels";
 import { isUnknownCompany } from "@shared/companies";
-import { companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
+import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import type { ThreadMessage, ThreadRequest } from "@/lib/threadApi";
 
@@ -81,7 +80,7 @@ export function SeekerConversation(props: Props) {
     try { await action(); setConfirm(null); done?.(); } catch (reason) { setActionError(errorText(reason, fallback)); } finally { setBusy(false); }
   };
 
-  const backLabel = returnPath === "/inbox" ? "Inbox" : "My asks";
+  const backLabel = returnPath === "/inbox" ? "Inbox" : "My referrals";
   const back = (
     <Link href={returnPath} className="inline-flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2 hover:text-g-ink">
       <ArrowLeft aria-hidden="true" className="size-4" />{backLabel}
@@ -163,15 +162,15 @@ export function SeekerConversation(props: Props) {
         {props.referenceId ? <p className="mt-2 text-g-meta text-g-ink">Referred. Reference ID <GoalNum>{props.referenceId}</GoalNum></p> : null}
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          {canWithdraw && confirm !== "withdraw" ? <GoalButton variant="ghost" flush size="sm" onClick={() => { setActionError(""); setConfirm("withdraw"); }}>Withdraw ask</GoalButton> : null}
+          {canWithdraw && confirm !== "withdraw" ? <GoalButton variant="ghost" flush size="sm" onClick={() => { setActionError(""); setConfirm("withdraw"); }}>Withdraw request</GoalButton> : null}
           {stage === "Hired" ? <Link href={`/landed?request=${request.id}`} className="text-g-meta text-g-ink-2 underline underline-offset-2">Thank {referrerGreeting(props.referrerName ?? request.referrerName)}</Link> : null}
           {laterMilestones.map(m => (
             <GoalButton key={m.status} variant="outline" size="sm" busy={busy} onClick={() => { void run(() => props.onProgress(m.status), "We could not record this milestone"); }}>Mark {m.stage}</GoalButton>
           ))}
         </div>
         {confirm === "withdraw" ? (
-          <div className="mt-3" role="group" aria-label="Withdraw this ask">
-            <p className="text-g-label text-g-ink">Withdraw this ask?</p>
+          <div className="mt-3" role="group" aria-label="Withdraw this request">
+            <p className="text-g-label text-g-ink">Withdraw this request?</p>
             <p className="mt-1 text-pretty text-g-meta text-g-ink-2">{withdrawConfirmLine(request.queueStatus)}</p>
             <div className="mt-3 flex items-center gap-2">
               <GoalButton variant="ghost" flush size="sm" onClick={() => setConfirm(null)}>Keep it</GoalButton>
@@ -182,10 +181,10 @@ export function SeekerConversation(props: Props) {
         {actionError ? <p role="alert" className="mt-2 text-g-meta text-g-ink font-semibold">{actionError}</p> : null}
 
         <div className="mt-6 border-t border-g-hairline pt-4">
-          <h2 className="g-num text-g-ink-3 uppercase">Conversation</h2>
+          <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Conversation</h2>
           {request.pitch ? (
             <div data-testid="conversation-ask" className={`py-3 ${props.messages.length > 0 ? "border-b border-g-hairline" : ""}`}>
-              <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">You</span>{sent ? <GoalNum className="text-g-ink-3">{`Ask · ${sent}`}</GoalNum> : null}</p>
+              <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">You</span>{sent ? <GoalNum className="text-g-ink-3">{`Request · ${sent}`}</GoalNum> : null}</p>
               <p className="mt-1 break-words whitespace-pre-line text-g-body text-g-ink">{request.pitch}</p>
             </div>
           ) : null}
@@ -235,7 +234,7 @@ export function ConversationSignInGate({ returnPath }: { returnPath: string }) {
     <GoalAppShell active={returnPath === "/inbox" ? "inbox" : "asks"} pageTitle="Conversation">
       <div data-skipwait-screen="referral-conversation-sign-in" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
         <Link href={returnPath} className="inline-flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2 hover:text-g-ink">
-          <ArrowLeft aria-hidden="true" className="size-4" />{returnPath === "/inbox" ? "Inbox" : "My asks"}
+          <ArrowLeft aria-hidden="true" className="size-4" />{returnPath === "/inbox" ? "Inbox" : "My referrals"}
         </Link>
         <h1 className="mt-6 text-g-display text-g-ink">Sign in to see this conversation.</h1>
         <p className="mt-3 text-pretty text-g-meta text-g-ink-2">Conversations stay private to the two people in them.</p>

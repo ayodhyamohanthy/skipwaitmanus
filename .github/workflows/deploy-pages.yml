@@ -16,6 +16,8 @@ on:
       - "package.json"
       - "pnpm-lock.yaml"
       - ".github/workflows/deploy-pages.yml"
+      # The Pages Functions' bindings (the API service binding for company pages).
+      - "wrangler.toml"
   workflow_dispatch:
 
 concurrency:
@@ -90,6 +92,8 @@ jobs:
           # D-394 (owner, Nov 24): company search-as-you-type with worldwide discovery is live.
           # Rollback: set "false" (or remove the line) and redeploy (client/src/pages/explore/useCompanySearch.ts).
           VITE_COMPANY_TYPEAHEAD: "true"
+          # BYOR-release (D-090/D-426); rollback both this and the server manifest flag.
+          VITE_BYOR_LINK: "true"
 
       # REL-rollback-skew (D-212): new client code must not reach an API that is still
       # rolling out (15 to 40 minutes). Wait until /api/health/ready reports this SHA or a

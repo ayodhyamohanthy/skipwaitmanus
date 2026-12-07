@@ -10,8 +10,10 @@
 // preview and the catalog jobs table. Presence is the one referrer fact a
 // public answer may carry (D-360 (5), D-363) and is never availability (D-176).
 import { and, eq, isNull, like, or } from "drizzle-orm";
+import { getDomainWithoutSuffix } from "tldts";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
+import { splitTrailingLocation } from "../shared/jobLocation";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { catalogJobs, companies as companiesTable, companyJobSources } from "../drizzle/schema";
@@ -22,6 +24,8 @@ import { searchCompanies } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { getDb, likeSearchPattern } from "./db";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
+import { loadJobPlaceResolver } from "./jobPlaces";
+import { jobPlaceFilter } from "./jobPlaceFilter";
 
 /** What the input is, before any data is read. */
 export type SearchInputShape = "job-link" | "company-website" | "text";
@@ -84,6 +88,8 @@ export type CatalogJobRow = {
   publishedAt: string | null;
   level: number;
   closedAt: string | null;
+  workMode?: string;
+  locationMatch?: boolean;
 };
 
 function publishedTime(row: CatalogJobRow): number {
@@ -102,6 +108,20 @@ export function searchCatalogJobs(rows: readonly CatalogJobRow[], query: string,
     .map(hit => hit.row);
 }
 
+/**
+ * D-441: with a location, jobs there come first (ranked as usual), then jobs elsewhere fill the answer,
+ * so a seeker sees "none in your location" and the other locations instead of an empty list.
+ */
+export async function rankedSearchJobs(deps: Pick<UniversalSearchDeps, "searchJobs">, query: string, location?: string): Promise<CatalogJobRow[]> {
+  const candidates = await deps.searchJobs(query, SEARCH_JOB_LIMIT * 5);
+  if (!location) return searchCatalogJobs(candidates, query, SEARCH_JOB_LIMIT);
+  const matches = (await loadJobPlaceResolver()).matcher(location);
+  const local = searchCatalogJobs((await deps.searchJobs(query, SEARCH_JOB_LIMIT * 5, location))
+    .filter(row => matches(row.locations, row.workMode)), query, SEARCH_JOB_LIMIT);
+  const elsewhere = searchCatalogJobs(candidates.filter(row => !matches(row.locations, row.workMode)), query, SEARCH_JOB_LIMIT - local.length);
+  return [...local.map(row => ({ ...row, locationMatch: true })), ...elsewhere.map(row => ({ ...row, locationMatch: false }))];
+}
+
 /** The directory rows and the presence ids one search answer needs, read once. */
 export type DirectorySnapshot = {
   companies: readonly AdminCompany[];
@@ -112,8 +132,8 @@ export type UniversalSearchDeps = {
   loadDirectory: () => Promise<DirectorySnapshot>;
   discover: (query: string, clientKey?: string) => Promise<DiscoveryOutcome>;
   preview: (url: string) => Promise<JobLinkPreview>;
-  /** Candidate rows for a text query (bounded); ranking happens here. */
-  searchJobs: (query: string, candidateLimit: number) => Promise<CatalogJobRow[]>;
+  /** Candidate rows for a text query (bounded), only rows naming `location` when given (D-441); ranking happens here. */
+  searchJobs: (query: string, candidateLimit: number, location?: string) => Promise<CatalogJobRow[]>;
   catalogEnabled: () => boolean;
 };
 
@@ -145,7 +165,7 @@ function companyHit(company: AdminCompany, presentIds: ReadonlySet<number>): Sea
   };
 }
 
-function jobHit(row: CatalogJobRow, presentIds: ReadonlySet<number>): SearchJobHit {
+function jobHit(row: CatalogJobRow, presentIds: ReadonlySet<number>, locationDetails: boolean): SearchJobHit {
   return {
     id: row.id,
     companySlug: row.companySlug,
@@ -156,6 +176,7 @@ function jobHit(row: CatalogJobRow, presentIds: ReadonlySet<number>): SearchJobH
     publishedAt: row.publishedAt,
     level: row.level,
     referrerPresence: presentIds.has(row.companyId) ? "present" : "none",
+    ...(locationDetails && row.locationMatch !== undefined ? { locationMatch: row.locationMatch } : {}),
   };
 }
 
@@ -195,7 +216,7 @@ async function discoverSafely(deps: UniversalSearchDeps, query: string, clientKe
  * companies, worldwide candidates and open catalog jobs. Every branch parses
  * with the shared strict schema before it leaves.
  */
-export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string): Promise<SearchResponse> {
+export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string, location?: string, locationDetails = false): Promise<SearchResponse> {
   const query = rawQuery.trim();
   const shape = classifySearchInput(query);
   const snapshot = await deps.loadDirectory();
@@ -217,11 +238,17 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     let discovered: DiscoveredCompany[] = [];
     let discoveryState: "ok" | "degraded" | undefined;
     if (!owner && host) {
-      const label = workDomainFor(host).split(".")[0] ?? "";
+      const workDomain = workDomainFor(host);
+      const brand = shape === "company-website" ? getDomainWithoutSuffix(workDomain) : null;
+      const label = brand ?? workDomain.split(".")[0] ?? "";
       const outcome = await discoverSafely(deps, label, clientKey);
       discoveryState = outcome.state;
-      discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" })
-        .filter(candidate => domainMatches(host, candidate.domain) || domainMatches(workDomainFor(host), candidate.domain));
+      const candidates = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
+      discovered = candidates.filter(candidate => domainMatches(host, candidate.domain) || domainMatches(workDomain, candidate.domain));
+      if (!discovered.length && brand) {
+        const match = candidates.find(candidate => getDomainWithoutSuffix(candidate.domain) === brand);
+        if (match) discovered = [match];
+      }
     }
     return searchResponseSchema.parse({
       kind: shape,
@@ -236,26 +263,37 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   }
 
   const bySlug = new Map(snapshot.companies.map(company => [company.slug, company]));
-  const companies = searchCompanies(snapshot.companies, query)
+  const companiesFor = (text: string) => searchCompanies(snapshot.companies, text)
     .map(company => bySlug.get(company.slug))
     .filter((company): company is AdminCompany => company !== undefined)
     .slice(0, SEARCH_COMPANY_LIMIT)
     .map(company => companyHit(company, snapshot.presentIds));
-  const outcome = await discoverSafely(deps, query, clientKey);
+  // D-441: "software engineer bengaluru" searches "software engineer" with Bengaluru first, unless the
+  // location box already says where. A company whose own name ends with a place still matches whole.
+  const split = location ? null : splitTrailingLocation(query);
+  const whole = companiesFor(query);
+  const companies = whole.length > 0 || !split ? whole : companiesFor(split.query);
+  const searchText = split && whole.length === 0 ? split.query : query;
+  const effectiveLocation = location ?? (searchText === query ? undefined : split?.location);
+  const outcome = await discoverSafely(deps, searchText, clientKey);
   const discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
-  const jobs = deps.catalogEnabled()
-    ? searchCatalogJobs(await deps.searchJobs(query, SEARCH_JOB_LIMIT * 5), query, SEARCH_JOB_LIMIT).map(row => jobHit(row, snapshot.presentIds))
-    : [];
+  const rankedJobs = catalogState === "ok" ? await rankedSearchJobs(deps, searchText, effectiveLocation) : [];
+  const jobs = rankedJobs.map(row => jobHit(row, snapshot.presentIds, locationDetails));
+  const locationResult: SearchResponse["locationResult"] = locationDetails && effectiveLocation ? {
+    location: effectiveLocation,
+    state: catalogState === "unavailable" ? "unavailable" : rankedJobs.some(row => row.locationMatch === true) ? "matched" : "none",
+  } : undefined;
   const kind: SearchInputKind = companies.length > 0 || discovered.length > 0 ? "company-name" : "job-title";
   return searchResponseSchema.parse({
     kind,
     query,
     companies,
     discovered,
-    ...(COMPANY_DISCOVERY_ENABLED && normalize(query).length >= COMPANY_DISCOVERY_MIN_QUERY ? { discoveryState: outcome.state } : {}),
+    ...(COMPANY_DISCOVERY_ENABLED && normalize(searchText).length >= COMPANY_DISCOVERY_MIN_QUERY ? { discoveryState: outcome.state } : {}),
     jobLink: null,
     jobs,
     catalogState,
+    ...(locationResult ? { locationResult } : {}),
   });
 }
 
@@ -280,10 +318,19 @@ function parseLocations(value: string): string[] {
 }
 
 /** Candidate rows: verified sources only, listed companies only, open jobs only, bounded before ranking. */
-async function searchCatalogJobRows(query: string, candidateLimit: number): Promise<CatalogJobRow[]> {
+async function searchCatalogJobRows(query: string, candidateLimit: number, location?: string): Promise<CatalogJobRow[]> {
   const db = await getDb();
   if (!db) return [];
   const pattern = likeSearchPattern(query);
+  const eligibility = and(
+    isNull(catalogJobs.closedAt), eq(companyJobSources.status, "verified"), eq(companiesTable.status, "listed"),
+    or(like(catalogJobs.title, pattern), like(catalogJobs.locations, pattern)),
+  );
+  const placeValues = location ? await db.selectDistinct({ locations: catalogJobs.locations, workMode: catalogJobs.workMode })
+    .from(catalogJobs).innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))
+    .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
+    .where(eligibility) : [];
+  const placeFilter = location ? await jobPlaceFilter(location, placeValues, { locations: catalogJobs.locations, workMode: catalogJobs.workMode }) : undefined;
   const rows = await db
     .select({
       id: catalogJobs.id,
@@ -296,16 +343,12 @@ async function searchCatalogJobRows(query: string, candidateLimit: number): Prom
       publishedAt: catalogJobs.publishedAt,
       level: catalogJobs.level,
       closedAt: catalogJobs.closedAt,
+      workMode: catalogJobs.workMode,
     })
     .from(catalogJobs)
     .innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))
-    .innerJoin(companyJobSources, eq(companyJobSources.id, catalogJobs.sourceId))
-    .where(and(
-      isNull(catalogJobs.closedAt),
-      eq(companyJobSources.status, "verified"),
-      eq(companiesTable.status, "listed"),
-      or(like(catalogJobs.title, pattern), like(catalogJobs.locations, pattern)),
-    ))
+    .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
+    .where(and(eligibility, placeFilter))
     .limit(Math.min(Math.max(candidateLimit, 1), 200));
   return rows.map(row => ({
     ...row,
@@ -328,5 +371,5 @@ export function createUniversalSearchDeps(resolveEmployerDomainFromTargetUrl: (u
 
 export function createUniversalSearch(resolveEmployerDomainFromTargetUrl: (url: string) => Promise<string | undefined>) {
   const deps = createUniversalSearchDeps(resolveEmployerDomainFromTargetUrl);
-  return (query: string, clientKey?: string) => runUniversalSearch(query, deps, clientKey);
+  return (query: string, clientKey?: string, location?: string, locationDetails?: boolean) => runUniversalSearch(query, deps, clientKey, location, locationDetails);
 }

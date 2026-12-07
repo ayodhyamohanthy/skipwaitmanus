@@ -3,20 +3,8 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import GoalLandingV9 from "./GoalLandingV9";
-import { landingSnapshot } from "../../../scripts/prerender-public-pages";
-import { askCostLanding } from "@shared/moneyCopy";
-import {
-  GOAL_LANDING_BAND_H2,
-  GOAL_LANDING_BAND_LEAD,
-  GOAL_LANDING_EMPLOYEE_H2,
-  GOAL_LANDING_EMPLOYEE_LEAD,
-  GOAL_LANDING_H1,
-  GOAL_LANDING_HERO_LEAD,
-  GOAL_LANDING_QUOTE,
-  goalLandingFairRules,
-  goalLandingSteps,
-  goalLandingTrust,
-} from "@shared/landingContent";
+import { LANDING_HERO_MIRROR_SCRIPT, landingSnapshot } from "../../../scripts/prerender-public-pages";
+import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "@shared/landingContent";
 
 const flat = (text: string | null) => (text ?? "").replace(/\s+/g, "");
 
@@ -27,43 +15,33 @@ const flat = (text: string | null) => (text ?? "").replace(/\s+/g, "");
 describe("landing first paint matches the goal page (D-048-fix-landing-load-flash)", () => {
   afterEach(() => cleanup());
 
-  it("the snapshot's hero, band, quote and employee copy are the goal landing's", () => {
+  it("the snapshot's header, hero, story band, FAQ and footer copy are the goal landing's", () => {
     const { container } = render(<GoalLandingV9 />);
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
     const page = flat(container.textContent);
-    const snap = flat(doc.querySelector("main")?.textContent ?? null);
+    const snap = flat(doc.querySelector('[data-skipwait-snapshot="landing"]')?.textContent ?? null);
 
     expect(flat(doc.querySelector("h1")?.textContent ?? null)).toBe(flat(GOAL_LANDING_H1));
     expect(flat(container.querySelector("h1")?.textContent ?? null)).toBe(flat(GOAL_LANDING_H1));
-    for (const copy of [GOAL_LANDING_HERO_LEAD, GOAL_LANDING_BAND_H2, GOAL_LANDING_BAND_LEAD, GOAL_LANDING_QUOTE, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD]) {
+    for (const copy of [
+      GLOBAL_LANDING.eyebrow,
+      GLOBAL_LANDING.support,
+      ...GLOBAL_LANDING.choice,
+      GLOBAL_LANDING.beforeSignin,
+      ...GLOBAL_LANDING.qualifier,
+      GLOBAL_LANDING.storyEyebrow,
+      ...GLOBAL_LANDING.storyH2,
+      ...GLOBAL_LANDING.steps.flatMap(step => [step.title, step.body]),
+      GLOBAL_LANDING.fairH3,
+      ...GLOBAL_LANDING.fairParagraphs,
+    ]) {
       expect(snap, `snapshot missing: ${copy.slice(0, 40)}`).toContain(flat(copy));
       expect(page, `page missing: ${copy.slice(0, 40)}`).toContain(flat(copy));
     }
-  });
-
-  it("the snapshot's steps, trust cards and fair rules are the builders the page renders", () => {
-    const { container } = render(<GoalLandingV9 />);
-    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
-    const page = flat(container.textContent);
-    const snap = flat(doc.querySelector("main")?.textContent ?? null);
-    // askCostLanding(false) is the released build's flag state
-    // (VITE_ASK_LEVEL_COST unset); the snapshot pins the same value.
-    const costCopy = askCostLanding(false);
-    for (const step of goalLandingSteps(costCopy)) {
-      expect(snap, `snapshot missing step: ${step.title}`).toContain(flat(step.title));
-      expect(snap, `snapshot missing step body: ${step.title}`).toContain(flat(step.body));
-      expect(page, `page missing step: ${step.title}`).toContain(flat(step.title));
-      expect(page, `page missing step body: ${step.title}`).toContain(flat(step.body));
-    }
-    for (const item of goalLandingTrust(costCopy)) {
-      expect(snap, `snapshot missing trust: ${item.title}`).toContain(flat(item.title));
-      expect(snap, `snapshot missing trust body: ${item.title}`).toContain(flat(item.body));
-      expect(page, `page missing trust: ${item.title}`).toContain(flat(item.title));
-      expect(page, `page missing trust body: ${item.title}`).toContain(flat(item.body));
-    }
-    for (const rule of goalLandingFairRules(costCopy)) {
-      expect(snap, `snapshot missing rule: ${rule.slice(0, 40)}`).toContain(flat(rule));
-      expect(page, `page missing rule: ${rule.slice(0, 40)}`).toContain(flat(rule));
+    // The concept header: plain BETA tag, the three nav entries, the outlined Sign in.
+    for (const label of ["How it goes", "Fair rules", "Give a referral", "Sign in", "BETA"]) {
+      expect(snap, `snapshot header missing: ${label}`).toContain(flat(label));
+      expect(page, `page header missing: ${label}`).toContain(flat(label));
     }
   });
 
@@ -90,6 +68,23 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(landingSnapshot([])).toContain("__swLandingFocus");
   });
 
+  // BUG-1989: on a slow phone the live check found no usable primary action on "/" at all. Both paints carry
+  // the same marked commit and the same working GET form.
+  it("marks the hero's one black commit and search field the same way before and after mount", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+    for (const [source, scope] of [["mounted goal landing", container], ["crawler landing snapshot", doc.querySelector('[data-skipwait-snapshot="landing"]')]] as const) {
+      const primaries = Array.from(scope?.querySelectorAll('[data-g-primary="true"]') ?? []);
+      expect(primaries, source).toHaveLength(1);
+      expect(primaries[0]?.matches('button[type="submit"]'), source).toBe(true);
+      expect(flat(primaries[0]?.textContent ?? null), source).toContain("Search");
+      const form = primaries[0]?.closest("form");
+      expect(form?.getAttribute("action"), source).toBe("/explore");
+      expect(form?.getAttribute("method"), source).toBe("get");
+      expect(form?.querySelector('input[type="search"][name="q"]'), source).not.toBeNull();
+    }
+  });
+
   it("mounting keeps the scroll position the visitor reached on the snapshot", () => {
     const w = window as { __swLandingScrollY?: number };
     w.__swLandingScrollY = 600;
@@ -105,10 +100,46 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(landingSnapshot([])).toContain("__swLandingScrollY");
   });
 
-  it("the snapshot prints no FAQ, no pre-goal landing copy, and exactly one H1", () => {
-    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+  // PR #2047 (CodeQL js/bad-code-sanitization): the hero's inline mirror script lives in
+  // LANDING_HERO_MIRROR_SCRIPT. The generated landing must carry the exact script, once.
+  it("keeps the hero's mirror script exactly once", () => {
+    expect(LANDING_HERO_MIRROR_SCRIPT.startsWith("<script>")).toBe(true);
+    expect(LANDING_HERO_MIRROR_SCRIPT.endsWith("</script>")).toBe(true);
+    expect(LANDING_HERO_MIRROR_SCRIPT.match(/<\/script/g)).toHaveLength(1);
+    for (const html of [landingSnapshot([]), landingSnapshot([], true)]) {
+      expect(html.split(LANDING_HERO_MIRROR_SCRIPT)).toHaveLength(2);
+    }
+  });
+
+  it("prints no definition-list FAQ or pre-goal copy, with one H1 for the whole document", () => {
+    const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
     expect(doc.querySelector("dl")).toBeNull();
+    expect(doc.querySelector('[data-testid="landing-desktop-snapshot"]')?.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.querySelectorAll("h1").length).toBe(0);
     expect(doc.querySelectorAll("h1").length).toBe(1);
-    expect(flat(doc.querySelector("main")?.textContent ?? null)).not.toContain("INTRODUCINGSKIPWAIT.ME");
+    expect(flat(doc.querySelector('[data-skipwait-snapshot="landing"]')?.textContent ?? null)).not.toContain("INTRODUCINGSKIPWAIT.ME");
+  });
+
+  it("keeps the mounted landing and crawler snapshot honest without fetching public activity", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const { container } = render(<GoalLandingV9 />);
+      const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+      const availability = /open to referral requests?|available referrers?|people at these companies|open doors? at launch/i;
+      for (const { source, copy } of [
+        { source: "mounted goal landing", copy: container.textContent ?? "" },
+        { source: "crawler landing snapshot", copy: doc.querySelector('[data-skipwait-snapshot="landing"]')?.textContent ?? "" },
+      ]) {
+        expect(copy, source).toContain(GLOBAL_LANDING.h1Lines[0]);
+        expect(copy, source).not.toMatch(availability);
+        expect(copy, source).not.toMatch(/referral requests accepted/i);
+        expect(copy, source).not.toMatch(/Referrals are free|free\.\s*Always|(?<!Referring is )always free(?! for referrers)|Free job referrals/i);
+        expect(copy, source).not.toMatch(/candidates placed|hires|success stories|testimonials/i);
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

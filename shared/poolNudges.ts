@@ -7,4 +7,5 @@
 //
 // It lives in this leaf module so server/db.ts and the job can both read it
 // without an import cycle; server/poolNudges.ts re-exports it.
-export const POOL_NUDGES_ENABLED = false;
+// D-421 (owner, Nov 30 2026): released. Set it back to false to turn every part off again.
+export const POOL_NUDGES_ENABLED = true;
