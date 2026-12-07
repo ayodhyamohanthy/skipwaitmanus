@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 import { plainTextSnippet } from "./plainText";
-import { fetchGuardedJson, type GuardedFetchFailure, ALLOWED_JOB_SOURCE_HOSTS } from "./fetch";
+import { fetchGuardedJobBoardJson, ALLOWED_JOB_SOURCE_HOSTS } from "./fetch";
 import { parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
 import type { fetch as undiciFetch } from "undici";
 
@@ -103,7 +103,7 @@ export function parseAshbyJobs(payload: unknown): NormalizedCatalogJob[] {
 }
 
 export async function fetchAshbyJobBoard(
-  source: { provider: string; boardToken: string },
+  source: { provider: string; boardToken: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch; host?: string } = {}
 ): Promise<FetchJobBoardResult> {
   if (source.provider !== "ashby") return { ok: false, reason: "invalid_input" };
@@ -118,11 +118,11 @@ export async function fetchAshbyJobBoard(
   }
 
   const url = `https://${host}/posting-api/job-board/${encodeURIComponent(source.boardToken)}`;
-  const res = await fetchGuardedJson(url, { allowedHost: host, fetchImpl: opts.fetchImpl });
-  if (!res.ok) return res;
+  const res = await fetchGuardedJobBoardJson(url, { allowedHost: host, etag: source.etag, fetchImpl: opts.fetchImpl });
+  if (!res.ok || res.notModified) return res;
 
   const parsed = ashbyBoardResponseSchema.safeParse(res.payload);
   if (!parsed.success) return { ok: false, reason: "invalid_payload" };
 
-  return { ok: true, jobs: parseAshbyJobs(parsed.data), bytes: res.bytes };
+  return { ok: true, notModified: false, jobs: parseAshbyJobs(parsed.data), bytes: res.bytes, etag: res.etag };
 }

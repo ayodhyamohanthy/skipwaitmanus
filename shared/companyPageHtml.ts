@@ -42,7 +42,7 @@ const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, characte
 const safeJson = (value: unknown): string => JSON.stringify(value).replace(/</g, "\\u003c");
 
 export function companyPageTitle(company: CompanyPageCompany): string {
-  return `Get referred at ${company.name}`;
+  return `How to get a referral at ${company.name}`;
 }
 
 export function companyPageDescription(company: CompanyPageCompany): string {
@@ -79,7 +79,7 @@ export function companyPageMarkup(company: CompanyPageCompany, jobs: readonly Co
         return `<li><a href="${escapeHtml(job.applyUrl)}" rel="nofollow noopener">${escapeHtml(job.title)}</a>${where ? ` — ${where}` : ""}${day ? ` · posted ${day}` : ""}</li>`;
       }).join("")}</ul>${(jobs?.length ?? 0) > shown.length ? `<p>More jobs are listed on this page.</p>` : ""}`;
   return `<main data-skipwait-snapshot="company"><nav aria-label="Breadcrumb"><a href="/">skipwait.me</a> › <a href="/explore">Companies</a> › ${name}</nav>`
-    + `<h1>Get referred at ${name}.</h1>${company.blurb ? `<p>${escapeHtml(company.blurb)}</p>` : ""}${facts ? `<p>${facts}</p>` : ""}${presence}`
+    + `<h1>How to get a referral at ${name}.</h1>${company.blurb ? `<p>${escapeHtml(company.blurb)}</p>` : ""}${facts ? `<p>${facts}</p>` : ""}${presence}`
     + `<p><a href="/explore?company=${slug}">Request a referral at ${name}</a></p>`
     + `<h2>Open jobs at ${name}</h2>${jobsHtml}`
     + `<p>Your name and resume stay private until an employee accepts. Employees are never paid. No referral is guaranteed. skipwait.me is independent and not affiliated with ${name}.</p>`
