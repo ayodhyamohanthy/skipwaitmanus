@@ -4,6 +4,7 @@ import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import type { ContinuityProofReceipt, ContinuityResult } from "../shared/referrerContinuity";
 import type { CompanySeoSnapshotPayload } from "../server/companySeoSnapshot";
 import type { GroupPlanOrder, GroupPlanAllocation, SendApproval } from "../shared/groupPlan";
+import type { FeedbackDiagnostics, FeedbackStatus, FeedbackType } from "../shared/feedback";
 
 
 export const canonicalPeople = mysqlTable("canonicalPeople", {
@@ -2191,4 +2192,143 @@ export const groupPlanSendApprovals = mysqlTable("groupPlanSendApprovals", {
   foreignKey({ name: "group_plan_send_approval_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("restrict"),
   check("group_plan_send_approval_time_ck", sql`expiresAt > createdAt AND (approvedAt IS NULL OR approvedAt >= createdAt)`),
   check("group_plan_send_approval_request_ck", sql`(state = 'sent') = (requestId IS NOT NULL)`),
+]);
+
+// FEEDBACK-migration (0140): private contracts only; no row consumers or activation.
+const feedbackAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const feedbackAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 24 | 64 | 512 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const feedbackUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 320 | 1000 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+});
+const feedbackUtf8Text = customType<{ data: string; driverData: string }>({
+  dataType: () => "text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+});
+// Uppercase ENUM preserves the full custom SQL type in drizzle-kit's snapshot;
+// its lowercase enum rewriter assumes the closing parenthesis is the final byte.
+const feedbackTypeColumn = customType<{ data: FeedbackType; driverData: string }>({
+  dataType: () => "ENUM('bug_report','feature_request','auth_and_billing','referral_or_company_issue','general_feedback') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+});
+const feedbackStatusColumn = customType<{ data: FeedbackStatus; driverData: string }>({
+  dataType: () => "ENUM('new','triaged','planned','resolved','archived') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+});
+const feedbackUploadStateColumn = customType<{ data: "pending" | "stored" | "consumed" | "delete_pending" | "deleted"; driverData: string }>({
+  dataType: () => "ENUM('pending','stored','consumed','delete_pending','deleted') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+});
+
+export const userFeedback = mysqlTable("userFeedback", {
+  id: int("id").autoincrement().primaryKey(),
+  publicRef: feedbackAsciiVarchar("publicRef", { length: 24 }).notNull(),
+  clientRequestId: feedbackAsciiChar("clientRequestId", { length: 36 }).notNull(),
+  actorDigest: feedbackAsciiChar("actorDigest", { length: 64 }).notNull(),
+  payloadHash: feedbackAsciiChar("payloadHash", { length: 64 }).notNull(),
+  feedbackType: feedbackTypeColumn("feedbackType").notNull(),
+  description: feedbackUtf8Text("description").notNull(),
+  stepsToReproduce: feedbackUtf8Text("stepsToReproduce"),
+  userId: int("userId"),
+  canonicalPersonId: int("canonicalPersonId"),
+  contactEmail: feedbackUtf8Varchar("contactEmail", { length: 320 }),
+  contactEmailVerified: boolean("contactEmailVerified").default(false).notNull(),
+  screenshotKey: feedbackAsciiVarchar("screenshotKey", { length: 512 }),
+  screenshotMime: feedbackAsciiVarchar("screenshotMime", { length: 64 }),
+  screenshotBytes: int("screenshotBytes"),
+  diagnosticsJson: json("diagnosticsJson").$type<FeedbackDiagnostics>(),
+  status: feedbackStatusColumn("status").default("new").notNull(),
+  adminNote: feedbackUtf8Varchar("adminNote", { length: 1000 }),
+  reviewedByUserId: int("reviewedByUserId"),
+  reviewedAt: datetime("reviewedAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  // Drizzle's datetime builder lacks onUpdateNow; this literal emits MySQL's full default/update clause.
+  updatedAt: datetime("updatedAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)`).notNull(),
+}, table => [
+  uniqueIndex("feedback_public_ref_unique").on(table.publicRef),
+  uniqueIndex("feedback_request_unique").on(table.clientRequestId),
+  index("feedback_user_created_idx").on(table.userId, table.createdAt),
+  index("feedback_person_created_idx").on(table.canonicalPersonId, table.createdAt),
+  index("feedback_status_created_idx").on(table.status, table.createdAt),
+  index("feedback_type_created_idx").on(table.feedbackType, table.createdAt),
+  foreignKey({ name: "feedback_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("set null"),
+  check("feedback_ref_ck", sql`REGEXP_LIKE(publicRef, '^FB-[1-9][0-9]{0,20}$', 'c')`),
+  check("feedback_request_ck", sql`REGEXP_LIKE(clientRequestId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')`),
+  check("feedback_digests_ck", sql`REGEXP_LIKE(actorDigest, '^[0-9a-f]{64}$', 'c') AND REGEXP_LIKE(payloadHash, '^[0-9a-f]{64}$', 'c')`),
+  check("feedback_text_ck", sql`CHAR_LENGTH(description) BETWEEN 1 AND 4000 AND (stepsToReproduce IS NULL OR CHAR_LENGTH(stepsToReproduce) <= 4000)
+    AND (feedbackType = 'bug_report' OR stepsToReproduce IS NULL OR stepsToReproduce = '')`),
+  // SET NULL FK columns cannot participate in MySQL CHECKs. Identity/consent binding is API-owned.
+  check("feedback_contact_ck", sql`contactEmailVerified IN (0, 1) AND (contactEmailVerified = 0 OR contactEmail IS NOT NULL)`),
+  check("feedback_screenshot_ck", sql`(screenshotKey IS NULL AND screenshotMime IS NULL AND screenshotBytes IS NULL)
+    OR (screenshotKey IS NOT NULL AND screenshotMime IS NOT NULL AND screenshotBytes IS NOT NULL
+      AND CHAR_LENGTH(screenshotKey) > 0 AND screenshotMime IN ('image/png', 'image/jpeg', 'image/webp') AND screenshotBytes BETWEEN 1 AND 5242880)`),
+  check("feedback_diagnostics_ck", sql`diagnosticsJson IS NULL OR (JSON_TYPE(diagnosticsJson) = 'OBJECT' AND OCTET_LENGTH(CAST(diagnosticsJson AS CHAR CHARACTER SET utf8mb4)) <= 2048)`),
+  check("feedback_time_ck", sql`updatedAt >= createdAt AND (reviewedAt IS NULL OR reviewedAt >= createdAt AND reviewedAt <= updatedAt)`),
+]);
+
+// Register before R2 writes. Retain through uncertain sends and deletion; never cascade with feedback.
+export const feedbackScreenshotUploads = mysqlTable("feedbackScreenshotUploads", {
+  uploadId: feedbackAsciiChar("uploadId", { length: 36 }).notNull().primaryKey(),
+  clientRequestId: feedbackAsciiChar("clientRequestId", { length: 36 }).notNull(),
+  actorDigest: feedbackAsciiChar("actorDigest", { length: 64 }).notNull(),
+  userId: int("userId"),
+  canonicalPersonId: int("canonicalPersonId"),
+  intendedKey: feedbackAsciiVarchar("intendedKey", { length: 512 }).notNull(),
+  actualKey: feedbackAsciiVarchar("actualKey", { length: 512 }),
+  mimeType: feedbackAsciiVarchar("mimeType", { length: 64 }).notNull(),
+  byteSize: int("byteSize").notNull(),
+  state: feedbackUploadStateColumn("state").default("pending").notNull(),
+  consumedFeedbackId: int("consumedFeedbackId"),
+  consumedAt: datetime("consumedAt", { fsp: 3 }),
+  storedAt: datetime("storedAt", { fsp: 3 }),
+  deletePendingAt: datetime("deletePendingAt", { fsp: 3 }),
+  deletedAt: datetime("deletedAt", { fsp: 3 }),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)`).notNull(),
+}, table => [
+  uniqueIndex("feedback_upload_intended_unique").on(table.intendedKey),
+  uniqueIndex("feedback_upload_actual_unique").on(table.actualKey),
+  index("feedback_upload_request_actor_idx").on(table.clientRequestId, table.actorDigest),
+  index("feedback_upload_user_idx").on(table.userId, table.state),
+  index("feedback_upload_person_idx").on(table.canonicalPersonId, table.state),
+  index("feedback_upload_consumed_idx").on(table.consumedFeedbackId),
+  index("feedback_upload_cleanup_idx").on(table.state, table.expiresAt),
+  foreignKey({ name: "feedback_upload_consumed_fk", columns: [table.consumedFeedbackId], foreignColumns: [userFeedback.id] }).onDelete("set null"),
+  check("feedback_upload_uuid_ck", sql`REGEXP_LIKE(uploadId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')
+    AND REGEXP_LIKE(clientRequestId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')`),
+  check("feedback_upload_digest_ck", sql`REGEXP_LIKE(actorDigest, '^[0-9a-f]{64}$', 'c')`),
+  check("feedback_upload_metadata_ck", sql`mimeType IN ('image/png', 'image/jpeg', 'image/webp') AND byteSize BETWEEN 1 AND 5242880`),
+  // Keep the ASCII pattern's CASE/CONCAT encoding explicit on both DDL paths;
+  // otherwise MySQL inserts context-dependent CONVERT nodes into CHECK metadata.
+  check("feedback_upload_keys_ck", sql`REGEXP_LIKE(intendedKey, CONCAT(_ascii'^feedback-screenshots/[0-9]{4}-(0[1-9]|1[0-2])/', uploadId, _ascii'[.]', CASE mimeType WHEN _ascii'image/png' THEN _ascii'png' WHEN _ascii'image/jpeg' THEN _ascii'jpg' WHEN _ascii'image/webp' THEN _ascii'webp' END, _ascii'$'), 'c')
+    AND (actualKey IS NULL OR REGEXP_LIKE(actualKey, CONCAT(_ascii'^', SUBSTRING_INDEX(intendedKey, _ascii'.', 1), _ascii'_[0-9a-f]{8}[.]', SUBSTRING_INDEX(intendedKey, _ascii'.', -1), _ascii'$'), 'c'))`),
+  check("feedback_upload_state_ck", sql`((state = 'pending' AND actualKey IS NULL AND storedAt IS NULL AND consumedAt IS NULL AND deletePendingAt IS NULL AND deletedAt IS NULL)
+    OR (state = 'stored' AND actualKey IS NOT NULL AND storedAt IS NOT NULL AND consumedAt IS NULL AND deletePendingAt IS NULL AND deletedAt IS NULL)
+    OR (state = 'consumed' AND actualKey IS NOT NULL AND storedAt IS NOT NULL AND consumedAt IS NOT NULL AND deletePendingAt IS NULL AND deletedAt IS NULL)
+    OR (state = 'delete_pending' AND deletePendingAt IS NOT NULL AND deletedAt IS NULL)
+    OR (state = 'deleted' AND deletePendingAt IS NOT NULL AND deletedAt IS NOT NULL))
+    AND (actualKey IS NULL) = (storedAt IS NULL) AND (consumedAt IS NULL OR storedAt IS NOT NULL)`),
+  check("feedback_upload_time_ck", sql`expiresAt > createdAt AND updatedAt >= createdAt
+    AND (storedAt IS NULL OR storedAt >= createdAt AND storedAt <= updatedAt)
+    AND (consumedAt IS NULL OR consumedAt >= storedAt AND consumedAt <= updatedAt)
+    AND (deletePendingAt IS NULL OR deletePendingAt >= createdAt AND deletePendingAt <= updatedAt)
+    AND (deletedAt IS NULL OR deletedAt >= deletePendingAt AND deletedAt <= updatedAt)`),
+]);
+
+// One immutable result per admin write, including older writes retried after later triage.
+export const feedbackStatusWrites = mysqlTable("feedbackStatusWrites", {
+  clientRequestId: feedbackAsciiChar("clientRequestId", { length: 36 }).notNull().primaryKey(),
+  actorDigest: feedbackAsciiChar("actorDigest", { length: 64 }).notNull(),
+  payloadHash: feedbackAsciiChar("payloadHash", { length: 64 }).notNull(),
+  feedbackId: int("feedbackId").notNull(),
+  status: feedbackStatusColumn("status").notNull(),
+  adminNote: feedbackUtf8Varchar("adminNote", { length: 1000 }),
+  reviewedByUserId: int("reviewedByUserId").notNull(),
+  reviewedAt: datetime("reviewedAt", { fsp: 3 }).notNull(),
+}, table => [
+  index("feedback_status_write_target_idx").on(table.feedbackId, table.reviewedAt),
+  foreignKey({ name: "feedback_status_write_target_fk", columns: [table.feedbackId], foreignColumns: [userFeedback.id] }).onDelete("cascade"),
+  check("feedback_status_write_uuid_ck", sql`REGEXP_LIKE(clientRequestId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')`),
+  check("feedback_status_write_digests_ck", sql`REGEXP_LIKE(actorDigest, '^[0-9a-f]{64}$', 'c') AND REGEXP_LIKE(payloadHash, '^[0-9a-f]{64}$', 'c')`),
+  check("feedback_status_write_reviewer_ck", sql`reviewedByUserId > 0`),
 ]);
