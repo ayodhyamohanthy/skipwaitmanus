@@ -193,20 +193,43 @@ Record SQL checksum and guarded production apply/schema/readiness evidence befor
 original Drizzle/store consumers land. SQL merge/local MySQL is not that proof.
 Rollback leaves tables/data intact; drift uses a new reviewed forward migration.
 
-## 6. Original runtime contract and recovery (proposed, not existing exports)
+## 6. Locked store contracts and required runtime recovery
 
-Derive persistence types from Drizzle and source types from shared strict Zod.
-Proposed store operations: `enqueueBatch`, `reserveRequest`, `commitPage`,
-`recordSourceFailure`, `claimDueCandidates`, `completeCandidate`. Define their
-typed input/output/error schemas and red tests before implementation; no loose
-record bags or raw provider payload in storage/logs. Queue fields are public
-company/board facts only: no archive job URL, query, PII or customer/account ID.
+`server/boardDiscoveryRows.ts` exports strict candidate/month/cursor/source state
+schemas and `decodeBoardDiscoveryCandidate`, `decodeBoardDiscoveryMonth`,
+`decodeBoardDiscoveryCursor`, `decodeBoardDiscoverySource`. Raw row types derive
+from the four Drizzle exports; BIGINT reads accept exact decimal CAST selections
+or bigint, reject unsafe generated IDs, and normalize dates, binary owners and
+canonical scopes. Invalid persisted authority raises a closed sanitized storage
+error. Source types remain the shared strict Zod contracts.
+
+`server/boardDiscoveryStoreContracts.ts` exports `BoardDiscoveryStore` with seven
+required typed methods: `readProgress`, `enqueueBatch`, `reserveRequest`,
+`commitPage`, `recordSourceFailure`, `claimDueCandidates`, `completeCandidate`.
+Each has strict input/result schemas and inferred types. `readProgress` reads one
+explicit `{source, month, scope, now}` key, refuses future months and returns a
+validated cursor or null. It creates no row, lease or budget charge; off/policy
+checks precede store construction and operational reads. Its snapshot chooses
+the next step but confers no dispatch authority; reservation rechecks the locked
+cursor CAS. These modules supply contracts/decoders, not SQL runtime or admission.
+Queue fields are public company/board facts only: no archive job URL, query, PII,
+customer/account ID or raw provider payload in storage/logs.
 
 `reserveRequest` locks source then month/cursor, checks policy/flag/budget/time,
 increments requestsUsed and page dispatches BEFORE network and returns a fenced
-request sequence. Unknown send outcome remains consumed. Use a hard 15-second
+request sequence. `BoardDiscoveryRequest` discriminates metadata/count/page and
+binds source/month/scope, page, owner, source fence/sequence, expiry and pinned
+collection/count state. Its cursorVersion and requestsUsed/dataDispatches/attempt
+counters are post-reservation; the first attempt counts toward the three-attempt
+step ceiling, and success resets attempts for the next step. `commitPage` accepts
+typed metadata/count/page successes to pin metadata, record counts or enqueue and
+advance a page transactionally. Unknown send outcome remains consumed. Use a hard 15-second
 abort deadline, a source lease of at least 60 seconds and a 5-second safety gap
 after uncertain lease expiry; never overlap a prior request or evade its block.
+Unknown/crashed sends also retain at least the one-hour failure cooldown. Read a
+fresh injected application clock after acquiring locks and again before commit;
+crossing lease expiry rolls back all mutations. Never authorize from stale input
+time or compare application leases with DB NOW().
 No stale worker can dispatch/commit after its fence expires. `commitPage` checks
 source fence/sequence and cursor version, enqueues the full validated batch and
 advances the pinned cursor in ONE transaction. Failure rolls it all back, not
@@ -225,7 +248,14 @@ Candidates are claimed by fenced CAS, at most once per UTC month after failed
 proof (`lastTriedMonth`, nextEligibleAt at next UTC month); replay cannot reset
 eligibility. Transport retries follow source cooldown/budget separately. An
 expired proof worker cannot finalize or admit; persist validated proof intent,
-then recheck candidate identity/fence inside the existing admission transaction.
+retaining outcome `proving` and its active lease. `completeCandidate` does not
+mark a successful proof proven or clear that lease. The integration-owned
+`BoardDiscoveryCandidateProofTransaction.withLockedCandidateProof` adapter must
+recheck candidate identity/fence and the exact persisted intent inside the existing
+admission transaction, with fresh-clock checks before admission and commit; only
+authoritative admission may finalize proven/clear the lease. This is a typed seam,
+not an implemented admission hook. Expired well-formed receipts permit only a
+matching durable replay lookup, never new dispatch or mutation authority.
 Lost admission response is reconciled through the existing unique source plus
 official domain/evidence, not a second company/source writer. Completion response
 loss replays the same outcome; no duplicate source, cap charge or catalog row.
@@ -302,7 +332,54 @@ and Sentry for 24 hours. Roll back to false on policy/budget/proof drift, preser
 candidates, monthly cursors, consumed budget and cooldown; never blind-retry sends.
 Status: docs/registry ruling takeover — GPT-6.1 Sol · cc84 — December 5, 2026 — [PR #2116](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2116), main `4ab03d536` integrated in `d4846699b`, source-policy disposition independently checked; exact-head CI/landing, runtime, migration and release remain unverified; switch off.
 
+## Continuation read receipt — 2026-12-06
+
+GPT-6.1 Sol · b873: checked main `af18cfb00` after the primary preflight at
+`8c9fed53`; read `docs/BRIEF.md`, `docs/PRD.md`, `AGENTS.md`, `COLLABORATION.md`,
+`docs/BUILD_CONTINUITY.md`, this packet, the `SEARCH-board-discovery` assignment
+and `docs/DECISIONS.md` D-473–D-477, including D-475's fresh store carrier.
+Prior published outcome `b5b7119d0` (7982) is a takeover marker only, after
+main integration `f81b3fcbe`; no prior-session continuity is claimed.
+Next contract/store paths from `docs/plans/assignments.json` are
+`shared/boardDiscovery.ts`, `shared/boardDiscovery.test.ts`,
+`server/boardDiscoveryStore.ts`, `server/boardDiscoveryStore.test.ts`,
+`drizzle/schema.ts` and `server/schemaReconcile.ts`: strict 0137 models,
+durable monthly budget/cursor/backoff and SELECT-only readiness remain work.
+Section 1's existing 10/10 precheck and L1 proven-jobs → demand-to-supply goal
+govern that build; this checkpoint supplies integration/docs only.
+
+## Model/readiness read receipt — 2026-12-07
+
+GPT-6.1 Sol · 4b51: this bounded worker checkpoint uses the officially claimed
+`agent/queue/search-board-discovery-store` at integrated HEAD `b388720af`.
+Read BRIEF, PRD, AGENTS, COLLABORATION, the current decisions through D-478
+(including D-475's carrier), this packet §§1/5/6/8, immutable 0137, the current
+Drizzle models, readiness declarations and their callers/tests before logic.
+Section 1's 10/10 intent applies: seekers need real public jobs without unsafe or
+duplicate source admission; lossless persisted identities, budgets, cursors,
+leases and cooldowns must survive retry/restart. This step models that exact
+storage and refuses readiness for any missing table/column using SELECT only.
+It supplies no discovery runtime, UI, source request, policy/flag change or
+activation. The primary session's December 7 recheck of the official Common Crawl
+robots.txt, terms and FAQ confirms §3's bounded metadata-only build disposition;
+it authorizes no harvest or activation.
+
+Production prerequisite receipt (primary session audit, December 7):
+[guarded 0137 application and migration gate](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47454939635/job/145468711512)
+on `89669349168399c5f3d7845f9809897d1919bf19` completed, followed by
+[canonical exact-SHA readiness with direct origin closed](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47454939635/job/145469011467).
+A later [checksum-matched already-applied skip](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47843769391/job/146718981333)
+on `01abb0176cc090113885fc812fb91d96846b7ddb` matches SQL SHA-256
+`23d95497465e2f0c2d058a4b6b7b313358221b2b6b7adfd6b47225fdec25211b`.
+The immutable guard compares existing definitions before CREATE and refuses drift;
+these logs establish successful guarded production schema application, matching
+checksum and canonical readiness, satisfying §5's prerequisite. They do not claim
+a post-create comparison or absence of subsequent drift; no new production read
+or circular requirement for this checkpoint to be live first is introduced.
+
 ## Status
 
-SEARCH-board-discovery-migration: `0137_board_discovery.sql` and isolated MySQL proof implemented — GPT-6.1 Sol · 51d5 — 2026-12-05 — PR #2123, branch `agent/queue/search-board-discovery-migration`; local MySQL 8.0.46 proof 32/32, typecheck, migration lint, deploy-trigger, token and scope checks passed. SQL SHA-256 `23d95497465e2f0c2d058a4b6b7b313358221b2b6b7adfd6b47225fdec25211b`. Exact-head required CI pending; production apply/checksum/schema/readiness remain unverified. Generated-id safe-integer enforcement remains for future strict store reads.
+SEARCH-board-discovery: GPT-6.1 Sol · 4b51 — 2026-12-07 — 0137 model/readiness + strict Rows/StoreContracts checkpoint: 209/209 focused parser/contract tests, 153/153 schema/regressions, scoped ES5 TypeScript and whitespace checks passed. SQL runtime/concurrency, transport composition/latest edge-fix validation, full gate, required CI and release remain unverified; switch off.
+
+SEARCH-board-discovery-migration: `0137_board_discovery.sql` and isolated MySQL proof implemented — GPT-6.1 Sol · 51d5 — 2026-12-05 — PR #2123, branch `agent/queue/search-board-discovery-migration`; local MySQL 8.0.46 proof 32/32, typecheck, migration lint, deploy-trigger, token and scope checks passed. SQL SHA-256 `23d95497465e2f0c2d058a4b6b7b313358221b2b6b7adfd6b47225fdec25211b`. December 7 primary audit above verifies successful guarded production schema application, matching checksum and canonical readiness. Generated-id safe-integer enforcement remains for strict store reads; runtime and activation proof remain separate.
 
