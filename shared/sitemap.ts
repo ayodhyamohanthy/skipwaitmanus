@@ -31,6 +31,8 @@ export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; pr
   { path: "/linkedin-referral-message-examples", changefreq: "monthly", priority: "0.7" },
   { path: "/referral-vs-cold-application", changefreq: "monthly", priority: "0.7" },
   { path: "/job-referral-platform-india", changefreq: "monthly", priority: "0.7" },
+  { path: "/hi/job-referral-kaise-maange", changefreq: "monthly", priority: "0.6" },
+  { path: "/hi/job-referral-platform", changefreq: "monthly", priority: "0.6" },
   // Follows shared/publicRoutes.ts: /how-it-works is listed only while MOBILE_LANDING_V2 is on (D-414 rule 5).
   ...(MOBILE_LANDING_V2 ? [{ path: "/how-it-works", changefreq: "monthly", priority: "0.6" }] : []),
   { path: "/about", changefreq: "monthly", priority: "0.4" },
