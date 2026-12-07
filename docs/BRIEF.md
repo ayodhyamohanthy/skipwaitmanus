@@ -48,6 +48,7 @@ Sources: `docs/DECISIONS.md` (latest owner rulings; frozen until reopened, D-225
 - **Release proof.** Deploys are path-filtered and wait for target main CI before migrations/uploads. Red, missing, skipped or superseded evidence refuses release. Retry/recovery: [`docs/DEPLOY.md`](DEPLOY.md). Verify web/API against expected deployed SHA, readiness and active revision; inspect changed UI at 1280/390. Clean task branches after live check (`node scripts/branch-cleanup.mjs --apply --only <id>`). Mark done only with exact release evidence.
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
 - Actions §6; map `AGENTS.md`; outcomes and resume suggestions off.
+- [Global landing continuation](plans/LANDING-global-trust.md): #2321 merged as `628ede1f`, but acceptance is incomplete. Existing FIFO row returns to `todo`, checked D-478, with a fresh uncreated carrier for the packet's bounded repairs and canonical demo `/`→own-home proof. Preserve the later exact concept; prior deployment/46-test baseline is not repaired acceptance. Docs-only registration supplies no runtime pass or new approval.
 
 ## Group Plan
 

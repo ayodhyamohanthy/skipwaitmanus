@@ -18295,20 +18295,30 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/OPS-seo-what-is.md",
-      "syncedTo": "D-477",
-      "status": "in-review",
+      "packet": "docs/plans/LANDING-global-trust.md",
+      "syncedTo": "D-478",
+      "status": "todo",
       "epic": "ROADMAP",
       "id": "LANDING-global-trust",
       "title": "Global landing: dotted globe, two clear actions (Search, I can refer at my company), motion controls, landing-only trust explanation",
-      "tier": 3,
+      "tier": 2,
       "lane": "landing-global-trust",
-      "branch": "agent/queue/global-trust-landing",
+      "branch": "agent/queue/global-trust-landing-acceptance-20261207",
       "dependsOn": [],
       "owns": [
         "docs/plans/LANDING-global-trust.md",
         "docs/plans/assignments.json",
         "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/DECISIONS.md",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "client/index.html",
+        "client/src/main.tsx",
+        "client/src/bootLandingEarlyReveal.test.ts",
+        "client/src/bootSnapshotReveal.test.ts",
+        "client/src/pages/Home.tsx",
+        "client/src/components/CookieConsent.tsx",
         "client/src/pages/GoalLandingV9.tsx",
         "client/src/pages/goal/home/GoalMobileLanding.tsx",
         "client/src/pages/goal/home/HeroLogoSlot.tsx",
@@ -18318,6 +18328,8 @@
         "client/src/pages/goal/home/GlobalLandingTrust.tsx",
         "shared/landingContent.ts",
         "scripts/prerender-public-pages.tsx",
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts",
         "client/src/index.css",
         "client/public/brand/landing/globe.svg",
         "client/public/brand/landing/README.md",
@@ -18333,7 +18345,7 @@
         "client/src/pages/goal/home/globalLanding.test.tsx",
         "e2e/mobile-v2-release.e2e.ts"
       ],
-      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+      "note": "Coordinator request Dec 6 2026 from Manicule audit. Dec 7 continuation: PR #2321 merged as 628ede1f (final head 13099592), but acceptance remains incomplete. Correct packet/tier/sync and use a fresh uncreated carrier under D-373 (6); preserve this row's FIFO position and existing ownership. Remaining scope: shared responsive search/query/focus tree, SEARCH_QUERY_MAX, initial HTML semantics/unique IDs, desktop consent clearance, dynamic reduced motion, own-acceptance privacy and imported money copy, bounded critical reveal/font repair, and canonical signed-in / to own-home checks through the existing demo navigate workflow at 1280/390. No runtime fix, new claim, completion or policy is supplied by registration."
     }
   ]
 }
