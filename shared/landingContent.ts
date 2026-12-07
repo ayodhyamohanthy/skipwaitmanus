@@ -10,7 +10,7 @@
  * Nothing here may state an outcome, count, or identity that the product does
  * not produce itself.
  */
-import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, REFERRERS_NEVER_PAID, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
+import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
 
 /** The first-pack claim, from the catalog the server sells (POSTMERGE-oct22 #534). */
@@ -305,6 +305,8 @@ export type LandingContent = {
   fairEmployerProcess: string;
   footerBlurb: string;
   footerCols: Array<{ title: string; links: Array<[string, string]> }>;
+  /** The request-level allowance copy the step/trust/fair builders weave in; a twin carries its own translation (moneyCopy stays English-only). */
+  costCopy: { stepBody: string; waitBody: string; fairRule: string };
   global: typeof GLOBAL_LANDING;
   goalH1: string;
   steps(costCopy: { stepBody: string }): Array<{ title: string; body: string }>;
@@ -349,6 +351,7 @@ export const LANDING_EN: LandingContent = {
   fairEmployerProcess: GOAL_LANDING_FAIR_EMPLOYER_PROCESS,
   footerBlurb: GOAL_LANDING_FOOTER_BLURB,
   footerCols: GOAL_FOOTER_COLS,
+  costCopy: LANDING_REFERRAL_COST,
   global: GLOBAL_LANDING,
   goalH1: GOAL_LANDING_H1,
   steps: goalLandingSteps,
