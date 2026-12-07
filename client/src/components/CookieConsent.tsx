@@ -2,6 +2,7 @@ import Clarity from "@microsoft/clarity";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { isClarityActive } from "@/lib/clarity";
+import { useLandingContent } from "@/lib/landingLocale";
 
 const STORAGE_KEY = "skipwait:cookie-consent";
 
@@ -59,7 +60,9 @@ export function applyAnalyticsConsent(choice: CookieConsentChoice | null): void 
 const BAR_CHOICE_CLASS = "inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
 
 function CookieWords({ className }: { className: string }) {
-  return <p className={className}><strong>Cookies, honestly.</strong> Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads. <Link href="/privacy" className="underline">Privacy</Link></p>;
+  // I18N-es-pt-landing: locale landings render the banner in the locale's copy; everywhere else the context default is the English singleton, byte-identical.
+  const { global } = useLandingContent();
+  return <p className={className}><strong>{global.cookieStrong}</strong> {global.cookieBody} <Link href="/privacy" className="underline">Privacy</Link></p>;
 }
 
 /**
@@ -69,6 +72,7 @@ function CookieWords({ className }: { className: string }) {
  * phone landing's slim in-flow bar (layout only).
  */
 export default function CookieConsent({ variant = "card" }: { variant?: "card" | "bar" } = {}) {
+  const { global } = useLandingContent();
   const [visible, setVisible] = useState(() => readCookieConsent() === null);
   const bannerRef = useRef<HTMLDivElement | null>(null);
   const [bannerHeight, setBannerHeight] = useState(0);
@@ -105,8 +109,8 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
       <div role="dialog" aria-label="Cookie choices" data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
         <CookieWords className="text-[12px] leading-[1.35] text-g-ink" />
         <div className="mt-1 flex justify-end gap-2">
-          <button type="button" onClick={() => save("essential")} className={BAR_CHOICE_CLASS}>Essential only</button>
-          <button type="button" onClick={() => save("all")} className={BAR_CHOICE_CLASS}>Accept all</button>
+          <button type="button" onClick={() => save("essential")} className={BAR_CHOICE_CLASS}>{global.cookieEssential}</button>
+          <button type="button" onClick={() => save("all")} className={BAR_CHOICE_CLASS}>{global.cookieAcceptAll}</button>
         </div>
       </div>
     );
@@ -123,8 +127,8 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
       <div ref={bannerRef} role="dialog" aria-label="Cookie choices" className="g-scope fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] mx-auto max-w-xl rounded-g-popover border border-g-control-edge bg-g-surface p-5 shadow-g-popover max-gdesk:inset-x-0 max-gdesk:bottom-0 max-gdesk:max-w-none max-gdesk:rounded-none max-gdesk:border-x-0 max-gdesk:border-b-0 max-gdesk:border-g-hairline max-gdesk:px-4 max-gdesk:pt-2 max-gdesk:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-gdesk:shadow-none max-gdesk:[body:has([data-goal-bottom-bar])_&]:bottom-14 gdesk:bottom-[max(1.5rem,env(safe-area-inset-bottom))] gdesk:[body:has([data-testid=goal-drawer][data-state=open])_&]:right-[calc(var(--g-drawer-w)+0.75rem)] [[aria-hidden=true]_&]:hidden">
         <CookieWords className="text-g-body text-g-ink max-gdesk:text-g-meta" />
         <div className="mt-4 flex flex-wrap justify-end gap-2 max-gdesk:mt-2">
-          <button type="button" onClick={() => save("essential")} className={CHOICE_CLASS}>Essential only</button>
-          <button type="button" onClick={() => save("all")} className={CHOICE_CLASS}>Accept all</button>
+          <button type="button" onClick={() => save("essential")} className={CHOICE_CLASS}>{global.cookieEssential}</button>
+          <button type="button" onClick={() => save("all")} className={CHOICE_CLASS}>{global.cookieAcceptAll}</button>
         </div>
       </div>
     </>
