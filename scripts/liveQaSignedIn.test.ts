@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { bugsFromSummary } from "./qa-file-bugs.mjs";
+import { bugsFromSummary, planIssueActions } from "./qa-file-bugs.mjs";
 import {
   ACCOUNTS, ORIGIN, ROUTES, VIEWPORTS, captureName, exitCodeOf, judgeRoute, markdownOf, parseRoles, redactor, runLiveQa, signInMessage,
 } from "./live-qa-signed-in.mjs";
@@ -18,23 +18,42 @@ const EMPLOYER_PW = "employer-fixture-password-03";
 const API_SHA = "a".repeat(40);
 const WEB_SHA = "b".repeat(40);
 
-type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; signOutVisible?: boolean; throws?: string; savedStatus?: number; savedNetworkFailure?: boolean; savedRenderError?: boolean; savedNeverSettles?: boolean; savedSideways?: boolean };
+type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; signOutVisible?: boolean; throws?: string; savedStatus?: number; savedNetworkFailure?: boolean; savedRenderError?: boolean; savedNeverSettles?: boolean; savedSideways?: boolean; homeNeverSettles?: boolean; homeRenderError?: boolean; homeDisappears?: boolean; homePathAfterSettle?: string };
 type ScreenshotOptions = { path: string; fullPage: boolean; animations?: "disabled" | "allow" };
 type ReadResponse = { status: () => number; ok: () => boolean; url: () => string; request: () => { method: () => string } };
+type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+type IdentityScript = { status?: number; body?: JsonValue; throws?: string; jsonError?: string };
+type IdentityReadOptions = { failOnStatusCode: boolean; maxRedirects: number; timeout: number; headers: Record<string, string> };
+const OWN_HOMES = {
+  seeker: { path: "/explore", ready: '[data-skipwait-screen="find-a-referral"] [data-testid="goal-directory-summary"], [data-skipwait-screen="find-a-referral"] [data-testid="goal-empty-state"]' },
+  referrer: { path: "/referrer-home", ready: '[data-skipwait-screen="referrer-home"] #referrer-requests-heading' },
+} as const;
+const identityBody = (email: string = ACCOUNTS.seeker.email, id = 21) => ({ result: { data: { json: { id, email } } } });
 
 /** A fake Playwright: records every call so the tests can prove what was (and was not) requested. */
-function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Record<string, number>, pages = {} as Record<string, PageScript>, echoPasswordInError = false } = {}) {
+function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Record<string, number>, pages = {} as Record<string, PageScript>, identities = {} as Record<string, IdentityScript[]>, echoPasswordInError = false } = {}) {
   const calls: string[] = [];
   const files = new Map<string, string>();
   const lines: string[] = [];
   const summaries: string[] = [];
   const outputs: string[] = [];
   const screenshots: ScreenshotOptions[] = [];
+  const identityReads: { url: string; options: IdentityReadOptions }[] = [];
   const launch = async () => ({
     newContext: async () => {
-      let role = "";
+      let role = "", identityRead = 0;
       return {
         request: {
+          get: async (url: string, options: IdentityReadOptions) => {
+            calls.push(`GET ${url} ${role} ${++identityRead}`);
+            identityReads.push({ url, options });
+            const script = identities[role]?.[identityRead - 1] ?? {};
+            if (script.throws) throw new Error(script.throws);
+            return { status: () => script.status ?? 200, json: async () => {
+              if (script.jsonError) throw new Error(script.jsonError);
+              return Object.hasOwn(script, "body") ? script.body : identityBody(`${role}@reviewer.skipwait.me`, role === "seeker" ? 21 : 22);
+            } };
+          },
           post: async (url: string, opts: { data: { email: string; password: string } }) => {
             role = opts.data.email.split("@")[0];
             calls.push(`POST ${url} ${opts.data.email}`);
@@ -43,16 +62,16 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
         },
         newPage: async () => {
           const handlers: Record<string, (arg: unknown) => void> = {};
-          let width = 0, current = "", menuOpen = false, savedOpen = false, savedSettled = false;
+          let width = 0, current = "", navigationRoute = "", menuOpen = false, savedOpen = false, savedSettled = false;
           let savedResponse: (() => void) | undefined;
           const appeared = new Set<string>(); // QA-account-menu-wait: a late button shows once waited for
-          const pageScript = () => pages[`${role}${current}@${width}`] ?? pages[`${role}${current}`] ?? {};
+          const pageScript = () => pages[`${role}${navigationRoute}@${width}`] ?? pages[`${role}${navigationRoute}`] ?? {};
           return {
             setViewportSize: async (v: { width: number }) => { width = v.width; },
             on: (event: string, fn: (arg: unknown) => void) => { handlers[event] = fn; },
             goto: async (url: string) => {
               calls.push(`GOTO ${url} ${width}`);
-              current = new URL(url).pathname;
+              current = navigationRoute = new URL(url).pathname;
               savedOpen = false; savedSettled = false;
               const s = pages[`${role}${current}@${width}`] ?? pages[`${role}${current}`] ?? {};
               if (s.throws) throw new Error(echoPasswordInError ? `${s.throws} ${SEEKER_PW}` : s.throws);
@@ -64,6 +83,11 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
               return { status: () => s.status ?? 200 };
             },
             waitForLoadState: async () => { if (savedOpen) calls.push(`IDLE Saved alerts ${role}${current}@${width}`); },
+            waitForURL: async (expected: string, opts: { timeout: number; waitUntil: string }) => {
+              calls.push(`WAIT own home ${role}@${width} ${expected} ${opts.timeout}`);
+              current = pageScript().finalPath ?? (role === "seeker" ? OWN_HOMES.seeker.path : OWN_HOMES.referrer.path);
+              if (new URL(current, ORIGIN).href !== expected) throw new Error(`unexpected private destination ${current}`);
+            },
             waitForResponse: (predicate: (response: ReadResponse) => boolean, opts: { timeout: number }) => new Promise<ReadResponse>((resolve, reject) => {
               calls.push(`WAIT saved response ${role}${current}@${width} ${opts.timeout}`);
               savedResponse = () => {
@@ -75,9 +99,21 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
               };
             }),
             title: async () => `Title ${current}`,
-            url: () => `${ORIGIN}${current}`,
+            url: () => new URL(current, ORIGIN).href,
             evaluate: async () => Boolean(pageScript().sideways || (savedOpen && pageScript().savedSideways)),
             locator: (selector: string) => {
+              if (Object.values(OWN_HOMES).some(home => home.ready === selector)) {
+                const ready = {
+                  first: () => ready,
+                  waitFor: async (opts: { state: string; timeout: number }) => {
+                    calls.push(`SETTLE own home ${role}${current}@${width} ${opts.timeout}`);
+                    if (pageScript().homeNeverSettles || pageScript().homeRenderError) throw new Error("private home is loading or failed");
+                    if (pageScript().homePathAfterSettle) current = pageScript().homePathAfterSettle ?? current;
+                  },
+                  isVisible: async () => !pageScript().homeDisappears,
+                };
+                return ready;
+              }
               if (selector !== '[data-skipwait-saved-alerts="live"]') throw new Error("unexpected selector");
               const terminal = {
                 or: () => terminal, first: () => terminal,
@@ -153,11 +189,157 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
     log: (line: string) => { lines.push(line); },
     outDir: "live-qa",
   };
-  return { io, calls, files, lines, summaries, outputs, screenshots };
+  return { io, calls, files, lines, summaries, outputs, screenshots, identityReads };
 }
 const run = (h: ReturnType<typeof harness>, extra: object = {}) =>
   runLiveQa({ roles: ["seeker", "referrer"], passwords: { seeker: SEEKER_PW, referrer: REFERRER_PW }, trigger: "workflow_dispatch", ...h.io, ...extra });
 const everything = (h: ReturnType<typeof harness>) => [...h.lines, ...h.summaries, ...h.outputs, ...h.files.values()].join("\n");
+
+describe("canonical root own-home journey", () => {
+  it("verifies the same exact demo identity around each settled home at both widths before capturing and checking Sign out", async () => {
+    const h = harness();
+    const { code, summary } = await run(h);
+    expect(code).toBe(0);
+    expect(h.identityReads).toHaveLength(8);
+    expect(h.identityReads).toEqual(Array.from({ length: 8 }, () => ({
+      url: `${ORIGIN}/api/trpc/auth.me`,
+      options: { failOnStatusCode: false, maxRedirects: 0, timeout: 30000, headers: { "cache-control": "no-cache" } },
+    })));
+    for (const role of ["seeker", "referrer"] as const) {
+      const ownHome = OWN_HOMES[role].path;
+      const result = summary.roles.find((r: { role: string }) => r.role === role);
+      expect(result.complete).toBe(true);
+      expect(result.routes.filter((r: { route: string }) => r.route === "/")).toMatchObject(VIEWPORTS.map(({ width }) => ({
+        route: "/", width, status: 200, title: `Title ${ownHome}`, finalPath: ownHome,
+        capture: `${role}/home-${width}.png`, accountMenuCapture: `${role}/home-${width}-account-menu.png`, fails: [], findings: [],
+      })));
+      for (const [index, { width }] of VIEWPORTS.entries()) {
+        const identityBefore = h.calls.indexOf(`GET ${ORIGIN}/api/trpc/auth.me ${role} ${index * 2 + 1}`);
+        const navigation = h.calls.indexOf(`GOTO ${ORIGIN}/ ${width}`, identityBefore);
+        const redirected = h.calls.indexOf(`WAIT own home ${role}@${width} ${ORIGIN}${ownHome} 30000`);
+        const settled = h.calls.indexOf(`SETTLE own home ${role}${ownHome}@${width} 10000`);
+        const identityAfter = h.calls.indexOf(`GET ${ORIGIN}/api/trpc/auth.me ${role} ${index * 2 + 2}`);
+        const capture = h.calls.indexOf(`SCREENSHOT live-qa/${role}/home-${width}.png`);
+        expect(navigation).toBeGreaterThan(identityBefore);
+        expect(redirected).toBeGreaterThan(navigation);
+        expect(settled).toBeGreaterThan(redirected);
+        expect(identityAfter).toBeGreaterThan(settled);
+        expect(capture).toBeGreaterThan(identityAfter);
+        expect(h.calls.indexOf(`CLICK Account menu ${role}${ownHome}@${width}`, capture)).toBeGreaterThan(capture);
+        expect(h.screenshots).toContainEqual({ path: `live-qa/${role}/home-${width}.png`, fullPage: true, animations: "disabled" });
+      }
+    }
+    expect(h.calls.filter(c => /^(POST|PUT|PATCH|DELETE) /.test(c))).toEqual([
+      `POST ${ORIGIN}/api/auth/reviewer/sign-in ${ACCOUNTS.seeker.email}`,
+      `POST ${ORIGIN}/api/auth/reviewer/sign-in ${ACCOUNTS.referrer.email}`,
+    ]);
+    expect(h.calls.filter(c => c.startsWith("GET ")).every(c => c.startsWith(`GET ${ORIGIN}/api/trpc/auth.me `) || c === `GET ${ORIGIN}/api/seeker-alerts`)).toBe(true);
+    expect(h.calls.some(c => c.startsWith("CLICK Sign out"))).toBe(false);
+    expect(everything(h)).not.toContain("@reviewer.skipwait.me");
+    expect(JSON.parse(h.files.get("live-qa/summary.json") ?? "{}")).toEqual(summary);
+  });
+
+  it.each([
+    { label: "superjson", body: identityBody() },
+    { label: "plain", body: { result: { data: { id: 21, email: ACCOUNTS.seeker.email } } } },
+    { label: "single-call batch", body: [identityBody()] },
+  ])("accepts the current auth.me $label envelope without retaining its fields", async ({ body }) => {
+    const h = harness({ identities: { seeker: [{ body }, { body }, { body }, { body }] } });
+    const { code } = await run(h, { roles: ["seeker"] });
+    expect(code).toBe(0);
+    expect(h.identityReads).toHaveLength(4);
+    expect(everything(h)).not.toContain(ACCOUNTS.seeker.email);
+  });
+
+  it.each([
+    { label: "unauthorized", script: { status: 401 } },
+    { label: "server failure", script: { status: 503 } },
+    { label: "redirect", script: { status: 302 } },
+    { label: "signed out", script: { body: { result: { data: { json: null } } } } },
+    { label: "wrong account", script: { body: identityBody("private-person@example.test") } },
+    { label: "wrong role", script: { body: identityBody(ACCOUNTS.referrer.email) } },
+    { label: "no account ID", script: { body: { result: { data: { json: { email: ACCOUNTS.seeker.email } } } } } },
+    { label: "invalid account ID", script: { body: identityBody(ACCOUNTS.seeker.email, 0) } },
+    { label: "unsafe account ID", script: { body: identityBody(ACCOUNTS.seeker.email, Number.MAX_SAFE_INTEGER + 1) } },
+    { label: "malformed envelope", script: { body: { email: ACCOUNTS.seeker.email } } },
+    { label: "ambiguous batch", script: { body: [identityBody(), identityBody()] } },
+    { label: "request failure", script: { throws: `identity request private-person@example.test ${SEEKER_PW} ?token=private` } },
+    { label: "malformed JSON", script: { jsonError: `identity response private-person@example.test ${SEEKER_PW} ?token=private` } },
+  ])("fails closed on $label before navigation and leaves unchecked route issues open", async ({ script }) => {
+    const h = harness({ identities: { seeker: [script] } });
+    const { code, summary } = await run(h);
+    expect(code).toBe(1);
+    expect(summary.roles[0]).toMatchObject({ role: "seeker", signIn: { ok: true }, complete: false, routes: [
+      { route: "/", width: 1280, capture: null, fails: ["own home: expected demo identity could not be verified before navigation"] },
+    ] });
+    expect(h.calls[h.calls.indexOf(`GET ${ORIGIN}/api/trpc/auth.me seeker 1`) + 1]).toBe(`POST ${ORIGIN}/api/auth/reviewer/sign-in ${ACCOUNTS.referrer.email}`);
+    expect(h.screenshots.some(s => s.path.startsWith("live-qa/seeker/"))).toBe(false);
+    expect(summary.roles[1].complete).toBe(true);
+    expect(everything(h)).not.toMatch(/private-person|@reviewer\.skipwait\.me|token=private|identity request|identity response|seeker-fixture-password/);
+    const actions = planIssueActions({ summary, openIssues: [{ number: 8, body: "<!-- live-qa-key: seeker:/plans -->" }], runUrl: "fixture-run" });
+    expect(actions.some(action => action.kind === "close")).toBe(false);
+    expect(bugsFromSummary(summary).map(bug => bug.key)).toEqual(["seeker:/"]);
+  });
+
+  it.each([
+    { label: "another identity", script: { body: identityBody("private-person@example.test") } },
+    { label: "a different ID with the same email", script: { body: identityBody(ACCOUNTS.seeker.email, 99) } },
+    { label: "expired session", script: { body: null } },
+    { label: "failed verification", script: { throws: `private-person@example.test ${SEEKER_PW}` } },
+  ])("suppresses captures when the settled home has $label", async ({ script }) => {
+    const h = harness({ identities: { seeker: [{}, script] } });
+    const { code, summary } = await run(h, { roles: ["seeker"] });
+    expect(code).toBe(1);
+    expect(summary.roles[0].complete).toBe(false);
+    expect(summary.roles[0].routes).toHaveLength(1);
+    expect(summary.roles[0].routes[0].fails).toEqual(["own home: expected demo identity changed or could not be verified after settling"]);
+    expect(h.screenshots).toEqual([]);
+    expect(h.calls.some(c => c.startsWith("CLICK "))).toBe(false);
+    expect(everything(h)).not.toMatch(/private-person|@reviewer\.skipwait\.me|seeker-fixture-password/);
+  });
+
+  it.each([
+    { label: "landing that never redirects", script: { finalPath: "/" } },
+    { label: "sign-in redirect", script: { finalPath: "/sign-in?token=private" } },
+    { label: "another role's home", script: { finalPath: "/referrer-home" } },
+    { label: "another origin", script: { finalPath: "https://elsewhere.test/explore?token=private" } },
+    { label: "loading shell", script: { homeNeverSettles: true } },
+    { label: "load error", script: { homeRenderError: true } },
+    { label: "disappearing loaded content", script: { homeDisappears: true } },
+    { label: "redirect after settling", script: { homePathAfterSettle: "/sign-in?token=private" } },
+  ])("rejects a $label without exposing a private destination or capturing an incomplete home", async ({ script }) => {
+    const h = harness({ pages: { "seeker/@1280": script } });
+    const { code, summary } = await run(h, { roles: ["seeker"] });
+    expect(code).toBe(1);
+    expect(summary.roles[0].complete).toBe(false);
+    expect(summary.roles[0].routes).toHaveLength(1);
+    expect(summary.roles[0].routes[0].fails).toEqual(["own home: expected home did not settle at /explore"]);
+    expect(h.screenshots).toEqual([]);
+    expect(h.calls.some(c => c.startsWith("CLICK "))).toBe(false);
+    expect(everything(h)).not.toMatch(/token=private|elsewhere\.test|private destination/);
+  });
+
+  it("fails a root document error before capture and retains its HTTP evidence", async () => {
+    const h = harness({ pages: { "seeker/@1280": { status: 503 } } });
+    const { code, summary } = await run(h, { roles: ["seeker"] });
+    expect(code).toBe(1);
+    expect(summary.roles[0]).toMatchObject({ complete: false, routes: [{ route: "/", status: 503, capture: null,
+      fails: ["own home: root document did not answer 200", "document answered 503"],
+    }] });
+    expect(h.screenshots).toEqual([]);
+  });
+
+  it("stops after a phone root failure and preserves already-checked desktop evidence", async () => {
+    const h = harness({ pages: { "referrer/@390": { homeNeverSettles: true } } });
+    const { code, summary } = await run(h, { roles: ["referrer"] });
+    expect(code).toBe(1);
+    expect(summary.roles[0].complete).toBe(false);
+    expect(summary.roles[0].routes.at(-1)).toMatchObject({ route: "/", width: 390, capture: null, fails: ["own home: expected home did not settle at /referrer-home"] });
+    expect(h.files.has("live-qa/referrer/home-1280.png")).toBe(true);
+    expect(h.files.has("live-qa/referrer/home-390.png")).toBe(false);
+    expect(summary.roles[0].routes.filter((r: { width: number }) => r.width === 390)).toHaveLength(1);
+  });
+});
 
 describe("constants", () => {
   it("pins the origin to https://skipwait.me and reads nothing that could change it", () => {
@@ -177,8 +359,8 @@ describe("constants", () => {
     });
   });
   it("captures the packet's routes at 1280 and 390 and never /admin", () => {
-    expect(ROUTES.seeker).toEqual(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]);
-    expect(ROUTES.referrer).toEqual(["/referrer-home", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]);
+    expect(ROUTES.seeker).toEqual(["/", "/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]);
+    expect(ROUTES.referrer).toEqual(["/", "/referrer-home", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]);
     expect(ROUTES.employer).toEqual(["/employer", "/employer/talent", "/employer/billing"]);
     expect(VIEWPORTS).toEqual([{ width: 1280, height: 900 }, { width: 390, height: 844 }]);
     expect(Object.values(ROUTES).flat().some(r => r.startsWith("/admin"))).toBe(false);
@@ -227,6 +409,7 @@ describe("rules", () => {
     const route = (fails: string[]) => ({ fails, findings: ["1 console error"] });
     expect(exitCodeOf({ roles: [{ signIn: { ok: true }, routes: [route([])] }] })).toBe(0);
     expect(exitCodeOf({ roles: [{ signIn: { ok: false }, routes: [] }] })).toBe(1);
+    expect(exitCodeOf({ roles: [{ signIn: { ok: true }, complete: false, routes: [] }] })).toBe(1);
     expect(exitCodeOf({ roles: [{ signIn: { ok: true }, routes: [route(["document answered 500"])] }] })).toBe(1);
   });
   it("redacts every password occurrence", () => {
@@ -277,7 +460,7 @@ describe("runLiveQa", () => {
         expect(h.summaries.join("")).toContain(`| seeker | ${route} | ${width} | 200 | Title ${route} | ok |`);
       }
     }
-    const visited = summary.roles[0].routes.map((r: { route: string; width: number }) => `seeker${r.route}@${r.width}`);
+    const visited = summary.roles[0].routes.map((r: { finalPath: string; width: number }) => `seeker${r.finalPath}@${r.width}`);
     expect(h.calls.filter(c => c.startsWith("CLICK "))).toEqual(visited.flatMap((key: string) => key.startsWith("seeker/alerts@")
       ? [`CLICK Saved alerts ${key}`, `CLICK Account menu ${key}`] : [`CLICK Account menu ${key}`]));
     expect(h.calls.filter(c => c.startsWith("KEY "))).toEqual(visited.map((key: string) => `KEY Escape ${key}`));
@@ -295,10 +478,10 @@ describe("runLiveQa", () => {
     expect(h.calls.some(c => c.startsWith("CLICK Sign out"))).toBe(false);
     for (const role of ["seeker", "referrer"] as const) {
       for (const route of ROUTES[role]) {
-        for (const viewport of VIEWPORTS) expect(h.calls).toContain(`CLICK Account menu ${role}${route}@${viewport.width}`);
+        for (const viewport of VIEWPORTS) expect(h.calls).toContain(`CLICK Account menu ${role}${route === "/" ? OWN_HOMES[role].path : route}@${viewport.width}`);
       }
     }
-    const first = h.calls.filter(c => /^(LOCATOR|VISIBLE|CLICK|WAIT|KEY) /.test(c)).slice(0, 5);
+    const first = h.calls.slice(h.calls.indexOf("LOCATOR button Account menu seeker/plans@1280")).filter(c => /^(LOCATOR|VISIBLE|CLICK|WAIT|KEY) /.test(c)).slice(0, 5);
     expect(first).toEqual([
       "LOCATOR button Account menu seeker/plans@1280",
       "WAIT Account menu seeker/plans@1280 visible 5000",
@@ -308,7 +491,7 @@ describe("runLiveQa", () => {
     ]);
     expect(h.files.has(path.join("live-qa", "seeker", "plans-1280-account-menu.png"))).toBe(true);
     const saved = JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}");
-    expect(saved.roles[0].routes[0].accountMenuCapture).toBe("seeker/plans-1280-account-menu.png");
+    expect(saved.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/plans" && r.width === 1280).accountMenuCapture).toBe("seeker/plans-1280-account-menu.png");
   });
 
   it("fast-forwards open-menu and settled Saved alerts capture animations on every role, route and viewport", async () => {
@@ -319,7 +502,7 @@ describe("runLiveQa", () => {
     expect(h.screenshots).toEqual(roles.flatMap(role => VIEWPORTS.flatMap(({ width }) => ROUTES[role].flatMap(route => {
       const file = captureName(route, width);
       return [
-        { path: path.join("live-qa", role, file), fullPage: true },
+        { path: path.join("live-qa", role, file), fullPage: true, ...(route === "/" ? { animations: "disabled" } : {}) },
         ...(role === "seeker" && route === "/alerts" ? [{ path: path.join("live-qa", role, `alerts-saved-${width}.png`), fullPage: true, animations: "disabled" }] : []),
         { path: path.join("live-qa", role, file.replace(/\.png$/, "-account-menu.png")), fullPage: true, animations: "disabled" },
       ];
@@ -331,7 +514,7 @@ describe("runLiveQa", () => {
     const { code, summary } = await run(h);
     expect(code).toBe(0);
     expect(h.calls.filter(c => c.startsWith("CLICK Saved alerts"))).toEqual(VIEWPORTS.map(({ width }) => `CLICK Saved alerts seeker/alerts@${width}`));
-    expect(h.calls.filter(c => c.startsWith("GET "))).toEqual(VIEWPORTS.map(() => `GET ${ORIGIN}/api/seeker-alerts`));
+    expect(h.calls.filter(c => c.startsWith("GET ") && !c.startsWith(`GET ${ORIGIN}/api/trpc/auth.me `))).toEqual(VIEWPORTS.map(() => `GET ${ORIGIN}/api/seeker-alerts`));
     expect(h.calls.filter(c => /^(POST|PUT|PATCH|DELETE) /.test(c))).toEqual([
       `POST ${ORIGIN}/api/auth/reviewer/sign-in seeker@reviewer.skipwait.me`,
       `POST ${ORIGIN}/api/auth/reviewer/sign-in referrer@reviewer.skipwait.me`,
@@ -410,7 +593,7 @@ describe("runLiveQa", () => {
     expect(h.calls.some(c => c.startsWith("KEY Escape seeker/plans@"))).toBe(false);
     expect(h.calls.some(c => c === "CLICK Account menu seeker/plans@1280")).toBe(false);
     const saved = JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}");
-    expect(saved.roles[0].routes[0].fails).toEqual(routes[0].fails);
+    expect(saved.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/plans" && r.width === 1280).fails).toEqual(routes[0].fails);
     const issues = bugsFromSummary(saved).filter(bug => bug.key === "seeker:/plans");
     expect(issues).toHaveLength(1);
     expect(issues[0]?.body).toContain("**1280px**");
@@ -500,7 +683,7 @@ describe("runLiveQa", () => {
     expect(all).not.toContain("secret-code");
     expect(all).not.toContain("token=abc");
     expect(all).not.toContain("state=xyz");
-    expect(JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}").roles[0].routes[0].clientErrors).toEqual(["400 POST /api/auth/refresh"]);
+    expect(JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}").roles[0].routes.find((r: { route: string; width: number }) => r.route === "/plans" && r.width === 1280).clientErrors).toEqual(["400 POST /api/auth/refresh"]);
   });
 
   it("fails a run after a release when the secrets are missing, instead of passing silently", async () => {
