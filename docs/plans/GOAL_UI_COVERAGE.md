@@ -113,6 +113,8 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/linkedin-referral-message-examples` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/referral-vs-cold-application` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/job-referral-platform-india` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
+| `/es` | `pages/Home` | `D-048-p3-home` | I18N-es-pt-landing wave B: the Spanish landing twin, registered by its own queue row |
+| `/pt-br` | `pages/Home` | `D-048-p3-home` | I18N-es-pt-landing wave C: the Brazilian Portuguese landing twin, registered by its own queue row |
 | `/hi/job-referral-kaise-maange` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/hi/job-referral-platform` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/es/como-pedir-un-referido` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
