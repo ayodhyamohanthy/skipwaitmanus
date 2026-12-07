@@ -729,6 +729,42 @@ UNVERIFIED. Money, privacy, auth, migration, source permissions, protected CI an
 live release gates stay intact; `COMPANY_SEO_ENABLED=false`.
 Affects tasks: SEO-company-web, SEO-company-backend, SEO-company-edge.
 
+### SEARCH-full-description in-progress execution receipt (December 6, 2026)
+
+`GPT-6.1 Sol · 9ba6` continues the official takeover from published task head
+[`cbd5fd98e`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/cbd5fd98e37e4ebe05cf94e94c41080f07fe4318)
+on `agent/queue/search-full-description`, in an isolated detached worktree,
+against main `27d24e590c46305b9aabe6ffeb60f1741681efb5`. That published head
+contains no full-description implementation; unpublished predecessor work was
+neither copied nor changed. Read: `docs/BRIEF.md`, `docs/PRD.md`, `AGENTS.md`,
+`docs/BUILD_CONTINUITY.md`, `docs/PSYCHOLOGY.md` and the assigned
+[packet](plans/SEARCH-every-company.md) lines 336–343; D-465–D-476 from this
+checkout and D-477 from `origin/main`. This is an execution receipt under existing
+decisions, not a new owner instruction or decision ID.
+
+The in-progress packet records the seeker/referrer moment, L1/L6 rationale,
+10/10 precheck and exact planned paths. D-465 (6) authorizes the description;
+D-452 retains permitted-source checks and the 15-minute on-open refresh;
+D-469 excludes Workday; D-475 leaves activation to the separate, unchanged
+`SEARCH-full-description-release` row; D-477 retains Goal tokens and real facts.
+Only this build row's `owns` and `syncedTo` (D-477) are updated. The planned public
+numeric-catalog-ID read uses same-company open/listed/verified eligibility, a safe
+text AST and bounded 15-minute cache/singleflight, without full-text database
+persistence. Standalone discovered jobs have string IDs and no catalog handoff,
+so are not automatically covered. `JOB_FULL_DESCRIPTION_ENABLED=false` remains
+the source-controlled build boundary, with no environment override or Worker
+binding. Implementation, source-permission rechecks, tests, captures and canonical
+acceptance remain **unverified**; no payment, cost, legal text, schema, dependency,
+key or release change is recorded here.
+
+#### December 6 takeover integration receipt (no new decision)
+
+Official takeover `98f326548`, GPT-6.1 Sol · e30b, preserves planning checkpoints
+`c4c990bb1` and `dfa237d43`. Reviewed baseline `c14fad5e2`; merge target
+`04d15b386` includes it. The workspace continuation ruling remains unchanged and
+does not approve the expanded contract/path proposal. The switch stays off;
+runtime, provider, required CI, captures and release remain unverified.
+
 ### December 2 employer-talent acceptance ruling (D-200)
 
 `Cline GPT-6 · 583d` took the official `D-048-R-employer-talent` unblock
@@ -2525,6 +2561,30 @@ remain separate. Loop L6; measure successful additions and recovery, never an
 invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
 journey and entry/review docs use D-370's edit scope without changing other rows.
 
+## December 7 best referral bets implementation-boundary execution receipt (D-456/D-475)
+
+First integration-scope registration for `MATCH-best-bets`, holder
+`GPT-6.1 Sol · 1967`, checked through D-478. D-475 (4) reopens the D-456 dark
+build; this receipt adds no owner decision or completion/activation proof.
+
+Registered contract: authenticated self-only `GET /api/best-bets`, `private,
+no-store`, rejecting query parameters and caller-supplied actor input. Runtime
+registration and client share `BEST_BETS_ENABLED = false` in `shared/bestBets.ts`;
+off returns 404 before identity/storage reads and shows no UI. No résumé read or
+provider call: use saved role/title, experience-band and location preferences.
+Only listed, source-bound open catalog jobs with one-hour freshness qualify;
+rank deterministically by fit, then current capacity as a tie-break, at most 10,
+with no guarantee of a referral or outcome.
+
+Register mounts on `/explore` (the seeker home destination; `HomeSignedIn`
+redirects there) and `/jobs`, retaining the original referral draft through
+`/start` and existing cost/access checks. Reuse read-only own-employer/block
+exclusions; no identity, money or privacy expansion, schema, migration or new
+environment override. This is a source switch, with no Worker/env-validator
+wiring. Loop L6; measure requests from best bets and referral rate versus search.
+Runtime, local tests, required CI and canonical activation remain **UNVERIFIED /
+in progress**; `MATCH-best-bets-release` retains its own flip gates.
+
 ## December 6 referrer-search contract execution receipt (D-460/D-475)
 
 Official takeover `c6fa536b9`, GPT-6.1 Sol · a866, preserves #2154's planning
@@ -2634,6 +2694,33 @@ no issue details, clean-watch result or release acceptance is asserted. Rated
 8/10: this removes circular ordering while retaining the real-journey and full-day
 proof still outstanding. This executes existing decisions; no new owner policy
 or D-ID is added.
+
+## December 7 Meanwhile release preflight and canonical verifier (D-456 execution)
+
+Official takeover `c7ce16584`, GPT-6.1 Sol · 831f, preserves the retained carrier
+and the prior `797b`/`2549` checkpoints. Current-main baseline `00c8584a8`, current
+instructions/BRIEF/PRD, continuity/collaboration/gate, queue/roadmap, psychology,
+the parent #2122 handoff and D-474–D-478 were inspected. Main's dark-implementation
+reconciliation and staged release ruling are retained, not replaced by older notes.
+
+The [sanitized public preflight](../design/goal-ui/captures/seeker-meanwhile/preflight-20261207/README.md)
+records real directory targets but no qualifying job alternative: the observed
+TCS and skipwait.me catalog queries both returned zero eligible open matches.
+Presence is not capacity; public results omit source fetch time. This does not
+claim no real-world vacancies, no source rows or no available employees. The
+source switch remains false; no provider refresh, production seed or changed
+industry is used to manufacture proof.
+
+The existing Live QA modes lack the feature-specific assertions, so this release
+adds a manual read-only `meanwhile` mode, its strict helper and deterministic QA
+tests. Existing Actions secrets stay inside Actions. Real responses drive success;
+network-error/offline injections are labelled, and partial/off-state evidence,
+wrong identity or changing web/API releases cannot certify the matrix. The added
+script/workflow/test and execution/review paths belong to this release under
+D-370's full edit scope. No product behavior, price, money, privacy, legal text,
+schema, provider setting, dependency, secret or activation is changed. Protected
+CI, eligible real-data preflight, actual canonical journeys and the full enabled
+24-hour Sentry interval remain separate requirements. No new policy or D-ID.
 
 ## December 7 Group provider funding and claim evidence ruling (D-200/D-407/D-428/D-475)
 
