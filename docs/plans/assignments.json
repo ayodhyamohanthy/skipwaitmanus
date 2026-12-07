@@ -2,7 +2,7 @@
  "version": 1,
  "repo": "ayodhyamohanthy/skipwaitmanus",
  "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
- "updated": "2026-12-06",
+ "updated": "2026-12-07",
  "rules": "Order is priority. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
  "tasks": [
   {
@@ -2976,9 +2976,9 @@
    "packet": "docs/plans/SEO-company-pages.md",
    "tier": 1,
    "lane": "seo-company-backend",
-   "branch": "agent/queue/seo-company-backend-routes",
+   "branch": "agent/queue/seo-company-backend-runtime",
    "status": "todo",
-   "syncedTo": "D-475",
+   "syncedTo": "D-478",
    "dependsOn": [
     "SEO-company-migration"
    ],
@@ -3006,7 +3006,7 @@
     "docs/plans/assignments.json",
     "server/schemaReconcile.test.ts"
    ],
-   "note": "One integration owner after verified production migration: models/readiness, source-proven public-only snapshot admission, generation-safe updates, current hidden-company exclusion, optional authoritative presence/demand, bounded refresh and strict lookup/publication routes. No raw jobs/private targets, search/user data, directory admission or provider spend. New reads/writes stay off. D-475: PR #1994 landed snapshot/store models only; moved to fresh carrier agent/queue/seo-company-backend-routes to finish companySeoRoutes.ts, companySeoRefresh.ts, scheduled refresh and e2e/company-seo-store.e2e.ts.",
+   "note": "Preserve PR #1994 storage and PR #2176/730da63162 packet/store-e2e checkpoints. Dec 7 D-373 (6)/D-475 continuation: fresh runtime carrier; official future picker claim required. Missing: trusted-source admission, current visibility/presence/demand joins, companySeoRoutes.ts lookup/publication endpoints, public collection/cursor schema, companySeoRefresh.ts bounded refresh and app/scheduler integration. Internal listCurrent is evidence inventory, not the authoritative public feed. No published runtime carrier or renewed backend PR at audited main e03c21628; old heartbeat is history. Verified migration and existing source/privacy/money/auth/protected-CI/live gates remain; COMPANY_SEO_ENABLED=false.",
    "epic": "ROADMAP"
   },
   {
@@ -3016,9 +3016,9 @@
    "packet": "docs/plans/SEO-company-pages.md",
    "tier": 2,
    "lane": "seo-company-edge",
-   "branch": "agent/queue/seo-company-edge",
+   "branch": "agent/queue/seo-company-edge-runtime",
    "status": "todo",
-   "syncedTo": "D-477",
+   "syncedTo": "D-478",
    "dependsOn": [
     "SEO-company-backend"
    ],
@@ -3042,7 +3042,7 @@
     "docs/plans/SEO-company-pages.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Use the existing container binding for strict public documents and native route-origin fetch/HTMLRewriter for current Pages assets. Prove actual origin routing without recursion, privacy-safe escaped HTML/bootstrap, HTTP/cache/security/HEAD boundaries and both sitemap consumers. No build-time live crawler, workers.dev fallback or new service. Remain dark until parent release.",
+   "note": "Preserve PR #2188 renderer/selector checkpoint. Dec 7 D-373 (6)/D-475 continuation: fresh runtime carrier; official future picker claim required. Missing: src/companySeoEdge.ts, Worker/Pages origin delivery and smoke, and server/Pages sitemap consumers. Published web 982e8e33e establishes script#skipwait-company-seo-data plus direct DTO endpoint/status/redirect handoff; integrate that contract rather than asserting the DOM ID is unknown. Keep container binding, current Pages assets and HTTP/cache/privacy gates; no new service; dark until parent release. Old heartbeat is history; COMPANY_SEO_ENABLED=false.",
    "epic": "ROADMAP"
   },
   {
@@ -3054,7 +3054,7 @@
    "lane": "seo-company-web",
    "branch": "agent/queue/seo-company-web",
    "status": "todo",
-   "syncedTo": "D-430",
+   "syncedTo": "D-478",
    "dependsOn": [
     "SEO-company-backend"
    ],
@@ -3084,7 +3084,7 @@
     "docs/plans/SEO-company-pages.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Preserve the existing goal door and scannable jobs. Match initial public bootstrap and React Query by canonical identity/expiry; keep metadata and robots consistent across navigation. Add the worldwide domain route, exact role/company sign-in carry and one work-email invite using existing helpers, with all failure/offline states and functional 1280/390 proof. Never build another creator, wallet or auth flow.",
+   "note": "Preserve the existing goal door and scannable jobs. Match initial public bootstrap and React Query by canonical identity/expiry; keep metadata and robots consistent across navigation. Add the worldwide domain route, exact role/company sign-in carry and one work-email invite using existing helpers, with all failure/offline states and functional 1280/390 proof. Never build another creator, wallet or auth flow. Dec 7 continuation: preserve task/carrier/draft PR #2197 and published 982e8e33e (script#skipwait-company-seo-data and direct DTO endpoint/status/redirect handoff); current ownership follows the official picker, not the dated ec45 claim. Latest 2b48 block report 49c8a7934; prior CI 47709988996 has six TS diagnostics/11 failing tests, not reproduced or fixed here. SEO-company-backend remains the output dependency: D-470 (3)(a) holds review/fix/make-green/landing until real backend output is done. D-412 (3) permits existing withheld-draft refresh only when dependencies already have current green open PRs making landing imminent; no renewed backend PR exists at audited main e03c21628. Isolated dark BUILD/AHEAD only through the normal picker; never label missing output done. COMPANY_SEO_ENABLED=false.",
    "epic": "ROADMAP"
   },
   {
@@ -16342,8 +16342,8 @@
   {
    "row": "ROADMAP",
    "packet": "docs/plans/REFERRER-search.md",
-   "syncedTo": "D-475",
-   "status": "todo",
+   "syncedTo": "D-478",
+   "status": "done",
    "epic": "ROADMAP",
    "id": "RSEARCH-contracts",
    "title": "Referrer candidate search: contracts for opt-in visibility, the anonymous card, the job-facts-only filter allow-list and the interest state machine (D-460)",
@@ -16354,9 +16354,16 @@
    "owns": [
     "shared/referrerSearch.ts",
     "shared/referrerSearch.test.ts",
+    ".env.example",
+    "docs/plans/assignments.json",
+    "docs/plans/DECISION-REVIEW.md",
+    "docs/BRIEF.md",
+    "docs/PRD.md",
+    "docs/DECISIONS.md",
+    "AGENTS.md",
     "docs/plans/REFERRER-search.md"
    ],
-   "note": "Switch REFERRER_SEARCH_ENABLED (off) declared here with .env.example and config-contract tests. Red-first: no protected attribute or identity field can enter a card or filter; own-employer exclusion; acceptance only through the existing request creator. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+   "note": "D-460/D-475 source contracts complete: strict consent snapshot, anonymous job-fact projection and filters, complete canonical-person own-employer/block proof, 5/UTC-day interest admission, seven-day expiry, 90-day decline quiet, actor/state transitions and acceptance reusing the existing creator body/confirmed allocation. Source switch stays false, documented in .env.example; no route, storage, billing or UI change. D-475 supersedes the old D-461 build hold. All 213 focused tests, full local typecheck and design-token/migration/deploy-trigger audits pass; required CI passed on source checkpoint 47cf783ac (https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47807268536). Final documentation-merge CI and composed runtime/release acceptance remain unverified."
   },
   {
    "row": "ROADMAP",
@@ -18397,6 +18404,80 @@
     "client/src/lib/seo.ts"
    ],
    "note": "Coordinator request Dec 7 2026, language-rollout brief (Hindi, then Spanish and Portuguese). Hindi pattern from OPS-seo-hi-1; model-drafted translations with a fixed glossary; independent reviewer does a native-level copy pass; language reviewed flags stay false; sign-in pages and login pins untouched (founder-locked login rule)."
+  },
+  {
+   "row": "ROADMAP",
+   "packet": "docs/plans/I18N-es-pt-landing.md",
+   "syncedTo": "D-478",
+   "status": "in-review",
+   "epic": "ROADMAP",
+   "id": "I18N-es-pt-landing",
+   "title": "Spanish and Portuguese (Brazil) landing twins at /es and /pt-br (home hreflang cluster, html lang, sitemap, llms.txt) plus es/pt registered hidden in the D-093 language registry",
+   "tier": 3,
+   "lane": "i18n-es-pt-landing",
+   "branch": "agent/instinct/es-pt-landing",
+   "dependsOn": [],
+   "owns": [
+    "docs/plans/I18N-es-pt-landing.md",
+    "docs/plans/assignments.json",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "shared/languages.ts",
+    "shared/languages.test.ts",
+    "shared/landingContent.ts",
+    "shared/landingLocales.ts",
+    "shared/landingContent.test.ts",
+    "shared/landingContentEs.ts",
+    "shared/landingContentEs.test.ts",
+    "shared/landingContentPtBr.ts",
+    "shared/landingContentPtBr.test.ts",
+    "shared/landingGlobalTrust.test.ts",
+    "shared/publicRoutes.ts",
+    "shared/publicRoutes.test.ts",
+    "shared/sitemap.ts",
+    "shared/sitemap.test.ts",
+    "shared/hreflang.ts",
+    "client/src/App.tsx",
+    "client/src/lib/goalSurfaces.ts",
+    "client/src/lib/landingLocale.ts",
+    "client/src/lib/seo.ts",
+    "client/src/pages/GoalLanding.tsx",
+    "client/src/pages/GoalLandingV9.tsx",
+    "client/src/pages/GoalLandingV9.test.tsx",
+    "client/src/pages/Home.tsx",
+    "client/src/pages/home.snapshotParity.test.tsx",
+    "client/src/pages/homeSignedIn.goal.test.tsx",
+    "client/src/pages/landingMobileChoice.test.tsx",
+    "client/src/pages/policyPages.test.tsx",
+    "client/src/pages/goal/home/GoalMobileLanding.tsx",
+    "client/src/pages/goal/home/GlobalLandingHero.tsx",
+    "client/src/pages/goal/home/GlobalLandingTrust.tsx",
+    "client/src/pages/goal/home/HeroLogoSlot.tsx",
+    "client/src/pages/goal/home/LandingFaq.tsx",
+    "client/src/pages/goal/home/globalLanding.test.tsx",
+    "client/src/pages/goal/home/homeRetirement.test.tsx",
+    "client/src/pages/goal/how-it-works/GoalHowItWorks.tsx",
+    "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+    "functions/_middleware.ts",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderSeo.ts",
+    "scripts/prerenderOutput.test.ts",
+    "scripts/prerenderPublicPages.test.ts",
+    "scripts/seoRouteCoverage.test.ts",
+    "scripts/hreflang.test.ts",
+    "client/src/content/guidesEs.test.ts",
+    "client/src/content/guidesPtBr.test.ts",
+    "shared/landingLocales.test.ts",
+    "server/sitemapCoverage.test.ts",
+    "client/src/components/CookieConsent.tsx",
+    "client/src/components/CookieConsent.test.tsx",
+    "server/languageFunnel.test.ts",
+    "server/sitemapRoutes.test.ts",
+    "server/appTitle.test.ts",
+    "client/public/llms.txt",
+    "client/public/llms-full.txt",
+    "design/goal-ui/captures/i18n-es-pt/**"
+   ],
+   "note": "Coordinator request Dec 7 2026: i18n foundation on the existing D-093 system, no i18next, sign-in founder-locked; landing locale twins follow the guides pattern; es/pt registered reviewed:false (hidden) until a recorded native-level review; each landing PR gated on an independent reviewer. Wave A registry+resolver, wave B Spanish landing, wave C Portuguese landing."
   }
  ]
 }
