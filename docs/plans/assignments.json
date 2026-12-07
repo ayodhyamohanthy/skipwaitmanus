@@ -463,7 +463,7 @@
       "tier": 2,
       "lane": "offer-early-bird-contracts",
       "branch": "agent/queue/offer-early-bird-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-477",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -473,7 +473,7 @@
         "docs/plans/OFFER-early-bird-claim.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-474–D-477: exports default-off EARLY_BIRD_OFFER_ENABLED, CLAIM_OFFER_HREF, frozen EARLY_BIRD_OFFER_COPY (heading/cardBadge/rateLock/summary/freeAllowance), readonly ClaimOfferVisibility and fail-closed shouldShowClaimOffer. Catalog-derived issued-membership caps/application status and qualified free allowance; no live availability, sales activation, billing or UI change. .env.example documents the source constant only. Red-first contract tests; full gate and required CI remain pending, status stays todo."
+      "note": "Landed as PR #2168 (2026-12-06, green CI). Default-off EARLY_BIRD_OFFER_ENABLED, CLAIM_OFFER_HREF, EARLY_BIRD_OFFER_COPY, and shouldShowClaimOffer in shared/earlyBirdOffer.ts."
     },
     {
       "id": "OFFER-claim-button-shell",
