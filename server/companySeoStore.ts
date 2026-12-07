@@ -1,6 +1,6 @@
 // Durable public evidence only. Callers still re-prove source ownership/liveness
 // and current directory visibility; a cache hit is NEVER publication authority.
-import { eq, getTableColumns, sql } from "drizzle-orm";
+import { eq, getTableColumns, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { companySeoSnapshots as table } from "../drizzle/schema";
 import { normalizeCompanySeoDomain } from "../shared/companySeo";
@@ -32,6 +32,7 @@ export interface CompanySeoRowAdapter {
     action: (row: CompanySeoStoreRow | undefined, write: (update: RowWrite) => Promise<void>) => Promise<T>): Promise<T>;
   read(domain: string): Promise<CompanySeoStoreRow | undefined>;
   scan(afterDomain: string | null, limit: number): Promise<CompanySeoStoreRow[]>;
+  scanRefreshDue?(before: Date, limit: number): Promise<CompanySeoStoreRow[]>;
 }
 export interface CompanySeoStoredSnapshot {
   domain: string; companyId: number | null; generation: string; refreshGeneration: string;
@@ -44,6 +45,7 @@ export interface CompanySeoStore {
   readByDomain(domain: string, nowMs: number): Promise<CompanySeoRead>;
   upsertSuccessful(input: { domain: string; generation: string; companyId: number | null; payload: CompanySeoSnapshotInput; nowMs: number }): Promise<"published" | "replay" | "stale" | "conflict">;
   listCurrent(afterDomain: string | null, limit: number, nowMs: number): Promise<{ snapshots: CompanySeoStoredSnapshot[]; nextCursor: string | null }>;
+  listRefreshDue(limit: number, nowMs: number): Promise<string[]>;
 }
 export class CompanySeoStoreUnavailableError extends Error {
   constructor() { super("Company SEO storage unavailable"); this.name = "CompanySeoStoreUnavailableError"; }
@@ -140,6 +142,20 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
         return "published";
       }));
     },
+    async listRefreshDue(limit, nowMs) {
+      if (!timeSchema.safeParse(nowMs).success || !z.number().int().min(1).max(25).safeParse(limit).success) throw new InvalidArguments();
+      return available(async () => {
+        if (!adapter.scanRefreshDue) throw new CompanySeoStoreUnavailableError();
+        const cutoff = nowMs - 50 * 60_000, rows = await adapter.scanRefreshDue(new Date(cutoff), limit);
+        if (rows.length > limit) throw new CompanySeoStoreUnavailableError();
+        const domains = new Set<string>();
+        for (const row of rows) {
+          const result = inspect(row, row.domain, nowMs);
+          if (result.status !== "corrupt" && time(row.updatedAt) <= cutoff) domains.add(row.domain);
+        }
+        return [...domains];
+      });
+    },
     async listCurrent(afterDomain, limit, nowMs) {
       if ((afterDomain !== null && !domainSchema.safeParse(afterDomain).success) || !timeSchema.safeParse(nowMs).success
         || !z.number().int().min(1).max(100).safeParse(limit).success) throw new InvalidArguments();
@@ -183,6 +199,10 @@ export function createMysqlCompanySeoStore(getDatabase: typeof getDb): CompanySe
     },
     async read(domain) {
       return (await (await database()).select(selection).from(table).where(eq(table.domain, domain)).limit(1))[0];
+    },
+    async scanRefreshDue(before, limit) {
+      return (await database()).select(selection).from(table).where(lte(table.updatedAt, before))
+        .orderBy(sql`${table.updatedAt} ASC`, sql`${table.domain} COLLATE ascii_bin ASC`).limit(limit);
     },
     async scan(afterDomain, limit) {
       return (await database()).select(selection).from(table)
