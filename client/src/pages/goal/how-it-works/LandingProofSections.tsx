@@ -2,6 +2,7 @@
 // from GoalLandingV9 so the desktop landing and /how-it-works render the same words, figures and
 // sources from one place. Moving them changed no markup, class or copy.
 import { Link } from "wouter";
+import { useLandingContent } from "@/lib/landingLocale";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { LandingFaq } from "../home/LandingFaq";
 import { AskCardArt, COST_COPY, FAIR_RULES, FOOTER_COLS, Kicker, Reveal } from "../../GoalLanding";
@@ -143,16 +144,17 @@ export function LandingProofSections() {
   );
 }
 
-/** The black landing footer (Uber style; light lockup asset). */
+/** The black landing footer (Uber style; light lockup asset). Locale landings resolve blurb and columns through the landing locale context. */
 export function LandingFooter() {
+  const content = useLandingContent();
   return (
     <footer className="bg-g-ink text-g-ink-inverse">
       <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">
         <div>
           <img src="/brand/lockup-dark.svg" alt="SkipWait.me" className="h-[22px] w-auto" />
-          <p className="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">{GOAL_LANDING_FOOTER_BLURB}</p>
+          <p className="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">{content.footerBlurb}</p>
         </div>
-        {FOOTER_COLS.map((col) => (
+        {content.footerCols.map((col) => (
           <nav key={col.title} aria-label={col.title}>
             <h3 className="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">{col.title}</h3>
             <ul className="mt-4 space-y-2.5">
