@@ -1584,9 +1584,9 @@
       "packet": "docs/plans/REACH-dashboard.md",
       "tier": 2,
       "lane": "reach-ui",
-      "branch": "agent/queue/reach-ui",
+      "branch": "agent/queue/reach-ui-completion",
       "status": "todo",
-      "syncedTo": "D-470",
+      "syncedTo": "D-478",
       "dependsOn": [
         "REACH-backend"
       ],
@@ -1607,9 +1607,11 @@
         "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
         "design/goal-ui/captures/reach/**",
         "docs/plans/REACH-dashboard.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsReach.test.tsx"
       ],
-      "note": "Explicit nonempty-search company picks on Explore and Jobs only; one action ID across callbacks/retry, existing consent respected, no persistent anonymous ID. Independent strict admin query, honest empty/unknown/error/offline states and 1280/390 captures. Hidden while collection is off; preserve all search/navigation behavior.",
+      "note": "Explicit nonempty-search company picks on Explore and Jobs only; one action ID across callbacks/retry, existing consent respected, no persistent anonymous ID. Independent strict admin query, honest empty/unknown/error/offline states and 1280/390 captures. Hidden while collection is off; preserve all search/navigation behavior. December 7 partial-carrier recovery (D-200/D-373 (6), checked through D-478): PR #2137 merged as 2b688ad8 with the recorder/tests/status only, without selection callers or a panel. Remaining on agent/queue/reach-ui-completion: explicit selection wiring across Explore, GoalJobs and the released JobsResultsPage; independent strict Search reach panel with account cache isolation; behavioral tests and responsive proof. REACH_TELEMETRY_ENABLED remains false.",
       "epic": "ROADMAP"
     },
     {
@@ -1619,9 +1621,9 @@
       "packet": "docs/plans/REACH-dashboard.md",
       "tier": 2,
       "lane": "reach-dashboard",
-      "branch": "agent/queue/reach-dashboard",
+      "branch": "agent/queue/reach-dashboard-release",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-478",
       "dependsOn": [
         "REACH-backend",
         "REACH-ui"
@@ -1639,7 +1641,7 @@
         "docs/BUGFREE_GATE.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion.",
+      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion. December 7 carrier recovery (D-200/D-373 (6), checked through D-478): agent/queue/reach-dashboard carries composed proof and this queue correction only; merging its PR is not feature completion. Remaining release work stays todo on agent/queue/reach-dashboard-release, pending REACH-ui completion and every existing release gate; collection remains off. D-450 (5) invite-count acceptance is pending: retained release owner must register subsequent file-owned contract/attribution-backend/UI-proof children in this packet to establish authoritative arrival times, canonical-person deduplication, channel coverage and both private weekly arrival counts before release/completion. Current strict search report/proof does not implement these counts; incomplete attribution is unavailable, never zero.",
       "epic": "ROADMAP"
     },
     {
@@ -15461,7 +15463,7 @@
       "lane": "outcome-contracts",
       "branch": "agent/queue/outcome-contracts",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "owns": [
         "shared/referralOutcomes.ts",
@@ -15644,8 +15646,8 @@
       "tier": 2,
       "lane": "alerts-contracts",
       "branch": "agent/queue/alerts-contracts",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -18091,6 +18093,76 @@
         "scripts/prerenderPublicPages.test.ts",
         "scripts/prerenderOutput.test.ts",
         "e2e/mobile-v2-release.e2e.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-og-image-v2",
+      "title": "Link previews: new 1200x630 og image at a fresh versioned URL (current lockup), og/twitter image tags with size and alt",
+      "tier": 3,
+      "lane": "ops-og-image-v2",
+      "branch": "agent/instinct/og-image",
+      "dependsOn": [],
+      "owns": [
+        "client/index.html",
+        "client/public/brand/og-v2.png",
+        "client/src/metadataAndRouteLoading.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-guides-1",
+      "title": "Five referral guides (message template, how to ask, without knowing anyone, LinkedIn examples, referral vs cold with sourced Ashby stat) plus llms entries",
+      "tier": 3,
+      "lane": "ops-seo-guides-1",
+      "branch": "agent/instinct/guides-1",
+      "dependsOn": [],
+      "owns": [
+        "client/src/content/guides.ts",
+        "client/src/App.tsx",
+        "client/src/lib/goalSurfaces.ts",
+        "functions/_middleware.ts",
+        "server/cspReport.ts",
+        "shared/feedback.ts",
+        "shared/landingContent.ts",
+        "shared/publicRoutes.ts",
+        "shared/sitemap.ts",
+        "client/public/llms.txt",
+        "client/public/llms-full.txt",
+        "server/sitemapRoutes.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-company-titles",
+      "title": "Company pages: title and crawler h1 'How to get a referral at <Company>' (query-matching)",
+      "tier": 3,
+      "lane": "ops-seo-company-titles",
+      "branch": "agent/instinct/company-titles",
+      "dependsOn": [],
+      "owns": [
+        "shared/companyPageHtml.ts",
+        "shared/companySeo.ts",
+        "shared/companyPageHtml.test.ts",
+        "shared/companySeo.test.ts",
+        "shared/companySeoHtml.test.ts",
+        "scripts/companyPageFunction.test.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
