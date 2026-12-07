@@ -334,4 +334,4 @@ SHARE-migration: in progress — GPT-6.1 Sol · 13ce — 2026-12-02 — draft PR
 
 SHARE-contracts: implemented — GPT-6.1 Sol · e707 — 2026-12-01 — `agent/queue/share-contracts`; strict public/owner/persistence schemas and locked DDL, 103 contract tests plus typecheck/build/guards pass; migration, runtime integration and feature release remain unverified/off.
 
-SHARE-storage: execution ruling — GPT-6.1 Sol · 3e60 — 2026-12-07 — architect `eb422ff0c` defines native publication provenance and the three prerequisite contract/test paths; runtime correction, query/source regressions and release proof remain unverified/off.
+SHARE-storage: ruling continued — GPT-6.1 Sol · 942f — 2026-12-07 — [takeover 770a2a61b](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/770a2a61b) preserves the native-publication ruling and integrates current main; ruling CI, runtime contract/query correction, MySQL and release proof remain unverified/off.

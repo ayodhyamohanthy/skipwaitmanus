@@ -570,6 +570,21 @@ the scoped runtime, MySQL, browser and live proof is still owed, not 10/10 achie
 This is a bounded execution ruling under existing authority, not a new numbered
 owner decision, runtime fix, migration receipt, activation or blanket privacy change.
 
+Continuation, December 7, 2026: official unblock takeover `GPT-6.1 Sol · 942f`
+(`770a2a61b`) preserves `3e60`'s published ruling `8025297fa` and integrates
+main `6fe14f8929a9c044629cff04095bb3b8865ae23a` at `41ea80815`.
+No prior architect pull request exists; builder draft #2158 remains the
+consumer, not a completed storage implementation. Direct source inspection
+confirms all four native creator branches reach the private job insert and
+non-null request key, while `createReferralRequest` references an existing job
+without that key. Migration 0130 and the public/save predicate support the same
+separation. The XP snapshot remains presentation evidence, not a persisted
+catalog relationship. This continues the existing ruling without changing its
+witness, scope, dependencies, owner, public DTOs or disabled switch. Local and
+exact-head CI proof belong to the ruling PR; the builder still owes the
+contract/query correction and real-MySQL source/lifecycle regressions.
+
+
 ### December 6 full-description published-carrier continuation (D-200/D-309/D-378)
 
 Official unblock `Cline · 5f37`, lock `3c5432830`, checked main
