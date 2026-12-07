@@ -9,6 +9,7 @@ import { sdk, SESSION_ACCESS_TTL_MS } from "./sdk";
 import { workEmailOtpService } from "../workEmailOtp";
 import { revokeReferrerStepUpsForSessionToken } from "../referrerStepUp";
 import { recordAuthEvent, type AuthReason } from "../authEvents";
+import { captureServerError } from "../sentry";
 
 /**
  * Referrer OTP-first login: the work-email OTP IS the sign-in.
@@ -106,13 +107,18 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
 
   app.post("/api/auth/otp/logout", async (req: Request, res: Response) => {
     const token = req.headers.cookie?.match(/(?:^|;\s*)app_session_id=([^;]+)/)?.[1];
-    // D-057 §0b.3: mark this account's step-up proofs revoked for the audit trail (the revocation below already ends them).
-    const userId = await sessionAccountId(token);
-    await revokeReferrerStepUpsForSessionToken(token);
-    await sdk.revokeSession(token);
-    if (userId !== undefined) void recordAuthEvent(req, { action: "auth.sign_out", outcome: "success", userId, method: "work_email_code", plane: "referrer" });
-    res.clearCookie(COOKIE_NAME, getSessionCookieOptions(req));
-    res.json({ signedOut: true });
+    try {
+      const userId = await sessionAccountId(token);
+      // D-057 / D-437: revoke this session's proof before its app chain becomes unusable.
+      await revokeReferrerStepUpsForSessionToken(token);
+      await sdk.revokeSession(token);
+      if (userId !== undefined) void recordAuthEvent(req, { action: "auth.sign_out", outcome: "success", userId, method: "work_email_code", plane: "referrer" });
+      res.clearCookie(COOKIE_NAME, getSessionCookieOptions(req));
+      res.json({ signedOut: true });
+    } catch {
+      captureServerError(new Error("SIGN_OUT_FAILED"), { route: "/api/auth/otp/logout", code: "sign_out_failed" });
+      res.status(503).json({ error: "Sign-out could not be completed. Please try again.", code: "sign_out_failed" });
+    }
   });
 }
 
