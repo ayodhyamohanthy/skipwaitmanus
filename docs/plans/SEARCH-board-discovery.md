@@ -318,9 +318,38 @@ durable monthly budget/cursor/backoff and SELECT-only readiness remain work.
 Section 1's existing 10/10 precheck and L1 proven-jobs → demand-to-supply goal
 govern that build; this checkpoint supplies integration/docs only.
 
+## Model/readiness read receipt — 2026-12-07
+
+GPT-6.1 Sol · 4b51: this bounded worker checkpoint uses the officially claimed
+`agent/queue/search-board-discovery-store` at integrated HEAD `b388720af`.
+Read BRIEF, PRD, AGENTS, COLLABORATION, the current decisions through D-478
+(including D-475's carrier), this packet §§1/5/6/8, immutable 0137, the current
+Drizzle models, readiness declarations and their callers/tests before logic.
+Section 1's 10/10 intent applies: seekers need real public jobs without unsafe or
+duplicate source admission; lossless persisted identities, budgets, cursors,
+leases and cooldowns must survive retry/restart. This step models that exact
+storage and refuses readiness for any missing table/column using SELECT only.
+It supplies no discovery runtime, UI, source request, policy/flag change or
+activation. The primary session's December 7 recheck of the official Common Crawl
+robots.txt, terms and FAQ confirms §3's bounded metadata-only build disposition;
+it authorizes no harvest or activation.
+
+Production prerequisite receipt (primary session audit, December 7):
+[guarded 0137 application and migration gate](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47454939635/job/145468711512)
+on `89669349168399c5f3d7845f9809897d1919bf19` completed, followed by
+[canonical exact-SHA readiness with direct origin closed](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47454939635/job/145469011467).
+A later [checksum-matched already-applied skip](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47843769391/job/146718981333)
+on `01abb0176cc090113885fc812fb91d96846b7ddb` matches SQL SHA-256
+`23d95497465e2f0c2d058a4b6b7b313358221b2b6b7adfd6b47225fdec25211b`.
+The immutable guard compares existing definitions before CREATE and refuses drift;
+these logs establish successful guarded production schema application, matching
+checksum and canonical readiness, satisfying §5's prerequisite. They do not claim
+a post-create comparison or absence of subsequent drift; no new production read
+or circular requirement for this checkpoint to be live first is introduced.
+
 ## Status
 
-SEARCH-board-discovery-migration: `0137_board_discovery.sql` and isolated MySQL proof implemented — GPT-6.1 Sol · 51d5 — 2026-12-05 — PR #2123, branch `agent/queue/search-board-discovery-migration`; local MySQL 8.0.46 proof 32/32, typecheck, migration lint, deploy-trigger, token and scope checks passed. SQL SHA-256 `23d95497465e2f0c2d058a4b6b7b313358221b2b6b7adfd6b47225fdec25211b`. Exact-head required CI pending; production apply/checksum/schema/readiness remain unverified. Generated-id safe-integer enforcement remains for future strict store reads.
+SEARCH-board-discovery: GPT-6.1 Sol · 4b51 — 2026-12-07 — partial 0137 model/readiness checkpoint; `pnpm vitest run server/schemaReconcile.test.ts --maxWorkers=1 --reporter=dot`: red 61 failed/24 passed (exit 1), then green 95/95 (exit 0); adjacent schema regressions 58/58 (exit 0), scoped three-file TypeScript check (exit 0) and whitespace check passed. Discovery runtime, integrated typecheck/build, SQL/concurrency proof, required CI and release remain unverified; switch off.
 
-SEARCH-board-discovery: GPT-6.1 Sol · b873 — 2026-12-06 — integrated main `af18cfb00` on takeover `31acb2956`; focused parser suites passed 187/187 tests across 2 files (exit 0); original `pnpm check` completed with no diagnostics; whitespace checks passed; runtime, production SQL proof, required CI and release remain unverified.
+SEARCH-board-discovery-migration: `0137_board_discovery.sql` and isolated MySQL proof implemented — GPT-6.1 Sol · 51d5 — 2026-12-05 — PR #2123, branch `agent/queue/search-board-discovery-migration`; local MySQL 8.0.46 proof 32/32, typecheck, migration lint, deploy-trigger, token and scope checks passed. SQL SHA-256 `23d95497465e2f0c2d058a4b6b7b313358221b2b6b7adfd6b47225fdec25211b`. December 7 primary audit above verifies successful guarded production schema application, matching checksum and canonical readiness. Generated-id safe-integer enforcement remains for strict store reads; runtime and activation proof remain separate.
 
