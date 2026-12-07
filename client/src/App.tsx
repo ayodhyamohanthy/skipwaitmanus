@@ -266,6 +266,13 @@ function Router() {
           <Route path="/how-to-get-a-referral-without-knowing-anyone" component={GuidePage} />
           <Route path="/linkedin-referral-message-examples" component={GuidePage} />
           <Route path="/referral-vs-cold-application" component={GuidePage} />
+          <Route path="/job-referral-platform-india" component={GuidePage} />
+          <Route path="/hi/job-referral-kaise-maange" component={GuidePage} />
+          <Route path="/hi/job-referral-platform" component={GuidePage} />
+          <Route path="/es/como-pedir-un-referido" component={GuidePage} />
+          <Route path="/es/elegir-plataforma-de-referidos" component={GuidePage} />
+          <Route path="/pt-br/como-pedir-uma-indicacao" component={GuidePage} />
+          <Route path="/pt-br/como-escolher-plataforma-de-indicacoes" component={GuidePage} />
           <Route path="/offline" component={Offline} />
           <Route path="/wall" component={OpportunityWall} />
           <Route path="/jobs" component={JobExplorer} />
