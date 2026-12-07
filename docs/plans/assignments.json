@@ -4016,6 +4016,8 @@
     "client/src/components/requests/companyResponseTime.test.tsx",
     "client/src/lib/companyResponseTimeApi.ts",
     "client/src/lib/companyResponseTimeApi.test.ts",
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/ask.test.tsx",
     "client/src/pages/explore/AskDrawer.tsx",
     "client/src/pages/exploreDrawer.test.tsx",
     "client/src/pages/MyRequests.tsx",
