@@ -103,6 +103,14 @@ Inspect current PR #1754 (`DEVICE-SIGNIN-referrer-passkeys`, published takeover 
 
 Do not publish unfixed private security detail. Preserve positive D-400 invariants with isolated tests and the private advisory route for sensitive evidence. An unavailable source or real owner policy holds only its affected action; it does not justify disabling a guard, changing money/document rules or marking the whole feature done.
 
+### D-433 notice prerequisite — December 7, 2026
+
+At integrated head `60281d78c`, the assumed existing transactional email path does not support both required recipients. `notifications` in `drizzle/schema.ts` stores in-app notices only. `notifyEmail` in `server/privateReferralRoutes.ts` sends independently after the write and retains no durable delivery obligation. `createTransactionalEmailSender` in `server/emailDelivery.ts` is provider transport, while `referralReviewDeliveries` and `referrersEmailedSince` in `server/poolReviewEmail.ts` serve request-review emails to referrers; they cannot represent a seeker notice or one aggregate leaver summary.
+
+Before completing `handBackOldWorkTx`, supply the bounded notice contract: the two notice kinds, request/operation idempotency, preferences and D-060 admission, a transaction-local durable email obligation, and a post-commit recovery consumer. Any necessary persistence extension needs its own contracts/additive-migration prerequisite; this child does not invent storage. Existing leased dispatches also need a shared send-authorization boundary consumed by initial, retry and pool senders; reopening must preserve the original debit/visibility and safely reuse the keyed delivery path. These remain composed acceptance requirements, not proof supplied by in-app notice rows.
+
+The independent `server/referrerEmploymentAccess.ts` checkpoint acquires the existing canonical owner lock, reuses `readContinuityEmploymentTx`, and asserts exact current company/version. Its version-zero baseline remains the existing strict reader's baseline; no production caller is wired and no selected credential/session is authorized by the snapshot alone. Full D-433 hand-back and caller integration remain blocked on the prerequisite above. Both creation switches stay off.
+
 ## Split into child rows (Dec 4 2026, D-223)
 
 From Dec 1 to Dec 4 this row was claimed or taken over eight times and produced two commits. It touched a dozen hot sign-in and identity files, more than one session can finish. Each cutover step below is now its own Tier 1 row, with its own branch and owned files. Each lands on green required CI, behaviour-preserving or behind the switches that stay off. This row becomes the composed acceptance: the red-first controls below across all children, plus the `AGENTS.md` map. It lives on a fresh branch so a child's landing never reads it as done. Shared files (`server/db.ts`, `server/referrerStepUp.ts`, `server/referrerSessionGate.ts`) need no dependency edge (D-309/D-314); the second lander merges main and keeps both changes.
@@ -127,7 +135,7 @@ Unchanged by the split: every rule in this packet, D-245/D-398/D-400/D-406/D-408
 - D-057-referrer-continuity.routes: make-green — GPT-6.1 Sol · a2db — 2026-12-06 — [PR #2128](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2128); public work-code contract and internal receipt boundary aligned; focused validation/required CI, real route/source registration and composed acceptance remain unverified.
 - D-057-referrer-continuity.google-callback: todo
 - D-057-referrer-continuity.otp-canonical: todo
-- D-057-referrer-continuity.employment-access: in progress — GPT-6.1 Sol · 1ad4 — 2026-12-05 — branch agent/queue/d057-continuity-employment-access; current-employment authorization and D-433 hand-back implementation/verification pending.
+- D-057-referrer-continuity.employment-access: blocked — GPT-6.1 Sol · d877 — 2026-12-07 — [PR #2127](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2127); unwired authority reader/assertion and 21 new regressions, 185 focused tests/typecheck/build/audits pass; D-433 durable notice contract/storage prerequisite missing; caller wiring, full required CI, composed MySQL/browser and live acceptance unverified.
 - D-057-referrer-continuity.enrollment-cutover: todo
 - D-057-referrer-continuity.revocation: todo
 - D-057-referrer-continuity.integration: composed acceptance, waiting on the eight child rows; fresh branch `agent/queue/d057-continuity-compose` (Claude Code · db76, 2026-12-04). Before the split: GPT-6.1 Sol · d212 checked `e0822aa93`; an early combined run of uncommitted work was 255 passed and 24 failed. That work was never pushed and is not counted here.
