@@ -852,7 +852,57 @@ const REFERRAL_VS_COLD_APPLICATION: Guide = {
   ],
 };
 
-export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, HOW_TO_APPLY, JOB_APPLYING_PLATFORMS, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES, REFERRAL_REQUEST_MESSAGE_TEMPLATE, HOW_TO_ASK_FOR_A_REFERRAL, HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE, LINKEDIN_REFERRAL_MESSAGE_EXAMPLES, REFERRAL_VS_COLD_APPLICATION];
+const JOB_REFERRAL_PLATFORM_INDIA: Guide = {
+  route: "/job-referral-platform-india",
+  summary: "What is specific to job referrals in India: large employers listed, rupee pricing shown before you pay, and what stays private.",
+  intro:
+    "If you are looking for a job in India, a few details matter more than the general advice on referrals. They are which employers you can ask at, what you pay and in which currency, and what the company sees about you. This page covers those points for skipwait.me.",
+  sections: [
+    {
+      heading: "What is a job referral platform in India?",
+      paragraphs: [
+        "A job referral platform is a service where you ask a person who works at a company to refer you for a role. A referral puts a real name next to your application, which a cold application on a careers page does not.",
+        "skipwait.me is a job referral platform. It is not a job board: it connects you with an employee who can refer you. For the general checks to run on any referral service, see /choosing-a-job-referral-platform.",
+      ],
+    },
+    {
+      heading: "Which employers hiring in India can you ask at?",
+      paragraphs: [
+        "The companies listed on /explore include Infosys, TCS, Wipro, Cognizant, Accenture and Capgemini, alongside other employers. Search a company there, or paste a job link, to see the open roles from its own careers site.",
+        "If no verified employee can see your request yet, it waits for one, and a referral is not guaranteed. Referrers decide each request, and some requests are not picked up.",
+      ],
+    },
+    {
+      heading: "What do prices look like in India?",
+      paragraphs: [
+        "You get 3 free referrals a month. Extra referral requests are priced in Indian rupees (INR) for India and in US dollars everywhere else, and the price is shown before you pay.",
+        "The plans and the current prices are on /pricing. Referrers are never paid and never ask you for money, so anyone who asks you to pay them for a referral is not a referrer on skipwait.me.",
+      ],
+    },
+    {
+      heading: "What does the company see about you?",
+      paragraphs: [
+        "Only employees with a verified work email can see a request. Your name and resume stay hidden until an employee accepts.",
+        "Private by default is the point: a request is meant to be read by the person who might refer you, not by everyone at the company.",
+      ],
+    },
+    {
+      heading: "How do you make a request that gets picked up?",
+      paragraphs: [
+        "Name one role, link the job, give one reason you fit and make it easy to say no. A request that takes a referrer thirty seconds to read is easier to act on than a long story.",
+        "If you do not yet know anyone at the company, /how-to-get-a-referral-without-knowing-anyone covers the other routes, and /referral-request-message-template has wording you can copy.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "Does skipwait.me show prices in rupees?", answer: "Yes, for India. Extra referral requests are priced in Indian rupees for India and in US dollars elsewhere, and the price is shown before you pay. You also get 3 free referrals a month." },
+    { question: "Which Indian employers can I ask for a referral at?", answer: "The companies on skipwait.me include Infosys, TCS, Wipro, Cognizant, Accenture and Capgemini. Search a company on /explore to see its open roles." },
+    { question: "Who can see my referral request?", answer: "Only employees with a verified work email can see a request, and your name and resume stay hidden until an employee accepts." },
+    { question: "Does a referral guarantee an interview?", answer: "No. A referral puts a person's name next to your application, and the company still decides. If no verified employee can see your request yet, it waits for one." },
+  ],
+};
+
+export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, HOW_TO_APPLY, JOB_APPLYING_PLATFORMS, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES, REFERRAL_REQUEST_MESSAGE_TEMPLATE, HOW_TO_ASK_FOR_A_REFERRAL, HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE, LINKEDIN_REFERRAL_MESSAGE_EXAMPLES, REFERRAL_VS_COLD_APPLICATION, JOB_REFERRAL_PLATFORM_INDIA];
 
 const GUIDE_BY_ROUTE: ReadonlyMap<string, Guide> = new Map(GUIDES.map(guide => [guide.route, guide]));
 
