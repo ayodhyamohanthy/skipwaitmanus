@@ -1,36 +1,37 @@
 import { GLOBAL_LANDING } from "@shared/landingContent";
 
 /**
- * The short trust explanation right under the hero (LANDING-global-trust): three steps and the checks behind them.
- * Landing only: /how-it-works keeps LandingProofSections. Every sentence comes from GLOBAL_LANDING so the
- * prerendered HTML and the mounted page cannot drift.
+ * The black story band right under the hero (owner concept, Dec 7 2026): "HOW IT GOES", the two-line
+ * heading, the three numbered steps and the "Fair rules. Real trust." block. Landing only; /how-it-works
+ * keeps LandingProofSections. Every sentence comes from GLOBAL_LANDING so the prerendered HTML and the
+ * mounted page cannot drift. Carries the header's #how-it-goes and #fair-rules anchors.
  */
 export function GlobalLandingTrust() {
   return (
-    <section aria-labelledby="global-trust-heading" data-testid="global-landing-trust" className="bg-g-ink text-g-ink-inverse">
-      <div className="mx-auto max-w-[1120px] px-5 py-12 gdesk:px-8 gdesk:py-16">
-        <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">How it goes</p>
-        <div className="mt-4 grid gap-10 gdesk:grid-cols-[1fr_1.4fr] gdesk:gap-16">
-          <h2 id="global-trust-heading" className="text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">{GLOBAL_LANDING.trustH2[0]}<br />{GLOBAL_LANDING.trustH2[1]}</h2>
-          <ol className="grid gap-6 gdesk:grid-cols-3 gdesk:gap-8">
+    <section className="sw-story" id="how-it-goes" aria-labelledby="landing-story-heading" data-testid="global-landing-trust">
+      <div className="sw-width">
+        <div className="sw-story-main">
+          <div>
+            <p className="sw-eyebrow">{GLOBAL_LANDING.storyEyebrow}</p>
+            <h2 className="sw-story-heading" id="landing-story-heading">
+              <span>{GLOBAL_LANDING.storyH2[0]}</span>
+              <span>{GLOBAL_LANDING.storyH2[1]}</span>
+            </h2>
+          </div>
+          <ol className="sw-steps">
             {GLOBAL_LANDING.steps.map((step, index) => (
-              <li key={step.title} className="border-t border-white/30 pt-4">
-                <span className="font-g-mono text-[12px] opacity-60" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-                <h3 className="mt-2 text-[17px] font-semibold">{step.title}</h3>
-                <p className="mt-1.5 text-g-small leading-[1.6] opacity-75">{step.body}</p>
+              <li key={step.title}>
+                <span className="sw-step-number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                <h3>{step.title}</h3>
+                <p>{step.body}</p>
               </li>
             ))}
           </ol>
         </div>
-        <ul className="mt-10 grid gap-x-8 gap-y-6 border-t border-white/20 pt-8 gdesk:grid-cols-4">
-          {GLOBAL_LANDING.checks.map(check => (
-            <li key={check.title}>
-              <h3 className="text-[15px] font-semibold">{check.title}</h3>
-              <p className="mt-1.5 text-g-small leading-[1.6] opacity-75">{check.body}</p>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-8 text-g-body font-semibold">{GLOBAL_LANDING.closing}</p>
+        <div className="sw-fair-rules" id="fair-rules">
+          <h3>{GLOBAL_LANDING.fairH3}</h3>
+          <div>{GLOBAL_LANDING.fairParagraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}</div>
+        </div>
       </div>
     </section>
   );
