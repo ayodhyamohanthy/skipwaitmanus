@@ -25,6 +25,59 @@
   4. `CLARIFY-ui` (Tier 1, `todo`, dependsOn: `["CLARIFY-contracts"]`) — `client/src/components/requests/PreAcceptQuestionPanel.tsx`, `client/src/components/requests/preAcceptQuestionPanel.test.tsx`, `client/src/pages/MyCompanyInbox.tsx`, `client/src/pages/conversation/ReferrerConversation.tsx`, `client/src/pages/conversation/SeekerConversation.tsx`, `docs/plans/GOAL_UI_COVERAGE.md`.
   5. `CLARIFY-release` (Tier 1, `todo`, dependsOn: `["CLARIFY-backend", "CLARIFY-ui"]`) — flips `PRE_ACCEPT_QUESTION_ENABLED = true`, composed MySQL + 1280/390/320 captures + 24 h Sentry.
 
+### CLARIFY contract handoff (D-475; default off)
+
+`shared/preAcceptQuestion.ts` freezes the ask/reply bodies, identity-free read and
+mutation unions, fixed error messages and advisory `preAcceptQuestionContactWarnings`.
+Text is trimmed plain text, limited to 280/500 JavaScript string units; no arrays,
+unknown fields or authority/document fields are admitted. Both composers show
+`PRE_ACCEPT_QUESTION_PRIVACY_LINE`; warnings cover recognizable email/phone/link
+patterns, never return matches and are not anonymization or a guarantee that names
+or obfuscated contact details are absent. Render text as text, never HTML.
+
+**10/10 precheck:** one factual question rescues uncertainty without a DM thread,
+identity disclosure, extra spend or a longer claim. Backend/UI/release must prove
+current work-code authority, seeker ownership, blocks and own-employer exclusion,
+replay/conflict/concurrent writes, claim changes and exact deadline boundaries;
+keyboard/screen-reader and 1280/390/320 flows; translated text and slow/offline/error
+recovery without duplicate sends. No score or completed journey is claimed by this
+contract child (L4/L6); the existing release row owns those proofs.
+
+**Backend/UI boundary:** request id is route-bound. An ask contains the expected
+`claimEventId`, a UUID `idempotencyKey` and `question`; only the currently claiming
+verified work-code session may receive `can_ask` and that event id. The seeker may
+reply once using the opaque UUID `questionId`, its own UUID key and `reply`.
+`awaiting_reply`/`answered` expose only that opaque id, plain text and UTC timestamps;
+no actor/account ids, names, employer emails, documents or claim event id. `unavailable`
+has no other fields. An output parser is not authorization or a text anonymizer.
+
+**No answer grace:** `replyDeadlineAt` is exactly `claimLapseAtMs` for the locked
+current claim event, never derived from the question time. Asking/replying changes
+no lifecycle, ledger, allocation, grant or D-038 timer. Admit at `now < deadline`;
+at the deadline deny. Re-authorize the current request, company, claim and both
+participants before every read/write/receipt replay; no old exchange follows a
+new claimer. The shared exchange parser also refuses reversed/over-48-hour windows
+and replies before the question or at/after the deadline.
+
+**Migration/storage handoff:** additive `preAcceptQuestions` rows have an opaque
+unique UUID `questionId`, `referralRequestId`, the authoritative `claimEventId`,
+the two server-derived canonical participant owners, question text/ask time/existing
+deadline and nullable reply text/time. `UNIQUE(referralRequestId, claimEventId)`
+enforces one question. Lock the request then exchange, recheck authority/state and
+set the previously-null reply atomically; reply text/time are both null or both set.
+Each operation retains a durable owner/request/claim/operation-bound UUID key and
+normalized-body fingerprint: same key/body replays once, changed body conflicts,
+and a new key cannot replace an existing question/reply. Exactly one transactional
+notice/outbox obligation per operation, with existing D-060 preferences/daily email
+cap and retry recovery; no text or contact match in telemetry. Erasure removes the
+owned exchange and associated private receipts/outbox contents. Migration owns the
+next free SQL number, real-MySQL uniqueness/replay/drift proof and production apply;
+backend owns the matching models, stores, authorization, routes and delivery.
+
+No route, schema, migration number, UI mount, message, public agent capability or
+feature activation is added by this child. All client/server consumers import the
+one source switch, which remains false until `CLARIFY-release` passes.
+
 ---
 
 ## Feature 2: Instant deterministic resume-to-profile & 3-reasons autofill (`AUTOFILL-*`, D-475)
@@ -40,6 +93,18 @@
 - **Invariants:**
   - Switch `RESUME_AUTOFILL_ENABLED = false` (`shared/resumeAutofill.ts`).
   - `POST /api/profile/resume-autofill` (authenticated, owner-checked against the user's own uploaded `resumeUploadSessions` / `referralAttachments`, 20/hour per user, `private, no-store`) extracts plain text from the owned PDF via `pdf-parse` (bounded size/timeout, untrusted-data parser) and deterministically derives suggested `{ jobFunction, levelBand, yearsExperience, topSkills, suggestedHighlights }` — never auto-saving to `profiles` or `referralRequests` without the user's explicit click!
+- **Backend-only 10/10 acceptance (`AUTOFILL-contracts-backend`):**
+  - Scope: the implemented backend reuses the existing function and referral-level contracts; no new product policy.
+  - [x] Strict typed, validated suggestion-only request/response contracts; invalid/unknown input refused.
+  - [x] Authenticated owned-attachment evidence before file reads/parsing; missing/unowned evidence refused.
+  - [x] `RESUME_AUTOFILL_ENABLED = false`; disabled endpoint returns `404` before reads, parsing or side effects.
+  - [x] PDF byte/page/text/time bounds, killable parsing, malformed/over-limit refusal and cancellation.
+  - [x] Conservative factual suggestions; uncertain fields and unsupported claims omitted.
+  - [x] Durable 20/account/UTC-hour admission before costly work; private/no-store success and errors, closed telemetry.
+  - [x] No external model, caller-controlled fetch, profile/referral/identity write, migration or activation.
+  - Proof: [exact CI 47679838090](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47679838090) passes on integrated `7392e9dae` (typecheck, production build, all unit shards, aggregate gate and E2E). Local native reruns timed out under host saturation; direct actual-Node worker checks and Node-target bundling passed. `AUTOFILL-ui`/`AUTOFILL-release` still own real upload-to-apply journeys, 1280/390/320 captures, canonical checks and the 24 h watch. Two-second wall-time usefulness and typing-time savings are **UNVERIFIED**; the controlled-clock deadline check proves termination, not speed. Manual entry is unchanged.
+- **Backend contract:** strict `{ attachmentId }` input refers to a completed owned `referralAttachments` row, including an upload finalized by the existing session flow. Output has nullable `jobFunction`/`levelBand`/`yearsExperience`, up to 12 stated skills and three original factual highlights (240 characters each); `levelBand` reuses `early | mid | senior | executive`. Unknown fields and caller URLs/text/owner IDs are refused. The endpoint never stores suggestions or changes any profile/request.
+- **Bounds and recovery:** 5 MiB, 10 total pages and 100,000 extracted characters; killable heap-limited parsing with a two-second deadline, client-disconnect cancellation and at most two concurrent parser children per API process. Durable admission uses the existing MySQL limiter, 20 checks per signed-in account per UTC hour; failures consume an attempt. Admission/storage/parser failure leaves manual entry intact. Missing/unowned files share 404; unsupported PDFs and limits have closed, private errors. No raw resume, filename or parser exception is sent to telemetry.
 - **Rows:**
   1. `AUTOFILL-contracts-backend` (Tier 2, `todo`, dependsOn: `[]`) — `shared/resumeAutofill.ts`, `shared/resumeAutofill.test.ts`, `server/resumeAutofill.ts`, `server/resumeAutofillRoutes.ts`, `server/resumeAutofill.test.ts`, `server/_core/index.ts`, `AGENTS.md`.
   2. `AUTOFILL-ui` (Tier 2, `todo`, dependsOn: `["AUTOFILL-contracts-backend"]`) — `client/src/components/onboarding/ResumeAutofillBanner.tsx`, `client/src/components/onboarding/resumeAutofillBanner.test.tsx`, `client/src/pages/goal/onboarding/GoalOnboarding.tsx`, `client/src/pages/explore/useAskComposer.tsx`, `docs/plans/GOAL_UI_COVERAGE.md`.
@@ -177,4 +242,6 @@ In D-179 (`docs/plans/D-179-ats-referral-validation.md`), the founder asked to t
 ## Status
 
 - Packet authored and 15 file-owned build/release rows registered across `CLARIFY-*`, `AUTOFILL-*`, `AGENT-PAY-*`, `UNFURL-*` and `ATS-CONFIRM-*` (D-475) — Claude Code — 2026-12-05. Every switch starts `false`.
-- `AGENT-PAY-contracts`: locally verified — GPT-6.1 Sol · 7185 — 2026-12-06 — takeover `ca5b918ff`, integration `de457182c`; 135 tests and scoped TypeScript pass; full typecheck timed out, scope unavailable (`ENOBUFS`), protected CI pending. Switch stays off.
+- `AGENT-PAY-contracts`: landing pending — GPT-6.1 Sol · 2b29 — 2026-12-07 — [PR #2257](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2257), integration with main `42316d21e`; focused 3 files / 195 tests pass; full typecheck timed out at 300 s without diagnostics; protected CI/landing pending. Switch stays off.
+- AUTOFILL-contracts-backend: backend verified — GPT-6.1 Sol · 83c7 — 2026-12-06 — [PR #2262](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2262), integrated `7392e9dae`, [exact CI green](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47679838090); protected landing and UI/timing/canonical release acceptance pending. Picker report attempts failed; latest returned `STOP: authoritative ref refresh failed`, with no marker written; PR comments carry the delivered evidence.
+- CLARIFY-contracts: GPT-6.1 Sol · 6bf5, 2026-12-06 — takeover `40ecf8c7c`, main integration `f534cdf30`; 83 focused/config tests and scoped TypeScript passed (71 contract cases rechecked after the final code edit); full `pnpm check` timed out without diagnostics, exact required CI and backend/migration/UI/release unverified.
