@@ -65,7 +65,7 @@ export function planIssueActions({ summary, openIssues, runUrl }) {
     if (existing) actions.push({ kind: "comment", number: existing.number, body: `Still failing in ${runUrl}\n\n${bug.body}` });
     else actions.push({ kind: "create", title: bug.title, labels: LABELS, body: `${bug.body}\n\nRun: ${runUrl}\n\nThis issue closes itself when a later live QA run passes for this role and page (D-409).\n\n<!-- live-qa-key: ${bug.key} -->` });
   }
-  const checked = new Set(Array.isArray(summary?.roles) ? summary.roles.filter(r => r.signIn?.ok).map(r => r.role) : []);
+  const checked = new Set(Array.isArray(summary?.roles) ? summary.roles.filter(r => r.signIn?.ok && (r.complete === undefined || r.complete === true)).map(r => r.role) : []);
   for (const [key, issue] of keyed) {
     if (current.has(key)) continue;
     const role = key.slice(0, key.indexOf(":"));

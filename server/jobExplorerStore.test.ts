@@ -1,7 +1,7 @@
 import { MySqlDialect, type MySqlTransactionConfig } from "drizzle-orm/mysql-core";
 import { MySql2Session } from "drizzle-orm/mysql2";
 import { createPool } from "mysql2/promise";
-import { type SQL } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { jobFunctionSchema } from "../shared/jobFunctions";
 import { JOBS_RESULTS_MAX_OFFSET, jobsResultsQuerySchema } from "../shared/jobsResults";
@@ -32,8 +32,9 @@ const row = (id = 1) => ({
   publishedAt: new Date("2026-12-01T12:00:00.000Z"),
 });
 
-function fixture(options: { total?: number; rows?: object[]; facets?: object[][]; present?: number[] } = {}) {
+function fixture(options: { total?: number; rows?: object[]; facets?: object[][]; present?: number[]; vocabulary?: object[] } = {}) {
   const replies: object[] = [
+    ...(options.vocabulary ? [[options.vocabulary, []]] : []),
     [[{ total: String(options.total ?? 1) }], []],
     ...(options.facets ?? [
       [{ value: "London", count: "1200" }], [{ value: "hybrid", count: 1300 }],
@@ -80,7 +81,7 @@ describe("job explorer SQL plan", () => {
   });
 
   it("makes each of the five facets disjunctive while preserving q and the other four filters", () => {
-    const plan = buildJobExplorerQueries(query({ q: "engineer", location: "London", workMode: "hybrid", level: 7, function: jobFunction, posted: "week" }), now);
+    const plan = buildJobExplorerQueries(query({ q: "engineer", location: "London", workMode: "hybrid", level: 7, function: jobFunction, posted: "week" }), now, sql`j.locations = ${"London"}`);
     const own = { locations: "London", workModes: "hybrid", levels: 7, functions: jobFunction, posted: new Date("2026-11-25T12:00:00.000Z") };
     for (const key of ["locations", "workModes", "levels", "functions", "posted"] as const) {
       const excluded = own[key];
@@ -97,16 +98,6 @@ describe("job explorer SQL plan", () => {
     expect(render(plan.total).params).toEqual(["%engineer%", "%engineer%", "%engineer%", "%engineer%", "London", "hybrid", 7, jobFunction, own.posted, now]);
   });
 
-  it("uses exact JSON string location membership and counts each job once per location", () => {
-    const plan = buildJobExplorerQueries(query({ location: 'Paris" OR true' }), now);
-    expect(render(plan.total).sql).toContain("JSON_CONTAINS(j.locations, JSON_QUOTE(?), '$')");
-    expect(render(plan.total).params).toContain('Paris" OR true');
-    const locations = render(plan.facets.locations).sql;
-    expect(locations).toContain("JSON_TABLE(j.locations, '$[*]'");
-    expect(locations).toContain("COUNT(DISTINCT j.id)");
-    expect(locations).toContain("GROUP BY");
-    expect(locations).not.toContain("JSON_CONTAINS");
-  });
 
   it.each([["day", "2026-12-01"], ["week", "2026-11-25"], ["month", "2026-11-02"]])("uses app-clock rolling %s dates, excluding null and future dates", (posted, day) => {
     const plan = buildJobExplorerQueries(query({ posted }), now);
@@ -146,6 +137,19 @@ describe("job explorer store", () => {
     const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], []] });
     expect(await empty.store.results(query())).toEqual({ jobs: [], total: 0, facets: { locations: {}, workModes: {}, levels: {}, functions: {}, posted: {} }, nextOffset: null });
     expect(empty.presentCompanyIds).not.toHaveBeenCalled();
+  });
+
+  it("resolves hierarchy inside the snapshot before totals, facets and the bounded page", async () => {
+    const test = fixture({ vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }], rows: [{ ...row(), locations: '["Bengaluru"]' }] });
+    const result = await test.store.results(query({ location: "Karnataka" }));
+    expect(result.jobs[0]?.locations).toEqual(["Bengaluru"]);
+    expect(result.total).toBe(1);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("SELECT DISTINCT j.locations");
+    expect(statements[0]?.sql).not.toContain("LIMIT");
+    expect(statements[1]?.params).toEqual(["hybrid", '["Bengaluru"]']);
+    expect(statements.at(-1)?.params).toEqual(["hybrid", '["Bengaluru"]', 50, 0]);
+    expect(test.readSnapshot).toHaveBeenCalledTimes(1);
   });
 
   it.each(pages)("computes nextOffset at offset %i without a 200-candidate cap", async (offset, total, expected) => {

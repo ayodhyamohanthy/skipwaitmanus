@@ -103,12 +103,13 @@ export const VOLUME_DISCOUNTS: readonly { minQuantity: number; savePct: number }
 ] as const;
 
 /**
- * SPENDING ORDER (frozen): included referral for that level first, then the
- * free allowance, then a purchased referral. Outside your band only the free
- * allowance applies. Balance and charge shown before sending; spend only when
- * a verified employee can see the request.
+ * SPENDING ORDER (D-473): included for the level, monthly free, supply reward,
+ * then purchased. Free and supply rewards apply across bands. Supply rewards
+ * remain unavailable while SUPPLY_REWARD_V2_ENABLED is false; the backend
+ * allocator keeps the existing included/free/purchased behavior until built.
+ * Show the charge before sending; spend only at first employee visibility.
  */
-export const SPENDING_ORDER = ["included", "free", "purchased"] as const;
+export const SPENDING_ORDER = ["included", "free", "supply_reward", "purchased"] as const;
 export type SpendSource = (typeof SPENDING_ORDER)[number];
 
 /**

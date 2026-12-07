@@ -37,4 +37,10 @@ describe("GoalMoreMenu (W0)", () => {
     fireEvent.pointerDown(screen.getByRole("button", { name: "elsewhere" }));
     expect(screen.queryByRole("menu")).toBeNull();
   });
+
+  it("reveals Give Feedback item only when feedbackEnabled is true", () => {
+    render(<GoalMoreMenu variant="rail" feedbackEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByRole("menuitem", { name: "Give Feedback" })).toBeTruthy();
+  });
 });

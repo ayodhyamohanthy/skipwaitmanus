@@ -1,6 +1,6 @@
-# Referrer journey proof, run 1 (JOURNEY-referrer-10, D-462)
+# Referrer journey proof: historical run 1 (JOURNEY-referrer-10, D-462)
 
-**Verdict: not yet 10/10. Do not start warm referrer outreach yet.** Every step that live QA can drive passed on the current release. Three screens still confuse or mislabel, and five journey steps have never been exercised live. Each becomes a fix row ahead of this one (`docs/plans/JOURNEY-referrer-fixes.md`). The proof re-runs when they land.
+**Current verdict remains not yet 10/10. Do not start warm referrer outreach.** See the [December 6 re-run](rerun-2026-12-06/PROOF.md) for the current evidence and outstanding gates. The remainder of this file preserves the December 4 run: every step then driveable by live QA passed, while three confusing screens and untested journey steps required the fix rows in `docs/plans/JOURNEY-referrer-fixes.md`.
 
 Release under test, Dec 4 2026: API `8be76b71f`, web `0d8b6e085`.
 

@@ -91,7 +91,7 @@ describe("goal start", () => {
 
   it("previews a valid link and identifies the company as dot+text, not a banner", async () => {
     const fetchMock = stubFetch((url, init) => {
-      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "ok" };
+      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "fresh" };
       return {};
     });
     render(<Onboarding />);
@@ -103,7 +103,7 @@ describe("goal start", () => {
 
   it("asks for the company domain when the preview is ambiguous, then hands off to /request", async () => {
     stubFetch((url) => {
-      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: null, employerConfidence: "ambiguous", status: "ok", reason: "Several companies match", recoveryAction: "Confirm the company domain." };
+      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, employerConfidence: "ambiguous", status: "fresh", reason: "Several companies match", recoveryAction: "Confirm the company domain." };
       return {};
     });
     render(<Onboarding />);
@@ -138,7 +138,7 @@ describe("goal start", () => {
     saveReferralDraft({ name: "Asha", targetUrl: VALID_URL });
     const fetchMock = stubFetch((url, init) => {
       if (url.includes("/api/documents/draft")) return {};
-      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "ok" };
+      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "fresh" };
       return {};
     });
     render(<Onboarding />);
@@ -152,7 +152,7 @@ describe("goal start", () => {
   it("keeps the private referral path intact through the fast-track handoff", async () => {
     window.history.replaceState({}, "", "/start?fast=FAST123");
     stubFetch((url) => {
-      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "ok" };
+      if (url.includes("/api/job-link/preview")) return { canonicalUrl: VALID_URL, companyDomain: "quillmint.com", companyName: "Quillmint", employerConfidence: "verified", status: "fresh" };
       return {};
     });
     render(<Onboarding />);

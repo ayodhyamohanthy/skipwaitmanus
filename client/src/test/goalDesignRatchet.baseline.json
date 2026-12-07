@@ -58,12 +58,6 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/components/plans/PendingCheckoutReturn.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/components/plans/PlanCards.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
@@ -113,12 +107,6 @@
     },
     {
       "file": "client/src/pages/Plans.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/TrustPrivacy.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
       "decision": "D-332"
