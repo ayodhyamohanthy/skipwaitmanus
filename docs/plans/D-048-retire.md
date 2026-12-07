@@ -563,8 +563,108 @@ These focused results precede the coordinated conversion of `PlanCards`, `PlansC
 boundary rerun belong to the next checkpoint. Remaining rollback migration/tests,
 required CI/build, 1280/390 captures and canonical acceptance remain unfinished.
 
+## 5d. D-048-K-kit-company-claim-signin: design and acceptance checkpoint (December 7, 2026)
+
+**Read receipt / carrier.** Primary `GPT-6.1 Sol · e528` supplied the
+integrated-main baseline `6873d2863`; BRIEF, PRD, AGENTS, COLLABORATION, this packet,
+DESIGN, PSYCHOLOGY and the register through D-478 were checked. D-466–D-478 do not
+alter this password-flow contract. The #1656 follow-up left `SeekerSignIn.tsx`,
+`seeker-sign-in/PasswordForm.tsx` and `seeker-sign-in/CheckEmailStep.tsx` unchanged.
+The primary's reconciliation confirms the task is unmerged, owned by that session,
+and remains `todo` on `agent/queue/d048-k-kit-company-claim-signin`. The misleading
+local "merged into main" cleanup message creates no extra hold. This documentation
+checkpoint preserves the assigned branch, status and history.
+
+**Human:** a signed-out company representative, first-time or returning, wants to
+reach company access through the same account, fears creating a duplicate account
+or losing the way back, and expects trustworthy sign-in and recovery. Lower effort
+with the existing choices and retained email (Fogg Behavior Model, B = MAP), and
+reduce uncertainty with the existing truthful error/check-email explanations
+(Hirsh, Mar & Peterson 2012), both cited in [PSYCHOLOGY.md](../PSYCHOLOGY.md#principles-we-use-and-what-each-means-here).
+They should thank us for a familiar account path and honest recovery, not feel
+steered into a new identity or authentication method (loop L6).
+
+**Reference lock / selected direction.** Use [DESIGN.md](../../DESIGN.md) and existing
+Goal forms: white surfaces, black/ink `--g-*` tokens, hairlines, labelled fields,
+visible ink focus and at least 44px phone targets. Keep one primary commit per
+actionable state; informational check-email has no invented commit. Convert the
+existing three components in place. Retain all five social options (Google,
+Microsoft, GitHub, LinkedIn, Slack), `SEEKER_SOCIAL`, `seekerSocialUrl`, `PasswordMode`
+and `LOCKED_SIGN_IN_HINT` exports and their import contracts. Goal-only implementations
+at the existing paths resolve the older inventory/note's hypothetical export move;
+no export relocation or `GoalSeekerSignIn` substitution is selected. Preserve the
+same options/password/sign-up/check-email states, exact copy, callbacks, schemas,
+endpoints and payloads, normalized email, verbatim password, safe return validation,
+remember/forget-email behavior, forgot-password and work-code recovery. Add no auth
+method. `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM` both stay off.
+
+**Exact implementation targets:** `client/src/components/SeekerSignIn.tsx`,
+`client/src/components/seeker-sign-in/PasswordForm.tsx`,
+`client/src/components/seeker-sign-in/CheckEmailStep.tsx`,
+`client/src/components/seekerSignIn.test.tsx`, `client/src/pages/CompanyClaim.test.tsx`
+and `client/src/test/goalDesignRatchet.baseline.json`. The supporting ownership
+additions are exactly `client/src/components/goal/goalBoundary.test.ts` (only the
+three `MOVED_SURFACES` registrations for those components; no scanner, `ALLOWLIST`
+or assertion changes), `design/goal-ui/captures/kit-company-claim-signin/**`
+(isolated synthetic capture fixtures, generator and evidence), and `client/src/index.css`
+(only the existing company-claim paragraph selector exclusion described below). D-200/D-332/D-370
+support these same-task additions, with merged precedents #2126 and #2208; no
+main-first scope prerequisite is needed because no unowned test is deleted.
+The packet is already the row's declared packet; add only those three supporting `owns` paths.
+Under [DELEGATION.md line 136](../DELEGATION.md), advance only this row's `syncedTo`
+to D-478. This checkpoint introduces no new decision ID or product rule.
+
+**Scoped CSS evidence / repair boundary.** The primary's synthetic baseline browser
+evidence (42 PNGs) measured the invalid-credentials paragraph as gray
+`rgb(107, 107, 115)`, with 14px text, 22.4px line height and 10px vertical margins.
+The source is the page-only `.company-claim-main p` rule at `client/src/index.css:469`,
+which overrides the sign-in error presentation. Limit this task's CSS change to
+replacing that selector with
+`.company-claim-main p:not(:where(.company-claim-signin .g-scope p))`, excluding only
+descendant paragraphs inside the new Goal sign-in subtree. The zero-specificity
+`:where()` argument retains the existing selector specificity and all paragraph
+styling outside that subtree; keep the declarations and every other CSS rule
+unchanged. This records the supplied screenshot/measurement baseline and bounded
+implementation scope; this documentation edit makes no runtime CSS change.
+
+**10/10 acceptance checklist (targets, not passes):**
+
+- First-time and returning company representatives, including people who also seek
+  or give referrals, keep the same account path in every supported locale, country
+  and entry path, including claim/dashboard links and safe returns.
+- At 320/390/1280, keyboard and screen-reader users can identify labels, errors,
+  busy state and recovery; focus is visible, phone targets are at least 44px and
+  there is no horizontal overflow or hidden action.
+- Slow, offline and failed requests never claim success early or send twice;
+  retries remain deliberate, existing draft/back behavior stays intact, and
+  blocked/busy controls make no request. Preserve all error and work-code exits.
+- Proof uses isolated synthetic fixtures with intercepted email/auth/provider
+  requests: no real email, sign-in, company verification or provider effect.
+  Production stays dark; canonical checks verify release identity and the existing
+  unavailable/no-read boundary only, without enabling either flag.
+
+**Ported assertions PLAN — keep every existing case:**
+
+| Existing coverage | Required destination / bounded replacement |
+|---|---|
+| `seekerSignIn.test.tsx`: GitHub `.google-g` structure | Replace only the retired wrapper selector with the same accessible GitHub button name and decorative `aria-hidden` Lucide icon; keep the no-stray-letter guarantee. |
+| Same file: native `.disabled` properties on empty/ready/busy submit | Use Goal `aria-disabled` / busy semantics and explicit no-request assertions for blocked/repeated presses; keep readiness, exact request counts and all existing cases. |
+| Same file: password, signup, check-email, navigation and errors | Preserve every case and exact copy/payload assertion: normalized email, verbatim password, safe redirects, no seeker code, same-account recovery, forgotten/remembered email contracts, and conditional work-code recovery. |
+| `CompanyClaim.test.tsx`: seven existing cases | Exercise the real `SeekerSignIn` integration instead of its placeholder mock; preserve all seven cases: signed-out company entry without referrer enrollment, flag-off/no reads, min-three/work-email-only verification body, non-JSON error, network error, explicit link confirmation only, and under-three hidden stats. |
+| Ratchet baseline and boundary manifest | Remove only the three obsolete component Kit allowances after migration; retain every other allowance/released ID. Register exactly the three moved component paths; preserve every guard/scanner/assertion. |
+
+**Reported baseline / remaining proof.** The primary reported the unchanged baseline
+as seven files / 131 tests, exit 0, 401.72s; this docs-only draft did not rerun it or
+touch source, tests or captures. Baseline/candidate capture evidence, source migration,
+integrated checks/build and required CI, and canonical acceptance remain pending
+and unverified by this checkpoint. Gauge target: intent 2 · win 2 · trust 2 · return 2 = 8/8 (clear company
+entry, existing account continuation, honest recovery, reliable return). Agent
+target: read 2 · act 2 = 4/4 through the same accessible browser controls and user
+grant. These are acceptance targets, not fabricated measured or production passes.
+
 ## Status
 
+- D-048-K-kit-company-claim-signin: documentation checkpoint — GPT-6.1 Sol · e528 — 2026-12-07 — integrated-main baseline `6873d2863`, §5d checked through D-478; primary confirms unmerged task on its assigned branch, registry remains `todo`, no extra hold; source migration, captures, required CI and canonical acceptance unverified.
 - D-048-K-kit-saved-alerts: in progress — GPT-6.1 Sol · dd2c — 2026-12-06 — takeover [`75c116311`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/75c116311); integrated main `9bbe35a94`; implementation and full acceptance pending, registry remains `todo`.
 - D-048-K-kit-plans-legacy: boundary checkpoint — GPT-6.1 Sol · 0278 — 2026-12-06 — PR #2141, takeover `8dfb23fb9`, integrated HEAD `96a9a7bcd`; `c52f88054` checkout implementation/tests preserved. Exact missing registration reproduced red (1 failed/2 passed), repaired; 3 focused suites / 30 tests pass (34.00s), TypeScript and diff check pass. Concurrent supporting-component migration, integrated CI/build, 1280/390 captures and canonical acceptance remain open (§5c).
 - D-048-K-kit-privacy-link: make-green — Cline GPT-6 · 1115 — 2026-12-06 — takeover `6d6e3475d`, PR #2208; preserved `c97e365de` and 1280/390 evidence while integrating main `b31e5586d`. Reproduced the missing `TrustPrivacy.tsx` registry entry (1 failed/2 passed), registered only that moved surface, then passed 5 suites/111 tests, typecheck, legal-source parity and token/migration/deploy audits. Fresh 1280/390 browser checks pass visible focus, Enter to `/settings`, 40/44px targets and zero overflow; build/full-suite, exact-head CI and canonical acceptance pending.
