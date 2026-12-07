@@ -2028,3 +2028,35 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
   policy, flag, price, legal text, money rule, migration or provider change.
 - Cursor: D-154; superseded proposals are skipped by the next review. No
   platform-wide 10/10 claim; test outputs belong in the QA receipt once observed.
+
+### 2026-12-07, GPT-6.1 Sol · e164 (Group provider ruling publication)
+
+- Receipt: main `7012b20cd`, official unblock `3810e6e38`, integration `c8a3a2f63`; current instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, board/roadmap, payments runbook, psychology and Group packet read. Preserve architect ruling `eadf1e11b` on #1677 and builder #1631/source `c295df678`; historical CI 47579213995 proves that checkpoint, not the unresolved funding/claim/renewal lifecycle. Dependencies are symlinked; no install or package change.
+- No numbered decision is newer than the prior review. D-478 remains active, 9/10: corroborated private scoring retains its separate floors/release proof and adds no Group authority. The first five open registry feedback rows retain D-031/D-204 (10/10 free-only), D-436 (10/10 erasure constraint), D-048/D-150 (9/10; actual UI proof required) and D-472 (9/10; separate identity/diagnostics consent requires composed proof). Registry status alone does not establish unfinished work or acceptance.
+- Next twenty surviving entries from D-154, skipping superseded ordering, retired compatibility aliases and superseded pricing/review rules. Ratings apply after current amendments, not to completed acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-162 | Active, sequence amended · 9/10 | Existing BYOR release owns native invite proof; Group billing grants no referral routing rights. |
+| D-163 | Active, gates amended · 9/10 | Preserve completed contracts and current carriers rather than revive the old dependency-only block. |
+| D-166 | Active, review rules removed · 9/10 | The registered architect carrier and exact required CI remain; a source pass is not provider proof. |
+| D-167 | Active, design amended · 9/10 | Existing Group UI/QA/release owns accessible desktop/phone proof; this ruling changes no surface. |
+| D-170 | Active, sources amended · 10/10 constraint | Only proven source facts may be shown; a test fixture supplies no real provider capability. |
+| D-171 | Active · 9/10 | Existing company-switch acceptance retains explicit confirmation and draft preservation. |
+| D-172 | Active, passkeys amended · 9/10 | Existing device-sign-in release owns actual device proof; a paid allocation proves no identity. |
+| D-173 | Active, pricing amended · 10/10 constraint | Frozen referral allowances/prices remain; funding is neither a referral grant nor a monthly term. |
+| D-174 | Active, release completed · 10/10 constraint | No request expiry is restored and no waiting request is charged by a Group funding receipt. |
+| D-175 | Active, permissions amended · 9/10 | Actual permitted provider evidence is required, never an invented complete-coverage claim. |
+| D-176 | Active · 10/10 constraint | Billing adds no public availability gate, browse badge or paid rank. |
+| D-177 | Active, execution split · 9/10 | Existing drive/recruiter rows retain their provenance and privacy proof; Group buys no employer endorsement. |
+| D-178 | Active, grant scope amended · 9/10 | Existing bounded agent/payment releases retain user approval; buyer payment is not candidate action consent. |
+| D-179 | Active, receipt execution split · 10/10 constraint | Self-report or mocked payment is never provider-confirmed completion. |
+| D-180 | Active · 10/10 constraint | Referral requests, completed referrals, funding and activated membership remain distinct truthful states. |
+| D-181 | Active · 10/10 constraint | Free allowance parity stays inside the user's grant and limits; no new Group spending right. |
+| D-182 | Active · 10/10 constraint | Only required CI gates landing; Workers Builds never becomes a second production writer. |
+| D-183 | Active, gates amended · 9/10 | Preserve current main and the predecessor's actual ruling; inherited stale PR text is not policy. |
+| D-186 | Active, catalog amended · 9/10 | Keep provider/business details private and no catalog change inferred from a documentation repair. |
+| D-187 | Active, gates amended · 9/10 | Existing native invite/privacy checks remain; local fixture proof cannot stand in for live acceptance. |
+
+- Action: publish the existing technical ruling with current primary-source limits and concrete reservation/recurring-consent proof obligations. Uncertainty reduction (Hirsh, Mar & Peterson 2012) and autonomy (Ryan & Deci 2000, `docs/PSYCHOLOGY.md`) support exact bills, no duplicate charges and candidate-controlled claim. Strongest counterargument: separating models cannot create an unsupported funding mechanism; keep refusals and require provider evidence before new funding models. No new policy, D-ID, runtime, schema, dependency, money, legal, settings or activation change.
+- Cursor: D-188; prior gaps and existing release obligations remain, not a platform-wide 10/10 claim.
