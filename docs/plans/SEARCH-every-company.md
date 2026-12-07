@@ -713,6 +713,80 @@ These are pure converter/contract checks, with no provider I/O, mounted API/UI,
 schema/config/dependency change or activation. `JOB_FULL_DESCRIPTION_ENABLED`
 stays false; provider/API/UI/captures/required CI/build/release proof remains pending.
 
+The following e30b status lines and store receipt are historical evidence from
+published `a0c731c3c9d0cafffde76237846eff5dafe29a05`; current ownership and status
+remain with GPT-6.1 Sol · 5a8f above.
+
+> **Status:** GPT-6.1 Sol · e30b — Dec 7 store import checkpoint on `ddc3ad3de`; Dec 6 takeover `98f326548`, main integrated at `e4da7e6c8`; 272 integrated store/content/contract tests pass; prior typechecks passed, whole-app recheck pending; old compatibility timeout retained; flag false; MySQL/provider/API/UI/captures/CI/release pending.
+>
+> - SEARCH-full-description: store import checkpoint — GPT-6.1 Sol · e30b — Dec 7 on `ddc3ad3de`; Dec 6 claim `98f326548`, merge `e4da7e6c8`; 272 integrated store/content/contract tests pass; prior typechecks passed, whole-app recheck pending; old compatibility timeout retained; flag false; MySQL/provider/API/UI/captures/CI/release pending.
+
+#### December 7 e30b read-only store import checkpoint
+
+Import only reviewed `@server/jobDescriptionStore.ts` (80 lines) and
+`@server/jobDescriptionStore.test.ts` (234 lines) from isolated base `a4ebb2e13`
+into authoritative converter head `ddc3ad3de`, using byte-identical patches and
+source/destination SHA-256 checks. This packet's short receipt and two current
+e30b status lines are the only other edits; the existing precheck still applies.
+Run store + converter + shared-description suites together with one worker;
+record the actual integrated result below, with no new whole-app typecheck.
+
+Exports: strict `jobDescriptionRecordSchema`, inferred `JobDescriptionRecord`,
+`JobDescriptionDatabase.execute(SQL): Promise<object>`, `JobDescriptionStore.get(number)`,
+`createJobDescriptionStore({database?})` and `JobDescriptionStoreUnavailableError`.
+Validate positive safe IDs before lazy database acquisition; one bound-ID SELECT
+joins `c.id=j.companyId` and `s.id=j.sourceId AND s.companyId=j.companyId`, then
+requires open/listed/verified before `LIMIT 1`. Strict raw mysql2 tuple/one-row
+validation rechecks company ownership, eligibility and requested ID; preserves
+bounded opaque source fields, derives provider/name/URL constraints from shared
+contracts, and rejects unsafe or padded URLs. Only an empty valid query is null;
+missing database is typed failure and executor failures propagate. Internal source
+metadata is never a public response. No fetch, cache, API mount or activation.
+
+Earlier isolated evidence remains: expected missing-module red; five suites
+**273 passed / 1 timeout**, then existing-store-only **28 passed / the same timeout**
+at `server/jobExplorerStore.test.ts:142` (location hierarchy/gazetteer, 20 seconds).
+That existing test has no source import path to the description store. Scratch
+`pnpm check` passed; these focused/type checks are not full compatibility green.
+Actual earlier logs remain `search-description-e30b-store-{red,green,typecheck}.log`
+under the approved local `opencode` directory. Do not retry or alter that existing
+test, location dependencies or Vitest timeouts in this checkpoint.
+
+Integrated local proof on `ddc3ad3de`, December 7:
+- `pnpm vitest run server/jobDescriptionStore.test.ts server/jobDescriptionContent.test.ts shared/jobDescription.test.ts --maxWorkers=1`
+  passed **272 tests in three files**, exit 0 (68 store + 105 converter + 99 shared;
+  overlapping earlier checkpoints, not an additive total), duration 11.04 seconds.
+  Actual output: approved local `search-description-e30b-store-integrated-green.log`.
+- Both source/destination SHA-256 pairs matched and `cmp` passed for each reviewed
+  store file. `git diff --check` and the exact three-file scope assertion passed.
+  No new whole-app typecheck or existing compatibility-test retry ran here.
+
+Next proof: use the existing native MySQL **8.0.46** binary with a fresh owned
+datadir/socket and reviewed `0120` catalog migration, never an existing database.
+Real MySQL, transport/backend/API/provider/UI integration, whole-app validation,
+required CI and canonical acceptance remain pending. `JOB_FULL_DESCRIPTION_ENABLED`
+stays false; no production or activation proof is claimed.
+
+#### December 7 published-store import validation (GPT-6.1 Sol · 5a8f)
+
+Import onto docs-merge head `c601eaa0b` from published
+`a0c731c3c9d0cafffde76237846eff5dafe29a05`. Both store files in the worktree
+and Git index are byte-identical to that commit's objects:
+`server/jobDescriptionStore.ts` blob `ac873847d135c53bff3040e15236c6783ebd9120`;
+`server/jobDescriptionStore.test.ts` blob `530326414a1dec25fa0acf856f59786e9cd26939`.
+
+Direct Node 22 validation with existing dependencies:
+`/Users/ayodhyarammohanthy/.nvm/versions/node/v22.23.2/bin/node node_modules/vitest/vitest.mjs run server/jobDescriptionStore.test.ts --maxWorkers=1`
+passed **68 tests in one file**, exit **0**, duration **9.85 seconds**.
+Actual output is retained in approved local
+`search-description-5a8f-merge-validation-20261207/store-import-vitest.log`.
+This result is separate from the historical 272-test checkpoint above.
+Registry bytes remain unchanged from `c601eaa0b` with all **780 rows** and this
+task's current ownership/status preserved; this import changes no planned paths.
+No whole-app typecheck/build or real-MySQL acceptance ran in this step.
+`JOB_FULL_DESCRIPTION_ENABLED=false`; the full feature and composed acceptance
+remain incomplete/unverified.
+
 #### Takeover/read receipt (in progress; no new decision)
 
 Main base: `27d24e590c46305b9aabe6ffeb60f1741681efb5`; published task head:
