@@ -67,6 +67,12 @@ Public links expose only company/safe role and confer no review or routing
 rights; native work-code verification, private review and charging apply.
 Creation starts off. This is planning, not runtime, migration or activation proof.
 
+The December 7 storage ruling permits owner-confirmed company/safe-role facts
+from a proven native pending company request while its backing job stays private;
+ambiguous sources deny. `SHARE-storage` owns the prerequisite internal contract
+correction and query/source regressions; public-job exclusions and native
+work-code, review and charging rules remain authoritative.
+
 ## Reasons-coach execution (D-426/D-428/D-430)
 
 `docs/plans/REASONS-coach-release.md` registers five file-owned contracts,
@@ -453,6 +459,7 @@ every endpoint here; record the active boundary and its source of truth.
 | Public MCP for any AI assistant (`POST /api/mcp/public`; AGENT-PUBLIC-mcp, D-448) | `server/publicMcp.ts` (tools `search_referrals`, `get_company`, `how_it_works`; Zod-checked arguments, public fields only, 60 calls a minute per client, no writes or sign-in), `createPublicCompanyJobsReader` in `server/jobCatalogRoutes.ts` (same store and seeded-source lookup as the public jobs route, never refreshes); the authenticated `/api/mcp` stays behind its switch (D-444) |
 | Health and release identity (`/api/health*`) | `server/healthRoutes.ts`, `src/worker.ts`; live -> validating/failed -> ready, exact baked SHA |
 | Job-link preview (`/api/job-link/preview`) | `server/jobLinkPreviewRoutes.ts`, `server/employerRouting.ts`; validated public URL -> fresh/stale/error preview |
+| External posting handoff (`/start?jobUrl=…`, `/ask?jobUrl=…`; EXTENSION-handoff) | `shared/extensionHandoff.ts` owns HTTPS/host/length admission and credential stripping; Goal start and the existing `client/src/lib/askPrefill.ts` reader preserve higher-priority saved work and use the existing preview/composer. No automatic send/spend, new route, permission or provider setting; extension packaging/store acceptance stays separate. |
 | Reasons coach (`POST /api/ask/reasons-coach`; `REASONS_COACH_ENABLED = false`) | `shared/reasonsCoach.ts`, `server/reasonsCoachRoutes.ts`, `client/src/pages/explore/ReasonsCoach.tsx`; off -> 404/no UI; when separately enabled, authenticated reasons-only input -> capped questions or existing help, never edits reasons; process-local caps are not a durable budget guard |
 | Resume suggestions (`POST /api/profile/resume-autofill`; `RESUME_AUTOFILL_ENABLED=false`, D-475) | `shared/resumeAutofill.ts`, `server/resumeAutofillRoutes.ts`, `server/resumeAutofill.ts`, `server/resumeAutofillPdf.ts`; off -> 404 before identity/body/file work. On: same-origin authenticated owner-only PDF -> durable 20/user/UTC-hour admission -> contained bounded parser -> conservative editable suggestions only. No model, raw-text response, profile/referral write, migration or activation; existing manual entry stays intact. UI and release proof belong to the separate AUTOFILL rows. |
 | Company directory (`/api/companies*`, `/api/admin/companies*`; agent-readable `/explore/<slug>` HTML) | `server/companyDirectoryRoutes.ts`, `server/companyDirectory.ts`, `shared/companies.ts`; `functions/explore/[slug].ts` + `shared/companyPageHtml.ts` fill the build's `app-shell.html` with a company's live facts and jobs for plain fetches, read from the API Worker through the `API` service binding in `wrangler.toml` because a same-zone fetch from Pages never reaches it (D-443; anything but a parsed company, including an API 404, serves the SPA unchanged with its own status); server-owned `companies` + `companyDomains` (0076), operational availability is a backend-routing input only; the directory has no public open/not-open status (D-176), admin-gated writes, row names via `companyIdentityOf` |
