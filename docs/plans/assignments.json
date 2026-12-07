@@ -18284,7 +18284,8 @@
         "shared/hreflang.ts",
         "shared/sitemap.test.ts",
         "shared/publicRoutes.test.ts",
-        "scripts/seoRouteCoverage.test.ts"
+        "scripts/seoRouteCoverage.test.ts",
+        "client/src/components/goal/GoalStaticFrame.tsx"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
