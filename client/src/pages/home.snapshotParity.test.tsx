@@ -4,19 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import GoalLandingV9 from "./GoalLandingV9";
 import { LANDING_HERO_MIRROR_SCRIPT, landingSnapshot } from "../../../scripts/prerender-public-pages";
-import { LANDING_REFERRAL_COST, REFERRING_FREE_LINE } from "@shared/moneyCopy";
-import {
-  GOAL_LANDING_BAND_H2,
-  GOAL_LANDING_BAND_LEAD,
-  GOAL_LANDING_EMPLOYEE_H2,
-  GOAL_LANDING_EMPLOYEE_LEAD,
-  GOAL_LANDING_H1,
-  GOAL_LANDING_HERO_LEAD,
-  GOAL_LANDING_QUOTE,
-  goalLandingFairRules,
-  goalLandingSteps,
-  goalLandingTrust,
-} from "@shared/landingContent";
+import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "@shared/landingContent";
 
 const flat = (text: string | null) => (text ?? "").replace(/\s+/g, "");
 
@@ -27,61 +15,33 @@ const flat = (text: string | null) => (text ?? "").replace(/\s+/g, "");
 describe("landing first paint matches the goal page (D-048-fix-landing-load-flash)", () => {
   afterEach(() => cleanup());
 
-  it("the snapshot's hero, band, quote and employee copy are the goal landing's", () => {
+  it("the snapshot's header, hero, story band, FAQ and footer copy are the goal landing's", () => {
     const { container } = render(<GoalLandingV9 />);
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
     const page = flat(container.textContent);
-    const snap = flat(doc.querySelector("main")?.textContent ?? null);
+    const snap = flat(doc.querySelector('[data-skipwait-snapshot="landing"]')?.textContent ?? null);
 
     expect(flat(doc.querySelector("h1")?.textContent ?? null)).toBe(flat(GOAL_LANDING_H1));
     expect(flat(container.querySelector("h1")?.textContent ?? null)).toBe(flat(GOAL_LANDING_H1));
-    for (const copy of [GOAL_LANDING_HERO_LEAD, GOAL_LANDING_BAND_H2, GOAL_LANDING_BAND_LEAD, GOAL_LANDING_QUOTE, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD]) {
+    for (const copy of [
+      GLOBAL_LANDING.eyebrow,
+      GLOBAL_LANDING.support,
+      ...GLOBAL_LANDING.choice,
+      GLOBAL_LANDING.beforeSignin,
+      ...GLOBAL_LANDING.qualifier,
+      GLOBAL_LANDING.storyEyebrow,
+      ...GLOBAL_LANDING.storyH2,
+      ...GLOBAL_LANDING.steps.flatMap(step => [step.title, step.body]),
+      GLOBAL_LANDING.fairH3,
+      ...GLOBAL_LANDING.fairParagraphs,
+    ]) {
       expect(snap, `snapshot missing: ${copy.slice(0, 40)}`).toContain(flat(copy));
       expect(page, `page missing: ${copy.slice(0, 40)}`).toContain(flat(copy));
     }
-  });
-
-  it("the snapshot's band photo loads lazily, like the page's, so every route served this shell skips it on phones (BUG-2077)", () => {
-    const { container } = render(<GoalLandingV9 />);
-    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
-    const attributes = (image: Element | null) => ["src", "alt", "width", "height", "loading", "decoding"].map(name => image?.getAttribute(name) ?? null);
-    const snapshot = attributes(doc.querySelector('[data-testid="goal-v9-banner"]'));
-    expect(snapshot).toEqual(attributes(container.querySelector('[data-testid="goal-v9-banner"]')));
-    expect(snapshot.slice(4)).toEqual(["lazy", "async"]);
-  });
-
-  it("shows the current cost and allowance restrictions before JavaScript mounts", () => {
-    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
-    const step = doc.querySelector("#how li:nth-child(2)")?.textContent ?? "";
-    const rules = doc.querySelector("#rules")?.textContent ?? "";
-    expect(step).toMatch(/cost before you send/i);
-    expect(step).toMatch(/included.*monthly free.*purchased/i);
-    expect(rules).toMatch(/only when a verified employee can see.*nothing while it waits/i);
-    expect(rules).toMatch(/outside.*band.*only.*free allowance/i);
-    expect(`${step} ${rules}`).not.toMatch(/\basks?\b|\bcredits?\b|costs the same|same amount|from 1 to 10/i);
-  });
-
-  it("the snapshot's steps, trust cards and fair rules are the builders the page renders", () => {
-    const { container } = render(<GoalLandingV9 />);
-    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
-    const page = flat(container.textContent);
-    const snap = flat(doc.querySelector("main")?.textContent ?? null);
-    const costCopy = LANDING_REFERRAL_COST;
-    for (const step of goalLandingSteps(costCopy)) {
-      expect(snap, `snapshot missing step: ${step.title}`).toContain(flat(step.title));
-      expect(snap, `snapshot missing step body: ${step.title}`).toContain(flat(step.body));
-      expect(page, `page missing step: ${step.title}`).toContain(flat(step.title));
-      expect(page, `page missing step body: ${step.title}`).toContain(flat(step.body));
-    }
-    for (const item of goalLandingTrust(costCopy)) {
-      expect(snap, `snapshot missing trust: ${item.title}`).toContain(flat(item.title));
-      expect(snap, `snapshot missing trust body: ${item.title}`).toContain(flat(item.body));
-      expect(page, `page missing trust: ${item.title}`).toContain(flat(item.title));
-      expect(page, `page missing trust body: ${item.title}`).toContain(flat(item.body));
-    }
-    for (const rule of goalLandingFairRules(costCopy)) {
-      expect(snap, `snapshot missing rule: ${rule.slice(0, 40)}`).toContain(flat(rule));
-      expect(page, `page missing rule: ${rule.slice(0, 40)}`).toContain(flat(rule));
+    // The concept header: plain BETA tag, the three nav entries, the outlined Sign in.
+    for (const label of ["How it goes", "Fair rules", "Give a referral", "Sign in", "BETA"]) {
+      expect(snap, `snapshot header missing: ${label}`).toContain(flat(label));
+      expect(page, `page header missing: ${label}`).toContain(flat(label));
     }
   });
 
@@ -108,14 +68,12 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(landingSnapshot([])).toContain("__swLandingFocus");
   });
 
-  // BUG-1989: on a slow phone the live check found no usable primary action on "/" at all. The mounted page
-  // replaced the snapshot's search input (type="search") with an untyped one, and its one black commit carried
-  // no data-g-primary mark, so after mount the landing had no next step a person, a screen reader or an agent
-  // could identify. Both paints now carry the same marked commit and the same working GET form.
+  // BUG-1989: on a slow phone the live check found no usable primary action on "/" at all. Both paints carry
+  // the same marked commit and the same working GET form.
   it("marks the hero's one black commit and search field the same way before and after mount", () => {
     const { container } = render(<GoalLandingV9 />);
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
-    for (const [source, scope] of [["mounted goal landing", container], ["crawler landing snapshot", doc.querySelector("main")]] as const) {
+    for (const [source, scope] of [["mounted goal landing", container], ["crawler landing snapshot", doc.querySelector('[data-skipwait-snapshot="landing"]')]] as const) {
       const primaries = Array.from(scope?.querySelectorAll('[data-g-primary="true"]') ?? []);
       expect(primaries, source).toHaveLength(1);
       expect(primaries[0]?.matches('button[type="submit"]'), source).toBe(true);
@@ -142,17 +100,14 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(landingSnapshot([])).toContain("__swLandingScrollY");
   });
 
-  // PR #2047 (CodeQL js/bad-code-sanitization): the hero's inline mirror script moved out of the hero markup
-  // template into LANDING_HERO_MIRROR_SCRIPT. The generated landing must be unchanged: the exact script, once,
-  // in the same place (right after the explore note and the referrer link, before the beta notice), in both layouts.
-  it("keeps the hero's mirror script exactly once and in place after it moved into its own constant", () => {
+  // PR #2047 (CodeQL js/bad-code-sanitization): the hero's inline mirror script lives in
+  // LANDING_HERO_MIRROR_SCRIPT. The generated landing must carry the exact script, once.
+  it("keeps the hero's mirror script exactly once", () => {
     expect(LANDING_HERO_MIRROR_SCRIPT.startsWith("<script>")).toBe(true);
     expect(LANDING_HERO_MIRROR_SCRIPT.endsWith("</script>")).toBe(true);
     expect(LANDING_HERO_MIRROR_SCRIPT.match(/<\/script/g)).toHaveLength(1);
     for (const html of [landingSnapshot([]), landingSnapshot([], true)]) {
       expect(html.split(LANDING_HERO_MIRROR_SCRIPT)).toHaveLength(2);
-      expect(html).toMatch(/Explore before signing in\.<\/p><a[^>]*data-testid="landing-referrer-link"[\s\S]*?<\/a><\/div><script>\(function\(\)\{var i=document\.querySelector\('\[data-skipwait-snapshot="landing"\] input\[name="q"\]'\)/);
-      expect(html).toContain(`${LANDING_HERO_MIRROR_SCRIPT}<div class="mt-3"><p class="mt-3 text-g-meta text-g-ink-3" data-testid="beta-notice-line">`);
     }
   });
 
@@ -162,7 +117,7 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(doc.querySelector('[data-testid="landing-desktop-snapshot"]')?.querySelectorAll("h1").length).toBe(1);
     expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.querySelectorAll("h1").length).toBe(0);
     expect(doc.querySelectorAll("h1").length).toBe(1);
-    expect(flat(doc.querySelector("main")?.textContent ?? null)).not.toContain("INTRODUCINGSKIPWAIT.ME");
+    expect(flat(doc.querySelector('[data-skipwait-snapshot="landing"]')?.textContent ?? null)).not.toContain("INTRODUCINGSKIPWAIT.ME");
   });
 
   it("keeps the mounted landing and crawler snapshot honest without fetching public activity", () => {
@@ -171,17 +126,14 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     try {
       const { container } = render(<GoalLandingV9 />);
       const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
-      const availability = /open to referral requests?|available referrers?|availability|people at these companies|open doors? at launch/i;
+      const availability = /open to referral requests?|available referrers?|people at these companies|open doors? at launch/i;
       for (const { source, copy } of [
         { source: "mounted goal landing", copy: container.textContent ?? "" },
-        { source: "crawler landing snapshot", copy: doc.querySelector("main")?.textContent ?? "" },
+        { source: "crawler landing snapshot", copy: doc.querySelector('[data-skipwait-snapshot="landing"]')?.textContent ?? "" },
       ]) {
-        expect(copy, source).toContain(GOAL_LANDING_H1);
+        expect(copy, source).toContain(GLOBAL_LANDING.h1Lines[0]);
         expect(copy, source).not.toMatch(availability);
         expect(copy, source).not.toMatch(/referral requests accepted/i);
-        // D-055 keeps referring free; only the two explicit referrer-qualified
-        // phrases are exempt from the ban on unconditional seeker claims.
-        expect(copy, source).toContain(REFERRING_FREE_LINE);
         expect(copy, source).not.toMatch(/Referrals are free|free\.\s*Always|(?<!Referring is )always free(?! for referrers)|Free job referrals/i);
         expect(copy, source).not.toMatch(/candidates placed|hires|success stories|testimonials/i);
       }

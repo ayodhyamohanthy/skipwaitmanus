@@ -8,7 +8,7 @@ import { PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { HI_TWINS } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
 import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
-import { GOAL_LANDING_H1_NAMES, GOAL_LANDING_H1_PREFIX, MOBILE_LANDING } from "../shared/landingContent";
+import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "../shared/landingContent";
 import { JSDOM } from "jsdom";
 
 /**
@@ -135,8 +135,8 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
 
   it("gives the home page one h1 across its responsive views and FAQPage markup that matches its printed questions", () => {
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
-    expect(home).toContain(GOAL_LANDING_H1_PREFIX);
-    expect(home).toContain(GOAL_LANDING_H1_NAMES);
+    expect(home).toContain(GLOBAL_LANDING.h1Lines[0]);
+    expect(home).toContain(GLOBAL_LANDING.h1Sr);
     expect(home).toContain('"@type":"FAQPage"');
     expect(HOME_FAQ.length).toBeGreaterThanOrEqual(3);
     for (const entry of HOME_FAQ) {
@@ -150,7 +150,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     for (const view of views) {
       expect(view.querySelectorAll("h1").length).toBe(view.getAttribute("data-skipwait-snapshot") === "landing" ? 1 : 0);
     }
-    expect(dom.window.document.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.textContent).toContain(MOBILE_LANDING.h1);
+    expect(dom.window.document.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
     dom.window.close();
   });
 
