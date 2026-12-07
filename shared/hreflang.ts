@@ -11,11 +11,15 @@ export const HI_TWINS: readonly { readonly en: string; readonly hi: string }[] =
 ];
 
 export const ES_TWINS: readonly { readonly en: string; readonly es: string }[] = [
+  // I18N-es-pt-landing (wave B): the home cluster. The pt-BR home twin lands in wave C.
+  { en: "/", es: "/es" },
   { en: "/how-to-ask-for-a-referral", es: "/es/como-pedir-un-referido" },
   { en: "/choosing-a-job-referral-platform", es: "/es/elegir-plataforma-de-referidos" },
 ];
 
 export const PT_BR_TWINS: readonly { readonly en: string; readonly ptBr: string }[] = [
+  // I18N-es-pt-landing (wave C): the home cluster.
+  { en: "/", ptBr: "/pt-br" },
   { en: "/how-to-ask-for-a-referral", ptBr: "/pt-br/como-pedir-uma-indicacao" },
   { en: "/choosing-a-job-referral-platform", ptBr: "/pt-br/como-escolher-plataforma-de-indicacoes" },
 ];
