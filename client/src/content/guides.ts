@@ -873,9 +873,9 @@ const JOB_REFERRAL_PLATFORM_INDIA: Guide = {
       ],
     },
     {
-      heading: "What do you pay in India, and in which currency?",
+      heading: "What do prices look like in India?",
       paragraphs: [
-        "You get 3 free referrals a month. Extra referral requests are priced in Indian rupees (INR) for India and in US dollars everywhere else, and the cost is shown before checkout. INR is charged only with an Indian billing address, and payments in rupees go through Razorpay.",
+        "You get 3 free referrals a month. Extra referral requests are priced in Indian rupees (INR) for India and in US dollars everywhere else, and the price is shown before you pay.",
         "The plans and the current prices are on /pricing. Referrers are never paid and never ask you for money, so anyone who asks you to pay them for a referral is not a referrer on skipwait.me.",
       ],
     },
@@ -895,7 +895,7 @@ const JOB_REFERRAL_PLATFORM_INDIA: Guide = {
     },
   ],
   faq: [
-    { question: "Is there a job referral platform in India that charges in rupees?", answer: "skipwait.me prices extra referral requests in Indian rupees for India and in US dollars elsewhere, and shows the cost before checkout. You also get 3 free referrals a month." },
+    { question: "Does skipwait.me show prices in rupees?", answer: "Yes, for India. Extra referral requests are priced in Indian rupees for India and in US dollars elsewhere, and the price is shown before you pay. You also get 3 free referrals a month." },
     { question: "Which Indian employers can I ask for a referral at?", answer: "The companies on skipwait.me include Infosys, TCS, Wipro, Cognizant, Accenture and Capgemini. Search a company on /explore to see its open roles." },
     { question: "Who can see my referral request?", answer: "Only employees with a verified work email can see a request, and your name and resume stay hidden until an employee accepts." },
     { question: "Does a referral guarantee an interview?", answer: "No. A referral puts a person's name next to your application, and the company still decides. If no verified employee can see your request yet, it waits for one." },
