@@ -2893,6 +2893,37 @@ before any further source repair. Browser resolution, extension/cold interaction
 canonical journeys, all required CI and exact-release proof remain pending. Draft
 CI typecheck/build green does not establish all required CI or release acceptance.
 
+Later progress in this same December 7 continuation: integrated `98f84d60a` source
+validation passed 34 files / 422 tests, typecheck and token audit, all exit 0;
+only docs changed during those checks. Required CI run 47873832308 passed on that
+head. Subsequent docs CI run 47876936239 failed the brief's 10,416-byte size against
+the 10,240-byte cap. The brief repair to 10,000 bytes passed 56 focused checks and
+was committed at `d95d84f785`; that head's/current CI remains uninspected after the
+primary's REST allowance was exhausted until `2026-12-07T18:22:30Z`. These receipts,
+including earlier failures, are retained in the packet's evidence root.
+
+Current main `faf5a29c84a9e3c81bbcda09db9996b458e248f0` is incorporated in the
+prepared integration on `d95d84f785`, pending the primary's commit: seven incoming
+Group-provider paths, no landing overlap. Five focused files / 298 tests passed
+with source/index unchanged. The prior 422-test typecheck receipt predates this
+Group integration; its new typecheck, clean exact-SHA build, strict locale check,
+artifact freeze and exact required CI remain pending. This records current work,
+not a committed merge identity or acceptance.
+
+The latest historical matrix records 405 checks with zero contract/scenario/page/HTTP
+errors, retaining genuine native hidden-tab, native 200% zoom, real Save-Data,
+external-badge and request-review gaps. Earlier failed matrices and extension
+receipts remain retained. Frozen cold observations include LCP 9,128ms and action
+readiness 9,970.5 / 9,199.6ms, above the unchanged budgets and without complete
+three-sample LCP/readiness medians. The original cold interaction timed out after
+15s waiting for usable native Search; an observer-error root cause is unproved,
+and the additive `Page.enable` hypothesis is prepared but unrun. The primary's
+local fixture-source inspection found null anonymous `GET` auth and local 503 for
+other API requests, with no API forwarding; it does not retroverify the earlier
+unreadable 503 body. Fresh cold/browser runs, canonical `/`→own-home journeys and
+exact web/API release acceptance remain pending. Draft PR #2340 stays
+acceptance-blocked; no runtime or performance acceptance is supplied.
+
 Provisional, incomplete assessments only: `Gauge: intent 2 · win 1 · trust 2 ·
 return 1 = 6/8`; `Agent: read 2 · act 1 = 3/4`, not ship scores. The full 10/10
 checklist stays unchecked. No readiness, timing-budget pass, completion or activation

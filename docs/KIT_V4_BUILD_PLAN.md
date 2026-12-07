@@ -87,18 +87,22 @@ readiness or activation proof; status lives in the packet.
 
 December 7 landing continuation: [LANDING-global-trust](plans/LANDING-global-trust.md)
 remains in progress on its existing carrier, draft PR #2340; FIFO position, lane,
-dependencies, ownership, registry `todo` and D-478 sync stay unchanged. Main
-`67f112bbb` (required CI run 47869356512 green) is integrated at `98f84d60a`.
-The product-copy guard repair and one-line initial scroll-rAF removal pass focused
-suites (28 tests before the latest-main merge); integrated-head typecheck, token
-audit, production build and exact-head CI remain pending. Frozen latest cold evidence
-has incomplete LCP/readiness samples with observed values above budget, so no valid
-median or acceptance claim exists; previous complete medians remain historical.
-The latest 405-check matrix has zero contract/scenario/page/HTTP errors but retains
-native hidden-tab, external badge, Save-Data/zoom and request-review gaps. Extension
-and interaction diagnostics remain failed/unverified. Canonical `/`→own-home role QA,
-browser/performance acceptance and exact web/API release proof remain pending. No
-completion, queue promotion or activation is supplied.
+dependencies, ownership, registry `todo` and D-478 sync stay unchanged. Earlier
+`98f84d60a` source validation passed 422 tests, typecheck and token audit; required
+CI run 47873832308 passed. The later brief-cap CI failure remains history; the
+repair is committed at `d95d84f785`, with current CI uninspected. Main `faf5a29c84`
+is incorporated in the prepared Group integration, seven incoming paths with no
+landing overlap; its focused 298-test pass preserves source/index identity. The
+primary's integration commit, new integrated typecheck, fresh exact-SHA build,
+strict locales/freeze and required CI remain pending. Copy-guard and initial
+scroll-rAF repairs prove no performance gain. Latest historical cold samples exceed
+budgets without complete three-sample LCP/readiness medians; the 405-check matrix
+has zero contract/scenario/page/HTTP errors but retains native hidden-tab, external
+badge, real Save-Data/native-zoom and request-review gaps. Earlier failed receipts
+remain retained; the original 15s usable-Search timeout is unresolved and the
+prepared observer hypothesis unrun. Canonical `/`→own-home role QA,
+browser/performance acceptance and exact web/API release proof remain pending.
+No completion, queue promotion or activation is supplied.
 
 | # | Task (audit feature names) | Depends on | Size | Status |
 |---|---|---|---|---|

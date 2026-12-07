@@ -662,15 +662,63 @@ required CI, release identity or activation.
 
 ### Latest-main integration — 2026-12-07
 
-Fetched `origin/main` at `67f112bbbca305a9f14f983dd460abf5ad96f635`; its required CI
+Previously fetched `origin/main` at `67f112bbbca305a9f14f983dd460abf5ad96f635`; its required CI
 run [47869356512](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47869356512)
 is green. The intervening main change is the separate SHARE-storage contract/query
 work; no landing source overlap or new landing-affecting decision was found (register
 through D-478). Integrated it without conflict as `98f84d60a531e7f88ee78e4663f216a72ab41209`.
 The combined copy-guard and snapshot-parity suites passed 28 tests just before this
-merge; rerun integrated-head checks, `pnpm check`, token audit and production build
-are pending. Draft PR #2340 is published at this merge head and remains blocked.
-Exact-head CI, browser acceptance and release remain unverified.
+merge. Later integrated source validation passed **34 files / 422 tests**, `pnpm check`
+and the token audit, all exit 0. Only documentation changed during those checks;
+this proves source validation, not a clean-SHA artifact or performance acceptance.
+Receipt in the evidence root:
+`latest-main-98f84-receipt-20261207T20261207T171020Z.json`.
+Required CI on `98f84d60a` also passed in
+[run 47873832308](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47873832308).
+
+The subsequent docs checkpoint `df5737d2ee` failed unit shard 3 in
+[run 47876936239](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47876936239):
+the brief was 10,416 bytes against the 10,240-byte cap. Commit
+`d95d84f785c81ca8536ab0ba8f132853ea493d22` repairs that line to a 10,000-byte brief;
+its preceding focused brief check passed 56 tests, exit 0, recorded in
+`df5737d2ee-brief-size-20261207T172843Z-6090e2f7.receipt.json`.
+CI on `d95d84f785` and the current head remains uninspected: the primary's REST
+allowance was exhausted until `2026-12-07T18:22:30Z`. The earlier CI failure stays
+retained; the local repair does not establish a current CI pass.
+
+Current main `faf5a29c84a9e3c81bbcda09db9996b458e248f0` is incorporated in the
+prepared integration on HEAD `d95d84f785`, with `MERGE_HEAD` at `faf5a29c84`:
+exactly seven incoming Group-provider paths, with no landing overlap. The primary
+has not yet committed this integration. Its focused checks passed **5 files / 298
+tests**, including Group provider/events and brief/copy/snapshot contracts, with
+source and index unchanged before/after. Receipt:
+`focused-vitest-20261207T173915561483Z-c1b545f2f4b04fd4aa73e3f9aa79367d/receipt.json`.
+The new integrated typecheck, primary's integration commit, fresh exact-SHA build,
+strict locale verification, artifact freeze, cold/browser reruns and exact required
+CI remain pending. Draft PR #2340 remains acceptance-blocked.
+
+The latest historical matrix remains 405 checks with zero contract/scenario/page/HTTP
+errors and genuine native hidden-tab, native 200% zoom, real Save-Data, external-badge
+and request-review gaps. Earlier failed matrices and extension receipts remain
+retained. The frozen cold candidate's observed LCP 9,128ms and action readiness
+9,970.5 / 9,199.6ms exceed the unchanged budgets, with no complete three-sample
+LCP/readiness medians. The original cold interaction diagnostic timed out waiting
+15s for usable native Search; it does not establish an observer-error root cause.
+An additive `Page.enable` hypothesis is prepared but unrun. Primary inspection of
+the local anonymous fixture found `GET` auth returning null, other API requests
+returning local 503 and no API forwarding; source inspection does not retroactively
+verify the earlier unreadable 503 body. Canonical `/`→own-home journeys and exact
+web/API release acceptance remain pending; no runtime or performance pass is claimed.
+
+There is a concrete candidate-journey wiring gap: the shared job in
+`.github/workflows/live-qa.yml` hardcodes checkout of `main`, so dispatching this
+branch cannot execute its added `/`→own-home navigation checks. Baseline automatic
+runs 47873432042 (success) and 47873260669 (failed) have artifact names implying web
+`67f112bbb`; their logs/artifacts are uninspected and do not qualify candidate
+journeys. A future exact-SHA checkout correction for manual navigate would first
+need ownership registration/coordination across the five shared rows. No workflow,
+input or secret-transport change is implemented here; this gap does not halt a
+fresh local build.
 
 The product-copy guard false positive is fixed and its regression is included in
 the 8-test suite; no landing copy changed. The initial scroll-mirror rAF removal is
@@ -679,7 +727,7 @@ performance gain or browser scroll-restoration result is claimed.
 
 ## Status
 
-LANDING-global-trust: in progress — GPT-6.1 Sol · f4ca — 2026-12-07 — branch agent/queue/global-trust-landing-acceptance-20261207 — PR #2340; current main `67f112bbb` integrated at `98f84d60a`; two focused suites pass 28 tests before latest-main merge; post-merge check/build/CI pending; release blocked by cold budgets and incomplete browser acceptance; canonical/release acceptance incomplete
+LANDING-global-trust: in progress — GPT-6.1 Sol · f4ca — 2026-12-07 — branch agent/queue/global-trust-landing-acceptance-20261207 — draft PR #2340; main `faf5a29c84` incorporated in prepared integration on `d95d84f785`, primary commit pending; prior 422-test/typecheck/token-audit pass and prepared-integration 298-test pass recorded; brief cap repaired, current CI uninspected; new integrated typecheck/build/freeze/cold/browser/exact-CI gates pending; canonical QA checks out main and cannot execute branch-added journeys; release blocked, acceptance incomplete
 
 Historical registration status before claim:
 

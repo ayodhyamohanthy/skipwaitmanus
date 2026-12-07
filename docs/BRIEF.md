@@ -50,7 +50,7 @@ Sources: `docs/DECISIONS.md` (frozen rulings, D-225), `AGENTS.md` (rules/map), `
 - **Release proof.** Path-filtered deploys need target main CI before migrations/uploads; red/missing/skipped/superseded evidence refuses release. Recovery: [`docs/DEPLOY.md`](DEPLOY.md). Verify web/API expected SHA/readiness/active revision; inspect changed UI at 1280/390. After live check: `node scripts/branch-cleanup.mjs --apply --only <id>`. Done needs exact release evidence.
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
 - Actions §6; map `AGENTS.md`; outcomes and resume suggestions off.
-- [Landing](plans/LANDING-global-trust.md): draft #2340 in progress; main merged; 422 focused pass; CI red: brief; budgets/browser/canonical pending
+- [Landing](plans/LANDING-global-trust.md): draft #2340 blocked; main `faf5a29c8` prepared, commit/gates pending; prior 422/integration 298 tests pass; brief cap repaired, CI uninspected; fresh build/cold/browser pending; canonical QA checks out main.
 
 ## Group Plan
 
