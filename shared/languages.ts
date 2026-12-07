@@ -1,7 +1,7 @@
 // D-093 "measure first": the language registry. This is a catalogue of
 // endonyms, never a guess about a person. Only reviewed entries are selectable;
 // an unreviewed language is never stored or rendered (packet §4.7, §10.4).
-export type LanguageCode = "en" | "hi" | "te" | "or" | "ta" | "kn";
+export type LanguageCode = "en" | "hi" | "te" | "or" | "ta" | "kn" | "es" | "pt";
 export type SignupLanguage = LanguageCode | "other";
 
 export type LanguageEntry = {
@@ -19,6 +19,10 @@ export const LANGUAGES: readonly LanguageEntry[] = [
   { code: "or", endonym: "ଓଡ଼ିଆ", script: "Orya", dir: "ltr", reviewed: false },
   { code: "ta", endonym: "தமிழ்", script: "Taml", dir: "ltr", reviewed: false },
   { code: "kn", endonym: "ಕನ್ನಡ", script: "Knda", dir: "ltr", reviewed: false },
+  // I18N-es-pt-landing: es and pt register hidden (reviewed: false) until a recorded
+  // native-level review; "pt" is the primary subtag the capture keeps for pt-BR.
+  { code: "es", endonym: "español", script: "Latn", dir: "ltr", reviewed: false },
+  { code: "pt", endonym: "Português (Brasil)", script: "Latn", dir: "ltr", reviewed: false },
 ];
 
 // Capture is enabled for the D-093 measure-first release.

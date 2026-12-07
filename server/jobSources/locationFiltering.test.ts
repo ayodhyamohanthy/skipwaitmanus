@@ -21,20 +21,21 @@ describe("canonical location sync and company filtering (Refs #1996)", () => {
     let fetchedAt: Date | null = null;
     const syncStore: CatalogSyncStore = {
       loadSources: async () => [source],
-      upsertJobs: async jobs => {
+      applyFetch: async (_expected, publication, at) => {
+        if (publication.notModified) return { applied: true, closed: 0, count: rows.size };
+        const { jobs } = publication;
         for (const job of jobs) rows.set(job.externalId, { ...job, id: Number(job.externalId), closedAt: null });
-      },
-      closeMissing: async (_sourceId, seen, at) => {
+        const seen = new Set(jobs.map(job => job.externalId));
         let closed = 0;
         for (const row of rows.values()) {
-          if (!seen.includes(row.externalId) && !row.closedAt) {
+          if (!seen.has(row.externalId) && !row.closedAt) {
             row.closedAt = at.toISOString();
             closed += 1;
           }
         }
-        return closed;
+        fetchedAt = at;
+        return { applied: true, closed, count: jobs.length };
       },
-      markFetchOk: async (_source, _count, at) => { fetchedAt = at; },
       markFetchFailed: vi.fn(),
     };
     const store: JobCatalogStore = {

@@ -4,12 +4,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { assertGoalPage } from "@/test/goalPageContract";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { assertGoalPage } from "@/test/goalPageContract";
-import { GOAL_LANDING_FIGURES_HREF, HOW_IT_WORKS, MOBILE_LANDING, MOBILE_LANDING_V2 } from "@shared/landingContent";
-import { FREE_ASKS_PER_MONTH } from "@shared/moneyCopy";
+import { GLOBAL_LANDING, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_H1, HOW_IT_WORKS, MOBILE_LANDING_V2 } from "@shared/landingContent";
 import { PUBLIC_ROUTES } from "@shared/publicRoutes";
 import { landingSnapshot } from "../../../scripts/prerender-public-pages";
 
@@ -45,7 +44,7 @@ describe("MOBILE_LANDING_V2 switch", () => {
     setPhone(false);
     render(<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />);
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
-    expect(screen.getByText("Verified referral matching")).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
   });
 
   it("released default: the cold snapshot carries the phone entry", () => {
@@ -57,7 +56,7 @@ describe("MOBILE_LANDING_V2 switch", () => {
     setPhone(true);
     render(<HomeView mobileLandingEnabled={false} />);
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
-    expect(screen.getByText("Verified referral matching")).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
   });
 
   it("on: a phone visitor gets the one-screen landing; desktop keeps the current one", () => {
@@ -68,7 +67,7 @@ describe("MOBILE_LANDING_V2 switch", () => {
     setPhone(false);
     render(<HomeView mobileLandingEnabled />);
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
-    expect(screen.getByText("Verified referral matching")).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
   });
 
   it("on: signed-in people never see a landing (rule 2)", () => {
@@ -81,21 +80,25 @@ describe("MOBILE_LANDING_V2 switch", () => {
 });
 
 describe("the phone landing", () => {
-  it("carries the owner-approved words, one goal line and one black commit inside the seeker card", () => {
+  it("carries the concept hero with one h1 and one black commit", () => {
     const { container } = render(<GoalMobileLanding />);
-    assertGoalPage(container, { goalLine: MOBILE_LANDING.h1 });
-    for (const words of [MOBILE_LANDING.lead, MOBILE_LANDING.question, MOBILE_LANDING.seekerTitle, MOBILE_LANDING.referrerTitle, MOBILE_LANDING.referrerBody, MOBILE_LANDING.smallPrint]) {
-      expect(container.textContent).toContain(words);
-    }
-    expect(screen.getByText(`${FREE_ASKS_PER_MONTH} free requests a month`)).toBeTruthy();
-    expect(screen.getByPlaceholderText(MOBILE_LANDING.seekerPlaceholder)).toBeTruthy();
+    const h1s = container.querySelectorAll("h1");
+    expect(h1s).toHaveLength(1);
+    expect((h1s[0].textContent ?? "").replace(/\s+/g, " ").trim()).toBe(GOAL_LANDING_H1);
+    const primaries = container.querySelectorAll('[data-g-primary="true"]');
+    expect(primaries).toHaveLength(1);
+    expect(primaries[0]?.textContent).toBe(GLOBAL_LANDING.seekerSubmit);
+    expect(container.textContent).toContain(GLOBAL_LANDING.eyebrow);
+    expect(container.textContent).toContain(GLOBAL_LANDING.support);
+    expect(container.textContent).toContain(GLOBAL_LANDING.fairH3);
+    expect(screen.getByPlaceholderText("Search companies")).toBeTruthy();
   });
 
   it("sends a search to /explore with the typed company, title or job link", () => {
     const memory = memoryLocation({ path: "/", record: true });
     render(<Router hook={memory.hook}><GoalMobileLanding /></Router>);
-    fireEvent.change(screen.getByPlaceholderText(MOBILE_LANDING.seekerPlaceholder), { target: { value: "  Wipro data analyst " } });
-    fireEvent.click(screen.getByRole("button", { name: MOBILE_LANDING.seekerSubmit }));
+    fireEvent.change(screen.getByPlaceholderText("Search companies"), { target: { value: "  Wipro data analyst " } });
+    fireEvent.click(screen.getByRole("button", { name: GLOBAL_LANDING.seekerSubmit }));
     expect(memory.history?.at(-1)).toBe("/explore?q=Wipro%20data%20analyst");
   });
 
@@ -106,10 +109,10 @@ describe("the phone landing", () => {
     try {
       const memory = memoryLocation({ path: "/", record: true });
       render(<Router hook={memory.hook}><GoalMobileLanding /></Router>);
-      const input = screen.getByRole("searchbox", { name: MOBILE_LANDING.seekerPlaceholder });
+      const input = screen.getByRole("searchbox", { name: "Search companies" });
       expect((input as HTMLInputElement).value).toBe("Stripe analyst");
       expect(document.activeElement).toBe(input);
-      fireEvent.click(screen.getByRole("button", { name: MOBILE_LANDING.seekerSubmit }));
+      fireEvent.click(screen.getByRole("button", { name: GLOBAL_LANDING.seekerSubmit }));
       expect(memory.history?.at(-1)).toBe("/explore?q=Stripe%20analyst");
     } finally {
       delete boot.__swLandingQuery;
@@ -117,28 +120,28 @@ describe("the phone landing", () => {
     }
   });
 
-  it("cold renders the same phone entry with a native search form and both role paths", () => {
+  it("cold renders the same phone entry with a native search form and the referrer path", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
     const mobile = doc.querySelector('[data-skipwait-snapshot="landing-mobile"]');
-    expect(mobile?.querySelector("h1")?.textContent).toBe(MOBILE_LANDING.h1);
+    expect(mobile?.querySelector("h1")).toBeNull();
+    expect(mobile?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
+    expect(doc.querySelectorAll("h1")).toHaveLength(1);
     const form = mobile?.querySelector('form[action="/explore"][method="get"]');
     expect(form?.querySelector('input[name="q"][type="search"]')).toBeTruthy();
-    expect(form?.querySelector('button[type="submit"]')?.textContent).toBe(MOBILE_LANDING.seekerSubmit);
-    expect(mobile?.querySelector('[data-testid="mobile-landing-referrer"]')?.getAttribute("href")).toContain("intent=referrer");
-    expect(mobile?.querySelector('a[href="/how-it-works"]')).toBeTruthy();
+    expect(form?.querySelector('button[type="submit"]')?.textContent).toBe(GLOBAL_LANDING.seekerSubmit);
+    expect(mobile?.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toContain("intent=referrer");
   });
 
-  it("opens only the referrer work-email sign-in for the referrer card, role carried (login rule D-030)", () => {
+  it("opens only the referrer work-email sign-in for the referrer link, role carried (login rule D-030)", () => {
     render(<GoalMobileLanding />);
-    const href = screen.getByTestId("mobile-landing-referrer").getAttribute("href") ?? "";
+    const href = screen.getByTestId("landing-referrer-link").getAttribute("href") ?? "";
     const url = new URL(href, "https://skipwait.me");
     expect(url.pathname).toBe("/sign-in");
     expect(url.searchParams.get("intent")).toBe("referrer");
   });
 
-  it("links the proof content on /how-it-works and uses the slim cookie bar", () => {
+  it("uses the slim cookie bar", () => {
     render(<GoalMobileLanding />);
-    expect(screen.getByRole("link", { name: MOBILE_LANDING.howLink }).getAttribute("href")).toBe("/how-it-works");
     expect(screen.getByTestId("cookie-consent-bar")).toBeTruthy();
   });
 });
@@ -154,7 +157,7 @@ describe("/how-it-works", () => {
   });
 
   it("promises no outcome in its own words (D-323)", () => {
-    expect(JSON.stringify({ HOW_IT_WORKS, MOBILE_LANDING })).not.toMatch(/(?<!nobody can )buy a referral|paid referral|guarantee|faster|approved by/i);
+    expect(JSON.stringify({ HOW_IT_WORKS })).not.toMatch(/(?<!nobody can )buy a referral|paid referral|guarantee|faster|approved by/i);
   });
 });
 
