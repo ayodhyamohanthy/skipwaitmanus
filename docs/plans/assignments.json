@@ -463,7 +463,7 @@
       "tier": 2,
       "lane": "offer-early-bird-contracts",
       "branch": "agent/queue/offer-early-bird-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-477",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -473,7 +473,7 @@
         "docs/plans/OFFER-early-bird-claim.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-474–D-477: exports default-off EARLY_BIRD_OFFER_ENABLED, CLAIM_OFFER_HREF, frozen EARLY_BIRD_OFFER_COPY (heading/cardBadge/rateLock/summary/freeAllowance), readonly ClaimOfferVisibility and fail-closed shouldShowClaimOffer. Catalog-derived issued-membership caps/application status and qualified free allowance; no live availability, sales activation, billing or UI change. .env.example documents the source constant only. Red-first contract tests; full gate and required CI remain pending, status stays todo."
+      "note": "Landed as PR #2168 (2026-12-06, green CI). Default-off EARLY_BIRD_OFFER_ENABLED, CLAIM_OFFER_HREF, EARLY_BIRD_OFFER_COPY, and shouldShowClaimOffer in shared/earlyBirdOffer.ts."
     },
     {
       "id": "OFFER-claim-button-shell",
@@ -14379,7 +14379,7 @@
       "lane": "group-provider",
       "branch": "agent/queue/group-provider",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -14390,7 +14390,7 @@
         "docs/qa/group-provider-contract.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.2. Current official source URLs/dates, mock HTTP first: quantities, recurring/one-time components, fixed discounts, paid invoices/terms/refunds, timeouts and idempotency. No new SKU, live write, automated card attempt, copied API assumption or commercial default. TEST credentials remain Actions-only; unsupported composition is explicit, never a fixture-only success claim. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum."
     },
     {
       "id": "GROUP-migration",
@@ -18241,6 +18241,51 @@
         "server/sitemapRoutes.test.ts",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "server/cspReport.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-hi-1",
+      "title": "Two Hindi guides under /hi with hreflang (self, x-default, English twin), html lang=hi, sitemap",
+      "tier": 3,
+      "lane": "ops-seo-hi-1",
+      "branch": "agent/instinct/hi-1",
+      "dependsOn": [],
+      "owns": [
+        "client/src/content/guides.ts",
+        "client/src/App.tsx",
+        "client/src/lib/goalSurfaces.ts",
+        "functions/_middleware.ts",
+        "server/cspReport.ts",
+        "shared/feedback.ts",
+        "shared/landingContent.ts",
+        "shared/publicRoutes.ts",
+        "shared/sitemap.ts",
+        "client/public/llms.txt",
+        "client/public/llms-full.txt",
+        "server/sitemapRoutes.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/cspReport.test.ts",
+        "client/src/content/guidesHi.ts",
+        "client/src/content/guidesHi.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderSeo.ts",
+        "scripts/prerenderOutput.test.ts",
+        "scripts/hreflang.test.ts",
+        "client/src/lib/seo.ts",
+        "client/src/pages/GuidePage.tsx",
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/pages/goal/policy/GoalPolicyPage.tsx",
+        "shared/hreflang.ts",
+        "shared/sitemap.test.ts",
+        "shared/publicRoutes.test.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "client/src/components/goal/GoalStaticFrame.tsx"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }

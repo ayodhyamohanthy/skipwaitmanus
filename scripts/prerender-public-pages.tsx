@@ -15,7 +15,7 @@
  * description. This file owns page *content*; @scripts/prerenderSeo owns the
  * head and body rewriting.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -26,6 +26,7 @@ import { HOME_FAQ, LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
 import { GOAL_LANDING_BENEFIT, GOAL_LANDING_H1_NAMES, GOAL_LANDING_H1_PREFIX, HERO_LOGO_SECONDS, GOAL_LANDING_H1_SOURCE_HREF, GOAL_LANDING_H1_SOURCE_TEXT, GOAL_LANDING_H1_SOURCE_WORD, GOAL_LANDING_HERO_CTA, LANDING_COMPANIES, LANDING_COMPANIES_HEADING, LANDING_COMPANIES_NOTE, GOAL_FOOTER_COLS, GOAL_LANDING_BAND_H2, GOAL_LANDING_BAND_LEAD, GOAL_LANDING_COMPARE_COLUMN, GOAL_LANDING_COMPARE_H2, GOAL_LANDING_COMPARE_ROWS, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD, GOAL_LANDING_EXPLORE_NOTE, GOAL_LANDING_FAIR_H2, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_FIGURES_TEXT, GOAL_LANDING_FOOTER_BLURB, GOAL_LANDING_H1, GOAL_LANDING_HERO_LEAD, GOAL_LANDING_KICKER, GOAL_LANDING_QUOTE, GOAL_LANDING_QUOTE_LEAD, GOAL_LANDING_QUOTE_REST, GOAL_LANDING_STEPS_H2, GOAL_LANDING_TRUST_H2_PARTS, goalLandingFairRules, goalLandingSteps, goalLandingTrust, LANDING_EMPLOYER_LINK, LANDING_EXPLORE, LANDING_GUIDES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { publicRoute } from "../shared/publicRoutes";
 import { GUIDES } from "../client/src/content/guides";
+import { HI_GUIDES } from "../client/src/content/guidesHi";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } from "./prerenderSeo";
 import { BETA_BADGE_LABEL, BETA_NOTICE_LINE, BETA_NOTICE_LINK } from "../client/src/lib/betaNotice";
@@ -61,7 +62,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
   ...(MOBILE_LANDING_V2 ? [{ route: "/how-it-works", load: () => import("../client/src/pages/goal/how-it-works/GoalHowItWorks") }] : []),
   // One component behind every guide; it reads its own path from the router.
   // Derived from the content module so a guide cannot exist without a page.
-  ...GUIDES.map(guide => ({
+  ...[...GUIDES, ...HI_GUIDES].map(guide => ({
     route: guide.route,
     load: () => import("../client/src/pages/GuidePage"),
     extraJsonLd: () => [faqJsonLd(guide.faq)],
@@ -264,7 +265,9 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.
   const write = (routePath: string, html: string, size: number) => {
-    writeFileSync(outputFileFor(dist, routePath), html);
+    const file = outputFileFor(dist, routePath);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, html);
     console.log(`prerendered ${routePath} (${size} chars)`);
   };
   const require = (routePath: string) => {
