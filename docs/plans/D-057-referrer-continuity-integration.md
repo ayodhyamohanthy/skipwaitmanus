@@ -158,10 +158,27 @@ actual state. Whole-merge whitespace warnings are in unchanged incoming main
 files (`client/src/index.css`, `scripts/liveQaSeekerJourneySetup.test.ts`,
 `server/feedbackMigration.test.ts`); this task does not restyle or edit them.
 
+Exact-head [CI 47925812021](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47925812021)
+on merge `0d1c99796c8b4d567318291b3bfdee6cc826b416` passes typecheck,
+all three unit shards, scope/token/deploy checks and both production builds.
+The logs show all six focused files and eight real login-caller suites passing
+(203 tests), including all 43 WorkOS route tests that timed out locally.
+The local caller retry also reached its 180-second deadline; it is not a pass.
+E2E fails before any journey at migration `0137_board_discovery.sql:313`,
+MySQL 3141: the migration deliberately refuses an incompatible base schema.
+The candidate and main have identical blobs for that immutable migration,
+`drizzle/schema.ts` and `scripts/e2e-server.mjs`; this resolver changes none of
+them. The owning schema/board-discovery lane was notified on
+[coordination #2363](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7497309577).
+Do not weaken the migration check, rewrite immutable SQL or infer journey proof
+from unit/build success. PR #2177 remains draft; no auto-merge, deployment,
+continuity activation or completed release is claimed. Code-scanning triage is
+separate from this failed E2E gate; no rule or source suppression is introduced.
+
 ## Status
 
 - D-057-referrer-continuity.session-provenance: done in this pull request — Claude Code · db76, 2026-12-04, from GPT-6.1 Sol · d212's commits `1e3a11d9d` and `a86b55013` on `agent/queue/d057-continuity-integration`. Session tokens carry `credential_open_id`; a legacy token reads its account as the credential, and a malformed claim signs out. Step-up renewal keeps `auth_time`, the session chain and the credential. Before, it minted a fresh sign-in time, so an old session looked freshly authenticated. Merged with main and fixed against it: `GateIdentity` gains the `authTime` devAuth already projects, and the renewed cookie keeps a passkey or work-code `amr`. The session-scoped logout test and a current-employment gate stub were unfinished work for `.revocation` and `.employment-access`, so main's logout test is back. `pnpm check` is clean, and the 15 session-related server test files pass (348 tests).
-- D-057-referrer-continuity.resolver: make-green — GPT-6.1 Sol · 84c0 — 2026-12-08 — takeover `34ae9ad09` preserves [PR #2177](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2177) and source `4a49b1426`; main `27afc941d` integrated under D-480; 82 resolver/ownership/linking/founder tests and registry validation pass; local typecheck/caller run timed out, required CI and canonical acceptance remain unverified.
+- D-057-referrer-continuity.resolver: make-green — GPT-6.1 Sol · 84c0 — 2026-12-08 — [PR #2177](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2177), merge `0d1c99796` with main `27afc941d`; local 82/82 and exact-head typecheck/unit/build pass; E2E refuses unchanged-main migration 0137 before journeys; draft retained, no landing/activation/canonical acceptance.
 - D-057-referrer-continuity.routes: make-green — GPT-6.1 Sol · a2db — 2026-12-06 — [PR #2128](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2128); public work-code contract and internal receipt boundary aligned; focused validation/required CI, real route/source registration and composed acceptance remain unverified.
 - D-057-referrer-continuity.google-callback: todo
 - D-057-referrer-continuity.otp-canonical: todo
