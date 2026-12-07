@@ -5,6 +5,8 @@ One page. DECISIONS.md owns rulings; this owns what the product is, who it serve
 ## Where it is going (D-446)
 Job referrals are the wedge, as books were for Amazon. The long-range vision is the world's platform for introductions from verified insiders, built on four assets: verified work identity, private consent-based request rails, a private outcome record and agent access. Nothing beyond job referrals starts before the D-426 go-live gate (10 real companies with a verified referrer), and no product copy promises it.
 
+[Agent-company operating direction](AGENT_COMPANY.md) (D-479) connects recurring bottlenecks to verified user/revenue outcomes; its $50M ARR ambition and $15M+ milestone are goals, with no inferred deadline or activation.
+
 ## Who it serves
 Job seekers and job referrers (owner, Oct 21 02:50 IST, D-089). Every product, design and growth choice is judged by their happiness: task success, trust, effort saved. Anything that would annoy either side is reported, not shipped.
 
