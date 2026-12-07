@@ -2976,9 +2976,9 @@
    "packet": "docs/plans/SEO-company-pages.md",
    "tier": 1,
    "lane": "seo-company-backend",
-   "branch": "agent/queue/seo-company-backend-routes",
+   "branch": "agent/queue/seo-company-backend-runtime",
    "status": "todo",
-   "syncedTo": "D-475",
+   "syncedTo": "D-478",
    "dependsOn": [
     "SEO-company-migration"
    ],
@@ -3006,7 +3006,7 @@
     "docs/plans/assignments.json",
     "server/schemaReconcile.test.ts"
    ],
-   "note": "One integration owner after verified production migration: models/readiness, source-proven public-only snapshot admission, generation-safe updates, current hidden-company exclusion, optional authoritative presence/demand, bounded refresh and strict lookup/publication routes. No raw jobs/private targets, search/user data, directory admission or provider spend. New reads/writes stay off. D-475: PR #1994 landed snapshot/store models only; moved to fresh carrier agent/queue/seo-company-backend-routes to finish companySeoRoutes.ts, companySeoRefresh.ts, scheduled refresh and e2e/company-seo-store.e2e.ts.",
+   "note": "Preserve PR #1994 storage and PR #2176/730da63162 packet/store-e2e checkpoints. Dec 7 D-373 (6)/D-475 continuation: fresh runtime carrier; official future picker claim required. Missing: trusted-source admission, current visibility/presence/demand joins, companySeoRoutes.ts lookup/publication endpoints, public collection/cursor schema, companySeoRefresh.ts bounded refresh and app/scheduler integration. Internal listCurrent is evidence inventory, not the authoritative public feed. No published runtime carrier or renewed backend PR at audited main e03c21628; old heartbeat is history. Verified migration and existing source/privacy/money/auth/protected-CI/live gates remain; COMPANY_SEO_ENABLED=false.",
    "epic": "ROADMAP"
   },
   {
@@ -3016,9 +3016,9 @@
    "packet": "docs/plans/SEO-company-pages.md",
    "tier": 2,
    "lane": "seo-company-edge",
-   "branch": "agent/queue/seo-company-edge",
+   "branch": "agent/queue/seo-company-edge-runtime",
    "status": "todo",
-   "syncedTo": "D-477",
+   "syncedTo": "D-478",
    "dependsOn": [
     "SEO-company-backend"
    ],
@@ -3042,7 +3042,7 @@
     "docs/plans/SEO-company-pages.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Use the existing container binding for strict public documents and native route-origin fetch/HTMLRewriter for current Pages assets. Prove actual origin routing without recursion, privacy-safe escaped HTML/bootstrap, HTTP/cache/security/HEAD boundaries and both sitemap consumers. No build-time live crawler, workers.dev fallback or new service. Remain dark until parent release.",
+   "note": "Preserve PR #2188 renderer/selector checkpoint. Dec 7 D-373 (6)/D-475 continuation: fresh runtime carrier; official future picker claim required. Missing: src/companySeoEdge.ts, Worker/Pages origin delivery and smoke, and server/Pages sitemap consumers. Published web 982e8e33e establishes script#skipwait-company-seo-data plus direct DTO endpoint/status/redirect handoff; integrate that contract rather than asserting the DOM ID is unknown. Keep container binding, current Pages assets and HTTP/cache/privacy gates; no new service; dark until parent release. Old heartbeat is history; COMPANY_SEO_ENABLED=false.",
    "epic": "ROADMAP"
   },
   {
@@ -3054,7 +3054,7 @@
    "lane": "seo-company-web",
    "branch": "agent/queue/seo-company-web",
    "status": "todo",
-   "syncedTo": "D-430",
+   "syncedTo": "D-478",
    "dependsOn": [
     "SEO-company-backend"
    ],
@@ -3084,7 +3084,7 @@
     "docs/plans/SEO-company-pages.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Preserve the existing goal door and scannable jobs. Match initial public bootstrap and React Query by canonical identity/expiry; keep metadata and robots consistent across navigation. Add the worldwide domain route, exact role/company sign-in carry and one work-email invite using existing helpers, with all failure/offline states and functional 1280/390 proof. Never build another creator, wallet or auth flow.",
+   "note": "Preserve the existing goal door and scannable jobs. Match initial public bootstrap and React Query by canonical identity/expiry; keep metadata and robots consistent across navigation. Add the worldwide domain route, exact role/company sign-in carry and one work-email invite using existing helpers, with all failure/offline states and functional 1280/390 proof. Never build another creator, wallet or auth flow. Dec 7 continuation: preserve task/carrier/draft PR #2197 and published 982e8e33e (script#skipwait-company-seo-data and direct DTO endpoint/status/redirect handoff); current ownership follows the official picker, not the dated ec45 claim. Latest 2b48 block report 49c8a7934; prior CI 47709988996 has six TS diagnostics/11 failing tests, not reproduced or fixed here. SEO-company-backend remains the output dependency: D-470 (3)(a) holds review/fix/make-green/landing until real backend output is done. D-412 (3) permits existing withheld-draft refresh only when dependencies already have current green open PRs making landing imminent; no renewed backend PR exists at audited main e03c21628. Isolated dark BUILD/AHEAD only through the normal picker; never label missing output done. COMPANY_SEO_ENABLED=false.",
    "epic": "ROADMAP"
   },
   {
@@ -18457,6 +18457,12 @@
     "scripts/prerenderPublicPages.test.ts",
     "scripts/seoRouteCoverage.test.ts",
     "scripts/hreflang.test.ts",
+    "client/src/content/guidesEs.test.ts",
+    "client/src/content/guidesPtBr.test.ts",
+    "shared/landingLocales.test.ts",
+    "server/sitemapCoverage.test.ts",
+    "client/src/components/CookieConsent.tsx",
+    "client/src/components/CookieConsent.test.tsx",
     "server/languageFunnel.test.ts",
     "server/sitemapRoutes.test.ts",
     "server/appTitle.test.ts",
