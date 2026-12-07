@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { JSDOM } from "jsdom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { inlineScriptString, landingEarlyRevealScript, landingSnapshot } from "../../scripts/prerender-public-pages";
 import { SIGNED_IN_HINT_KEY } from "./lib/signedInHint";
 
@@ -13,9 +13,11 @@ import { SIGNED_IN_HINT_KEY } from "./lib/signedInHint";
 
 type BootWindow = Window & { __swLandingEarly?: boolean };
 const TEMPLATE = readFileSync(path.resolve(__dirname, "../index.html"), "utf8");
+const windows: JSDOM[] = [];
+afterEach(() => { windows.splice(0).forEach(dom => dom.window.close()); });
 
 /** The built landing page: the shell template with the prerendered snapshot inside #root, scripts run. */
-function boot(url: string, signedInHint: boolean): BootWindow {
+function boot(url: string, signedInHint: boolean, loadFonts?: (font: string) => Promise<FontFace[]>): BootWindow {
   const html = TEMPLATE
     .replace(/<script type="module"[\s\S]*?<\/script>/g, "")
     .replace('<div id="root"></div>', `<div id="root">${landingSnapshot([])}</div>`);
@@ -23,8 +25,12 @@ function boot(url: string, signedInHint: boolean): BootWindow {
     url,
     runScripts: "dangerously",
     pretendToBeVisual: true,
-    beforeParse(window: Window) { if (signedInHint) window.localStorage.setItem(SIGNED_IN_HINT_KEY, "1"); },
+    beforeParse(window: Window) {
+      if (signedInHint) window.localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
+      if (loadFonts) Object.defineProperty(window.document, "fonts", { value: { load: loadFonts } });
+    },
   });
+  windows.push(dom);
   return dom.window;
 }
 const settle = () => new Promise(resolve => setTimeout(resolve, 150));
@@ -39,17 +45,21 @@ describe("landing snapshot early reveal (BUG-1989)", () => {
   });
 
   it("keeps the landing hidden on a device where someone is signed in, so they never see it flash", async () => {
-    const win = boot("https://skipwait.me/", true);
+    const loadFonts = vi.fn(() => Promise.resolve<FontFace[]>([]));
+    const win = boot("https://skipwait.me/", true, loadFonts);
     await settle();
     expect(win.document.documentElement.classList.contains("sw-boot")).toBe(true);
     expect(win.__swLandingEarly).toBeUndefined();
+    expect(loadFonts).not.toHaveBeenCalled();
   });
 
   it("never reveals the landing early on another page that was served the landing's HTML", async () => {
-    const win = boot("https://skipwait.me/requests", false);
+    const loadFonts = vi.fn(() => Promise.resolve<FontFace[]>([]));
+    const win = boot("https://skipwait.me/requests", false, loadFonts);
     await settle();
     expect(win.document.documentElement.classList.contains("sw-boot")).toBe(true);
     expect(win.__swLandingEarly).toBeUndefined();
+    expect(loadFonts).not.toHaveBeenCalled();
   });
 });
 
@@ -79,6 +89,7 @@ describe("inline script serialization (BUG-1989)", () => {
       pretendToBeVisual: true,
       beforeParse(window: Window) { window.localStorage.setItem(hostile, "1"); },
     });
+    windows.push(dom);
     await settle();
     const win = dom.window as BootWindow;
     expect(win.document.querySelectorAll("#root script")).toHaveLength(1);

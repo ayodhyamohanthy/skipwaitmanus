@@ -166,7 +166,11 @@ function revealWhenFontsReady() {
   if (!reveal) return;
   const fonts = document.fonts;
   if (!fonts || typeof fonts.load !== "function") { reveal(); return; }
-  const loads = ["400", "500", "600", "700"].map(weight => fonts.load(`${weight} 1em "Instrument Sans"`, "Abc 123 skipwait.me").catch(() => []));
+  // Use the committed surface: a signed-in portal can also render at "/".
+  const isLanding = document.querySelector("#root .sw-landing") !== null;
+  const family = isLanding ? "SW Instrument Sans" : "Instrument Sans";
+  const weights = isLanding ? ["400", "500"] : ["400", "500", "600", "700"];
+  const loads = weights.map(weight => fonts.load(`${weight} 1em "${family}"`, "Abc 123 skipwait.me").catch(() => []));
   void Promise.race([Promise.all(loads), new Promise(resolve => setTimeout(resolve, 1800))]).then(() => requestAnimationFrame(() => requestAnimationFrame(reveal)));
 }
 // The prerendered static snapshot lives inside #root for crawlers. Revealing on
