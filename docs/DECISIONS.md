@@ -2745,16 +2745,17 @@ contracts. This executes existing approval and adds no owner policy or decision 
 
 PR #2321 merged final head `1309959223062258ccc5236733dbdc81cae12b9f` as
 `628ede1f847fb6669bc6476ab944428ba486398e` at `2026-12-07T07:16:27Z`.
-Acceptance remains incomplete. Apply `BUILD_CONTINUITY.md` checklist 13 / D-373 (6)
-and the existing docs-only queue rule: correct the existing `LANDING-global-trust`
-row from the wrong `OPS-seo-what-is` packet to its own packet, tier 3→2,
-`in-review`→`todo`, checked D-477→D-478, and fresh uncreated carrier
-`agent/queue/global-trust-landing-acceptance-20261207`. Keep its task ID, FIFO
-position, lane, version, dependencies and existing ownership. Ordinary picker
-claim, protected merge, required CI and canonical acceptance still apply; this
-registration supplies no claim, verdict, completion, runtime fix or activation.
+Acceptance remains incomplete. The original registration applied
+`BUILD_CONTINUITY.md` checklist 13 / D-373 (6) and the docs-only queue rule: it
+corrected the existing `LANDING-global-trust` packet, tier 3→2, `in-review`→`todo`,
+D-477→D-478 and then-uncreated carrier
+`agent/queue/global-trust-landing-acceptance-20261207`. That carrier is now claimed
+by `GPT-6.1 Sol · f4ca`, draft PR #2340. Task ID, FIFO position, lane, version,
+dependencies and ownership remain unchanged. Registration itself supplied no
+claim, verdict, completion, runtime fix or activation; required CI, protected merge
+and canonical acceptance still apply.
 
-The [reconciled packet](plans/LANDING-global-trust.md) bounds remaining work to one
+The [reconciled packet](plans/LANDING-global-trust.md) bounds the continuation to one
 responsive query/focus tree, shared `SEARCH_QUERY_MAX`, a universal accessible
 search name with the approved visible placeholder, initial phone h1/unique IDs,
 desktop action/consent clearance and dynamic reduced motion. Correct existing
@@ -2766,14 +2767,13 @@ reveal/font diagnosis in `client/index.html` / `client/src/main.tsx`, the two
 existing boot tests, `Home.tsx` and `CookieConsent.tsx`, plus the entry docs. Preserve
 canonical-snapshot/signed-in guards and existing assets; no font or library addition.
 
-The existing demo navigate runner visits portal routes but omits canonical `/`.
-Add `scripts/live-qa-signed-in.mjs` and its existing
-`scripts/liveQaSignedIn.test.ts` to this row's verification ownership solely for
-`/`→own-home checks for the authorized demo seeker/referrer at 1280/390, using
-the current workflow and screenshot artifacts. Source implementation first
-inspects those contracts. D-373/D-374 credential rules remain: no new workflow
+The existing demo navigate runner now includes canonical `/`→own-home checks for
+the authorized demo seeker/referrer at 1280/390, within
+`scripts/live-qa-signed-in.mjs` / `scripts/liveQaSignedIn.test.ts` ownership and the
+existing workflow/screenshot contracts. Its 70-fixture pass at `41fb9e133` is not
+actual canonical journey proof. D-373/D-374 credential rules remain: no new workflow
 inputs, secret transport, auth methods, email, referral-request send or spend.
-No script is changed by this docs-only registration.
+The original docs-only registration itself changed no script.
 
 Supplied canonical evidence at `2026-12-07T07:55:06.820Z` reports web/API HTTP 200
 on `628ede1f`, API ready; [main CI 47770505108](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770505108),
@@ -2789,8 +2789,52 @@ Sampling overhead may affect timing; CPU attribution remains unproven. Null base
 LCP prevents a valid paired LCP comparison or proven improvement/regression claim.
 Keep the 390px Slow 4G budgets
 unchanged: 150ms, 1.6Mbps down, 750kbps up, 4× CPU, LCP ≤4s, action ≤5s,
-art ≤30KB gzip. Browser/signed-in/performance acceptance and Gauge/Agent scores
-remain unverified; no new runtime test pass is claimed by this documentation.
+art ≤30KB gzip. Those earlier observations remain retained history; subsequent
+local progress does not establish complete browser/signed-in/release acceptance.
+
+Factual progress, December 7: source `06b773238d875a8bceb59cdabe3a0ecff1e9c240`
+preserves main `7b3f60e91`, incoming SEO rulings/I18N work and the exact-concept
+removals. Persistent responsive entry, one initial snapshot/native GET search,
+shared 200-character limit/name, numeric selection restoration/cleanup, eight-entry
+`GLOBAL_LANDING.faq` React/HTML/JSON-LD parity, trust/font and consent repairs are
+implemented. Selection direction/immediate handoff continuity are unproved;
+legacy `/how-it-works` / `HOME_FAQ` stay unchanged. The packet retains commit-specific
+red/green logs: `65e48960f` 103 controls; `2bc835c4a` typed FAQ 19 controls before/after
+(no invented red); `d7eb43bc4` geometry 72 controls after 11 new red-first failures,
+then integrated 298 tests in 22 files, static checks and build/prerender passed.
+Initial TS7016 failed typecheck is retained; test-only `9fbaeace8` preserved 60
+mirror assertions, passed 14 tests and `pnpm check`. Frozen build identity remains
+`d7eb43bc4`, not baked `06b773238` or exact-merge required CI. Asset size
+53,739 raw / 21,192 default-gzip bytes passes only the art budget.
+
+The first browser matrix has 405 records, not assertions, including 82 invalid
+measurements from a confirmed external button-name helper bug; retain it as failed
+history. The corrected-label fresh matrix completed 405 records, exit 1 /
+`execution-errors`: the 26 Search-label failures cleared, but five `Essential only`
+consent bounds failures remain at 390×844 after `scrollIntoView` (44px high,
+top 811.703125 / bottom 855.703125). Product versus probe responsibility needs primary
+reproduction/source audit. One no-JS 1440 navigation timed out on a 15s full-load
+wait despite the exact referrer sign-in URL and DOMContentLoaded; under review,
+not passed. Zero page errors do not clear retained request/HTTP/console records.
+Limited inspection states/screenshots are not a full consent/accessibility pass;
+native hidden-tab/zoom, real-device and assistive-technology gaps remain unverified.
+Official unchanged-runner cold comparison completed six identity-verified loads:
+baseline `d4f64b7e3e5f8fd375c1aa155500717c71344c15` median Search-ready 12,094.1ms /
+LCP 14,916ms; candidate `d7eb43bc4` medians 8,369.7ms / 15,168ms. Every candidate
+fails both ≤5s action and ≤4s LCP budgets: a release blocker. Three samples per
+version, with the first candidate CDP-traced, establish neither significance nor
+causality. CLS was zero and no page/request/HTTP errors occurred in those six loads;
+a 5,262ms long task after readiness prevents a continuity claim. The packet names
+the unchanged profile, individual values, reports and host receipt; host load is
+context only, not cause or a budget waiver. Trace/consent audits remain read-only
+before any further source repair. Browser resolution, extension/cold interaction,
+canonical journeys, all required CI and exact-release proof remain pending. Draft
+CI typecheck/build green does not establish all required CI or release acceptance.
+
+Provisional, incomplete assessments only: `Gauge: intent 2 · win 1 · trust 2 ·
+return 1 = 6/8`; `Agent: read 2 · act 1 = 3/4`, not ship scores. The full 10/10
+checklist stays unchecked. No readiness, timing-budget pass, completion or activation
+is supplied by this progress record; no new authority or decision ID is created.
 Affects tasks: LANDING-global-trust. Growth loops L1/L4; retain existing
 consent-respecting conversion and paid-send measures. No queue promotion, new
 product approval, money/login/legal/schema/deploy change or spending permission.

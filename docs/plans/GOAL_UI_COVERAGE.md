@@ -30,7 +30,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 
 | Route | Page | Owning row(s) | Row state |
 |---|---|---|---|
-| `/` | `pages/Home` | `D-048-p3-home`, `D-048-p3-home-signed-in` | D-048-p3-home: done; D-048-p3-home-signed-in: to be added by its lane packet |
+| `/` | `pages/Home` | `D-048-p3-home`, `D-048-p3-home-signed-in`, `LANDING-global-trust` | D-048-p3-home: done; D-048-p3-home-signed-in: to be added by its lane packet. [Landing continuation](LANDING-global-trust.md#factual-progress-checkpoint--2026-12-07-acceptance-incomplete): in progress, draft #2340; responsive/native-search/FAQ/trust/font/consent repairs and local checks recorded. All three official cold candidates fail both speed budgets, blocking release; corrected 405-record matrix retains five consent bounds failures and one navigation timeout, unresolved. Native/canonical/CI/release acceptance remains pending. Historical completion does not certify this continuation. |
 | `/fast/:linkCode` | `pages/FastTrackLink` | `D-048-p3-links` | D-048-p3-links: to be added by its lane packet |
 | `/refer/:companySlug/:vanityAlias` | `pages/VanityFastTrackLink` | `D-048-p3-links` | D-048-p3-links: to be added by its lane packet |
 | `/r/:token` | `pages/AskInviteLink` | `D-090-BYOR` | D-090-BYOR: fix round in progress on #632 |

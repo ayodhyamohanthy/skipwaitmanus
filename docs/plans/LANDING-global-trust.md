@@ -2,13 +2,13 @@
 
 | Field | Contract |
 | --- | --- |
-| Status | in progress — GPT-6.1 Sol · f4ca; PR #2321 merged, remaining repair and acceptance unverified |
+| Status | See the single continuation status line below; local progress is recorded in §7, acceptance remains incomplete |
 | Authority | Dec 7 approval preserved at `2fa251e721e1b3f95578804b2002881a139abcc3`, later exact-concept correction in PR #2321; reconciled in `docs/DECISIONS.md`, checked through D-478 |
 | Task / branch | `LANDING-global-trust` / `agent/queue/global-trust-landing-acceptance-20261207` (claimed at `7bb6763b3`) |
 | Tier / lane / size | 2 / `landing-global-trust` / M, one bounded presentation slice |
 | Version / order | Existing `ROADMAP` row and FIFO position retained; no Base/v1 promotion or new version gate |
 | Dependencies | None: required landing/search primitives are already merged; file overlap is not an output dependency (D-314) |
-| Inspected source | Merged main `628ede1f847fb6669bc6476ab944428ba486398e`, 2026-12-07; refresh current main and ownership before an ordinary implementation claim |
+| Inspected source | Continuation `06b773238d875a8bceb59cdabe3a0ecff1e9c240`, 2026-12-07; includes main `7b3f60e91` and the `9fbaeace8` test repair. Frozen runtime/build proof names `d7eb43bc4`, not this merge's baked identity |
 | Growth | L1 demand-to-supply and L4 employee request-inbox |
 
 ## 1. Person, outcome and limits
@@ -47,41 +47,41 @@ claim or proof that the already-deployed landing passes its acceptance.
 
 ## 2. Current contracts and integration
 
-- `Home.tsx` / `HomeView` currently selects desktop `GoalLandingV9` or phone
-  `GoalMobileLanding`; replace breakpoint remounting with one shared responsive
-  landing tree so query and focus survive 1280→390→1280. Retain signed-in routing,
-  existing `MOBILE_LANDING_V2` semantics and delayed-mount query/focus/scroll handoff.
+- `Home.tsx` / `HomeView` keeps one persistent `GoalLandingV9` responsive tree;
+  its `phoneLanding` prop preserves `MOBILE_LANDING_V2` affordances and compatibility.
+  Signed-in routing stays intact. Delayed mount restores query/focus/scroll and
+  numeric selection offsets, then clears selection globals and resets focus/scroll.
+  Selection direction and uninterrupted immediate handoff are not promised by the proof.
 - `GlobalLandingHero.tsx` owns the shared header, hero, Search form and motion
-  control. Keep one real GET search to `/explore` with `q`. Import the existing
-  `SEARCH_QUERY_MAX` from `shared/search.ts` rather than the current local 120 cap;
-  preserve the approved visible placeholder and give the control an accessible
-  name describing company, job title and job-link search.
+  control. React and initial HTML use one real GET search to `/explore` with `q`,
+  the shared 200-character `SEARCH_QUERY_MAX` and an accessible name describing
+  company, job title and job-link search; the approved visible placeholder remains.
 - Reuse `HeroLogoSlot.tsx`, preserve wordmark geometry and its illustrative/no
   endorsement qualifier. Existing ownership of `CompanyLogoGrid.tsx` and its test
   is retained for provenance, not an instruction to recreate the removed grid.
-- `LandingProofSections.tsx` is shared with `goal/how-it-works/GoalHowItWorks.tsx`;
-  `LandingFaq.tsx` supplies `HOME_FAQ` to the phone, shared proof and prerender JSON-LD.
-  Keep `/how-it-works` and the existing FAQ contract; repair landing-only copy in
-  `GLOBAL_LANDING` without restoring the removed proof composition.
-- `scripts/prerender-public-pages.tsx` / `landingMarkup` builds the initial HTML;
-  React, no-JS facts, visible FAQ and FAQ JSON-LD must agree after the change. Initial
-  phone HTML must expose its visible h1 and correct labels/anchors, with unique
-  content and SVG IDs rather than a hidden desktop target.
+- `GlobalLandingFaq` and the eight `GLOBAL_LANDING.faq` entries supply landing React,
+  initial HTML and FAQ JSON-LD. The typed locale contract includes these entries;
+  do not substitute legacy `LANDING_EN.homeFaq`. `LandingFaq.tsx` / `HOME_FAQ` and
+  `LandingProofSections.tsx` keep their separate `/how-it-works` contract unchanged.
+- `scripts/prerender-public-pages.tsx` / `landingSnapshot` builds one responsive
+  initial tree, h1, labelled native search and mirror script, with unique content/SVG
+  IDs and resolved labels. The existing mobile flag gates phone-only compact offer
+  and consent-bar slots. Selection-only events mirror numeric offsets before mount.
 - Integrate the merged company-logo, benefit, rotating-logo and universal-search work
   (#2270, #2275, #2284, #2277); stale registry statuses do not authorize redoing it.
   `STORY-trust-landing` is complete. `SEARCH-dual-bar-chips` remains a separate scope.
   Preserve `OFFER-claim-button-shell` (#2229) behavior and placement if present,
   including suppression, consent-bar clearance and the single black primary action.
   `OPS-og-image-v2` (#2289) retains metadata/image work. Ownership of `client/index.html`
-  and `client/src/main.tsx` is added only for the critical reveal/font boundary:
-   inspect the reported `Instrument Sans` / `SW Instrument Sans` mismatch and hidden
-  root/font wait, verify resolved font families/URLs and request timing, then repair
-  the source if reproduced. Preserve canonical-snapshot and signed-in-hint guards,
-  non-landing boot behavior and existing font assets; no auth/session refactor.
-- `scripts/live-qa-signed-in.mjs` currently navigates portal routes, not canonical
-  `/`. Add only `/`→own-home checks for the authorized demo seeker and referrer at
-  1280/390 through the existing navigate workflow and screenshot artifacts, with
-  `scripts/liveQaSignedIn.test.ts`. Inspect their current contracts before edits.
+  and `client/src/main.tsx` remains bounded to reveal/font work: source now requests
+  the existing self-hosted `SW Instrument Sans` 400/500 weights, retaining the 1800ms
+  fallback, canonical-snapshot/signed-in-hint guards, non-landing boot behavior and
+  assets. Official cold action/LCP budgets fail (§7); continuous cold interaction
+  remains unverified. No auth/session refactor.
+- `scripts/live-qa-signed-in.mjs` now includes canonical `/`→own-home checks for the
+  authorized demo seeker and referrer at 1280/390 through the existing navigate
+  workflow and screenshots. `scripts/liveQaSignedIn.test.ts` fixture checks pass;
+  actual canonical signed-in journeys remain pending.
   D-373/D-374 keep credentials in Actions: no new workflow input, secret transport,
   auth method, email, referral-request send or spend is authorized.
 
@@ -177,10 +177,10 @@ flags, environment keys, provider configuration, dependencies or legal edits.
 
 ## 5. Implementation and verification
 
-1. After this registration lands, use an ordinary picker claim on the fresh carrier,
-   refresh current main and record overlap resolution. Preserve #2321 and existing
-   evidence. Capture desktop/phone and repeat cold-cache baseline measurements with
-   verified throttle conditions; the prior local timings in §7 are not acceptance.
+1. Continue the existing claim/carrier and preserve #2321, current main, incoming SEO
+   rulings/I18N work and prior evidence. Record overlap resolution. Capture
+   desktop/phone and repeat cold-cache baseline measurements with verified throttle
+   conditions; the prior local timings in §7 are not acceptance.
 2. Add focused regression assertions for both audience actions, one primary commit,
    no-JS/React/JSON-LD parity, current money/privacy facts, query/focus/scroll retention
    and motion control. Red-first for actual contract defects; never weaken unrelated
@@ -194,8 +194,8 @@ flags, environment keys, provider configuration, dependencies or legal edits.
    `GoalLanding.test.tsx`, `loginRule.test.tsx`, `signIn.test.tsx` and existing
    `/how-it-works` coverage as unchanged controls. Inspect built HTML without JS;
    a source-only assertion is not proof of rendered usability.
-5. Run the existing navigate workflow for canonical `/`→own-home evidence with both
-   demo roles at 1280/390; the current runner's portal-only captures cannot prove it.
+5. Run the extended existing navigate workflow for canonical `/`→own-home evidence
+   with both demo roles at 1280/390; its fixture pass cannot prove actual journeys.
    Complete the checks below, required CI on the integrated merge result and normal
    protected merge/release gates. Record exact canonical web/API identities, actual
    browser evidence and remaining limits before marking the task done. No live-money
@@ -321,7 +321,7 @@ is made. The supplied deployment, probe and 46-test results above remain dated
 historical evidence; live CI, release identities and runtime behavior were not
 rechecked by this checkpoint.
 
-Remaining repairs from the packet and historical probe, not reproduced anew here:
+Repairs identified at that historical claim checkpoint, not reproduced anew then:
 
 - Keep query/focus through 1280→390→1280 in one responsive tree, preserving the
   delayed-mount query/focus/scroll handoff; replace the local 120-character cap with
@@ -334,7 +334,7 @@ Remaining repairs from the packet and historical probe, not reproduced anew here
   reported `Instrument Sans` / `SW Instrument Sans` and hidden-root/font wait at
   the bounded boot boundary before claiming a cause or repair.
 
-Acceptance still owed: the §5 focused regressions and unchanged controls,
+Acceptance owed at that historical checkpoint: the §5 focused regressions and unchanged controls,
 typecheck/token audit/build/prerender, rendered no-JS/React/JSON-LD parity and the
 full accessibility/responsive/error/offline checks; existing demo navigate-runner
 canonical `/`→own-home proof for both roles at 1280/390 with screenshots;
@@ -344,9 +344,116 @@ and evidence-backed Human/Gauge/Agent results. The existing §6 10/10 plan is
 unchanged and its completion evidence remains pending. No acceptance box or score
 is advanced by this documentation checkpoint.
 
+### Factual progress checkpoint — 2026-12-07, acceptance incomplete
+
+Draft [PR #2340](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2340) retains
+the same task, holder, FIFO position, tier/lane, dependency-free carrier, ownership
+and D-478 sync. Current source `06b773238d875a8bceb59cdabe3a0ecff1e9c240` includes
+docs-only main `7b3f60e91`; incoming SEO rulings and I18N work are preserved. This
+records existing implementation/evidence, not new approval or completed acceptance.
+
+- Local slices: `65e48960f` passed 103 prerender/landing controls after retained red
+  runs; `41fb9e133` passed 70 QA-runner fixtures, not canonical signed-in journeys.
+  Typed FAQ integration `2bc835c4aca0899b1a359bb55555e6d34948ab06` passed 19 focused
+  controls before and after; no failing runtime test is invented for that type repair.
+  `d7eb43bc4e5a42e11fec6f8af29e3aabc9c2c032` geometry passed 32 landing + 9 consent +
+  31 shell controls (72), with 11 new red-first failures retained in local
+  `landing-geometry-20261207-P05oNX/`. Consent lifecycle observers clean up and are
+  variant-aware; bar targets are at least 44px. Source geometry/motion changes alone
+  do not establish complete rendered acceptance.
+- Integrated local proof at `d7eb43bc4`: 298 tests in 22 files and build including
+  prerender passed; scoped token, whitespace, scope/integrity, deploy/migration and
+  syntax checks passed. Initial `pnpm check` failed TS7016 in a new test; the single
+  test-only fix `9fbaeace8fc1d817c8739b9080163ca39779ecdc` executes the exact generated
+  mirror in the existing Vitest DOM iframe, preserving all 60 assertions. Its 14 tests
+  and `pnpm check` passed. The `06b773238` merge preserves that runtime/test tree;
+  these receipts are not a newly baked build or required CI pass for the merge.
+  Draft CI typecheck/build are green; all exact-head required CI remains unproved.
+- Frozen `d7eb43bc4` build manifest records 423 files and index SHA-256
+  `15b0d3ef15b7d0a9b9d95b9411c97cf6837e8470c37370f981d6e42259fd8ffd`.
+  Built HTML has no duplicate IDs or dangling labels. Globe bytes are unchanged:
+  53,739 raw / 21,192 default-gzip bytes, below the 30KB gzip asset budget; this proves
+  neither LCP nor action timing. The README now identifies retained local,
+  unversioned `geometry.py` / `globe-geometry.json`; original execution receipt remains
+  unverified. No library/font, environment/flag, migration, provider/settings,
+  legal or money change is supplied.
+- First browser matrix: 405 records across 36 named scenarios, not 405 assertions.
+  All 82 failures depend on the confirmed external probe `nameOf` bug (empty button
+  `labels` NodeList). An exact-role query independently found each action once with
+  its actual visible text; one external helper expression was corrected and syntax
+  passed. Retain the failed historical report; no failures are retroactively passed.
+  Separately, 52 inspection states showed zero overflow or
+  duplicate IDs, 28 motion observations matched expectations, and 19 consent choices
+  plus four keyboard/reload/new-tab scenarios stored the expected choices. The report
+  has zero page/scenario/HTTP errors but retains 60 existing `startupfa.me/badge` ORB
+  network failures and 40 fixture missing-WorkOS-`CLIENT_ID` warnings; these remain
+  unresolved/unverified, not a blanket console/network pass.
+- Corrected-label fresh matrix completed with 405 records, exit 1 / `execution-errors`.
+  The 26 Search-label assertion failures cleared in the fresh run, but five
+  `both-consent-choices-usable` failures remain for `Essential only` at 390×844:
+  `react-navigation-390`, `dynamic-motion-390`, `save-data-390`, `initial-reduced`
+  and `initial-saver`. After `scrollIntoView`, the 44px-high button measured
+  top 811.703125 / bottom 855.703125, 11.703125px below the viewport. Primary
+  reproduction/source audit must establish product versus probe responsibility;
+  neither classification nor a consent pass is established. One
+  `no-js-navigation-1440` scenario timed out waiting 15s for full load despite the
+  exact referrer sign-in URL and DOMContentLoaded being observed; it remains under
+  review, not passed. The fresh report has zero page errors, 63 request failures,
+  two expected fixture API 503 records and 44 console records retained for review.
+  Expectations were unchanged; the corrected matrix is not a pass.
+- Primary visually inspected `022-react-1280x720-consent-present.png` and
+  `007-react-390x844-consent-present.png`: both actions are clear in those states.
+  `003-react-320x568-consent-present-320-referrer-scrolled.png` supports action-before-art,
+  not full initial-viewport containment at 320. Native hidden-tab/zoom, physical devices
+  and assistive technology remain unverified; Save-Data evidence is synthetic.
+  Settled query/focus and numeric offsets 6–17 restore and clean up; immediate handoff
+  continuity and selection direction are not established.
+- Official unchanged `measure-cold-loads-low-overhead.mjs` comparison completed six
+  identity-verified loads, alternating three baseline and three candidate samples.
+  Profile: 390×844, DPR 1, mobile/touch, 150ms latency, 200000 B/s down, 93750 B/s up,
+  4× CPU, fresh contexts/cache disabled, service workers blocked, 20s observation
+  window. Only the first candidate was CDP-traced; tracing has overhead.
+  Baseline `d4f64b7e3e5f8fd375c1aa155500717c71344c15` median Search-ready was
+  12,094.1ms and LCP 14,916ms. Candidate
+  `d7eb43bc4e5a42e11fec6f8af29e3aabc9c2c032` Search-ready samples were
+  [8,369.7, 7,848.2, 12,971.8]ms (median 8,369.7ms); LCP samples were
+  [15,648, 7,844, 15,168]ms (median 15,168ms). Every candidate fails both the
+  ≤5s usable-action and ≤4s LCP budgets, blocking release. Observed median readiness
+  was 3,724.4ms lower and LCP 252ms higher; three local samples per version establish
+  neither statistical significance nor causality. Search-ready is an observation
+  upper bound, not exercised typing/submission or continuing responsiveness. In the
+  first candidate a 5,262ms long task began after readiness. All six loads had CLS 0
+  and zero page/request/HTTP errors. Host load averages before were
+  537.94 / 641.81 / 611.67 and after 708.91 / 983.86 / 761.18: observed context only,
+  with no causal attribution or budget waiver. Root trace and consent audits remain
+  read-only before any further source repair; this checkpoint supplies no boot fix.
+
+Local evidence root (not versioned):
+`/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/`.
+Receipts: `landing-f4ca-integrated-d7eb43bc4-20261207T102941Z-ol_id3gi/results.compact.json`,
+`home-snapshot-parity.ri30gF/` (typecheck log/exit), and
+`landing-frozen-d7eb43bc4-i86t86r_/manifest.json`. Browser report/screenshots are in
+`landing-verification-20261207/repair-d7eb43bc4-20261207T1105/` (`report.json`).
+Corrected matrix:
+`landing-verification-20261207/repair-d7eb43bc4-labels-20261207T1125/report.json`.
+Cold reports:
+`landing-verification-20261207/cold-low-overhead-d7eb43bc4-20261207-1120/report.json`
+and `report.md` in that same directory; sibling host receipt:
+`landing-verification-20261207/cold-low-overhead-d7eb43bc4-20261207-1120.host.json`.
+
+Provisional assessment only, not a ship score: `Gauge: intent 2 · win 1 · trust 2 ·
+return 1 = 6/8`; `Agent: read 2 · act 1 = 3/4`. Native search, accessible entry and
+shared trust/FAQ facts support intent/trust/read; complete search outcomes, return
+behavior and authenticated agent action remain unproved. The §6 checklist remains
+wholly unchecked. Failed official cold budgets block release; the corrected matrix's
+five consent failures and one navigation timeout remain unresolved. Extension and
+cold-interaction checks, native gaps, canonical role QA, exact-head required CI,
+protected release and canonical web/API identities remain pending. No compliant
+Slow 4G result, activation, readiness or completion is claimed.
+
 ## Status
 
-LANDING-global-trust: in progress — GPT-6.1 Sol · f4ca — 2026-12-07 — branch agent/queue/global-trust-landing-acceptance-20261207
+LANDING-global-trust: in progress — GPT-6.1 Sol · f4ca — 2026-12-07 — branch agent/queue/global-trust-landing-acceptance-20261207 — PR #2340; release blocked by failed cold budgets, corrected matrix unresolved (five consent failures/one timeout); canonical/CI/release acceptance incomplete
 
 Historical registration status before claim:
 

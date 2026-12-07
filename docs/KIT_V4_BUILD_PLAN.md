@@ -86,17 +86,17 @@ New behaviour starts off. Registration is not runtime, migration, key/legal/devi
 readiness or activation proof; status lives in the packet.
 
 December 7 landing continuation: [LANDING-global-trust](plans/LANDING-global-trust.md)
-keeps its existing FIFO position, lane, dependencies and ownership, correcting the
-packet/tier/sync and returning to `todo` on fresh uncreated
-`agent/queue/global-trust-landing-acceptance-20261207` under D-373 (6).
-PR #2321 merged as `628ede1f` (head `13099592`); its later exact-concept correction
-controls presentation and removed landing sections stay removed. The packet adds
-bounded reveal/font, responsive/semantic/consent/motion/copy repairs and existing
-demo navigate `/`→own-home proof at 1280/390, without runtime or workflow edits in
-this registration. Canonical baseline deployment/ready evidence and the prior
-6-file/46-test pass are preserved; source repairs, signed-in/browser/performance
-acceptance and exact future CI/release proof remain unverified. No new approval,
-claim, completion, queue promotion or runtime pass is supplied by this docs change.
+is in progress on its existing claim/carrier, draft PR #2340; FIFO position, lane,
+dependencies, ownership, registry `todo` and D-478 sync stay unchanged. PR #2321's
+exact concept/removals and incoming main SEO/I18N rulings are preserved. Packet §7
+records d7eb43bc4 local 298-test/22-file build proof, the later test-only typecheck
+repair and the distinct frozen build identity. Official six-load cold comparison
+completed: all three candidates fail both speed budgets (median Search-ready
+8,369.7ms / LCP 15,168ms), blocking release. The corrected 405-record browser matrix
+completed exit 1 with five consent bounds failures and one no-JS navigation timeout;
+causes remain under review, not passed. Extension/cold interaction, native gaps,
+canonical `/`→own-home role QA at 1280/390, all required CI and exact web/API release
+acceptance remain pending. No completion, queue promotion or activation is supplied.
 
 | # | Task (audit feature names) | Depends on | Size | Status |
 |---|---|---|---|---|
