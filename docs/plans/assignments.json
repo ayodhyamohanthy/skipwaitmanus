@@ -608,7 +608,11 @@
         "server/_core/llm.ts",
         "server/_core/llm.test.ts",
         "server/routers.ai.test.ts",
-        "server/privateReferralRoutes.integration.test.ts"
+        "server/privateReferralRoutes.integration.test.ts",
+        "server/reasonsCoachRoutes.ts",
+        "server/reasonsCoachRoutes.test.ts",
+        "AGENTS.md",
+        "docs/plans/DECISION-REVIEW.md"
       ],
       "note": "D-466 steps 1 & 4, split out by D-475 so agents finish all code/tests now while AI_MODEL stays empty. Enforces durable daily per-person and global AI call caps across restarts and writes the exact proposed Privacy-page sentence into OPS-ai-model-on.md for the owner. D-480 (2)(f): local dirty worktree on another host is session-local; check out a fresh session-tagged worktree from origin/agent/queue/ops-ai-durable-caps, merge origin/main, fix shard test failures and land."
     },

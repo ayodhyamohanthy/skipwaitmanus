@@ -2235,3 +2235,37 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action: complete the interrupted integration and prove the actual existing receiver and its callers. Effort reduction (Fogg B = MAP) and endowed progress (Nunes & Drèze 2006, `docs/PSYCHOLOGY.md`) justify prefilling the chosen link without overwriting saved work. Strongest counterargument: local receiver proof cannot certify the unpacked extension, store delivery or a real referral outcome; the existing package/QA/store rows retain those checks. No new policy, D-ID, price, legal text, dependency, migration, money, provider setting or publication action.
 - Cursor: D-213; superseded historical holds are skipped by the next review. No platform-wide 10/10 or production-release claim.
+
+### 2026-12-08, GPT-6.1 Sol · e737 (general AI admission continuation)
+
+- Receipt: main `27afc941d`, retained [PR #2296](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2296), prior checkpoints and failed CI `47919508705` read; official takeover `634a84adb`. Current brief, PRD, instructions, continuity/collaboration/delegation, board/roadmap/gate, psychology/gauges and D-475–D-480 inspected. Unrelated dirty files and predecessor worktrees remain untouched; installed dependencies are symlinked without an install.
+- New D-480: **9/10**, adopted execution direction. Correct scopes and isolated carriers improve throughput, but the observed lock queue and inherited scratch-schema CI failure mean publication is not proof of zero blockers. Preserve required CI and actual acceptance. D-478 remains **9/10**, private corroborated scoring with its own floors/release; no AI-provider authority follows.
+- First five registry rows not stamped done: PROCESS-git-stdout-bounds / D-480 **9/10** (preserve bounded-output/error semantics); FEEDBACK-migration / D-472/D-436 **9/10** (exact schema and confirmed erasure still need proof); FEEDBACK-api / D-480/D-472 **9/10** (resolve in-flight screenshot writes before deletion completion); FEEDBACK-ui and FEEDBACK-admin-ui / D-472/D-150 **9/10** each (independent identity/diagnostics choices and accessible composed viewport proof). D-031/D-204 remain **10/10 constraints**, not completed-feature scores. No holder or acceptance is cleared.
+- Next twenty surviving entries from D-213, under current amendments:
+
+| Decision | Status · rating | Goal fit, strongest downside and existing closing proof |
+| --- | --- | --- |
+| D-213 | Active execution limits, QA route amended · 9/10 | Tool gaps must not become policy; current signed-in QA and price evidence own closure. |
+| D-214 | Active historical QA correction · 9/10 | Correct catalog provenance protects money; historical aliases authorize no new account access. |
+| D-215 | Active scoped-build principle · 9/10 | Fix actual failing steps, not job labels; existing viewport/release acceptance remains. |
+| D-216 | Active acceptance distinction · 9/10 | Green source CI cannot certify unfinished UI; preserve current release-row proof. |
+| D-217 | Active referrer presentation constraint, amended · 9/10 | No purchase affordance on referrer surfaces; D-222 permits only the person's honest count. |
+| D-219 | Active frozen book, later release applies · 10/10 constraint | Preserve amounts and source-aware spend; count caps grant no billing permission. |
+| D-220 | Active · 9/10 | Poster-first routing saves effort; existing 24-hour release and lapse proofs remain distinct. |
+| D-221 | Active decision-sync principle · 9/10 | Newer rulings prevent stale builds; old model arithmetic never overrides current quotes. |
+| D-222 | Active own-count presentation · 9/10 | Honest loading/error/count states preserve trust without a referrer purchase link. |
+| D-223 | Active file-owned slicing, amended · 9/10 | Small compatible slices improve delivery; composed end-to-end proof still belongs to release. |
+| D-224 | Active dark-token containment, amended · 9/10 | Consistent tokens help reading; existing contrast/route-state acceptance remains. |
+| D-225 | Active continuity, role amended · 10/10 constraint | Retain published history and current decisions; D-348/D-370 govern implementation/CI. |
+| D-226 | Active scope-registration principle, later holds apply · 9/10 | Register actual caller ownership without inventing permission or acceptance. |
+| D-227 | Active demand privacy, later release applies · 10/10 constraint | Keep real canonical-person floors and coverage-neutral counts. |
+| D-228 | Active completed-audit distinction · 9/10 | Fix evidence must follow the real carrier; do not reopen completed findings from stale markers. |
+| D-230 | Active dark-mode acceptance, amended · 9/10 | A saved preference cannot restyle unproven routes; current containment/captures own closure. |
+| D-231 | Active shell acceptance, amended · 9/10 | Preserve visual/keyboard and privacy boundaries; current CI alone proves no pixels. |
+| D-232 | Active retention safeguards, amended · 10/10 constraint | Never remove unfinished work; current cleanup authority does not include another writer's files. |
+| D-235 | Active · 9/10 | Continue legitimate work after handoff; actual origin claims and local limits remain authoritative. |
+| D-236 | Active exact-head landing principle, review removed · 9/10 | D-370 replaces old review rules; required current-head CI still cannot be waived. |
+
+- Action within existing authority: complete general-helper/caller admission and visible structured fallbacks, retaining the existing limiter and owner-only provider release. Human: optional help preserves autonomy and reduces uncertainty (Ryan & Deci 2000; Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`). Strongest counterargument: daily request counts are not a monetary hard stop; no provider activation or paid-capability claim is made. No new D-ID, price, legal text, identity rule, secret, funding or switch. Checks remain unverified until executed.
+- Cursor: D-237; proposed D-229 and superseded-only entries are not counted. No all-history or platform-wide 10/10 claim.
+- Source proof after the final code edit: 9 focused helper/router/transport/HTTP test files, 165 tests passed; `NODE_OPTIONS=--max-old-space-size=6144 pnpm check` passed. Registry validation passed for all 781 rows and `AI_MODEL` remained empty. Required PR CI, native MySQL cap acceptance and signed-in live provider acceptance are separate and unverified.

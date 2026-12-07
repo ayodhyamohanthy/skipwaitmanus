@@ -10,7 +10,7 @@ import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
 
 function context(): TrpcContext {
-  return { user: { id: 12, openId: "copilot-user", name: "Avery Morgan", email: "avery@example.com", loginMethod: "manus", role: "user", createdAt: new Date(), updatedAt: new Date(), lastSignedIn: new Date() }, req: { protocol: "https", headers: {} } as TrpcContext["req"], res: {} as TrpcContext["res"] };
+  return { user: { id: 12, canonicalPersonId: 41001, openId: "copilot-user", name: "Avery Morgan", email: "avery@example.com", loginMethod: "manus", role: "user", createdAt: new Date(), updatedAt: new Date(), lastSignedIn: new Date() }, req: { protocol: "https", headers: {} } as TrpcContext["req"], res: {} as TrpcContext["res"] };
 }
 
 const CANONICAL_PERSON_ID = 41001;
@@ -42,7 +42,7 @@ describe("Bridge AI contracts", () => {
     aiMocks.draftHiringManagerEmail.mockResolvedValue("Subject: Referral — Avery\n\nHi Hiring Manager,");
     const caller = appRouter.createCaller(context());
     await expect(caller.ai.draftHiringManagerEmail({ candidateName: "Avery", targetRoleUrl: "https://company.com/jobs/product-designer", accomplished: "improved activation", measuredBy: "24%", byDoing: "redesigning onboarding" })).resolves.toEqual({ draft: "Subject: Referral — Avery\n\nHi Hiring Manager," });
-    expect(aiMocks.draftHiringManagerEmail).toHaveBeenCalledWith({ candidateName: "Avery", targetRoleUrl: "https://company.com/jobs/product-designer", accomplished: "improved activation", measuredBy: "24%", byDoing: "redesigning onboarding" });
+    expect(aiMocks.draftHiringManagerEmail).toHaveBeenCalledWith({ candidateName: "Avery", targetRoleUrl: "https://company.com/jobs/product-designer", accomplished: "improved activation", measuredBy: "24%", byDoing: "redesigning onboarding", canonicalPersonId: CANONICAL_PERSON_ID });
   });
 
   it("passes the authenticated canonical person to Copilot across two account aliases, ignoring client identity", async () => {
