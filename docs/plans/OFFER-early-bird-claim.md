@@ -78,7 +78,7 @@ Matching the owner's reference screenshot (`18.50.33`):
 
 ## Status
 
-- `OFFER-early-bird-contracts`: in progress — GPT-6.1 Sol · 7aae — 2026-12-06 — takeover published `3c98e9688`, branch `agent/queue/offer-early-bird-contracts`; default-off shared contracts implemented, red-first missing-module reproduction and focused Vitest green (5 files, 84 tests, including 41 offer tests); full gate and required CI pending, no UI/release proof.
-- `OFFER-claim-button-shell`: todo — synced to D-477 (240px sidebar footer slot) — Antigravity — 2026-12-05.
-- `OFFER-early-bird-pricing-ui`: in progress — Gemini · d477 — 2026-12-06 — branch `agent/queue/offer-early-bird-pricing-ui`; wires `EARLY_BIRD_OFFER_COPY` offer highlight strip (`?offer=early-bird`), `Check` value icons, `Claim <Plan>` CTA copy in `BandedPlanAction`, and static `BETA · Early bird pricing` featured card treatment on `GoalPricing`.
+- `OFFER-early-bird-contracts`: done — merged in [PR #2168](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2168) (`shared/earlyBirdOffer.ts`, `EARLY_BIRD_OFFER_ENABLED = false`).
+- `OFFER-claim-button-shell`: in progress — GPT-6.1 Sol · 8fad — 2026-12-07 — branch `agent/queue/offer-claim-button-shell`; integrated current main `ddfef095b`; eligibility repair, captures and CI pending.
+- `OFFER-early-bird-pricing-ui`: done — merged in [PR #2232](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2232) (`PlansV2`, `PlansV2Connected`, `BandedPlanAction`, `GoalPricing`; static/live `BETA · Early bird pricing` presentation, checkmarks, `Claim <Plan>` CTA copy).
 - `OFFER-early-bird-release`: todo — registered by D-474 — Claude Code · bc3f — 2026-12-05.

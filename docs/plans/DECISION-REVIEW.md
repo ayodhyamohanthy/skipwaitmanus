@@ -1787,6 +1787,37 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Action within existing authority: all-or-nothing bounded parsing, exact/ambiguity-safe matching, complete-domain exclusion and fixed non-PII errors. Correct the packet's secure-byte-wipe claim: JavaScript releases references, not guaranteed physical erasure. Strongest counterargument: a pure utility cannot prevent a later consumer from serializing contacts; WARM-ui and the retained browser-network release must prove that boundary. No D-ID, legal text, spending, migration, money rule or activation change.
 - Cursor: D-074. Historical lane-only D-072 was read but not counted; prior history and outstanding product/owner proof remain, not a platform-wide 10/10 claim.
 
+### 2026-12-06, GPT-6.1 Sol · dbca (extension receiver and next review slice)
+
+- Read receipt: main `92e826703`, current instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, board/roadmap, psychology, prior documentation-only extension carrier and D-468–D-478. Official takeover is `EXTENSION-handoff`; integrated head `7c5d62989`. The shared-clone run timed out in its FIFO wait; an isolated clone won the ordinary origin claim. New worktrees use the existing dependency symlink, with no installation.
+- No numbered entry is newer than the preceding review. D-478 remains active, 9/10: the existing private-score floor/corroboration/release checks remain necessary and unrelated to URL admission. The first five open feedback rows rest on D-031/D-204 (10/10 as free-infrastructure constraints), D-048/D-150 (9/10: existing releases own viewport proof), D-436 (10/10 as erasure requirement) and D-472 (9/10: independent identity/diagnostic choices still need API/UI proof). Extension work rests on D-427/D-428/D-475 (9/10: build before the founder's separate store payment/publication).
+- Next twenty active entries from D-074, rated on surviving clauses under current amendments, not completed acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-074 | Active, roles/gates amended · 9/10 | The existing packet and ordinary claim govern; no former role or independent-review gate is revived. |
+| D-075 | Active, order amended · 8/10 | Current version/FIFO ownership wins; no obsolete money or kit step is restored. |
+| D-076 | Active, decline/expiry clauses amended · 9/10 | Existing ledger/timer tests own recovery; this handoff never sends or charges. |
+| D-077 | Active, navigation/copy amended · 9/10 | Preserve the current goal screens and active-access rules; no UI redesign. |
+| D-078 | Active, email method amended · 9/10 | Existing sign-in remains authoritative; prefill grants no authentication. |
+| D-079 | Active, release held · 9/10 | Current free-allowance/card switch and provider proof are untouched. |
+| D-080 | Active, prerequisite satisfied · 10/10 as a constraint | The existing session gate, not a job URL, supplies identity authority. |
+| D-081 | Active, method amendments apply · 10/10 as a constraint | Work-email-only referrer entry and existing password-domain rules remain. |
+| D-082 | Active, gates amended · 10/10 as a requirement | Protected exact required CI still precedes landing; no direct-main push. |
+| D-083 | Active, eligibility amended · 10/10 as a requirement | The origin-arbitrated takeover preserves every predecessor commit. |
+| D-084 | Active, catalog amended · 9/10 | Off-sale legacy recovery remains; no checkout or activation change. |
+| D-085 | Active, hold/role rules amended · 9/10 | An isolated clone still uses ordinary claims and the exact session identity. |
+| D-086 | Active, wording amended · 9/10 | No demand count or company coverage is inferred from a handoff. |
+| D-087 | Active, ordering amended · 10/10 as a constraint | Loop L6; no automated contact messaging or fabricated metrics. |
+| D-088 | Active · 9/10 | Existing-flow code, callers, tests and entry docs move together; packaging has its own row. |
+| D-089 | Active, ordering amended · 9/10 | Keep referral routing and chosen links through the current sign-in handoff. |
+| D-090 | Active, ordering/expiry amended · 9/10 | Existing invite acceptance and native verification remain; a URL adds no rights. |
+| D-091 | Active, reserved list amended · 9/10 | Implement only the assigned receiver; store fees/publication stay founder-reserved. |
+| D-092 | Active · 9/10 | Unicode domains/paths and global public addresses need deterministic admission proof. |
+| D-093 | Active, rollout gated · 9/10 | Preserve current supported-language behavior and accessible fields; no unreviewed language is enabled. |
+
+- Action within existing authority: reuse the installed `ipaddr.js` classification and existing canonicalizer, require one unambiguous query value, preserve saved work and visible preview recovery. Strongest counterargument: receiver tests cannot prove an unpacked extension, store delivery or a real employer outcome; existing package/QA/store rows retain those obligations. No new D-ID, reserved decision or queue order change.
+- Cursor: D-094. This is not a platform-wide 10/10 acceptance claim.
 ### 2026-12-06, GPT-6.1 Sol · 7185 (agent payment contract foundation)
 
 - Read receipt: initial main `6ec74bda4`, isolated-clone main `ee3e57321`, official takeover `ca5b918ff`, then current-main integration `de457182c`. BRIEF/PRD/AGENTS, continuity/collaboration/delegation/gate, board/roadmap, the current packet, payment runbook, agent/gauge/psychology guidance and D-468–D-478 were read. Prior carrier `d052e576f` contains only its claim; no implementation or PR existed. A private clone avoids the shared-clone cleanup/queue delay without removing another session's lock; dependencies remain symlinked, with no install.
@@ -2060,3 +2091,35 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action: publish the existing technical ruling with current primary-source limits and concrete reservation/recurring-consent proof obligations. Uncertainty reduction (Hirsh, Mar & Peterson 2012) and autonomy (Ryan & Deci 2000, `docs/PSYCHOLOGY.md`) support exact bills, no duplicate charges and candidate-controlled claim. Strongest counterargument: separating models cannot create an unsupported funding mechanism; keep refusals and require provider evidence before new funding models. No new policy, D-ID, runtime, schema, dependency, money, legal, settings or activation change.
 - Cursor: D-188; prior gaps and existing release obligations remain, not a platform-wide 10/10 claim.
+
+### 2026-12-07, GPT-6.1 Sol · 7881 (extension receiver continuation)
+
+- Receipt: main `cef38ab7a`, retained task head `042fee125`, PR #2264 and the prior repo-only handoff were read. Official picker returned CONTINUE for the same session and carrier. Current instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, board/roadmap, extension packet, psychology/gauges and D-426–D-478 were inspected. Preserve both append-only histories during the interrupted merge; dependencies remain symlinked, without an install.
+- No numbered decision is newer than the prior review. D-478 remains active, 9/10: private corroborated scores retain their own floors and release proof. The first five open feedback rows retain D-031/D-204 (10/10 free-only constraints), D-048/D-150 (9/10; actual UI proof remains), D-436 (10/10 deletion requirement) and D-472 (9/10; independent identity/diagnostic choices need composed proof). D-427/D-428/D-475 authorize this receiver, not store payment or publication.
+- Next twenty surviving entries from D-188, under current amendments; ratings concern the remaining rule, not completed product acceptance:
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-188 | Active · 9/10 | Existing paid-invoice/refund tests own link eligibility; incoming URLs grant no entitlement. |
+| D-189 | Active · 10/10 constraint | Continue the existing branch and PR; do not hide unfinished work behind a new carrier. |
+| D-190 | Active, landing amended · 9/10 | Current D-370 protected required CI replaces historical model/review gates. |
+| D-191 | Active, dependency checkpoint complete · 9/10 | No package or lockfile change; use the installed parser and validator. |
+| D-193 | Active, pricing/expiry amended · 10/10 constraint | Keep current job proof, private review and reconfirm-before-spend authoritative. |
+| D-194 | Active · 10/10 constraint | A public posting link never unlocks paid-invoice-gated invitation privileges. |
+| D-195 | Active, gates amended · 9/10 | Same-session continuation and current CI need no particular model or second account. |
+| D-196 | Prospective priority only · 9/10 | No paid referrer privilege, routing window or checkout is introduced. |
+| D-199 | Active, landing amended · 9/10 | Retain the registered task and declared receiver/caller paths. |
+| D-200 | Active, role/review amended · 10/10 constraint | Fix integration within existing authority; preserve every founder-reserved boundary. |
+| D-201 | Active, later releases apply · 9/10 | No assistant flag or provider call is added by the handoff receiver. |
+| D-202 | Active · 10/10 constraint | Reconcile against D-478 and current packet before continuing source work. |
+| D-203 | Active, roles amended · 9/10 | Current delegated execution wins over historical model restrictions. |
+| D-204 | Active, provider choices amended · 10/10 constraint | Existing free dependencies only; no service, credit or cash spend. |
+| D-205 | Active · 10/10 constraint | Push only this retained task; never delete unfinished or unrelated branches. |
+| D-206 | Active · 9/10 | Preserve prior ratings; this slice names missing proof rather than manufacturing 10/10 acceptance. |
+| D-209 | Active, methods amended · 10/10 constraint | Existing sign-in methods and work-email proof remain unchanged. |
+| D-210 | Active, dependency policy amended · 9/10 | Preserve compatible main changes while resolving append-only adjacency. |
+| D-211 | Active · 10/10 constraint | Keep historical decision records; fix current scoped guidance only. |
+| D-212 | Active, review removed · 9/10 | Required CI, canonical acceptance and release lights remain separate from local browser proof. |
+
+- Action: complete the interrupted integration and prove the actual existing receiver and its callers. Effort reduction (Fogg B = MAP) and endowed progress (Nunes & Drèze 2006, `docs/PSYCHOLOGY.md`) justify prefilling the chosen link without overwriting saved work. Strongest counterargument: local receiver proof cannot certify the unpacked extension, store delivery or a real referral outcome; the existing package/QA/store rows retain those checks. No new policy, D-ID, price, legal text, dependency, migration, money, provider setting or publication action.
+- Cursor: D-213; superseded historical holds are skipped by the next review. No platform-wide 10/10 or production-release claim.
