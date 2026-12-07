@@ -78,7 +78,7 @@ export default function GoalStart() {
     }, extensionUrl === targetUrl ? 0 : 450);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [targetUrl, validTargetUrl, retryNonce, extensionUrl]);
-  const previewHasSafeEmployer = Boolean(preview?.companyDomain) && ["direct-domain", "verified"].includes(preview?.employerConfidence);
+  const previewHasSafeEmployer = Boolean(preview?.companyDomain && (preview.employerConfidence === "direct-domain" || preview.employerConfidence === "verified"));
   // Company identification runs in the background (#57): Continue is enabled
   // as soon as the link is valid. Only a finished lookup that could not safely
   // name the employer (ambiguous, or unreachable without a safe employer) asks
