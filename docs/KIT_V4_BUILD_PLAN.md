@@ -87,22 +87,42 @@ readiness or activation proof; status lives in the packet.
 
 December 7 landing continuation: [LANDING-global-trust](plans/LANDING-global-trust.md)
 remains in progress on its existing carrier, draft PR #2340; FIFO position, lane,
-dependencies, ownership, registry `todo` and D-478 sync stay unchanged. Earlier
-`98f84d60a` source validation passed 422 tests, typecheck and token audit; required
-CI run 47873832308 passed. The later brief-cap CI failure remains history; the
-repair is committed at `d95d84f785`, with current CI uninspected. Main `faf5a29c84`
-is incorporated in the prepared Group integration, seven incoming paths with no
-landing overlap; its focused 298-test pass preserves source/index identity. The
-primary's integration commit, new integrated typecheck, fresh exact-SHA build,
-strict locales/freeze and required CI remain pending. Copy-guard and initial
-scroll-rAF repairs prove no performance gain. Latest historical cold samples exceed
-budgets without complete three-sample LCP/readiness medians; the 405-check matrix
-has zero contract/scenario/page/HTTP errors but retains native hidden-tab, external
-badge, real Save-Data/native-zoom and request-review gaps. Earlier failed receipts
-remain retained; the original 15s usable-Search timeout is unresolved and the
-prepared observer hypothesis unrun. Canonical `/`→own-home role QA,
-browser/performance acceptance and exact web/API release proof remain pending.
-No completion, queue promotion or activation is supplied.
+dependencies, tier, registry `todo` and D-478 sync stay unchanged. Main
+`faf5a29c84` is merged/pushed as `7278d4cec7`, all seven incoming Group paths
+byte-preserved; integration 298 tests, preceding docs 90 tests and integrated
+typecheck passed. Effective main rules returned HTTP 200 at
+`2026-12-07T18:29:53Z`: four required contexts, integration 15368/strict up-to-date
+policy. All four completed/success at 18:32:02Z on exact
+`7278d4cec7accbb90e18a1dfab29f8721d453bda`, app 15368 `github-actions`, CI
+[47885224663](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47885224663).
+PR draft/CLEAN/MERGEABLE base `faf5a29c84`; next docs commit requires own CI,
+with no bypass or ship clearance. Fresh clean-SHA build, strict locales and independent
+local freeze passed, `acceptanceQualified=false`; the original build receipt
+remains failed from git-status timeout despite build exit 0. The official
+six-sample cold comparison completed exit 0 at 18:25:59Z, primary review complete:
+candidate median LCP 6596ms / usable 7623.8ms versus baseline 15064ms / 14732.3ms;
+candidate 0/3 meets each absolute budget, **performance FAIL**. The faster local
+comparison supplies no attribution or acceptance. Reviewed
+`interaction-7278-page-a1/report.json` and `run.jsonl`: exit 1 execution-error,
+browser-close cleanup timeout 3000ms/fatalError null; readiness 6713.2ms browser /
+6774.1ms host FAIL5000. Programmatic fill/preserved-input/Enter client-route checks
+passed, with native GET/new document/physical typing/field INP/mount continuity
+unproved. Earlier failed performance/interaction/brief receipts, the
+405-check matrix's native hidden-tab/zoom/Save-Data/external-badge/request-review
+gaps and original usable-Search timeout remain retained.
+Exactly three owns are added before code for the pending shared `live-qa` checkout
+correction: explicit manual `navigate` uses immutable runner SHA; automatic and
+manual `journeys`/`passkey` retain `main`. Other jobs/inputs/permissions/secrets/
+auth/commands remain unchanged; runner identity is separate from live web/API.
+Five-row workflow and `SEO-company-pages` test overlap require preservation and
+integration recheck. The in-review `OPS-faq-privacy` row's broad `scripts/`
+ownership also covers both tests, not the workflow; unpublished same-hunk
+ownership/agreement is unknown.
+Canonical readback has web `67f112bbb` / ready API `faf5a29c84`, not candidate
+`7278d4cec7`. The checkout correction remains unimplemented.
+Both roles' read-only `/`→own-home proof at 1280/390, browser/performance acceptance
+and exact release acceptance remain blocked. Current auth/pricing/legal rules
+stand; no completion, queue promotion, new decision ID or activation is supplied.
 
 | # | Task (audit feature names) | Depends on | Size | Status |
 |---|---|---|---|---|

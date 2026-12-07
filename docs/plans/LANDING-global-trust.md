@@ -158,6 +158,10 @@ with no API, persistence or authentication contract changes.
   boot handoff; mirror only `class="h-[54px] w-[171px]"` on the existing Startup
   Fame image for the §4 consent repair. Preserve other public-route output and escaping.
 - `scripts/live-qa-signed-in.mjs`, `scripts/liveQaSignedIn.test.ts`: the canonical `/`→own-home checks in §2 only, through existing navigate/capture contracts.
+- `.github/workflows/live-qa.yml`, `scripts/liveQaWorkflows.test.ts`: pending
+  registered manual-`navigate` checkout correction in §7, limited to the shared
+  `live-qa` job and focused checkout contracts. The corresponding pending change
+  in the already-owned `scripts/liveQaSignedIn.test.ts` is its checkout assertion only.
 - `client/src/index.css`: scoped landing geometry/motion and existing font wiring
   only, existing `--g-*` tokens; no global reskin or new font/library/video/WebGL.
 - Existing `client/public/brand/landing/globe.svg` (idle-fetched after first paint, injected as inline vector shapes: never an LCP candidate, never in the critical path) and `client/public/brand/landing/README.md`.
@@ -180,7 +184,8 @@ with no API, persistence or authentication contract changes.
 - `e2e/mobile-v2-release.e2e.ts`: its desktop-landing capture names the hero's one black commit, which
   the approved concept renames to "Search".
 - Documentation: this packet, `docs/plans/assignments.json`, `docs/plans/GOAL_UI_COVERAGE.md`, `docs/DECISIONS.md`,
-  `docs/PRD.md`, `docs/BRIEF.md`, `docs/KIT_V4_BUILD_PLAN.md`.
+  `docs/PRD.md`, `docs/BRIEF.md`, `docs/KIT_V4_BUILD_PLAN.md`,
+  `docs/plans/OPS-live-qa-runner.md` (the registered checkout exception only).
 
 Read only: `GoalLanding.tsx`, `goal/home/LandingFaq.tsx`,
 `goal/how-it-works/GoalHowItWorks.tsx`,
@@ -682,20 +687,82 @@ the brief was 10,416 bytes against the 10,240-byte cap. Commit
 `d95d84f785c81ca8536ab0ba8f132853ea493d22` repairs that line to a 10,000-byte brief;
 its preceding focused brief check passed 56 tests, exit 0, recorded in
 `df5737d2ee-brief-size-20261207T172843Z-6090e2f7.receipt.json`.
-CI on `d95d84f785` and the current head remains uninspected: the primary's REST
-allowance was exhausted until `2026-12-07T18:22:30Z`. The earlier CI failure stays
-retained; the local repair does not establish a current CI pass.
+CI on the isolated `d95d84f785` head was uninspected at that checkpoint; the
+current-head readback below supersedes that uncertainty. The earlier CI failure
+and original repair receipt remain retained.
 
-Current main `faf5a29c84a9e3c81bbcda09db9996b458e248f0` is incorporated in the
-prepared integration on HEAD `d95d84f785`, with `MERGE_HEAD` at `faf5a29c84`:
-exactly seven incoming Group-provider paths, with no landing overlap. The primary
-has not yet committed this integration. Its focused checks passed **5 files / 298
-tests**, including Group provider/events and brief/copy/snapshot contracts, with
-source and index unchanged before/after. Receipt:
+Main `faf5a29c84a9e3c81bbcda09db9996b458e248f0` is now integrated in committed,
+pushed merge `7278d4cec7accbb90e18a1dfab29f8721d453bda`, with parents
+`d95d84f785c81ca8536ab0ba8f132853ea493d22` and `faf5a29c84`. All seven incoming
+Group-provider paths are byte-preserved, with no landing overlap. Focused checks
+passed **5 files / 298 tests**, including Group provider/events and
+brief/copy/snapshot contracts, with source/index unchanged before/after. Receipt:
 `focused-vitest-20261207T173915561483Z-c1b545f2f4b04fd4aa73e3f9aa79367d/receipt.json`.
-The new integrated typecheck, primary's integration commit, fresh exact-SHA build,
-strict locale verification, artifact freeze, cold/browser reruns and exact required
-CI remain pending. Draft PR #2340 remains acceptance-blocked.
+The preceding docs reconciliation passed **5 files / 90 tests**, receipt
+`docs-status-reconciliation-lz3n642e/focused-docs-contracts-final-evtfs009/receipt.json`;
+integrated `pnpm check` exited 0, receipt
+`docs-status-reconciliation-lz3n642e/group-integrated-typecheck-zm9bql3f/receipt.json`.
+Those preceding checks do not certify this new docs/registry patch; its next
+commit requires its own CI.
+
+CI [47885224663](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47885224663)
+succeeded on `7278d4cec7` (14 contexts: 12 passed, 2 skipped). Main CI
+[47876895479](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47876895479)
+succeeded on `faf5a29c84` (17 contexts: 15 passed, 2 skipped); pagination was
+complete at `2026-12-07T18:16:42Z`. Later primary API readbacks resolve the
+required-check uncertainty. Effective
+`GET /repos/ayodhyamohanthy/skipwaitmanus/rules/branches/main` returned HTTP 200
+at `2026-12-07T18:29:53Z`: four unique required contexts, `typecheck`,
+`unit + component + route tests`, `production build` and `e2e journeys`, all bound
+to integration 15368 with strict up-to-date policy. At `2026-12-07T18:32:02Z`, all
+four checks were `completed`/`success` on exact head
+`7278d4cec7accbb90e18a1dfab29f8721d453bda`, app ID 15368 (`github-actions`);
+PR #2340 was draft, `CLEAN`/`MERGEABLE`, base `faf5a29c84`. This qualifies the four
+required checks on that head only. The next docs commit is uncovered; no bypass,
+shipping clearance or browser/release acceptance follows.
+
+Fresh exact-SHA build receipt `fresh7278-status90-a1/build-receipt.json` has
+`passed=true`, exit 0, clean `7278d4cec7` identity before/after, Node 22.23.2 and
+pnpm 10.34.7. Keep `fresh7278/build-receipt.json` unchanged: `passed=false` from
+its 30-second git-status timeout despite build exit 0. The replacement 90-second
+status wrapper's 10 fixtures / 15 scenarios passed, proving the wrapper rather
+than application acceptance. Strict
+`built-locales-flat-7278-status90-a1.json` passed 121 controls across 3 routes,
+zero failures/errors, clean SHA and `allowDirty=false`.
+`frozen-7278-status90-a1/result.json` passed as a frozen local artifact on
+`7278d4cec7`: independent copies have equal inventories of 425 files / 16
+directories / 6,178,719 bytes. Globe gzip is 21,192 bytes, within the unchanged
+30,000-byte art budget. `acceptanceQualified=false` remains in force.
+
+The official cold comparison **completed**, exit 0, at
+`2026-12-07T18:25:59Z` (`cold-7278-status90-a1.guard.json`);
+primary review of `cold-7278-status90-a1/report.json` is complete. All six samples
+are numeric, identity/HTTP 200/gzip/preflight checks pass, `error=null`, and the
+comparison is complete. The actual values in milliseconds are:
+
+| Version | LCP samples | LCP median | Usable-primary samples | Usable median |
+|---|---|---|---|---|
+| Candidate `7278d4cec7` | 6596, 6880, 6152 | 6596 | 6940.6, 7623.8, 8004.8 | 7623.8 |
+| Local baseline | 11668, 15064, 17368 | 15064 | 10102.6, 15112.6, 14732.3 | 14732.3 |
+
+**Absolute performance FAIL:** 0/3 candidate samples meet LCP ≤4,000ms and 0/3
+meet usable-primary ≤5,000ms. The faster local baseline comparison supplies no
+attribution or acceptance. Candidate trace 1 completed at 7.5MB without data loss,
+but has no JS samples. The host snapshot records 12 CPUs and load 216; it is
+context, not a budget exception. The guard's `acceptanceQualified=false` remains
+in force.
+
+Reviewed `interaction-7278-page-a1/report.json` and `run.jsonl`: exit 1,
+`execution-error`, browser close timeout after 3,000ms during cleanup,
+`fatalError=null`. Readiness was 6,713.2ms browser / 6,774.1ms host: **FAIL** against
+5,000ms. Programmatic fill, exact input preserved before Enter and keyboard client
+route to `/explore?q=cold%20interaction%20check` passed their recorded checks.
+No native GET request/new document occurred; physical typing, field INP,
+destination functionality and continuity across mount remain unproved. The
+`interaction-7278-page-a1.group-cleanup.json` receipt records
+`membersObserved: []` for that owned group only, not absence of detached
+descendants. This anonymous local fixture diagnostic supplies no browser,
+canonical or signed-in acceptance.
 
 The latest historical matrix remains 405 checks with zero contract/scenario/page/HTTP
 errors and genuine native hidden-tab, native 200% zoom, real Save-Data, external-badge
@@ -704,21 +771,67 @@ retained. The frozen cold candidate's observed LCP 9,128ms and action readiness
 9,970.5 / 9,199.6ms exceed the unchanged budgets, with no complete three-sample
 LCP/readiness medians. The original cold interaction diagnostic timed out waiting
 15s for usable native Search; it does not establish an observer-error root cause.
-An additive `Page.enable` hypothesis is prepared but unrun. Primary inspection of
+At that historical checkpoint the additive `Page.enable` hypothesis was prepared
+but unrun; the later page-enabled diagnostic is recorded above. Primary inspection of
 the local anonymous fixture found `GET` auth returning null, other API requests
 returning local 503 and no API forwarding; source inspection does not retroactively
-verify the earlier unreadable 503 body. Canonical `/`→own-home journeys and exact
-web/API release acceptance remain pending; no runtime or performance pass is claimed.
+verify the earlier unreadable 503 body. These historical performance, interaction
+and native gaps remain open; the reviewed fresh cold run fails both absolute
+budgets. Canonical public HTTP readback at `2026-12-07T18:19:08Z`–`18:19:12Z`
+returned 200 with web `67f112bbbca305a9f14f983dd460abf5ad96f635` and API ready
+200 on `faf5a29c84a9e3c81bbcda09db9996b458e248f0`. Candidate `7278d4cec7` is
+not deployed. Browser acceptance, canonical `/`→own-home journeys and
+exact web/API release acceptance remain pending; draft PR #2340 stays blocked.
 
 There is a concrete candidate-journey wiring gap: the shared job in
 `.github/workflows/live-qa.yml` hardcodes checkout of `main`, so dispatching this
 branch cannot execute its added `/`→own-home navigation checks. Baseline automatic
 runs 47873432042 (success) and 47873260669 (failed) have artifact names implying web
 `67f112bbb`; their logs/artifacts are uninspected and do not qualify candidate
-journeys. A future exact-SHA checkout correction for manual navigate would first
-need ownership registration/coordination across the five shared rows. No workflow,
-input or secret-transport change is implemented here; this gap does not halt a
-fresh local build.
+journeys. This docs/registry checkpoint registers the execution boundary **before
+code**: add exactly `.github/workflows/live-qa.yml`,
+`scripts/liveQaWorkflows.test.ts` and `docs/plans/OPS-live-qa-runner.md` to this
+row's ownership. `scripts/liveQaSignedIn.test.ts` is already owned; its pending
+checkout assertion is the only correction there. Implement only the shared
+`live-qa` job's checkout expression:
+
+```yaml
+ref: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'navigate' && github.sha || 'main' }}
+```
+
+Explicit manual `navigate` uses the immutable runner SHA; automatic runs and
+manual `journeys`/`passkey` retain `main`. Runner SHA identifies the probe source,
+separately from the canonical live web/API identities it must record. Other jobs,
+inputs, permissions, secrets, auth and commands stay unchanged. This correction
+is **registered, not implemented**; no workflow or test source changes here.
+
+Ownership/provenance audit at `2026-12-07T18:09:44Z`: the five other workflow rows
+are `QA-seeker-journey-live`, `SEEKER-meanwhile-release`, `SHARE-qa`, `PUSH-qa`
+and `OUTCOME-qa`. PR #2183 head `741d68cc4ef76f5367a6df138fea14e332a7d76e`
+merged as `9a7cde3ae23591786758e649b1843bcc1835b0c2`; PR #2295 head
+`a96ba5e1f9c2c912368f3bb6e277e6d8a23de4e4` merged as
+`cae466245844ff24798b779ecb70a1ae2324d12e`. Both are in main/head. Against main
+`faf5a29c84`, the workflow and `scripts/liveQaWorkflows.test.ts` match; the
+already-committed `scripts/liveQaSignedIn.test.ts` branch delta is +202/−19, and
+its journey fixtures must be preserved. All three paths had zero uncommitted
+delta before this docs work. The checkout at line 50 still uses `main`, originating
+at `25f056fe`.
+Unpublished same-hunk ownership/agreement is **unknown**, not unowned. D-309/D-314
+allow this isolated overlap; preserve others' changes and recheck before
+integration. The signed-in test also overlaps `SEO-company-pages`; the in-review
+`OPS-faq-privacy` row's broad `scripts/` ownership covers both tests, not the
+workflow. Keep the pending signed-in test correction to its checkout assertion.
+Preserve task ID, FIFO position,
+carrier, tier, lane, dependencies, registry `todo` and `syncedTo: D-478`.
+
+10/10 intent for this correction: the authorized seeker and referrer each enter
+canonical `/` and reach their own home, read-only, at desktop 1280 and phone 390;
+the evidence records runner and exact live web/API identities separately and
+preserves privacy and credential boundaries. Human: Fogg ability and uncertainty
+clarity (`docs/PSYCHOLOGY.md`) make the next step and the proof limits explicit.
+Current auth, pricing and legal rules remain authoritative. This registers
+pending implementation under existing scope, with no invented approval or
+decision ID; the primary validates and commits these docs before source edits.
 
 The product-copy guard false positive is fixed and its regression is included in
 the 8-test suite; no landing copy changed. The initial scroll-mirror rAF removal is
@@ -727,7 +840,7 @@ performance gain or browser scroll-restoration result is claimed.
 
 ## Status
 
-LANDING-global-trust: in progress — GPT-6.1 Sol · f4ca — 2026-12-07 — branch agent/queue/global-trust-landing-acceptance-20261207 — draft PR #2340; main `faf5a29c84` incorporated in prepared integration on `d95d84f785`, primary commit pending; prior 422-test/typecheck/token-audit pass and prepared-integration 298-test pass recorded; brief cap repaired, current CI uninspected; new integrated typecheck/build/freeze/cold/browser/exact-CI gates pending; canonical QA checks out main and cannot execute branch-added journeys; release blocked, acceptance incomplete
+LANDING-global-trust: in progress — GPT-6.1 Sol · f4ca — 2026-12-07 — branch agent/queue/global-trust-landing-acceptance-20261207 — draft PR #2340; main `faf5a29c84` merged/pushed as `7278d4cec7`, seven Group paths byte-preserved; 298 integration tests, prior 90 docs tests and integrated typecheck passed; four required checks completed/success on exact `7278d4cec7` at 18:32:02Z, strict up-to-date policy/app 15368 verified at 18:29:53Z; next docs commit requires own CI; fresh build/locales/local freeze passed, acceptanceQualified=false; cold absolute FAIL, median LCP 6596ms / usable 7623.8ms, both budgets 0/3; reviewed interaction exit 1 cleanup timeout, readiness FAIL, fill/Enter client-route checks passed with native/physical/INP/mount proof absent; manual-navigate checkout registered, unimplemented; browser/canonical/release acceptance blocked
 
 Historical registration status before claim:
 

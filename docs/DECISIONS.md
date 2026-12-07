@@ -2813,7 +2813,7 @@ corrected the existing `LANDING-global-trust` packet, tier 3→2, `in-review`→
 D-477→D-478 and then-uncreated carrier
 `agent/queue/global-trust-landing-acceptance-20261207`. That carrier is now claimed
 by `GPT-6.1 Sol · f4ca`, draft PR #2340. Task ID, FIFO position, lane, version,
-dependencies and ownership remain unchanged. Registration itself supplied no
+dependencies and original ownership were retained by that registration. It supplied no
 claim, verdict, completion, runtime fix or activation; required CI, protected merge
 and canonical acceptance still apply.
 
@@ -2836,6 +2836,34 @@ existing workflow/screenshot contracts. Its 70-fixture pass at `41fb9e133` is no
 actual canonical journey proof. D-373/D-374 credential rules remain: no new workflow
 inputs, secret transport, auth methods, email, referral-request send or spend.
 The original docs-only registration itself changed no script.
+
+Pending execution boundary registered before implementation: add only
+`.github/workflows/live-qa.yml`, `scripts/liveQaWorkflows.test.ts` and
+`docs/plans/OPS-live-qa-runner.md` to this row's ownership. Its existing
+`scripts/liveQaSignedIn.test.ts` ownership permits the matching checkout assertion
+correction. Only the shared `live-qa` job's checkout is to become
+`${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'navigate' && github.sha || 'main' }}`:
+explicit manual `navigate` uses the immutable runner SHA; automatic runs and manual
+`journeys`/`passkey` retain `main`. Other jobs, inputs, permissions, secrets, auth
+and commands stay unchanged. Runner SHA is distinct from live web/API identity;
+this registration implements no workflow change or canonical journey proof.
+
+The `2026-12-07T18:09:44Z` ownership audit identifies five other workflow rows:
+`QA-seeker-journey-live`, `SEEKER-meanwhile-release`, `SHARE-qa`, `PUSH-qa` and
+`OUTCOME-qa`; the signed-in test also overlaps `SEO-company-pages`. The in-review
+`OPS-faq-privacy` row's broad `scripts/` ownership covers both tests, not the
+workflow. PRs #2183/#2295 are merged and present in main/head. The workflow and
+`scripts/liveQaWorkflows.test.ts` match main; `scripts/liveQaSignedIn.test.ts`
+already has committed +202/−19 journey-fixture changes to preserve. All three
+paths had zero uncommitted delta before this docs work. Unpublished same-hunk
+ownership/agreement is **unknown**, not unowned.
+D-309/D-314 permit isolated overlap; preserve concurrent work and recheck before
+integration. The packet records exact provenance. The 10/10 intent is read-only
+canonical `/`→own-home proof for both audiences at 1280/390 with exact identities
+and existing privacy/credential boundaries. Human: Fogg ability and uncertainty
+clarity (`docs/PSYCHOLOGY.md`), making the next step and evidence limits explicit.
+Current auth, pricing and legal rules remain unchanged; no new approval or decision
+ID is created. Task ID/FIFO/carrier/tier/lane/dependencies/`todo`/D-478 stay fixed.
 
 Supplied canonical evidence at `2026-12-07T07:55:06.820Z` reports web/API HTTP 200
 on `628ede1f`, API ready; [main CI 47770505108](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770505108),
@@ -2898,17 +2926,54 @@ validation passed 34 files / 422 tests, typecheck and token audit, all exit 0;
 only docs changed during those checks. Required CI run 47873832308 passed on that
 head. Subsequent docs CI run 47876936239 failed the brief's 10,416-byte size against
 the 10,240-byte cap. The brief repair to 10,000 bytes passed 56 focused checks and
-was committed at `d95d84f785`; that head's/current CI remains uninspected after the
-primary's REST allowance was exhausted until `2026-12-07T18:22:30Z`. These receipts,
-including earlier failures, are retained in the packet's evidence root.
+was committed at `d95d84f785`. Its isolated CI was uninspected at that checkpoint;
+the later CI readback below supersedes the current-head uncertainty. Earlier
+failures and receipts remain retained in the packet's evidence root.
 
-Current main `faf5a29c84a9e3c81bbcda09db9996b458e248f0` is incorporated in the
-prepared integration on `d95d84f785`, pending the primary's commit: seven incoming
-Group-provider paths, no landing overlap. Five focused files / 298 tests passed
-with source/index unchanged. The prior 422-test typecheck receipt predates this
-Group integration; its new typecheck, clean exact-SHA build, strict locale check,
-artifact freeze and exact required CI remain pending. This records current work,
-not a committed merge identity or acceptance.
+Main `faf5a29c84a9e3c81bbcda09db9996b458e248f0` is now committed and pushed in
+merge `7278d4cec7accbb90e18a1dfab29f8721d453bda` (parents `d95d84f785` and
+`faf5a29c84`). All seven incoming Group-provider paths are byte-preserved. Focused
+integration checks passed 5 files / 298 tests; preceding docs checks passed 5 files
+/ 90 tests, and integrated `pnpm check` exited 0. Those preceding checks do not
+cover this new docs/registry patch; its next commit requires its own CI. CI
+[47885224663](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47885224663)
+succeeded on `7278d4cec7` (14 contexts: 12 passed, 2 skipped); main CI
+[47876895479](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47876895479)
+succeeded on `faf5a29c84` (17: 15 passed, 2 skipped), pagination complete at
+`2026-12-07T18:16:42Z`. Later primary API readbacks resolve the required-check
+uncertainty: effective `GET /repos/ayodhyamohanthy/skipwaitmanus/rules/branches/main`
+returned HTTP 200 at `2026-12-07T18:29:53Z`, identifying four unique required
+contexts (`typecheck`, `unit + component + route tests`, `production build`,
+`e2e journeys`), all bound to integration 15368 with strict up-to-date policy.
+At `2026-12-07T18:32:02Z`, all four were `completed`/`success` on exact head
+`7278d4cec7accbb90e18a1dfab29f8721d453bda`, app ID 15368 (`github-actions`);
+PR #2340 was draft, `CLEAN`/`MERGEABLE`, base `faf5a29c84`. This qualifies those
+required checks on that head only; the next docs commit is uncovered. No bypass,
+shipping clearance or browser/release acceptance is supplied.
+
+The fresh `fresh7278-status90-a1/build-receipt.json` passed with build exit 0,
+clean SHA `7278d4cec7` before/after, Node 22.23.2 and pnpm 10.34.7. The original
+`fresh7278/build-receipt.json` remains failed after a 30-second git-status timeout
+despite build exit 0. The replacement status wrapper passed 10 fixtures / 15
+scenarios, not application acceptance. Strict built locales passed 121 controls
+across 3 routes with no failures/errors and `allowDirty=false`. The frozen local
+artifact has equal independent inventories: 425 files, 16 directories, 6,178,719
+bytes; globe gzip is 21,192 bytes within the unchanged 30,000-byte art budget.
+Its `acceptanceQualified=false` remains authoritative. The official cold comparison
+completed six samples, exit 0, at `2026-12-07T18:25:59Z`; primary review is complete.
+All six samples are numeric with identity/HTTP 200/gzip/preflight checks passed and
+`error=null`. Candidate median LCP is **6,596ms**, usable **7,623.8ms**; baseline
+medians are 15,064ms / 14,732.3ms. Candidate samples meet the ≤4,000ms LCP budget
+0/3 times and the ≤5,000ms usable budget 0/3 times: **absolute performance FAIL**.
+The faster local comparison establishes no attribution or acceptance. Candidate
+trace 1 is complete (7.5MB, no data loss, no JS samples); the 12-CPU/load-216 host
+snapshot is context, not a budget exception. Review of
+`interaction-7278-page-a1/report.json` and `run.jsonl` confirms exit 1,
+`execution-error`: browser close timed out after 3,000ms in cleanup, with
+`fatalError=null`. Readiness was 6,713.2ms browser / 6,774.1ms host, failing the
+5,000ms budget. Recorded programmatic fill, preserved input and Enter client route
+to `/explore?q=…` checks passed; native GET/new document, physical typing, field
+INP and continuity across mount remain unproved. This is no browser acceptance.
 
 The latest historical matrix records 405 checks with zero contract/scenario/page/HTTP
 errors, retaining genuine native hidden-tab, native 200% zoom, real Save-Data,
@@ -2916,13 +2981,18 @@ external-badge and request-review gaps. Earlier failed matrices and extension
 receipts remain retained. Frozen cold observations include LCP 9,128ms and action
 readiness 9,970.5 / 9,199.6ms, above the unchanged budgets and without complete
 three-sample LCP/readiness medians. The original cold interaction timed out after
-15s waiting for usable native Search; an observer-error root cause is unproved,
-and the additive `Page.enable` hypothesis is prepared but unrun. The primary's
+15s waiting for usable native Search; an observer-error root cause is unproved.
+At that historical checkpoint the additive `Page.enable` hypothesis was prepared
+but unrun; the later page-enabled diagnostic is recorded above. The primary's
 local fixture-source inspection found null anonymous `GET` auth and local 503 for
 other API requests, with no API forwarding; it does not retroverify the earlier
-unreadable 503 body. Fresh cold/browser runs, canonical `/`→own-home journeys and
-exact web/API release acceptance remain pending. Draft PR #2340 stays
-acceptance-blocked; no runtime or performance acceptance is supplied.
+unreadable 503 body. Historical performance/interaction/native gaps remain open;
+the reviewed fresh cold run fails both absolute budgets. Canonical public
+HTTP readback at `2026-12-07T18:19:08Z`–`18:19:12Z` returned 200, web
+`67f112bbbca305a9f14f983dd460abf5ad96f635`, API ready 200 on `faf5a29c84`;
+candidate `7278d4cec7` is not deployed. Browser acceptance, canonical
+`/`→own-home journeys and exact web/API release acceptance remain pending. Draft
+PR #2340 stays acceptance-blocked; no runtime or performance acceptance is supplied.
 
 Provisional, incomplete assessments only: `Gauge: intent 2 · win 1 · trust 2 ·
 return 1 = 6/8`; `Agent: read 2 · act 1 = 3/4`, not ship scores. The full 10/10

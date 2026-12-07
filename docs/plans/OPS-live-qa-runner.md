@@ -48,6 +48,24 @@ The demo usernames are public in `server/_core/reviewerLogin.ts`: `seeker@review
 
 **Job.** `ubuntu-latest`, `permissions: contents: read`, `concurrency: live-qa` (cancel-in-progress false), timeout 20 minutes. Check out `main`, `pnpm install --frozen-lockfile`, install Chromium the way `ci.yml` does (cached `playwright install --with-deps chromium`), then run the script. The script gets the two plaintext secrets through `env` only, masked first.
 
+**Pending registered manual-`navigate` exception (December 7).**
+[`LANDING-global-trust`](LANDING-global-trust.md#latest-main-integration--2026-12-07)
+now owns the narrowly scoped correction to this shared `live-qa` job's checkout:
+`${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'navigate' && github.sha || 'main' }}`.
+An explicit manual `navigate` dispatch will use its immutable runner SHA, allowing
+the authorized seeker's and referrer's read-only canonical `/`→own-home probes at
+1280/390. Automatic runs and manual `journeys`/`passkey` retain `main`; other jobs,
+inputs, permissions, secrets, auth and commands remain unchanged. The runner SHA
+identifies probe source and is distinct from the live web/API SHAs recorded by
+the probe; it proves no candidate deployment. This is registered pending
+implementation, not an implemented checkout or signed-in acceptance claim. The
+five-row workflow overlap and signed-in test overlap are recorded in the landing
+packet. Additional test overlap includes the in-review `OPS-faq-privacy` row via
+broad `scripts/` ownership; it does not own the workflow. Unpublished same-hunk
+ownership/agreement remains unknown, with concurrent
+work preserved and rechecked before integration under D-309/D-314. No credential,
+privacy, auth, pricing or legal boundary changes.
+
 **`scripts/live-qa-signed-in.mjs`.**
 - The origin is the constant `https://skipwait.me`. No input, variable or environment value can change it: the passwords are sent to that origin and nowhere else.
 - First it reads `/api/health/ready` and the web page's release identity, and records the API and web SHAs.
