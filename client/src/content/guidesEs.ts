@@ -74,13 +74,13 @@ const ES_HOW_TO_ASK: SpanishGuide = {
       heading: "¿Cuándo dar seguimiento y cuántas veces?",
       paragraphs: [
         "Si no recibes respuesta, un seguimiento corto después de unos 3 días es razonable. Si dice que no o guarda silencio, da las gracias y pasa a otra persona.",
-        "Si te refiere, agradece de inmediato y manténle al tanto. Un referido es una presentación, nunca una promesa de entrevista o de empleo, así que agradece el resultado sea cual sea.",
+        "Si te refiere, agradece de inmediato y manténlo al tanto. Un referido es una presentación, nunca una promesa de entrevista o de empleo, así que agradece el resultado sea cual sea.",
       ],
     },
     {
       heading: "Una forma de pedirlo sin tener un contacto",
       paragraphs: [
-        "En skipwait.me puedes enviar una solicitud de referido privada para un puesto concreto. Solo la ven empleados verificados de esa empresa, tu nombre permanece oculto hasta que un referidor acepta, los referidores nunca reciben dinero y un empleado verificado siempre puede declinar. Tienes 3 referidos gratis cada mes, y el costo se muestra antes de enviar. Lee qué es skipwait.me en /what-is-skipwait.",
+        "En skipwait.me puedes enviar una solicitud de referido privada para un puesto concreto. Solo la ven empleados verificados de esa empresa, tu nombre permanece oculto hasta que un empleado acepta referirte, los empleados que refieren nunca reciben dinero y un empleado verificado siempre puede declinar. Tienes 3 referidos gratis cada mes, y el costo se muestra antes de enviar. Lee qué es skipwait.me en /what-is-skipwait.",
       ],
     },
   ],
@@ -104,7 +104,7 @@ const ES_CHOOSING: SpanishGuide = {
       heading: "Comprobación 1: ¿el revisor trabaja de verdad en la empresa?",
       paragraphs: [
         "Esta es la comprobación que decide si el producto funciona. Si las personas que revisan tu solicitud no están vinculadas al dominio del empleador, nadie te está avalando y has pagado por un portal de empleo con pasos extra.",
-        "Tres enfoques comunes, en orden descendente de lo que demuestran: un código de un solo uso enviado a un correo de la empresa, que vincula a una persona con un dominio; una conexión de LinkedIn, que prueba que alguien tuvo un empleo en algún momento y puede estar falsa o desactualizada; un empleador y un cargo declarados por la propia persona, que solo prueban que alguien los escribió.",
+        "Tres enfoques comunes, en orden descendente de lo que demuestran: un código de un solo uso enviado a un correo de la empresa, que vincula a una persona con un dominio; una conexión de LinkedIn, que prueba que alguien tuvo un empleo en algún momento y puede ser falsa o estar desactualizada; un empleador y un cargo declarados por la propia persona, que solo prueban que alguien los escribió.",
       ],
     },
     {
@@ -157,7 +157,7 @@ const ES_CHOOSING: SpanishGuide = {
     {
       heading: "¿Cómo maneja skipwait.me estas cuestiones?",
       paragraphs: [
-        "En skipwait.me el correo de trabajo del empleado que refiere se verifica. Tu nombre y tu currículum permanecen ocultos hasta que un referidor acepta. Los referidores nunca reciben dinero. Cada mes tienes 3 referidos gratis, y el precio se muestra antes de enviar. No hay garantía de referido ni de entrevista. Escribe las respuestas a estas cuatro comprobaciones para cada servicio, una al lado de otra, y prueba primero la que tenga las respuestas más claras.",
+        "En skipwait.me el correo de trabajo del empleado que refiere se verifica. Tu nombre y tu currículum permanecen ocultos hasta que un empleado acepta referirte. Los empleados que refieren nunca reciben dinero. Cada mes tienes 3 referidos gratis, y el precio se muestra antes de enviar. No hay garantía de referido ni de entrevista. Escribe las respuestas a estas cuatro comprobaciones para cada servicio, una al lado de otra, y prueba primero la que tenga las respuestas más claras.",
       ],
     },
   ],

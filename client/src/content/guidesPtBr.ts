@@ -61,7 +61,7 @@ const PT_BR_HOW_TO_ASK: PtBrGuide = {
         "Dê o link da vaga e o título exato do cargo.",
         "Anexe um currículo atualizado.",
         "Ofereça um resumo de duas linhas que a pessoa possa colar no formulário de indicações da empresa.",
-        "Candidate-se também pela via oficial, se a empresa pedir, para que a indicação tenha a que se associar.",
+        "Candidate-se também pela via oficial, se a empresa pedir, para que a indicação tenha a quem se vincular.",
       ],
     },
     {
