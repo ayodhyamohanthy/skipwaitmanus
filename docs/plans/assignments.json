@@ -18143,7 +18143,8 @@
         "client/public/llms.txt",
         "client/public/llms-full.txt",
         "server/sitemapRoutes.test.ts",
-        "docs/plans/GOAL_UI_COVERAGE.md"
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/cspReport.test.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     },
