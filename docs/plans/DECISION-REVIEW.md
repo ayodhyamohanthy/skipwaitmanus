@@ -1917,3 +1917,50 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Action: record the actual zero-match catalog evidence, preserve the off switch and add an executable feature-specific canonical QA path rather than repeat fixture-only handoffs. Strongest counterargument: a complete verifier still cannot create eligible real supply/jobs or replace the actual on-state day-long watch. Existing release acceptance retains those obligations; no score is manufactured and no new D-ID is asserted.
 - Cursor: D-148. Prior history and outstanding user proof remain; no platform-wide 10/10 claim.
 
+### 2026-12-07, Cline GPT-6 · 629e (REACH composed proof recovery)
+
+- Receipt: main `00c8584a8`, official takeover `3c6ddbdbb`, preserved/integrated
+  `47468a843`; instructions/BRIEF/PRD/AGENTS, continuity/collaboration/gate,
+  roadmap, REACH packet and D-430–D-478 read. #2278 published documentation
+  without its claimed HTTP test; #2137 contains the recorder only. The existing
+  UI/release carrier correction remains, with collection off and acceptance open.
+- No numbered decision newer than the prior review. First five open feedback
+  rows retain D-031/D-204 (10/10 free-only), D-436 (10/10 erasure requirement),
+  D-048/D-150 (9/10; actual viewport proof still required) and D-472 (9/10;
+  independent diagnostics/identity consent needs composed API/UI evidence).
+- Next twenty surviving entries from D-121, after current amendments. Historical
+  D-122/D-124/D-132/D-135 pricing and D-130/D-131 landing designs are superseded;
+  they are not revived by this review.
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-121 | Active · 9/10 | Separate contracts and tests cannot certify the missing fullstack UI/release. |
+| D-123 | Active, reserved list amended · 9/10 | Continue authorized proof autonomously; retain founder-only calls. |
+| D-125 | Prospective, sales off · 8/10 | Gift release still needs its own provider/recovery proof; no sale inferred. |
+| D-126 | Active, frozen decisions retained · 9/10 | Merit never supplies missing spend, legal or founder-rule permission. |
+| D-127 | Active, offer presentation amended · 9/10 | Existing offer/release must prove honest timing; reach has no paid prompt. |
+| D-129 | Draft, off · 8/10 | Existing invitation-attribution release needs explicit coverage; search hashes cannot supply arrivals. |
+| D-133 | Active · 10/10 constraint | No unsupported employer sales promise or provider setting is introduced. |
+| D-134 | Active, landing/dependencies amended · 9/10 | Preserve unfinished carriers and exact protected CI; a merged helper is not a release. |
+| D-136 | Active, dark until released · 9/10 | Existing Skippy release owns complete journey and cost proof. |
+| D-137 | Active · 10/10 constraint | Same production rules are exercised; injected fixtures confer no production authority. |
+| D-138 | Active · 10/10 constraint | No model call, new dependency, credit or cash spend. |
+| D-139 | Active · 10/10 constraint | Search text and identity canaries do not enter stored counts or report bodies. |
+| D-140 | Active · 10/10 constraint | No approval, payment or user-data instruction executes from these reads. |
+| D-141 | Active, scopes amended · 10/10 constraint | No agent key/grant bypass or private-data access is added. |
+| D-142 | Active · 10/10 constraint | No agent attribution, acceptance privacy or money rule changes. |
+| D-143 | Active, release amended · 9/10 | Existing administrator approval release remains separate; reach is a private read. |
+| D-146 | Frozen pricing amended · 10/10 constraint | Current D-219 prices and off-sale recovery stay untouched. |
+| D-147 | Active · 10/10 constraint | Employee declines never become refunds or attribution events. |
+| D-150 | Active, design amended · 9/10 | The missing Goal panel retains its own real desktop/phone journey proof. |
+| D-153 | Active · 10/10 constraint | Report only observed tests; a claimed but unpublished suite is not evidence. |
+
+- Action: supply actual six-case HTTP/MySQL proof and truthful evidence on the
+  existing carrier. Uncertainty reduction (Hirsh, Mar & Peterson 2012,
+  `docs/PSYCHOLOGY.md`) supports visible bounds and unavailable supply, never a
+  fabricated zero. Strongest counterargument: injected identity/supply is not
+  production authentication, UI accessibility, complete invitation attribution or
+  24-hour release proof; all remain in the existing release acceptance. No new
+  policy, flag, price, legal text, money rule, migration or provider change.
+- Cursor: D-154; superseded proposals are skipped by the next review. No
+  platform-wide 10/10 claim; test outputs belong in the QA receipt once observed.
