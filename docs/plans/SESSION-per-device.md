@@ -4,7 +4,7 @@
 
 ## Status
 SESSION-revocation-migration: production migration proof recorded — migration 0135 applied in [PR #1942 / run 46858202489](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46858202489); checksum confirmed by [run 47493615159](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47493615159). The read-only metadata check passed at this task head in [run 47620210685](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47620210685): `sessionRevocations` is InnoDB with the exact `CHAR(36)` ascii_bin UUID, `INT` user, `DATETIME(3)`, `ENUM('logout')`, primary key and user index, three enforced checks, and same-schema `users(id)` FK with RESTRICT/RESTRICT. This is schema evidence only; auth behavior and live journeys remain unverified.
-SESSION-per-device-signout: schema fixtures repaired — GPT-6.1 Sol · c398 — 2026-12-06 — PR #2151; reproduced 148 failures (20 banded, 127 OPEN, 1 Group) / 78 passes, then all four focused schema suites passed 226/226 with exact healthy session metadata; existing negative assertions and SELECT-only guards retained; `git diff --check` passed; auth/journeys still unverified.
+SESSION-per-device-signout: current-main integration checkpoint — GPT-6.1 Sol · 6fbb — 2026-12-07 — PR #2151; pending merge of main `e03c21628` into `8cee7d1cb` has all three conflicts resolved, preserving 0135 session readiness and main contracts; all four focused schema suites passed 228/228 (34 reconciliation, 28 banded, 24 Group, 142 OPEN) with `TMPDIR=/private/tmp`; `git diff --check` and staged delta against main passed, while the full staged diff reports inherited main whitespace; auth/journeys still unverified.
 
 ## 10/10 precheck (D-437 (4))
 **What a person expects:**

@@ -496,6 +496,94 @@ IDs are unique and never reused: immediately before committing a new entry, fetc
 | D-475 | 2026-12-05 | **Every planned feature and 10/10 platform gap executable by agents, nothing left unsplit, dark without a release row, or parked where agents can build (owner instruction, Dec 5 2026; rated 9/10).** (1) **The owner's words.** "all the planned features should be built by agents keeping nothing pending or in todo. should stick to our goal making skipwait a #1 platform for job referrals. i auto approve 10/10 recommended features or solutions which we are lacking or not built yet". (2) **Unblocking active holds (`PUSH-contracts` & `OPEN-*`).** (a) `PUSH-contracts` (`GPT-6.1 Sol · 851c` block `9c047cc53`): `docs/plans/PUSH-notifications.md` §4.3 is reconciled with D-455 (`1 message/person/day`): Web Push admits **at most 1 logical update per canonical person per UTC calendar day** (`MAX_PUSH_UPDATES_PER_UTC_DAY = 1`), fanning out once to each of that person's up to 3 explicitly enabled devices (`MAX_ACTIVE_PUSH_INSTALLATIONS = 3`), with D-060 email separate and untouched. (b) `OPEN-seeker-optin`, `OPEN-referrer-cards` and `OPEN-interest-inbox` advance `syncedTo` to `D-471` (packet already carries the D-471 ceiling rules) so builders enter `BUILD` directly without burning turns on a docs-only `RESYNC`. (3) **Decomposing the last 3 `architect` rows into runnable file-owned `todo` slices.** `ALERTS-referrer-joins` (`docs/plans/ALERTS-referrer-joins.md`: `ALERTS-contracts`, `ALERTS-migration`, `ALERTS-backend`, `ALERTS-ui`, retained release `ALERTS-referrer-joins`), `EXTENSION-refer-me` (`docs/plans/EXTENSION-refer-me.md`: `EXTENSION-handoff`, `EXTENSION-mv3-package`, retained QA/store-kit `EXTENSION-refer-me`, plus `EXTENSION-store-publish` at `owner` solely for the $5 Chrome Web Store fee/upload per D-428), and `WARM-path-finder` (`docs/plans/WARM-path-finder.md`: 100% browser-memory zero-retention `Connections.csv` matcher across `WARM-contracts`, `WARM-ui` and retained release `WARM-path-finder`) now have zero `architect` wait. (4) **Reopening parked `GROUP-*` build rows, `MATCH-best-bets` & `RSEARCH-*`, and agent-preparable `owner` tasks.** Reopening D-422 (1)'s post-launch hold and D-461 (4)'s queue-parking clause per today's explicit owner directive: the 15 `GROUP-*` implementation/QA rows (`GROUP-provider` through `GROUP-qa`) return from `owner` to `todo` behind `GROUP_PLAN_ENABLED = false` while only `GROUP-release` stays `owner` for commercial sales activation; `MATCH-best-bets` and `RSEARCH-*` remain active `todo` builds (releasing behind their switches); and the agent-buildable halves of `OPS-ai-model-on`, `GROWTH-assistant-listings` and `RSEARCH-privacy-text` split out as runnable `todo` rows (`OPS-ai-durable-caps`, `GROWTH-assistant-listings-draft`, `RSEARCH-privacy-draft`) leaving only the founder's reserved secret/legal/submit steps at `owner` (D-434). (5) **Closing every missing release row and partial-merge carrier (D-317, D-373 (6)).** Adds the missing release rows for built-or-building dark switches (`FLYWHEEL-colleague-invite-release`, `SEARCH-jobs-index-release`, `REFER-packet-release`, `SEEKER-meanwhile-release`, `SEARCH-full-description-release`, `MATCH-best-bets-release`, `D-099-bonus-release`, `DEVICE-SIGNIN-referrer-passkeys-release`), gives fresh carriers to `MOBILE-both-prompt-release` (`agent/queue/mobile-both-prompt-flip`), `JOURNEY-referrer-10` (`agent/queue/journey-referrer-10-rerun`), `SEARCH-universal` (`agent/queue/search-universal-d463`), `SEO-company-backend` (`agent/queue/seo-company-backend-routes`), `SEARCH-board-discovery` (`agent/queue/search-board-discovery-store`) and `DEVICE-SIGNIN-referrer-passkeys` (`agent/queue/device-signin-referrer-passkeys-full`) where an earlier partial PR caused the picker to mark them done prematurely, and stamps `status: "done"` on the remaining genuinely finished `todo` rows so `assignments.json` matches reality. (6) **Five owner-auto-approved 10/10 platform gaps (`docs/plans/TOP-ten-ten-gaps.md`).** Registers file-owned `todo` build + release chains (every switch starting `false`) for: (a) `CLARIFY-*` — pre-accept anonymous 1-question / 1-reply micro-clarification (`FOR_AI_BUILDERS.md` §3, `guides.ts:218`, rescuing borderline passes while keeping identities and resumes locked until acceptance); (b) `AUTOFILL-*` — instant deterministic PDF resume-to-profile & factual highlights suggestion on `/onboarding` and `/ask` (`pdf-parse`, $0 cost, user-approved, `MAGIC_GAUGE` 30s win); (c) `AGENT-PAY-*` — bounded user-scoped agent referral-spend & Chargebee hosted-checkout preparation grants (`docs/AGENT_READY.md` §5 gap); (d) `UNFURL-invite-links` / `UNFURL-invite-release` — company-specific WhatsApp/LinkedIn/Slack Open Graph unfurling for `/refer/:company/:alias`, `/fast/:code` and `/r/:token` with zero token consumption and zero PII leakage (`GROWTH_STRATEGY` Move 6); and (e) `ATS-CONFIRM-*` — privacy-safe DKIM-verified candidate ATS referral-receipt confirmation distinguishing *"Reported by referrer"* from *"Confirmed from ATS referral receipt"* with zero HR API keys, zero raw email storage and zero money coupling (D-179). **Unchanged:** frozen prices (`shared/planFamily.ts`), D-055 referrers never paid, D-019(e) privacy, founder-locked login and super-admin rules, and required CI. | Owner chat, Dec 5 2026; live picker board (`next-task.mjs --status`), flag sweep across `shared/`, `server/`, `client/`, and partial-merge audit on `main` `51711e37` | Amends D-422 (1) (reopens `GROUP-*` dark builds while keeping `GROUP-release` at `owner`) and D-461 (4); reconciles `PUSH-notifications` §4.3 with D-455; builds on D-179, D-317, D-373 (6), D-426, D-427, D-428, D-442, D-443, D-445, D-454. Affects tasks: PUSH-contracts, OPEN-seeker-optin, OPEN-referrer-cards, OPEN-interest-inbox, ALERTS-referrer-joins, EXTENSION-refer-me, WARM-path-finder, GROUP-provider, GROUP-migration, GROUP-schema, GROUP-orders, GROUP-checkout, GROUP-payments, GROUP-claim, GROUP-grants, GROUP-notifications, GROUP-recovery, GROUP-delegation, GROUP-send, GROUP-api, GROUP-buyer-ui, GROUP-candidate-ui, GROUP-qa, MOBILE-both-prompt-release, JOURNEY-referrer-10, SEARCH-universal, SEO-company-backend, SEARCH-board-discovery, DEVICE-SIGNIN-referrer-passkeys. | adopted - owner instruction & auto-approval (Claude Code) |
 | D-476 | 2026-12-05 | **Zero-Begging Referral Experience & Whole-Network Multiplying Loops (`PITCH-*`, `DM-KIT-*`, `CIRCLE-*`, `DRIVE-*`, `PAYFORWARD-*`, `PREP-*`): make getting referred a dignified walk and pull entire circles of friends, colleagues and alumni onto SkipWait (owner instruction, Dec 5 2026; rated 9.5/10).** (1) **The owner's words.** "our platform should have everything what a global job referral platform should have. think from user back approach think what all users will love to have and make job referral a easy walk rather than begging on linkedin . also our platform should be designed in such. away it encourages people to bring their entire network contacts colleagues friends." (2) **Six user-back features (`docs/plans/NETWORK-growth-and-zero-begging.md`, 18 file-owned `todo` rows, every switch starting `false`):** (a) **Dignified Zero-Begging Referral-Ready Builder (`PITCH-contracts`, `PITCH-ui`, `PITCH-release`):** 3-slot factual composer helper (*shipped work · measurable scope · team fit*) with live anti-begging tone lint (catches desperate/cold-DM phrasing and suggests calm peer language without auto-overwriting) + deterministic `Referral-Ready: 3/3` meter (goal gradient + IKEA effect). (b) **Referrer DM Auto-Reply, Bio Badge, Email Signature & SVG QR Kit (`DM-KIT-contracts-ui`, `DM-KIT-release`):** 1-tap copyable LinkedIn DM auto-responder, Featured/Bio line, email signature, Slack status and client-rendered SVG QR card bound to `/refer/<company>/<alias>`, converting every incoming LinkedIn DM into a SkipWait user (Hotmail/Calendly loop L4). (c) **Trusted Referral Circles (`CIRCLE-contracts`, `CIRCLE-migration`, `CIRCLE-backend`, `CIRCLE-ui`, `CIRCLE-release`):** opt-in invite-link pods for college alumni, ex-company cohorts, friends, guilds and layoff support groups (`/circles/join/<code>`, max 500 members), showing **aggregate-only** verified insider company coverage + open circle requests (own-employer excluded across canonical people per `D-414`, individual identities/resumes locked until acceptance per `D-019(e)`), plus optional `Shared circle: <Name>` trust badge on matching requests (Rajkumar et al. *Science* 2022). (d) **Shareable Team Hiring & Referral Drives (`DRIVE-contracts-migration`, `DRIVE-backend`, `DRIVE-ui`, `DRIVE-release`, completing `D-177`):** verified employees publish a multi-role hiring drive (`/drive/:driveSlug`) with edge OG unfurling and a `Co-host this drive` button (`referrerSignInHref()`) so teammates at the same company verify and share the queue. (e) **Hired Seeker -> Verified Insider Pay-It-Forward Loop (`PAYFORWARD-contracts-backend`, `PAYFORWARD-ui-release`):** turns `/landed` and offer outcomes into 1-tap new-employer work-email verification (`D-057`) + user-copied milestone card (Loops L3 -> L4). (f) **Post-Refer 3-Bullet Insider Prep Note (`PREP-contracts-backend`, `PREP-ui-release`):** optional 60-second structured interview-focus note from the accepting referrer (*first-screen focus · what to highlight · public team resource*) with explicit non-confidentiality guardrails. **Unchanged:** frozen prices (`shared/planFamily.ts`), `D-055` referrers never paid, `D-087` zero automated contact messaging, `D-019(e)` privacy, and required CI. | Owner chat, Dec 5 2026; `docs/PSYCHOLOGY.md` (IKEA effect, goal gradient, Fogg B=MAP, social currency, reciprocity, relatedness); `docs/plans/D-177-recruiter-posts-referral-drives.md`; `GoalLanded.tsx`; `GoalReferrerHome.tsx` | Builds on D-019(e), D-055, D-057, D-087, D-089, D-177, D-323, D-414, D-450, D-454, D-475. Affects tasks: none (registers 18 new `todo` rows). | adopted - owner instruction (Claude Code) |
 | D-477 | 2026-12-05 | **Adopt worth-it Vibecode `webapp/` UI & UX patterns into SkipWait's Goal UI while keeping WorkOS auth, Chargebee pricing, R2 privacy, `--g-*` tokens, and zero-fake-data rules (owner instruction, Dec 5 2026; rated 9/10).** (1) **Owner direction.** Reviewed the exported Vibecode `webapp/` bundle and approved landing its four highest-leverage UX patterns into production SkipWait: (a) **`GoalShell.tsx` (`SHELL-sidebar-240`, `docs/plans/SHELL-sidebar-240.md`):** widen desktop rail `--g-rail-w` from `104px` to `240px` labeled sidebar (`#fafafa`, right hairline) with wordmark + `BETA` badge header, labeled rows (`Find` `/explore`, `Ask` `/ask`, `Refer` via `referrerSignInHref()`/`/queue`, `My Referrals` `/requests`, verified `Queue` `/queue`, `Inbox` `/inbox`, and flagged `Warm Paths` `/warm-paths` + `Agents` `/agents` shown only when enabled per `D-153`), bottom-left `Claim offer BETA` and `Give Feedback` slots (when enabled, hidden on referrer surfaces/`D-055`), legal `More` disclosure and bordered `AccountSlot`/`Sign in` box, plus `56px` mobile bottom bar; active row uses `bg-g-ink text-g-surface` (never `data-g-primary`). (b) **Hero, dual Universal Search + Location bar & `Try:` chips (`SEARCH-dual-bar-chips`, `docs/plans/SEARCH-universal.md`, after `SEARCH-universal`):** adopt the dual search + location pill (`Job title, company or job link` + divider + `City, country or Remote` + `Search`) and quick `Try:` chips (`Wipro`, `Stripe`, `Engineer in Bengaluru`, `Remote roles`) under `D-449`'s `"Get referred by people who work there."` hero. (c) **4-column `/plans` + INR/USD toggle (`PLANS-four-col-toggle`, `docs/plans/SHELL-sidebar-240.md` & `docs/plans/OFFER-early-bird-claim.md`):** `Free` `$0`/`₹0` column beside the 3 `PLAN_FAMILY` columns, `BETA · Early bird pricing` pill header, inline `₹ INR / $ USD` toggle honoring `?currency=`, and highlighted `Mid to Senior` card (`border-2 border-g-ink`) with frozen `D-219` prices, real Chargebee checkout, referrer read-only `D-055` enforcement and static fetch-free `/pricing` (`GoalPricing.tsx`). (d) **`/ask` layout & `Network`/`Warm Paths` patterns (`ASK-insider-layout`, `WARM-ui`, `CIRCLE-ui`, `DRIVE-ui`, `PITCH-ui`):** `Private referral request` / `Ask a verified insider.` numbered step cards and `Before you send:` box inside `Ask.tsx` (preserving `"Get referred."` goal contract & `useAskComposer`), plus browser-memory `Connections.csv` parser (`parseLinkedInConnectionsInBrowser`, `0 bytes uploaded` badge, consent check, clear button) and `CirclesAndDrivesSection` / `PitchBuilder` UX adapted to `--g-*` tokens and real server APIs. (2) **Explicitly rejected from Vibecode.** Demo `localStorage`/header auth (`D-030` WorkOS stays sole auth), `/api/credits/claim-sandbox-plan` checkout bypass, hardcoded 8-company/spot/circle/drive fixtures and `"Try with sample Connections.csv"` / sample PDF buttons (`D-086`/`D-087`), and `(Verified insiders)` / `(Pool + Meanwhile)` / `[Insiders]` / `[Open pool]` availability badges on browse/search lists (`D-176`). | Vibecode `webapp/` export (`GoalShell.tsx`, `Index.tsx`, `Pricing.tsx`, `Network.tsx`, `Seeker.tsx`, `CirclesAndDrivesSection.tsx`, `PitchBuilder.tsx`); owner prompt Dec 5 2026; `DESIGN.md`, `GoalShell.tsx`, `PlansV2.tsx`, `Ask.tsx` | Amends `DESIGN.md` desktop rail width (`104px` -> `240px` labeled sidebar); builds on `D-030`, `D-055`, `D-086`, `D-087`, `D-150`, `D-153`, `D-176`, `D-180`, `D-219`, `D-449`, `D-472`, `D-474`, `D-475`, `D-476`. Affects tasks: OFFER-claim-button-shell, OFFER-early-bird-pricing-ui, WARM-ui, CIRCLE-ui, DRIVE-ui, PITCH-ui. | adopted - owner instruction (Claude Code) |
+| D-478 | 2026-12-06 | **Two-Sided Mutual Quality Rating, Scoring & Referral-to-Interview Ratio Check (`TRUST-scoring-*`): score both referrers (`confirmed referrals -> landed interviews`) and seekers (`decided requests -> landed interviews`) privately with an honest accountability check while protecting monetization, anonymity and unproven users (owner instruction, Dec 6 2026; rated 9.5/10 under `D-434` / `D-447` / `D-457`).** (1) **Owner direction.** "job seekers and job referrers both have rating and scoring . for referrers: no of referrals/ landed interview . seeker ratings will be dependent on no of referral requests/ landed interviews something like this we should improve so that theres a check". (2) **Referrer Effectiveness Rating & Accountability Check.** Tracks confirmed `"Referred"` referrals vs strictly corroborated `landedInterviews` (seeker-confirmed `"interview"` / `"offer"` or verified outcome — never uncorroborated referrer self-claims), timely response speed (within 72 h), and accepted-claim completion rate (avoiding 48 h / 5 d lapses). Computes `interviewYieldPct`, `referralsPerInterview`, and a 0–100 private effectiveness score (`55` interview yield normalized at 50% + `25` claim completion + `20` timely reply) once `confirmedReferrals >= 3`, flagging a private `low_interview_yield` check at `confirmedReferrals >= 5 && landedInterviews === 0` or `high_claim_lapse`. (3) **Seeker Signal Rating & Pre-Send Quality Check (`D-457` revenue guard).** Computes `interviewYieldPct` and `requestsPerInterview` strictly over `decidedRequests` (requests reviewed/declined/referred by verified employees) — **never** counting `waiting`/unclaimed Open Pool requests, never scoring `< 3` decided requests as low, and surfacing a non-blocking pre-send readiness nudge (`low_interview_yield` at `decidedRequests >= 5 && landedInterviews === 0`) that routes seekers to `PitchBuilder` / `Reasons Coach` without blocking paid or free sends (`D-457`). (4) **Privacy, fairness & rollout (`TRUST_SCORING_ENABLED = false`).** Scores and exact ratios remain private (no public leaderboards or paid rank boosts under `D-104`, no guaranteed interview claims under `D-323`, referrers stay unpaid under `D-055`); before acceptance, referrers see only anonymized pitch readiness (`D-019(e)`). Registered as five file-owned v1.1 rows (`TRUST-scoring-contracts` .. `TRUST-scoring-release`) in `docs/plans/TRUST-two-sided-scoring.md`; also adds `client/src/test/goalPagesBoundary.test.ts` to `DM-KIT-contracts-ui.owns` in `docs/plans/assignments.json` so `ReferrerDmKit.tsx` can carry a reviewed `AUDITED` entry (`D-241`). | Owner instruction Dec 6 2026; `server/db.ts` (`getPrivateReferrerImpactSummary`), `shared/shareImpactCard.ts` (`IMPACT_MIN_ANSWERED = 3`), `docs/plans/OUTCOME-tracking.md`, `docs/plans/TRUST-two-sided-scoring.md` | Builds on `D-019(e)`, `D-055`, `D-104`, `D-323`, `D-426`, `D-434`, `D-447`, `D-454`, `D-457`, `D-476`. Affects tasks: DM-KIT-contracts-ui, TRUST-scoring-contracts, TRUST-scoring-migration, TRUST-scoring-backend, TRUST-scoring-ui, TRUST-scoring-release. | adopted - owner & C-suite decision |
+
+### December 7 request-sharing publication ruling (D-200/D-427/D-430)
+
+Official independent unblock `GPT-6.1 Sol · 3e60`, architect claim `eb422ff0c`,
+checked main `1de16ae7ea0a13b4161af8f8ec745b6ba21df70d`, current entry docs,
+the sharing/XP packets and source against decisions through D-478. The prior
+December 6 block by `ZCode GPT-6.1 Sol · ef4b` remains evidence in draft
+[PR #2158](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2158), head
+`1226c2c8b77a031c94117c8a13817cc7190a461a`;
+[green CI 47556794446](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47556794446)
+is prior evidence, not validation of this ruling or a storage implementation.
+The stale unresolved-boundary wording on that carrier must be reconciled when
+the builder integrates this ruling, never imported as current direction.
+
+**Evidence and ruling:** `XP-request-role-title` §2.1 and `server/db.ts:2420`
+mark every synthetic company-request job private, including catalog,
+opportunity, pasted-link and linkless targets. `server/privateReferralJob.ts`
+keeps them out of public jobs and saved roles. This exclusion is independent
+of D-427's explicitly owner-confirmed company/safe-role post: a proven native
+pending company request, waiting or visible, may supply that dedicated minimal
+projection while its backing job remains private. Sharing never clears or
+backfills the private bit, relaxes the predicate, public indexes or saves, or
+publishes a whole job/request DTO. Noncompany, custom private-job and ambiguous
+legacy sources deny; a positive title or client tag proves nothing.
+
+Creation, every public read and resolve must prove the exact
+`referralRequests.jobId = jobs.id` relationship, non-null
+`referralRequests.idempotencyKey`, expected `jobs.isPrivateReferral = true`,
+canonical ownership and current listed directory identity resolved from stored
+`jobs.company`, plus pending lifecycle, token, suspension, own-employer, strict
+block and sandbox checks. Migration 0130 already uses that exact join/non-null
+key as a company-request witness; the legacy existing-job creator lacks it.
+The private bit alone is insufficient. Missing/inconsistent evidence denies;
+authorization-read failure remains a sanitized 503. No independent durable
+publication-confidentiality veto column was found; any actual independent veto
+encountered still denies. Do not invent a column or default it to false.
+
+The same `SHARE-storage` builder must first replace the ambiguous internal
+`isPrivate:false` requirement in `requestSharePublicationSchema` with strict,
+server-derived `kind:'company_request'`, then parse only allowlisted facts after
+eligibility. A raw private-job parameter or kind tag is no authorization shortcut.
+POST remains exactly `{operationId}` and public DTOs remain unchanged. Role text
+comes only from an independently proven exact catalog source or the XP
+server-owned snapshot tied to this validated request/company; XP clones use
+`presentation` because the request stores no `catalogJobId`. Never infer a
+catalog tag from a similar URL/title or fall back to raw `jobs.title`, private
+URLs or notes. Missing, generic, sentinel, unsafe or unproven role text becomes
+`an open role` only after request eligibility passes. Exact preview/consent,
+hash-only revocation and dynamic rechecks remain required. Sharing changes no
+review, delivery, claim, document grant, charge, notification or rank.
+
+The [packet](plans/SHARE-waiting-request.md#311-december-7-execution-ruling-and-required-proof)
+requires the builder's exact query/witness documentation and source/consumer
+regression matrix before runtime work. Add only `shared/requestSharing.ts`,
+`shared/requestSharing.test.ts` and `server/requestSharingContracts.test.ts` to
+that row's existing owns, update its execution note and stamp D-478. No row,
+carrier, dependency, order or status changes; other children consume the existing
+public DTO/native flow. Affects tasks: SHARE-storage.
+
+Recommendation **9/10**: preserve the authorized L2 share moment with stronger
+source/privacy guards. Human: the seeker wants reach without identity/file
+exposure; the employee expects a voluntary private decision, without pressure.
+Social currency (Berger 2013) and autonomy (Ryan & Deci 2000), as cited in
+`docs/PSYCHOLOGY.md`, support explicit preview and the user's choice to post.
+Strongest downside: outside copies expose the social account's job search and
+cannot be revoked, while ambiguous historical sources lose sharing eligibility.
+Use the packet's existing adoption/verified-continuation/annoyance measures after
+release; no uplift is claimed. Its D-437 precheck covers every audience, device,
+language, entry path, country, network and accessible failure/revocation state;
+the scoped runtime, MySQL, browser and live proof is still owed, not 10/10 achieved.
+This is a bounded execution ruling under existing authority, not a new numbered
+owner decision, runtime fix, migration receipt, activation or blanket privacy change.
+
+Continuation, December 7, 2026: official unblock takeover `GPT-6.1 Sol · 942f`
+(`770a2a61b`) preserves `3e60`'s published ruling `8025297fa` and integrates
+main `6fe14f8929a9c044629cff04095bb3b8865ae23a` at `41ea80815`.
+No prior architect pull request exists; builder draft #2158 remains the
+consumer, not a completed storage implementation. Direct source inspection
+confirms all four native creator branches reach the private job insert and
+non-null request key, while `createReferralRequest` references an existing job
+without that key. Migration 0130 and the public/save predicate support the same
+separation. The XP snapshot remains presentation evidence, not a persisted
+catalog relationship. This continues the existing ruling without changing its
+witness, scope, dependencies, owner, public DTOs or disabled switch. Local and
+exact-head CI proof belong to the ruling PR; the builder still owes the
+contract/query correction and real-MySQL source/lifecycle regressions.
+
 
 ### December 6 full-description published-carrier continuation (D-200/D-309/D-378)
 
@@ -2312,3 +2400,292 @@ typecheck, production build, design tokens, migration lint, deployment triggers
 and assignment validation pass locally. Browser/full-suite/protected-CI and
 canonical activation proof remain unverified at this checkpoint. Loop L4;
 metric remains median acceptance-to-Referred time after a separate release.
+
+## December 6 Group order foundation execution receipt (D-413/D-475)
+
+Official takeover `98a52d669`, GPT-6.1 Sol · 5dee, preserves the existing
+`GROUP-orders` carrier and [#1634](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1634).
+Main `ff4badbb4` is integrated by `e5c03709f`; BRIEF/PRD/AGENTS, continuity,
+collaboration/delegation, board/packet, 0128 schema/readiness, prior published
+outcome and D-413/D-475–D-477 were inspected. The earlier dependency-only draft
+contains no runtime implementation; the shared contracts and schema now exist.
+
+This executes the existing buyer-owned draft/immutable order contract, with
+transactional awaiting-payment allocations and safe initial/later additions.
+Buyer projections expose no candidate identity binding or account lookup.
+No payment, candidate account, wallet/grant, provider/email, price, policy,
+schema, legal text or switch is changed. Group creation stays off. Exact local
+and MySQL proof belongs to the packet/PR; protected CI and composed acceptance
+remain separate. Loop L6; measure successful additions and recovery, never an
+invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
+journey and entry/review docs use D-370's edit scope without changing other rows.
+
+## December 6 external-posting receiver execution receipt (D-427/D-475)
+
+Official `EXTENSION-handoff` takeover `GPT-6.1 Sol · dbca` preserves the prior
+documentation-only carrier, integrating main `92e826703` at `7c5d62989`.
+Current instructions, continuity/collaboration, queue/packet, previous outcome
+and decisions through D-478 were read. No prior runtime PR existed.
+
+This executes the planned `readExtensionJobUrl` contract and existing prefill
+reader: public HTTPS only, bounded before and after normalization, stripped
+credentials, canonical IPv4/IPv6 safety and saved-work precedence. The existing
+preview remains responsible for DNS, redirects and employer proof; its result
+never authorizes a send. Start preview recovery and the normal sign-in handoff
+remain visible. No money, price, identity, legal text, provider setting,
+migration, dependency or store publication changes. Packaging and extension
+acceptance remain separate. Loop L6; measure successful handoffs without URL
+or identity properties, not an invented baseline. Verification belongs to the
+packet/PR; this is no release claim, new owner ruling or numbered D-ID.
+
+## December 6 private outcome contract execution receipt (D-200/D-426)
+
+Official takeover `Cline GPT-6.1 Sol · 1886`, `331d7129f`, preserves the
+published tests-only checkpoint `48fc7d91d`; main `760b554e9` is integrated at
+`7a399fc8f`. Current build instructions, BRIEF/PRD/AGENTS, continuity,
+collaboration/gate, prior carrier and decisions D-432–D-477 were checked.
+No newer entry changes this child's independent reporting/privacy contract.
+
+`shared/referralOutcomes.ts` supplies strict wire/storage validators, canonical
+whole-body replay bytes and deterministic private/company projections. Removal
+and nonconsent are selected before filtering; public buckets retain the distinct
+three-seeker and three-accepted-referrer floors. The packet locks the additive
+DDL handoff without allocating or executing SQL. This follows the existing
+L3 scope and asserts no new product ruling or D-ID. The source switch stays
+false; no route, database model, lifecycle, money, identity, document, email,
+provider, legal text or production behavior is changed. Red-first import
+failures and 54 passing contract checks are observed; remaining local/required
+CI evidence belongs to the packet and PR. Storage/API/UI/QA/release acceptance
+remains separate. Scope includes source-constant documentation and entry/review
+doc truth under D-370; all unrelated queue rows/order are preserved.
+
+## December 6 deterministic resume-suggestion backend (D-475 execution)
+
+Official takeover `3af29a987`, GPT-6.1 Sol · 83c7, preserves the existing
+`AUTOFILL-contracts-backend` carrier and `be4002b4c` acceptance checkpoint.
+Current-main baseline `3293d1b08`, brief/PRD/instructions, continuity/collaboration,
+board/packet and D-474–D-478 were inspected. The prior carrier contains no
+parser, suggestion contract or route implementation and has no pull request.
+
+This implements the existing owner's default-off, suggestion-only PDF flow:
+strict completed-attachment input, ownership before bytes, durable hourly
+admission and bounded killable parsing. Suggestions preserve uncertainty and
+original facts; there is no external model or automatic profile/request save.
+The additional parser/extraction test paths and entry/environment/review docs
+make the existing slice executable under D-370; no new policy or D-ID is asserted.
+Manual entry, money, identity, legal text, schema and live switches are unchanged.
+Loop L6; the existing UI/release rows retain consent, real upload-to-apply
+journeys, timing, captures and canonical acceptance. Local proof and exact
+required CI are recorded separately; source preparation is not activation.
+
+## December 7 Meanwhile release execution ruling (D-200/D-434/D-456/D-475)
+
+Official unblock `c4945cabd`, GPT-6.1 Sol · d3dc, on baseline `7766836c4`,
+checked through D-478. [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122)
+merged final head `4d23027380583af99468bb352d83b262330250fe` as
+`5542d59be2bfec0c328efc15b0fab9ca6904202c`; exact final/merge CI and both deploys
+succeeded. Its [canonical handoff](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122#issuecomment-7442067620)
+records web/API identities and the similar route's 404/no-store. Reconcile only
+`SEEKER-meanwhile` dark implementation as done; retain `SEEKER-meanwhile-release`
+as todo, its carrier `agent/queue/seeker-meanwhile-release` and parent dependency.
+Fixture viewport captures remain useful regression proof, not signed-in or
+enabled canonical acceptance.
+
+The release builder may prepare the branch/PR and preflight while completion is
+held. Preflight verifies real valid target/candidate coverage, fresh matching
+jobs, title/location filters and original-request retention, signed in and out,
+with success/empty/error/offline and keyboard/screen-reader proof at 320/390/1280.
+Source stays `MEANWHILE_ENABLED=false` until the assigned release builder uses
+existing D-200/D-434 authority, after preflight, for the separate verification
+deployment through current green exact required CI, protected merge and normal
+deploy gates. No additional founder or model-specific approval gate is introduced;
+only actual founder-reserved matters require founder action. This docs ruling
+neither changes the switch nor certifies activation. After actual enablement,
+record separate expected canonical frontend/API SHAs, real on-state journey
+captures, and an actual 24-hour production Sentry interval for both releases,
+with UTC start/end, results and rollback decision. The watch starts after the
+enabled deployment; an empty, short or off-state query cannot prove a clean day.
+Failed acceptance returns `MEANWHILE_ENABLED=false` through the normal protected
+rollback path. Ordinary live, CI, money and privacy gates remain; escalate only a
+demonstrated founder-reserved device/account dependency, not missing proof alone.
+
+Explicit production issue-list read access for `skipwait/skipwait-backend` and
+`skipwait/skipwait-webapp` was verified on 2026-12-07; CLI autodetection error 22
+was an unspecified-project input. Select each project explicitly, scope to
+`environment:production`, its expected release and the absolute UTC watch window,
+and inspect the full interval. The bounded probes establish read capability only;
+no issue details, clean-watch result or release acceptance is asserted. Rated
+8/10: this removes circular ordering while retaining the real-journey and full-day
+proof still outstanding. This executes existing decisions; no new owner policy
+or D-ID is added.
+
+## December 7 Group provider funding and claim evidence ruling (D-200/D-407/D-428/D-475)
+
+Official unblock `050a76f14`, GPT-6.1 Sol · 1c86, integrates main `ddfef095b`
+and preserves [draft #1631](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1631)
+and its source `c295df678c51c793f5c36a5c85d8eab65906dfa3`. The
+[provider receipt](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/c295df678c51c793f5c36a5c85d8eab65906dfa3/docs/qa/group-provider-contract.md#2-supported-boundary-and-remaining-provider-contract)
+records the remaining D-413 lifecycle. Its
+[successful CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47579213995)
+proves that source checkpoint, not provider acceptance. This is technical execution
+of existing decisions, with no new owner policy or D-ID.
+
+**Ruling:** continue `GROUP-provider` as `todo` on its existing carrier under
+D-407/D-428/D-475. Unfinished implementation or acceptance does not establish a
+block. No indispensable unavailable capability, required paid setting or actual
+account denial has been demonstrated; do not repark the Group chain at `owner`.
+The current `shared/groupPlanPayment.ts` requires subscription/current-term
+evidence before a recurring component is `paid`; that state cannot stand in for
+preclaim funding. Represent the evidence phases separately:
+
+- Verified funding proves only funds actually received and attributable to an
+  allocation and buyer. It never grants a monthly term or fabricates a subscription,
+  invoice or term. Preserve partial/uncertain funding and refund obligations.
+- Candidate claim must establish independent actual provider subscription, paid
+  invoice and current-term evidence, bound to that allocation and buyer, before
+  grants. The buyer remains the recurring payer; no term begins before claim.
+  Preserve candidate identity/consent, full monthly terms and no proration.
+- Frozen catalog, discounts, founding caps/price locks and refund rights remain.
+  The existing adapter's pre-HTTP plan refusal stays until a supported mapping
+  proves hosted funding, allocation reservation/application, the claim-start first
+  invoice, buyer recurring consent/renewal, refunds, replay and crash recovery for
+  single-band, mixed-band and added-seat orders. Local deterministic contracts
+  and mocked HTTP may proceed; fixtures never prove actual provider support and
+  no provider call may be invented.
+
+Official sources checked 2026-12-07 narrow the options, without proving universal
+Chargebee impossibility:
+
+- [Hosted collect now](https://apidocs.chargebee.com/docs/api/hosted_pages/collect-now.md)
+  collects due invoices and documents no arbitrary funding amount. [Customer collection](https://apidocs.chargebee.com/docs/api/customers/collect-payment-for-customer.md)
+  describes due/unpaid invoices and surplus excess payments; [record excess payment](https://apidocs.chargebee.com/docs/api/customers/record-an-excess-payment-for-a-customer.md)
+  records offline money, not gateway collection. These sources do not establish
+  hosted preclaim funding reserved for each allocation.
+- [Subscription creation](https://apidocs.chargebee.com/docs/api/subscriptions/create-subscription-for-items.md)
+  starts immediately when no start date is supplied and applies available customer
+  balances. [Account hierarchy](https://www.chargebee.com/docs/billing/2.0/customers/account-hierarchy)
+  documents separate payment/invoice owners, select-plan availability and support
+  enablement; neither its necessity nor its availability on this account is proven.
+- [Gifts](https://www.chargebee.com/docs/billing/2.0/subscriptions/gift-subscriptions)
+  exclude Razorpay and activate as non-renewing. [Advance renewals](https://apidocs.chargebee.com/docs/api/subscriptions/charge-future-renewals.md)
+  require an active subscription and enabled feature. None demonstrates the full
+  approved current-catalog/gateway funding-to-claim lifecycle.
+
+A newly proven indispensable founder account, paid capability or setting step is
+separately evidenced and routed at that boundary; no such step is inferred here.
+Preserve applied `0128_group_plan.sql` unchanged. Any genuinely new storage
+obligation follows normal ownership and migration-first coordination. This ruling
+changes no runtime, SQL, provider setting, payment semantics or Group switch and
+neither completes the provider row nor clears its acceptance/release gates.
+
+**10/10 user bar:** the buyer gets the exact bill, no duplicate charge and
+recoverable partially paid allocations; the candidate controls consent and gets
+their own full term on claim. Failures never display an activation that did not
+happen. Existing UI/QA/release rows must prove this for each audience, desktop and
+phone, keyboard/screen-reader users, supported languages/locations and slow or
+offline entry/recovery. No UI change, Gauge score or journey proof is claimed here.
+Rated **9/10**: the strongest counterargument is that a model split could become
+an unused abstraction. The named funding-to-claim proof obligations and continued
+plan refusal constrain that risk; actual provider lifecycle proof is still missing.
+
+Continuation, December 7: official unblock takeover `GPT-6.1 Sol · e164`
+(`3810e6e38`) preserves `1c86`'s ruling `eadf1e11b` and integrates main
+`7012b20cd7753ccaa032bc02e042b4bfdce0b54a` as `c8a3a2f63` on the same
+architect carrier, [PR #1677](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1677).
+The provider's #1631/source/acceptance remain separate. No newer numbered
+decision changes D-413 or the disabled-build authorization through D-478.
+
+Additional official evidence checked 2026-12-07:
+
+- The [advance-payment FAQ](https://www.chargebee.com/docs/billing/2.0/kb/billing/can-i-collect-advance-payment-from-customers-for-multiple-months-and-do-the-billing-monthly-or-quarterly)
+  describes manually added customer credits and says online payment is unsupported
+  for that workflow. This is not a universal claim about every Chargebee API.
+- [Apply payments](https://apidocs.chargebee.com/docs/api/invoices/apply-payments-for-an-invoice.md)
+  selects unused money from actual transactions for an existing invoice. It does
+  not reserve funds for an allocation whose claim-time invoice does not yet exist.
+  [Credits Flexibility](https://www.chargebee.com/docs/billing/2.0/invoices-credit-notes-and-quotes/credit-notes#credits-flexibility)
+  controls automatic balance application; without proven isolation, unrelated
+  invoices or earlier seats' renewals can consume another seat's prepaid funds.
+- [Razorpay Cards](https://www.chargebee.com/docs/payments/2.0/payment-gateways-and-configuration/razorpay-cards)
+  requires a new payment-method setup on checkout or Pay Now for other
+  subscriptions. A saved funding card is not evidence of buyer consent or a
+  usable mandate for independently claim-created subscriptions.
+- The [Advance Invoices guide](https://www.chargebee.com/docs/billing/2.0/invoices-credit-notes-and-quotes/advance-invoices)
+  says basic invoices can be generated by default; scheduling requires support
+  and dunning. The active-subscription/enabled-feature requirement above belongs
+  to `charge_future_renewals`, not every advance-invoice operation. Fixed future
+  invoice dates still do not establish an unknown claim-start term.
+
+These findings strengthen the existing acceptance contract, not an owner/settings
+block or a selected payment architecture. Establish actual provider resources,
+reservation isolation and recurring consent before adding funding models or
+relaxing refusals; a new DTO or mock cannot supply missing provider support.
+Keep the existing task/carrier/dependency and all sales switches unchanged.
+Ruling publication and its focused/required CI are distinct from provider,
+TEST-payment, migration and complete Group release proof.
+
+## December 7 global landing continuation and acceptance recovery (D-200/D-202/D-373 (6))
+
+This dated reconciliation restores the approved landing direction preserved at
+`2fa251e721e1b3f95578804b2002881a139abcc3` together with the later exact-concept
+owner instruction `phonemsg-01M97J2Q9XFY5KK7KECC1V6PGC`, recorded in
+[PR #2321](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2321).
+The later correction governs header, hero, story band, motion and breakpoints:
+preserve black/white, embedded Instrument Sans, the two-line heading, stable
+wordmark/slot geometry, dotted globe, one Search GET to `/explore` and the work-email
+referrer action. The landing photo band, logo grid, proof sections and Ashby hero
+line were deliberately removed; earlier general trust guidance does not restore
+them. `/how-it-works`, crawler-linked company pages and metadata keep their existing
+contracts. This executes existing approval and adds no owner policy or decision ID.
+
+PR #2321 merged final head `1309959223062258ccc5236733dbdc81cae12b9f` as
+`628ede1f847fb6669bc6476ab944428ba486398e` at `2026-12-07T07:16:27Z`.
+Acceptance remains incomplete. Apply `BUILD_CONTINUITY.md` checklist 13 / D-373 (6)
+and the existing docs-only queue rule: correct the existing `LANDING-global-trust`
+row from the wrong `OPS-seo-what-is` packet to its own packet, tier 3→2,
+`in-review`→`todo`, checked D-477→D-478, and fresh uncreated carrier
+`agent/queue/global-trust-landing-acceptance-20261207`. Keep its task ID, FIFO
+position, lane, version, dependencies and existing ownership. Ordinary picker
+claim, protected merge, required CI and canonical acceptance still apply; this
+registration supplies no claim, verdict, completion, runtime fix or activation.
+
+The [reconciled packet](plans/LANDING-global-trust.md) bounds remaining work to one
+responsive query/focus tree, shared `SEARCH_QUERY_MAX`, a universal accessible
+search name with the approved visible placeholder, initial phone h1/unique IDs,
+desktop action/consent clearance and dynamic reduced motion. Correct existing
+trust copy to each reviewer's own acceptance with continuing authorization;
+import current `shared/moneyCopy.ts` lines and retain allowance, first-visibility,
+waiting, decline, withdrawal, refund and reconfirmation qualifications. Do not edit
+money, auth or privacy enforcement. Add exact ownership for the reported critical
+reveal/font diagnosis in `client/index.html` / `client/src/main.tsx`, the two
+existing boot tests, `Home.tsx` and `CookieConsent.tsx`, plus the entry docs. Preserve
+canonical-snapshot/signed-in guards and existing assets; no font or library addition.
+
+The existing demo navigate runner visits portal routes but omits canonical `/`.
+Add `scripts/live-qa-signed-in.mjs` and its existing
+`scripts/liveQaSignedIn.test.ts` to this row's verification ownership solely for
+`/`→own-home checks for the authorized demo seeker/referrer at 1280/390, using
+the current workflow and screenshot artifacts. Source implementation first
+inspects those contracts. D-373/D-374 credential rules remain: no new workflow
+inputs, secret transport, auth methods, email, referral-request send or spend.
+No script is changed by this docs-only registration.
+
+Supplied canonical evidence at `2026-12-07T07:55:06.820Z` reports web/API HTTP 200
+on `628ede1f`, API ready; [main CI 47770505108](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770505108),
+[Pages 47770504976](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770504976)
+and [API 47770505005](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770505005)
+succeeded. Prior local baseline: 6 files / 46 tests passed, exit 0, on `628ede1f`;
+the exact command is in the packet. These prove the baseline, not the remaining
+repair. Local candidate Search-ready samples were 17922.3/12975.5/7245.7ms; LCP
+was 17804/14376/null ms. The retained script/report confirm the configured
+conditions: 390×844, DPR 1, mobile/touch, 150ms latency, 200,000 B/s down,
+93,750 B/s up, 4× CPU, fresh contexts, disabled cache and blocked service workers.
+Sampling overhead may affect timing; CPU attribution remains unproven. Null baseline
+LCP prevents a valid paired LCP comparison or proven improvement/regression claim.
+Keep the 390px Slow 4G budgets
+unchanged: 150ms, 1.6Mbps down, 750kbps up, 4× CPU, LCP ≤4s, action ≤5s,
+art ≤30KB gzip. Browser/signed-in/performance acceptance and Gauge/Agent scores
+remain unverified; no new runtime test pass is claimed by this documentation.
+Affects tasks: LANDING-global-trust. Growth loops L1/L4; retain existing
+consent-respecting conversion and paid-send measures. No queue promotion, new
+product approval, money/login/legal/schema/deploy change or spending permission.

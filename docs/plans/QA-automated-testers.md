@@ -227,7 +227,32 @@ UX-GAP ADDENDUM (D-414 (6))
   detail refresh, final 404, auth, money, layout and the 4,000/5,000 ms budgets stay unchanged.
   Integrated checks pass 6 files / 62 tests, typecheck, production build, token audit, migration lint and deploy-trigger coverage. Fresh production-bundle Chromium proof passes at 390/1280 with the detail GET held, then an authoritative 404, no overflow/uncaught errors/storage writes; this is fixture proof, not live timing. [PR #2120](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2120), exact CI, canonical release and matching post-release QA remain pending.
 
+## Manual seeker UI journey (QA-seeker-journey-live)
+
+`Live QA (signed in)` accepts `mode=seeker-journey` on a carrier branch. It is
+manual-only: neither schedule nor deployment triggers sandbox sends. Existing
+demo credentials stay in masked Actions environment variables; no credential
+input, payment, new identity, administrator access or production switch is added.
+
+The runner drives company/title-plus-city search, covered/uncovered company and
+shared entry, the actual composer, offline draft recovery, keyboard Send, sent
+state, My Requests and UI withdrawal at 320/390/1280. It binds each send to its
+observed free-only quote, upload, unique note and idempotency key. Only the exact
+demo referrer can prepare that run's acceptance; production outcome controls
+remain refused. Cleanup reconciles the final owner list and request-keyed ledger,
+never pre-existing rows; response loss remains a nonzero, visible result.
+
+Artifacts include per-step screenshots, accessible trees, stable API/web SHAs and
+`live-qa/seeker-journey/summary.json`. Missing steps cannot pass. The separate
+`e2e/seeker-journey.e2e.ts` terminal captures use explicitly fictional local MySQL
+state and never certify a received referral.
+
+Original canonical [run 47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039) ([artifact 15973352510](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039/artifacts/15973352510)) recorded API `8082ea9fa181c40550d895583d4d8b96aef92869` / web `61f4a039c91033f20106666d1ad2d22738ca86ae`, `signIn.ok=false`, `status=null`, `cleanup=null` and no UI captures; its setup failure cause remains unisolated. Second matching [run 47664740132](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47664740132) ([artifact 15993589546](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47664740132/artifacts/15993589546)) recorded stable API `5175a3c816986d837e4cc8c39fc352482b21ac81` / web `97a0d350592c030559a39b673c564f94d4fc3dd5`: summary `signIn.ok=false`, `status=200`, but both seeker/referrer attempts recorded `status=200`, `identityVerified=true`, `failureCode=null`. Its `summary.failureCode=sandbox_referrer_unverified` identifies a post-auth setup refusal; only setup/cleanup failure routes were recorded, with no UI captures or cleanup proof.
+
+Historical CI snapshot [run 47622710116](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47622710116) passed typecheck and production build but failed an existing `scripts/liveQaJourneys.test.ts` workflow-mode list assertion; both stale mode-list assertions were subsequently repaired, while other CI jobs were pending at that snapshot. [PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) merged at `2026-12-06T16:56:56Z`, final head `741d68cc4ef76f5367a6df138fea14e332a7d76e`, merge `9a7cde3ae23591786758e649b1843bcc1835b0c2`; the merge record does not establish all final CI results. Canonical full UI/cleanup and 10/10 acceptance remain unverified; [#2184](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2184) stays open for matching later QA.
+
 ## Status
+- BUG2184: local repair validated — GPT-6.1 Sol · a4d4 — 2026-12-07 — two red baseline runs; four focused suites pass 93 tests (5.24 s). Required CI and matching canonical live QA remain unverified; issue stays open.
 - QA-auto-issues: in progress — Claude Code · 530c — 2026-11-26 — branch agent/queue/qa-auto-issues. `scripts/qa-file-bugs.mjs` + `scripts/qaFileBugs.test.ts` (10 cases, red first); `live-qa.yml` gains the 6-hour schedule, job-only `issues: write` and the filing step; 20 workflow-scanning suites (481 tests) pass. Live proof is the first scheduled run after landing.
 - PICKER-bug-issues: in progress — GPT-6.1 Sol · 751a — 2026-11-30 — dynamic issue hydration, synthetic branch lifecycle, non-closing queue gate and focused tests; exact required CI and post-fix QA proof remain unverified.
 - PICKER-bug-issues: GPT-6.1 Sol · 24e8 — 2026-12-05 — [#1761](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1761) reconciles historical requirements with merged #1765/#1782; complete issue/fix/run and canonical acceptance remain unverified.

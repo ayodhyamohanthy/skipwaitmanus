@@ -10,6 +10,7 @@
  * Every value comes from the route's own `PublicRoute`, so a route cannot be
  * emitted with a missing or stale description.
  */
+import { hreflangFor } from "../shared/hreflang";
 import { breadcrumbsFor, canonicalUrl, type PublicRoute } from "../shared/publicRoutes";
 
 export const escapeHtml = (value: string): string => value.replace(/[&<>"]/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[character]!);
@@ -108,12 +109,15 @@ export function renderPublicPage(
   markup: string,
   options: { prependBody?: string; extraJsonLd?: ReadonlyArray<Record<string, unknown>> } = {},
 ): string {
-  const fullTitle = `${route.title} — skipwait.me`;
+  const fullTitle = route.seoTitle ?? `${route.title} — skipwait.me`;
   const canonical = canonicalUrl(route.route);
   const description = escapeHtml(route.description);
   const escapedTitle = escapeHtml(fullTitle);
 
+  const hreflangs = hreflangFor(route.route);
+  const alternates = hreflangs ? hreflangs.map(item => `<link rel="alternate" hreflang="${item.hreflang}" href="${canonicalUrl(item.path)}" />`).join("") : "";
   let html = template
+    .replace(/<html lang="[^"]*"/, () => `<html lang="${route.lang ?? "en"}"`)
     .replace(/<title>[^<]*<\/title>/, () => `<title>${escapedTitle}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${description}" />`)
     .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, () => `<link rel="canonical" href="${canonical}" />`)
@@ -123,7 +127,7 @@ export function renderPublicPage(
     .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:title" content="${escapedTitle}" />`)
     .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${description}" />`)
     .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${options.prependBody ?? ""}${markup}</div>`)
-    .replace("</head>", () => `${jsonLdScript(pageJsonLd(route, options.extraJsonLd ?? []))}</head>`);
+    .replace("</head>", () => `${alternates}${jsonLdScript(pageJsonLd(route, options.extraJsonLd ?? []))}</head>`);
 
   return html;
 }

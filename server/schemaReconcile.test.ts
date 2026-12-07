@@ -78,6 +78,18 @@ function expectSelectOnly(calls:string[]){
  expect(calls.join(" ")).not.toMatch(/\b(?:ALTER|CREATE|DROP|UPDATE|DELETE|INSERT)\b/i);
 }
 describe("read-only schema validation",()=>{
+ it("declares the migrated nullable VARCHAR(255) source validator",()=>{
+  expect(DESIRED_COLUMNS.find(row=>row.table==="companyJobSources"&&row.column==="etag")).toEqual({table:"companyJobSources",column:"etag",definition:"VARCHAR(255) NULL"});
+  expect(DESIRED_TABLES.find(row=>row.table==="companyJobSources")?.createSql).toContain("`etag` varchar(255) NULL");
+ });
+ it("refuses readiness when the migrated source validator is missing without running DDL",async()=>{
+  const rows=validRows().filter(row=>row.TABLE_NAME!=="companyJobSources"||row.COLUMN_NAME!=="etag");
+  const{module,calls}=await load(rows,validFks);
+  await module.reconcileSchema();
+  expect(module.isSchemaReconciled()).toBe(false);
+  expect(module.getLastReconcileResults()).toContainEqual({statement:"column:companyJobSources.etag",ok:false,errorCode:"SCHEMA_MISMATCH"});
+  expect(calls.every(text=>text.trimStart().startsWith("SELECT"))).toBe(true);
+ });
  it("accepts the exact migrated sessionRevocations metadata using SELECT only",async()=>{const{module,calls}=await load(validRows(),validFks);await module.reconcileSchema();expect(module.isSchemaReconciled()).toBe(true);expect(calls).toHaveLength(11);expect(module.getLastReconcileResults()).toContainEqual({statement:"sessionRevocations:table-engine",ok:true});expect(module.getLastReconcileResults()).toContainEqual({statement:"sessionRevocations:columns",ok:true});expect(module.getLastReconcileResults()).toContainEqual({statement:"sessionRevocations:indexes",ok:true});expect(module.getLastReconcileResults()).toContainEqual({statement:"sessionRevocations:constraints",ok:true});expect(module.getLastReconcileResults()).toContainEqual({statement:"sessionRevocations:checks",ok:true});expect(module.getLastReconcileResults()).toContainEqual({statement:"sessionRevocations:user-fk",ok:true});expectSelectOnly(calls)});
  it("keeps readiness false when sessionRevocations is absent without writing",async()=>{
   const session=validSessionMetadata();

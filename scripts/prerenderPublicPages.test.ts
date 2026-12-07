@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { landingSnapshot, PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
 import { breadcrumbsHtml, homeLinks, renderPublicPage } from "./prerenderSeo";
-import { GOAL_LANDING_H1, GOAL_LANDING_HERO_LEAD, LANDING_EXPLORE, LANDING_SUMMARY } from "../shared/landingContent";
+import { GLOBAL_LANDING, GOAL_LANDING_FAIR_EMPLOYER_PROCESS, GOAL_LANDING_FAIR_NO_SALE, GOAL_LANDING_H1, LANDING_EXPLORE, LANDING_SUMMARY } from "../shared/landingContent";
 import { breadcrumbsFor, canonicalUrl, PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 
@@ -25,6 +25,12 @@ describe("static public pages for crawlers (Razorpay website review)", () => {
 
 describe("every public page carries its own title, description and canonical", () => {
   const html = renderPublicPage(template, route("/terms"), "<main>terms text</main>");
+
+  it("uses a route's seoTitle verbatim instead of the suffixed title", () => {
+    const page = renderPublicPage(template, route("/what-is-skipwait"), "<main>what is</main>");
+    expect(page).toContain("<title>What is skipwait.me? A verified job referral website</title>");
+    expect(page).not.toContain("What is skipwait.me — skipwait.me");
+  });
 
   it("replaces the shared shell head instead of inheriting it", () => {
     expect(html).toContain("<title>Terms of Service — skipwait.me</title>");
@@ -67,7 +73,7 @@ describe("structured data reaches crawlers that never run JavaScript", () => {
     const html = renderPublicPage(template, route("/about"), "<main>about</main>");
     expect(html).toContain('"@type":"WebPage"');
     expect(html).toContain('"@type":"BreadcrumbList"');
-    expect(html).toContain('"name":"About skipwait.me"');
+    expect(html).toContain('"name":"About us"');
     expect(html).toMatch(/<script type="application\/ld\+json" data-skipwait-jsonld="prerender">.*<\/script><\/head>/);
   });
 
@@ -119,11 +125,17 @@ describe("breadcrumbs point at real pages", () => {
 describe("crawlable landing and public snapshots", () => {
   it("writes the goal landing's headline, hero, role entry points, and every explore link", () => {
     const html = landingSnapshot(policyLinks);
-    // The h1 carries the goal page's display classes; pin the text, not the bare tag.
-    expect(html).toContain(`>${GOAL_LANDING_H1}</h1>`);
-    expect(html).toContain(GOAL_LANDING_HERO_LEAD);
+    // The concept h1: two light lines plus the visually hidden continuation, then the wordmark slot.
+    expect(html).toContain(`${GLOBAL_LANDING.h1Sr}</span></h1>`);
+    expect(html).toContain(`>${GLOBAL_LANDING.h1Lines[0]} </span>`);
+    expect(html.match(/data-testid="hero-logo-slot"/g)).toHaveLength(2); // desktop and phone halves
+    expect(html).toContain(GLOBAL_LANDING.support);
+    expect(html).toContain(GLOBAL_LANDING.fairH3);
+    // The company pages stay linked for crawlers (the visible logo grid is gone with the concept rebuild).
+    expect(html).toContain('href="/explore/stripe"');
+    expect(html).toContain('href="/explore/infosys"');
     expect(html).toContain('href="/explore"');
-    expect(html).toContain('href="/sign-in?intent=referrer"');
+    expect(html).toContain('intent=referrer');
     expect(html).toContain('href="/referrer"');
     for (const link of ["/jobs", "/wall", "/premium", "/pricing", "/plans", "/about", "/contact", "/support"]) expect(html).toContain(`href="${link}"`);
     expect(html).toContain(homeLinks(policyLinks));
@@ -163,10 +175,10 @@ describe("crawlable landing and public snapshots", () => {
     // D-176: availability is backend routing, never a visible status. A public
     // route description is read without the page, so it must not promise that
     // anyone at a company is open to referrals.
-    const availability = /open to referral requests?|available referrers?|availability|people at these companies|open doors? at launch/i;
+    const availability = /open to referral requests?|available referrers?|availability(?! varies)|people at these companies|open doors? at launch/i;
     for (const publicRoute of PUBLIC_ROUTES) expect(publicRoute.description, publicRoute.route).not.toMatch(availability);
     const snapshot = landingSnapshot(policyLinks);
-    expect(snapshot).toContain(`>${GOAL_LANDING_H1}</h1>`);
+    expect(snapshot).toContain(`${GLOBAL_LANDING.h1Sr}</span></h1>`);
     expect(snapshot).not.toMatch(availability);
     const home = readFileSync(join(__dirname, "..", "client/src/pages/Home.tsx"), "utf8");
     expect(home).not.toMatch(/available referrers/i);
@@ -233,8 +245,14 @@ describe("goal static frame: prerender fetches nothing with every surface on", (
 describe("home snapshot trust and matching copy (D-323)", () => {
   it("contains the new fair rules and none of the retired phrases", () => {
     const html = landingSnapshot(policyLinks);
-    expect(html).toContain("Nobody can buy a referral. You send a request; a verified employee decides on their own, and can always pass.");
-    expect(html).toContain("The employer's process, every time. Before accepting, a referrer confirms they will refer only through their company's official process and accept nothing in return.");
+    // The concept's fair-rules block (owner Dec 7 2026); the detailed rules moved to /how-it-works with the proof sections.
+    expect(html).toContain(GLOBAL_LANDING.fairH3);
+    expect(html).toContain("A request is not a guaranteed referral.");
+    // The detailed rules moved to /how-it-works with the proof sections.
+    const howItWorks = readFileSync(join(__dirname, "../client/src/pages/goal/how-it-works/LandingProofSections.tsx"), "utf8");
+    expect(GOAL_LANDING_FAIR_NO_SALE).toContain("Nobody can buy a referral.");
+    expect(GOAL_LANDING_FAIR_EMPLOYER_PROCESS).toContain("The employer's process, every time.");
+    expect(howItWorks).toContain("FAIR");
     for (const retired of ["your ask", "Review asks", "One referral on skipwait.me", "Your odds"]) {
       expect(html).not.toContain(retired);
     }

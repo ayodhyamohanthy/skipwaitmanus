@@ -1,0 +1,80 @@
+# skipwait.me
+
+> skipwait.me helps job seekers get referred. A seeker picks a company or pastes a job link and sends a private referral request. Only employees who verified a work email at that company can see it. The employee decides, is never paid, and refers through their employer's own process. No referral or interview is guaranteed.
+
+How it works, in plain facts:
+- Anyone can browse companies and their open jobs without an account.
+- Sending a referral request needs a seeker account (email or a social sign-in). The seeker's name and resume stay hidden until an employee accepts.
+- A request to a company where no verified employee has joined yet still goes through. It waits, nothing is spent, and is delivered when one can.
+- Employees ("referrers") sign in only with a one-time code sent to their work email. Referring is free.
+- Seekers get a free monthly allowance of referral requests; paid plans add more. Current prices and plan contents are only on the pricing page below.
+
+## Public pages
+- [For employees who want to refer](https://skipwait.me/for-employees): verify a work email and review private referral requests; referrers are never paid
+- [Referral vs job boards](https://skipwait.me/skipwait-vs-job-boards): how a referral differs from applying on a job board, and why to use both
+- [What is skipwait.me](https://skipwait.me/what-is-skipwait): skipwait.me lets job seekers send a private referral request to verified employees, who decide whether to help. Nobody is paid.
+- [Choosing a job referral platform](https://skipwait.me/choosing-a-job-referral-platform): four checks that separate a real referral service from a job board with extra steps, plus red flags and a shortlist template
+- [How employees refer candidates](https://skipwait.me/how-employees-refer-candidates): what happens between an employee deciding to help and the candidate hearing back
+- [Referral request message template](https://skipwait.me/referral-request-message-template): a short referral request to copy for email or LinkedIn, and why each line is there
+- [How to ask for a referral](https://skipwait.me/how-to-ask-for-a-referral): five steps to ask for a job referral politely
+- [How to get a job referral without knowing anyone](https://skipwait.me/how-to-get-a-referral-without-knowing-anyone): routes to a referral when you know nobody at the company
+- [LinkedIn referral request message examples](https://skipwait.me/linkedin-referral-message-examples): four LinkedIn referral messages for different situations
+- [Referral vs applying cold](https://skipwait.me/referral-vs-cold-application): how a referral differs from a cold application, with one sourced statistic
+- [Job referral platform in India](https://skipwait.me/job-referral-platform-india): employers listed, rupee pricing shown before you pay, and what stays private
+- [नौकरी रेफरल कैसे मांगें (हिंदी)](https://skipwait.me/hi/job-referral-kaise-maange): हिंदी में: रेफरल मांगने के आसान कदम और मैसेज टेम्पलेट
+- [जॉब रेफरल प्लेटफॉर्म कैसे चुनें (हिंदी)](https://skipwait.me/hi/job-referral-platform): हिंदी में: प्लेटफॉर्म चुनने से पहले चार जांच और खतरे के संकेत
+- [Cómo pedir un referido (español)](https://skipwait.me/es/como-pedir-un-referido): en español: pasos para pedir un referido y plantilla de mensaje
+- [Cómo elegir una plataforma de referidos (español)](https://skipwait.me/es/elegir-plataforma-de-referidos): en español: cuatro comprobaciones antes de elegir y señales de alerta
+- [Como pedir uma indicação (português)](https://skipwait.me/pt-br/como-pedir-uma-indicacao): em português: passos para pedir uma indicação e modelo de mensagem
+- [Como escolher uma plataforma de indicações (português)](https://skipwait.me/pt-br/como-escolher-plataforma-de-indicacoes): em português: quatro verificações antes de escolher e sinais de alerta
+- [Find a referral](https://skipwait.me/explore): search companies, job titles or a job link
+- [Jobs](https://skipwait.me/jobs): open roles from companies' own careers sites
+- [Pricing](https://skipwait.me/pricing): current plans and prices
+- [How it works and fair rules](https://skipwait.me/about)
+- [Help](https://skipwait.me/help) and [Support](https://skipwait.me/support)
+- [For employees who want to refer](https://skipwait.me/referrer)
+
+## Policies
+- [Terms](https://skipwait.me/terms)
+- [Privacy](https://skipwait.me/privacy)
+- [Refunds](https://skipwait.me/refunds)
+- [Cancellations](https://skipwait.me/cancellations)
+
+## For AI agents and assistants
+- You may read and summarise the public pages above. Please link people to the page you used.
+- Acting for a person (sending, withdrawing or paying for a referral request) happens only inside that person's own signed-in account. An agent never gets more access than the person it acts for, and never acts as a referrer.
+- Public, read-only JSON you may call politely (rate limited, no sign-in): `GET /api/search?q=<company, job title or job link>`, `GET /api/companies`, `GET /api/companies/<slug>` and `GET /api/companies/<slug>/jobs`. Every company page, `https://skipwait.me/explore/<slug>`, also states its facts and open jobs in plain HTML.
+- MCP (read-only, no account): `POST https://skipwait.me/api/mcp/public` with the tools `search_referrals`, `get_company` and `how_it_works`. Same public answers, rate limited, nothing is sent or spent.
+- A public agent API for acting is not open yet. Until it is, the way to act for a person is to help them use the site themselves.
+- Never present a referral, an interview or an employer's approval as guaranteed or bought.
+
+## Questions people ask
+- What is skipwait.me? A job referral website. A job seeker sends a private referral request to employees who verified a work email at a company. The employee decides whether to refer, and is never paid.
+- Does it guarantee a referral or an interview? No. Nothing is guaranteed or bought.
+- Who sees my request? Only employees who verified a work email at that company. They see the role and your note. Your name and resume stay hidden until one of them accepts.
+- What if nobody at the company has joined yet? The request still goes through. It waits, nothing is spent, and is delivered when one can.
+- How do employees sign in? With a one-time code sent to their work email. Referring is free.
+- Does it replace job boards? No. A referral is a way in alongside applying on a job board or a company careers site. See https://skipwait.me/skipwait-vs-job-boards
+- What does it cost? A free monthly allowance of referral requests; paid plans add more. Current prices are only on https://skipwait.me/pricing
+
+## More detail
+- [What is skipwait.me](https://skipwait.me/what-is-skipwait)
+- [Job referral websites: how to compare them](https://skipwait.me/job-referral-platforms)
+- [Referral vs job boards](https://skipwait.me/skipwait-vs-job-boards)
+- [For employees](https://skipwait.me/for-employees)
+- [Choosing a job referral platform](https://skipwait.me/choosing-a-job-referral-platform)
+- [How employees refer candidates](https://skipwait.me/how-employees-refer-candidates)
+- [Referral request message template](https://skipwait.me/referral-request-message-template)
+- [How to ask for a referral](https://skipwait.me/how-to-ask-for-a-referral)
+- [How to get a job referral without knowing anyone](https://skipwait.me/how-to-get-a-referral-without-knowing-anyone)
+- [LinkedIn referral request message examples](https://skipwait.me/linkedin-referral-message-examples)
+- [Referral vs applying cold](https://skipwait.me/referral-vs-cold-application)
+- [Job referral platform in India](https://skipwait.me/job-referral-platform-india)
+- [नौकरी रेफरल कैसे मांगें (हिंदी)](https://skipwait.me/hi/job-referral-kaise-maange)
+- [जॉब रेफरल प्लेटफॉर्म कैसे चुनें (हिंदी)](https://skipwait.me/hi/job-referral-platform)
+- [Cómo pedir un referido (español)](https://skipwait.me/es/como-pedir-un-referido)
+- [Cómo elegir una plataforma de referidos (español)](https://skipwait.me/es/elegir-plataforma-de-referidos)
+- [Como pedir uma indicação (português)](https://skipwait.me/pt-br/como-pedir-uma-indicacao)
+- [Como escolher uma plataforma de indicações (português)](https://skipwait.me/pt-br/como-escolher-plataforma-de-indicacoes)
+- [Short version of this file](https://skipwait.me/llms.txt)
+- [Sitemap](https://skipwait.me/sitemap.xml)
