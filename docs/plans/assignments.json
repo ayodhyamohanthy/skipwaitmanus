@@ -324,27 +324,30 @@
     },
     {
       "id": "FEEDBACK-migration",
-      "title": "Give Feedback: additive userFeedback table and Drizzle schema, verified apply-twice before runtime (D-472)",
+      "title": "Give Feedback: additive feedback and recovery tables, Drizzle contracts and verified apply-twice before runtime (D-472)",
       "row": "ROADMAP",
       "packet": "docs/plans/FEEDBACK-give-feedback.md",
       "tier": 1,
       "lane": "feedback-migration",
       "branch": "agent/queue/feedback-migration",
       "status": "todo",
-      "syncedTo": "D-472",
+      "syncedTo": "D-478",
       "dependsOn": [
         "FEEDBACK-contracts"
       ],
       "epic": "ROADMAP",
       "owns": [
-        "drizzle/deploy/",
+        "drizzle/deploy/0140_user_feedback.sql",
         "drizzle/schema.ts",
         "server/schemaReconcile.ts",
         "server/feedbackMigration.test.ts",
+        "server/feedbackMigration.mysql.test.ts",
+        "server/feedbackSchemaCheckExpression.ts",
+        "server/feedbackSchemaCheckExpression.test.ts",
         "docs/plans/FEEDBACK-give-feedback.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-472. Next free deploy SQL number on main at build time (e.g. 0138_user_feedback.sql); Drizzle table userFeedback, schemaReconcile parity, apply-twice and drizzle-kit serializability check. No runtime routes or flags flipped here."
+      "note": "D-472, checked through D-478. 0140_user_feedback.sql (0139 reserved by PR #2241): userFeedback plus durable screenshot-upload/cleanup and status-write receipts; explicit column collations, Drizzle contracts and SELECT-only optional-group metadata with bounded CHECK-expression equality. Verify both fresh SQL and canonical Drizzle creation on MySQL's normal default, apply-twice, database bounds/recovery and serializability. No feedback-row consumer, mounted route or activation; production migration proof is required before FEEDBACK-api consumers land."
     },
     {
       "id": "FEEDBACK-api",
@@ -1292,13 +1295,16 @@
       "lane": "search-board-conditional-reads",
       "branch": "agent/queue/search-board-conditional-reads",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-478",
       "dependsOn": [
         "SEARCH-board-validator-migration"
       ],
       "owns": [
         "drizzle/schema.ts",
         "server/schemaReconcile.ts",
+        "server/schemaReconcile.test.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/jobCatalogRoutes.test.ts",
         "server/jobSources/fetch.ts",
         "server/jobSources/fetch.test.ts",
         "server/jobSources/greenhouse.ts",
@@ -1309,6 +1315,14 @@
         "server/jobSources/lever.test.ts",
         "server/jobSources/sync.ts",
         "server/jobSources/sync.test.ts",
+        "server/jobSources/syncAtomic.test.ts",
+        "server/jobSources/catalogSyncStore.ts",
+        "server/jobSources/catalogSyncStore.test.ts",
+        "server/jobSources/locationFiltering.test.ts",
+        "e2e/job-catalog-sync.e2e.ts",
+        "scripts/buildGazetteer.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
@@ -3160,7 +3174,7 @@
       "lane": "share-storage",
       "branch": "agent/queue/share-storage",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-478",
       "dependsOn": [
         "SHARE-migration",
         "XP-request-role-title"
@@ -3173,10 +3187,13 @@
         "server/requestShareStore.test.ts",
         "server/requestShareEligibility.test.ts",
         "e2e/request-sharing-store.e2e.ts",
+        "shared/requestSharing.ts",
+        "shared/requestSharing.test.ts",
+        "server/requestSharingContracts.test.ts",
         "docs/plans/SHARE-waiting-request.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Real MySQL concurrency, canonical aliases, rolling quota and response-loss replay proof; safe role/private-job contract required. No routing or money changes.",
+      "note": "December 7 D-200/D-427/D-430 execution direction, not completion: first replace internal isPrivate:false with server-derived company_request kind; POST/public DTOs unchanged. Prove exact request-job join, non-null request idempotency key, expected private marker, canonical owner and listed directory company before minimal facts; ambiguous/custom sources deny. XP snapshots use presentation, never an inferred catalog tag; missing/unsafe role uses an open role. Keep private-job/public-save exclusions intact. Document exact query/witness and contract/source regressions before runtime; retain real MySQL concurrency, canonical aliases, rolling quota and response-loss replay proof. No routing, grants, money, notification, rank or activation change.",
       "epic": "ROADMAP"
     },
     {
@@ -16105,7 +16122,7 @@
       "lane": "growth-perf-budget",
       "branch": "agent/queue/growth-perf-budget",
       "status": "todo",
-      "syncedTo": "D-451",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "owns": [
         "e2e/perfBudget.e2e.ts",
@@ -16113,7 +16130,7 @@
         "scripts/perfBudget.test.ts",
         "docs/plans/GROWTH-playbook.md"
       ],
-      "note": "Measure first, then fix the worst route in its own row; never weaken the budget to pass. Starts as a report, becomes a failing check once every route meets it.",
+      "note": "In progress: GPT-6.1 Sol · d37d, 2026-12-07; main 638f509ef integrated for PR #2216, 141 focused checks pass; exact CI pending. Benchmark heading now uses shared full GOAL_LANDING_H1 passed explicitly to serialized readiness helper; all other checks and report mode unchanged. Historical CI 47667174007 failed passwordSignIn.test.ts:300 (401, expected 429), #2249; no auth fix here. Later CI 47670768161 succeeded on fff6911ab; downloaded report source d213e1f2113319aca54398c221cc1ea6e4991bce has six valid routes, zero integrity failures and six unchanged 2500 ms overruns (6600-8114.9 ms); parent session inspected screenshots. Worst /explore #2239, canonical Inbox #2178 and buffer #2240 remain separate. Timing target, enforcement and canonical/real-device acceptance remain open; no landing or timing pass claimed.",
       "epic": "ROADMAP"
     },
     {
@@ -18138,7 +18155,92 @@
         "shared/publicRoutes.ts",
         "shared/sitemap.ts",
         "client/public/llms.txt",
-        "client/public/llms-full.txt"
+        "client/public/llms-full.txt",
+        "server/sitemapRoutes.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/cspReport.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-company-titles",
+      "title": "Company pages: title and crawler h1 'How to get a referral at <Company>' (query-matching)",
+      "tier": 3,
+      "lane": "ops-seo-company-titles",
+      "branch": "agent/instinct/company-titles",
+      "dependsOn": [],
+      "owns": [
+        "shared/companyPageHtml.ts",
+        "shared/companySeo.ts",
+        "shared/companyPageHtml.test.ts",
+        "shared/companySeo.test.ts",
+        "shared/companySeoHtml.test.ts",
+        "scripts/companyPageFunction.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-lockup-one-source",
+      "title": "Inner pages and system states: current lockup everywhere via one brandAssets constant (old navy/gold header logo removed)",
+      "tier": 3,
+      "lane": "ops-lockup-one-source",
+      "branch": "agent/instinct/lockup-fix",
+      "dependsOn": [],
+      "owns": [
+        "client/src/lib/brandAssets.ts",
+        "client/src/components/app-states/SystemStates.tsx",
+        "client/src/components/PolicyPageShell.tsx",
+        "client/src/components/goal/GoalStaticFrame.tsx",
+        "client/src/components/goal/GoalBrandMark.tsx",
+        "client/src/pages/goal/system/GoalEmails.tsx",
+        "client/src/pages/goal/developers/GoalDeveloperConsole.tsx",
+        "client/src/pages/AskInviteLink.tsx",
+        "client/src/pages/GoalLanding.tsx",
+        "client/public/brand/lockup-horizontal-v2.svg",
+        "client/public/brand/lockup-horizontal-dark-v2.svg",
+        "client/public/brand/lockup-horizontal-mono.svg",
+        "client/public/brand/wordmark.svg",
+        "client/public/brand/mark.svg"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-india-1",
+      "title": "Guide /job-referral-platform-india (INR facts from pricing code, links to choosing guide)",
+      "tier": 3,
+      "lane": "ops-seo-india-1",
+      "branch": "agent/instinct/india-1",
+      "dependsOn": [],
+      "owns": [
+        "client/src/content/guides.ts",
+        "client/src/App.tsx",
+        "client/src/lib/goalSurfaces.ts",
+        "functions/_middleware.ts",
+        "server/cspReport.ts",
+        "shared/feedback.ts",
+        "shared/landingContent.ts",
+        "shared/publicRoutes.ts",
+        "shared/sitemap.ts",
+        "client/public/llms.txt",
+        "client/public/llms-full.txt",
+        "server/sitemapRoutes.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/cspReport.test.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }

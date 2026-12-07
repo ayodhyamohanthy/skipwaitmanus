@@ -13,6 +13,13 @@ How it works, in plain facts:
 - [For employees who want to refer](https://skipwait.me/for-employees): verify a work email and review private referral requests; referrers are never paid
 - [Referral vs job boards](https://skipwait.me/skipwait-vs-job-boards): how a referral differs from applying on a job board, and why to use both
 - [What is skipwait.me](https://skipwait.me/what-is-skipwait): skipwait.me lets job seekers send a private referral request to verified employees, who decide whether to help. Nobody is paid.
+- [Choosing a job referral platform](https://skipwait.me/choosing-a-job-referral-platform): four checks that separate a real referral service from a job board with extra steps, plus red flags and a shortlist template
+- [How employees refer candidates](https://skipwait.me/how-employees-refer-candidates): what happens between an employee deciding to help and the candidate hearing back
+- [Referral request message template](https://skipwait.me/referral-request-message-template): a short referral request to copy for email or LinkedIn, and why each line is there
+- [How to ask for a referral](https://skipwait.me/how-to-ask-for-a-referral): five steps to ask for a job referral politely
+- [How to get a job referral without knowing anyone](https://skipwait.me/how-to-get-a-referral-without-knowing-anyone): routes to a referral when you know nobody at the company
+- [LinkedIn referral request message examples](https://skipwait.me/linkedin-referral-message-examples): four LinkedIn referral messages for different situations
+- [Referral vs applying cold](https://skipwait.me/referral-vs-cold-application): how a referral differs from a cold application, with one sourced statistic
 - [Find a referral](https://skipwait.me/explore): search companies, job titles or a job link
 - [Jobs](https://skipwait.me/jobs): open roles from companies' own careers sites
 - [Pricing](https://skipwait.me/pricing): current plans and prices
@@ -48,5 +55,12 @@ How it works, in plain facts:
 - [Job referral websites: how to compare them](https://skipwait.me/job-referral-platforms)
 - [Referral vs job boards](https://skipwait.me/skipwait-vs-job-boards)
 - [For employees](https://skipwait.me/for-employees)
+- [Choosing a job referral platform](https://skipwait.me/choosing-a-job-referral-platform)
+- [How employees refer candidates](https://skipwait.me/how-employees-refer-candidates)
+- [Referral request message template](https://skipwait.me/referral-request-message-template)
+- [How to ask for a referral](https://skipwait.me/how-to-ask-for-a-referral)
+- [How to get a job referral without knowing anyone](https://skipwait.me/how-to-get-a-referral-without-knowing-anyone)
+- [LinkedIn referral request message examples](https://skipwait.me/linkedin-referral-message-examples)
+- [Referral vs applying cold](https://skipwait.me/referral-vs-cold-application)
 - [Short version of this file](https://skipwait.me/llms.txt)
 - [Sitemap](https://skipwait.me/sitemap.xml)

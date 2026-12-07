@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import { plainTextSnippet } from "./plainText";
-import { fetchGuardedJson, type GuardedFetchFailure } from "./fetch";
+import { fetchGuardedJobBoardJson, type GuardedFetchFailure } from "./fetch";
 import type { fetch as undiciFetch } from "undici";
 
 export const GREENHOUSE_API_HOST = "boards-api.greenhouse.io";
@@ -38,11 +38,12 @@ export type NormalizedCatalogJob = {
 };
 
 export type FetchJobBoardResult =
-  | { ok: true; jobs: NormalizedCatalogJob[]; bytes: number }
+  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null }
+  | { ok: true; notModified: true; bytes: 0; etag: string }
   | (GuardedFetchFailure | { ok: false; reason: "invalid_payload" });
 
 export async function fetchGreenhouseJobBoard(
-  source: { provider: string; boardToken: string },
+  source: { provider: string; boardToken: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch } = {}
 ): Promise<FetchJobBoardResult> {
   if (source.provider !== "greenhouse") return { ok: false, reason: "invalid_input" };
@@ -50,15 +51,15 @@ export async function fetchGreenhouseJobBoard(
   // before a request is made.
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(source.boardToken)) return { ok: false, reason: "invalid_input" };
   const url = `https://${GREENHOUSE_API_HOST}/v1/boards/${encodeURIComponent(source.boardToken)}/jobs?content=true`;
-  const res = await fetchGuardedJson(url, { allowedHost: GREENHOUSE_API_HOST, fetchImpl: opts.fetchImpl });
-  if (!res.ok) return res;
+  const res = await fetchGuardedJobBoardJson(url, { allowedHost: GREENHOUSE_API_HOST, etag: source.etag, fetchImpl: opts.fetchImpl });
+  if (!res.ok || res.notModified) return res;
   const parsed = greenhouseBoardResponseSchema.safeParse(res.payload);
   if (!parsed.success) return { ok: false, reason: "invalid_payload" };
-  return { ok: true, jobs: parseGreenhouseJobs(parsed.data), bytes: res.bytes };
+  return { ok: true, notModified: false, jobs: parseGreenhouseJobs(parsed.data), bytes: res.bytes, etag: res.etag };
 }
 
 export async function fetchJobBoard(
-  source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string },
+  source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
   if (source.provider === "greenhouse") {
