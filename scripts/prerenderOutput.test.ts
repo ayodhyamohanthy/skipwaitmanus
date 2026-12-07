@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main } from "./prerender-public-pages";
-import { PUBLIC_ROUTES } from "../shared/publicRoutes";
+import { breadcrumbsFor, PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { HI_TWINS } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
 import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
@@ -162,9 +162,11 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       expect(html, `${route.route} has no description`).toContain(`<meta name="description" content="${route.description.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" />`);
       expect(html, `${route.route} has the wrong canonical`).toContain(`<link rel="canonical" href="https://skipwait.me${route.route}" />`);
       expect(html, `${route.route} has no WebPage markup`).toContain('"@type":"WebPage"');
-      // The home page has nothing above it in the trail, and "Home" on its own
-      // is not a breadcrumb, so it is the one page that must not carry one.
-      expect(html.includes('aria-label="Breadcrumb"'), `${route.route} should ${route.route === "/" ? "not " : ""}have a breadcrumb`).toBe(route.route !== "/");
+      // A home page (the English one or a locale twin) has nothing above it in
+      // the trail, and "Home" on its own is not a breadcrumb, so only pages
+      // with a real trail carry one.
+      const expectsTrail = breadcrumbsFor(route).length > 0;
+      expect(html.includes('aria-label="Breadcrumb"'), `${route.route} should ${expectsTrail ? "" : "not "}have a breadcrumb`).toBe(expectsTrail);
     }
   });
 });
