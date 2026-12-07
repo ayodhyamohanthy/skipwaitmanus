@@ -119,7 +119,7 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
       const primaries = Array.from(scope?.querySelectorAll('[data-g-primary="true"]') ?? []);
       expect(primaries, source).toHaveLength(1);
       expect(primaries[0]?.matches('button[type="submit"]'), source).toBe(true);
-      expect(flat(primaries[0]?.textContent ?? null), source).toContain("Findyourcompany");
+      expect(flat(primaries[0]?.textContent ?? null), source).toContain("Getreferred");
       const form = primaries[0]?.closest("form");
       expect(form?.getAttribute("action"), source).toBe("/explore");
       expect(form?.getAttribute("method"), source).toBe("get");
@@ -156,11 +156,12 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     }
   });
 
-  it("prints no FAQ or pre-goal copy, with one H1 per responsive view", () => {
+  it("prints no definition-list FAQ or pre-goal copy, with one H1 for the whole document", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
     expect(doc.querySelector("dl")).toBeNull();
     expect(doc.querySelector('[data-testid="landing-desktop-snapshot"]')?.querySelectorAll("h1").length).toBe(1);
-    expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.querySelectorAll("h1").length).toBe(0);
+    expect(doc.querySelectorAll("h1").length).toBe(1);
     expect(flat(doc.querySelector("main")?.textContent ?? null)).not.toContain("INTRODUCINGSKIPWAIT.ME");
   });
 

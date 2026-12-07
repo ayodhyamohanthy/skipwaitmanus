@@ -193,6 +193,11 @@ input, textarea { caret-color: var(--primary); }
 @media (prefers-reduced-motion: no-preference) {
   .referral-success-mark { animation: referral-success-pop 200ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 }
+/* Hero headline logo slot: 8 logos x 2s = 16s cycle, each fades in over 4% (0.64s), holds, and fades out as the next fades in. */
+.sw-logo-slot { position: relative; display: inline-block; width: 4.6em; height: 0.85em; vertical-align: -0.1em; }
+.sw-logo-slot img { position: absolute; left: 0; top: 0; height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: left center; opacity: 0; filter: grayscale(1); animation: sw-logo-fade 16s linear infinite; }
+@keyframes sw-logo-fade { 0% { opacity: 0; } 4% { opacity: 0.9; } 10% { opacity: 0.9; } 14% { opacity: 0; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sw-logo-slot img { animation: none !important; display: none; } .sw-logo-slot img:first-child { display: block; opacity: 0.9; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 
 /* Live-only extensions on top of the verbatim kit layer (client/src/styles/kit.css). */
@@ -302,6 +307,12 @@ input, textarea { caret-color: var(--primary); }
   --g-rail-w: 104px; --g-rail-tile-w: 88px; --g-rail-tile-h: 56px; --g-topbar-h: 56px; --g-bottombar-h: 56px;
   --g-drawer-w: 480px; --g-list-w: 360px; --g-detail-max: 680px; --g-asks-list-w: 440px;
   --g-decision-bar-h: 72px; --g-subheader-h-phone: 48px; --g-control-h: 40px; --g-control-h-phone: 48px; --g-touch: 44px;
+}
+/* Hindi typography is scoped to the active language; numeric mono tokens stay unchanged. */
+html[lang="hi"] {
+  --g-font-sans: "Noto Sans Devanagari", "Instrument Sans", system-ui, sans-serif;
+  --font-ui: "Noto Sans Devanagari", "Instrument Sans", sans-serif;
+  --font-sans: "Noto Sans Devanagari", "Instrument Sans", sans-serif;
 }
 @media (prefers-reduced-motion: reduce) { :root { --g-dur-hover: 0ms; --g-dur-menu: 0ms; --g-dur-drawer-in: 0ms; --g-dur-drawer-out: 0ms; } }
 

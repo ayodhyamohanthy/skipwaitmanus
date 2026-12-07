@@ -74,6 +74,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       pageTitle={pageTitle}
       credits={credits}
       referralCountLinked={!onReferrerSurface}
+      currentPath={path}
       account={account}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"

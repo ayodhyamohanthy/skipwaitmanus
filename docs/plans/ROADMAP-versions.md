@@ -66,6 +66,7 @@ Goal: people come back and believe the outcomes. Done when outcomes are recorded
 | Row | Status | What it adds |
 |---|---|---|
 | OUTCOME-tracking | packet-backed build/release | [Six file-owned children](OUTCOME-tracking.md), then retained release; private independent reports and seeker-consented company buckets at three seekers/three referrers; unimplemented and off |
+| TRUST-scoring-contracts → TRUST-scoring-migration → TRUST-scoring-backend → TRUST-scoring-ui → TRUST-scoring-release | packet-backed v1.1 build/release (D-478) | [Five file-owned children](TRUST-two-sided-scoring.md): mutual referrer (`referrals -> landed interviews`) and seeker (`decided requests -> landed interviews`) rating, 0–100 score above a 3-item floor and accountability/readiness checks; private by default, waiting requests unpenalized, switch starts off |
 | ALERTS-contracts → ALERTS-migration → ALERTS-backend / ALERTS-ui → ALERTS-referrer-joins | packet-backed v1.1 build/release (D-475) | [Four file-owned children + retained release](ALERTS-referrer-joins.md): "Tell me when a referrer joins at X" and matching new jobs, one email a day at most (D-060) with RFC 8058 one-click unsubscribe |
 | ATS-CONFIRM-contracts → ATS-CONFIRM-backend-ui → ATS-CONFIRM-release | packet-backed v1.1 build/release (D-179, D-475) | [Zero-credential DKIM ATS referral-receipt proof](TOP-ten-ten-gaps.md) distinguishing "Reported by referrer" from "Confirmed from ATS referral receipt" with zero raw email storage and zero money coupling |
 | SEARCH-workday-boards | retired (D-469) | Public Workday job boards where a public JSON endpoint exists and terms allow |
@@ -190,6 +191,12 @@ real-device proof or feature activation is supplied by this planning handoff.
 ### WARM-path-finder (architect, Tier 1, v2)
 Packet first: the seeker's own connections export, matched in memory against directory companies and deleted after the match; explicit consent; the seeker sends each invite link themselves; nothing is stored or sent automatically.
 
+### D-477 UI alignment rows (v1, behind `SHELL-sidebar-240.md` & `SEARCH-universal.md`)
+- **`SHELL-sidebar-240` (Tier 2, `done` — PR #2181):** `240px` labeled desktop `GoalShell` sidebar (`Find`, `Ask`, `Refer`, `My Referrals`, verified `Queue`, `Inbox`, flagged `Warm Paths` / `Agents` when enabled), bottom-left utility slots (`Claim offer BETA`, `Give Feedback`, `More`, bordered `AccountSlot`/`Sign in`) and phone bottom bar.
+- **`PLANS-four-col-toggle` (Tier 1, `done` — PR #2180):** `/plans` 4-column `Free` + `PLAN_FAMILY` grid, `BETA · Early bird pricing` header pill, inline `₹ INR / $ USD` toggle and `Mid to Senior` highlight (`D-219` prices & referrer read-only `D-055` unchanged).
+- **`ASK-insider-layout` (Tier 2, `done` — PR #2182):** `Ask a verified insider.` numbered 3-step card layout and `Before you send:` privacy/cost box in `Ask.tsx`.
+- **`SEARCH-dual-bar-chips` (Tier 2, `todo`, depends on `SEARCH-universal`):** dual search + location pill and honest `Try:` chips on `/` and `/explore` (no `D-176` availability tags).
+
 ## Status
 - ROADMAP-versions: written by Claude Code · c9d4, 2026-12-01 (D-426); queue reordered in the same pull request.
 - BYOR-release: make-green — GPT-6.1 Sol · 9807 — 2026-12-02 — [PR #1927](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1927): independent empty-board oracle aligned with D-314/D-399, four overlap/lane regressions added. Local 196/198 passed (both original assertions/new cases green; two unchanged Git-fixture tests timed out); typecheck, build, token audit, migration lint and deploy-trigger checks passed. Exact-head CI, D-393 scenarios, complete C5 captures, canonical release and 24-hour Sentry acceptance remain **UNVERIFIED**; draft/auto-merge off preserves the live light-4 landing hold.
@@ -202,4 +209,4 @@ Packet first: the seeker's own connections export, matched in memory against dir
 - PUSH-notifications: packet prepared — GPT-6.1 Sol · 3f3c — 2026-12-02 — claim `50228ce23`; six file-owned v1 children and retained release; runtime, migration, secure keys, legal/device readiness and activation remain unimplemented/unverified.
 - SHARE-impact-card-ui: packet prepared — GPT-6.1 Sol · 9bcb — 2026-12-04 — goal-home mount and copy/error states remain unimplemented and default-off.
 - SHARE-impact-card-release: packet takeover — Codex GPT-6 · 203a — 2026-12-04 — prior draft `d954c2d37` preserved, claim `92e46f919`; safety/UI children, guarded local ready proof and canonical demo suppression specified. Runtime, activation and release acceptance remain unverified.
-- AGENT-release: in progress — GPT-6.1 Sol · 4f11 — 2026-12-05 — branch agent/queue/agent-release @ base 5542d59be; D-178 section-8 sandbox proof/captures and live release remain unverified.
+- AGENT-release: in progress — GPT-6.1 Sol · a77c — 2026-12-07 — official takeover `49f8f8640`; D-178 section-8 sandbox proof/captures and release acceptance remain unverified.
