@@ -18352,6 +18352,8 @@
     "docs/plans/assignments.json",
     "docs/plans/GOAL_UI_COVERAGE.md",
     "client/src/content/guides.ts",
+    "client/src/content/guidesHi.test.ts",
+    "client/src/content/guidesHi.ts",
     "client/src/content/guidesEs.ts",
     "client/src/content/guidesEs.test.ts",
     "client/src/content/guidesPtBr.ts",
