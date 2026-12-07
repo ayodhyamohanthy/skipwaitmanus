@@ -128,6 +128,8 @@ with no API, persistence or authentication contract changes.
   `scripts/prerenderPublicPages.test.ts`, `scripts/prerenderOutput.test.ts`.
 - New focused contracts: `shared/landingGlobalTrust.test.ts` and
   `client/src/pages/goal/home/globalLanding.test.tsx`.
+- `e2e/mobile-v2-release.e2e.ts`: its desktop-landing capture names the hero's one black commit, which
+  the approved concept renames to "Search".
 - Documentation: this packet, `docs/plans/assignments.json`, `docs/DECISIONS.md`,
   `docs/PRD.md`, `docs/BRIEF.md`, `docs/KIT_V4_BUILD_PLAN.md`.
 

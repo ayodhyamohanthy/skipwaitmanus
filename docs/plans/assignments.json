@@ -18330,7 +18330,8 @@
         "scripts/prerenderPublicPages.test.ts",
         "scripts/prerenderOutput.test.ts",
         "shared/landingGlobalTrust.test.ts",
-        "client/src/pages/goal/home/globalLanding.test.tsx"
+        "client/src/pages/goal/home/globalLanding.test.tsx",
+        "e2e/mobile-v2-release.e2e.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     }
