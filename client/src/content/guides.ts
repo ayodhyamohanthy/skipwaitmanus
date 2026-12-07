@@ -852,7 +852,75 @@ const REFERRAL_VS_COLD_APPLICATION: Guide = {
   ],
 };
 
-export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, HOW_TO_APPLY, JOB_APPLYING_PLATFORMS, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES, REFERRAL_REQUEST_MESSAGE_TEMPLATE, HOW_TO_ASK_FOR_A_REFERRAL, HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE, LINKEDIN_REFERRAL_MESSAGE_EXAMPLES, REFERRAL_VS_COLD_APPLICATION];
+const JOB_REFERRAL_PLATFORM_INDIA: Guide = {
+  route: "/job-referral-platform-india",
+  summary: "How job referral platforms differ, what to check before you use one in India, and how skipwait.me handles each point.",
+  intro:
+    "A job referral platform connects you with an employee who can refer you to their company. In India you will find free and paid versions, platforms with verified employees and open boards. This guide lists what to check before you choose one.",
+  sections: [
+    {
+      heading: "What is a job referral platform?",
+      paragraphs: [
+        "A job referral platform is a service where you ask a person who works at a company to refer you for a role. A referral puts a real name next to your application, which a cold application on a careers page does not.",
+        "Platforms differ in who the referrers are, what the referrer sees, and who pays. Those three differences matter more than the logo or the number of companies listed.",
+      ],
+    },
+    {
+      heading: "What types of referral platform are there in India?",
+      paragraphs: [
+        "Platforms tend to fall into a few groups. Knowing the group tells you a lot about what to expect.",
+      ],
+      points: [
+        "Verified-employee platforms, where each referrer proves a work email at the employer before they can see requests.",
+        "Open boards, where anyone can post that they work somewhere and offer referrals, with little or no check.",
+        "Paid-referrer services, where the person who refers you is paid by you or by a third party.",
+        "Free-for-referrers services, where employees refer candidates without being paid.",
+      ],
+    },
+    {
+      heading: "What should you check before you pick one?",
+      paragraphs: [
+        "Ask four questions of any platform, and compare the answers side by side. The longer version with red flags is at /choosing-a-job-referral-platform.",
+      ],
+      points: [
+        "How is a referrer tied to the company? A code sent to a work email address ties a person to a domain. A self-declared job title does not.",
+        "Does your employer or recruiter see your name and resume before anyone accepts your request?",
+        "Is the referrer paid, and by whom? Find out before you send anything.",
+        "Is the price shown in rupees before you pay, and can you see what you get for it?",
+      ],
+    },
+    {
+      heading: "How does skipwait.me handle these checks?",
+      paragraphs: [
+        "On skipwait.me, only employees with a verified work email can see a request. Your name and resume stay hidden until an employee accepts. Referrers are never paid and never ask you for money.",
+        "You get 3 free referrals a month. If you buy more, the price is shown in Indian rupees for India, and you see the cost before checkout. The plans and prices are on /pricing.",
+        "No referral or interview is guaranteed. A referrer decides each request, and some requests are not picked up. skipwait.me is not a job board: it connects you with a person who can refer you.",
+      ],
+    },
+    {
+      heading: "Which companies can you ask for a referral at?",
+      paragraphs: [
+        "The companies listed on skipwait.me are on /explore. Where no verified employee is on the platform yet, the page says so, and your request waits. Search a company there, or paste a job link, to see where you stand.",
+        "If you do not yet have a contact at the company, /how-to-get-a-referral-without-knowing-anyone covers the other routes, and /referral-request-message-template has wording you can copy.",
+      ],
+    },
+    {
+      heading: "Is a referral platform worth using?",
+      paragraphs: [
+        "It is worth using when the platform is clear about who the referrers are, what they see, and what you pay. A referral does not replace a good resume or a role that fits you. It gets your application seen by a person at the company.",
+        "Try one request for a role you want, written in a few lines, before you pay for anything. That tells you more about a platform than its home page does.",
+      ],
+    },
+  ],
+  faq: [
+    { question: "What is a job referral platform?", answer: "A service where you ask someone who works at a company to refer you for a role. The useful ones tell you how referrers are verified, what they can see, and what you pay." },
+    { question: "Is there a free job referral platform in India?", answer: "On skipwait.me you get 3 free referrals a month, and referrers are never paid. Extra referral requests are priced in Indian rupees for India, and the cost is shown before checkout." },
+    { question: "How do I know a referrer really works at the company?", answer: "Look for verification tied to the employer's email domain. On skipwait.me only employees with a verified work email can see requests." },
+    { question: "Does a referral guarantee an interview?", answer: "No. A referral puts a person's name next to your application, and the company still decides. No platform can honestly promise an interview." },
+  ],
+};
+
+export const GUIDES: readonly Guide[] = [WHAT_IS_SKIPWAIT, JOB_REFERRAL_PLATFORMS, SKIPWAIT_VS_JOB_BOARDS, HOW_TO_APPLY, JOB_APPLYING_PLATFORMS, FOR_EMPLOYEES, CHOOSING_A_JOB_REFERRAL_PLATFORM, HOW_EMPLOYEES_REFER_CANDIDATES, REFERRAL_REQUEST_MESSAGE_TEMPLATE, HOW_TO_ASK_FOR_A_REFERRAL, HOW_TO_GET_A_REFERRAL_WITHOUT_KNOWING_ANYONE, LINKEDIN_REFERRAL_MESSAGE_EXAMPLES, REFERRAL_VS_COLD_APPLICATION, JOB_REFERRAL_PLATFORM_INDIA];
 
 const GUIDE_BY_ROUTE: ReadonlyMap<string, Guide> = new Map(GUIDES.map(guide => [guide.route, guide]));
 
