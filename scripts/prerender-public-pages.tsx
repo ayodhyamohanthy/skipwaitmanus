@@ -96,7 +96,6 @@ document.addEventListener("selectionchange",function(){if(document.activeElement
 window.__swLandingQuery=i.value;
 var sc=function(){if(i.isConnected)window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;};window.addEventListener("scroll",sc,{passive:true});
 document.addEventListener("readystatechange",sc);window.addEventListener("pageshow",sc);
-if(window.requestAnimationFrame)window.requestAnimationFrame(sc);
 })();</script>`;
 
 /**

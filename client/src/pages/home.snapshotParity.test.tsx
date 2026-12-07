@@ -206,15 +206,15 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(landingSnapshot([])).toContain("__swLandingScrollY");
   });
 
-  it.each([[600, 0], [0, 420]])("defers initial scroll getters and restores the captured position (%i, %i)", (initialY, fallbackY) => {
+  it.each([[600, 0], [0, 420]])("captures parser-restored scroll without scheduling a frame (%i, %i)", (initialY, fallbackY) => {
     const dom = createScrollMirror(initialY, fallbackY);
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     try {
       expect(dom.readScrollY).not.toHaveBeenCalled();
       expect(dom.readPageYOffset).not.toHaveBeenCalled();
       expect(dom.window.__swLandingScrollY).toBeUndefined();
-      expect(dom.frames).toHaveLength(1);
-      dom.frames[0]?.(0);
+      expect(dom.frames).toHaveLength(0);
+      dom.window.document.dispatchEvent(new dom.window.Event("readystatechange"));
       expect(dom.window.__swLandingScrollY).toBe(initialY || fallbackY);
       boot.__swLandingScrollY = dom.window.__swLandingScrollY;
       render(<GoalLandingV9 />);
@@ -223,14 +223,15 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     } finally { scrollTo.mockRestore(); dom.remove(); }
   });
 
-  it("captures a real scroll immediately before the deferred frame and keeps the latest position", () => {
+  it("captures actual scroll events without scheduling an initial frame", () => {
     const dom = createScrollMirror();
     try {
+      expect(dom.frames).toHaveLength(0);
       dom.setScroll(360);
       dom.window.dispatchEvent(new dom.window.Event("scroll"));
       expect(dom.window.__swLandingScrollY).toBe(360);
       dom.setScroll(720);
-      dom.frames[0]?.(0);
+      dom.window.dispatchEvent(new dom.window.Event("scroll"));
       expect(dom.window.__swLandingScrollY).toBe(720);
       dom.setScroll(0);
       dom.window.dispatchEvent(new dom.window.Event("scroll"));
@@ -238,28 +239,29 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     } finally { dom.remove(); }
   });
 
-  it("captures existing restoration at parser completion before a fast mount or first frame", () => {
+  it("captures existing restoration at parser completion without scheduling a frame", () => {
     const dom = createScrollMirror(480);
     try {
+      expect(dom.frames).toHaveLength(0);
       dom.window.document.dispatchEvent(new dom.window.Event("readystatechange"));
       expect(dom.readScrollY).toHaveBeenCalledOnce();
       expect(dom.window.__swLandingScrollY).toBe(480);
-      expect(dom.frames).toHaveLength(1);
+      expect(dom.frames).toHaveLength(0);
     } finally { dom.remove(); }
   });
 
-  it("captures pageshow restoration after the initial frame without needing a scroll event", () => {
+  it("captures later pageshow restoration without needing a scroll event", () => {
     const dom = createScrollMirror();
     try {
-      dom.frames[0]?.(0);
-      expect(dom.window.__swLandingScrollY).toBe(0);
+      expect(dom.frames).toHaveLength(0);
+      expect(dom.window.__swLandingScrollY).toBeUndefined();
       dom.setScroll(540);
       dom.window.dispatchEvent(new dom.window.Event("pageshow"));
       expect(dom.window.__swLandingScrollY).toBe(540);
     } finally { dom.remove(); }
   });
 
-  it("leaves consumed scroll state untouched when deferred or lifecycle callbacks outlive the snapshot", () => {
+  it("leaves consumed scroll state untouched when lifecycle callbacks outlive the snapshot", () => {
     const dom = createScrollMirror(600);
     try {
       dom.window.dispatchEvent(new dom.window.Event("scroll"));
@@ -268,7 +270,6 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
       dom.window.__swLandingScrollY = 0;
       const reads = dom.readScrollY.mock.calls.length;
       dom.setScroll(900);
-      dom.frames[0]?.(0);
       dom.window.dispatchEvent(new dom.window.Event("scroll"));
       dom.window.dispatchEvent(new dom.window.Event("pageshow"));
       dom.window.document.dispatchEvent(new dom.window.Event("readystatechange"));
