@@ -584,6 +584,7 @@
         "client/src/pages/PlansV2Connected.test.tsx",
         "client/src/pages/goal/pricing/GoalPricing.tsx",
         "client/src/pages/pricingGoal.test.tsx",
+        "client/src/pages/policyPages.test.tsx",
         "docs/plans/DECISION-REVIEW.md",
         "design/goal-ui/captures/early-bird-offer/**",
         "docs/plans/OFFER-early-bird-claim.md",
