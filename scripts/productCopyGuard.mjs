@@ -11,7 +11,9 @@
  * Deliberately narrow. It reads English sentences, so code identifiers cannot
  * trip it, and it treats a disclaimer as a disclaimer: "A referral never
  * guarantees an interview" is the honest copy we want, so negated sentences
- * pass. Fixed status labels are pinned by their own unit tests, not here.
+ * pass. Questions about whether an outcome is guaranteed are questions, not
+ * promises; positive declarative claims still fail. Fixed status labels are
+ * pinned by their own unit tests, not here.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -121,6 +123,12 @@ function sentenceAround(content, index) {
   return content.slice(start, next ? next.index : content.length);
 }
 
+function isInterrogativeQuestion(content, index) {
+  SENTENCE_BOUNDARY.lastIndex = index;
+  const next = SENTENCE_BOUNDARY.exec(content);
+  return next?.[0] === "?";
+}
+
 export function findingsForContent(file, rawContent) {
   const content = blankComments(rawContent);
   const findings = [];
@@ -131,7 +139,8 @@ export function findingsForContent(file, rawContent) {
     let match = rule.pattern.exec(content);
     while (match) {
       const sentence = sentenceAround(content, match.index);
-      if (!(rule.allowWhenNegated && NEGATION.test(sentence))) {
+      const isQuestion = rule.id === "guaranteed-outcome" && isInterrogativeQuestion(content, match.index);
+      if (!(isQuestion || (rule.allowWhenNegated && NEGATION.test(sentence)))) {
         const line = lineStarts.filter(start => start <= match.index).length;
         findings.push({ file, line, ruleId: rule.id, excerpt: sentence.trim().replace(/\s+/g, " ").slice(0, 240), why: rule.summary });
       }
