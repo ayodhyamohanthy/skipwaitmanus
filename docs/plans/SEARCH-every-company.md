@@ -202,6 +202,22 @@ Tests red first: proof pass adds company + source once (replay adds nothing); pr
 
 **Resolved by D-453 (Dec 3); kept for history.** **Implementation blocker found during takeover (Dec 2):** current `GET /api/search` and `/api/companies/search` return discoveries but persist no selected-company search events, and the client selection is in-memory. No durable search-pick feed exists for the required first-priority source. The planned careers detector has no landed result store/interface at this base, so its evidence cannot yet be consumed either. `SEARCH-jobs-index` does not own those route/client/detector boundaries; do not substitute send-time company admissions for search intent or invent a new persistence/collection contract inside this row. Resolve with a file-owned upstream pick-source contract/row (and any needed migration-first registration) before claiming the D-432 candidate-priority acceptance. The row may still build independently against already durable company/source inputs, but its full acceptance remains blocked until that source exists.
 
+### SEARCH-jobs-index-release (Tier 2, `JOBS_INDEX_ENABLED`, remains false)
+
+#### December 7 preflight (ZCode GPT-6.1 Sol · 52ba)
+
+Claim `ZCode GPT-6.1 Sol · 52ba`, branch `agent/queue/search-jobs-index-release`, head `e5660a7c0`; main baseline `42316d21e7cb96242250b24ed591e301195bcd78`. Read BRIEF, AGENTS, PRD, DECISIONS through D-478 (including D-432, D-452, D-453, D-465 and D-475), BUILD_CONTINUITY, COLLABORATION, KIT_V4_BUILD_PLAN §§3–6, BUGFREE_GATE and this packet. Parent-checked PR #2053 (runtime) and #2271 (conditional reader) are merged with green checks; no release PR exists yet. Release-specific exact CI/deploy, sandbox and canonical proof are unverified. The unrelated local branch containing `a27266a1b03a` remains preserved; no earlier sandbox or canonical proof is inherited.
+
+A seeker searching a role needs a broad, current list quickly and an honest next step. A referrer needs confidence that the listed job belongs to the right employer and remains current before deciding whether to respond.
+
+#### Release preflight and 10/10 acceptance
+
+- Admit only actual, complete job lists from sources permitted for that employer, with official-domain ownership proof. Replay adds nothing twice; proof failure, cap exhaustion, switch-off, provider error or disallowed access cannot create a source or masquerade as an empty or fresh result.
+- Prove cap enforcement and replay under concurrency, off/error/permission behavior, no page-view crawl, and freshness that reflects the latest successful source read. In the sandbox with the switch on, `software engineer` must return jobs from more than two companies.
+- The composed search release owns keyboard and screen-reader journeys across supported languages, devices, entry paths and locations, including empty, malformed, stale, error, slow and offline states. This backend release checkpoint does not claim those UI checks or a 10/10 score.
+
+This checkpoint changes only this packet. After sandbox proof, planned source edits are limited to `shared/jobsIndex.ts` and its tests; runtime signatures, API, schema, migrations, dependencies and money behavior remain unchanged. Keep `JOBS_INDEX_ENABLED` false here. Activation requires the normal protected exact-head CI and deploy, followed by canonical on-state proof and a full 24-hour Sentry window; none is established by this receipt.
+
 ### SEARCH-board-validator-migration (Tier 1, D-452 (8))
 All three board APIs the catalog reads send an `ETag` and answer `If-None-Match` with `304 Not Modified` and no body (checked Dec 3 2026 against `boards-api.greenhouse.io`, `api.lever.co` and `api.ashbyhq.com`). This row adds nullable `companyJobSources.etag VARCHAR(255)` through `0136_company_job_source_validator.sql`: guarded apply/replay, no backfill, no reader or activation. Production migration proof precedes schema-dependent code; the existing conditional-reader row owns the matching Drizzle/readiness declarations with their first consumer, following the `SESSION-per-device` migration-first handoff.
 
@@ -759,6 +775,7 @@ The production build also passed. Integrated full CI, canonical captures and
 the 24-hour watch remain pending until their actual results are recorded.
 
 ## Status
+- SEARCH-jobs-index-release: in progress — ZCode GPT-6.1 Sol · 52ba — 2026-12-07 — branch agent/queue/search-jobs-index-release; sandbox, protected CI and canonical/24 h acceptance unverified.
 - SEARCH-careers-site-release: make green — GPT-6.1 Sol · cc3a — 2026-12-06 — takeover `0a833c3dd` on [draft #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), integrating main `af18cfb00` and preserving both packet updates; switch false, exact-head CI/source matrix/UI/canonical/24 h acceptance unverified.
 - SEARCH-careers-site-release: in progress — GPT-6.1 Sol · ea07 — 2026-12-05 — [draft PR #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), source `7495dffa8`, [CI 47531757638 green](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47531757638); 57-attempt audit incomplete (complete JobPosting/restricted-linked-unread missing); switch false, UI/canonical/24 h acceptance unverified.
 - SEARCH-careers-site-release: in progress — Cline GPT-6 · 63e0 — 2026-12-05 — continuation `a10d7b489`, integrated main `c5b761ecc` at `4bc078c40`; 156 focused tests/typecheck/build pass; audit provenance and receipt preservation repaired, source matrix/canonical captures/24 h acceptance remain unverified, switch false.
