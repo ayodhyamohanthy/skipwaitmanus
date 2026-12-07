@@ -2,7 +2,6 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { JSDOM } from "jsdom";
 import GoalLandingV9 from "./GoalLandingV9";
 import { LANDING_HERO_MIRROR_SCRIPT, landingSnapshot } from "../../../scripts/prerender-public-pages";
 import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "@shared/landingContent";
@@ -14,6 +13,26 @@ type LandingHandoff = {
   __swLandingSelectionStart?: number; __swLandingSelectionEnd?: number;
 };
 const boot: Window & LandingHandoff = window;
+
+function createSnapshotMirror(enabled: boolean) {
+  const iframe = document.createElement("iframe");
+  document.body.append(iframe);
+  try {
+    const doc = iframe.contentDocument;
+    const view = doc?.defaultView;
+    if (!doc || !view) throw new Error("Snapshot iframe document is missing");
+    // innerHTML leaves scripts inert; run only the exact generated mirror in its own realm.
+    doc.body.innerHTML = landingSnapshot([], enabled);
+    const script = Array.from(doc.scripts).find(entry => entry.outerHTML === LANDING_HERO_MIRROR_SCRIPT);
+    if (!script?.textContent) throw new Error("Generated snapshot mirror script is missing");
+    view.Function("window", "document", script.textContent).call(view, view, doc);
+    const mirror: typeof view & LandingHandoff = view;
+    return { window: mirror, remove: () => iframe.remove() };
+  } catch (error) {
+    iframe.remove();
+    throw error;
+  }
+}
 
 // The prerendered snapshot is the first paint on a slow or blocked bundle
 // (the 2500ms failsafe reveals it): if it shows the pre-goal landing, visitors
@@ -73,7 +92,7 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
   });
 
   it.each([true, false])("hands a 200-character query, focus and numeric selection from the snapshot to React (switch %s)", enabled => {
-    const dom = new JSDOM(landingSnapshot([], enabled), { url: "https://skipwait.me/", runScripts: "dangerously", pretendToBeVisual: true });
+    const dom = createSnapshotMirror(enabled);
     try {
       const input = dom.window.document.querySelector('input[name="q"]');
       if (!(input instanceof dom.window.HTMLInputElement)) throw new Error("Snapshot search input is missing");
@@ -100,11 +119,11 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
       expect(boot.__swLandingFocus).toBe(false);
       expect(boot.__swLandingSelectionStart).toBeUndefined();
       expect(boot.__swLandingSelectionEnd).toBeUndefined();
-    } finally { dom.window.close(); }
+    } finally { dom.remove(); }
   });
 
   it.each([true, false])("tracks selection-only changes from focus, arrows, pointer and selection events (switch %s)", enabled => {
-    const dom = new JSDOM(landingSnapshot([], enabled), { url: "https://skipwait.me/", runScripts: "dangerously", pretendToBeVisual: true });
+    const dom = createSnapshotMirror(enabled);
     try {
       const input = dom.window.document.querySelector('input[name="q"]');
       if (!(input instanceof dom.window.HTMLInputElement)) throw new Error("Snapshot search input is missing");
@@ -125,7 +144,7 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
       input.dispatchEvent(new dom.window.Event("input"));
       expect(mirror.__swLandingSelectionStart).toBeUndefined();
       expect(mirror.__swLandingSelectionEnd).toBeUndefined();
-    } finally { dom.window.close(); }
+    } finally { dom.remove(); }
   });
 
   it("the snapshot's no-JS form is a working GET to /explore and keeps typed input across mount", () => {
