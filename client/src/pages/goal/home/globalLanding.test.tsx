@@ -34,10 +34,15 @@ describe("global landing hero", () => {
     expect(doc.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toBe(referrerSignInHref());
     expect(doc.querySelector('[data-testid="landing-globe"]')?.getAttribute("aria-hidden")).toBe("true");
     const trust = doc.querySelector('[data-testid="global-landing-trust"]');
-    for (const check of GLOBAL_LANDING.checks) expect(trust?.textContent).toContain(check.title);
-    // No running animation and no usable pause button until the page can honour it.
+    for (const step of GLOBAL_LANDING.steps) expect(trust?.textContent).toContain(step.title);
+    expect(trust?.textContent).toContain(GLOBAL_LANDING.fairH3);
+    // No running animation and no motion control at all until the page can honour it.
     expect(doc.documentElement.dataset.landingMotion).toBeUndefined();
-    for (const button of Array.from(doc.querySelectorAll('[data-testid="landing-motion-toggle"]'))) expect(button.hasAttribute("hidden")).toBe(true);
+    expect(doc.querySelector('[data-testid="landing-motion-toggle"]')).toBeNull();
+    // The wordmark slot stands statically on its first wordmark (no unpausable loop).
+    const slot = doc.querySelector('[data-testid="hero-logo-slot"]');
+    expect(slot?.querySelectorAll(".sw-company-wordmark")).toHaveLength(GLOBAL_LANDING.wordmarks.length);
+    expect(slot?.querySelector(".sw-company-wordmark.sw-active")?.getAttribute("data-company")).toBe(GLOBAL_LANDING.wordmarks[0]);
   });
 
   it("keeps the globe decorative: aria-hidden, no links, no text", () => {
@@ -56,11 +61,11 @@ describe("global landing hero", () => {
     expect(root.dataset.landingMotion).toBe("running");
     const button = getByTestId("landing-motion-toggle");
     expect(button.hasAttribute("hidden")).toBe(false);
-    expect(button.textContent).toBe(GLOBAL_LANDING.pauseLabel);
+    expect(button.textContent).toContain(GLOBAL_LANDING.pauseLabel);
     act(() => { fireEvent.click(button); });
     expect(root.dataset.landingMotion).toBe("paused");
     expect(button.getAttribute("aria-pressed")).toBe("true");
-    expect(button.textContent).toBe(GLOBAL_LANDING.playLabel);
+    expect(button.textContent).toContain(GLOBAL_LANDING.resumeLabel);
     act(() => { fireEvent.click(button); });
     expect(root.dataset.landingMotion).toBe("running");
     unmount();
@@ -73,7 +78,9 @@ describe("global landing hero", () => {
     try {
       const { getByTestId } = render(<Router><LandingMotionToggle /></Router>);
       expect(document.documentElement.dataset.landingMotion).toBeUndefined();
-      expect(getByTestId("landing-motion-toggle").hasAttribute("hidden")).toBe(true);
+      const control = getByTestId("landing-motion-toggle");
+      expect(control).toHaveProperty("disabled", true);
+      expect(control.textContent).toContain(GLOBAL_LANDING.reducedLabel);
     } finally {
       window.matchMedia = original;
     }

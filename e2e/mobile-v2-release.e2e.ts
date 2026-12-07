@@ -9,7 +9,7 @@ import type { BrowserContext } from "playwright/test";
 import { createServer, type ViteDevServer } from "vite";
 import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
-import { GOAL_LANDING_H1, MOBILE_LANDING } from "../shared/landingContent";
+import { GOAL_LANDING_H1 } from "../shared/landingContent";
 import { lockedAskAttachmentSchema } from "../shared/referrerAskView";
 import { referrerAccessResponseSchema } from "../shared/referrerAccess";
 import { devSignIn, expect, expectCreated, REASONS, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
@@ -133,8 +133,12 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
     try {
       await page.goto("/");
       const search = page.getByRole("searchbox").first();
-      const referrerEntry = page.getByTestId("mobile-landing-referrer");
-      await capture(page, info, "landing", [search, page.getByRole("button", { name: "Search", exact: true }), referrerEntry], true);
+      const referrerEntry = page.getByTestId("landing-referrer-link");
+      // The owner-approved concept (Dec 7) puts the search field and its commit on the first screen at
+      // 320x568 and 390x664; the referrer entry follows just below the fold at 320 (bottom 597 of 568),
+      // so it keeps the strict visible and horizontal checks without the first-screen ratio.
+      await capture(page, info, "landing", [search, page.getByRole("button", { name: "Search", exact: true })], true);
+      await capture(page, info, "landing-referrer", [referrerEntry]);
       await referrerEntry.click();
       expect(new URL(page.url()).searchParams.get("intent")).toBe("referrer");
       await capture(page, info, "referrer-initial", [page.getByLabel("Work email", { exact: true }), page.getByRole("button", { name: "Send my code", exact: true })], true);
@@ -152,7 +156,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       const referrerSignIn = await referrerContext.newPage();
       await referrerSignIn.setViewportSize(viewport);
       await referrerSignIn.goto("/");
-      await referrerSignIn.getByTestId("mobile-landing-referrer").click();
+      await referrerSignIn.getByTestId("landing-referrer-link").click();
       await referrerSignIn.getByLabel("Work email", { exact: true }).fill(SEEDED_REFERRER_EMAIL);
       await referrerSignIn.getByRole("button", { name: "Send my code", exact: true }).click();
       const verifyCode = referrerSignIn.getByRole("button", { name: "Verify & sign in", exact: true });
