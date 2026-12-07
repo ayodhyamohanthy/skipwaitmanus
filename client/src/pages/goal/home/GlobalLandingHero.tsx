@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
+import { Pause, Play } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { GLOBAL_LANDING } from "@shared/landingContent";
+import { SEARCH_QUERY_MAX } from "@shared/search";
 import { HeroLogoSlot } from "./HeroLogoSlot";
 import { LandingGlobe } from "./LandingGlobe";
 
@@ -36,8 +38,8 @@ export function LandingHeader() {
   };
   return (
     <header className="sw-width sw-header">
-      <Link href="/" className="sw-identity" aria-label="skipwait.me home">
-        <img className="sw-brand" src="/brand/lockup.svg" alt="skipwait.me" width="204" height="34" />
+      <Link href="/" className="sw-identity">
+        <img className="sw-brand" src="/brand/lockup.svg" alt="skipwait.me" width="204" height="34" />{" "}
         <span className="sw-beta">BETA</span>
       </Link>
       <div className="sw-header-actions">
@@ -65,14 +67,25 @@ function LandingSearchForm() {
   // A visitor can type into the prerendered snapshot's identical form while
   // the bundle is still loading; mounting must not eat that input. The
   // snapshot's inline script mirrors the value and focus into these globals.
-  const boot = () => (typeof window === "undefined" ? {} : window) as { __swLandingQuery?: string; __swLandingFocus?: boolean };
+  const boot = () => (typeof window === "undefined" ? {} : window) as {
+    __swLandingQuery?: string; __swLandingFocus?: boolean;
+    __swLandingSelectionStart?: number; __swLandingSelectionEnd?: number;
+  };
   const [q, setQ] = useState(() => boot().__swLandingQuery ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (boot().__swLandingFocus) {
-      inputRef.current?.focus();
-      boot().__swLandingFocus = false;
+    const snapshot = boot();
+    if (snapshot.__swLandingFocus) {
+      inputRef.current?.focus({ preventScroll: true });
+      const start = snapshot.__swLandingSelectionStart;
+      const end = snapshot.__swLandingSelectionEnd;
+      if (typeof start === "number" && Number.isFinite(start) && typeof end === "number" && Number.isFinite(end)) {
+        inputRef.current?.setSelectionRange(start, end);
+      }
+      snapshot.__swLandingFocus = false;
     }
+    delete snapshot.__swLandingSelectionStart;
+    delete snapshot.__swLandingSelectionEnd;
   }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -83,34 +96,36 @@ function LandingSearchForm() {
   // the page keeps one identifiable next step after mount for people, screen readers and agents.
   return (
     <form className="sw-search-form" role="search" aria-label="Company search" action="/explore" method="get" onSubmit={submit} data-testid="goal-next-step">
-      <label className="sw-sr" htmlFor="landing-company-search">Search companies</label>
+      <label className="sw-sr" htmlFor="landing-company-search">Search by company, job title or job link</label>
       <div className="sw-search-bar">
-        <input ref={inputRef} className="sw-search-input" id="landing-company-search" name="q" type="search" placeholder="Search companies" maxLength={120} autoComplete="off" value={q} onChange={event => setQ(event.target.value)} />
+        <input ref={inputRef} className="sw-search-input" id="landing-company-search" name="q" type="search" placeholder="Search companies" maxLength={SEARCH_QUERY_MAX} autoComplete="off" value={q} onChange={event => setQ(event.target.value)} />
         <button className="sw-primary" type="submit" data-g-primary="true">{GLOBAL_LANDING.seekerSubmit}</button>
       </div>
     </form>
   );
 }
 
-type Connection = { saveData?: boolean };
-type MotionState = "pre" | "running" | "paused" | "reduced" | "saver";
+type Connection = EventTarget & { readonly saveData?: boolean };
+type MotionConstraint = "pre" | "reduced" | "saver" | null;
 
 /**
- * The hero footer's motion control (concept: glyph Ⅱ/▷ + a label that says the state). Hidden until the
+ * The hero footer's motion control (an icon + a label that says the state). Hidden until the
  * page can honour it, so the static snapshot has no dead button and no unpausable loop: initial HTML shows
  * the first wordmark and a still globe. Reduced motion and data saver pin the control disabled with the
  * reason as its label. Hidden tabs and an off-screen stage pause the animation via data-landing-away.
  */
 export function LandingMotionToggle() {
-  const [state, setState] = useState<MotionState>("pre");
+  const [constraint, setConstraint] = useState<MotionConstraint>("pre");
+  const [manualPaused, setManualPaused] = useState(false);
+  const state = constraint ?? (manualPaused ? "paused" : "running");
   useEffect(() => {
     const root = document.documentElement;
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    const saveData = (navigator as Navigator & { connection?: Connection }).connection?.saveData === true;
-    if (reduced) { setState("reduced"); return undefined; }
-    if (saveData) { setState("saver"); return undefined; }
-    root.dataset.landingMotion = "running";
-    setState("running");
+    const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const connection = (navigator as Navigator & { connection?: Connection }).connection;
+    const onPreference = () => setConstraint(media?.matches ? "reduced" : connection?.saveData === true ? "saver" : null);
+    media?.addEventListener("change", onPreference);
+    connection?.addEventListener?.("change", onPreference);
+    onPreference();
     const away = new Set<string>();
     const sync = () => {
       if (away.size) root.dataset.landingAway = "true";
@@ -124,16 +139,25 @@ export function LandingMotionToggle() {
     document.addEventListener("visibilitychange", onVisibility);
     onVisibility();
     let observer: IntersectionObserver | undefined;
-    const stages = Array.from(document.querySelectorAll("[data-landing-stage]")).filter(node => node.getClientRects().length > 0);
+    const stages = document.querySelectorAll("[data-landing-stage]");
     if (typeof IntersectionObserver !== "undefined" && stages.length) {
+      const visible = new Set<Element>();
+      away.add("view");
+      sync();
       observer = new IntersectionObserver(entries => {
-        if (entries.some(entry => entry.isIntersecting)) away.delete("view");
+        for (const entry of entries) {
+          if (entry.isIntersecting) visible.add(entry.target);
+          else visible.delete(entry.target);
+        }
+        if (visible.size) away.delete("view");
         else away.add("view");
         sync();
       });
       stages.forEach(stage => observer?.observe(stage));
     }
     return () => {
+      media?.removeEventListener("change", onPreference);
+      connection?.removeEventListener?.("change", onPreference);
       document.removeEventListener("visibilitychange", onVisibility);
       observer?.disconnect();
       delete root.dataset.landingMotion;
@@ -142,6 +166,7 @@ export function LandingMotionToggle() {
   }, []);
   useEffect(() => {
     if (state === "running" || state === "paused") document.documentElement.dataset.landingMotion = state;
+    else delete document.documentElement.dataset.landingMotion;
   }, [state]);
   if (state === "pre") return null;
   const constrained = state === "reduced" || state === "saver";
@@ -150,10 +175,10 @@ export function LandingMotionToggle() {
     : state === "saver" ? GLOBAL_LANDING.saveDataLabel
     : state === "paused" ? GLOBAL_LANDING.resumeLabel
     : GLOBAL_LANDING.pauseLabel;
-  const glyph = state === "paused" ? "\u25B7" : "\u2161";
+  const Icon = state === "paused" ? Play : Pause;
   return (
-    <button type="button" className="sw-motion-control" disabled={constrained} aria-pressed={state !== "running"} aria-label={label} data-testid="landing-motion-toggle" onClick={() => setState(value => (value === "running" ? "paused" : "running"))}>
-      <span className="sw-motion-glyph" aria-hidden="true">{glyph}</span>
+    <button type="button" className="sw-motion-control" disabled={constrained} aria-pressed={state !== "running"} aria-label={label} data-testid="landing-motion-toggle" onClick={() => setManualPaused(value => !value)}>
+      <Icon className="sw-motion-glyph" width={12} height={12} aria-hidden="true" focusable="false" />
       <span className="sw-motion-label">{label}</span>
     </button>
   );

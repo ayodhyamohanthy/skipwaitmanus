@@ -3,7 +3,7 @@
 // /how-it-works proof content and the existing slim cookie bar; activation stays separate.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { assertGoalPage } from "@/test/goalPageContract";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -21,10 +21,12 @@ import GoalHowItWorks from "./goal/how-it-works/GoalHowItWorks";
 import CookieConsent from "@/components/CookieConsent";
 
 function setPhone(matches: boolean) {
+  const media = Object.assign(new EventTarget(), { matches, media: "(max-width: 640.98px)" });
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
-    value: (query: string) => ({ matches, media: query, addEventListener: () => {}, removeEventListener: () => {} }),
+    value: (query: string) => query.includes("max-width") ? media : { matches: false, addEventListener() {}, removeEventListener() {} },
   });
+  return (phone: boolean) => act(() => { media.matches = phone; media.dispatchEvent(new Event("change")); });
 }
 
 beforeEach(() => { Object.assign(auth, { isLoaded: true, isSignedIn: false }); window.localStorage.removeItem("skipwait:cookie-consent"); });
@@ -77,6 +79,26 @@ describe("MOBILE_LANDING_V2 switch", () => {
     expect(screen.getByText("Goal account router")).toBeTruthy();
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
   });
+
+  it.each([true, false])("keeps the same focused input and selection across desktop → phone → desktop (switch %s)", enabled => {
+    const resize = setPhone(false);
+    const memory = memoryLocation({ path: "/", record: true });
+    render(<Router hook={memory.hook}><HomeView mobileLandingEnabled={enabled} /></Router>);
+    const input = screen.getByPlaceholderText<HTMLInputElement>("Search companies");
+    fireEvent.change(input, { target: { value: "Stripe product engineer" } });
+    input.focus();
+    input.setSelectionRange(7, 14);
+    for (const phone of [true, false]) {
+      resize(phone);
+      expect(screen.getByPlaceholderText("Search companies")).toBe(input);
+      expect(input.value).toBe("Stripe product engineer");
+      expect(document.activeElement).toBe(input);
+      expect([input.selectionStart, input.selectionEnd]).toEqual([7, 14]);
+      expect(Boolean(screen.queryByTestId("goal-mobile-landing"))).toBe(enabled && phone);
+    }
+    fireEvent.click(screen.getByRole("button", { name: GLOBAL_LANDING.seekerSubmit }));
+    expect(memory.history?.at(-1)).toBe("/explore?q=Stripe%20product%20engineer");
+  });
 });
 
 describe("the phone landing", () => {
@@ -109,7 +131,7 @@ describe("the phone landing", () => {
     try {
       const memory = memoryLocation({ path: "/", record: true });
       render(<Router hook={memory.hook}><GoalMobileLanding /></Router>);
-      const input = screen.getByRole("searchbox", { name: "Search companies" });
+      const input = screen.getByRole("searchbox", { name: "Search by company, job title or job link" });
       expect((input as HTMLInputElement).value).toBe("Stripe analyst");
       expect(document.activeElement).toBe(input);
       fireEvent.click(screen.getByRole("button", { name: GLOBAL_LANDING.seekerSubmit }));
