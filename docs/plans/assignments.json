@@ -18457,6 +18457,7 @@
     "scripts/prerenderPublicPages.test.ts",
     "scripts/seoRouteCoverage.test.ts",
     "scripts/hreflang.test.ts",
+    "server/languageFunnel.test.ts",
     "server/sitemapRoutes.test.ts",
     "server/appTitle.test.ts",
     "client/public/llms.txt",
