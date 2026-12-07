@@ -4014,7 +4014,7 @@
    "row": "ROADMAP",
    "packet": "docs/plans/SEEKER-wait-expectation.md",
    "status": "todo",
-   "syncedTo": "D-438",
+   "syncedTo": "D-478",
    "epic": "ROADMAP",
    "tier": 2,
    "lane": "seeker-wait-ui",
@@ -4038,11 +4038,15 @@
     "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
     "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
     "design/goal-ui/content.json",
+    "shared/i18n/locales/es.json",
+    "shared/i18n/locales/pt.json",
+    "shared/i18n/locales/hi.json",
+    "shared/i18n/hi.test.ts",
     "design/goal-ui/captures/seeker-wait/**",
     "docs/plans/SEEKER-wait-expectation.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Independent account-scoped React Query, coarse historical wording and honest sparse/offline states; no Send dependency or availability oracle. Existing goal UI/i18n, 1280/390/320 captures; switch stays off."
+   "note": "Independent account-scoped React Query, coarse historical wording and honest sparse/offline states; no Send dependency or availability oracle. Existing goal UI/i18n, including selectable es/pt and hidden Hindi parity, with 1280/390/320 captures. Checked D-438 through D-478; metric and privacy rules unchanged. Build ahead only: the measured backend/index prerequisite in packet section 10.1 remains unfinished despite its merged documentation carrier; keep PR #2352 draft and the switch off until actual dependency acceptance."
   },
   {
    "id": "SEEKER-wait-expectation",
