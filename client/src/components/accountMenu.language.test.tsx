@@ -44,12 +44,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 
 describe("account-menu language choice", () => {
-  it("adds no Language entry for the actual English-only registry", async () => {
+  it("adds a Language entry for the actual reviewed registry (en, es, pt)", async () => {
     render(<AccountMenu />);
     await openMenu();
-    expect(screen.queryByRole("menuitem", { name: "Language" })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Language" })).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Language" }));
+    const picker = await screen.findByRole("combobox", { name: "Language" });
+    expect(within(picker).getAllByRole("option").map(option => [option.textContent, option.getAttribute("lang")])).toEqual([["English", "en"], ["español", "es"], ["Português (Brasil)", "pt"]]);
   });
 
   it.each([{ loaded: false, signedIn: false }, { loaded: true, signedIn: false }])("keeps private menu controls absent for auth state %j", state => {
