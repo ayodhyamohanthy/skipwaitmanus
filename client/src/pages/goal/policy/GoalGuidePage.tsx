@@ -5,17 +5,30 @@
 // Prerendered and fetch-free (GoalStaticFrame only).
 import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
 import { relatedGuides, type Guide } from "@/content/guides";
+import { HI_GUIDES, HI_LABELS } from "@/content/guidesHi";
+import { hreflangFor } from "@shared/hreflang";
 import { publicRoute, type PublicRoute } from "@shared/publicRoutes";
 import { GoalBreadcrumbs } from "./GoalPolicyPage";
 
+const EN_LABELS = { faqHeading: "Questions people ask", relatedHeading: "Related reading", relatedLabel: "Other guides" } as const;
+
 export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRoute }) {
+  const hindi = route.lang === "hi";
+  const labels = hindi ? HI_LABELS : EN_LABELS;
+  const related = hindi ? HI_GUIDES.filter(candidate => candidate.route !== guide.route) : relatedGuides(guide);
+  const twin = hreflangFor(route.route)?.find(item => item.hreflang === (hindi ? "en" : "hi"));
   return (
-    <GoalStaticFrame>
+    <GoalStaticFrame chromeLang={hindi ? "en" : undefined}>
       <div data-testid="goal-policy" data-skipwait-screen={guide.route}>
         <GoalBreadcrumbs path={route.route} />
         <header className="mt-6">
-          <h1 className="text-g-display text-g-ink">{route.title}</h1>
+          <h1 className="text-g-display text-g-ink">{route.h1 ?? route.title}</h1>
           <p className="mt-3 text-g-body text-g-ink-2">{guide.intro}</p>
+          {twin ? (
+            <p className="mt-3 text-g-meta text-g-ink-2">
+              <a href={twin.path} hrefLang={twin.hreflang} lang={twin.hreflang} className="underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{hindi ? "Read this guide in English" : "हिंदी में पढ़ें"}</a>
+            </p>
+          ) : null}
         </header>
         {guide.sections.map(section => (
           <section key={section.heading} className="mt-8 border-t border-g-hairline pt-6">
@@ -27,7 +40,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
           </section>
         ))}
         <section aria-labelledby={`${guide.route}-faq`} className="mt-10 border-t border-g-hairline pt-6">
-          <h2 id={`${guide.route}-faq`} className="text-g-heading text-g-ink">Questions people ask</h2>
+          <h2 id={`${guide.route}-faq`} className="text-g-heading text-g-ink">{labels.faqHeading}</h2>
           <dl className="mt-4 space-y-4">
             {guide.faq.map(entry => (
               <div key={entry.question}>
@@ -37,10 +50,10 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
             ))}
           </dl>
         </section>
-        <nav aria-label="Other guides" className="mt-10 border-t border-g-hairline pt-6">
-          <h2 className="text-g-label text-g-ink-2">Related reading</h2>
+        <nav aria-label={labels.relatedLabel} className="mt-10 border-t border-g-hairline pt-6">
+          <h2 className="text-g-label text-g-ink-2">{labels.relatedHeading}</h2>
           <ul className="mt-3 grid gap-3">
-            {relatedGuides(guide).map(sibling => (
+            {related.map(sibling => (
               <li key={sibling.route}>
                 <a href={sibling.route} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{publicRoute(sibling.route)?.title}</a>
                 <span className="block text-g-meta text-g-ink-2">{sibling.summary}</span>

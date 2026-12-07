@@ -14,10 +14,10 @@ on:
         options: [both, seeker, referrer, employer, all]
         default: both
       mode:
-        description: "navigate, journeys (demo only, no money), passkey (demo seeker), a11y (read-only axe and keyboard journeys), network, or referrer-journey (demo referrer through the UI, no money)"
+        description: "navigate, journeys, passkey, a11y, network, referrer-journey, or seeker-journey (manual demo UI journeys; no payment)"
         required: false
         type: choice
-        options: [navigate, journeys, passkey, a11y, network, referrer-journey]
+        options: [navigate, journeys, passkey, a11y, network, referrer-journey, seeker-journey]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   live-qa:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'seeker-journey') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     # QA-auto-issues (D-409): each QA job may update only its own keyed bug issues.
     permissions:
@@ -212,7 +212,7 @@ jobs:
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
-        run: node scripts/live-qa-referrer-journey.mjs
+        run: pnpm exec tsx scripts/live-qa-referrer-journey.mjs
       - name: File referrer journey bugs
         if: ${{ always() }}
         env:
@@ -225,6 +225,59 @@ jobs:
         with:
           name: live-qa-referrer-journey-${{ steps.referrer_journey.outputs.web_sha || github.run_id }}
           path: live-qa/referrer-journey/
+          retention-days: 14
+
+  # QA-seeker-journey-live: exact demo actors, actual UI send/withdraw, run-bound cleanup and keyed ledger.
+  seeker-journey:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'seeker-journey'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Drive the seeker UI journey
+        id: seeker_journey
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: pnpm exec tsx scripts/live-qa-seeker-journey.mjs
+      - name: File seeker journey bugs
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/qa-file-bugs.mjs live-qa/seeker-journey/summary.json
+      - name: Upload seeker journey evidence
+        if: ${{ always() && hashFiles('live-qa/seeker-journey/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-seeker-journey-${{ steps.seeker_journey.outputs.web_sha || github.run_id }}
+          path: live-qa/seeker-journey/
           retention-days: 14
 
   # QA-slow-network: phone budgets and a cleaned-up demo-seeker offline retry.

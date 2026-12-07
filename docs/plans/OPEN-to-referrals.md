@@ -36,7 +36,7 @@ Pilot at a few directory companies for two weeks, decided up front. Pass: opt-in
 | OPEN-metrics | 2 | OPEN-schema | `shared/openToReferralsMetrics.ts`, `shared/openToReferralsMetrics.test.ts`, `server/openToReferralsMetrics.ts`, `server/openToReferralsMetrics.test.ts`; admin route/panel scope added before later integration |
 | OPEN-release | 1 | all above | `shared/openToReferrals.ts` (switch and allowlist only), captures under `design/goal-ui/captures/open-to-referrals/` |
 
-Contracts first (AGENTS.md "Lock contracts before logic"): the contracts row writes the Zod schemas, the exact DDL blueprint the migration copies (consents, targets, interests; unique open interest per referrer-seeker pair; weekly cap enforced in the write transaction, race-safe), the card field list and the event names. The migration is additive with no backfill and is accepted in production before schema-dependent code lands. Every route: verified identity first, ownership predicates on every read and write, cross-user access tests, rate limits, `private, no-store`. Every UI: loading, empty, error and offline states, captures at 1280 and 390.
+Contracts first (AGENTS.md "Lock contracts before logic"): the contracts row writes the Zod schemas, exact DDL blueprint (consents, targets, interests; unique open pair; transactional weekly cap), card fields and event names. The additive migration has no backfill and is accepted before schema-dependent code. Routes use verified identity, ownership predicates, rate limits, strict private responses and cross-user tests. The referrer service/store adapter must revalidate privacy inputs transactionally; external block and work-email writers do not share an OPEN mutex, so safe locking/gap reads and real-MySQL concurrency proof are mandatory. Register routes in `server/_core/index.ts` only after that adapter is safe; report blocked if it cannot be proven. UI covers loading, empty, error and offline states, with 1280/390 captures.
 
 ## OPEN-contracts handoff (D-425; implementation remains off)
 
@@ -65,6 +65,17 @@ Ruling on the `OPEN-seeker-optin` block. Binding on OPEN-seeker-optin, OPEN-refe
 5. **One validator for preview and grant.** A no-write preview route runs the same schema and the same own-employer, pilot, directory, open-role and 5-by-10 checks. The grant re-runs them under its locks and refuses whole (409, no partial write) when anything changed since the preview. No preview token is stored. The consent box is unticked and disabled until the preview for the current selection is on screen, and unticks when the selection changes.
 
 Tests the seeker row adds for this: preview and grant refuse the same bodies for the same reasons; a role closed between preview and grant gives 409 with no consent or target row; the preview response contains no count and no variant flag; the consent box cannot be ticked before the preview renders and unticks on a selection change. Tests the cards row adds: a profile edited after the grant does not change the card; a field outside the schema never leaves the server; a grant under an older policy version returns no card.
+
+Pure evaluator boundary: `server/openToReferralsCards.ts` exports strict
+`openReferralCohortSnapshotSchema` and `evaluateOpenReferralCohort(snapshot)`.
+The caller supplies complete history and canonical-alias eligibility/work-email,
+block and open-role data before pagination; consent alone supplies profile/targets.
+Results are internal, one per latest consent, ordered by canonical person id.
+Non-withheld results expose `eligibleRoleIds` for the write's chosen-target check;
+matched results retain all `matchedRoles` and select the lowest eligible matched
+role id for display. `projectOpenReferralCard(cardRef, evaluation)` returns only
+a strict shared card or null. Grant bindings, locked fresh re-evaluation and role
+membership enforcement remain the runtime callers' responsibility.
 
 ### Exact additive DDL blueprint for OPEN-migration
 
@@ -240,6 +251,61 @@ broad run without claiming a full pass. Exact-head required CI, real-MySQL journ
 and canonical release readiness remain required. No test timeout or assertion was
 changed to hide that result.
 
+### OPEN-seeker-optin continuation receipt — December 5, 2026
+
+Primary `GPT-6.1 Sol · 6bde` read D-425–D-468 against preflight main
+`217dc274a4a7c3754e7c0b26a081e0bd8bc68490`, plus `docs/BRIEF.md`,
+`docs/PRD.md`, `AGENTS.md`, `docs/BUILD_CONTINUITY.md`, `COLLABORATION.md`,
+`docs/DELEGATION.md`, `DESIGN.md`, `docs/MAGIC_GAUGE.md` and `docs/AGENT_READY.md`.
+Prior claim `cf251395b` and takeover `c862bbc7f` contain only empty markers;
+integration `80764f649` matches that main's content. Remote PR search is pending.
+The bound goal is explicit private seeker consent for chosen directory companies
+and open roles. D-460/D-461 govern separate RSEARCH rows; D-425 remains this row's
+scope. Full implementation, preview binding and acceptance are **UNVERIFIED**.
+`OPEN_TO_REFERRALS_ENABLED = false`; the pilot list is empty.
+
+**D-437 10/10 precheck (to prove):**
+
+- Keyboard and screen-reader completion at 1280 desktop and 390/320 phone widths;
+  readable in every supported language (currently English), with controlled
+  country selection for any country, never free text.
+- Consent starts unchecked; the D-471 maximum-fields anonymous preview precedes
+  the grant. Exclude own employer across every canonical alias, blocked pairs and
+  unsafe viewer cohorts; bind idempotency to the canonical owner and validated body.
+- Immediate serialized revocation invalidates grants and closes open interests;
+  stale roles refuse without partial effects.
+- Loading, empty, error, slow-network and offline states retain choices; only a
+  user-requested retry, revalidated before writing, can submit them. Switch off
+  means no data reads or UI. No price, login, legal or migration change.
+
+**Human:** After a sent request or in Settings, a seeker wants more genuine
+opportunities, fears employer exposure and loss of control, and expects to choose
+who may find them. Self-determination (Ryan & Deci 2000) and uncertainty reduction
+(Hirsh, Mar & Peterson 2012), as named in `docs/PSYCHOLOGY.md`, support explicit
+choices, a maximum-fields preview and immediate revocation: what they would thank us for.
+
+**Historical Technical ruling needed — resolved by D-471:** This checkpoint
+asked how a company's exact preview could represent variants that differ by
+viewing referrer, and bind approval so later reads cannot widen it. The prior
+actual-variant promise is superseded by D-471's maximum-fields preview above.
+Primary checked `shared/openToReferrals.ts:47–55` and all six models in
+`drizzle/schema.ts:1813–1938`, finding no separately stored approved variant or
+field ceiling; `bodyHash` bound validated-input replay, not a stored preview.
+D-471 resolves the ruling: the consent row plus its targets and `bodyHash` is the
+durable approved ceiling, and cohort/viewer filters may only remove fields.
+No new storage is required and no technical-ruling block remains. Runtime
+implementation and acceptance remain unverified.
+
+**Historical Recommendation only, not adopted — superseded by D-471:** The prior
+proposal called for multiple-viewer preview semantics, a shared viewer-filtered
+cohort evaluator, typed actor/selection/policy/expiry-bound confirmation and a
+durable approved field set per company/role (or an explicitly chosen viewer).
+D-471 does not adopt the extra stored field set or preview token: preview and
+grant share one validator, grant revalidates under locks, and existing consent
+and target rows set the disclosure ceiling. The shared viewer-filtered evaluator
+remains required for card reads and interest writes. Immutable 0131 is unchanged;
+this historical recommendation grants no migration or production-write permission.
+
 ## OPEN-metrics aggregate boundary — December 5, 2026
 
 D-425 through D-473 checked; D-471 changes preview/card rows, while D-472/D-473
@@ -332,8 +398,16 @@ The source reader must preserve nulls/gaps and later prove query completeness;
 this contract cannot certify it. Route/UI, exact-release CI and signed-in
 1280/390 journeys remain the following step, after their exact paths enter scope.
 
+## OPEN-referrer-cards executable implementation plan
+
+Paths: `server/openToReferralsReferrerRoutes.ts`, `server/openToReferralsReferrerRoutes.test.ts`, `server/openToReferralsReferrerService.ts`, `server/openToReferralsReferrerService.test.ts`, `server/openToReferralsReferrerStore.ts`, existing `server/openToReferralsCards.ts`/`server/openToReferralsCursor.ts`, `server/_core/index.ts`, `client/src/components/referrer-home/OpenCandidates.tsx`, `OpenCandidateInterest.tsx`, `openCandidates.test.tsx`, and `GoalReferrerHome.tsx` (mount only). Signatures: `registerOpenToReferralsReferrerRoutes(app: Express, deps: OpenReferralReferrerRouteDeps): void`; `createOpenToReferralsReferrerService(options: OpenReferralReferrerServiceOptions): OpenReferralReferrerService` (`cards`, `roles`, `createInterest`); store `transaction<T>(operation: (tx: OpenReferralReferrerTransaction) => Promise<T>): Promise<T>` (interface only; add adapter here). Existing helpers: `evaluateOpenReferralCohort(input: OpenReferralCohortSnapshot): readonly OpenReferralEvaluation[]`, `projectOpenReferralCard(cardRef: string, evaluation: OpenReferralEvaluation): OpenReferralCard | null`, `createOpenReferralCursorCodec(rootSecret: string): OpenReferralCursorCodec`. `OpenCandidates` props are `{companyDomain: string; companyName: string}` per its existing test.
+
+Keep switch false and pilot empty; use current work-email verification, no new age cutoff. 0131 adds no mutex shared with external block/work-email writers: prove safe locking/gap-range reads and concurrent changes on real MySQL or report blocked. Register routes only after the real adapter passes this gate. Test off/auth/rate/schema refusals; D-471 ceiling, policy, privacy filters and k; cursor scope/staleness; role ownership, replay, pair/quota races/rollback; real-MySQL isolation and cross-user behavior; UI privacy, loading/empty/error/offline and lost-response retry. No activation or production proof is implied.
+
 ## Status
+- OPEN-referrer-cards: integration and compatibility fix complete — GPT-6.1 Sol · f7df — 2026-12-06 — carrier [draft PR #2194](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2194), `agent/queue/open-referrer-cards`: shared contracts, filtered cohort evaluator and signed cursor implemented; focused suites 192/192, evaluator suite 40/40, and `pnpm check` green. Actual routes/services/UI, required CI and signed-in/live acceptance remain unverified; switch off, pilot list empty.
 - OPEN-metrics: takeover — GPT-6.1 Sol · d626 — 2026-12-05 — `agent/queue/open-metrics` at `6bbdcfcb1`: strict aggregate contract and source-injected pure calculator; red-first 2 missing-module suites, then focused 16/16, `pnpm check` and whitespace check passed. Drizzle reads, private admin route/panel, required CI and signed-in/live proof remain unimplemented/unverified; feature off, no commit or publication by this worker.
+- OPEN-seeker-optin: current-main integration/implementation under way — Codex GPT-6 · de10 — 2026-12-06 — `agent/session/de10-open-seeker-optin`: integrating `origin/main` `27d24e590`; historical preview block resolved by D-471 maximum-fields preview; runtime/UI/CI and acceptance UNVERIFIED; `OPEN_TO_REFERRALS_ENABLED = false`, pilot list empty.
 - OPEN-contracts: built — Cline GPT-6 · b421 — 2026-12-01 — `agent/queue/open-contracts`: strict shared contracts, 55 contract tests and six-table migration blueprint; 64 focused tests, typecheck and repository audits passed; full gate and protected PR CI pending, feature off.
 - OPEN-migration: make green — GPT-6.1 Sol · 1af9 — December 2, 2026 — [#1876](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1876): replay metadata and FK drift setup repaired without changing the six-table DDL; all 17 isolated real-MySQL 8.0.46 scenarios pass, including partial/replay, drift refusal, concurrent pair uniqueness and quota rollback. Required CI and production checksum acceptance pending; feature off.
 - OPEN-schema: built — Codex GPT-6 · 6f78 — 2026-12-03 — `agent/queue/open-schema`: recovered six 0131 models and read-only readiness declarations; red-first 15 failures, focused 250/250, typecheck/build/audits passed; full local suite hit an unchanged picker timeout, protected CI/MySQL journeys/live readiness pending; feature off.

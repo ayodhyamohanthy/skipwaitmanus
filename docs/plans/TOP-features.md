@@ -22,6 +22,8 @@ The packet requires the current accepting account, a post-acceptance/non-closed 
 
 **10/10 proof checklist:** default-off parity; success/missing/Unicode/long-value and invalid-boundary contracts; pre-acceptance, other-viewer, revoked-file, offline and failed-refresh suppression; repeated copies, clipboard denial/missing API and keyboard/live-region feedback; 1280/390/320 captures with no overflow or second primary action. Supported language remains English; seeker text is preserved in any script. Slow or failed optional careers lookup cannot block the packet. Production enablement, canonical signed-in acceptance and accept-to-Referred metric comparison remain separate release work.
 
+**Release QA scope (441a):** `scripts/liveQaReferralPacket.mjs` and `scripts/liveQaReferralPacket.test.ts` add a field-free DOM/clipboard checker and deterministic tests; `scripts/live-qa-referrer-journey.mjs` uses the real `REFERRAL_PACKET_ENABLED` source switch for pending, accepted and ended checks at 320/390/1280. Off requires DOM absence; on plus accepted requires one visible packet, one primary commit, an authorized résumé link, exact copy controls, keyboard/repeated-copy feedback and the original fixture reasons in the clipboard. `.github/workflows/live-qa.yml` launches this runner with the existing `pnpm exec tsx` so its shared TypeScript source import and extensionless dependencies resolve; `scripts/liveQaWorkflows.test.ts` updates only the matching invocation literal in the existing password-masking-order assertion. No new flag, permission, identity, money or cleanup path is introduced. An off run proves only the dark baseline; canonical signed-in on-state proof and the 24-hour Sentry watch remain required before activation.
+
 **Community input:** searched https://21st.dev/community/components/s/copy-button.md and inspected https://21st.dev/@ncdai/components/copy-button.md on December 5. Its MIT clipboard pattern requires motion and adds audio/haptic behavior; no source or dependency was imported. Existing `GoalButton`, Lucide and native clipboard meet the contract with less runtime cost.
 
 
@@ -92,6 +94,49 @@ remain usable above the fixed navigation; a full-page capture's fixed bar can cr
 content at the original viewport boundary. Typecheck, focused regressions, build
 and exact required CI are recorded on [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122).
 
+Parent completion reconciled December 7: GPT-6.1 Sol · c9a7's 121-test build and
+GPT-6.1 Sol · aebd's 68-test Goal boundary repair remain in that PR's history.
+Final head `4d23027380583af99468bb352d83b262330250fe` merged as
+`5542d59be2bfec0c328efc15b0fab9ca6904202c`.
+[Final CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47542954658),
+[merge CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47543516745),
+[API](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47543516906) and
+[Pages](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47543516860)
+succeeded. The [December 5 handoff](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122#issuecomment-7442067620)
+records canonical frontend/API identities at the merge SHA and the similar route's
+404/no-store; its landed report was refused by the workspace-sync guard. This
+completes the dark implementation only. The release carrier, dependency and prior
+captures remain; enabled canonical acceptance is still unverified.
+
+### SEEKER-meanwhile-release staged execution (December 7; D-200/D-434/D-456/D-475)
+
+1. **Preflight.** Prepare the release branch/PR while completion stays held and
+   source stays `MEANWHILE_ENABLED=false`. Verify real valid target/candidate
+   company coverage, fresh open jobs, title/location filtering and retention of
+   the original request. Exercise signed-in and signed-out success, empty, error
+   and offline states at 320/390/1280 with keyboard/screen-reader checks and
+   readable long/Unicode text. Existing fixtures and the preview transform support
+   regression checks; they cannot count as canonical or signed-in proof.
+2. **Verification deployment.** After preflight, the assigned release builder
+   uses existing D-200/D-434 authority for the separate enabled verification
+   deployment through current green exact required CI, protected merge and normal
+   deploy gates. No new founder or model-specific approval gate is introduced;
+   only actual founder-reserved matters require founder action. Record canonical
+   frontend and API identities against their separate expected SHAs. This docs
+   update neither flips nor certifies activation.
+3. **Final acceptance.** Capture the real on-state journeys on canonical company
+   pages at all three widths and retain the original request through optional
+   failures. After actual enabled deployment, start and complete a full 24-hour
+   production Sentry watch for both `skipwait/skipwait-webapp` and
+   `skipwait/skipwait-backend`, scoped explicitly to each expected release and an
+   absolute UTC start/end. Record results and the rollback decision; bounded,
+   empty, short or off-state reads cannot prove a clean 24 hours. Scoped read
+   access was verified December 7; autodetection error 22 was unspecified-project
+   input, so missing evidence alone is no founder-account dependency. Failed
+   acceptance returns `MEANWHILE_ENABLED=false` through normal protected rollback.
+   Ordinary CI/live/money/privacy gates remain; escalate only a demonstrated
+   founder-reserved device/account step. Keep release todo until all proof passes.
+
 ## 3. `MATCH-best-bets`: your best referral bets, before you type (seeker, Tier 2, after `SEARCH-jobs-index`)
 
 **Human:** a seeker with a résumé but no clear list of where to aim. They want to know where they'd be a strong candidate and where someone can actually refer them. They fear spraying requests and being ignored. They expect the product to know them after one upload. **Principle:** intent before they type (D-442 gauge 1); endowed progress; the IKEA effect (they pick, we suggest).
@@ -108,7 +153,8 @@ and exact required CI are recorded on [PR #2122](https://github.com/ayodhyamohan
 
 ## Status
 
+- REFER-packet-release: in progress — GPT-6.1 Sol · 441a — 2026-12-06 — QA checker and existing journey wiring based on `b4468d979`; missing-helper red reproduced, 3 focused suites/56 tests, both JavaScript syntax checks, `tsx` runner-import smoke, `pnpm check` and `git diff --check` pass; draft PR #2160 carries the release checkpoint, canonical QA not yet rerun; prior PR #2135 merged, dark baseline retained; canonical signed-in on-state and 24h Sentry proof still unverified; `REFERRAL_PACKET_ENABLED=false`.
 - REFER-packet: registration repair — GPT-6.1 Sol · 8092 — 2026-12-05 — PR #2135; fixes the established registration misses (initial baseline 3 failed/73 passed) and preserves the existing DiscoveredCompaniesView entry; focused run 6 suites/123 tests, `pnpm check` and `git diff --check` pass; PR CI/landing and canonical activation remain unverified, switch off.
 - Dec 3 2026: registered by Claude Code · a746 (D-456). No switch is turned on by this packet.
-- SEEKER-meanwhile: GPT-6.1 Sol · c9a7 — 2026-12-05 — dark API/UI built on [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122); 121 focused tests, typecheck, token/migration/trigger guards, build, isolated MySQL HTTP and 1280/390/320 browser proof pass; required CI, canonical dark-release and activation unverified.
-- SEEKER-meanwhile: GPT-6.1 Sol · aebd — 2026-12-05 — registered only `pages/explore/MeanwhileCompanies.tsx` in the Goal boundary registry (D-456) on [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122); exact boundary failure reproduced, 68 focused tests and `git diff --check` pass; typecheck unverified after runner interruptions; required CI, canonical dark-release and activation unverified; `MEANWHILE_ENABLED=false`.
+- SEEKER-meanwhile: dark implementation done — GPT-6.1 Sol · c9a7 / aebd — 2026-12-07 — [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122) merged `5542d59be`; exact green CI/deploy links and [canonical dark proof](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122#issuecomment-7442067620) above; fixture/build/repair history retained; activation unverified.
+- SEEKER-meanwhile-release: execution ruling — GPT-6.1 Sol · d3dc — 2026-12-07 — [parent #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122) reconciled; retained release todo follows preflight → protected verification deployment → enabled canonical captures + actual release-specific 24h Sentry watch; scoped reads verified, acceptance pending; `MEANWHILE_ENABLED=false`.
