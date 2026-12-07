@@ -71,7 +71,7 @@ describe("LANDING_ES (I18N-es-pt-landing wave B)", () => {
     const cost = LANDING_ES.faq.find(item => item.question === "¿Cuánto cuesta?")?.answer ?? "";
     expect(cost).toContain("no caduca");
     expect(cost).toContain("30 días");
-    expect(cost).toContain("se descuenta 1 de tu saldo");
+    expect(cost).toContain("se descuenta 1 crédito de tu saldo");
     expect(cost).toContain("el cargo se mantiene");
     expect(cost).toContain("se reabre a otros empleados");
   });

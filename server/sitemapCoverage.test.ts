@@ -10,6 +10,8 @@ const sitemapFunction = readFileSync(new URL("../functions/sitemap.xml.ts", impo
 describe("public crawl coverage", () => {
   const advertised = STATIC_ROUTES.map(route => route.path);
   const prerendered = new Set(["/", "/es", "/pt-br", ...PUBLIC_PAGES.map(page => page.route), ...publicSnapshots().map(page => page.route)]);
+  // "/es" is prerendered by the landing snapshot step, like "/" (I18N-es-pt-landing wave B).
+  const prerendered = new Set(["/", "/es", ...PUBLIC_PAGES.map(page => page.route), ...publicSnapshots().map(page => page.route)]);
 
   it("gives crawlers a static page for every public route the sitemap advertises", () => {
     for (const path of advertised) expect(prerendered.has(path), `${path} is advertised in the sitemap but has no prerendered HTML`).toBe(true);

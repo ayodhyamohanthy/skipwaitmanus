@@ -167,7 +167,7 @@ export function LandingFooter() {
       </div>
       <div className="border-t border-g-ink-3/30" data-testid="footer-featured-on">
         <div className="mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-6 gap-y-4 px-5 py-6 gdesk:px-8">
-          <span className="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">Featured on</span>
+          <span className="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">{content.global.featuredOnLabel}</span>
           <a href="https://startupbase.io/products/skipwait-me?utm_source=startupbase&utm_medium=badge&utm_campaign=launch-badge-light" target="_blank" rel="noopener noreferrer">
             <img src="https://statics.startupbase.io/site/badges/launched-on-sb.svg" alt="Launched on StartupBase" height={55} style={{ height: 55, width: "auto" }} loading="lazy" decoding="async" />
           </a>
@@ -179,7 +179,7 @@ export function LandingFooter() {
       <div className="border-t border-g-ink-3/30">
         <div className="mx-auto flex max-w-[1120px] items-center justify-between px-5 py-5 text-[13px] opacity-60 gdesk:px-8">
           <span>skipwait.me</span>
-          <span>Made with care, in beta.</span>
+          <span>{content.global.madeWithCare}</span>
         </div>
       </div>
     </footer>

@@ -232,6 +232,19 @@ export const GLOBAL_LANDING = {
   choice: ["Employees choose whether to refer.", "Requests may wait."],
   seekerSubmit: "Search",
   seekerPlaceholder: "Search companies",
+  /** Header nav + menu (chrome). English bytes are the design's; locale twins translate them. */
+  navHowItGoes: "How it goes",
+  navFairRules: "Fair rules",
+  navGiveReferral: "Give a referral",
+  menuLabel: "Menu",
+  /** Cookie banner (chrome). */
+  cookieStrong: "Cookies, honestly.",
+  cookieBody: "Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads.",
+  cookieAcceptAll: "Accept all",
+  cookieEssential: "Essential only",
+  /** Footer badges (chrome). */
+  featuredOnLabel: "Featured on",
+  madeWithCare: "Made with care, in beta.",
   beforeSignin: "Explore before signing in.",
   referrerLink: "I can refer at my company",
   qualifier: ["Illustrative company logos", "Referrer availability varies", "No employer endorsement."],
@@ -280,6 +293,16 @@ export type LandingGlobalContent = {
   choice: readonly string[];
   seekerSubmit: string;
   seekerPlaceholder: string;
+  navHowItGoes: string;
+  navFairRules: string;
+  navGiveReferral: string;
+  menuLabel: string;
+  cookieStrong: string;
+  cookieBody: string;
+  cookieAcceptAll: string;
+  cookieEssential: string;
+  featuredOnLabel: string;
+  madeWithCare: string;
   beforeSignin: string;
   referrerLink: string;
   qualifier: readonly string[];

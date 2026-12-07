@@ -23,10 +23,10 @@ const FIRST_PACK_INR = firstPackClaim("INR") ?? "nuestro paquete más pequeño";
 const FIRST_PACK_USD = firstPackClaim("USD") ?? "nuestro paquete más pequeño";
 
 /** The enabled-variant credit rule (D-063): kept whole in the FAQ, mirroring CREDIT_RULE. */
-const CREDIT_RULE_ES = `Una solicitud de referido en una empresa donde todavía no hay un empleado verificado disponible espera sin costo y no caduca. Si ha esperado más de ${RECONFIRM_AFTER_DAYS} días cuando un empleado verificado llega a poder verla, te pedimos que la confirmes una vez antes de que se envíe o se cobre. En el momento en que un empleado verificado puede ver tu solicitud de referido, se descuenta 1 de tu saldo; si tu saldo está vacío en ese momento, retenemos la solicitud de referido hasta que añadas saldo. Permanece abierta hasta que alguien la responde o la retiras. El cargo se reembolsa una vez si la retiras antes de que alguien la tome, solo si tu saldo o cuota original no ha caducado, terminado o sido revocado y tiene espacio para el reembolso. Una vez que alguien toma la solicitud de referido, el cargo se mantiene, incluso si esa persona declina. Si una solicitud de referido aceptada no se marca como referida a tiempo, o quien refiere se retira, la solicitud de referido se reabre a otros empleados con su cargo intacto, y el cargo se reembolsa si entonces la retiras, solo si tu saldo o cuota original no ha caducado, terminado o sido revocado y tiene espacio para el reembolso.`;
+const CREDIT_RULE_ES = `Una solicitud de referido en una empresa donde todavía no hay un empleado verificado disponible espera sin costo y no caduca. Si ha esperado más de ${RECONFIRM_AFTER_DAYS} días cuando un empleado verificado llega a poder verla, te pedimos que la confirmes una vez antes de que se envíe o se cobre. En el momento en que un empleado verificado puede ver tu solicitud de referido, se descuenta 1 crédito de tu saldo; si tu saldo está vacío en ese momento, retenemos la solicitud de referido hasta que añadas saldo. Permanece abierta hasta que alguien la responde o la retiras. El cargo se reembolsa una vez si la retiras antes de que alguien la tome, solo si tu saldo o cuota original no ha caducado, terminado o sido revocado y tiene espacio para el reembolso. Una vez que alguien toma la solicitud de referido, el cargo se mantiene, incluso si esa persona declina. Si una solicitud de referido aceptada no se marca como referida a tiempo, o quien refiere se retira, la solicitud de referido se reabre a otros empleados con su cargo intacto, y el cargo se reembolsa si entonces la retiras, solo si tu saldo o cuota original no ha caducado, terminado o sido revocado y tiene espacio para el reembolso.`;
 
 const FAQ_ES: LandingContent["faq"] = [
-    { question: "¿Es skipwait.me un portal de empleo público?", answer: "No. Una solicitud de referido solo la ven los empleados verificados de la empresa del enlace del puesto que pegas, y tu currículum permanece privado." },
+    { question: "¿Es skipwait.me un portal de empleo público?", answer: "No. Una solicitud de referido solo la ven los empleados verificados de la empresa del enlace de empleo que pegues, y tu currículum permanece privado." },
     { question: "¿Quién puede revisar mi solicitud?", answer: "Solo empleados que verificaron un correo de empresa de ese empleador. Ven el puesto y tu nota breve. Tu nombre y tu currículum permanecen ocultos hasta que un empleado acepta referirte." },
     { question: "¿Cuánto cuesta?", answer: `3 referidos gratis cada mes; las solicitudes de referido extra usan tu saldo. Quienes refieren nunca reciben dinero ni te piden dinero. Los créditos de referido extra se venden en paquetes únicos (desde ${FIRST_PACK_INR} en India, ${FIRST_PACK_USD} en otros países) y nunca caducan. ${CREDIT_RULE_ES}` },
     { question: "¿Un referido garantiza una entrevista?", answer: "No. Los empleados eligen si ayudar, y un referido nunca garantiza una entrevista, una oferta ni un empleo. Puedes retirar una solicitud no reclamada en cualquier momento." },
@@ -34,7 +34,7 @@ const FAQ_ES: LandingContent["faq"] = [
 
 export const LANDING_ES: LandingContent = {
   title: "Consigue un referido de un empleado verificado",
-  summary: "Con un referido es mucho más probable conseguir una entrevista. skipwait.me es la plataforma donde empleados verificados refieren candidatos.",
+  summary: "skipwait.me es una plataforma de referidos de empleo donde empleados verificados refieren candidatos.",
   h1Lines: ["Referidos de trabajo privados.", "Una vía más humana"],
   h1: "Referidos de trabajo privados. Una vía más humana.",
   heroLeadParts: ["Conecta con personas dentro de las empresas donde quieres entrar.", "Una presentación real. No otra solicitud al vacío."],
@@ -85,7 +85,7 @@ export const LANDING_ES: LandingContent = {
     { href: "/es/como-pedir-un-referido", label: "Cómo pedir un referido", summary: "Cinco pasos para pedir un referido de trabajo con educación, con qué enviar y cuándo dar seguimiento." },
     { href: "/how-to-get-a-referral-without-knowing-anyone", label: "Cómo conseguir un referido sin conocer a nadie", summary: "Vías hacia un referido cuando no conoces a nadie en la empresa, de exalumnos a empleados verificados." },
     { href: "/linkedin-referral-message-examples", label: "Ejemplos de mensajes de referido para LinkedIn", summary: "Cuatro mensajes de solicitud de referido para LinkedIn para distintas situaciones y cómo adaptarlos." },
-    { href: "/referral-vs-cold-application", label: "Referido frente a solicitud en frío", summary: "En qué se diferencia un referido de aplicar en frío, con una estadística con fuente y cuándo hacer ambos." },
+    { href: "/referral-vs-cold-application", label: "Referido frente a aplicar en frío", summary: "En qué se diferencia un referido de aplicar en frío, con una estadística con fuente y cuándo hacer ambos." },
     { href: "/job-referral-platform-india", label: "Plataforma de referidos en India", summary: "Lo específico de los referidos en India: empleadores listados, precios en rupias antes de pagar y qué permanece privado." },
   ],
   faqKicker: "Preguntas",
@@ -95,7 +95,7 @@ export const LANDING_ES: LandingContent = {
   quoteLead: "Un referido es una presentación,",
   quoteRest: "nunca una promesa de entrevista o de empleo.",
   quote: "Un referido es una presentación, nunca una promesa de entrevista o de empleo.",
-  employeeH2: "Sé la vía de entrada para alguien que vale.",
+  employeeH2: "Sé la vía de entrada para alguien que valga.",
   employeeLead: "Revisa solicitudes cuando te parezca bien y refiere solo a personas en las que crees, por el proceso de referidos de tu propia empresa. Quienes refieren nunca reciben dinero, así que cada sí es genuino.",
   exploreNote: "Explora antes de iniciar sesión.",
   bandH2: "Más allá de la pila, hacia una conversación.",
@@ -104,8 +104,8 @@ export const LANDING_ES: LandingContent = {
   compareRows: [
     ["Dónde terminas", "Una solicitud más en una pila, filtrada por software antes que por cualquier persona.", "Una solicitud, leída por un empleado verificado dentro de la empresa."],
     ["Tu esfuerzo", "El mismo formulario, rellenado para cada vacante, sin recibir respuesta.", "Una solicitud bien pensada con tu currículum y una nota breve, no otro formulario."],
-    ["Tu espera", "39-55 días de contratación media para candidatos de portales de empleo y páginas de carreras.", "Unos 29 días de contratación media para candidatos referidos."],
-    ["Las cifras", "Uno más entre todos los solicitantes de la pila.", "Los referidos son cerca del 7% de los candidatos y convierten en casi un 40%."],
+    ["Tu espera", "De media, 39-55 días de contratación para candidatos de portales de empleo y páginas de carreras.", "Unos 29 días de contratación media para candidatos referidos."],
+    ["Las cifras", "Uno más entre todos los solicitantes de la pila.", "Los referidos son cerca del 7% de los candidatos y convierten en casi un 40% de los casos."],
   ],
   compareColumn: "Una solicitud en skipwait.me",
   figuresText: "Cifras: Jobvite, “4 Reasons to Invest in Employee Referrals” - jobvite.com - Promedios del lado del empleador, no una promesa para ninguna persona en particular.",
@@ -132,6 +132,16 @@ export const LANDING_ES: LandingContent = {
     choice: ["Los empleados deciden si te refieren.", "Las solicitudes pueden esperar."],
     seekerSubmit: "Buscar",
     seekerPlaceholder: "Buscar empresas",
+    navHowItGoes: "Cómo funciona",
+    navFairRules: "Reglas justas",
+    navGiveReferral: "Da un referido",
+    menuLabel: "Menú",
+    cookieStrong: "Cookies, sin rodeos.",
+    cookieBody: "Las esenciales mantienen tu sesión iniciada. Las analíticas opcionales nos ayudan a mejorar: nunca se venden, nunca anuncios.",
+    cookieAcceptAll: "Aceptar todas",
+    cookieEssential: "Solo esenciales",
+    featuredOnLabel: "Destacado en",
+    madeWithCare: "Hecho con cuidado, en beta.",
     beforeSignin: "Explora antes de iniciar sesión.",
     referrerLink: "Puedo referir en mi empresa",
     qualifier: ["Logotipos de empresas ilustrativos", "La disponibilidad de quienes refieren varía", "Sin respaldo de los empleadores."],
