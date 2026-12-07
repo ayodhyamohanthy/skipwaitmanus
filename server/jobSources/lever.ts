@@ -3,7 +3,7 @@
 // Respects Lever's 1-second Crawl-delay.
 
 import { z } from "zod";
-import { fetchGuardedJson, type GuardedFetchFailure, ALLOWED_JOB_SOURCE_HOSTS } from "./fetch";
+import { fetchGuardedJobBoardJson, ALLOWED_JOB_SOURCE_HOSTS } from "./fetch";
 import { parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
 import { stripHtml } from "./ashby";
 import type { fetch as undiciFetch } from "undici";
@@ -110,7 +110,7 @@ export function parseLeverJobs(payload: unknown): NormalizedCatalogJob[] {
 }
 
 export async function fetchLeverJobBoard(
-  source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string },
+  source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
   if (source.provider !== "lever") return { ok: false, reason: "invalid_input" };
@@ -143,11 +143,11 @@ export async function fetchLeverJobBoard(
   }
 
   const url = `https://${host}/v0/postings/${encodeURIComponent(token)}?mode=json`;
-  const res = await fetchGuardedJson(url, { allowedHost: host, fetchImpl: opts.fetchImpl });
-  if (!res.ok) return res;
+  const res = await fetchGuardedJobBoardJson(url, { allowedHost: host, etag: source.etag, fetchImpl: opts.fetchImpl });
+  if (!res.ok || res.notModified) return res;
 
   const parsed = leverBoardResponseSchema.safeParse(res.payload);
   if (!parsed.success) return { ok: false, reason: "invalid_payload" };
 
-  return { ok: true, jobs: parseLeverJobs(parsed.data), bytes: res.bytes };
+  return { ok: true, notModified: false, jobs: parseLeverJobs(parsed.data), bytes: res.bytes, etag: res.etag };
 }

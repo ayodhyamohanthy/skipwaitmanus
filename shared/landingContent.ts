@@ -91,6 +91,11 @@ export const LANDING_GUIDES: readonly LandingLink[] = [
   { href: "/job-referral-platforms", label: "What a job referral platform is", summary: "The three models, how each charges, and what a referral changes." },
   { href: "/choosing-a-job-referral-platform", label: "Choosing one", summary: "Four checks, five red flags, and a shortlist template." },
   { href: "/how-employees-refer-candidates", label: "How referrals actually happen", summary: "What the employee reads, and what comes back to you." },
+  { href: "/referral-request-message-template", label: "Referral request message template", summary: "Copy-and-edit referral request messages for email and LinkedIn, and what to put in each." },
+  { href: "/how-to-ask-for-a-referral", label: "How to ask for a referral", summary: "Five steps to ask for a job referral politely, with what to send and when to follow up." },
+  { href: "/how-to-get-a-referral-without-knowing-anyone", label: "How to get a referral without knowing anyone", summary: "Routes to a job referral when you know nobody at the company, from alumni to verified employees." },
+  { href: "/linkedin-referral-message-examples", label: "LinkedIn referral message examples", summary: "Four LinkedIn referral request messages for different situations, and how to adapt them." },
+  { href: "/referral-vs-cold-application", label: "Referral vs cold application", summary: "How a referral differs from applying cold, with one sourced statistic and when to do both." },
 ];
 
 export const LANDING_FAQ_HEADING = "Common questions, answered plainly.";
@@ -113,8 +118,8 @@ export const LANDING_FAQ: readonly { question: string; answer: string }[] = [
  * landing (D-048-fix-landing-load-flash): on a slow or blocked bundle the
  * reveal failsafe paints the snapshot, and painting the old design is the bug.
  */
-/** Owner, Dec 7 2026: the old "Get referred by people who work there." headline gives way to company logos and names; the h1 is the plain definition. */
-export const GOAL_LANDING_H1 = "Referred candidates are far more likely to get an interview.";
+/** The sourced benefit line, shown under the h1 (the h1 itself no longer carries it). Source: GOAL_LANDING_H1_SOURCE_TEXT. */
+export const GOAL_LANDING_BENEFIT = "Referred candidates are far more likely to get an interview.";
 /** The definition stays on the page as the lead under the h1, so the page still says what skipwait.me is. */
 export const GOAL_LANDING_DEFINITION = "skipwait.me is a job referral platform where verified employees refer candidates.";
 /** Source for the h1: Ashby Talent Trends Report (May 2025), application-to-interview rate by source: referral 40%, inbound 3%. Employer-side data, not a promise for one person. */
@@ -133,6 +138,17 @@ export const LANDING_COMPANIES = [
   { name: "Accenture", slug: "accenture" },
   { name: "Infosys", slug: "infosys" },
 ] as const;
+/**
+ * Owner, Dec 7 2026 (3:27 AM): the h1 reads "Get referred by people who work at" and one company logo at a time fades
+ * in and out where the word "there" was. Crawlers and screen readers get the static sentence: the slot is aria-hidden and
+ * the names come from the visually hidden span, so GOAL_LANDING_H1 is the full text of the heading.
+ */
+export const GOAL_LANDING_H1_PREFIX = "Get referred by people who work at";
+const COMPANY_NAMES = LANDING_COMPANIES.map(c => c.name);
+export const GOAL_LANDING_H1_NAMES = `companies like ${COMPANY_NAMES.slice(0, -1).join(", ")} and ${COMPANY_NAMES[COMPANY_NAMES.length - 1]}.`;
+export const GOAL_LANDING_H1 = `${GOAL_LANDING_H1_PREFIX} ${GOAL_LANDING_H1_NAMES}`;
+/** Seconds each logo stays; the cycle is this times the number of logos (keep in step with .sw-logo-slot in index.css). */
+export const HERO_LOGO_SECONDS = 2;
 export const LANDING_COMPANIES_HEADING = "Companies you can search and ask on skipwait.me";
 export const LANDING_COMPANIES_NOTE = "Logos belong to their owners. Their appearance here does not mean the company endorses or partners with skipwait.me.";
 export const GOAL_LANDING_HERO_LEAD = `${GOAL_LANDING_DEFINITION} They decide for themselves, and nobody is paid to say yes. ${FREE_ASKS_CHIP}.`;
@@ -213,7 +229,7 @@ export const MOBILE_LANDING_V2 = true;
 
 /** The owner-approved phone landing words (D-414, packet docs/plans/MOBILE-app-flow.md). */
 export const MOBILE_LANDING = {
-  h1: "Referrals, straight from people inside.",
+  h1: GOAL_LANDING_H1,
   lead: "Verified employees, private requests, no application pile.",
   question: "What brings you here?",
   seekerTitle: "I want a referral",
