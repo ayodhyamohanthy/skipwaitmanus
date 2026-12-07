@@ -3767,18 +3767,21 @@
    "lane": "push-migration",
    "branch": "agent/queue/push-migration",
    "status": "todo",
-   "syncedTo": "D-438",
+   "syncedTo": "D-478",
    "dependsOn": [
     "PUSH-contracts"
    ],
    "owns": [
-    "drizzle/deploy/*_browser_push.sql",
+    "drizzle/deploy/0143_browser_push.sql",
     "e2e/push-migration.e2e.ts",
+    "e2e/push-migration.fixture.ts",
+    "e2e/push-migration.metadata.ts",
+    "e2e/push-migration.cases.ts",
     "docs/KIT_V4_BUILD_PLAN.md",
     "docs/plans/PUSH-notifications.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Allocate the next free number against current main/open reservations only at build time; no number reserved by planning. Guarded additive SQL, complete drift checks, real-MySQL apply/replay, exact checksum and production migration proof before schema-dependent runtime. No notification backfill or activation.",
+   "note": "Reserved 0143_browser_push.sql on December 7 against integrated main faf5a29c8 (deploy maximum 0140), supply PR #2357's 0141 and erasure PR #2347's 0142 reservations. Checked through D-478; D-475 retains one logical update/person/UTC day with fan-out to at most three enabled devices; shared blueprint/runtime unchanged. Split fixture setup, schema metadata assertions and constraint cases into exact owned helpers to keep each test module under 300 lines. Guarded additive SQL, complete drift checks and real-MySQL apply/replay remain required; required CI and production application/checksum/schema proof pending before schema-dependent runtime. No notification backfill or activation.",
    "epic": "PUSH-notifications"
   },
   {
