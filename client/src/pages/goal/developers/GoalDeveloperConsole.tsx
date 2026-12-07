@@ -16,6 +16,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
 import { ALL_SCOPES, DEFAULT_SCOPES, KINDS, KIND_SHORT, STATUS_META, appSubtitle } from "@/components/developers/consoleMeta";
 import { consoleHref, readConsoleView, type ConsoleView } from "@/components/developers/consoleRoute";
+import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
 
 export const GOAL_PAGE = { goalLine: "Register your app." } as const;
 /** Registration payload accepted by the developer-app endpoint. */
@@ -279,7 +280,7 @@ export default function GoalDeveloperConsole() {
     <div data-skipwait-screen="developer-console" data-goal-page="developer-console" className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-ink">
       <header className="border-b border-g-hairline bg-g-surface">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4 gdesk:px-5">
-          <Link href="/developers" className="inline-flex items-center gap-2"><img src="/brand/lockup-horizontal-v2.svg" alt="skipwait.me" className="h-5 w-auto" /><span className="font-g-mono text-g-meta text-g-ink-2">developers</span></Link>
+          <Link href="/developers" className="inline-flex items-center gap-2"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /><span className="font-g-mono text-g-meta text-g-ink-2">developers</span></Link>
           {isSignedIn ? <Link href="/settings" className="min-w-0 truncate text-g-meta text-g-ink-2 hover:text-g-ink">{email ?? "Account"}</Link> : null}
         </div>
       </header>
