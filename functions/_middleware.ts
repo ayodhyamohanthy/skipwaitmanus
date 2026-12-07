@@ -58,6 +58,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/how-to-get-a-referral-without-knowing-anyone",
   "/linkedin-referral-message-examples",
   "/referral-vs-cold-application",
+  "/job-referral-platform-india",
   "/how-it-works",
   "/inbox",
   "/invite",
