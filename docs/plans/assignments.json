@@ -1292,13 +1292,16 @@
       "lane": "search-board-conditional-reads",
       "branch": "agent/queue/search-board-conditional-reads",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-478",
       "dependsOn": [
         "SEARCH-board-validator-migration"
       ],
       "owns": [
         "drizzle/schema.ts",
         "server/schemaReconcile.ts",
+        "server/schemaReconcile.test.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/jobCatalogRoutes.test.ts",
         "server/jobSources/fetch.ts",
         "server/jobSources/fetch.test.ts",
         "server/jobSources/greenhouse.ts",
@@ -1309,6 +1312,14 @@
         "server/jobSources/lever.test.ts",
         "server/jobSources/sync.ts",
         "server/jobSources/sync.test.ts",
+        "server/jobSources/syncAtomic.test.ts",
+        "server/jobSources/catalogSyncStore.ts",
+        "server/jobSources/catalogSyncStore.test.ts",
+        "server/jobSources/locationFiltering.test.ts",
+        "e2e/job-catalog-sync.e2e.ts",
+        "scripts/buildGazetteer.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
@@ -18140,7 +18151,8 @@
         "client/public/llms.txt",
         "client/public/llms-full.txt",
         "server/sitemapRoutes.test.ts",
-        "docs/plans/GOAL_UI_COVERAGE.md"
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/cspReport.test.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
     },
