@@ -123,3 +123,20 @@ the coordinator, per the standing merge boundary.
   15:11 UTC, still failing at 15:52 IST-log time. Language-picker live verification (English /
   espanol / Portugues (Brasil); hi hidden) is blocked on this. Not a code defect: the chunk set
   is consistent with the deployed HTML; curl from another region fetches every chunk 200.
+
+### 2026-12-07 - incident response: regional chunk 404 fix
+
+- CF cache purge unavailable: no vault token carries zone cache-purge permission for
+  skipwait.me (all four tokens get 10000 on purge_cache; zone-read works).
+- Deploy Web rerun of 01abb017 (run 47843769762 attempt 2, success) did NOT repair SIN:
+  Pages skips re-upload of objects whose content hash it already knows, so redeploying the
+  same commit never re-pushes the missing object. LESSON: after a regional propagation gap,
+  the fix is a commit that changes the chunk content hashes, not a redeploy.
+- Rollback refused by the repo release gate: rerun of a6e02fa's Deploy Web run failed at
+  "Require green CI on this exact commit" - superseded: Web already serves 01abb017 (newer);
+  the gate only releases main's newest commit. Rollback via rerun is not a route.
+- Fix: this PR bumps `SEO_ASSET_BUILD` in client/src/lib/seo.ts (owned by this row). The
+  seo chunk re-hashes, and because importing chunks embed imported chunk hashes, the whole
+  lazy graph re-hashes and Pages uploads a full fresh asset set. Post-deploy: re-verify the
+  seo chunk 200 + lazy routes boot from more than one region (SIN and PDX) before calling a
+  web deploy good.
