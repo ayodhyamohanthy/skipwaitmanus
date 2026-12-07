@@ -13,6 +13,8 @@ import { markSecureSessionVerified } from "./lib/pwaContinuity";
 import { askRedirectTarget } from "./lib/fastTrackHandoff";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import Home from "./pages/Home";
+import { LandingContentProvider } from "@/lib/landingLocale";
+import { landingContentFor } from "@shared/landingLocales";
 import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
@@ -134,6 +136,17 @@ function Router() {
       <Suspense fallback={<LoadingScreen />}>
         <Switch>
           <Route path="/" component={Home} />
+          {/* I18N-es-pt-landing: locale landings render Home's landing with the twin copy. Signed-in visitors keep the account router, as on /. */}
+          <Route path="/es">
+            <LandingContentProvider value={landingContentFor("es")}>
+              <Home />
+            </LandingContentProvider>
+          </Route>
+          <Route path="/pt-br">
+            <LandingContentProvider value={landingContentFor("pt-BR")}>
+              <Home />
+            </LandingContentProvider>
+          </Route>
           <Route path="/fast/:linkCode" component={FastTrackLink} />
           <Route path="/refer/:companySlug/:vanityAlias" component={VanityFastTrackLink} />
           <Route path="/share-card/:token" component={ShareCard} />
