@@ -294,7 +294,7 @@ test("desktop 1280x800 keeps the incumbent landing and sign-in with both switche
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: GOAL_LANDING_H1, exact: true })).toBeVisible();
   await expect(page.getByTestId("goal-mobile-landing")).toHaveCount(0);
-  await capture(page, info, "desktop-landing", [page.getByRole("button", { name: /Get referred/ }).first()], true);
+  await capture(page, info, "desktop-landing", [page.getByRole("button", { name: "Search", exact: true }).first()], true);
   await page.goto("/sign-in");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to find or give a referral.", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "I am here to" })).toBeVisible();
