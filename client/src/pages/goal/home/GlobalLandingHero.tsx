@@ -3,6 +3,7 @@ import type { FormEvent, MouseEvent } from "react";
 import { Pause, Play } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { useLandingContent } from "@/lib/landingLocale";
 import { GLOBAL_LANDING } from "@shared/landingContent";
 import { SEARCH_QUERY_MAX } from "@shared/search";
 import { HeroLogoSlot } from "./HeroLogoSlot";
@@ -17,13 +18,15 @@ import { LandingGlobe } from "./LandingGlobe";
  * cannot drift. referrerSignInHref keeps the founder-locked work-email referrer sign-in (D-030).
  */
 
-const NAV_LINKS: ReadonlyArray<{ href: string; label: string; referrer?: boolean }> = [
-  { href: "#how-it-goes", label: "How it goes" },
-  { href: "#fair-rules", label: "Fair rules" },
-  { href: referrerSignInHref(), label: "Give a referral", referrer: true },
-];
+function navLinks(copy: { navHowItGoes: string; navFairRules: string; navGiveReferral: string }): ReadonlyArray<{ href: string; label: string; referrer?: boolean }> {
+  return [
+    { href: "#how-it-goes", label: copy.navHowItGoes },
+    { href: "#fair-rules", label: copy.navFairRules },
+    { href: referrerSignInHref(), label: copy.navGiveReferral, referrer: true },
+  ];
+}
 
-function navLink(link: (typeof NAV_LINKS)[number], onClick?: (event: MouseEvent<HTMLAnchorElement>) => void) {
+function navLink(link: { href: string; label: string; referrer?: boolean }, onClick?: (event: MouseEvent<HTMLAnchorElement>) => void) {
   return (
     <Link key={link.label} href={link.href} onClick={onClick}>
       {link.label}
@@ -32,6 +35,8 @@ function navLink(link: (typeof NAV_LINKS)[number], onClick?: (event: MouseEvent<
 }
 
 export function LandingHeader() {
+  const { global: copy } = useLandingContent();
+  const links = navLinks(copy);
   const closeMenu = (event: MouseEvent<HTMLAnchorElement>) => {
     const menu = event.currentTarget.closest("details");
     if (menu) menu.open = false;
@@ -43,10 +48,10 @@ export function LandingHeader() {
         <span className="sw-beta">BETA</span>
       </Link>
       <div className="sw-header-actions">
-        <nav className="sw-navigation" aria-label="Main navigation">{NAV_LINKS.map(link => navLink(link))}</nav>
+        <nav className="sw-navigation" aria-label="Main navigation">{links.map(link => navLink(link))}</nav>
         <details className="sw-mobile-nav">
-          <summary>Menu</summary>
-          <nav className="sw-mobile-links" aria-label="Mobile navigation">{NAV_LINKS.map(link => navLink(link, closeMenu))}</nav>
+          <summary>{copy.menuLabel}</summary>
+          <nav className="sw-mobile-links" aria-label="Mobile navigation">{links.map(link => navLink(link, closeMenu))}</nav>
         </details>
         <Link href="/sign-in" className="sw-sign-in">Sign in</Link>
       </div>
@@ -55,26 +60,34 @@ export function LandingHeader() {
 }
 
 export function LandingReferrerLink({ className = "" }: { className?: string }) {
+  const { global: copy } = useLandingContent();
   return (
     <Link href={referrerSignInHref()} data-testid="landing-referrer-link" className={`sw-referrer-link ${className}`}>
-      {GLOBAL_LANDING.referrerLink} <span className="sw-arrow" aria-hidden="true">&rarr;</span>
+      {copy.referrerLink} <span className="sw-arrow" aria-hidden="true">&rarr;</span>
     </Link>
   );
 }
 
+interface LandingBootWindow extends Window {
+  __swLandingQuery?: string;
+  __swLandingFocus?: boolean;
+  __swLandingSelectionStart?: number;
+  __swLandingSelectionEnd?: number;
+}
+
 function LandingSearchForm() {
+  const { global: copy } = useLandingContent();
+  const searchLabel = copy === GLOBAL_LANDING ? "Search by company, job title or job link" : copy.seekerPlaceholder;
   const [, setLocation] = useLocation();
   // A visitor can type into the prerendered snapshot's identical form while
   // the bundle is still loading; mounting must not eat that input. The
   // snapshot's inline script mirrors the value and focus into these globals.
-  const boot = () => (typeof window === "undefined" ? {} : window) as {
-    __swLandingQuery?: string; __swLandingFocus?: boolean;
-    __swLandingSelectionStart?: number; __swLandingSelectionEnd?: number;
-  };
-  const [q, setQ] = useState(() => boot().__swLandingQuery ?? "");
+  const boot = (): LandingBootWindow | undefined => typeof window === "undefined" ? undefined : window;
+  const [q, setQ] = useState(() => boot()?.__swLandingQuery ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const snapshot = boot();
+    if (!snapshot) return;
     if (snapshot.__swLandingFocus) {
       inputRef.current?.focus({ preventScroll: true });
       const start = snapshot.__swLandingSelectionStart;
@@ -96,16 +109,15 @@ function LandingSearchForm() {
   // the page keeps one identifiable next step after mount for people, screen readers and agents.
   return (
     <form className="sw-search-form" role="search" aria-label="Company search" action="/explore" method="get" onSubmit={submit} data-testid="goal-next-step">
-      <label className="sw-sr" htmlFor="landing-company-search">Search by company, job title or job link</label>
+      <label className="sw-sr" htmlFor="landing-company-search">{searchLabel}</label>
       <div className="sw-search-bar">
-        <input ref={inputRef} className="sw-search-input" id="landing-company-search" name="q" type="search" placeholder="Search companies" maxLength={SEARCH_QUERY_MAX} autoComplete="off" value={q} onChange={event => setQ(event.target.value)} />
-        <button className="sw-primary" type="submit" data-g-primary="true">{GLOBAL_LANDING.seekerSubmit}</button>
+        <input ref={inputRef} className="sw-search-input" id="landing-company-search" name="q" type="search" placeholder={copy.seekerPlaceholder} maxLength={SEARCH_QUERY_MAX} autoComplete="off" value={q} onChange={event => setQ(event.target.value)} />
+        <button className="sw-primary" type="submit" data-g-primary="true">{copy.seekerSubmit}</button>
       </div>
     </form>
   );
 }
 
-type Connection = EventTarget & { readonly saveData?: boolean };
 type MotionConstraint = "pre" | "reduced" | "saver" | null;
 
 /**
@@ -115,16 +127,19 @@ type MotionConstraint = "pre" | "reduced" | "saver" | null;
  * reason as its label. Hidden tabs and an off-screen stage pause the animation via data-landing-away.
  */
 export function LandingMotionToggle() {
+  const { global: copy } = useLandingContent();
   const [constraint, setConstraint] = useState<MotionConstraint>("pre");
   const [manualPaused, setManualPaused] = useState(false);
   const state = constraint ?? (manualPaused ? "paused" : "running");
   useEffect(() => {
     const root = document.documentElement;
     const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    const connection = (navigator as Navigator & { connection?: Connection }).connection;
-    const onPreference = () => setConstraint(media?.matches ? "reduced" : connection?.saveData === true ? "saver" : null);
+    const connection = "connection" in navigator && typeof navigator.connection === "object" && navigator.connection !== null ? navigator.connection : undefined;
+    const onPreference = () => setConstraint(media?.matches ? "reduced" : connection && "saveData" in connection && connection.saveData === true ? "saver" : null);
     media?.addEventListener("change", onPreference);
-    connection?.addEventListener?.("change", onPreference);
+    if (connection && "addEventListener" in connection && typeof connection.addEventListener === "function") {
+      connection.addEventListener("change", onPreference);
+    }
     onPreference();
     const away = new Set<string>();
     const sync = () => {
@@ -157,7 +172,9 @@ export function LandingMotionToggle() {
     }
     return () => {
       media?.removeEventListener("change", onPreference);
-      connection?.removeEventListener?.("change", onPreference);
+      if (connection && "removeEventListener" in connection && typeof connection.removeEventListener === "function") {
+        connection.removeEventListener("change", onPreference);
+      }
       document.removeEventListener("visibilitychange", onVisibility);
       observer?.disconnect();
       delete root.dataset.landingMotion;
@@ -171,10 +188,10 @@ export function LandingMotionToggle() {
   if (state === "pre") return null;
   const constrained = state === "reduced" || state === "saver";
   const label =
-    state === "reduced" ? GLOBAL_LANDING.reducedLabel
-    : state === "saver" ? GLOBAL_LANDING.saveDataLabel
-    : state === "paused" ? GLOBAL_LANDING.resumeLabel
-    : GLOBAL_LANDING.pauseLabel;
+    state === "reduced" ? copy.reducedLabel
+    : state === "saver" ? copy.saveDataLabel
+    : state === "paused" ? copy.resumeLabel
+    : copy.pauseLabel;
   const Icon = state === "paused" ? Play : Pause;
   return (
     <button type="button" className="sw-motion-control" disabled={constrained} aria-pressed={state !== "running"} aria-label={label} data-testid="landing-motion-toggle" onClick={() => setManualPaused(value => !value)}>
@@ -185,29 +202,30 @@ export function LandingMotionToggle() {
 }
 
 export function LandingHero() {
+  const { global: copy } = useLandingContent();
   return (
     <section className="sw-width sw-hero" aria-labelledby="landing-heading">
       <div className="sw-hero-grid">
         <div className="sw-copy">
-          <p className="sw-eyebrow">{GLOBAL_LANDING.eyebrow}</p>
+          <p className="sw-eyebrow">{copy.eyebrow}</p>
           <h1 className="sw-heading" id="landing-heading">
-            <span className="sw-heading-line">{GLOBAL_LANDING.h1Lines[0]} </span>
-            <span className="sw-heading-line">{GLOBAL_LANDING.h1Lines[1]} </span>
-            <span className="sw-sr">{GLOBAL_LANDING.h1Sr}</span>
+            <span className="sw-heading-line">{copy.h1Lines[0]} </span>
+            <span className="sw-heading-line">{copy.h1Lines[1]} </span>
+            <span className="sw-sr">{copy.h1Sr}</span>
           </h1>
           <HeroLogoSlot />
-          <p className="sw-support">{GLOBAL_LANDING.support}</p>
-          <p className="sw-choice">{GLOBAL_LANDING.choice.map((line, index) => <Fragment key={line}>{index > 0 ? " " : ""}<span>{line}</span></Fragment>)}</p>
+          <p className="sw-support">{copy.support}</p>
+          <p className="sw-choice">{copy.choice.map((line, index) => <Fragment key={line}>{index > 0 ? " " : ""}<span>{line}</span></Fragment>)}</p>
           <LandingSearchForm />
           <div className="sw-action-helper">
-            <p className="sw-before-signin">{GLOBAL_LANDING.beforeSignin}</p>
+            <p className="sw-before-signin">{copy.beforeSignin}</p>
             <LandingReferrerLink />
           </div>
         </div>
         <LandingGlobe />
       </div>
       <div className="sw-hero-footer">
-        <p className="sw-qualifier">{GLOBAL_LANDING.qualifier.map(line => <span key={line}>{line}</span>)}</p>
+        <p className="sw-qualifier">{copy.qualifier.map(line => <span key={line}>{line}</span>)}</p>
         <LandingMotionToggle />
       </div>
     </section>

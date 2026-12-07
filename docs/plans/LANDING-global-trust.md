@@ -59,10 +59,13 @@ claim or proof that the already-deployed landing passes its acceptance.
 - Reuse `HeroLogoSlot.tsx`, preserve wordmark geometry and its illustrative/no
   endorsement qualifier. Existing ownership of `CompanyLogoGrid.tsx` and its test
   is retained for provenance, not an instruction to recreate the removed grid.
-- `GlobalLandingFaq` and the eight `GLOBAL_LANDING.faq` entries supply landing React,
-  initial HTML and FAQ JSON-LD. The typed locale contract includes these entries;
-  do not substitute legacy `LANDING_EN.homeFaq`. `LandingFaq.tsx` / `HOME_FAQ` and
-  `LandingProofSections.tsx` keep their separate `/how-it-works` contract unchanged.
+- English `GlobalLandingFaq` keeps the eight `GLOBAL_LANDING.faq` entries as the
+  unchanged source for React, initial HTML and FAQ JSON-LD; do not substitute
+  `LANDING_EN.homeFaq`. The landed Spanish `/es` integration uses its existing
+  localized `homeFaq` fallback, with FAQ JSON-LD taking that exact same array.
+  Preserve that locale behavior; this task invents no Portuguese (Brazil) landing
+  route. `LandingFaq.tsx` / `HOME_FAQ` and `/how-it-works` copy/defaults stay unchanged;
+  the shared footer has only the narrow Startup Fame sizing exception in §4.
 - `scripts/prerender-public-pages.tsx` / `landingSnapshot` builds one responsive
   initial tree, h1, labelled native search and mirror script, with unique content/SVG
   IDs and resolved labels. The existing mobile flag gates phone-only compact offer
@@ -137,6 +140,11 @@ with no API, persistence or authentication contract changes.
 - `client/src/pages/goal/home/GoalMobileLanding.tsx`
 - `client/src/pages/Home.tsx`: the shared responsive landing tree only; preserve signed-in home routing.
 - `client/src/components/CookieConsent.tsx`: consent/action clearance only; preserve consent choices, persistence and analytics behavior.
+- `client/src/pages/goal/how-it-works/LandingProofSections.tsx`: narrow exception
+  for the existing Startup Fame image only: add `className="h-[54px] w-[171px]"`
+  to reserve its existing dimensions and prevent footer-height changes from hiding
+  consent at the same scroll position. Preserve image attributes, loading/decoding,
+  artwork, links, wording, StartupBase and all `/how-it-works` copy/defaults.
 - `client/index.html`, `client/src/main.tsx`: the bounded critical reveal/font repair described in §2, preserving existing boot guards and assets.
 - `client/src/pages/goal/home/HeroLogoSlot.tsx`
 - `client/src/pages/goal/home/CompanyLogoGrid.tsx`: retained legacy ownership only, no grid restoration.
@@ -146,7 +154,8 @@ with no API, persistence or authentication contract changes.
 - `shared/landingContent.ts`: scoped typed landing copy; keep existing
   non-landing exports/defaults compatible. Import money lines; never fork them.
 - `scripts/prerender-public-pages.tsx`: initial HTML, the same FAQ JSON-LD and
-  boot handoff; preserve public-route output and escaping outside the landing.
+  boot handoff; mirror only `class="h-[54px] w-[171px]"` on the existing Startup
+  Fame image for the §4 consent repair. Preserve other public-route output and escaping.
 - `scripts/live-qa-signed-in.mjs`, `scripts/liveQaSignedIn.test.ts`: the canonical `/`→own-home checks in §2 only, through existing navigate/capture contracts.
 - `client/src/index.css`: scoped landing geometry/motion and existing font wiring
   only, existing `--g-*` tokens; no global reskin or new font/library/video/WebGL.
@@ -161,16 +170,19 @@ with no API, persistence or authentication contract changes.
   `scripts/prerenderPublicPages.test.ts`, `scripts/prerenderOutput.test.ts`.
 - Existing focused contracts: `shared/landingGlobalTrust.test.ts` and
   `client/src/pages/goal/home/globalLanding.test.tsx`.
+- `client/src/pages/goal/how-it-works/landingFooterBadges.test.tsx`: existing focused
+  Startup Fame React/snapshot sizing regression; run unchanged for this repair.
 - `e2e/mobile-v2-release.e2e.ts`: its desktop-landing capture names the hero's one black commit, which
   the approved concept renames to "Search".
 - Documentation: this packet, `docs/plans/assignments.json`, `docs/plans/GOAL_UI_COVERAGE.md`, `docs/DECISIONS.md`,
   `docs/PRD.md`, `docs/BRIEF.md`, `docs/KIT_V4_BUILD_PLAN.md`.
 
 Read only: `GoalLanding.tsx`, `goal/home/LandingFaq.tsx`,
-`goal/how-it-works/LandingProofSections.tsx`, `goal/how-it-works/GoalHowItWorks.tsx`,
+`goal/how-it-works/GoalHowItWorks.tsx`,
 `client/src/lib/referrerSignIn.ts`, `shared/moneyCopy.ts`, `shared/search.ts`, the current search and
 privacy/auth contracts, `DESIGN.md`, `docs/POSITIONING.md`, `docs/MAGIC_GAUGE.md` and
-`docs/AGENT_READY.md`. Keep `/how-it-works` defaults and shared helpers untouched.
+`docs/AGENT_READY.md`. Keep `/how-it-works` copy/defaults and shared helpers untouched;
+the footer exception above permits only the existing Startup Fame image's two sizing classes.
 If exact integration paths or a necessary contract differ, update this packet and
 ownership before editing; do not expand opportunistically. No migrations, new
 flags, environment keys, provider configuration, dependencies or legal edits.
@@ -466,6 +478,41 @@ five consent failures and one navigation timeout remain unresolved. Extension an
 cold-interaction checks, native gaps, canonical role QA, exact-head required CI,
 protected release and canonical web/API identities remain pending. No compliant
 Slow 4G result, activation, readiness or completion is claimed.
+
+### Authorized consent-repair integration checkpoint — 2026-12-07
+
+At HEAD `48e26457450a1c0fd7bcbca8690d246b0cddd4d0`, integrating
+`636ccfc982e68c71b68301d636fd4708818900d5`, the primary authorized only the
+existing Startup Fame image's matching `h-[54px] w-[171px]` classes in React and
+initial HTML. The supplied probe observed an 18px footer-height change at the same
+scroll position hiding consent; its retained source regression is
+`landing-badge-48e264574-4ZXH64/red.log` (one failed, two passed), not a compile failure.
+This checkpoint updates ownership before source work and preserves prior merge
+resolutions, the incoming RSEARCH done row, English's eight-entry FAQ source,
+Spanish's localized fallback and `/how-it-works` copy/defaults. No new landing
+route, visual design, image, StartupBase change or consent behavior is authorized.
+
+Authorized source integration proof: **PASSED** bounded precommit validation:
+407 tests across 32 files; typecheck, token audit, build including prerender and
+scoped diff check each exited 0. Receipt in the local evidence root above:
+`landing-bounded-validation-20261207-irf5megs/results.compact.json`.
+Fresh focused command, after the ownership update and before/after the two class
+additions: `pnpm vitest run client/src/pages/goal/how-it-works/landingFooterBadges.test.tsx --reporter=verbose`.
+Red exited 1 (one failed, two passed), specifically the missing React `h-[54px]`
+class assertion at test line 46, with no compile failure. Green exited 0 (all
+three passed). Evidence lives outside the repository under
+`landing-badge-integration-20261207-bhzv2uin/` in the local evidence root above:
+`red.log`, `red.json`, `green.log`, `green.json` and `validation.json`.
+Scoped `git diff --check` exited 0. Assignment JSON parsed and retained every
+other byte, adding only the two named ownership paths; the test SHA-256 remains
+`38075cf04374d8f44b0b2d63c03e282586f9b25a961da9e6983ea897d753f2ee`.
+Each source differs only by its one image-class insertion; the Git index, HEAD
+and MERGE_HEAD remain unchanged. Later broader integrated checks **PASSED** on
+HEAD `48e26457450a1c0fd7bcbca8690d246b0cddd4d0` plus the uncommitted merged sources
+and badge classes. The artifact bakes `48e26457450a1c0fd7bcbca8690d246b0cddd4d0`;
+it is not clean-SHA, performance, canonical or CI acceptance. Browser/consent
+acceptance and all existing release gates remain pending; these passes are no
+completion or release claim.
 
 ## Status
 

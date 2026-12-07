@@ -22,8 +22,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
 import { CREDIT_PACKS_ON_SALE, FREE_PLAN } from "../shared/planCatalog";
-import { GLOBAL_LANDING, GOAL_FOOTER_COLS, GOAL_LANDING_FOOTER_BLURB, LANDING_COMPANIES, LANDING_EMPLOYER_LINK, LANDING_EXPLORE, LANDING_GUIDES, MOBILE_LANDING_V2 } from "../shared/landingContent";
+import { LandingContentProvider } from "../client/src/lib/landingLocale";
+import { landingContentFor } from "../shared/landingLocales";
+import type { LandingLocaleCode } from "../shared/landingContent";
+import { LANDING_COMPANIES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { publicRoute } from "../shared/publicRoutes";
+import { hreflangFor } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
 import { HI_GUIDES } from "../client/src/content/guidesHi";
 import { ES_GUIDES } from "../client/src/content/guidesEs";
@@ -108,35 +112,45 @@ if(window.requestAnimationFrame)window.requestAnimationFrame(sc);
  * resolve before the bundle runs. The hero form is a real GET form, so the
  * company search also works with JavaScript disabled.
  */
-export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; title: string }>, mobileLandingEnabled = MOBILE_LANDING_V2): string {
+export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; title: string }>, mobileLandingEnabled = MOBILE_LANDING_V2, locale: LandingLocaleCode = "en"): string {
+  // I18N-es-pt-landing: the locale twin renders through the same shared components under the
+  // locale provider, so the /es snapshot cannot drift from the mounted /es page.
+  const content = landingContentFor(locale);
   // Header, hero and story band render through the same shared components as the mounted landing
   // (GoalLandingV9), so the snapshot cannot drift from the live page. The motion control renders
   // nothing statically (it stays hidden until the bundle can honour it), and the globe art is not
   // in the initial HTML: it idle-fetches after mount, so the snapshot never carries art bytes.
-  const header = renderToStaticMarkup(<Router ssrPath="/"><LandingHeader /></Router>);
-  const hero = renderToStaticMarkup(<Router ssrPath="/"><LandingHero /></Router>);
-  const story = renderToStaticMarkup(<GlobalLandingTrust />);
-  const faqSection = renderToStaticMarkup(<GlobalLandingFaq />);
-  const footerCols = GOAL_FOOTER_COLS.map(col =>
+  const ssrPath = locale === "en" ? "/" : locale === "es" ? "/es" : "/pt-br";
+  const header = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHeader /></LandingContentProvider></Router>);
+  const hero = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHero /></LandingContentProvider></Router>);
+  const story = renderToStaticMarkup(<LandingContentProvider value={content}><GlobalLandingTrust /></LandingContentProvider>);
+  const faqSection = renderToStaticMarkup(<LandingContentProvider value={content}><GlobalLandingFaq /></LandingContentProvider>);
+  const footerCols = content.footerCols.map(col =>
     `<nav aria-label="${escapeHtml(col.title)}"><h3 class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">${escapeHtml(col.title)}</h3><ul class="mt-4 space-y-2.5">${col.links.map(([href, label]) => `<li><a href="${href}" class="text-g-small opacity-70 hover:opacity-100">${escapeHtml(label)}</a></li>`).join("")}</ul></nav>`
   ).join("");
-  const footer = `<footer class="bg-g-ink text-g-ink-inverse"><div class="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16"><div><img src="/brand/lockup-dark.svg" alt="SkipWait.me" class="h-[22px] w-auto" /><p class="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">${escapeHtml(GOAL_LANDING_FOOTER_BLURB)}</p></div>${footerCols}</div><div class="border-t border-g-ink-3/30" data-testid="footer-featured-on"><div class="mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-6 gap-y-4 px-5 py-6 gdesk:px-8"><span class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">Featured on</span><a href="https://startupbase.io/products/skipwait-me?utm_source=startupbase&amp;utm_medium=badge&amp;utm_campaign=launch-badge-light" target="_blank" rel="noopener noreferrer"><img src="https://statics.startupbase.io/site/badges/launched-on-sb.svg" alt="Launched on StartupBase" height="55" style="height:55px;width:auto" /></a><a href="https://startupfa.me/s/skipwaitme?utm_source=skipwait.me" target="_blank" rel="noreferrer noopener"><img alt="SkipWait.me - Featured on Startup Fame" width="171" height="54" src="https://startupfa.me/badge?t=classic&amp;theme=default" /></a></div></div><div class="border-t border-g-ink-3/30"><div class="mx-auto flex max-w-[1120px] items-center justify-between px-5 py-5 text-[13px] opacity-60 gdesk:px-8"><span>skipwait.me</span><span>Made with care, in beta.</span></div></div></footer>`;
+  const footer = `<footer class="bg-g-ink text-g-ink-inverse"><div class="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16"><div><img src="/brand/lockup-dark.svg" alt="SkipWait.me" class="h-[22px] w-auto" /><p class="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">${escapeHtml(content.footerBlurb)}</p></div>${footerCols}</div><div class="border-t border-g-ink-3/30" data-testid="footer-featured-on"><div class="mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-6 gap-y-4 px-5 py-6 gdesk:px-8"><span class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">${escapeHtml(content.global.featuredOnLabel)}</span><a href="https://startupbase.io/products/skipwait-me?utm_source=startupbase&amp;utm_medium=badge&amp;utm_campaign=launch-badge-light" target="_blank" rel="noopener noreferrer"><img src="https://statics.startupbase.io/site/badges/launched-on-sb.svg" alt="Launched on StartupBase" height="55" style="height:55px;width:auto" /></a><a href="https://startupfa.me/s/skipwaitme?utm_source=skipwait.me" target="_blank" rel="noreferrer noopener"><img alt="SkipWait.me - Featured on Startup Fame" width="171" height="54" class="h-[54px] w-[171px]" src="https://startupfa.me/badge?t=classic&amp;theme=default" /></a></div></div><div class="border-t border-g-ink-3/30"><div class="mx-auto flex max-w-[1120px] items-center justify-between px-5 py-5 text-[13px] opacity-60 gdesk:px-8"><span>skipwait.me</span><span>${escapeHtml(content.global.madeWithCare)}</span></div></div></footer>`;
   // Crawler-only link graph: routes the goal landing does not render visually
   // (the explore directory, the company pages, the guides, the employer pitch,
   // the policy index). Screen-reader-only so the first paint matches the live
   // page; the links stay readable to crawlers and assistive tech. Explore
   // summaries stay out (stale money wording pending the D-132 audit); guide
   // summaries are clean.
-  const exploreLinks = LANDING_EXPLORE.map(item => `<li><a href="${item.href}">${escapeHtml(item.label)}</a></li>`).join("");
+  const exploreLinks = content.explore.map(item => `<li><a href="${item.href}">${escapeHtml(item.label)}</a></li>`).join("");
   const companyLinks = LANDING_COMPANIES.map(company => `<li><a href="/explore/${company.slug}">${escapeHtml(company.name)}</a></li>`).join("");
-  const guides = LANDING_GUIDES.map(item => `<li><a href="${item.href}">${escapeHtml(item.label)}</a> — ${escapeHtml(item.summary)}</li>`).join("");
-  const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Guides</h2><ul>${guides}</ul><p><a href="${LANDING_EMPLOYER_LINK.href}">${escapeHtml(LANDING_EMPLOYER_LINK.label)}</a> — ${escapeHtml(LANDING_EMPLOYER_LINK.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
+  const guides = content.guides.map(item => `<li><a href="${item.href}">${escapeHtml(item.label)}</a> — ${escapeHtml(item.summary)}</li>`).join("");
+  // The hreflang twins as real links, so a locale landing is part of the link
+  // graph, not only of the <head> (the orphan floor counts these).
+  const twinLinks = (hreflangFor(ssrPath) ?? [])
+    .filter(item => item.hreflang !== "x-default" && item.path !== ssrPath)
+    .map(item => `<li><a href="${item.path}" hreflang="${item.hreflang}" lang="${item.hreflang}">${item.hreflang === "en" ? "English" : item.hreflang === "es" ? "Español" : item.hreflang === "pt-BR" ? "Português (Brasil)" : "हिन्दी"}</a></li>`)
+    .join("");
+  const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
   // Only the existing phone offer and consent slots depend on the mobile switch. The shared page stays
   // visible at every width; desktop's consent card, language suggestion and offer pill mount with React.
   const phoneOffer = mobileLandingEnabled
     ? renderToStaticMarkup(<div className="sw-width py-4 gdesk:hidden"><GoalClaimOfferButton variant="compact" /></div>) : "";
   const phoneConsent = mobileLandingEnabled
-    ? renderToStaticMarkup(<Router ssrPath="/"><div className="gdesk:hidden"><CookieConsent variant="bar" /></div></Router>) : "";
+    ? renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><div className="gdesk:hidden"><CookieConsent variant="bar" /></div></LandingContentProvider></Router>) : "";
   return `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink">${header}<main id="landing-top">${hero}${story}${phoneOffer}</main>${faqSection}${footer}${phoneConsent}${crawlerLinks}${LANDING_HERO_MIRROR_SCRIPT}</div>${landingEarlyRevealScript()}`;
 }
 
@@ -280,8 +294,15 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const policyLinks = PUBLIC_PAGES.map(page => ({ route: page.route, title: require(page.route).title }));
   const home = require("/");
   const landing = landingSnapshot(policyLinks);
-  // The landing's shared FAQ and its structured data use the same qualified facts.
-  write("/", renderPublicPage(template, home, landing, { extraJsonLd: [faqJsonLd(GLOBAL_LANDING.faq)] }), landing.length);
+  // The FAQPage uses the same locale-specific array as the visible GlobalLandingFaq.
+  const content = landingContentFor("en");
+  write("/", renderPublicPage(template, home, landing, { extraJsonLd: [faqJsonLd(content.global.faq ?? content.homeFaq)] }), landing.length);
+
+  // I18N-es-pt-landing (wave B): the Spanish landing twin. FAQPage markup mirrors the visible home FAQ.
+  const homeEs = require("/es");
+  const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es");
+  const contentEs = landingContentFor("es");
+  write("/es", renderPublicPage(template, homeEs, landingEs, { extraJsonLd: [faqJsonLd(contentEs.global.faq ?? contentEs.homeFaq)] }), landingEs.length);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main().catch(error => { console.error(error); process.exit(1); });
