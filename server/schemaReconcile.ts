@@ -1,7 +1,7 @@
 import { getTableName, is, SQL, sql } from "drizzle-orm";
 import { getTableConfig, MySqlColumn, MySqlDialect } from "drizzle-orm/mysql-core";
 import { z } from "zod";
-import { userFeedback, feedbackScreenshotUploads, feedbackStatusWrites } from "../drizzle/schema";
+import { userFeedback, feedbackScreenshotUploads, feedbackStatusWrites, boardDiscoveryCandidates, boardDiscoveryMonths, boardDiscoveryCursors, boardDiscoverySources } from "../drizzle/schema";
 import { GIVE_FEEDBACK_ENABLED } from "../shared/feedback";
 import { getDb } from "./db";
 import { validateBandedSchema } from "./bandedSchemaValidation";
@@ -130,9 +130,57 @@ export async function validateFeedbackSchema(db: FeedbackSchemaReader, enabled: 
   });
 }
 
+// 0137: derive complete read-only declarations from the migrated Drizzle models.
+// Independent immutable-SQL tests check this model boundary. These definitions
+// join the existing SELECT-only readiness checks; none is executed as DDL.
+const boardDiscoveryDialect = new MySqlDialect();
+const boardDiscoverySql = (value: SQL) => {
+  const query = boardDiscoveryDialect.sqlToQuery(value);
+  if (query.params.length) throw new Error("Board-discovery schema metadata cannot contain parameters");
+  return query.sql;
+};
+const boardDiscoverySchema = [boardDiscoveryCandidates, boardDiscoveryMonths, boardDiscoveryCursors, boardDiscoverySources].map(table => {
+  const config = getTableConfig(table);
+  const columns = config.columns.map(column => {
+    const defaultValue = column.default === undefined ? null : is(column.default, SQL) ? boardDiscoverySql(column.default)
+      : typeof column.default === "string" ? `'${column.default.replaceAll("'", "''")}'` : String(column.default);
+    return { table: config.name, column: column.name,
+      definition: `${column.getSQLType()} ${column.notNull ? "NOT NULL" : "NULL"}${"autoIncrement" in column && column.autoIncrement === true ? " AUTO_INCREMENT" : ""}${defaultValue === null ? "" : ` DEFAULT ${defaultValue}`}` };
+  });
+  const primaryKeys = [...config.columns.filter(column => column.primary).map(column => [column.name]),
+    ...config.primaryKeys.map(key => key.columns.map(column => column.name))];
+  const quotedColumns = (names: string[]) => names.map(name => `\`${name}\``).join(",");
+  const indexes = [...primaryKeys.map(names => ({ table: config.name, name: "PRIMARY", columns: quotedColumns(names), nonUnique: false })),
+    ...config.indexes.map(index => ({ table: config.name, name: index.config.name, nonUnique: !index.config.unique,
+      columns: quotedColumns(index.config.columns.map(column => {
+        if (!is(column, MySqlColumn)) throw new Error("Board-discovery schema requires ordinary column indexes");
+        return column.name;
+      })) }))];
+  const foreignKeys = config.foreignKeys.flatMap(key => {
+    const reference = key.reference();
+    return reference.columns.map((column, position) => {
+      const target = reference.foreignColumns[position];
+      if (!target) throw new Error("Board-discovery schema FK is incomplete");
+      return { table: config.name, column: column.name, referencedTable: getTableName(reference.foreignTable), referencedColumn: target.name };
+    });
+  });
+  const definitions = [
+    ...columns.map(column => `\`${column.column}\` ${column.definition}`),
+    ...indexes.map(index => index.name === "PRIMARY" ? `PRIMARY KEY (${index.columns})` : `${index.nonUnique ? "" : "UNIQUE "}KEY ${index.name} (${index.columns})`),
+    ...config.foreignKeys.map(key => {
+      const reference = key.reference();
+      return `CONSTRAINT ${key.getName()} FOREIGN KEY (${quotedColumns(reference.columns.map(column => column.name))}) REFERENCES ${getTableName(reference.foreignTable)} (${quotedColumns(reference.foreignColumns.map(column => column.name))}) ON DELETE ${(key.onDelete ?? "restrict").toUpperCase()} ON UPDATE ${(key.onUpdate ?? "restrict").toUpperCase()}`;
+    }),
+    ...config.checks.map(check => `CONSTRAINT ${check.name} CHECK (${boardDiscoverySql(check.value)})`),
+  ];
+  return { table: config.name, columns, indexes, foreignKeys,
+    createSql: `CREATE TABLE IF NOT EXISTS ${config.name} (\n  ${definitions.join(",\n  ")}\n) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin` };
+});
+
 // Required schema metadata only. Versioned deploy migrations own every DDL write.
 export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   ...GROUP_PLAN_TABLES,
+  ...boardDiscoverySchema.map(table => ({ table: table.table, createSql: table.createSql })),
   // OPEN-schema (0131): declaration metadata only, never executed by reconciliation.
   { table: "openReferralConsents", createSql: `CREATE TABLE IF NOT EXISTS openReferralConsents (
   id INT NOT NULL AUTO_INCREMENT,
@@ -495,6 +543,7 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
   ...GROUP_PLAN_COLUMNS,
+  ...boardDiscoverySchema.flatMap(table => table.columns),
   // 0136: declaration/readiness only; reconciliation never executes DDL.
   { table: "companyJobSources", column: "etag", definition: "VARCHAR(255) NULL" },
   // OPEN-schema (0131): no timestamp defaults or runtime column migration.
@@ -803,6 +852,7 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
 // Keep in sync with drizzle/schema.ts and immutable deploy migrations.
 export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: string; nonUnique?: boolean }> = [
   ...GROUP_PLAN_INDEXES,
+  ...boardDiscoverySchema.flatMap(table => table.indexes),
   // OPEN-schema (0131): include supporting indexes created by InnoDB for FKs.
   { table: "openReferralConsents", name: "PRIMARY", columns: "`id`" },
   { table: "openReferralConsents", name: "open_consent_person_id", columns: "`canonicalPersonId`,`id`", nonUnique: true },
@@ -982,6 +1032,7 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
 // The live table it implies is undocumented source/prod drift, not a requirement.
 export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; referencedTable: string; referencedColumn: string }> = [
   ...GROUP_PLAN_FOREIGN_KEYS,
+  ...boardDiscoverySchema.flatMap(table => table.foreignKeys),
   // OPEN-schema (0131): signed existing parent keys, no cascades.
   { table: "openReferralConsents", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
   { table: "openReferralConsents", column: "actorUserId", referencedTable: "users", referencedColumn: "id" },
