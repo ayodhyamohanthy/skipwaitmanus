@@ -61,7 +61,9 @@ describe("LANDING_EN (I18N-es-pt-landing wave A)", () => {
     expect(LANDING_EN.employerLink).toBe(LANDING_EMPLOYER_LINK);
     expect(LANDING_EN.guides).toBe(LANDING_GUIDES);
     expect(LANDING_EN.faqHeading).toBe(LANDING_FAQ_HEADING);
+    expect(LANDING_EN.faqKicker).toBe("Questions");
     expect(LANDING_EN.faq).toBe(LANDING_FAQ);
+    expect(LANDING_EN.homeFaq).toEqual(LANDING_FAQ.filter(item => item.question !== "What does it cost?"));
     expect(LANDING_EN.quoteLead).toBe(GOAL_LANDING_QUOTE_LEAD);
     expect(LANDING_EN.quoteRest).toBe(GOAL_LANDING_QUOTE_REST);
     expect(LANDING_EN.quote).toBe(GOAL_LANDING_QUOTE);

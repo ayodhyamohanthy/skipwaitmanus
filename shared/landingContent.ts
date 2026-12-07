@@ -307,7 +307,11 @@ export type LandingContent = {
   employerLink: LandingLink;
   guides: readonly LandingLink[];
   faqHeading: string;
+  /** The short kicker above the FAQ heading ("Questions"). */
+  faqKicker: string;
   faq: readonly { question: string; answer: string }[];
+  /** The landing's visible FAQ: the cost answer (D-063, full credit rule) lives on /pricing and the fair rules, so the home block keeps the short answers. */
+  homeFaq: readonly { question: string; answer: string }[];
   quoteLead: string;
   quoteRest: string;
   quote: string;
@@ -353,7 +357,9 @@ export const LANDING_EN: LandingContent = {
   employerLink: LANDING_EMPLOYER_LINK,
   guides: LANDING_GUIDES,
   faqHeading: LANDING_FAQ_HEADING,
+  faqKicker: "Questions",
   faq: LANDING_FAQ,
+  homeFaq: LANDING_FAQ.filter(item => item.question !== "What does it cost?"),
   quoteLead: GOAL_LANDING_QUOTE_LEAD,
   quoteRest: GOAL_LANDING_QUOTE_REST,
   quote: GOAL_LANDING_QUOTE,
