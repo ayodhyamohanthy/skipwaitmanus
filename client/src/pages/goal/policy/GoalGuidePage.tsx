@@ -29,7 +29,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
   const labels = LABELS[locale];
   const related = locale === "en" ? relatedGuides(guide) : LOCALIZED_GUIDES[locale].filter(candidate => candidate.route !== guide.route);
   // Every variant links to every other, never one-way: search engines ignore one-way pairs.
-  const alternates = (hreflangFor(route.route) ?? []).filter(item => item.hreflang !== "x-default" && item.path !== route.route);
+  const alternates = (hreflangFor(route.route) ?? []).filter((item): item is { readonly hreflang: Locale; readonly path: string } => item.hreflang !== "x-default" && item.path !== route.route);
   return (
     <GoalStaticFrame chromeLang={locale === "en" ? undefined : "en"}>
       <div data-testid="goal-policy" data-skipwait-screen={guide.route}>
