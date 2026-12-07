@@ -158,10 +158,11 @@ with no API, persistence or authentication contract changes.
   boot handoff; mirror only `class="h-[54px] w-[171px]"` on the existing Startup
   Fame image for the §4 consent repair. Preserve other public-route output and escaping.
 - `scripts/live-qa-signed-in.mjs`, `scripts/liveQaSignedIn.test.ts`: the canonical `/`→own-home checks in §2 only, through existing navigate/capture contracts.
-- `.github/workflows/live-qa.yml`, `scripts/liveQaWorkflows.test.ts`: pending
-  registered manual-`navigate` checkout correction in §7, limited to the shared
-  `live-qa` job and focused checkout contracts. The corresponding pending change
-  in the already-owned `scripts/liveQaSignedIn.test.ts` is its checkout assertion only.
+- `.github/workflows/live-qa.yml`, `scripts/liveQaWorkflows.test.ts`: shared-job
+  manual-`navigate` checkout correction and focused contracts in §7, implemented
+  and locally validated, uncommitted at this checkpoint. The already-owned
+  `scripts/liveQaSignedIn.test.ts` correction removes only the obsolete whole-file
+  `ref: main` assertion and its title's `main` word; journey fixtures are preserved.
 - `client/src/index.css`: scoped landing geometry/motion and existing font wiring
   only, existing `--g-*` tokens; no global reskin or new font/library/video/WebGL.
 - Existing `client/public/brand/landing/globe.svg` (idle-fetched after first paint, injected as inline vector shapes: never an LCP candidate, never in the critical path) and `client/public/brand/landing/README.md`.
@@ -783,17 +784,17 @@ returned 200 with web `67f112bbbca305a9f14f983dd460abf5ad96f635` and API ready
 not deployed. Browser acceptance, canonical `/`→own-home journeys and
 exact web/API release acceptance remain pending; draft PR #2340 stays blocked.
 
-There is a concrete candidate-journey wiring gap: the shared job in
-`.github/workflows/live-qa.yml` hardcodes checkout of `main`, so dispatching this
-branch cannot execute its added `/`→own-home navigation checks. Baseline automatic
+Historical registration, December 7, before implementation: the shared job in
+`.github/workflows/live-qa.yml` hardcoded checkout of `main`, so dispatching this
+branch could not execute its added `/`→own-home navigation checks. Baseline automatic
 runs 47873432042 (success) and 47873260669 (failed) have artifact names implying web
 `67f112bbb`; their logs/artifacts are uninspected and do not qualify candidate
-journeys. This docs/registry checkpoint registers the execution boundary **before
-code**: add exactly `.github/workflows/live-qa.yml`,
+journeys. That docs/registry checkpoint registered the execution boundary **before
+code**, adding exactly `.github/workflows/live-qa.yml`,
 `scripts/liveQaWorkflows.test.ts` and `docs/plans/OPS-live-qa-runner.md` to this
-row's ownership. `scripts/liveQaSignedIn.test.ts` is already owned; its pending
-checkout assertion is the only correction there. Implement only the shared
-`live-qa` job's checkout expression:
+row's ownership. `scripts/liveQaSignedIn.test.ts` was already owned; its checkout
+assertion correction remained narrowly scoped. The registered shared `live-qa`
+job checkout expression was:
 
 ```yaml
 ref: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'navigate' && github.sha || 'main' }}
@@ -802,8 +803,8 @@ ref: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'navigate' &
 Explicit manual `navigate` uses the immutable runner SHA; automatic runs and
 manual `journeys`/`passkey` retain `main`. Runner SHA identifies the probe source,
 separately from the canonical live web/API identities it must record. Other jobs,
-inputs, permissions, secrets, auth and commands stay unchanged. This correction
-is **registered, not implemented**; no workflow or test source changes here.
+inputs, permissions, secrets, auth and commands stay unchanged. Registration
+itself changed no workflow or test source; local implementation is recorded below.
 
 Ownership/provenance audit at `2026-12-07T18:09:44Z`: the five other workflow rows
 are `QA-seeker-journey-live`, `SEEKER-meanwhile-release`, `SHARE-qa`, `PUSH-qa`
@@ -811,16 +812,16 @@ and `OUTCOME-qa`. PR #2183 head `741d68cc4ef76f5367a6df138fea14e332a7d76e`
 merged as `9a7cde3ae23591786758e649b1843bcc1835b0c2`; PR #2295 head
 `a96ba5e1f9c2c912368f3bb6e277e6d8a23de4e4` merged as
 `cae466245844ff24798b779ecb70a1ae2324d12e`. Both are in main/head. Against main
-`faf5a29c84`, the workflow and `scripts/liveQaWorkflows.test.ts` match; the
+`faf5a29c84` at that audit, the workflow and `scripts/liveQaWorkflows.test.ts` matched; the
 already-committed `scripts/liveQaSignedIn.test.ts` branch delta is +202/−19, and
 its journey fixtures must be preserved. All three paths had zero uncommitted
-delta before this docs work. The checkout at line 50 still uses `main`, originating
+delta before that registration. The checkout at line 50 then used `main`, originating
 at `25f056fe`.
 Unpublished same-hunk ownership/agreement is **unknown**, not unowned. D-309/D-314
 allow this isolated overlap; preserve others' changes and recheck before
 integration. The signed-in test also overlaps `SEO-company-pages`; the in-review
 `OPS-faq-privacy` row's broad `scripts/` ownership covers both tests, not the
-workflow. Keep the pending signed-in test correction to its checkout assertion.
+workflow. Keep the signed-in test correction limited to the obsolete assertion/title.
 Preserve task ID, FIFO position,
 carrier, tier, lane, dependencies, registry `todo` and `syncedTo: D-478`.
 
@@ -829,18 +830,48 @@ canonical `/` and reach their own home, read-only, at desktop 1280 and phone 390
 the evidence records runner and exact live web/API identities separately and
 preserves privacy and credential boundaries. Human: Fogg ability and uncertainty
 clarity (`docs/PSYCHOLOGY.md`) make the next step and the proof limits explicit.
-Current auth, pricing and legal rules remain authoritative. This registers
-pending implementation under existing scope, with no invented approval or
-decision ID; the primary validates and commits these docs before source edits.
+Current auth, pricing and legal rules remain authoritative. That registration
+preceded implementation under existing scope, without new approval or decision ID.
 
 The product-copy guard false positive is fixed and its regression is included in
 the 8-test suite; no landing copy changed. The initial scroll-mirror rAF removal is
 in commit `9b1c25e63`, with the acceptance-tool fix in `b1cde78db`; no measured
 performance gain or browser scroll-restoration result is claimed.
 
+### Local checkout implementation checkpoint — 2026-12-07
+
+The registered correction is **implemented and locally validated, uncommitted at
+this checkpoint** on HEAD `b37c1cf7af2c3f3beea98ca3d198b2dbc7bda804`. Only the
+shared job's checkout line changes to the expression above. Explicit manual
+`navigate` uses immutable `github.sha`; automatic runs and every other shared-job
+mode retain `main`. All five other jobs are byte-preserved, as are inputs,
+permissions, secrets, auth and commands. Runner SHA identifies probe source
+separately from the live web/API identities; it does not prove deployment.
+
+Focused contracts cover scoped extraction/expression evaluation, every shared-job
+mode, automatic-trigger traps, fallback, malformed syntax and unchanged jobs.
+The signed-in test removes only the obsolete global `ref: main` assertion and its
+title's `main` word; existing +202/−19 journey fixtures are preserved. Red first:
+56 passed / 2 failed, then the identical tests passed **4 files / 243 tests**
+after the checkout fix. Strict helper TypeScript and root `pnpm check` passed;
+the latter took 78.341s with Node 22.23.2 / pnpm 10.34.7. Source hashes, logs and
+preservation checks are retained beneath the local evidence parent in
+`checkout-b37c1cf7a-rlqgg24_/checkout-b37c1cf7a-a1.final.receipt.json`.
+
+Supplied primary readback at `2026-12-07T18:53:39Z` reports all four required
+checks completed/success on exact `b37c1cf7af2c3f3beea98ca3d198b2dbc7bda804`,
+app 15368 (`github-actions`), CI
+[47894493583](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47894493583).
+Those checks precede these uncommitted changes; the implementation commit requires
+its own CI. PR #2340 remains draft, `BEHIND`/`MERGEABLE`; main
+`f8ef9af5ae617bd540ab97df6739e0642f9e1313` is not integrated. The frozen
+`7278d4cec7` artifact is unchanged, `acceptanceQualified=false`; its median LCP
+6596ms / usable 7623.8ms still fail both absolute budgets. No dispatch, browser
+acceptance, canonical `/`→own-home journey, activation or release proof is added.
+
 ## Status
 
-LANDING-global-trust: in progress — GPT-6.1 Sol · f4ca — 2026-12-07 — branch agent/queue/global-trust-landing-acceptance-20261207 — draft PR #2340; main `faf5a29c84` merged/pushed as `7278d4cec7`, seven Group paths byte-preserved; 298 integration tests, prior 90 docs tests and integrated typecheck passed; four required checks completed/success on exact `7278d4cec7` at 18:32:02Z, strict up-to-date policy/app 15368 verified at 18:29:53Z; next docs commit requires own CI; fresh build/locales/local freeze passed, acceptanceQualified=false; cold absolute FAIL, median LCP 6596ms / usable 7623.8ms, both budgets 0/3; reviewed interaction exit 1 cleanup timeout, readiness FAIL, fill/Enter client-route checks passed with native/physical/INP/mount proof absent; manual-navigate checkout registered, unimplemented; browser/canonical/release acceptance blocked
+LANDING-global-trust: in progress — GPT-6.1 Sol · f4ca — 2026-12-07 — branch agent/queue/global-trust-landing-acceptance-20261207 — draft PR #2340, BEHIND/MERGEABLE; shared manual-navigate checkout implemented and locally validated, uncommitted at this checkpoint on `b37c1cf7a`; 4 files/243 tests, strict helper TypeScript and root check passed; four required checks passed on pre-change `b37c1cf7a` at 18:53:39Z, app 15368/CI 47894493583; implementation commit requires own CI; main `f8ef9af5ae` not integrated; frozen `7278d4cec7` build/locales/artifact unchanged, acceptanceQualified=false; cold absolute FAIL, median LCP 6596ms / usable 7623.8ms, both budgets 0/3; retained interaction/native gaps; canonical `/`→own-home unrun, browser/canonical/release acceptance blocked; no activation
 
 Historical registration status before claim:
 

@@ -788,11 +788,10 @@ describe("workflow", () => {
     expect(WORKFLOW).toContain('for value in "$SEEKER" "$REFERRER" "$EMPLOYER"; do');
     expect(WORKFLOW).toContain("REVIEWER_EMPLOYER_PASSWORD: ${{ secrets.REVIEWER_EMPLOYER_PASSWORD }}");
   });
-  it("keeps the job narrow: read-only token, one run at a time, 20 minutes, main, the artifact for 14 days", () => {
+  it("keeps the job narrow: read-only token, one run at a time, 20 minutes, the artifact for 14 days", () => {
     expect(WORKFLOW).toMatch(/permissions:\n\s+contents: read/);
     expect(WORKFLOW).toMatch(/concurrency:\n\s+group: live-qa\n\s+cancel-in-progress: false/);
     expect(WORKFLOW).toContain("timeout-minutes: 20");
-    expect(WORKFLOW).toContain("ref: main");
     expect(WORKFLOW).toContain("pnpm exec playwright install --with-deps chromium");
     expect(WORKFLOW).toMatch(/name: live-qa-\$\{\{ steps\.qa\.outputs\.web_sha \|\| github\.run_id \}\}/);
     expect(WORKFLOW).toContain("retention-days: 14");

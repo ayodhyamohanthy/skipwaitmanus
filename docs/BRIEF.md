@@ -50,7 +50,7 @@ Sources: `docs/DECISIONS.md` (frozen rulings, D-225), `AGENTS.md` (rules/map), `
 - **Release proof.** Path-filtered deploys need target main CI before migrations/uploads; red/missing/skipped/superseded evidence refuses release. Recovery: [`docs/DEPLOY.md`](DEPLOY.md). Verify web/API expected SHA/readiness/active revision; inspect changed UI at 1280/390. After live check: `node scripts/branch-cleanup.mjs --apply --only <id>`. Done needs exact release evidence.
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
 - Actions §6; map `AGENTS.md`; outcomes and resume suggestions off.
-- [Landing](plans/LANDING-global-trust.md): draft #2340; `7278d4cec7` merged/pushed; build/locales/freeze pass; cold FAIL, LCP/action 6596/7623.8ms. Manual navigate runner-SHA checkout registered, unimplemented; browser/canonical acceptance blocked.
+- [Landing](plans/LANDING-global-trust.md): draft #2340; checkout implemented/locally validated, uncommitted on `b37c1cf7a`; 243 tests/check pass, pre-change CI only. Main `f8ef9af5ae` unmerged; freeze `7278d4cec7` unchanged; cold FAIL LCP/action 6596/7623.8ms; canonical own-home unrun, acceptance blocked.
 
 ## Group Plan
 

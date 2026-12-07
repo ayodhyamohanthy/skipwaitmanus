@@ -90,14 +90,18 @@ remains in progress on its existing carrier, draft PR #2340; FIFO position, lane
 dependencies, tier, registry `todo` and D-478 sync stay unchanged. Main
 `faf5a29c84` is merged/pushed as `7278d4cec7`, all seven incoming Group paths
 byte-preserved; integration 298 tests, preceding docs 90 tests and integrated
-typecheck passed. Effective main rules returned HTTP 200 at
+typecheck passed. Historical effective main rules returned HTTP 200 at
 `2026-12-07T18:29:53Z`: four required contexts, integration 15368/strict up-to-date
 policy. All four completed/success at 18:32:02Z on exact
 `7278d4cec7accbb90e18a1dfab29f8721d453bda`, app 15368 `github-actions`, CI
 [47885224663](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47885224663).
-PR draft/CLEAN/MERGEABLE base `faf5a29c84`; next docs commit requires own CI,
-with no bypass or ship clearance. Fresh clean-SHA build, strict locales and independent
-local freeze passed, `acceptanceQualified=false`; the original build receipt
+Latest supplied readback at `2026-12-07T18:53:39Z`: all four required checks
+completed/success on exact `b37c1cf7af2c3f3beea98ca3d198b2dbc7bda804`, app 15368,
+CI [47894493583](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47894493583).
+These precede the uncommitted implementation; its commit requires own CI. PR
+draft/BEHIND/MERGEABLE; main `f8ef9af5ae617bd540ab97df6739e0642f9e1313` is not
+integrated. Fresh clean-SHA build, strict locales and independent local freeze on
+`7278d4cec7` remain unchanged, `acceptanceQualified=false`; the original build receipt
 remains failed from git-status timeout despite build exit 0. The official
 six-sample cold comparison completed exit 0 at 18:25:59Z, primary review complete:
 candidate median LCP 6596ms / usable 7623.8ms versus baseline 15064ms / 14732.3ms;
@@ -110,17 +114,23 @@ passed, with native GET/new document/physical typing/field INP/mount continuity
 unproved. Earlier failed performance/interaction/brief receipts, the
 405-check matrix's native hidden-tab/zoom/Save-Data/external-badge/request-review
 gaps and original usable-Search timeout remain retained.
-Exactly three owns are added before code for the pending shared `live-qa` checkout
-correction: explicit manual `navigate` uses immutable runner SHA; automatic and
-manual `journeys`/`passkey` retain `main`. Other jobs/inputs/permissions/secrets/
-auth/commands remain unchanged; runner identity is separate from live web/API.
+The historical December 7 registration added exactly three owns before code.
+The shared `live-qa` checkout is now implemented and locally validated,
+uncommitted at this checkpoint on `b37c1cf7a`: explicit manual `navigate` uses
+immutable runner `github.sha`; all other shared-job modes/automatic runs retain
+`main`. All five other jobs and inputs/permissions/secrets/auth/commands are
+preserved; runner identity is separate from live web/API. The signed-in test
+removes only the obsolete global `ref: main` assertion/title, preserving existing
++202/−19 journey fixtures. Red first: 56 passed/2 failed; then 4 files/243 tests,
+strict helper TypeScript and root `pnpm check` passed (78.341s, Node 22.23.2 /
+pnpm 10.34.7); the landing packet links source hashes and receipts.
 Five-row workflow and `SEO-company-pages` test overlap require preservation and
 integration recheck. The in-review `OPS-faq-privacy` row's broad `scripts/`
 ownership also covers both tests, not the workflow; unpublished same-hunk
 ownership/agreement is unknown.
 Canonical readback has web `67f112bbb` / ready API `faf5a29c84`, not candidate
-`7278d4cec7`. The checkout correction remains unimplemented.
-Both roles' read-only `/`→own-home proof at 1280/390, browser/performance acceptance
+`7278d4cec7`. No dispatch or canonical `/`→own-home journey has run.
+Both roles' read-only proof at 1280/390, browser/performance acceptance
 and exact release acceptance remain blocked. Current auth/pricing/legal rules
 stand; no completion, queue promotion, new decision ID or activation is supplied.
 

@@ -2837,25 +2837,40 @@ actual canonical journey proof. D-373/D-374 credential rules remain: no new work
 inputs, secret transport, auth methods, email, referral-request send or spend.
 The original docs-only registration itself changed no script.
 
-Pending execution boundary registered before implementation: add only
+Historical registration, December 7, before implementation: added only
 `.github/workflows/live-qa.yml`, `scripts/liveQaWorkflows.test.ts` and
 `docs/plans/OPS-live-qa-runner.md` to this row's ownership. Its existing
-`scripts/liveQaSignedIn.test.ts` ownership permits the matching checkout assertion
-correction. Only the shared `live-qa` job's checkout is to become
+`scripts/liveQaSignedIn.test.ts` ownership covered the matching checkout assertion
+correction. The registered shared `live-qa` job checkout expression was
 `${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'navigate' && github.sha || 'main' }}`:
 explicit manual `navigate` uses the immutable runner SHA; automatic runs and manual
-`journeys`/`passkey` retain `main`. Other jobs, inputs, permissions, secrets, auth
-and commands stay unchanged. Runner SHA is distinct from live web/API identity;
-this registration implements no workflow change or canonical journey proof.
+`journeys`/`passkey` retain `main`. Registration itself changed no workflow or test
+source and supplied no canonical journey proof.
+
+Local implementation is now reviewed and validated, still **uncommitted** on
+`b37c1cf7af2c3f3beea98ca3d198b2dbc7bda804`. Only the shared job's checkout line
+changed; all five other jobs are byte-preserved. Focused workflow contracts cover
+scoped extraction/expression evaluation, every shared-job mode, automatic-trigger
+traps, fallback, malformed syntax and unchanged jobs. The signed-in test removes
+only the obsolete whole-file `ref: main` assertion and its title's `main` word;
+the existing +202/−19 signed-in journey fixtures are preserved. Red first: 56
+passed / 2 failed; identical test sources then passed 4 files / 243 tests after the
+checkout fix. Strict helper TypeScript and root `pnpm check` passed; the latter
+took 78.341s. Source receipt:
+`checkout-b37c1cf7a-rlqgg24_/checkout-b37c1cf7a-a1.final.receipt.json` beneath the
+packet's local evidence parent. Other inputs, permissions, secrets, auth and
+commands remain unchanged. Runner SHA identifies probe source separately from live
+web/API identities. No dispatch or canonical signed-in acceptance has run.
 
 The `2026-12-07T18:09:44Z` ownership audit identifies five other workflow rows:
 `QA-seeker-journey-live`, `SEEKER-meanwhile-release`, `SHARE-qa`, `PUSH-qa` and
 `OUTCOME-qa`; the signed-in test also overlaps `SEO-company-pages`. The in-review
 `OPS-faq-privacy` row's broad `scripts/` ownership covers both tests, not the
-workflow. PRs #2183/#2295 are merged and present in main/head. The workflow and
-`scripts/liveQaWorkflows.test.ts` match main; `scripts/liveQaSignedIn.test.ts`
-already has committed +202/−19 journey-fixture changes to preserve. All three
-paths had zero uncommitted delta before this docs work. Unpublished same-hunk
+workflow. PRs #2183/#2295 were merged and present in main/head at that audit. The
+workflow and `scripts/liveQaWorkflows.test.ts` then matched main;
+`scripts/liveQaSignedIn.test.ts` already had committed +202/−19 journey-fixture
+changes. All three paths had zero uncommitted delta before the registration;
+the local implementation above preserves that baseline. Unpublished same-hunk
 ownership/agreement is **unknown**, not unowned.
 D-309/D-314 permit isolated overlap; preserve concurrent work and recheck before
 integration. The packet records exact provenance. The 10/10 intent is read-only
@@ -2947,9 +2962,19 @@ contexts (`typecheck`, `unit + component + route tests`, `production build`,
 `e2e journeys`), all bound to integration 15368 with strict up-to-date policy.
 At `2026-12-07T18:32:02Z`, all four were `completed`/`success` on exact head
 `7278d4cec7accbb90e18a1dfab29f8721d453bda`, app ID 15368 (`github-actions`);
-PR #2340 was draft, `CLEAN`/`MERGEABLE`, base `faf5a29c84`. This qualifies those
-required checks on that head only; the next docs commit is uncovered. No bypass,
-shipping clearance or browser/release acceptance is supplied.
+PR #2340 was draft, `CLEAN`/`MERGEABLE`, base `faf5a29c84`. That readback qualified
+only `7278d4cec7`; the later current-head readback follows.
+
+Latest supplied readback (`github-b37c1cf7a-readback-ea2y2_81`): effective main
+rules returned HTTP 200 at `2026-12-07T18:53:39Z`; the same four required contexts
+are bound to app/integration 15368 and the strict up-to-date rule remains. All four
+were `completed`/`success` on exact `b37c1cf7af2c3f3beea98ca3d198b2dbc7bda804`,
+CI [47894493583](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47894493583).
+PR #2340 was draft, `BEHIND`/`MERGEABLE`; locally available `origin/main`
+`f8ef9af5ae617bd540ab97df6739e0642f9e1313` is not integrated. The local checkout
+and doc changes have no commit SHA yet; their next commit requires its own CI.
+The candidate freeze remains `7278d4cec7`, and no bypass, shipping clearance or
+browser/release acceptance is supplied by current-head CI or local checks.
 
 The fresh `fresh7278-status90-a1/build-receipt.json` passed with build exit 0,
 clean SHA `7278d4cec7` before/after, Node 22.23.2 and pnpm 10.34.7. The original
