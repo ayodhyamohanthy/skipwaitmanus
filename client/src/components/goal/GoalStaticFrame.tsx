@@ -37,9 +37,9 @@ export function GoalStaticFrame({ status, children }: GoalStaticFrameProps) {
       <header className="border-b border-g-hairline bg-g-surface">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-5">
           <a href="/" aria-label="skipwait.me home" className="inline-flex items-center">
-            <img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" />
+            <img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-4 w-auto sm:h-5" />
           </a>
-          <nav aria-label="Site" className="flex items-center gap-4 text-g-meta text-g-ink-2">
+          <nav aria-label="Site" className="flex items-center gap-3 whitespace-nowrap text-g-meta text-g-ink-2 sm:gap-4">
             {FRAME_NAV.map(item => (
               <a key={item.href} href={item.href} className={cn("transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink", item.label === "For companies" ? "max-gdesk:hidden" : null)}>
                 {item.label}
