@@ -729,6 +729,42 @@ UNVERIFIED. Money, privacy, auth, migration, source permissions, protected CI an
 live release gates stay intact; `COMPANY_SEO_ENABLED=false`.
 Affects tasks: SEO-company-web, SEO-company-backend, SEO-company-edge.
 
+### SEARCH-full-description in-progress execution receipt (December 6, 2026)
+
+`GPT-6.1 Sol · 9ba6` continues the official takeover from published task head
+[`cbd5fd98e`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/cbd5fd98e37e4ebe05cf94e94c41080f07fe4318)
+on `agent/queue/search-full-description`, in an isolated detached worktree,
+against main `27d24e590c46305b9aabe6ffeb60f1741681efb5`. That published head
+contains no full-description implementation; unpublished predecessor work was
+neither copied nor changed. Read: `docs/BRIEF.md`, `docs/PRD.md`, `AGENTS.md`,
+`docs/BUILD_CONTINUITY.md`, `docs/PSYCHOLOGY.md` and the assigned
+[packet](plans/SEARCH-every-company.md) lines 336–343; D-465–D-476 from this
+checkout and D-477 from `origin/main`. This is an execution receipt under existing
+decisions, not a new owner instruction or decision ID.
+
+The in-progress packet records the seeker/referrer moment, L1/L6 rationale,
+10/10 precheck and exact planned paths. D-465 (6) authorizes the description;
+D-452 retains permitted-source checks and the 15-minute on-open refresh;
+D-469 excludes Workday; D-475 leaves activation to the separate, unchanged
+`SEARCH-full-description-release` row; D-477 retains Goal tokens and real facts.
+Only this build row's `owns` and `syncedTo` (D-477) are updated. The planned public
+numeric-catalog-ID read uses same-company open/listed/verified eligibility, a safe
+text AST and bounded 15-minute cache/singleflight, without full-text database
+persistence. Standalone discovered jobs have string IDs and no catalog handoff,
+so are not automatically covered. `JOB_FULL_DESCRIPTION_ENABLED=false` remains
+the source-controlled build boundary, with no environment override or Worker
+binding. Implementation, source-permission rechecks, tests, captures and canonical
+acceptance remain **unverified**; no payment, cost, legal text, schema, dependency,
+key or release change is recorded here.
+
+#### December 6 takeover integration receipt (no new decision)
+
+Official takeover `98f326548`, GPT-6.1 Sol · e30b, preserves planning checkpoints
+`c4c990bb1` and `dfa237d43`. Reviewed baseline `c14fad5e2`; merge target
+`04d15b386` includes it. The workspace continuation ruling remains unchanged and
+does not approve the expanded contract/path proposal. The switch stays off;
+runtime, provider, required CI, captures and release remain unverified.
+
 ### December 2 employer-talent acceptance ruling (D-200)
 
 `Cline GPT-6 · 583d` took the official `D-048-R-employer-talent` unblock
