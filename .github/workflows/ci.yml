@@ -335,6 +335,18 @@ jobs:
       - name: Journeys
         if: ${{ steps.docs.outputs.docs_only != 'true' }}
         run: pnpm e2e
+      - name: Upload phone performance budget report
+        if: ${{ always() && steps.docs.outputs.docs_only != 'true' && hashFiles('e2e/.results/**/perf-budget/report.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-budget-${{ github.run_id }}-${{ github.run_attempt }}
+          include-hidden-files: true
+          path: |
+            e2e/.results/**/perf-budget/report.json
+            e2e/.results/**/perf-budget/summary.md
+            e2e/.results/**/perf-budget/screenshots/*.png
+          retention-days: 14
+          if-no-files-found: error
       # These four synthetic UI fixtures are acceptance proof even on a green run.
       # Retain only the explicit consent captures, not successful signed-in traces.
       - name: Upload synthetic consent captures
