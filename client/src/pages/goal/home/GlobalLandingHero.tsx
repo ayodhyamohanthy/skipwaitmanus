@@ -1,35 +1,116 @@
-import { useEffect, useState } from "react";
-import { Link } from "wouter";
+import { Fragment, useEffect, useRef, useState } from "react";
+import type { FormEvent, MouseEvent } from "react";
+import { Link, useLocation } from "wouter";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { GLOBAL_LANDING } from "@shared/landingContent";
+import { HeroLogoSlot } from "./HeroLogoSlot";
+import { LandingGlobe } from "./LandingGlobe";
 
 /**
- * Shared pieces of the global landing hero (LANDING-global-trust): the "I can refer at my company" link and the
- * motion control that drives the logo rotator and the globe. Initial HTML has no running animation (the rotator
- * shows its first logo, the globe stands still) and the pause button stays hidden until the page can honour it, so
- * a visitor never meets an unpausable loop. After mount the page animates unless the visitor asked for reduced
- * motion or data saving; hidden tabs and an off-screen globe pause the animation.
+ * The global landing's header and hero, matching the owner's approved concept (Dec 7 2026) element by
+ * element: the 101px header with the plain BETA tag, "Give a referral" nav and the outlined Sign in; the
+ * two-line h1 with the rotating wordmark slot; the single outlined search bar; Explore left / referrer
+ * link right; the decorative globe; and the hero footer with the qualifier line and the motion control.
+ * The same pieces render in GoalLandingV9, GoalMobileLanding and the prerendered snapshot, so the three
+ * cannot drift. referrerSignInHref keeps the founder-locked work-email referrer sign-in (D-030).
  */
-export function LandingReferrerLink({ className = "" }: { className?: string }) {
+
+const NAV_LINKS: ReadonlyArray<{ href: string; label: string; referrer?: boolean }> = [
+  { href: "#how-it-goes", label: "How it goes" },
+  { href: "#fair-rules", label: "Fair rules" },
+  { href: referrerSignInHref(), label: "Give a referral", referrer: true },
+];
+
+function navLink(link: (typeof NAV_LINKS)[number], onClick?: (event: MouseEvent<HTMLAnchorElement>) => void) {
   return (
-    <Link href={referrerSignInHref()} data-testid="landing-referrer-link" className={`font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink ${className}`}>
-      {GLOBAL_LANDING.referrerLink} <span aria-hidden="true">&rarr;</span>
+    <Link key={link.label} href={link.href} onClick={onClick}>
+      {link.label}
     </Link>
   );
 }
 
-type Connection = { saveData?: boolean };
+export function LandingHeader() {
+  const closeMenu = (event: MouseEvent<HTMLAnchorElement>) => {
+    const menu = event.currentTarget.closest("details");
+    if (menu) menu.open = false;
+  };
+  return (
+    <header className="sw-width sw-header">
+      <Link href="/" className="sw-identity" aria-label="skipwait.me home">
+        <img className="sw-brand" src="/brand/lockup.svg" alt="skipwait.me" width="204" height="34" />
+        <span className="sw-beta">BETA</span>
+      </Link>
+      <div className="sw-header-actions">
+        <nav className="sw-navigation" aria-label="Main navigation">{NAV_LINKS.map(link => navLink(link))}</nav>
+        <details className="sw-mobile-nav">
+          <summary>Menu</summary>
+          <nav className="sw-mobile-links" aria-label="Mobile navigation">{NAV_LINKS.map(link => navLink(link, closeMenu))}</nav>
+        </details>
+        <Link href="/sign-in" className="sw-sign-in">Sign in</Link>
+      </div>
+    </header>
+  );
+}
 
-export function LandingMotionToggle({ className = "" }: { className?: string }) {
-  const [ready, setReady] = useState(false);
-  const [paused, setPaused] = useState(false);
+export function LandingReferrerLink({ className = "" }: { className?: string }) {
+  return (
+    <Link href={referrerSignInHref()} data-testid="landing-referrer-link" className={`sw-referrer-link ${className}`}>
+      {GLOBAL_LANDING.referrerLink} <span className="sw-arrow" aria-hidden="true">&rarr;</span>
+    </Link>
+  );
+}
+
+function LandingSearchForm() {
+  const [, setLocation] = useLocation();
+  // A visitor can type into the prerendered snapshot's identical form while
+  // the bundle is still loading; mounting must not eat that input. The
+  // snapshot's inline script mirrors the value and focus into these globals.
+  const boot = () => (typeof window === "undefined" ? {} : window) as { __swLandingQuery?: string; __swLandingFocus?: boolean };
+  const [q, setQ] = useState(() => boot().__swLandingQuery ?? "");
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (boot().__swLandingFocus) {
+      inputRef.current?.focus();
+      boot().__swLandingFocus = false;
+    }
+  }, []);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const term = q.trim();
+    setLocation(term ? `/explore?q=${encodeURIComponent(term)}` : "/explore");
+  };
+  // BUG-1989: the same real GET form, search field and marked black commit as the prerendered snapshot, so
+  // the page keeps one identifiable next step after mount for people, screen readers and agents.
+  return (
+    <form className="sw-search-form" role="search" aria-label="Company search" action="/explore" method="get" onSubmit={submit} data-testid="goal-next-step">
+      <label className="sw-sr" htmlFor="landing-company-search">Search companies</label>
+      <div className="sw-search-bar">
+        <input ref={inputRef} className="sw-search-input" id="landing-company-search" name="q" type="search" placeholder="Search companies" maxLength={120} autoComplete="off" value={q} onChange={event => setQ(event.target.value)} />
+        <button className="sw-primary" type="submit" data-g-primary="true">{GLOBAL_LANDING.seekerSubmit}</button>
+      </div>
+    </form>
+  );
+}
+
+type Connection = { saveData?: boolean };
+type MotionState = "pre" | "running" | "paused" | "reduced" | "saver";
+
+/**
+ * The hero footer's motion control (concept: glyph Ⅱ/▷ + a label that says the state). Hidden until the
+ * page can honour it, so the static snapshot has no dead button and no unpausable loop: initial HTML shows
+ * the first wordmark and a still globe. Reduced motion and data saver pin the control disabled with the
+ * reason as its label. Hidden tabs and an off-screen stage pause the animation via data-landing-away.
+ */
+export function LandingMotionToggle() {
+  const [state, setState] = useState<MotionState>("pre");
   useEffect(() => {
     const root = document.documentElement;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     const saveData = (navigator as Navigator & { connection?: Connection }).connection?.saveData === true;
-    if (reduced || saveData) return undefined;
+    if (reduced) { setState("reduced"); return undefined; }
+    if (saveData) { setState("saver"); return undefined; }
     root.dataset.landingMotion = "running";
-    setReady(true);
+    setState("running");
     const away = new Set<string>();
     const sync = () => {
       if (away.size) root.dataset.landingAway = "true";
@@ -60,12 +141,50 @@ export function LandingMotionToggle({ className = "" }: { className?: string }) 
     };
   }, []);
   useEffect(() => {
-    if (!ready) return;
-    document.documentElement.dataset.landingMotion = paused ? "paused" : "running";
-  }, [ready, paused]);
+    if (state === "running" || state === "paused") document.documentElement.dataset.landingMotion = state;
+  }, [state]);
+  if (state === "pre") return null;
+  const constrained = state === "reduced" || state === "saver";
+  const label =
+    state === "reduced" ? GLOBAL_LANDING.reducedLabel
+    : state === "saver" ? GLOBAL_LANDING.saveDataLabel
+    : state === "paused" ? GLOBAL_LANDING.resumeLabel
+    : GLOBAL_LANDING.pauseLabel;
+  const glyph = state === "paused" ? "\u25B7" : "\u2161";
   return (
-    <button type="button" hidden={!ready} aria-pressed={paused} data-testid="landing-motion-toggle" onClick={() => setPaused(value => !value)} className={`text-g-meta text-g-ink-3 underline decoration-g-control-edge underline-offset-[3px] hover:text-g-ink ${className}`}>
-      {paused ? GLOBAL_LANDING.playLabel : GLOBAL_LANDING.pauseLabel}
+    <button type="button" className="sw-motion-control" disabled={constrained} aria-pressed={state !== "running"} aria-label={label} data-testid="landing-motion-toggle" onClick={() => setState(value => (value === "running" ? "paused" : "running"))}>
+      <span className="sw-motion-glyph" aria-hidden="true">{glyph}</span>
+      <span className="sw-motion-label">{label}</span>
     </button>
+  );
+}
+
+export function LandingHero() {
+  return (
+    <section className="sw-width sw-hero" aria-labelledby="landing-heading">
+      <div className="sw-hero-grid">
+        <div className="sw-copy">
+          <p className="sw-eyebrow">{GLOBAL_LANDING.eyebrow}</p>
+          <h1 className="sw-heading" id="landing-heading">
+            <span className="sw-heading-line">{GLOBAL_LANDING.h1Lines[0]} </span>
+            <span className="sw-heading-line">{GLOBAL_LANDING.h1Lines[1]} </span>
+            <span className="sw-sr">{GLOBAL_LANDING.h1Sr}</span>
+          </h1>
+          <HeroLogoSlot />
+          <p className="sw-support">{GLOBAL_LANDING.support}</p>
+          <p className="sw-choice">{GLOBAL_LANDING.choice.map((line, index) => <Fragment key={line}>{index > 0 ? " " : ""}<span>{line}</span></Fragment>)}</p>
+          <LandingSearchForm />
+          <div className="sw-action-helper">
+            <p className="sw-before-signin">{GLOBAL_LANDING.beforeSignin}</p>
+            <LandingReferrerLink />
+          </div>
+        </div>
+        <LandingGlobe />
+      </div>
+      <div className="sw-hero-footer">
+        <p className="sw-qualifier">{GLOBAL_LANDING.qualifier.map(line => <span key={line}>{line}</span>)}</p>
+        <LandingMotionToggle />
+      </div>
+    </section>
   );
 }
