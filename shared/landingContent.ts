@@ -269,6 +269,30 @@ export const GOAL_LANDING_H1 = `${GLOBAL_LANDING.h1Lines[0]} ${GLOBAL_LANDING.h1
  */
 export type LandingLocaleCode = "en" | "es" | "pt-BR";
 
+/** The LANDING-global-trust block as a structural type, so a locale twin's strings fit. */
+export type LandingGlobalContent = {
+  eyebrow: string;
+  h1Lines: readonly string[];
+  h1Sr: string;
+  wordmarks: readonly string[];
+  support: string;
+  choice: readonly string[];
+  seekerSubmit: string;
+  beforeSignin: string;
+  referrerLink: string;
+  qualifier: readonly string[];
+  pauseLabel: string;
+  resumeLabel: string;
+  reducedLabel: string;
+  saveDataLabel: string;
+  staticLabel: string;
+  storyEyebrow: string;
+  storyH2: readonly string[];
+  steps: readonly LandingStep[];
+  fairH3: string;
+  fairParagraphs: readonly string[];
+};
+
 export type LandingContent = {
   title: string;
   summary: string;
@@ -305,9 +329,9 @@ export type LandingContent = {
   fairEmployerProcess: string;
   footerBlurb: string;
   footerCols: Array<{ title: string; links: Array<[string, string]> }>;
+  global: LandingGlobalContent;
   /** The request-level allowance copy the step/trust/fair builders weave in; a twin carries its own translation (moneyCopy stays English-only). */
   costCopy: { stepBody: string; waitBody: string; fairRule: string };
-  global: typeof GLOBAL_LANDING;
   goalH1: string;
   steps(costCopy: { stepBody: string }): Array<{ title: string; body: string }>;
   trust(costCopy: { waitBody: string }): Array<{ title: string; body: string; blue: boolean }>;
