@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main } from "./prerender-public-pages";
-import { PUBLIC_ROUTES } from "../shared/publicRoutes";
+import { breadcrumbsFor, PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { HI_TWINS } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
 import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
-import { GOAL_LANDING_H1_NAMES, GOAL_LANDING_H1_PREFIX, MOBILE_LANDING } from "../shared/landingContent";
+import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "../shared/landingContent";
 import { JSDOM } from "jsdom";
 
 /**
@@ -68,7 +68,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     // company-page function fills; it is not a route and is checked on its own below.
     const written = [
       ...readdirSync(dist).filter(name => name.endsWith(".html") && name !== APP_SHELL_FILE),
-      ...(existsSync(path.join(dist, "hi")) ? readdirSync(path.join(dist, "hi")).map(name => `hi/${name}`) : []),
+      ...["hi", "es", "pt-br"].flatMap(dir => (existsSync(path.join(dist, dir)) ? readdirSync(path.join(dist, dir)).map(name => `${dir}/${name}`) : [])),
     ].sort();
     expect(written).toEqual(PUBLIC_ROUTES.map(route => fileFor(route.route)).sort());
   });
@@ -135,8 +135,8 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
 
   it("gives the home page one h1 across its responsive views and FAQPage markup that matches its printed questions", () => {
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
-    expect(home).toContain(GOAL_LANDING_H1_PREFIX);
-    expect(home).toContain(GOAL_LANDING_H1_NAMES);
+    expect(home).toContain(GLOBAL_LANDING.h1Lines[0]);
+    expect(home).toContain(GLOBAL_LANDING.h1Sr);
     expect(home).toContain('"@type":"FAQPage"');
     expect(HOME_FAQ.length).toBeGreaterThanOrEqual(3);
     for (const entry of HOME_FAQ) {
@@ -150,7 +150,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     for (const view of views) {
       expect(view.querySelectorAll("h1").length).toBe(view.getAttribute("data-skipwait-snapshot") === "landing" ? 1 : 0);
     }
-    expect(dom.window.document.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.textContent).toContain(MOBILE_LANDING.h1);
+    expect(dom.window.document.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
     dom.window.close();
   });
 
@@ -162,9 +162,11 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       expect(html, `${route.route} has no description`).toContain(`<meta name="description" content="${route.description.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" />`);
       expect(html, `${route.route} has the wrong canonical`).toContain(`<link rel="canonical" href="https://skipwait.me${route.route}" />`);
       expect(html, `${route.route} has no WebPage markup`).toContain('"@type":"WebPage"');
-      // The home page has nothing above it in the trail, and "Home" on its own
-      // is not a breadcrumb, so it is the one page that must not carry one.
-      expect(html.includes('aria-label="Breadcrumb"'), `${route.route} should ${route.route === "/" ? "not " : ""}have a breadcrumb`).toBe(route.route !== "/");
+      // A home page (the English one or a locale twin) has nothing above it in
+      // the trail, and "Home" on its own is not a breadcrumb, so only pages
+      // with a real trail carry one.
+      const expectsTrail = breadcrumbsFor(route).length > 0;
+      expect(html.includes('aria-label="Breadcrumb"'), `${route.route} should ${expectsTrail ? "" : "not "}have a breadcrumb`).toBe(expectsTrail);
     }
   });
 });

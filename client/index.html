@@ -9,6 +9,10 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon.png" />
+    <!-- The owner-approved landing (Dec 7) renders its headline in SW Instrument Sans 500; preloading both
+         weights keeps the h1 from a late font-swap repaint on slow networks, which would become the LCP. -->
+    <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-400.woff2" type="font/woff2" crossorigin />
     <meta name="git-commit" content="%VITE_GIT_COMMIT_SHA%" />
     <meta name="application-name" content="skipwait.me" />
     <meta name="mobile-web-app-capable" content="yes" />

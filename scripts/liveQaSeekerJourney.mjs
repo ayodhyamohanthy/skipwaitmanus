@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { bandedAskQuoteSchema, sameAcceptedAskCost } from "../shared/acceptedAskCost.ts";
+import { isVerifiedReferrer, referrerAccessResponseSchema } from "../shared/referrerAccess.ts";
+import { SANDBOX_DOMAIN } from "../shared/sandboxRequests.ts";
 import { ORIGIN } from "./live-qa-signed-in.mjs";
 import { SANDBOX_COMPANY, identityProblem, ledgerFor, moneyProblems, seekerRequests } from "./liveQaJourneyContracts.mjs";
 
@@ -20,8 +22,33 @@ export const signInAttemptSchema = z.strictObject({
 export const journeyFailureCodeSchema = z.enum([
   "invalid_dispatch_context", "demo_credentials_missing", "release_unavailable", "sign_in_request_failed",
   "sign_in_rejected", "identity_unverified", "sandbox_company_unavailable", "sandbox_referrer_unverified",
-  "free_only_wallet_unavailable", "journey_step_failed",
+  "free_only_wallet_unavailable", "owner_list_unavailable", "sandbox_share_link_unavailable", "journey_step_failed",
 ]);
+/** D-393: the exact demo actor has a sandbox profile, not a profile at the request's company. */
+export function hasSandboxReferrerAccess(email, value) {
+  if (identityProblem("referrer", email)) return false;
+  const parsed = referrerAccessResponseSchema.safeParse(value);
+  return parsed.success && isVerifiedReferrer(parsed.data) && parsed.data.codeRequired !== true
+    && parsed.data.workEmailDomain === SANDBOX_DOMAIN;
+}
+const sandboxSharedLinkSchema = z.object({
+  companyDomain: z.literal(SANDBOX_DOMAIN), isActive: z.literal(true),
+  vanityAlias: z.string().refine(value => value.trim().length > 0),
+  linkCode: z.string().refine(value => value.trim().length > 0), vanityUrl: z.string(),
+});
+/** Match the server-generated demo link exactly; navigation grants no Wipro recipient binding. */
+export function sandboxSharedEntry(link) {
+  const parsed = sandboxSharedLinkSchema.safeParse(link);
+  if (!parsed.success) return null;
+  const { companyDomain, vanityAlias, vanityUrl } = parsed.data;
+  const slug = companyDomain.split(".")[0] || companyDomain;
+  try {
+    const pathname = `/refer/${encodeURIComponent(slug)}/${encodeURIComponent(vanityAlias)}`;
+    const url = canonicalTarget(vanityUrl);
+    if (url.pathname !== pathname || url.search || url.hash || vanityUrl !== `${ORIGIN}${pathname}`) return null;
+    return { companyDomain, vanityUrl: url.href };
+  } catch { return null; }
+}
 const bodySchema = z.strictObject({
   companySlug: z.literal(SANDBOX_COMPANY.slug), targetRoleUrl: z.literal(SANDBOX_COMPANY.jobUrl),
   candidateMessage: z.string(), attachmentIds: z.array(id).length(1),
@@ -51,7 +78,7 @@ export function allowCreate(body, key, state) {
   if (!parsed.success) return false;
   const routing = parsed.data;
   if (routing.fastTrackCode !== undefined && (routing.fastTrackCode !== state.sharedCode || routing.fastTrackAlias !== undefined || routing.fastTrackCompanySlug !== undefined)) return false;
-  if ((routing.fastTrackAlias !== undefined || routing.fastTrackCompanySlug !== undefined) && (routing.fastTrackCompanySlug !== SANDBOX_COMPANY.slug || routing.fastTrackAlias !== state.sharedAlias)) return false;
+  if ((routing.fastTrackAlias !== undefined || routing.fastTrackCompanySlug !== undefined) && (typeof state.sharedAlias !== "string" || routing.fastTrackCompanySlug !== SANDBOX_COMPANY.slug || routing.fastTrackAlias !== state.sharedAlias)) return false;
   return state.armed === true && state.notes.has(parsed.data.candidateMessage)
     && parsed.data.candidateMessage === state.note && parsed.data.attachmentIds[0] === state.attachmentId
     && typeof key === "string" && /^[\x21-\x7e]{16,64}$/.test(key)

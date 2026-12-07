@@ -179,6 +179,25 @@ Fresh local verification on the composed candidate, 2026-11-30:
 - `pnpm build`: exit 0; existing environment-placeholder, import-attribute and bundle-size warnings were not changed by this provider repair.
 - Exact-head required CI and the D-413 provider lifecycle acceptance remain pending. This is not a full-suite, TEST-payment, live-release or completed-provider claim.
 
+### December 7 source-integration evidence (2026-12-07)
+
+Official takeover `GPT-6.1 Sol · 87e3` at HEAD `240157038` integrates main
+`6c69b4b7762f16c975f35bf33cd560f3a235c2e4` in the staged, conflict-resolved
+`--no-commit` merge. Both the existing `1e7e` safeguard and `7881` extension-receiver
+`DECISION-REVIEW` histories are preserved. Provider runtime/tests have no delta from
+HEAD; no provider source, shared contract, schema or flag changes are included.
+
+Fresh command evidence from the primary's stdout read, not rerun for this documentation edit:
+
+- `LANG=en_US.UTF-8 pnpm exec vitest run server/groupPlanProvider.test.ts server/groupPlanProviderEvents.test.ts server/bandedCheckoutProvider.test.ts shared/groupPlan.test.ts shared/groupPlanStates.test.ts --maxWorkers=2`: 5 files, 339 tests passed, 0 failures; duration 14.63 s.
+- `NODE_OPTIONS=--max-old-space-size=8192 pnpm check`: **UNVERIFIED**, not a pass. The tool timed out at 186000 ms against a 180000 ms bound, with no diagnostic.
+- Design-token audit: exit 0 (523 files, 233 approved tokens, 3 brand tokens); deploy-migration lint and deploy-trigger check: exit 0, completed by the other worker.
+- The full local suite and build were not run at this checkpoint. Exact-head required CI remains pending.
+
+PR #1631 remains draft; the primary read `autoMergeRequest: null`.
+Actual full provider mapping, TEST payment, claim-start term, recurring consent and
+release acceptance remain unverified. Provider mapping remains unchanged.
+
 ## 5. Not claimed
 
 - No TEST-site or live provider call was made by this row. The tests stub `fetch`.
