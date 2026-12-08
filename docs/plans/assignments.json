@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-12-06",
+  "updated": "2026-12-07",
   "rules": "Order is priority. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -303,6 +303,32 @@
       "note": "Owner, Dec 5 (D-470). Measured Dec 5: one picker run makes 75 REST reads; every session shares one account's 5,000 an hour; it was spent at 11:35 UTC and every session got 403 and STOP. A repeat read with If-None-Match answered 304 and cost nothing; GraphQL has its own allowance (16 of 5,000 used). Cache in the Git common directory, used only on GitHub's own 304 (D-085 unknown rule unchanged). Picker only. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-run-queue (different functions, D-309). Lands on green required CI (D-370)."
     },
     {
+      "id": "PROCESS-git-stdout-bounds",
+      "title": "Use one bounded 64 MiB Git stdout reader across scope-check, queue-gate, branch-cleanup and CI scripts so >1 MiB assignments.json never triggers ENOBUFS (#2240, D-480)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-git-stdout-bounds.md",
+      "tier": 2,
+      "lane": "process-git-stdout-bounds",
+      "branch": "agent/queue/process-git-stdout-bounds",
+      "status": "todo",
+      "syncedTo": "D-480",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/scope-check.mjs",
+        "scripts/scopeCheck.test.ts",
+        "scripts/queue-gate.mjs",
+        "scripts/queueGate.test.ts",
+        "scripts/branch-cleanup.mjs",
+        "scripts/release-captures.mjs",
+        "scripts/classifyCiChange.mjs",
+        "scripts/deployWebCatchUp.mjs",
+        "docs/plans/PROCESS-git-stdout-bounds.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Refs #2240, D-480 (4)(a). Reuse scripts/provenanceGitOutput.mjs (64 MiB cap) instead of bare 1 MiB execFileSync(\"git\") and add red-first >1.2 MiB large-registry violation regressions."
+    },
+    {
       "id": "FEEDBACK-contracts",
       "title": "Give Feedback: strict Zod contracts, 5 feedback types, scrubbed diagnostics and GIVE_FEEDBACK_ENABLED switch (off) (D-472)",
       "row": "ROADMAP",
@@ -324,27 +350,30 @@
     },
     {
       "id": "FEEDBACK-migration",
-      "title": "Give Feedback: additive userFeedback table and Drizzle schema, verified apply-twice before runtime (D-472)",
+      "title": "Give Feedback: additive feedback and recovery tables, Drizzle contracts and verified apply-twice before runtime (D-472)",
       "row": "ROADMAP",
       "packet": "docs/plans/FEEDBACK-give-feedback.md",
       "tier": 1,
       "lane": "feedback-migration",
       "branch": "agent/queue/feedback-migration",
       "status": "todo",
-      "syncedTo": "D-472",
+      "syncedTo": "D-478",
       "dependsOn": [
         "FEEDBACK-contracts"
       ],
       "epic": "ROADMAP",
       "owns": [
-        "drizzle/deploy/",
+        "drizzle/deploy/0140_user_feedback.sql",
         "drizzle/schema.ts",
         "server/schemaReconcile.ts",
         "server/feedbackMigration.test.ts",
+        "server/feedbackMigration.mysql.test.ts",
+        "server/feedbackSchemaCheckExpression.ts",
+        "server/feedbackSchemaCheckExpression.test.ts",
         "docs/plans/FEEDBACK-give-feedback.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-472. Next free deploy SQL number on main at build time (e.g. 0138_user_feedback.sql); Drizzle table userFeedback, schemaReconcile parity, apply-twice and drizzle-kit serializability check. No runtime routes or flags flipped here."
+      "note": "D-472, checked through D-478. 0140_user_feedback.sql (0139 reserved by PR #2241): userFeedback plus durable screenshot-upload/cleanup and status-write receipts; explicit column collations, Drizzle contracts and SELECT-only optional-group metadata with bounded CHECK-expression equality. Verify both fresh SQL and canonical Drizzle creation on MySQL's normal default, apply-twice, database bounds/recovery and serializability. No feedback-row consumer, mounted route or activation; production migration proof is required before FEEDBACK-api consumers land."
     },
     {
       "id": "FEEDBACK-api",
@@ -355,7 +384,7 @@
       "lane": "feedback-api",
       "branch": "agent/queue/feedback-api",
       "status": "todo",
-      "syncedTo": "D-472",
+      "syncedTo": "D-480",
       "dependsOn": [
         "FEEDBACK-contracts",
         "FEEDBACK-migration"
@@ -370,9 +399,11 @@
         "server/privacyErasureSteps.ts",
         "server/privacyErasureSteps.test.ts",
         "docs/plans/FEEDBACK-give-feedback.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/storageCloudflare.ts",
+        "server/feedbackScreenshots.test.ts"
       ],
-      "note": "D-472. Refuses with 404 while GIVE_FEEDBACK_ENABLED is false. Enforces same-origin POST, rate limits, PNG/JPEG/WebP magic-byte check <= 5 MB into private R2, genuine anonymity when signed-in user unticks 'Send feedback as <email>', private no-store audited admin endpoints, and R2 + row cleanup in privacy erasure."
+      "note": "D-472. Refuses with 404 while GIVE_FEEDBACK_ENABLED is false. Enforces same-origin POST, rate limits, PNG/JPEG/WebP magic-byte check <= 5 MB into private R2, genuine anonymity when signed-in user unticks 'Send feedback as <email>', private no-store audited admin endpoints, and R2 + row cleanup in privacy erasure. D-480 (2)(a): screenshot upload checks non-suspended actor before staging/stored and sends PutObject with maxAttempts=1 + 15s timeout; erasure marks delete_pending, retries if pending <60s, then prefix-lists intendedKey + confirms deletion."
     },
     {
       "id": "FEEDBACK-ui",
@@ -460,7 +491,7 @@
       "tier": 2,
       "lane": "offer-early-bird-contracts",
       "branch": "agent/queue/offer-early-bird-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-477",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -470,7 +501,7 @@
         "docs/plans/OFFER-early-bird-claim.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-474–D-477: exports default-off EARLY_BIRD_OFFER_ENABLED, CLAIM_OFFER_HREF, frozen EARLY_BIRD_OFFER_COPY (heading/cardBadge/rateLock/summary/freeAllowance), readonly ClaimOfferVisibility and fail-closed shouldShowClaimOffer. Catalog-derived issued-membership caps/application status and qualified free allowance; no live availability, sales activation, billing or UI change. .env.example documents the source constant only. Red-first contract tests; full gate and required CI remain pending, status stays todo."
+      "note": "Landed as PR #2168 (2026-12-06, green CI). Default-off EARLY_BIRD_OFFER_ENABLED, CLAIM_OFFER_HREF, EARLY_BIRD_OFFER_COPY, and shouldShowClaimOffer in shared/earlyBirdOffer.ts."
     },
     {
       "id": "OFFER-claim-button-shell",
@@ -560,7 +591,7 @@
       "lane": "ops-ai-durable-caps",
       "branch": "agent/queue/ops-ai-durable-caps",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -569,9 +600,13 @@
         "server/_core/modelRouter.ts",
         "server/_core/modelRouter.test.ts",
         "docs/plans/OPS-ai-model-on.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/_core/llm.ts",
+        "server/_core/llm.test.ts",
+        "server/routers.ai.test.ts",
+        "server/privateReferralRoutes.integration.test.ts"
       ],
-      "note": "D-466 steps 1 & 4, split out by D-475 so agents finish all code/tests now while AI_MODEL stays empty. Enforces durable daily per-person and global AI call caps across restarts and writes the exact proposed Privacy-page sentence into OPS-ai-model-on.md for the owner."
+      "note": "D-466 steps 1 & 4, split out by D-475 so agents finish all code/tests now while AI_MODEL stays empty. Enforces durable daily per-person and global AI call caps across restarts and writes the exact proposed Privacy-page sentence into OPS-ai-model-on.md for the owner. D-480 (2)(f): local dirty worktree on another host is session-local; check out a fresh session-tagged worktree from origin/agent/queue/ops-ai-durable-caps, merge origin/main, fix shard test failures and land."
     },
     {
       "id": "OPS-ai-model-on",
@@ -802,7 +837,7 @@
       "row": "ROADMAP",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [],
       "epic": "ROADMAP",
       "id": "MOBILE-both-prompt-release",
@@ -825,9 +860,12 @@
         "e2e/both-roles-prompt.e2e.ts",
         "design/goal-ui/captures/mobile-both-prompt-release/**",
         "docs/plans/MOBILE-app-flow.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "e2e/bothRolesPromptRelease.ts",
+        "e2e/both-roles-prompt-release.release.ts",
+        "e2e/bothRolesPromptRelease.config.ts"
       ],
-      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in MOBILE-both-prompt. Rollback: BOTH_ROLES_PROMPT = false. D-475: PR #2115 landed the dismissal repair while keeping BOTH_ROLES_PROMPT = false; moved to fresh carrier agent/queue/mobile-both-prompt-flip to capture, flip true and run the live demo journey."
+      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in MOBILE-both-prompt. Rollback: BOTH_ROLES_PROMPT = false. D-475: PR #2115 landed the dismissal repair while keeping BOTH_ROLES_PROMPT = false; moved to fresh carrier agent/queue/mobile-both-prompt-flip to capture, flip true and run the live demo journey. D-480 (2)(c): never delete request history; prove positive first-request + OTP sheet in dedicated local MySQL E2E (both-roles-prompt-release.release.ts), capture 1280/390/320 states, flip BOTH_ROLES_PROMPT = true, and verify canonical /api/account/both-roles-prompt contract + 24h Sentry."
     },
     {
       "id": "QA-a11y-precision",
@@ -1292,13 +1330,16 @@
       "lane": "search-board-conditional-reads",
       "branch": "agent/queue/search-board-conditional-reads",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-478",
       "dependsOn": [
         "SEARCH-board-validator-migration"
       ],
       "owns": [
         "drizzle/schema.ts",
         "server/schemaReconcile.ts",
+        "server/schemaReconcile.test.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/jobCatalogRoutes.test.ts",
         "server/jobSources/fetch.ts",
         "server/jobSources/fetch.test.ts",
         "server/jobSources/greenhouse.ts",
@@ -1309,6 +1350,14 @@
         "server/jobSources/lever.test.ts",
         "server/jobSources/sync.ts",
         "server/jobSources/sync.test.ts",
+        "server/jobSources/syncAtomic.test.ts",
+        "server/jobSources/catalogSyncStore.ts",
+        "server/jobSources/catalogSyncStore.test.ts",
+        "server/jobSources/locationFiltering.test.ts",
+        "e2e/job-catalog-sync.e2e.ts",
+        "scripts/buildGazetteer.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
@@ -1472,7 +1521,7 @@
       "packet": "docs/plans/SEARCH-every-company.md",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-477",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "id": "SEARCH-full-description",
@@ -1491,9 +1540,34 @@
         ".env.example",
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "server/jobDescriptionContent.ts",
+        "server/jobDescriptionContent.test.ts",
+        "server/jobDescriptionSources.ts",
+        "server/jobDescriptionSources.test.ts",
+        "server/jobDescriptionStore.ts",
+        "server/jobDescriptionStore.test.ts",
+        "server/descriptionRead.ts",
+        "server/descriptionRead.test.ts",
+        "server/jobSources/ashbyPayload.ts",
+        "server/jobSources/ashbyPayload.test.ts",
+        "server/jobSources/ashby.ts",
+        "server/jobSources/ashby.test.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/jobCatalogRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/jobs/JobsResultsDetail.tsx",
+        "client/src/pages/jobs/JobsResultsLayout.test.tsx",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "design/goal-ui/captures/search-full-description/**",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "docs/DECISIONS.md",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "e2e/job-description-store.e2e.ts"
       ],
-      "note": "Owner, Dec 3: 'check how job boards get the jd's'. Our readers already receive the full text and keep 400 characters; this shows it without storing it. JOB_FULL_DESCRIPTION_ENABLED off. D-200 workspace ruling, Dec 6: report 4f909a4e3 names older head cbd5fd98e; preserve published checkpoint c4c990bb1 and all later work, continue the same carrier in a clean isolated checkout, and never copy or change predecessor unpublished files. Merge current main and reconcile the checkpoint's packet/registry proposal explicitly; runtime and release remain unverified."
+      "note": "Owner, Dec 3: 'check how job boards get the jd's'. Our readers already receive the full text and keep 400 characters; this shows it without storing it. JOB_FULL_DESCRIPTION_ENABLED off. D-200 workspace ruling, Dec 6: report 4f909a4e3 names older head cbd5fd98e; preserve published checkpoint c4c990bb1 and all later work, continue the same carrier in a clean isolated checkout, and never copy or change predecessor unpublished files. Merge current main and reconcile the checkpoint's packet/registry proposal explicitly; runtime and release remain unverified. Takeover GPT-6.1 Sol · e30b, claim 98f326548: preserves c4c990bb1/dfa237d43 planning and the expanded owns/contracts as a proposal; the workspace ruling does not approve expanded scope. D-452/D-465/D-469/D-474–D-478 read; provider/CI/captures/release unverified."
     },
     {
       "id": "SEARCH-full-description-release",
@@ -1584,9 +1658,9 @@
       "packet": "docs/plans/REACH-dashboard.md",
       "tier": 2,
       "lane": "reach-ui",
-      "branch": "agent/queue/reach-ui",
+      "branch": "agent/queue/reach-ui-completion",
       "status": "todo",
-      "syncedTo": "D-470",
+      "syncedTo": "D-478",
       "dependsOn": [
         "REACH-backend"
       ],
@@ -1607,9 +1681,11 @@
         "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
         "design/goal-ui/captures/reach/**",
         "docs/plans/REACH-dashboard.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsReach.test.tsx"
       ],
-      "note": "Explicit nonempty-search company picks on Explore and Jobs only; one action ID across callbacks/retry, existing consent respected, no persistent anonymous ID. Independent strict admin query, honest empty/unknown/error/offline states and 1280/390 captures. Hidden while collection is off; preserve all search/navigation behavior.",
+      "note": "Explicit nonempty-search company picks on Explore and Jobs only; one action ID across callbacks/retry, existing consent respected, no persistent anonymous ID. Independent strict admin query, honest empty/unknown/error/offline states and 1280/390 captures. Hidden while collection is off; preserve all search/navigation behavior. December 7 partial-carrier recovery (D-200/D-373 (6), checked through D-478): PR #2137 merged as 2b688ad8 with the recorder/tests/status only, without selection callers or a panel. Remaining on agent/queue/reach-ui-completion: explicit selection wiring across Explore, GoalJobs and the released JobsResultsPage; independent strict Search reach panel with account cache isolation; behavioral tests and responsive proof. REACH_TELEMETRY_ENABLED remains false.",
       "epic": "ROADMAP"
     },
     {
@@ -1619,9 +1695,9 @@
       "packet": "docs/plans/REACH-dashboard.md",
       "tier": 2,
       "lane": "reach-dashboard",
-      "branch": "agent/queue/reach-dashboard",
+      "branch": "agent/queue/reach-dashboard-release",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-478",
       "dependsOn": [
         "REACH-backend",
         "REACH-ui"
@@ -1639,7 +1715,7 @@
         "docs/BUGFREE_GATE.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion.",
+      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion. December 7 carrier recovery (D-200/D-373 (6), checked through D-478): agent/queue/reach-dashboard carries composed proof and this queue correction only; merging its PR is not feature completion. Remaining release work stays todo on agent/queue/reach-dashboard-release, pending REACH-ui completion and every existing release gate; collection remains off. D-450 (5) invite-count acceptance is pending: retained release owner must register subsequent file-owned contract/attribution-backend/UI-proof children in this packet to establish authoritative arrival times, canonical-person deduplication, channel coverage and both private weekly arrival counts before release/completion. Current strict search report/proof does not implement these counts; incomplete attribution is unavailable, never zero.",
       "epic": "ROADMAP"
     },
     {
@@ -1933,7 +2009,18 @@
         "design/goal-ui/captures/seeker-meanwhile/**",
         "docs/plans/TOP-features.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "scripts/live-qa-meanwhile.mjs",
+        "scripts/liveQaMeanwhile.mjs",
+        "scripts/liveQaMeanwhileBrowser.mjs",
+        "scripts/liveQaMeanwhile.test.ts",
+        "scripts/liveQaMeanwhileRunner.test.ts",
+        "scripts/liveQaWorkflows.test.ts",
+        "scripts/liveQaJourneys.test.ts",
+        "scripts/liveQaNetwork.test.ts",
+        ".github/workflows/live-qa.yml",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md"
       ],
       "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates."
     },
@@ -2845,7 +2932,7 @@
       "lane": "open-inbox",
       "branch": "agent/queue/open-interest-inbox",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [
         "OPEN-seeker-optin",
         "OPEN-referrer-cards"
@@ -2857,9 +2944,14 @@
         "client/src/components/requests/interestedInYou.test.tsx",
         "client/src/pages/MyRequests.tsx",
         "docs/plans/OPEN-to-referrals.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "shared/openToReferrals.ts",
+        "shared/openToReferrals.test.ts",
+        "server/db.ts",
+        "server/_core/index.ts",
+        "docs/qa/open-interest-inbox-preflight-20261207.md"
       ],
-      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147).",
+      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction.",
       "epic": "OPEN"
     },
     {
@@ -2960,9 +3052,9 @@
       "packet": "docs/plans/SEO-company-pages.md",
       "tier": 1,
       "lane": "seo-company-backend",
-      "branch": "agent/queue/seo-company-backend-routes",
+      "branch": "agent/queue/seo-company-backend-runtime",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [
         "SEO-company-migration"
       ],
@@ -2990,7 +3082,7 @@
         "docs/plans/assignments.json",
         "server/schemaReconcile.test.ts"
       ],
-      "note": "One integration owner after verified production migration: models/readiness, source-proven public-only snapshot admission, generation-safe updates, current hidden-company exclusion, optional authoritative presence/demand, bounded refresh and strict lookup/publication routes. No raw jobs/private targets, search/user data, directory admission or provider spend. New reads/writes stay off. D-475: PR #1994 landed snapshot/store models only; moved to fresh carrier agent/queue/seo-company-backend-routes to finish companySeoRoutes.ts, companySeoRefresh.ts, scheduled refresh and e2e/company-seo-store.e2e.ts.",
+      "note": "Preserve PR #1994 storage and PR #2176/730da63162 packet/store-e2e checkpoints. Dec 7 D-373 (6)/D-475 continuation: fresh runtime carrier; official future picker claim required. Missing: trusted-source admission, current visibility/presence/demand joins, companySeoRoutes.ts lookup/publication endpoints, public collection/cursor schema, companySeoRefresh.ts bounded refresh and app/scheduler integration. Internal listCurrent is evidence inventory, not the authoritative public feed. No published runtime carrier or renewed backend PR at audited main e03c21628; old heartbeat is history. Verified migration and existing source/privacy/money/auth/protected-CI/live gates remain; COMPANY_SEO_ENABLED=false.",
       "epic": "ROADMAP"
     },
     {
@@ -3000,9 +3092,9 @@
       "packet": "docs/plans/SEO-company-pages.md",
       "tier": 2,
       "lane": "seo-company-edge",
-      "branch": "agent/queue/seo-company-edge",
+      "branch": "agent/queue/seo-company-edge-runtime",
       "status": "todo",
-      "syncedTo": "D-477",
+      "syncedTo": "D-478",
       "dependsOn": [
         "SEO-company-backend"
       ],
@@ -3026,7 +3118,7 @@
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Use the existing container binding for strict public documents and native route-origin fetch/HTMLRewriter for current Pages assets. Prove actual origin routing without recursion, privacy-safe escaped HTML/bootstrap, HTTP/cache/security/HEAD boundaries and both sitemap consumers. No build-time live crawler, workers.dev fallback or new service. Remain dark until parent release.",
+      "note": "Preserve PR #2188 renderer/selector checkpoint. Dec 7 D-373 (6)/D-475 continuation: fresh runtime carrier; official future picker claim required. Missing: src/companySeoEdge.ts, Worker/Pages origin delivery and smoke, and server/Pages sitemap consumers. Published web 982e8e33e establishes script#skipwait-company-seo-data plus direct DTO endpoint/status/redirect handoff; integrate that contract rather than asserting the DOM ID is unknown. Keep container binding, current Pages assets and HTTP/cache/privacy gates; no new service; dark until parent release. Old heartbeat is history; COMPANY_SEO_ENABLED=false.",
       "epic": "ROADMAP"
     },
     {
@@ -3038,7 +3130,7 @@
       "lane": "seo-company-web",
       "branch": "agent/queue/seo-company-web",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-478",
       "dependsOn": [
         "SEO-company-backend"
       ],
@@ -3068,7 +3160,7 @@
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Preserve the existing goal door and scannable jobs. Match initial public bootstrap and React Query by canonical identity/expiry; keep metadata and robots consistent across navigation. Add the worldwide domain route, exact role/company sign-in carry and one work-email invite using existing helpers, with all failure/offline states and functional 1280/390 proof. Never build another creator, wallet or auth flow.",
+      "note": "Preserve the existing goal door and scannable jobs. Match initial public bootstrap and React Query by canonical identity/expiry; keep metadata and robots consistent across navigation. Add the worldwide domain route, exact role/company sign-in carry and one work-email invite using existing helpers, with all failure/offline states and functional 1280/390 proof. Never build another creator, wallet or auth flow. Dec 7 continuation: preserve task/carrier/draft PR #2197 and published 982e8e33e (script#skipwait-company-seo-data and direct DTO endpoint/status/redirect handoff); current ownership follows the official picker, not the dated ec45 claim. Latest 2b48 block report 49c8a7934; prior CI 47709988996 has six TS diagnostics/11 failing tests, not reproduced or fixed here. SEO-company-backend remains the output dependency: D-470 (3)(a) holds review/fix/make-green/landing until real backend output is done. D-412 (3) permits existing withheld-draft refresh only when dependencies already have current green open PRs making landing imminent; no renewed backend PR exists at audited main e03c21628. Isolated dark BUILD/AHEAD only through the normal picker; never label missing output done. COMPANY_SEO_ENABLED=false.",
       "epic": "ROADMAP"
     },
     {
@@ -3156,9 +3248,9 @@
       "packet": "docs/plans/SHARE-waiting-request.md",
       "tier": 1,
       "lane": "share-storage",
-      "branch": "agent/queue/share-storage",
+      "branch": "agent/queue/share-storage-runtime",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-480",
       "dependsOn": [
         "SHARE-migration",
         "XP-request-role-title"
@@ -3171,10 +3263,13 @@
         "server/requestShareStore.test.ts",
         "server/requestShareEligibility.test.ts",
         "e2e/request-sharing-store.e2e.ts",
+        "shared/requestSharing.ts",
+        "shared/requestSharing.test.ts",
+        "server/requestSharingContracts.test.ts",
         "docs/plans/SHARE-waiting-request.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Real MySQL concurrency, canonical aliases, rolling quota and response-loss replay proof; safe role/private-job contract required. No routing or money changes.",
+      "note": "December 8 D-373(6) continuation: PR #2158 merged only the internal company_request kind correction and query specification; no store, eligibility implementation, models/readiness or runtime MySQL proof exists on main 27afc941d. Continue remaining storage on this fresh carrier; preserve #2158/67f112bbb as completed contract history, do not repeat that correction. Prove exact request-job join, request idempotency key/private marker, canonical owner, listed directory, strict blocks/sandbox and safe presentation/missing role projection. Implement canonical rolling quota, hash-only generations, revocation/replay/response-loss and real MySQL concurrency/rollback/source-change proof. Exact pre-create preview and durable original-publication binding remain unresolved per packet 3.1.2 / #2158 comment 7482803021; obtain a compatibility-safe contract/migration ruling before relaxing that acceptance. No routing, grants, money, notification, rank or activation change.",
       "epic": "ROADMAP"
     },
     {
@@ -3186,7 +3281,7 @@
       "lane": "share-api",
       "branch": "agent/queue/share-api",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-480",
       "dependsOn": [
         "SHARE-storage"
       ],
@@ -3205,7 +3300,7 @@
         "docs/plans/SHARE-waiting-request.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Off-gated owner/public/resolve routes with strict privacy, block, origin and code-session checks. Token never grants review rights; no delivery, claim, charge or notification fork.",
+      "note": "Consume the complete SHARE-storage runtime, not merged partial #2158. December 8 API preflight found its store/eligibility/models absent; fresh storage carrier restores the existing output dependency. Off-gated owner/public/resolve routes with strict privacy, block, origin and code-session checks; exact preview/original-publication binding must be resolved before composed implementation. Token never grants review rights; no delivery, claim, charge or notification fork.",
       "epic": "ROADMAP"
     },
     {
@@ -14360,7 +14455,7 @@
       "lane": "group-provider",
       "branch": "agent/queue/group-provider",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -14371,7 +14466,7 @@
         "docs/qa/group-provider-contract.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.2. Current official source URLs/dates, mock HTTP first: quantities, recurring/one-time components, fixed discounts, paid invoices/terms/refunds, timeouts and idempotency. No new SKU, live write, automated card attempt, copied API assumption or commercial default. TEST credentials remain Actions-only; unsupported composition is explicit, never a fixture-only success claim. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum."
     },
     {
       "id": "GROUP-migration",
@@ -15053,7 +15148,7 @@
       "lane": "d057-continuity-resolver",
       "branch": "agent/queue/d057-continuity-resolver",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-480",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
         "D-057-referrer-continuity.employment"
@@ -15065,9 +15160,11 @@
         "server/db.loginIdentityFastPath.test.ts",
         "server/db.referrerContinuity.test.ts",
         "docs/plans/D-057-referrer-continuity-integration.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "AGENTS.md",
+        "server/founderAdminRole.test.ts"
       ],
-      "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change."
+      "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change. D-480 (2)(f): check out a fresh session-tagged worktree from origin/agent/queue/d057-continuity-resolver, merge origin/main and finish PR #2177."
     },
     {
       "id": "D-057-referrer-continuity.routes",
@@ -15161,7 +15258,7 @@
       "lane": "d057-continuity-employment-access",
       "branch": "agent/queue/d057-continuity-employment-access",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-480",
       "dependsOn": [
         "D-057-referrer-continuity.session-provenance"
       ],
@@ -15180,9 +15277,11 @@
         "server/referrerEmploymentHandBack.ts",
         "server/db.ts",
         "docs/plans/D-057-referrer-continuity-integration.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "AGENTS.md",
+        "server/referrerEmploymentAccess.test.ts"
       ],
-      "note": "Packet step 6 and the D-433 hand-back: assertCurrentEmploymentTx before request locks; old proofs, code sessions and work-email passkeys cannot act for a new employer; gap has no referrer powers; hand-back runs inside the employment transaction; notices after commit. Uses the actual D-408 passkey code, never a second one."
+      "note": "Packet step 6 and the D-433 hand-back: assertCurrentEmploymentTx before request locks; old proofs, code sessions and work-email passkeys cannot act for a new employer; gap has no referrer powers; hand-back runs inside the employment transaction; notices after commit. Uses the actual D-408 passkey code, never a second one. D-480 (2)(d): wire assertCurrentEmploymentTx across callers + transactional handBackOldWorkTx in-app notifications and post-commit D-060-capped email via operationalActivityLogs daily dedupe key (no new migration needed)."
     },
     {
       "id": "D-057-referrer-continuity.enrollment-cutover",
@@ -15461,7 +15560,7 @@
       "lane": "outcome-contracts",
       "branch": "agent/queue/outcome-contracts",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "owns": [
         "shared/referralOutcomes.ts",
@@ -15644,8 +15743,8 @@
       "tier": 2,
       "lane": "alerts-contracts",
       "branch": "agent/queue/alerts-contracts",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -15891,7 +15990,7 @@
       "lane": "extension-handoff",
       "branch": "agent/queue/extension-handoff",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -15899,10 +15998,14 @@
         "shared/extensionHandoff.test.ts",
         "client/src/pages/goal/start/GoalStart.tsx",
         "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+        "client/src/pages/startGoal.test.tsx",
+        "client/src/lib/askPrefill.ts",
+        "client/src/lib/askPrefill.test.ts",
+        "client/src/pages/ask.startHandoff.test.tsx",
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and preserves across sign-in."
+      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and direct /ask only when no existing draft overrides it, then uses the existing preview resolver."
     },
     {
       "id": "EXTENSION-mv3-package",
@@ -16082,16 +16185,17 @@
       "lane": "growth-activation-metric",
       "branch": "agent/queue/growth-activation-metric",
       "status": "todo",
-      "syncedTo": "D-451",
+      "syncedTo": "D-480",
       "dependsOn": [],
       "owns": [
         "shared/activationMetric.ts",
         "shared/activationMetric.test.ts",
         "server/activationMetric.ts",
         "server/activationMetric.test.ts",
-        "docs/plans/GROWTH-playbook.md"
+        "docs/plans/GROWTH-playbook.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line.",
+      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line. D-480 (2)(e): pure consent-respecting cohort aggregator declaring history=partial when no consented first-visit export is configured fulfills this row under D-204/D-466; merge origin/main into PR #2251 and land.",
       "epic": "ROADMAP"
     },
     {
@@ -16103,7 +16207,7 @@
       "lane": "growth-perf-budget",
       "branch": "agent/queue/growth-perf-budget",
       "status": "todo",
-      "syncedTo": "D-451",
+      "syncedTo": "D-478",
       "dependsOn": [],
       "owns": [
         "e2e/perfBudget.e2e.ts",
@@ -16111,7 +16215,7 @@
         "scripts/perfBudget.test.ts",
         "docs/plans/GROWTH-playbook.md"
       ],
-      "note": "Measure first, then fix the worst route in its own row; never weaken the budget to pass. Starts as a report, becomes a failing check once every route meets it.",
+      "note": "In progress: GPT-6.1 Sol · d37d, 2026-12-07; main 638f509ef integrated for PR #2216, 141 focused checks pass; exact CI pending. Benchmark heading now uses shared full GOAL_LANDING_H1 passed explicitly to serialized readiness helper; all other checks and report mode unchanged. Historical CI 47667174007 failed passwordSignIn.test.ts:300 (401, expected 429), #2249; no auth fix here. Later CI 47670768161 succeeded on fff6911ab; downloaded report source d213e1f2113319aca54398c221cc1ea6e4991bce has six valid routes, zero integrity failures and six unchanged 2500 ms overruns (6600-8114.9 ms); parent session inspected screenshots. Worst /explore #2239, canonical Inbox #2178 and buffer #2240 remain separate. Timing target, enforcement and canonical/real-device acceptance remain open; no landing or timing pass claimed.",
       "epic": "ROADMAP"
     },
     {
@@ -16269,7 +16373,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
-      "syncedTo": "D-475",
+      "syncedTo": "D-478",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "MATCH-best-bets",
@@ -16287,9 +16391,26 @@
         "shared/bestBets.test.ts",
         "client/src/components/home/BestBets.tsx",
         "client/src/components/home/BestBets.test.tsx",
-        "docs/plans/TOP-features.md"
+        "docs/plans/TOP-features.md",
+        "server/bestBetsStore.ts",
+        "server/bestBetsStore.test.ts",
+        "server/bestBetsRoutes.ts",
+        "server/bestBetsRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/bestBets.integration.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "design/goal-ui/captures/match-best-bets/**",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "AGENTS.md",
+        ".env.example"
       ],
-      "note": "Switch BEST_BETS_ENABLED off. Deterministic matching, no paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+      "note": "D-475 (4) reopens this dark build under D-456; the D-461 go-live parking hold is superseded. BEST_BETS_ENABLED stays default-off as the shared source constant in shared/bestBets.ts, with no environment override. Saved-profile-only role/title, experience-band and location preferences; deterministic fit-first ranking with current capacity only as a tie-break, no resume/provider call or paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search. First integration-scope registration checked through D-478; runtime/local tests/required CI/canonical activation remain unverified/in progress. MATCH-best-bets-release retains its own flip gates."
     },
     {
       "id": "MATCH-best-bets-release",
@@ -16319,8 +16440,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-475",
-      "status": "todo",
+      "syncedTo": "D-478",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RSEARCH-contracts",
       "title": "Referrer candidate search: contracts for opt-in visibility, the anonymous card, the job-facts-only filter allow-list and the interest state machine (D-460)",
@@ -16331,9 +16452,16 @@
       "owns": [
         "shared/referrerSearch.ts",
         "shared/referrerSearch.test.ts",
+        ".env.example",
+        "docs/plans/assignments.json",
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "AGENTS.md",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Switch REFERRER_SEARCH_ENABLED (off) declared here with .env.example and config-contract tests. Red-first: no protected attribute or identity field can enter a card or filter; own-employer exclusion; acceptance only through the existing request creator. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+      "note": "D-460/D-475 source contracts complete: strict consent snapshot, anonymous job-fact projection and filters, complete canonical-person own-employer/block proof, 5/UTC-day interest admission, seven-day expiry, 90-day decline quiet, actor/state transitions and acceptance reusing the existing creator body/confirmed allocation. Source switch stays false, documented in .env.example; no route, storage, billing or UI change. D-475 supersedes the old D-461 build hold. All 213 focused tests, full local typecheck and design-token/migration/deploy-trigger audits pass; required CI passed on source checkpoint 47cf783ac (https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47807268536). Final documentation-merge CI and composed runtime/release acceptance remain unverified."
     },
     {
       "row": "ROADMAP",
@@ -17043,7 +17171,7 @@
       "lane": "dm-kit-contracts-ui",
       "branch": "agent/queue/dm-kit-contracts-ui",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-480",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -17057,7 +17185,7 @@
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-476 (2)(b). Converts incoming LinkedIn/WhatsApp DMs into SkipWait users via the referrer's /refer/<company>/<alias> link; pure local SVG QR with zero third-party requests."
+      "note": "D-476 (2)(b). Converts incoming LinkedIn/WhatsApp DMs into SkipWait users via the referrer's /refer/<company>/<alias> link; pure local SVG QR with zero third-party requests. D-480 (3): re-synced with D-477/D-478 (private trust scoring is orthogonal; goalPagesBoundary.test.ts in owns); merge origin/main into PR #2233 and land."
     },
     {
       "id": "DM-KIT-release",
@@ -17552,7 +17680,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-what-is",
       "title": "SEO and LLM visibility: a crawlable 'What is skipwait.me' page with FAQPage schema, one definition line across surfaces, a single homepage H1",
@@ -17587,7 +17715,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-jrp",
       "title": "SEO: improve /job-referral-platforms title, meta, H1, comparison table and FAQ",
@@ -17617,7 +17745,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-vs-boards",
       "title": "SEO: new /skipwait-vs-job-boards page (referral vs job boards)",
@@ -17649,7 +17777,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-for-employees",
       "title": "SEO: new /for-employees page (refer people at your company)",
@@ -17680,14 +17808,14 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
-      "syncedTo": "D-477",
-      "status": "in-review",
+      "syncedTo": "D-480",
+      "status": "todo",
       "epic": "ROADMAP",
       "id": "OPS-seo-summary",
       "title": "SEO: category summary sentence atop /about and /pricing",
       "tier": 3,
       "lane": "ops-seo-summary",
-      "branch": "agent/instinct/seo-summary",
+      "branch": "agent/queue/ops-seo-summary",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/policy/",
@@ -17704,15 +17832,17 @@
         "scripts/prerender-public-pages.tsx",
         "client/public/llms.txt",
         "client/src/pages/GuidePage.tsx",
-        "client/src/pages/goal/policy/GoalGuidePage.tsx"
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "docs/plans/OPS-seo-what-is.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "Owner coordinator request, Dec 6 2026. Copy from the Manicule positioning package; facts only from the product, no rivals, no unsourced numbers."
+      "note": "Owner coordinator request, Dec 6 2026. Copy from the Manicule positioning package; facts only from the product, no rivals, no unsourced numbers. D-480 (4)(c): never built under instinct/seo-summary; moved to todo on agent/queue/ops-seo-summary so any builder session can pick and ship it."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-faq-privacy",
       "title": "Homepage FAQ: reviewers see the role and note, not your name or resume, until they accept (match server behavior)",
@@ -17732,7 +17862,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-tech",
       "title": "SEO: technical gaps (llms-full.txt, security.txt, favicon.ico, IndexNow key, headers)",
@@ -17751,7 +17881,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-apply-page",
       "title": "SEO: new /how-to-apply-for-jobs page (job applying platforms, referral-led)",
@@ -17783,7 +17913,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-applying-platforms",
       "title": "SEO: new /job-applying-platforms page (where to apply and how to get your application read)",
@@ -17815,7 +17945,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-mail-hygiene",
       "title": "Email: suppress sends to reviewer demo accounts and reserved test domains (hard-bounce rate 37%)",
@@ -17840,7 +17970,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-dating",
       "title": "Copy: date the Jobvite source and soften 'most jobs' on merged guide pages",
@@ -17857,7 +17987,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-copy",
       "title": "SEO copy: one home h1, pricing description, brand once in titles, Guides footer column, homepage FAQ",
@@ -17884,7 +18014,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-yandex-verify",
       "title": "Serve the Yandex webmaster verification file",
@@ -17901,7 +18031,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-yandex-mw",
       "title": "Pages middleware: serve search-engine verification files with 200",
@@ -17919,7 +18049,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-entity",
       "title": "Entity SEO: Organization alternateName and sameAs, one-sentence definition in home and what-is metadata",
@@ -17940,7 +18070,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-robots",
       "title": "robots.txt: explicit Allow groups for search and AI crawlers",
@@ -17958,7 +18088,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-indexnow",
       "title": "IndexNow: ping search engines with the sitemap URLs after each web deploy",
@@ -17977,7 +18107,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-referral-wording",
       "title": "Landing copy: say referral credits, not bare credits, in the home FAQ and link summaries",
@@ -17995,7 +18125,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-seo-sameas-blogs",
       "title": "Entity SEO: add Hashnode and Medium profiles to Organization sameAs",
@@ -18013,7 +18143,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-landing-company-logos",
       "title": "Landing hero: definition h1 plus company logo and name grid (owner request Dec 7), logos only for companies in the directory, no endorsement wording",
@@ -18048,7 +18178,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-seo-what-is.md",
       "syncedTo": "D-477",
-      "status": "in-review",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "OPS-hero-benefit-headline",
       "title": "Landing hero: sourced benefit headline, definition lead, Get referred CTA, matching meta title/description/OG (founder Dec 7)",
@@ -18068,6 +18198,392 @@
         "scripts/prerenderOutput.test.ts"
       ],
       "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "done",
+      "epic": "ROADMAP",
+      "id": "OPS-hero-logo-rotator",
+      "title": "Landing h1: 'Get referred by people who work at' + one company logo at a time crossfading in the slot (founder Dec 7 3:27 AM); static text for crawlers and screen readers; benefit + Ashby source under it",
+      "tier": 3,
+      "lane": "ops-hero-logo-rotator",
+      "branch": "agent/instinct/hero-logo-rotator",
+      "dependsOn": [],
+      "owns": [
+        "shared/landingContent.ts",
+        "client/src/index.css",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/home/HeroLogoSlot.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/prerenderOutput.test.ts",
+        "e2e/mobile-v2-release.e2e.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "done",
+      "epic": "ROADMAP",
+      "id": "OPS-og-image-v2",
+      "title": "Link previews: new 1200x630 og image at a fresh versioned URL (current lockup), og/twitter image tags with size and alt",
+      "tier": 3,
+      "lane": "ops-og-image-v2",
+      "branch": "agent/instinct/og-image",
+      "dependsOn": [],
+      "owns": [
+        "client/index.html",
+        "client/public/brand/og-v2.png",
+        "client/src/metadataAndRouteLoading.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "done",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-guides-1",
+      "title": "Five referral guides (message template, how to ask, without knowing anyone, LinkedIn examples, referral vs cold with sourced Ashby stat) plus llms entries",
+      "tier": 3,
+      "lane": "ops-seo-guides-1",
+      "branch": "agent/instinct/guides-1",
+      "dependsOn": [],
+      "owns": [
+        "client/src/content/guides.ts",
+        "client/src/App.tsx",
+        "client/src/lib/goalSurfaces.ts",
+        "functions/_middleware.ts",
+        "server/cspReport.ts",
+        "shared/feedback.ts",
+        "shared/landingContent.ts",
+        "shared/publicRoutes.ts",
+        "shared/sitemap.ts",
+        "client/public/llms.txt",
+        "client/public/llms-full.txt",
+        "server/sitemapRoutes.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/cspReport.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "done",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-company-titles",
+      "title": "Company pages: title and crawler h1 'How to get a referral at <Company>' (query-matching)",
+      "tier": 3,
+      "lane": "ops-seo-company-titles",
+      "branch": "agent/instinct/company-titles",
+      "dependsOn": [],
+      "owns": [
+        "shared/companyPageHtml.ts",
+        "shared/companySeo.ts",
+        "shared/companyPageHtml.test.ts",
+        "shared/companySeo.test.ts",
+        "shared/companySeoHtml.test.ts",
+        "scripts/companyPageFunction.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "done",
+      "epic": "ROADMAP",
+      "id": "OPS-lockup-one-source",
+      "title": "Inner pages and system states: current lockup everywhere via one brandAssets constant (old navy/gold header logo removed)",
+      "tier": 3,
+      "lane": "ops-lockup-one-source",
+      "branch": "agent/instinct/lockup-fix",
+      "dependsOn": [],
+      "owns": [
+        "client/src/lib/brandAssets.ts",
+        "client/src/components/app-states/SystemStates.tsx",
+        "client/src/components/PolicyPageShell.tsx",
+        "client/src/components/goal/GoalStaticFrame.tsx",
+        "client/src/components/goal/GoalBrandMark.tsx",
+        "client/src/pages/goal/system/GoalEmails.tsx",
+        "client/src/pages/goal/developers/GoalDeveloperConsole.tsx",
+        "client/src/pages/AskInviteLink.tsx",
+        "client/src/pages/GoalLanding.tsx",
+        "client/public/brand/lockup-horizontal-v2.svg",
+        "client/public/brand/lockup-horizontal-dark-v2.svg",
+        "client/public/brand/lockup-horizontal-mono.svg",
+        "client/public/brand/wordmark.svg",
+        "client/public/brand/mark.svg"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "done",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-india-1",
+      "title": "Guide /job-referral-platform-india (INR facts from pricing code, links to choosing guide)",
+      "tier": 3,
+      "lane": "ops-seo-india-1",
+      "branch": "agent/instinct/india-1",
+      "dependsOn": [],
+      "owns": [
+        "client/src/content/guides.ts",
+        "client/src/App.tsx",
+        "client/src/lib/goalSurfaces.ts",
+        "functions/_middleware.ts",
+        "server/cspReport.ts",
+        "shared/feedback.ts",
+        "shared/landingContent.ts",
+        "shared/publicRoutes.ts",
+        "shared/sitemap.ts",
+        "client/public/llms.txt",
+        "client/public/llms-full.txt",
+        "server/sitemapRoutes.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/cspReport.test.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-what-is.md",
+      "syncedTo": "D-477",
+      "status": "done",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-hi-1",
+      "title": "Two Hindi guides under /hi with hreflang (self, x-default, English twin), html lang=hi, sitemap",
+      "tier": 3,
+      "lane": "ops-seo-hi-1",
+      "branch": "agent/instinct/hi-1",
+      "dependsOn": [],
+      "owns": [
+        "client/src/content/guides.ts",
+        "client/src/App.tsx",
+        "client/src/lib/goalSurfaces.ts",
+        "functions/_middleware.ts",
+        "server/cspReport.ts",
+        "shared/feedback.ts",
+        "shared/landingContent.ts",
+        "shared/publicRoutes.ts",
+        "shared/sitemap.ts",
+        "client/public/llms.txt",
+        "client/public/llms-full.txt",
+        "server/sitemapRoutes.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/cspReport.test.ts",
+        "client/src/content/guidesHi.ts",
+        "client/src/content/guidesHi.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderSeo.ts",
+        "scripts/prerenderOutput.test.ts",
+        "scripts/hreflang.test.ts",
+        "client/src/lib/seo.ts",
+        "client/src/pages/GuidePage.tsx",
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/pages/goal/policy/GoalPolicyPage.tsx",
+        "shared/hreflang.ts",
+        "shared/sitemap.test.ts",
+        "shared/publicRoutes.test.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "client/src/components/goal/GoalStaticFrame.tsx"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/LANDING-global-trust.md",
+      "syncedTo": "D-478",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "LANDING-global-trust",
+      "title": "Global landing: dotted globe, two clear actions (Search, I can refer at my company), motion controls, landing-only trust explanation",
+      "tier": 2,
+      "lane": "landing-global-trust",
+      "branch": "agent/queue/global-trust-landing-acceptance-20261207",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/LANDING-global-trust.md",
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/DECISIONS.md",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "client/index.html",
+        "client/src/main.tsx",
+        "client/src/bootLandingEarlyReveal.test.ts",
+        "client/src/bootSnapshotReveal.test.ts",
+        "client/src/pages/Home.tsx",
+        "client/src/components/CookieConsent.tsx",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/home/HeroLogoSlot.tsx",
+        "client/src/pages/goal/home/CompanyLogoGrid.tsx",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/goal/home/LandingGlobe.tsx",
+        "client/src/pages/goal/home/GlobalLandingTrust.tsx",
+        "shared/landingContent.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts",
+        "client/src/index.css",
+        "client/public/brand/landing/globe.svg",
+        "client/public/brand/landing/README.md",
+        "client/src/pages/GoalLandingV9.test.tsx",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "client/src/pages/homeSignedIn.goal.test.tsx",
+        "client/src/pages/landingEarlyReveal.test.tsx",
+        "client/src/pages/goal/home/companyLogoGrid.test.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/prerenderOutput.test.ts",
+        "shared/landingGlobalTrust.test.ts",
+        "client/src/pages/goal/home/globalLanding.test.tsx",
+        "e2e/mobile-v2-release.e2e.ts"
+      ],
+      "note": "Coordinator request Dec 6 2026 from Manicule audit. Dec 7 continuation: PR #2321 merged as 628ede1f (final head 13099592), but acceptance remains incomplete. Correct packet/tier/sync and use a fresh uncreated carrier under D-373 (6); preserve this row's FIFO position and existing ownership. Remaining scope: shared responsive search/query/focus tree, SEARCH_QUERY_MAX, initial HTML semantics/unique IDs, desktop consent clearance, dynamic reduced motion, own-acceptance privacy and imported money copy, bounded critical reveal/font repair, and canonical signed-in / to own-home checks through the existing demo navigate workflow at 1280/390. No runtime fix, new claim, completion or policy is supplied by registration."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-seo-es-pt.md",
+      "syncedTo": "D-477",
+      "status": "done",
+      "epic": "ROADMAP",
+      "id": "OPS-seo-es-pt-1",
+      "title": "Spanish and Portuguese (Brazil) guides under /es and /pt-br with hreflang (self, x-default, English twin), html lang, sitemap and llms.txt entries",
+      "tier": 3,
+      "lane": "ops-seo-es-pt-1",
+      "branch": "agent/instinct/es-pt-1",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/OPS-seo-es-pt.md",
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "client/src/content/guides.ts",
+        "client/src/content/guidesHi.test.ts",
+        "client/src/content/guidesHi.ts",
+        "client/src/content/guidesEs.ts",
+        "client/src/content/guidesEs.test.ts",
+        "client/src/content/guidesPtBr.ts",
+        "client/src/content/guidesPtBr.test.ts",
+        "client/src/App.tsx",
+        "client/src/lib/goalSurfaces.ts",
+        "client/src/pages/GuidePage.tsx",
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/pages/goal/policy/GoalPolicyPage.tsx",
+        "client/src/components/goal/GoalStaticFrame.tsx",
+        "shared/publicRoutes.ts",
+        "shared/publicRoutes.test.ts",
+        "shared/hreflang.ts",
+        "shared/sitemap.ts",
+        "shared/sitemap.test.ts",
+        "shared/feedback.ts",
+        "shared/landingContent.ts",
+        "client/public/llms.txt",
+        "client/public/llms-full.txt",
+        "server/sitemapRoutes.test.ts",
+        "functions/_middleware.ts",
+        "server/cspReport.ts",
+        "server/cspReport.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderSeo.ts",
+        "scripts/prerenderOutput.test.ts",
+        "scripts/hreflang.test.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "client/src/lib/seo.ts"
+      ],
+      "note": "Coordinator request Dec 7 2026, language-rollout brief (Hindi, then Spanish and Portuguese). Hindi pattern from OPS-seo-hi-1; model-drafted translations with a fixed glossary; independent reviewer does a native-level copy pass; language reviewed flags stay false; sign-in pages and login pins untouched (founder-locked login rule)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/I18N-es-pt-landing.md",
+      "syncedTo": "D-478",
+      "status": "done",
+      "epic": "ROADMAP",
+      "id": "I18N-es-pt-landing",
+      "title": "Spanish and Portuguese (Brazil) landing twins at /es and /pt-br (home hreflang cluster, html lang, sitemap, llms.txt) plus es/pt registered hidden in the D-093 language registry",
+      "tier": 3,
+      "lane": "i18n-es-pt-landing",
+      "branch": "agent/instinct/es-pt-landing",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/I18N-es-pt-landing.md",
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "shared/languages.ts",
+        "shared/languages.test.ts",
+        "shared/landingContent.ts",
+        "shared/landingLocales.ts",
+        "shared/landingContent.test.ts",
+        "shared/landingContentEs.ts",
+        "shared/landingContentEs.test.ts",
+        "shared/landingContentPtBr.ts",
+        "shared/landingContentPtBr.test.ts",
+        "shared/landingGlobalTrust.test.ts",
+        "shared/publicRoutes.ts",
+        "shared/publicRoutes.test.ts",
+        "shared/sitemap.ts",
+        "shared/sitemap.test.ts",
+        "shared/hreflang.ts",
+        "client/src/App.tsx",
+        "client/src/lib/goalSurfaces.ts",
+        "client/src/lib/landingLocale.ts",
+        "client/src/lib/seo.ts",
+        "client/src/pages/GoalLanding.tsx",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/GoalLandingV9.test.tsx",
+        "client/src/pages/Home.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "client/src/pages/homeSignedIn.goal.test.tsx",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "client/src/pages/policyPages.test.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/goal/home/GlobalLandingTrust.tsx",
+        "client/src/pages/goal/home/HeroLogoSlot.tsx",
+        "client/src/pages/goal/home/LandingFaq.tsx",
+        "client/src/pages/goal/home/globalLanding.test.tsx",
+        "client/src/pages/goal/home/homeRetirement.test.tsx",
+        "client/src/pages/goal/how-it-works/GoalHowItWorks.tsx",
+        "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+        "functions/_middleware.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderSeo.ts",
+        "scripts/prerenderOutput.test.ts",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "scripts/hreflang.test.ts",
+        "client/src/content/guidesEs.test.ts",
+        "client/src/content/guidesPtBr.test.ts",
+        "shared/landingLocales.test.ts",
+        "server/sitemapCoverage.test.ts",
+        "client/src/components/CookieConsent.tsx",
+        "client/src/components/CookieConsent.test.tsx",
+        "server/languageFunnel.test.ts",
+        "server/sitemapRoutes.test.ts",
+        "server/appTitle.test.ts",
+        "client/public/llms.txt",
+        "client/public/llms-full.txt",
+        "design/goal-ui/captures/i18n-es-pt/**",
+        "client/src/components/accountMenu.language.test.tsx",
+        "client/src/components/goal/goalLanguage.test.tsx",
+        "client/src/pages/goal/settings/regionSection.language.test.tsx",
+        "shared/i18n/hi.test.ts",
+        "shared/i18n/catalog.ts",
+        "shared/i18n/locales/**"
+      ],
+      "note": "Coordinator request Dec 7 2026: i18n foundation on the existing D-093 system, no i18next, sign-in founder-locked; landing locale twins follow the guides pattern; es/pt registered reviewed:false (hidden) until a recorded native-level review; each landing PR gated on an independent reviewer. Wave A registry+resolver, wave B Spanish landing, wave C Portuguese landing."
     }
   ]
 }

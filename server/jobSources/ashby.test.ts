@@ -7,6 +7,23 @@ import {
 } from "./ashby";
 
 describe("ashby source fetch (D-174-job-sources-more)", () => {
+  it("keeps validators on the Ashby board JSON only and propagates 200 / 304", async () => {
+    const etag = '"ashby-v1"';
+    const urls: string[] = [];
+    let changed = true;
+    const fetchImpl: NonNullable<NonNullable<Parameters<typeof fetchAshbyJobBoard>[1]>["fetchImpl"]> = async (url, options) => {
+      urls.push(String(url));
+      expect(options?.headers).toMatchObject({ "if-none-match": etag });
+      const response = changed ? new Response('{"jobs":[]}', { headers: { etag } }) : new Response(null, { status: 304 });
+      changed = false;
+      return response;
+    };
+    const source = { provider: "ashby", boardToken: "acme", etag };
+    expect(await fetchAshbyJobBoard(source, { fetchImpl })).toMatchObject({ ok: true, notModified: false, etag, jobs: [] });
+    expect(await fetchAshbyJobBoard(source, { fetchImpl })).toEqual({ ok: true, notModified: true, etag, bytes: 0 });
+    expect(urls).toEqual(Array(2).fill("https://api.ashbyhq.com/posting-api/job-board/acme"));
+  });
+
   it("allows exactly the Ashby board API host", () => {
     expect(ASHBY_API_HOST).toBe("api.ashbyhq.com");
   });

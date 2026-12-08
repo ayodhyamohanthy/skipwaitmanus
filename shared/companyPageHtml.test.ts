@@ -10,10 +10,10 @@ const ldOf = (html: string) => JSON.parse(/<script type="application\/ld\+json" 
 describe("renderCompanyPage", () => {
   it("puts the company's own facts, jobs and request link in the HTML and head", () => {
     const html = renderCompanyPage(SHELL, company(), companyPageJobsSchema.parse({ jobs: [job(1), job(2, { locations: ["London, UK", "Remote"] })] }))!;
-    expect(html).toContain("<title>Get referred at OpenAI — skipwait.me</title>");
+    expect(html).toContain("<title>How to get a referral at OpenAI — skipwait.me</title>");
     expect(html).toContain('<link rel="canonical" href="https://skipwait.me/explore/openai" />');
     expect(html).toContain('<meta property="og:url" content="https://skipwait.me/explore/openai" />');
-    expect(html).toContain("<h1>Get referred at OpenAI.</h1>");
+    expect(html).toContain("<h1>How to get a referral at OpenAI.</h1>");
     expect(html).toContain("Find a warmer path into OpenAI.");
     expect(html).toContain("AI research · Global");
     expect(html).toContain("Request now · goes to OpenAI employees as they join.");
