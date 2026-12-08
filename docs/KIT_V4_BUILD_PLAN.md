@@ -355,10 +355,14 @@ fresh/populated replay, drift refusal, malformed-state and fenced-claim proof.
 UUID/hex columns reserve one extra storage character so exact contract-length
 checks reject MySQL's otherwise silently truncated whitespace suffixes.
 SQL SHA-256 `95011e5527fd19f2765b7b0f23617de83f155b2358f774506bd9891b17b73b18`.
-Root and focused E2E typechecks, 119 focused tests, migration lint, deploy-trigger
-and token audits pass. Build, exact-head CI (including Linux MySQL case-sensitive
-proof), production application/checksum/schema and readiness remain unverified
-before the runtime consumer lands; completion remains off.
+Prior root/focused E2E typechecks and 119-test proof are retained in the packet.
+December 8 takeover independently passes 35 MySQL cases and 78 focused tests;
+[exact CI 47971102776](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47971102776)
+passes typecheck, all unit shards and build. Its E2E preparation fails at unchanged
+0137 before reaching 0142; the scratch-schema repair is owned on #2356. Local
+typecheck timed out without diagnostics. Linux case-sensitive/integrated proof,
+protected landing and production application/checksum/schema/readiness remain
+unverified before runtime consumers land; completion remains off.
 
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.

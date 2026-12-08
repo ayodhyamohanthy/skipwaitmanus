@@ -222,8 +222,47 @@ ownership, immutable bindings, monotonic mutations, provider idempotency/evidenc
 encryption and purge orchestration remain the runtime child's obligations. Original
 probe, legal/provider/live-account and activation gates remain; completion is off.
 
+## December 8 migration verification
+
+Official make-green takeover `GPT-6.1 Sol · 4f81`, `8b1607d63`, retains
+implementation `033783101` and integrated main `b34b0e806`; decisions D-438
+through D-480 do not alter this storage-only contract. The registry now names
+the already-committed schema fixture explicitly, without changing task order,
+dependencies, carrier or status. No SQL or runtime change is supplied here.
+
+Independent local proof on owned loopback MySQL 8.0.46
+(`lower_case_table_names=2`): the committed
+`e2e/privacy-erasure-recovery-schema.e2e.ts`, through a temporary configuration
+without a web server, passes **35/35**; all temporary test schemas are removed.
+The original UUID/hex suffix, malformed-state, replay, restrictive-parent,
+concurrent-claim, stale-fence and rollback cases remain unchanged. The five-file
+focused run below passes **78/78**; this is distinct from the prior 119-test run:
+
+```sh
+LANG=en_US.UTF-8 pnpm vitest run shared/privacyErasureRecovery.test.ts shared/privacyErasure.test.ts scripts/migrationGate.test.ts scripts/lintDeployMigrations.test.ts server/deployMigrations.test.ts --maxWorkers=1
+```
+
+[Exact takeover CI 47971102776](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47971102776)
+passes typecheck, all three unit shards and production build. E2E fails before
+0142 is reached: unchanged `0137_board_discovery.sql` rejects the scratch schema
+at line 313 (MySQL 3141). The same failure is in inherited
+[CI 47952465466](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47952465466).
+The scratch-schema generator repair is already owned on
+[PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356);
+the [checkpoint request](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356#issuecomment-7503930468)
+does not duplicate that implementation or permit weakening immutable 0137.
+Local `pnpm check` exceeded its 180-second command deadline without diagnostics;
+the exact-head CI pass is separate evidence, not a local pass.
+
+Shared package links pointed into a removed temporary worktree; an isolated
+symlink view reuses the intact installed payloads without an install, manifest
+change or shared-tree mutation. Linux case-sensitive/integrated E2E, protected
+landing and production guarded checksum/schema/readiness proof remain pending.
+PR #2347 stays draft; no schema-dependent consumer lands before that proof and
+`ERASURE_COMPLETION_ENABLED` remains false.
+
 ## Status
 
-- PRIVACY-erasure-recovery-migration: built — GPT-6.1 Sol · 24d2 — 2026-12-08 — `033783101` after merging current `origin/main` at `b34b0e806`; 0142 SQL plus schema E2E/fixture committed and pushed; prior local evidence is 35/35 MySQL and 119/119 focused, while current-main merge, exact-head CI, Linux case-sensitive proof, production migration/checksum/schema/readiness and protected landing remain unverified; completion off (`ERASURE_COMPLETION_ENABLED=false`).
+- PRIVACY-erasure-recovery-migration: make-green — GPT-6.1 Sol · 4f81 — 2026-12-08 — [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347), takeover `8b1607d63`: unchanged 0142 passes independent 35/35 local MySQL and 78/78 focused tests; exact CI typecheck/unit/build green, inherited 0137 preparation failure prevents integrated/Linux proof; production migration and landing unverified, completion off.
 - Cline GPT-6 · f00f — 2026-12-02 — two probe violations reproduced against main `a6e060f44`; 187 picker + 29 queue/scope tests pass, 596 assignments valid with unrelated rows/order preserved; three repair children registered; runtime, migration, provider guarantees and activation remain unverified/off.
 - PRIVACY-erasure-recovery-contracts: built — GPT-6.1 Sol · ab1b — 2026-12-06 — [claim 84343ed52](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/84343ed52383f5b0cdcdb76d01c43526f35ebfde); final-code contract tests 29/29 and focused strict TypeScript pass; earlier six-suite run 92/92, full typecheck and broader rerun timed out; protected CI, runtime repair, SQL, provider capability and activation remain unverified/off.
