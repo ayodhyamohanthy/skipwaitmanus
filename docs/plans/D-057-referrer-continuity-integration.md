@@ -222,27 +222,39 @@ activation rule changes here.
 
 ## December 8 resolver integration continuation
 
-Official MAKE GREEN takeover `2d83b0dd800250aaaf1e5cb51b1a2658393fa763`,
-`GPT-6.1 Sol · fbf5`, retains PR #2177 and integrates main
-`2241271122e3e4792e42158ba4323a5356d30c4c`. Current entry instructions,
-BRIEF/PRD, continuity/collaboration/delegation/gate, queue/roadmap, decisions
-through D-480, the parent/storage/integration packets, actual resolver/callers
-and prior PR/CI outcomes were read. The packet-only conflict preserves both
-the resolver implementation receipt and #2369's route/revocation recovery;
-neither incomplete sibling is marked done. Dependencies were symlinked on
-worktree creation; package manifests are unchanged and no install ran.
+Official MAKE GREEN takeover `fa81dff4dc4dd23546fe7d9c0fc9b59decd066d7`,
+`Cline GPT-6 · 8e5f`, preserves PR #2177 and predecessor `fbf5`'s integration of
+main `2241271122e3e4792e42158ba4323a5356d30c4c`. Current entry instructions,
+BRIEF/PRD, continuity/collaboration/delegation/gate, queue, decisions through
+D-480, the parent/integration packets, actual resolver/ownership/linking/founder
+controls and prior PR/CI outcomes were inspected. Main is already an ancestor;
+no new runtime merge is needed. Shared dependencies were linked immediately;
+package manifests are unchanged and no install ran.
 
-The most recent completed resolver CI,
-[47980281597](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47980281597),
-on `de007f091432767154c90d4dceb2aaf00d1419df` passed typecheck, all three
-unit shards, the aggregate test check and production build. Its sole failed
-job is E2E before journeys. The shared migration-preflight repair now belongs
-to [BUG-2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366),
-not the historical #2356 carrier named above. This continuation changes no
-resolver, schema, migration, gate, identity rule, provider or creation switch.
-Focused resolver/caller and static proof on this integration is recorded in
-the PR after execution; exact required CI, real-MySQL contention, provider,
-desktop/phone and canonical acceptance remain separate and unverified.
+On takeover head `fa81dff4dc`, the six focused resolver, ownership, explicit
+linking and founder files pass **98/98 tests** (`pnpm vitest run
+server/db.referrerContinuity.test.ts server/db.loginIdentityLinking.test.ts
+server/db.loginIdentityFastPath.test.ts server/identityEmailOwnership.test.ts
+server/referrerPersonalLogin.test.ts server/founderAdminRole.test.ts
+--maxWorkers=1`, 224.90 seconds). Registry validation reports 781 rows with no
+errors; whitespace, token audit, migration lint and deploy-trigger coverage
+pass. Scope/queue scripts exit zero through their documented `ENOBUFS` error
+fallback; this is **not** successful scope enforcement and remains with
+[PROCESS-git-stdout-bounds #2365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2365).
+
+Exact-head [CI 48053682809](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48053682809)
+passes typecheck, all three unit shards, aggregate tests and production build.
+Its [E2E job](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48053682809/job/147433573128)
+fails before application startup: immutable `0137_board_discovery.sql` line
+313 refuses the Drizzle-created base `2241271122e3` with MySQL 3141 on migration
+run 1. The job log was read directly; [BUG-2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366)
+retains its active shared-schema owner and exact collation/CHECK-expression
+repair. No duplicate schema repair, migration change or gate bypass is supplied.
+The local root typecheck did not finish within ten minutes on this loaded host;
+CI's exact-head success is recorded separately. Required E2E, real-MySQL
+contention, provider, desktop/phone and canonical acceptance remain unverified.
+Keep this PR draft with no landing or activation until the shared repair is
+integrated and this carrier's required checks pass.
 
 Human: a returning referrer expects the same private account and fears an
 inbox change taking it away. Autonomy and uncertainty reduction
@@ -252,7 +264,7 @@ recovery. The existing 10/10 precheck remains the bar, not an achieved score.
 ## Status
 
 - D-057-referrer-continuity.session-provenance: done in this pull request — Claude Code · db76, 2026-12-04, from GPT-6.1 Sol · d212's commits `1e3a11d9d` and `a86b55013` on `agent/queue/d057-continuity-integration`. Session tokens carry `credential_open_id`; a legacy token reads its account as the credential, and a malformed claim signs out. Step-up renewal keeps `auth_time`, the session chain and the credential. Before, it minted a fresh sign-in time, so an old session looked freshly authenticated. Merged with main and fixed against it: `GateIdentity` gains the `authTime` devAuth already projects, and the renewed cookie keeps a passkey or work-code `amr`. The session-scoped logout test and a current-employment gate stub were unfinished work for `.revocation` and `.employment-access`, so main's logout test is back. `pnpm check` is clean, and the 15 session-related server test files pass (348 tests).
-- D-057-referrer-continuity.resolver: make-green — GPT-6.1 Sol · fbf5 — 2026-12-08 — [#2177](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2177), takeover `2d83b0dd8`, main `2241271122` integrated without runtime edits; focused/static and exact-head CI evidence follow on the PR; shared pre-journey failure remains with [#2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366); no landing or activation.
+- D-057-referrer-continuity.resolver: make-green handoff — Cline GPT-6 · 8e5f — 2026-12-08 — [#2177](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2177), takeover `fa81dff4dc`, main `2241271122` already integrated; 98/98 focused tests and [CI type/unit/build](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48053682809) pass; E2E still fails 0137 bootstrap under active [#2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366); scope/queue `ENOBUFS` remains with #2365, no landing or activation.
 - D-057-referrer-continuity.routes: runtime continuation registered — GPT-6.1 Sol · 3b14 — 2026-12-08 — partial [#2128](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2128) preserved; fresh `agent/queue/d057-continuity-routes-runtime-20261208`; actual source/session/routes and composed acceptance remain unimplemented/unverified.
 - D-057-referrer-continuity.google-callback: todo
 - D-057-referrer-continuity.otp-canonical: todo
