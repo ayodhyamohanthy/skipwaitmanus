@@ -52,6 +52,7 @@ in MOBILE-v2-release after agent journeys at 390 and 320, with the comparison af
 
 ## Status
 
+- MOBILE-both-prompt-release: unblocked by D-480 (2)(c) — Claude Code — 2026-12-07 — never delete request history; prove positive first-request + in-portal OTP sheet in dedicated local MySQL E2E (`e2e/both-roles-prompt-release.release.ts`, added to `owns` with its config/helper), capture 1280/390/320 states, flip `BOTH_ROLES_PROMPT = true`, and verify canonical `/api/account/both-roles-prompt` contract + 24 h Sentry watch.
 - MOBILE-both-prompt-release: GPT-6.1 Sol · 1d6f — 2026-12-04 — prerequisite repair adds durable canonical-person dismissal, erasure cleanup, truthful prospective privacy copy and retryable client persistence; focused 63/63, `pnpm check`, `pnpm build`, token audit, detector and isolated MySQL 8/8 green; live first-request journey, 390/1280 release captures and 24 h Sentry remain unverified; `BOTH_ROLES_PROMPT` stays false.
 - Human: A seeker who just sent a first request wants control and a clear next step, fears exposing the search to colleagues, and expects “Not now” to mean not again. Reciprocity is the honest reason to offer the second role; durable choice and prospective privacy copy preserve autonomy and trust.
 - Gauge: intent 2 · win 2 · trust 2 · return 2 = 8/8 — focused UI tests cover first-send, dismissal, retry, verification, offline and phone focus; live proof remains pending.

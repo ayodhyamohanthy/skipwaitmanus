@@ -65,3 +65,5 @@ The original owner questions above remain open: which ATSes and authorization pa
 D-179-ats-validation: Claude Code · 33aa, 2026-11-27 — owner said resume (D-413 (5)); packet brought to main; row back to todo from current main, reusing what applies from PR #608. The open questions above stay open.
 
 D-179-ats-validation: Claude Code, 2026-11-27 — restarted from current main (D-413 (5)): register status wording carried from #608, conflict-marker scanner not carried (unrelated), #608 closed for #1717; open questions above unchanged.
+
+2026-12-08 — GPT-6.1 Sol · 2334 took over `ATS-CONFIRM-contracts` on the existing carrier after PR #2256's red CI. The failed run stopped in inherited `0137_board_discovery.sql` JSON compatibility setup before any ATS test or source path; no ATS runtime or migration change is authorized. Current-main integration, focused contract proof and exact-head CI remain pending; the switch stays false.
