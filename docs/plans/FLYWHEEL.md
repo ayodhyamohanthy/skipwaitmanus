@@ -67,7 +67,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 - FLYWHEEL-colleague-invite-release: in progress — GPT-6.1 Sol · e063 — 2026-12-07 — [task carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-colleague-invite-release); 136 focused tests pass; CI/enabled proof/24 h watch pending.
 - FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
 - FLYWHEEL-supply-contracts: in progress — GPT-6.1 Sol · 96b3 — 2026-12-06 — contracts/419 compatibility tests, typecheck/build/audits pass; full suite incomplete (exit 143); isolation 195 pass/6 fail vs baseline 199/2, two matched failures; final three-file check 27/5, all four disputed cases still fail; exact-head CI/runtime pending; switch false.
-- FLYWHEEL-supply-migration: in progress — Codex GPT-6 · b314 — 2026-12-08 — [PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357); 0141 SQL and 56 focused/19 MySQL tests pass; exact CI/production receipt and later model/readiness stage pending.
+- FLYWHEEL-supply-migration: in progress — GPT-6.1 Sol · 30be — 2026-12-08 — [PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357); 56 focused + 19 isolated-MySQL tests pass; required e2e CI remains red due to BUG2366; production receipt/model/readiness unverified.
 
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
@@ -510,3 +510,27 @@ still follows the verified production receipt under §8.7. Rollback retains the
 table and all receipts; an incompatible deployment requires a new forward
 migration, never edits to applied SQL. No stage-one merge may hide the still-pending
 model/readiness work as completed migration.
+
+### 8.9 Make-green diagnostic and handoff (GPT-6.1 Sol · 30be, December 8, 2026)
+
+Exact head: `eb693883500d134cecbfed9be23d5bac5e6af18f`.
+[CI 48031752582](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48031752582) passes every required job except e2e:
+all three unit shards and aggregate, typecheck and production build are green.
+The failed step is before 0141, at unchanged 0137 line 313.
+Private MySQL 8.0.46 `push` from exact base
+`2241271122e3e4792e42158ba4323a5356d30c4c` reproduces mismatch counters:
+`environment=0, table=4, columns=0, indexes=0, fk=0, constraints=0, checkDefinitions=16`.
+Drizzle 0.31.5 creates table collation `utf8mb4_0900_ai_ci`, not `utf8mb4_bin`;
+deferred FK/index ALTERs causally change CHECK mismatches `0 → 1 → 16`
+through `_utf8mb4` / `to_ascii` rewrites. Applying immutable 0137 on empty
+scratch leaves all counters zero.
+Root fix stays with active BUG2366 owner `GPT-6.1 Sol · 5415`; no duplicate
+repair: [diagnostic handoff](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366#issuecomment-7513527076).
+
+Proof: `pnpm vitest run server/supplyRewardMigration.test.ts shared/supplyReward.test.ts` — 56/56;
+Playwright's existing `e2e/supply-reward-migration.e2e.ts` on isolated private
+MySQL — 19/19 in 56.107 s, no skipped/flaky tests.
+`bash scripts/lint-deploy-migrations.sh` and `git diff --check` pass; no tracked test/source changes.
+Keep [PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357) draft; required
+e2e cannot be bypassed. SQL-first production receipt and model/readiness stage
+remain pending under §8.7; `SUPPLY_REWARD_V2_ENABLED=false`.
