@@ -50,6 +50,7 @@ export async function startPreview(): Promise<() => Promise<void>> {
   const close = async () => { try { await server?.close(); } finally { rmSync(envDir, { recursive: true }); } };
   try {
     server = await createServer({ configFile: join(ROOT, "vite.config.ts"), mode: "production", envDir,
+      cacheDir: join(envDir, "vite-cache"),
       define: { "import.meta.env.VITE_WORKOS_CLIENT_ID": JSON.stringify("") },
       server: { host: "127.0.0.1", port: 43163, strictPort: true, open: false,
         proxy: { "/api": { target: "http://127.0.0.1:33163", changeOrigin: false } } } });

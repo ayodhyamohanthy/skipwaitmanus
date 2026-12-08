@@ -85,6 +85,29 @@ cases, as intended. Token/migration/deploy-trigger audits pass. These are no
 enabled browser execution, screenshot, screen-reader, canonical or Sentry proof.
 Source stays false and the required release evidence below remains open.
 
+### 5651 takeover: temporary Vite cache, 2026-12-08
+
+`GPT-6.1 Sol · 5651` retains PR #2282 with main `2241271122` integrated. The sole
+helper delta is `cacheDir: join(envDir, "vite-cache")`: preview no longer selects
+the symlinked shared `node_modules` cache, and `finally` still removes the whole
+temporary env/cache. The actual true-source prerequisite and network guards are
+byte-identical to the predecessor. No source switch or runtime behavior changes.
+
+| Bounded command | Observed result |
+| --- | --- |
+| `node --input-type=module` compiler-AST / isolated-function checks | Original source: expected RED for absent explicit `cacheDir`. Updated source: four GREEN cases (normal close, create failure, listen failure, close failure), each proving cache containment within `envDir` and cleanup. No real Vite server, database or browser started; private scratch removed. |
+| `env -u E2E_DATABASE_URL -u E2E_PORT pnpm exec playwright test -c e2e/bothRolesPromptRelease.config.ts --list` | All 6 release cases discovered; no journey executed. |
+| Strict TypeScript compiler API command above, incremental disabled / no emit | Initial combined command hit its 120 s deadline during typecheck; standalone bounded retry passed in 116.95 s for helper, suite and config. No shared compiler cache write. |
+
+Observed takeover [CI 48000884274](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48000884274),
+head `5a16960624`, passes typecheck, all unit shards/aggregate and production build;
+E2E fails at **Base schema, deploy migrations applied twice, drift check**, before
+journeys. The repair is BUG-2366 / GPT-6.1 Sol · 5415 per the
+[ownership transfer](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366#issuecomment-7507079021),
+not earlier collation-only PR #2356. This new cache checkpoint has no exact CI yet.
+No browser or root `pnpm check` / `pnpm build` ran here; enabled-browser/captures,
+canonical and full 24-hour release evidence remain unverified. Source stays false.
+
 ## Evidence still required
 
 - At 1280x800, 390x664 and 320x568: sheet, code, verified, dismissed and already-verified states; every supported language with the actual current copy and country context identified.
