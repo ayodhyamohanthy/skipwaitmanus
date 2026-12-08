@@ -15173,9 +15173,9 @@
       "packet": "docs/plans/D-057-referrer-continuity-integration.md",
       "tier": 1,
       "lane": "d057-continuity-routes",
-      "branch": "agent/queue/d057-continuity-routes",
+      "branch": "agent/queue/d057-continuity-routes-runtime-20261208",
       "status": "todo",
-      "syncedTo": "D-477",
+      "syncedTo": "D-480",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
         "D-057-referrer-continuity.employment",
@@ -15197,7 +15197,7 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet steps 2 and 8: authenticated private no-store routes from the shared contract, server-selected source session, trusted-origin JSON and durable limits before mail or provider work; switches off refuse first. Registration in index.ts only. MAKE GREEN also owns the directly affected shared employment-confirm code schema, service consumer and contract assertions/docs; receipts remain server-only, stored v1 receipts unchanged. Real route composition and acceptance remain unfinished; do not count this contract repair as completed routes."
+      "note": "Packet steps 2 and 8 remain unfinished after partial merged PR #2128 (ae36e80d9b8c083ec6b3d8b2135b162808ce5d27): only public work-code contract/service correction and its tests landed, not referrerContinuityRoutes.ts, referrerContinuityAuth.ts, referrerContinuitySource.ts or mounted runtime. D-373 (6) fresh carrier restores the same row, order, lane, ownership and dependencies. Build the authenticated private no-store route group, server-selected source/session and transaction-local authority, durable admission and real service/recovery wiring; flags remain off. No no-op hand-back, guessed session digest or independent session ledger. Existing shared employment-confirm code schema and receipt-only private commit boundary remain authoritative."
     },
     {
       "id": "D-057-referrer-continuity.google-callback",
@@ -15313,11 +15313,12 @@
       "packet": "docs/plans/D-057-referrer-continuity-integration.md",
       "tier": 1,
       "lane": "d057-continuity-revocation",
-      "branch": "agent/queue/d057-continuity-revocation",
+      "branch": "agent/queue/d057-continuity-revocation-runtime-20261208",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-480",
       "dependsOn": [
-        "D-057-referrer-continuity.routes"
+        "D-057-referrer-continuity.routes",
+        "SESSION-per-device-signout"
       ],
       "epic": "D-057",
       "owns": [
@@ -15330,7 +15331,7 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet step 7: this-device logout cancels that session's intents and step-up proof (revokeForSession); global logout and suspension use durable revocation epochs; revoking another session leaves this device signed in; partial external revoke failures are reported, never shown as full revocation."
+      "note": "Packet step 7: this-device logout cancels that session's intents and step-up proof (revokeForSession); global logout and suspension use durable revocation epochs; revoking another session leaves this device signed in; partial external revoke failures are reported, never shown as full revocation. Requires the actual routes/source/assertSessionTx boundary and SESSION-per-device-signout's durable selected-session check, not the partial #2128 contract repair or a new competing session ledger. D-373 (6) fresh runtime carrier prevents docs-only recovery PR #2369 from marking this unfinished row done; claim 609f920eb remains recovery history. Build-ahead is allowed but landing waits for both real outputs."
     },
     {
       "id": "D-057-referrer-continuity.integration",
