@@ -39,6 +39,18 @@ describe("referrerDmKit contracts (D-476)", () => {
     ).toThrow();
   });
 
+  it("rejects referral-shaped URLs outside the canonical SkipWait origin and noncanonical URL components", () => {
+    for (const personalUrl of [
+      "https://evil.example/refer/wipro/a",
+      "https://skipwait.me.evil.example/refer/wipro/a",
+      "https://skipwait.me@evil.example/refer/wipro/a",
+      "https://skipwait.me:8443/refer/wipro/a",
+      "https://skipwait.me/refer/wipro/a?next=https://evil.example",
+      "https://skipwait.me/refer/wipro/a#fragment",
+    ]) {
+      expect(() => buildReferrerDmSnippets({ companyName: "Wipro", personalUrl })).toThrow();
+    }
+  });
   it("produces deterministic 13x13 local SVG matrices without network calls", () => {
     const a = buildLocalQrMatrix("https://skipwait.me/refer/wipro/quietfalcon");
     const b = buildLocalQrMatrix("https://skipwait.me/refer/wipro/quietfalcon");

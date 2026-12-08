@@ -12,7 +12,16 @@ export const dmKitInputSchema = z.strictObject({
     .refine(url => {
       try {
         const parsed = new URL(url);
-        return parsed.protocol === "https:" && /^\/(?:refer|r|fast)\/[A-Za-z0-9/_-]+$/.test(parsed.pathname);
+        return (
+          parsed.protocol === "https:" &&
+          parsed.hostname === "skipwait.me" &&
+          parsed.port === "" &&
+          parsed.username === "" &&
+          parsed.password === "" &&
+          parsed.search === "" &&
+          parsed.hash === "" &&
+          /^\/(?:refer|r|fast)\/[A-Za-z0-9/_-]+$/.test(parsed.pathname)
+        );
       } catch {
         return false;
       }
