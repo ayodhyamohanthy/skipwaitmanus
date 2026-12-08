@@ -460,9 +460,13 @@ keeping `createCompanyReferralRequest` as its thin transaction wrapper.
 transaction, with the seeker-confirmed cost. D-480 adds
 `shared/openToReferrals.ts`, `shared/openToReferrals.test.ts`, `server/db.ts`,
 `server/_core/index.ts`, `client/src/components/requests/requestsApi.ts` and
-`client/src/pages/myRequests.openToReferrals.test.tsx` to `OPEN-interest-inbox.owns`.
-This preserves main's ruling; it is not proof of a runtime implementation or
-activation.
+`client/src/pages/myRequests.openToReferrals.test.tsx` to `OPEN-interest-inbox.owns`,
+along with `server/db.opportunityFirstLook.test.ts`. Its existing in-memory
+fixture executes the real `createCompanyReferralRequest` DB transaction; extend
+it with coverage for the creator wrapper and OPEN rollback/replay regression.
+This in-memory transaction rollback/replay proof is distinct from, and does not
+replace, mandatory real-MySQL acceptance/e2e proof. This preserves main's
+ruling; it is not proof of a runtime implementation or activation.
 
 ## Status
 - OPEN-interest-inbox: in progress — GPT-6.1 Sol · 2255 — 2026-12-08 — [PR #2349](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2349): implementation begins with these typed endpoints and atomicity; source runtime/UI acceptance, CI and release remain unverified, switch off, pilot empty.
