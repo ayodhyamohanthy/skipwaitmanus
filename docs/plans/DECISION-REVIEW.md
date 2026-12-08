@@ -2269,3 +2269,41 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Action within existing authority: complete general-helper/caller admission and visible structured fallbacks, retaining the existing limiter and owner-only provider release. Human: optional help preserves autonomy and reduces uncertainty (Ryan & Deci 2000; Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`). Strongest counterargument: daily request counts are not a monetary hard stop; no provider activation or paid-capability claim is made. No new D-ID, price, legal text, identity rule, secret, funding or switch. Checks remain unverified until executed.
 - Cursor: D-237; proposed D-229 and superseded-only entries are not counted. No all-history or platform-wide 10/10 claim.
 - Source proof after the final code edit: 9 focused helper/router/transport/HTTP test files, 165 tests passed; `NODE_OPTIONS=--max-old-space-size=6144 pnpm check` passed. Registry validation passed for all 781 rows and `AI_MODEL` remained empty. Required PR CI, native MySQL cap acceptance and signed-in live provider acceptance are separate and unverified.
+
+### 2026-12-08, GPT-6.1 Sol · d2e7 (sharing dependency continuation)
+
+- Receipt: main `27afc941d`, official SHARE-api claim `d77307463`; current instructions, prior packet/source and merged #2158 (`60fc6f237` / `67f112bbb`) inspected. D-427/D-430, the December 7 publication ruling and D-480 preserve exact consent, native privacy and independent runtime proof. #2158's own body explicitly leaves the store/models/eligibility/MySQL work unfinished; those source modules are absent. No API runtime is supplied by this receipt.
+- D-189 and D-373 (6), 10/10 constraints: a merged partial carrier must not hide its remaining output or make a downstream dependency look complete. Apply only the fresh storage carrier, retain every ID/order/lane/owns/dependency and keep the API's claim/branch. D-480 remains 9/10: removing queue dead ends never waives current storage or consent proof. Same-session review on [#2361](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2361) already covers D-213–D-235 and the first-five open-row constraints; retain cursor D-236 without repeating or reopening historical holds.
+- Human: the seeker wants network reach without changing what they agreed to publish; the employee expects a voluntary native review. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require durable consent and honest unavailable states, not a mocked store or a kind tag treated as authorization. Strongest counterargument: a fresh branch alone cannot implement the missing store or resolve original-publication binding; both remain explicit build/acceptance obligations. No new policy, D-ID, schema, API, legal, price, spending, identity or activation change.
+
+### 2026-12-08, GPT-6.1 Sol · 29b8 (AI admission make-green integration)
+
+- Receipt: main `b34b0e806`, official takeover `fa7bdcb41`, retained [PR #2296](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2296), current instructions/brief/PRD/gate, continuity and packet inspected. Prior source `7c1ff212a` has green typecheck/unit/build in [CI 47944652293](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47944652293); E2E refuses inherited 0137 schema drift before startup. Preserve both append-only histories and the announced scratch-generator repair on #2356; do not change the immutable migration or weaken CI.
+- No newer numbered entry than D-480: adopted, **9/10**, better execution routing but no proof that every blocker is repaired. First five open registry rows retain **9/10**: PROCESS-git-stdout-bounds / D-480 needs exact error semantics; FEEDBACK-migration / D-472 needs migration proof; FEEDBACK-api / D-480 needs in-flight erasure proof; FEEDBACK-ui and FEEDBACK-admin-ui / D-472 need independent consent and accessible composed journeys. D-031/D-204 remain **10/10 constraints**, not feature-completion ratings.
+- Twenty surviving execution constraints from D-237, read under D-370 and later amendments; historical review/model/owner-parking clauses do not return:
+
+| Decision | Current constraint · rating | Existing closing proof / strongest downside |
+| --- | --- | --- |
+| D-237 | Exact owned execution scope · 9/10 | Source ownership is not acceptance; preserve current carrier and tests. |
+| D-238 | Conditional release verification · 9/10 | A skipped upload is not proof that a release shipped. |
+| D-239 | Real-server migration gate · 10/10 constraint | Preserve twice-applied migrations and drift refusal; no bypass for this AI task. |
+| D-240 | Verify actual live deployment · 9/10 | Failed publication does not identify what users receive; retain separate expected SHAs. |
+| D-241 | Transitive Goal boundary · 9/10 | Runtime import parity still needs actual surface proof in its owning rows. |
+| D-243 | Classify the actual failing check · 9/10 | Old independent-review requirements are superseded; product failures still stand. |
+| D-244 | Exact-head evidence · 9/10 | A stale pass is not the integrated candidate's required CI. |
+| D-245 | Session-bound work-email proof · 10/10 constraint | AI canonical identity never substitutes for referrer step-up. |
+| D-246 | Preserve published ownership/history · 9/10 | Shared filenames are not permission to overwrite another writer. |
+| D-247 | Distinguish routing from product repair · 9/10 | No gate-only narrative may hide a real source failure. |
+| D-248 | Existing trusted recovery gates · 10/10 constraint | No recovery or migration prerequisite is waived by local tests. |
+| D-251 | Routing evidence is not a verdict · 10/10 constraint | Do not infer completeness from another session's handoff. |
+| D-253 | Preserve unfinished acceptance · 9/10 | Current required CI replaces old model rules, not privacy/viewport proof. |
+| D-254 | Report concrete capability gaps · 9/10 | Historical unsupported blanket holds remain superseded. |
+| D-255 | Durable retry/owner-alert obligations · 9/10 | Existing delivery work must prove recovery; count caps add no email effect. |
+| D-256 | Classify red CI without waiving it · 9/10 | A source-green task still cannot land with a red required job. |
+| D-257 | No empty status churn · 9/10 | Complete actual integration and focused proof, not another assumed repair. |
+| D-258 | Authorship and current-head truth · 9/10 | Historical model restrictions confer no new permission or requirement. |
+| D-259 | Telemetry scope/privacy · 10/10 constraint | No prompt, credential or provider error body is published as evidence. |
+| D-260 | Private finding handling · 10/10 constraint | Public coordination never publishes unfixed sensitive details. |
+
+- Action: integrate current main, retain existing source and run admission/transport/caller checks. Human: editable fallback preserves autonomy (Ryan & Deci 2000); strongest counterargument is unchanged: request-count caps cannot guarantee a monetary hard stop. Owner provider/Privacy approval, real-MySQL and signed-in release proof remain separate. No new D-ID, price, legal wording, login rule, dependency, provider setting or activation. Cursor: D-261; historical amendments remain preserved, not reopened.
+
