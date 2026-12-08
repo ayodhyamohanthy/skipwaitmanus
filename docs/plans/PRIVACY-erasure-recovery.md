@@ -264,8 +264,42 @@ landing and production guarded checksum/schema/readiness proof remain pending.
 PR #2347 stays draft; no schema-dependent consumer lands before that proof and
 `ERASURE_COMPLETION_ENABLED` remains false.
 
+## December 8 make-green continuation
+
+Official takeover `Cline · 1563` at `7ae6a4de76` independently checked the
+published migration and retained the existing carrier. Current main
+`2241271122` is already an ancestor; D-438 through D-480 and the prior
+#2347/#2366 outcomes preserve this storage contract and completion-off state.
+The isolated checkout immediately links the existing dependency installation;
+no manifest, lockfile, shared package or SQL change is made.
+
+Fresh focused checks pass **121/121** across six files:
+
+```sh
+LANG=en_US.UTF-8 pnpm vitest run shared/privacyErasureRecovery.test.ts shared/privacyErasure.test.ts scripts/migrationGate.test.ts scripts/lintDeployMigrations.test.ts scripts/registerShape.test.ts scripts/briefContract.test.ts --maxWorkers=1
+```
+
+Direct migration lint passes and the unchanged 0142 SHA-256 matches the
+recorded value above. The committed standalone schema suite also independently
+passes **35/35** on an isolated MySQL 8.0.46 loopback instance with
+`lower_case_table_names=2`, using a temporary no-web-server Playwright config
+and the existing tests unchanged. Apply/replay, exact schema drift refusal,
+parent preservation, two-connection claims and stale fencing all pass; readback
+confirms no `sw_erasure_*` scratch schema remains. This macOS run is not Linux
+or integrated migration proof.
+[Exact takeover CI 48035779200](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48035779200)
+passes typecheck, all unit shards/aggregate and production build, but its
+[E2E preparation](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48035779200/job/147372052387)
+again fails at `0137_board_discovery.sql:313`, MySQL 3141, before 0142 or
+journeys. The owning generator, Drizzle schema and immutable 0137 are identical
+to main. BUG-2366's published carrier still contains its ownership marker only;
+no prerequisite repair is available to integrate. Keep #2347 draft and do not
+weaken migration refusal, duplicate the existing repair, claim production
+application or enable erasure completion.
+
+
 ## Status
 
-- PRIVACY-erasure-recovery-migration: make-green — GPT-6.1 Sol · f7d6 — 2026-12-08 — [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347), takeover `a66d37ec2d`: main `2241271122` integrated with both review histories preserved; unchanged 0142 retains prior 35/35 standalone MySQL evidence; fresh focused checks reported on the PR, integrated CI/production proof still pending BUG-2366, completion off.
+- PRIVACY-erasure-recovery-migration: make-green — Cline · 1563 — 2026-12-08 — [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347), takeover `7ae6a4de76`: 121 focused tests and migration lint pass; exact CI 48035779200 passes typecheck/unit/build, E2E still fails before 0142 at BUG-2366; integrated/production proof pending, completion off.
 - Cline GPT-6 · f00f — 2026-12-02 — two probe violations reproduced against main `a6e060f44`; 187 picker + 29 queue/scope tests pass, 596 assignments valid with unrelated rows/order preserved; three repair children registered; runtime, migration, provider guarantees and activation remain unverified/off.
 - PRIVACY-erasure-recovery-contracts: built — GPT-6.1 Sol · ab1b — 2026-12-06 — [claim 84343ed52](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/84343ed52383f5b0cdcdb76d01c43526f35ebfde); final-code contract tests 29/29 and focused strict TypeScript pass; earlier six-suite run 92/92, full typecheck and broader rerun timed out; protected CI, runtime repair, SQL, provider capability and activation remain unverified/off.
