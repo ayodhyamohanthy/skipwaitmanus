@@ -217,6 +217,32 @@ kind correction (2 files, 129 passed; exit 0). Post-change `pnpm check` exited 0
 in 189.908 seconds. Each command had a 900-second bound and none timed out.
 These are local contract/typecheck results, not query, store or release proof.
 
+#### December 8 API dependency recovery (D-373 (6))
+
+Official `SHARE-api` claim `d77307463`, `GPT-6.1 Sol · d2e7`, inspected main
+`27afc941d` and the actual [merged #2158](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2158)
+head `60fc6f237`, merge `67f112bbb`. That PR's body explicitly preserves unfinished
+eligibility queries, durable storage/models/readiness and real-MySQL runtime proof.
+Current source contains the shared contracts and consumer tests, but neither
+`server/requestShareStore.ts` nor `server/requestShareEligibility.ts`, no sharing
+models/readiness and no service/routes. A merged contract correction is not the
+existing API child's required runtime output.
+
+Under `BUILD_CONTINUITY.md` checklist 13 / D-373 (6), only `SHARE-storage` moves
+from its merged carrier to fresh `agent/queue/share-storage-runtime`, still `todo`.
+Retain its ID, FIFO position, lane, owns and dependencies; preserve #2158 as history.
+`SHARE-api` retains `agent/queue/share-api` and its existing output dependency.
+Both packets were checked through D-480. This separate docs-only repair cannot
+mark either runtime child done or hide the API behind another partial merge.
+
+The exact-preview/original-publication-binding gap in §3.1.2 and
+[#2158 comment 7482803021](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2158#issuecomment-7482803021)
+remains an explicit technical integration requirement. No new field, schema,
+UUID/hash/timestamp workaround or privacy waiver is authorized by this routing
+repair. Keep all source/query, real-MySQL, composed journey, required-CI and
+canonical release gates; sharing stays off. This records no runtime implementation,
+new product decision, migration, post, money, identity or activation effect.
+
 ### 3.2 Lifetime, idempotency and limits
 
 One active public token per request, valid for seven days; link expiry never expires the request. Revoke is idempotent and effective at the next authoritative read/action. A terminal/own-employer/suspended request, lost native provenance, unlisted company or independently established confidentiality veto makes every subsequent read unavailable even if its token row remains. The expected private backing-job bit is retained and is not itself a veto of the minimal share. A new link requires revoking/expiring the old one; sharing never closes a request or an existing BYOR reservation. Existing external posts and cached social previews cannot be erased; say so before publishing. Never put private facts in link previews.
@@ -380,7 +406,7 @@ The original December 1 registration inserted six children immediately before th
 |---|---|---|
 | `SHARE-contracts` / `agent/queue/share-contracts` / 1 | none | `shared/requestSharing.ts`, `shared/requestSharing.test.ts`, `server/requestSharingContracts.test.ts`; strict API/persistence/state schemas, pure prepared text and off switch. No runtime. |
 | `SHARE-migration` / `agent/queue/share-migration` / 1 | SHARE-contracts | `drizzle/deploy/*_request_sharing.sql` (allocate exact free number against main/open reservations before editing), `e2e/request-sharing-migration.e2e.ts`, `docs/KIT_V4_BUILD_PLAN.md` migration/status; additive SQL, real apply-twice/drift and production checksum/application proof. |
-| `SHARE-storage` / `agent/queue/share-storage` / 1 | SHARE-migration, XP-request-role-title | `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/requestShareStore.ts`, `server/requestShareEligibility.ts`, their `.test.ts` peers, `e2e/request-sharing-store.e2e.ts`; add only `shared/requestSharing.ts`, `shared/requestSharing.test.ts`, `server/requestSharingContracts.test.ts` for §3.1.1's prerequisite internal publication-kind correction and consumer regressions, then canonical cap, hash-only lifecycle and safe projection. Existing identity/title/block helpers are read-only inputs. No private-bit/predicate/public-job change. |
+| `SHARE-storage` / `agent/queue/share-storage-runtime` / 1 | SHARE-migration, XP-request-role-title | Continue the unfinished `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/requestShareStore.ts`, `server/requestShareEligibility.ts`, their `.test.ts` peers and `e2e/request-sharing-store.e2e.ts` output after partial #2158. Its internal publication-kind correction in `shared/requestSharing.ts` and contract/consumer tests is already merged; preserve it. Canonical quota, hash-only lifecycle, query/guard/source-change and real-MySQL proof remain. Existing identity/title/block helpers are read-only inputs; no private-bit/predicate/public-job change. |
 | `SHARE-api` / `agent/queue/share-api` / 1 | SHARE-storage | `server/requestSharing.ts`, `server/requestShareRoutes.ts`, their `.test.ts` peers, `server/_core/index.ts`, `shared/telemetryScrub.ts`, `shared/telemetryScrub.test.ts`, `server/referrerSessionGate.ts`, `server/referrerSessionGate.test.ts`, `AGENTS.md`, `docs/PRD.md`; owner/public/resolve routes, native work-code gate and safe observability. No delivery fork. |
 | `SHARE-ui` / `agent/queue/share-ui` / 1 | SHARE-api | `client/src/components/requests/RequestShareSheet.tsx`, `requestSharingApi.ts` and their test peers in that folder; `client/src/pages/RequestShare.tsx`, `requestShare.test.tsx`, `MyRequests.tsx`, `myRequests.share.test.tsx`; `client/src/pages/explore/AskDrawer.tsx`, `useAskComposer.tsx`, `askDrawer.share.test.tsx`; `client/src/App.tsx`, `client/src/lib/clarity.ts`, `client/src/lib/clarity.test.ts`, `functions/_middleware.ts`, `scripts/seoRouteCoverage.test.ts`, `vite.config.ts`, `design/goal-ui/captures/request-sharing/`; mounted flow and token-page security/cache exclusion, still off. |
 | `SHARE-qa` / `agent/queue/share-qa` / 1 | SHARE-ui | `e2e/request-sharing.e2e.ts`, `scripts/live-qa-request-sharing.mjs`, `.github/workflows/live-qa.yml`, `docs/qa/request-sharing.md`, `design/goal-ui/captures/request-sharing/`; local/MySQL and D-393 demo-only QA; no production activation/post. |
@@ -423,4 +449,6 @@ SHARE-migration: in progress — GPT-6.1 Sol · 13ce — 2026-12-02 — draft PR
 
 SHARE-contracts: implemented — GPT-6.1 Sol · e707 — 2026-12-01 — `agent/queue/share-contracts`; strict public/owner/persistence schemas and locked DDL, 103 contract tests plus typecheck/build/guards pass; migration, runtime integration and feature release remain unverified/off.
 
-SHARE-storage: in progress — GPT-6.1 Sol · f053 — 2026-12-07 — takeover `f4c10a0ee` preserves open draft #2158; main `636ccfc9` merge prepared. Contract step A corrects the internal kind only; focused red: 12 failed/117 passed, exit 1 → green: 129 passed, exit 0; post-change `pnpm check` exit 0 (189.908s). Query/guard specification and attributed 0134 receipt recorded. Durable store, query-result/MySQL proof, preview/original-publication binding and protected CI remain unverified; sharing stays off.
+SHARE-storage: partial contract checkpoint merged — GPT-6.1 Sol · f053 — [#2158](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2158), head `60fc6f237`, merge `67f112bbb`; 129 focused contract checks and typecheck plus 0134 migration proof were supplied, not a durable store. Fresh `agent/queue/share-storage-runtime` retains the unfinished query/model/quota/lifecycle/MySQL output and exact-preview/publication-binding requirement; off.
+
+SHARE-api: prerequisite recovery — GPT-6.1 Sol · d2e7 — 2026-12-08 — official claim `d77307463`, branch `agent/queue/share-api`; separate docs-only recovery preserves #2158 and restores the unfinished storage carrier, no API/stub or runtime proof supplied; exact-preview/publication binding and complete storage remain required, sharing off.
