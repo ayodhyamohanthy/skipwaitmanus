@@ -522,7 +522,7 @@ Private MySQL 8.0.46 `push` from exact base
 `environment=0, table=4, columns=0, indexes=0, fk=0, constraints=0, checkDefinitions=16`.
 Drizzle 0.31.5 creates table collation `utf8mb4_0900_ai_ci`, not `utf8mb4_bin`;
 deferred FK/index ALTERs causally change CHECK mismatches `0 → 1 → 16`
-through `_utf8mb4` / `to_ascii` rewrites. Applying immutable 0137 on empty
+through `_utf8mb4` to `_ascii` rewrites. Applying immutable 0137 on empty
 scratch leaves all counters zero.
 Root fix stays with active BUG2366 owner `GPT-6.1 Sol · 5415`; no duplicate
 repair: [diagnostic handoff](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366#issuecomment-7513527076).
