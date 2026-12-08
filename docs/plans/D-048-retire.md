@@ -696,9 +696,35 @@ two supporting paths only. This corrects local/CI setup without changing
 No dependency, environment key or exported API changes. Candidate captures,
 full gate, exact required CI and canonical dark-route acceptance remain open.
 
+### December 8 make-green evidence continuation
+
+`GPT-6.1 Sol · effd` took over through the official picker at `fde1e32713`,
+preserved the existing implementation and `87c6eac38a`, and published integration
+`a533128fc7` with main `2241271122`. Current instructions, this packet, prior
+#2356 outcomes and D-466–D-478/D-480 were read. Dependencies were symlinked
+immediately; no package, lockfile, authentication or presentation change was made.
+
+The takeover's [CI 48009869617](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48009869617)
+passed typecheck and production build but failed in the base-schema/apply-twice
+step before application startup. [Issue #2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366#issuecomment-7509532956)
+has the separate active generator/model repair owner; do not duplicate that fix,
+edit immutable 0137 or weaken the compatibility refusal on this sign-in carrier.
+
+The unchanged synthetic server returned its strict source identity on `a533128fc7`.
+The first capture attempt timed out at the fixture-status request; a retry after
+that endpoint answered reached its 120-second deadline without a completed
+receipt. Independent canonical Chromium startup and WebKit navigation also timed
+out. Host load averages were 281.50/256.11/218.31; this is environment evidence,
+not a diagnosed product failure. The session stopped its own fixture server.
+The canonical readiness read returned `ready` on API `f8ef9af5ae61`; the HTML fetch
+and failed browser attempts do not prove the client flag-off/no-read boundary.
+Candidate 1280/390/320, keyboard, canonical dark-route and exact required-CI
+acceptance remain **UNVERIFIED**. Both company-claim switches stay off.
+
+
 ## Status
 
-- D-048-K-kit-company-claim-signin: make-green — Codex GPT-6 · e544 — 2026-12-08 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), takeover `ff25e346a`, main `b34b0e806`; inherited 0137 scratch-collation failure reproduced by real MySQL and process regression; generator repair, full gate, candidate captures and canonical acceptance in progress; registry `todo`.
+- D-048-K-kit-company-claim-signin: make-green — GPT-6.1 Sol · effd — 2026-12-08 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), integrated/pushed `a533128fc7`; shared E2E prerequisite belongs to #2366, local browser/capture attempts timed out; candidate viewport, canonical dark-route and exact required-CI acceptance remain unverified; registry `todo`.
 - D-048-K-kit-saved-alerts: in progress — GPT-6.1 Sol · dd2c — 2026-12-06 — takeover [`75c116311`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/75c116311); integrated main `9bbe35a94`; implementation and full acceptance pending, registry remains `todo`.
 - D-048-K-kit-plans-legacy: boundary checkpoint — GPT-6.1 Sol · 0278 — 2026-12-06 — PR #2141, takeover `8dfb23fb9`, integrated HEAD `96a9a7bcd`; `c52f88054` checkout implementation/tests preserved. Exact missing registration reproduced red (1 failed/2 passed), repaired; 3 focused suites / 30 tests pass (34.00s), TypeScript and diff check pass. Concurrent supporting-component migration, integrated CI/build, 1280/390 captures and canonical acceptance remain open (§5c).
 - D-048-K-kit-privacy-link: make-green — Cline GPT-6 · 1115 — 2026-12-06 — takeover `6d6e3475d`, PR #2208; preserved `c97e365de` and 1280/390 evidence while integrating main `b31e5586d`. Reproduced the missing `TrustPrivacy.tsx` registry entry (1 failed/2 passed), registered only that moved surface, then passed 5 suites/111 tests, typecheck, legal-source parity and token/migration/deploy audits. Fresh 1280/390 browser checks pass visible focus, Enter to `/settings`, 40/44px targets and zero overflow; build/full-suite, exact-head CI and canonical acceptance pending.

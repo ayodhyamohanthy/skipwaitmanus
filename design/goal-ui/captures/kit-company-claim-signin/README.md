@@ -134,3 +134,24 @@ Zod objects before output, pins the historical SHA, verifies source blobs from
 Git, checks standalone measurement equality, copies original image bytes and
 verifies their hashes. It maps parsed path fields explicitly; it does not repair
 malformed JSON or alter receipt facts by string replacement.
+
+## December 8 continuation attempt
+
+Official make-green `GPT-6.1 Sol · effd` preserved this baseline and the existing
+Goal implementation on integration `a533128fc7c2e90cbe2e3d52540614ee445bec21`.
+The isolated server returned its source identity and synthetic-only API contract.
+The initial capture command timed out before its status request completed. After
+the status endpoint answered, the same runner was retried and reached the
+120-second command deadline without a completed receipt. No candidate image set
+or acceptance verdict is published. Separate canonical Chromium startup and
+WebKit navigation timed out at 30 and 60 seconds respectively. The session stopped
+its own fixture server; no timeout, authentication behavior or production flag
+was changed to bypass these failures.
+
+The machine's observed load averages were 281.50/256.11/218.31. Resource pressure
+is environment evidence, not a proven cause of a product defect. Candidate
+320/390/1280 captures, keyboard proof and canonical client flag-off/no-read proof
+remain **UNVERIFIED**. The separate required-E2E prerequisite is tracked by
+[issue #2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366), not by a
+second migration repair in this presentation task.
+
