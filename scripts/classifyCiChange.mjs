@@ -46,7 +46,7 @@
  * non-default base can still be substantive against `main`, and a retarget is
  * then a fresh `pull_request` run that decides again from its own pinned pair.
  */
-import { execFileSync } from "node:child_process";
+import { readGitOutput } from "./provenanceGitOutput.mjs";
 import { pathToFileURL } from "node:url";
 
 /** A pinned commit id: 40 or 64 lowercase hex characters. A branch name is not a SHA. */
@@ -182,11 +182,7 @@ export function decide({ eventName, base, head, diff, eventClaimedEmpty = false,
 
 /** `git`, throwing on a non-zero exit with `status` set, so `readGitDiff` can tell 1 from a failure. */
 function gitRun(args) {
-  return execFileSync("git", args, {
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  return readGitOutput(args, { trim: false });
 }
 
 /** Map a workflow environment onto the rule. An absent environment is substantive, never a crash. */

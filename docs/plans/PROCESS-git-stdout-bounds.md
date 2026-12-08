@@ -29,10 +29,67 @@
 - `scripts/branch-cleanup.mjs`
 - `scripts/release-captures.mjs`
 - `scripts/classifyCiChange.mjs`
+- `scripts/classifyCiChange.test.ts`
+- `scripts/provenanceGitOutput.mjs`
+- `scripts/provenanceGitOutput.test.ts`
 - `scripts/deployWebCatchUp.mjs`
 - `docs/plans/PROCESS-git-stdout-bounds.md`
 - `docs/plans/assignments.json`
 
+## 4. Continuation precheck (December 8, 2026)
+
+Current main `b34b0e8062cc5516a6c12784ca04b37095a8b634`; read `instructions.md`
+from the starting checkout, current `AGENTS.md`, `COLLABORATION.md`,
+`docs/BRIEF.md`, `docs/PRD.md`, `docs/BUILD_CONTINUITY.md`,
+`docs/KIT_V4_BUILD_PLAN.md` §§3–6 and `docs/BUGFREE_GATE.md`. The latest register
+entry is D-480; D-370, D-470 and D-480 preserve required CI and existing queue
+semantics. PR #2365 carries implementation `143188ce9`; picker session
+`Codex GPT-6 · ca7a` continues its existing worktree after integrating main.
+
+The user moment is an agent verifying a referral feature before it reaches
+seekers or referrers. A 10/10 result reads the full registry within the named
+64 MiB bound, rejects genuine violations, preserves raw and trimmed output,
+and retains non-zero exit status and spawn errors. In particular, the CI
+classifier must still reject an event claiming an empty diff when Git proves
+one file changed. No product UI, sign-in, payment, migration or deployment
+contract changes; no dependency installation.
+
+Continuation targets add `scripts/provenanceGitOutput.mjs` and its existing
+suite, plus `scripts/classifyCiChange.test.ts`, because sharing the reader
+requires preserving `git diff --quiet` status `1`. `readGitOutput(args, options)`
+and all exported signatures remain unchanged; non-zero errors retain `status`.
+The classifier delegates to that reader with `trim: false`. Focused real-Git
+regressions, affected tooling suites, typecheck and the existing protected CI
+verify the result. Full local test commands use installed packages only; the
+shared node_modules symlink remains in place.
+
+## 5. Verification (December 8, 2026)
+
+- Minimal real-Git reproduction with the old shared reader: a changed tree plus
+  `EVENT_CLAIMED_EMPTY=true` returned `contradiction=false`,
+  `changed_files=unknown`, exit `0`. With the repair, the same case returns
+  `contradiction=true`, `changed_files=1`, exit `1`; an honest substantive event
+  remains exit `0`. Missing refs preserve exit `128`.
+- Seven affected suites pass, 186 tests total: `scopeCheck` (15), `queueGate`
+  (16), `provenanceGitOutput` (16), `classifyCiChange` (55), `releaseCaptures`
+  (26), `deployWebCatchUp` (21), `branchHygiene` (37). Installed Vitest 4.1.12
+  ran through a temporary config mapping broken package links to their existing
+  `.pnpm` copies, preserving setup and policy. The initial combined run had one
+  existing 400-commit fixture timeout at 20 s; the classifier rerun passed all
+  55 tests with a command-only 120 s timeout, without changing test assertions
+  or the repository's timeout configuration.
+- The real current-main registry reads 1,096,362 bytes and parses 781 tasks;
+  all six target scripts import the shared reader. Queue/scope CLI, JavaScript
+  syntax, `git diff --check`, design-token audit, migration lint and deployment
+  path-filter checks pass.
+- `pnpm check` and `pnpm build` cannot start: the shared `typescript` and `vite`
+  links point into a removed `/private/tmp` worktree. Shared dependencies and
+  package/lock files remain unchanged; no install was run.
+- Earlier PR-head CI passed typecheck, unit shards and build. Its e2e journeys
+  and release captures failed before tests at `0137_board_discovery.sql:313`,
+  MySQL error `3141` from `json_extract` ([run 47960042655](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47960042655)).
+  This is retained evidence, not a passing check on the continuation head.
+
 ## Status
 
-- `PROCESS-git-stdout-bounds`: done — Claude Code · d480 — 2026-12-07 — `scope-check.mjs`, `queue-gate.mjs`, `branch-cleanup.mjs`, `release-captures.mjs` and `deployWebCatchUp.mjs` now use `provenanceGitOutput.mjs` (`64 MiB` cap) and `classifyCiChange.mjs` binds `maxBuffer: 64 * 1024 * 1024`; red-first `>1.2 MiB` large-registry violation regressions added in `scopeCheck.test.ts` and `queueGate.test.ts` (`Refs #2240`).
+- `PROCESS-git-stdout-bounds`: in progress — Codex GPT-6 · ca7a — 2026-12-08 — [PR #2365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2365) uses the shared reader in all six scripts with preserved exit status; 186 focused tests and real-registry checks pass; exact-head required CI and landing remain unverified.
