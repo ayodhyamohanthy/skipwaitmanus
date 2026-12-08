@@ -55,9 +55,9 @@ export const reasonsCoachFundingPools = mysqlTable("reasonsCoachFundingPools", {
   id: coachAsciiChar("id", { length: 36 }).notNull().primaryKey(),
   fundingAccountRef: coachAsciiChar("fundingAccountRef", { length: 64 }).notNull(),
   state: coachFundingState("state").notNull().default("disabled"),
-  lifetimeCeilingMicros: bigint("lifetimeCeilingMicros", { mode: "bigint", unsigned: true }).notNull().default(BigInt(0)),
-  consumedMicros: bigint("consumedMicros", { mode: "bigint", unsigned: true }).notNull().default(BigInt(0)),
-  dailyCeilingMicros: bigint("dailyCeilingMicros", { mode: "bigint", unsigned: true }).notNull().default(BigInt(0)),
+  lifetimeCeilingMicros: bigint("lifetimeCeilingMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+  consumedMicros: bigint("consumedMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+  dailyCeilingMicros: bigint("dailyCeilingMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
   policyRevision: int("policyRevision", { unsigned: true }).notNull().default(0),
   policyJson: json("policyJson").$type<ReasonsCoachPolicy>().default(sql`NULL`),
   fundingEvidenceRef: coachAsciiChar("fundingEvidenceRef", { length: 64 }).default(sql`NULL`),
@@ -84,8 +84,8 @@ export const reasonsCoachControl = mysqlTable("reasonsCoachControl", {
 export const reasonsCoachGlobalDays = mysqlTable("reasonsCoachGlobalDays", {
   dayUtc: date("dayUtc", { mode: "string" }).notNull().primaryKey(),
   requestCount: smallint("requestCount", { unsigned: true }).notNull().default(0),
-  ceilingMicros: bigint("ceilingMicros", { mode: "bigint", unsigned: true }).notNull().default(BigInt(0)),
-  consumedMicros: bigint("consumedMicros", { mode: "bigint", unsigned: true }).notNull().default(BigInt(0)),
+  ceilingMicros: bigint("ceilingMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+  consumedMicros: bigint("consumedMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
 }, () => Object.entries(REASONS_COACH_STORAGE.tables.reasonsCoachGlobalDays.checks).map(([name, expression]) => check(name, sql.raw(expression))));
 
 export const reasonsCoachUserDays = mysqlTable("reasonsCoachUserDays", {

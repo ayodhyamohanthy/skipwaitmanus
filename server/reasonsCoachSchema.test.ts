@@ -82,6 +82,22 @@ describe("0138 coach Drizzle schema (immutable deploy SQL, not live migration pr
     }
   });
 
+  it("keeps zero liability defaults serializable without binding omitted amounts", () => {
+    for (const column of [reasonsCoachFundingPools.lifetimeCeilingMicros, reasonsCoachFundingPools.consumedMicros,
+      reasonsCoachFundingPools.dailyCeilingMicros, reasonsCoachGlobalDays.ceilingMicros, reasonsCoachGlobalDays.consumedMicros]) {
+      expect(() => JSON.stringify(column.default), column.name).not.toThrow();
+      const value = is(column.default, SQL) ? dialect.sqlToQuery(column.default).sql : String(column.default);
+      expect(value, column.name).toBe("0");
+    }
+    const poolId = "12345678-1234-4123-8123-123456789abc", fundingAccountRef = "a".repeat(64);
+    const poolInsert = drizzle.mock().insert(reasonsCoachFundingPools).values({ id: poolId, fundingAccountRef }).toSQL();
+    expect(poolInsert.sql).toContain("values (?, ?, default, default, default, default, default, default, default, default, default)");
+    expect(poolInsert.params).toEqual([poolId, fundingAccountRef]);
+    const dayInsert = drizzle.mock().insert(reasonsCoachGlobalDays).values({ dayUtc: "2026-12-08" }).toSQL();
+    expect(dayInsert.sql).toBe("insert into `reasonsCoachGlobalDays` (`dayUtc`, `requestCount`, `ceilingMicros`, `consumedMicros`) values (?, default, default, default)");
+    expect(dayInsert.params).toEqual(["2026-12-08"]);
+  });
+
   it("preserves unsigned BIGINT precision, numeric switches, UTC days, millisecond dates and typed policy JSON", () => {
     expectTypeOf<typeof reasonsCoachControl.$inferSelect.enabled>().toEqualTypeOf<number>();
     expectTypeOf<typeof reasonsCoachFundingPools.$inferSelect.policyJson>().toEqualTypeOf<ReasonsCoachPolicy | null>();
