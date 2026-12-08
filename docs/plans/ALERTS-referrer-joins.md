@@ -21,11 +21,19 @@
 
 ## 3. Additive storage (`ALERTS-migration`)
 
-Next free deploy SQL in `drizzle/deploy/*_seeker_job_alerts.sql` (verified apply-twice on MySQL 8 before runtime models land), mirrored in `drizzle/schema.ts` and `server/schemaReconcile.ts`:
+Next free deploy SQL remains `drizzle/deploy/*_seeker_job_alerts.sql` (number unassigned); MySQL 8 apply-twice verification is required before runtime models land:
 - `seekerJobAlerts`: `id INT AI PK`, `canonicalPersonId INT NOT NULL FK canonicalPeople(id) ON DELETE RESTRICT`, `userId INT NOT NULL FK users(id) ON DELETE CASCADE`, `query VARCHAR(120) NOT NULL`, `location VARCHAR(120) NULL`, `workMode ENUM('remote','hybrid','onsite') NULL`, `companySlug VARCHAR(64) NULL`, `paused BOOLEAN NOT NULL DEFAULT FALSE`, `lastMatchedJobId INT NOT NULL DEFAULT 0`, `lastDigestAt DATETIME(3) NULL`, `createdAt DATETIME(3) NOT NULL`, `updatedAt DATETIME(3) NOT NULL`. Indexes: `(canonicalPersonId, paused)`, `(userId)`.
 - `seekerAlertDigestReceipts`: `id INT AI PK`, `canonicalPersonId INT NOT NULL`, `utcDay CHAR(10) NOT NULL`, `itemCount INT NOT NULL`, `status ENUM('leased','sent','failed') NOT NULL`, `leaseOwner CHAR(36) NULL`, `leaseExpiresAt DATETIME(3) NULL`, `createdAt DATETIME(3) NOT NULL`, `UNIQUE (canonicalPersonId, utcDay)`.
 
-Account erasure (`server/privacyErasureSteps.ts`) deletes `seekerJobAlerts` and `seekerAlertDigestReceipts` for the subject's `canonicalPersonId` / `accountIds`.
+### Migration physical contract
+
+- All `INT` columns are signed, compatible with the parent identity IDs. Both tables use `InnoDB`, `utf8mb4` and `utf8mb4_bin` at table level and on every text column.
+- `paused BOOLEAN` is stored as `tinyint(1) NOT NULL DEFAULT 0` (false); `lastMatchedJobId` defaults to zero. Every timestamp is caller-supplied `DATETIME(3)`, with no `NOW()` / `CURRENT_TIMESTAMP` default or `ON UPDATE`.
+- Preserve the index columns above: `seekerJobAlerts_person_paused_idx (canonicalPersonId, paused)`, `seekerJobAlerts_user_idx (userId)` and unique `seekerAlertDigestReceipts_person_day_uq (canonicalPersonId, utcDay)`.
+- Job-alert FKs are `seekerJobAlerts_person_fk` to `canonicalPeople(id)` and `seekerJobAlerts_user_fk` to `users(id)`, both `ON UPDATE RESTRICT`; deletes are respectively `RESTRICT` and `CASCADE`. Receipts have no FK, preserving the frozen §3 contract.
+- Read-only preflight checks both parents and all existing targets before the first `CREATE`. Only exact-compatible partial/replay schemas are accepted; create missing tables without mutating old rows. Reject drift with a read-only error before any DDL. Add no constraints beyond §3 (including `CHECK`) or durable request-idempotency field.
+
+`ALERTS-backend` owns declarations in `drizzle/schema.ts`, reconciliation in `server/schemaReconcile.ts`, erasure cleanup in `server/privacyErasureSteps.ts` for the subject's `canonicalPersonId` / `accountIds`, and durable API request-idempotency. This migration supplies only the two tables, with no activation.
 
 ## 4. Five file-owned rows
 
@@ -47,7 +55,7 @@ Account erasure (`server/privacyErasureSteps.ts`) deletes `seekerJobAlerts` and 
 
 - Packet written and 4 build children + retained release row registered (D-475) — Claude Code — 2026-12-05. Switch `ALERTS_DIGEST_ENABLED` starts `false`.
 - ALERTS-contracts: done — implementation: Codex GPT-6 Cline2 · 04db; reconciliation: GPT-6.1 Sol · 00cf, continued by GPT-6.1 Sol · 934d — 2026-12-07 — [PR #2250](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2250), head `aab83bafb`, merged `ee3e57321`; [implementation CI 47671744176](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47671744176) passed; [registry follow-up #2274](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2274) retains the original 55-test proof, with current-head verification pending. Migration, backend/UI and release/activation remain unverified.
-- ALERTS-migration: in progress — GPT-6.1 Sol · 89ed — 2026-12-08 — branch `agent/queue/alerts-migration`; main is `2241271122e3e4792e42158ba4323a5356d30c4c`; current task is adding the two additive tables and isolated MySQL apply-twice/constraint proof. No runtime schema or route edits.
+- ALERTS-migration: in progress — GPT-6.1 Sol · b523 — 2026-12-08 — [official takeover](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/88c9de88419eb0c9c1dc2cd97532b76bddac6069); next: allocate SQL number, add the two-table migration and run isolated MySQL 8 apply-twice/constraint proof; migration, verification and activation remain unverified.
 
 ## Contract integration notes
 
