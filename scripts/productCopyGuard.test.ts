@@ -48,6 +48,12 @@ describe("product copy guard", () => {
     expect(findingsForContent("fixture.tsx", 'const copy = "A 42% hire rate is not a promise.";').length).toBe(1);
   });
 
+  it("treats guaranteed-outcome questions as questions, not promises", () => {
+    expect(findingsForContent("fixture.tsx", 'const copy = "Does sending a request guarantee a result?";')).toEqual([]);
+    expect(findingsForContent("fixture.tsx", 'const copy = "Can you guarantee an interview?";')).toEqual([]);
+    expect(findingsForContent("fixture.tsx", 'const copy = "We guarantee an interview.";')).toHaveLength(1);
+  });
+
   it("reads engineer commentary as commentary", () => {
     const commented = ["// This cap guarantees a minimum delay so callers slow down.", "/* Your referral was submitted to the employer. */"].join("\n");
     expect(findingsForContent("server/_core/llm.ts", commented)).toEqual([]);

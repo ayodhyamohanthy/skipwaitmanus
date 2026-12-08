@@ -86,17 +86,53 @@ New behaviour starts off. Registration is not runtime, migration, key/legal/devi
 readiness or activation proof; status lives in the packet.
 
 December 7 landing continuation: [LANDING-global-trust](plans/LANDING-global-trust.md)
-keeps its existing FIFO position, lane, dependencies and ownership, correcting the
-packet/tier/sync and returning to `todo` on fresh uncreated
-`agent/queue/global-trust-landing-acceptance-20261207` under D-373 (6).
-PR #2321 merged as `628ede1f` (head `13099592`); its later exact-concept correction
-controls presentation and removed landing sections stay removed. The packet adds
-bounded reveal/font, responsive/semantic/consent/motion/copy repairs and existing
-demo navigate `/`→own-home proof at 1280/390, without runtime or workflow edits in
-this registration. Canonical baseline deployment/ready evidence and the prior
-6-file/46-test pass are preserved; source repairs, signed-in/browser/performance
-acceptance and exact future CI/release proof remain unverified. No new approval,
-claim, completion, queue promotion or runtime pass is supplied by this docs change.
+remains in progress on its existing carrier, draft PR #2340; FIFO position, lane,
+dependencies, tier, registry `todo` and D-478 sync stay unchanged. Main
+`faf5a29c84` is merged/pushed as `7278d4cec7`, all seven incoming Group paths
+byte-preserved; integration 298 tests, preceding docs 90 tests and integrated
+typecheck passed. Historical effective main rules returned HTTP 200 at
+`2026-12-07T18:29:53Z`: four required contexts, integration 15368/strict up-to-date
+policy. All four completed/success at 18:32:02Z on exact
+`7278d4cec7accbb90e18a1dfab29f8721d453bda`, app 15368 `github-actions`, CI
+[47885224663](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47885224663).
+Latest supplied readback at `2026-12-07T18:53:39Z`: all four required checks
+completed/success on exact `b37c1cf7af2c3f3beea98ca3d198b2dbc7bda804`, app 15368,
+CI [47894493583](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47894493583).
+These precede the uncommitted implementation; its commit requires own CI. PR
+draft/BEHIND/MERGEABLE; main `f8ef9af5ae617bd540ab97df6739e0642f9e1313` is not
+integrated. Fresh clean-SHA build, strict locales and independent local freeze on
+`7278d4cec7` remain unchanged, `acceptanceQualified=false`; the original build receipt
+remains failed from git-status timeout despite build exit 0. The official
+six-sample cold comparison completed exit 0 at 18:25:59Z, primary review complete:
+candidate median LCP 6596ms / usable 7623.8ms versus baseline 15064ms / 14732.3ms;
+candidate 0/3 meets each absolute budget, **performance FAIL**. The faster local
+comparison supplies no attribution or acceptance. Reviewed
+`interaction-7278-page-a1/report.json` and `run.jsonl`: exit 1 execution-error,
+browser-close cleanup timeout 3000ms/fatalError null; readiness 6713.2ms browser /
+6774.1ms host FAIL5000. Programmatic fill/preserved-input/Enter client-route checks
+passed, with native GET/new document/physical typing/field INP/mount continuity
+unproved. Earlier failed performance/interaction/brief receipts, the
+405-check matrix's native hidden-tab/zoom/Save-Data/external-badge/request-review
+gaps and original usable-Search timeout remain retained.
+The historical December 7 registration added exactly three owns before code.
+The shared `live-qa` checkout is now implemented and locally validated,
+uncommitted at this checkpoint on `b37c1cf7a`: explicit manual `navigate` uses
+immutable runner `github.sha`; all other shared-job modes/automatic runs retain
+`main`. All five other jobs and inputs/permissions/secrets/auth/commands are
+preserved; runner identity is separate from live web/API. The signed-in test
+removes only the obsolete global `ref: main` assertion/title, preserving existing
++202/−19 journey fixtures. Red first: 56 passed/2 failed; then 4 files/243 tests,
+strict helper TypeScript and root `pnpm check` passed (78.341s, Node 22.23.2 /
+pnpm 10.34.7); the landing packet links source hashes and receipts.
+Five-row workflow and `SEO-company-pages` test overlap require preservation and
+integration recheck. The in-review `OPS-faq-privacy` row's broad `scripts/`
+ownership also covers both tests, not the workflow; unpublished same-hunk
+ownership/agreement is unknown.
+Canonical readback has web `67f112bbb` / ready API `faf5a29c84`, not candidate
+`7278d4cec7`. No dispatch or canonical `/`→own-home journey has run.
+Both roles' read-only proof at 1280/390, browser/performance acceptance
+and exact release acceptance remain blocked. Current auth/pricing/legal rules
+stand; no completion, queue promotion, new decision ID or activation is supplied.
 
 | # | Task (audit feature names) | Depends on | Size | Status |
 |---|---|---|---|---|

@@ -7,5 +7,10 @@ export function resolveDeviceLocale(source?:DeviceLocaleSource):string{
  for(const value of source?.languages??[]){const locale=canonicalLocale(value);if(locale)return locale}
  return canonicalLocale(source?.language)||CONTENT_LANGUAGE;
 }
-export function initializeDevicePreferences(source:DeviceLocaleSource|undefined,root:Pick<HTMLElement,"lang">){deviceLocale=resolveDeviceLocale(source);root.lang=CONTENT_LANGUAGE;return{deviceLocale,contentLanguage:CONTENT_LANGUAGE}}
+export function initializeDevicePreferences(source: DeviceLocaleSource | undefined, root: Pick<HTMLElement, "lang">) {
+  deviceLocale = resolveDeviceLocale(source);
+  const contentLanguage = canonicalLocale(root.lang) || CONTENT_LANGUAGE;
+  root.lang = contentLanguage;
+  return { deviceLocale, contentLanguage };
+}
 export const getDeviceLocale=()=>deviceLocale;

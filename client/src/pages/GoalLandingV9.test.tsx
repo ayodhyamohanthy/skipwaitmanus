@@ -5,7 +5,7 @@ import GoalLandingV9 from "./GoalLandingV9";
 import GoalHowItWorks from "./goal/how-it-works/GoalHowItWorks";
 import { GLOBAL_LANDING } from "@shared/landingContent";
 
-afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.resetModules(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.resetModules(); });
 
 describe("GoalLandingV9", () => {
   it("mounts the cookie consent banner when no choice is stored", () => {
@@ -19,6 +19,38 @@ describe("GoalLandingV9", () => {
     expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
     expect(screen.getByText(GLOBAL_LANDING.support)).toBeTruthy();
     expect(screen.getByText(GLOBAL_LANDING.fairH3)).toBeTruthy();
+  });
+
+  it("renders one landing FAQ with the full current qualifications", () => {
+    render(<GoalLandingV9 />);
+    const faq = screen.getByRole("region", { name: "Common questions" });
+    expect(faq.querySelectorAll("details")).toHaveLength(GLOBAL_LANDING.faq.length);
+    for (const item of GLOBAL_LANDING.faq) expect(faq.textContent).toContain(item.answer);
+  });
+
+  it.each([true, false])("restores delayed input, focus, selection and scroll on mount (phone %s)", phoneLanding => {
+    const boot = window as { __swLandingQuery?: string; __swLandingFocus?: boolean; __swLandingSelectionStart?: number; __swLandingSelectionEnd?: number; __swLandingScrollY?: number };
+    Object.assign(boot, { __swLandingQuery: "Stripe analyst", __swLandingFocus: true, __swLandingSelectionStart: 7, __swLandingSelectionEnd: 14, __swLandingScrollY: 280 });
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    try {
+      render(<GoalLandingV9 phoneLanding={phoneLanding} />);
+      const input = screen.getByPlaceholderText<HTMLInputElement>("Search companies");
+      expect(input.value).toBe("Stripe analyst");
+      expect(document.activeElement).toBe(input);
+      expect([input.selectionStart, input.selectionEnd]).toEqual([7, 14]);
+      expect(boot.__swLandingSelectionStart).toBeUndefined();
+      expect(boot.__swLandingSelectionEnd).toBeUndefined();
+      expect(scrollTo).toHaveBeenCalledWith(0, 280);
+      expect(boot.__swLandingFocus).toBe(false);
+      expect(boot.__swLandingScrollY).toBe(0);
+      expect(Boolean(screen.queryByTestId("cookie-consent-bar"))).toBe(phoneLanding);
+    } finally {
+      delete boot.__swLandingQuery;
+      delete boot.__swLandingFocus;
+      delete boot.__swLandingSelectionStart;
+      delete boot.__swLandingSelectionEnd;
+      delete boot.__swLandingScrollY;
+    }
   });
 
   it.each(["", "false", "true"])("explains current referral allowances on /how-it-works regardless of the retired level switch (%s)", async flag => {

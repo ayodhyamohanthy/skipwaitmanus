@@ -46,7 +46,33 @@ The demo usernames are public in `server/_core/reviewerLogin.ts`: `seeker@review
 - `workflow_run` of `Deploy API (Cloudflare Containers)` and `Deploy Web (Cloudflare Pages)`, completed on `main`, running only when the conclusion is `success`. A `workflow_run` workflow always runs the default branch's file.
 - Never `pull_request` or `push`.
 
-**Job.** `ubuntu-latest`, `permissions: contents: read`, `concurrency: live-qa` (cancel-in-progress false), timeout 20 minutes. Check out `main`, `pnpm install --frozen-lockfile`, install Chromium the way `ci.yml` does (cached `playwright install --with-deps chromium`), then run the script. The script gets the two plaintext secrets through `env` only, masked first.
+**Job.** `ubuntu-latest`, `permissions: contents: read`, `concurrency: live-qa` (cancel-in-progress false), timeout 20 minutes. Check out `main` except for the manual-`navigate` case below, `pnpm install --frozen-lockfile`, install Chromium the way `ci.yml` does (cached `playwright install --with-deps chromium`), then run the script. The script gets the two plaintext secrets through `env` only, masked first.
+
+**Manual-`navigate` exception — local implementation checkpoint (December 7).**
+[`LANDING-global-trust`](LANDING-global-trust.md#latest-main-integration--2026-12-07)
+registered ownership before implementation for this shared `live-qa` job's checkout:
+`${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'navigate' && github.sha || 'main' }}`.
+An explicit manual `navigate` dispatch uses its immutable runner SHA, allowing
+the authorized seeker's and referrer's read-only canonical `/`→own-home probes at
+1280/390. Automatic runs and manual `journeys`/`passkey` retain `main`; other jobs,
+inputs, permissions, secrets, auth and commands remain unchanged. The runner SHA
+identifies probe source and is distinct from the live web/API SHAs recorded by
+the probe; it proves no candidate deployment. The correction is implemented and
+locally validated, uncommitted at this checkpoint on `b37c1cf7a`. Only the shared
+checkout line changed; all five other jobs are byte-preserved. The signed-in test
+removes only the obsolete global `ref: main` assertion and its title's `main`
+word, preserving existing +202/−19 journey fixtures. Red first: 56 passed / 2
+failed; after the fix, 4 files / 243 tests, strict helper TypeScript and root
+`pnpm check` passed (Node 22.23.2 / pnpm 10.34.7). The landing packet links the
+source receipt. Required CI on pre-change `b37c1cf7a` does not certify the new
+implementation commit; main `f8ef9af5ae` is not integrated, PR #2340 remains
+draft/BEHIND/MERGEABLE. No dispatch or canonical `/`→own-home acceptance has run. The
+five-row workflow overlap and signed-in test overlap are recorded in the landing
+packet. Additional test overlap includes the in-review `OPS-faq-privacy` row via
+broad `scripts/` ownership; it does not own the workflow. Unpublished same-hunk
+ownership/agreement remains unknown, with concurrent
+work preserved and rechecked before integration under D-309/D-314. No credential,
+privacy, auth, pricing or legal boundary changes.
 
 **`scripts/live-qa-signed-in.mjs`.**
 - The origin is the constant `https://skipwait.me`. No input, variable or environment value can change it: the passwords are sent to that origin and nowhere else.

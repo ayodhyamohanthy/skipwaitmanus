@@ -92,9 +92,13 @@ describe("structured data reaches crawlers that never run JavaScript", () => {
     expect(html).not.toContain('"@type":"BreadcrumbList"');
   });
 
-  it("prints no FAQ on the goal landing and marks none up (D-048-fix-landing-load-flash)", () => {
+  it("prints the landing's qualified FAQ without restoring the old definition list", () => {
     const body = landingSnapshot(policyLinks);
     expect(body).not.toContain("<dt>");
+    for (const entry of GLOBAL_LANDING.faq) {
+      expect(body).toContain(`>${entry.question}</summary>`);
+    }
+    // renderPublicPage adds only the schema supplied by its caller; main owns the landing FAQPage.
     const html = renderPublicPage(template, route("/"), body);
     expect(html).not.toContain('"@type":"FAQPage"');
   });
@@ -128,7 +132,7 @@ describe("crawlable landing and public snapshots", () => {
     // The concept h1: two light lines plus the visually hidden continuation, then the wordmark slot.
     expect(html).toContain(`${GLOBAL_LANDING.h1Sr}</span></h1>`);
     expect(html).toContain(`>${GLOBAL_LANDING.h1Lines[0]} </span>`);
-    expect(html.match(/data-testid="hero-logo-slot"/g)).toHaveLength(2); // desktop and phone halves
+    expect(html.match(/data-testid="hero-logo-slot"/g)).toHaveLength(1);
     expect(html).toContain(GLOBAL_LANDING.support);
     expect(html).toContain(GLOBAL_LANDING.fairH3);
     // The company pages stay linked for crawlers (the visible logo grid is gone with the concept rebuild).

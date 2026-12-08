@@ -172,7 +172,7 @@ export function LandingFooter() {
             <img src="https://statics.startupbase.io/site/badges/launched-on-sb.svg" alt="Launched on StartupBase" height={55} style={{ height: 55, width: "auto" }} loading="lazy" decoding="async" />
           </a>
           <a href="https://startupfa.me/s/skipwaitme?utm_source=skipwait.me" target="_blank" rel="noreferrer noopener">
-            <img alt="SkipWait.me - Featured on Startup Fame" width={171} height={54} src="https://startupfa.me/badge?t=classic&theme=default" loading="lazy" decoding="async" />
+            <img alt="SkipWait.me - Featured on Startup Fame" width={171} height={54} className="h-[54px] w-[171px]" src="https://startupfa.me/badge?t=classic&theme=default" loading="lazy" decoding="async" />
           </a>
         </div>
       </div>

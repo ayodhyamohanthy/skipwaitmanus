@@ -5,6 +5,7 @@
 // It signs in once per demo account on https://skipwait.me (and nowhere else), visits each signed-in route at 1280 and
 // 390, recording document status, title, page/console errors, request results and sideways scroll. It opens Saved alerts
 // for seekers, and the Account menu, verifying Sign out without selecting it, capturing the menu, then pressing Escape.
+// Seeker/referrer root visits verify the exact demo identity and its settled own home before capturing anything.
 // It never submits a form, visits /admin or touches money.
 // Output: live-qa/<role>/<route>-<width>.png, alerts-saved-<width>.png, account-menu captures, live-qa/summary.json and a Markdown table.
 // Exit 1 when a secret is missing (on every trigger, D-387), a sign-in fails, a document answers 5xx, a page throws or
@@ -12,6 +13,7 @@
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { z } from "zod";
 import { readGitCommitMeta } from "./releaseSmokeCore.mjs";
 
 /** The only origin the passwords are ever sent to. Deliberately not configurable. */
@@ -26,14 +28,35 @@ export const ACCOUNTS = Object.freeze({
 
 /** Signed-in routes per role, each checked against client/src/App.tsx by the tests. */
 export const ROUTES = Object.freeze({
-  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]),
-  referrer: Object.freeze(["/referrer-home", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]),
+  seeker: Object.freeze(["/", "/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]),
+  referrer: Object.freeze(["/", "/referrer-home", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]),
   employer: Object.freeze(["/employer", "/employer/talent", "/employer/billing"]),
 });
 
 export const VIEWPORTS = Object.freeze([Object.freeze({ width: 1280, height: 900 }), Object.freeze({ width: 390, height: 844 })]);
 
 const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 5_000, MAX_LINE = 300;
+// These markers exist only in loaded data/empty states, never in loading, error or work-email verification shells.
+const OWN_HOMES = Object.freeze({
+  seeker: Object.freeze({ path: "/explore", ready: '[data-skipwait-screen="find-a-referral"] [data-testid="goal-directory-summary"], [data-skipwait-screen="find-a-referral"] [data-testid="goal-empty-state"]' }),
+  referrer: Object.freeze({ path: "/referrer-home", ready: '[data-skipwait-screen="referrer-home"] #referrer-requests-heading' }),
+});
+const demoIdentity = z.object({ id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), email: z.string() });
+const identityReply = z.object({ result: z.object({ data: z.union([z.object({ json: demoIdentity }), demoIdentity]) }) });
+
+/** Read only consumed auth.me fields; no body, received identity or raw failure ever reaches an artifact or log. */
+async function ownDemoId(context, role) {
+  try {
+    const response = await context.request.get(`${ORIGIN}/api/trpc/auth.me`, { failOnStatusCode: false, maxRedirects: 0, timeout: NAV_TIMEOUT_MS, headers: { "cache-control": "no-cache" } });
+    if (response.status() !== 200) return null;
+    const body = await response.json();
+    const parsed = identityReply.safeParse(Array.isArray(body) ? body.length === 1 ? body[0] : null : body);
+    if (!parsed.success) return null;
+    const data = parsed.data.result.data;
+    const user = "json" in data ? data.json : data;
+    return user.email === ACCOUNTS[role].email ? user.id : null;
+  } catch { return null; }
+}
 
 /** The workflow's roles input: both keeps the original two accounts; all adds the employer. */
 export function parseRoles(value) {
@@ -94,6 +117,7 @@ export function judgeRoute(r) {
   if (r.navigationError) fails.push(`navigation failed: ${r.navigationError}`);
   if (r.accountMenuError) fails.push(`account menu: ${r.accountMenuError}`);
   if (r.savedAlertsError) fails.push(`saved alerts: ${r.savedAlertsError}`);
+  if (r.homeError) fails.push(`own home: ${r.homeError}`);
   if (Number.isInteger(r.status) && r.status >= 500) fails.push(`document answered ${r.status}`);
   if (r.pageErrors.length) fails.push(`uncaught error: ${r.pageErrors[0]}`);
   if (Number.isInteger(r.status) && r.status >= 400 && r.status < 500) findings.push(`document answered ${r.status}`);
@@ -107,7 +131,7 @@ export function judgeRoute(r) {
 }
 
 export function exitCodeOf(summary) {
-  return summary.roles.some(role => !role.signIn?.ok || role.routes.some(r => r.fails.length)) ? 1 : 0;
+  return summary.roles.some(role => !role.signIn?.ok || role.complete === false || role.routes.some(r => r.fails.length)) ? 1 : 0;
 }
 
 /** Replaces every occurrence of each non-empty secret with [redacted]: applied to everything the run prints or writes. */
@@ -150,19 +174,32 @@ async function releaseOf(fetchText) {
   return release;
 }
 
-async function visit(page, role, route, viewport, current, io, redact) {
+async function visit(page, context, role, route, viewport, current, io, redact) {
+  const home = route === "/" ? OWN_HOMES[role] : null;
+  const identity = home ? await ownDemoId(context, role) : null;
+  if (home && identity === null) { current.homeError = "expected demo identity could not be verified before navigation"; return; }
   try {
     const response = await page.goto(`${ORIGIN}${route}`, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
-    await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS }).catch(() => {});
     current.status = response?.status() ?? null;
+    if (home) {
+      if (current.status !== 200) { current.homeError = "root document did not answer 200"; return; }
+      try {
+        await page.waitForURL(`${ORIGIN}${home.path}`, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
+        await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS }).catch(() => {});
+        await page.locator(home.ready).first().waitFor({ state: "visible", timeout: QUIET_TIMEOUT_MS });
+        if (page.url() !== `${ORIGIN}${home.path}` || !(await page.locator(home.ready).first().isVisible())) throw new Error("home unavailable");
+      } catch { current.homeError = `expected home did not settle at ${home.path}`; return; }
+      if (await ownDemoId(context, role) !== identity) { current.homeError = "expected demo identity changed or could not be verified after settling"; return; }
+      if (page.url() !== `${ORIGIN}${home.path}` || !(await page.locator(home.ready).first().isVisible())) { current.homeError = `expected home did not settle at ${home.path}`; return; }
+    } else await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS }).catch(() => {});
     current.title = redact(await page.title());
     current.finalPath = pathOf(page.url());
     if (viewport.width === 390) current.sideways = Boolean(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));
     const file = path.join(io.outDir, role, captureName(route, viewport.width));
-    await page.screenshot({ path: file, fullPage: true });
+    await page.screenshot({ path: file, fullPage: true, ...(home ? { animations: "disabled" } : {}) });
     current.capture = path.relative(io.outDir, file);
   } catch (error) {
-    current.navigationError = redact(messageOf(error));
+    current.navigationError = home ? "root journey could not be completed" : redact(messageOf(error));
   }
 }
 
@@ -209,7 +246,7 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
   const browser = await launch();
   try {
     for (const role of roles) {
-      const result = { role, signIn: null, routes: [] };
+      const result = { role, signIn: null, complete: false, routes: [] };
       summary.roles.push(result);
       const context = await browser.newContext();
       try {
@@ -223,6 +260,7 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
         result.signIn = { ok: true, status };
         say(`${role}: signed in`);
         await makeDir(path.join(outDir, role), { recursive: true });
+        result.complete = true;
         for (const viewport of VIEWPORTS) {
           const page = await context.newPage();
           await page.setViewportSize(viewport);
@@ -236,8 +274,8 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
           });
           for (const route of ROUTES[role]) {
             current = { route, width: viewport.width, status: null, title: null, finalPath: null, sideways: false, capture: null, navigationError: null, pageErrors: [], consoleErrors: [], failedRequests: [], clientErrors: [] };
-            await visit(page, role, route, viewport, current, io, redact);
-            if (!current.navigationError) {
+            await visit(page, context, role, route, viewport, current, io, redact);
+            if (!current.navigationError && !current.homeError) {
               if (role === "seeker" && route === "/alerts") await captureSavedAlerts(page, viewport, current, io);
               const menuFile = path.join(io.outDir, role, `${captureName(route, viewport.width).replace(/\.png$/, "")}-account-menu.png`);
               const menuError = await checkAccountMenu(page, async () => {
@@ -249,8 +287,10 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
             Object.assign(current, judgeRoute(current));
             result.routes.push(current);
             say(`${role} ${route} @${viewport.width}: ${current.status ?? "-"} ${current.fails.length ? `FAIL ${current.fails.join("; ")}` : current.findings.join("; ") || "ok"}`);
+            if (route === "/" && current.fails.length) { result.complete = false; break; }
           }
           await page.close();
+          if (!result.complete) break;
         }
       } finally {
         await context.close();

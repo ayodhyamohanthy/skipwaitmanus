@@ -128,3 +128,111 @@ describe("live QA Meanwhile mode", () => {
     expect(job).toContain("pnpm exec playwright install --with-deps chromium");
   });
 });
+
+// Read only the workflow's current scalar/checkout syntax; unsupported expressions fail closed.
+function single(text: string, pattern: RegExp): string {
+  const matches = [...text.matchAll(pattern)], value = matches[0]?.[1];
+  if (matches.length !== 1 || value === undefined) throw new Error("Expected one scoped YAML field");
+  return value;
+}
+function workflowJob(source: string, id: string): string {
+  if (!/^[a-z][a-z0-9-]*$/.test(id)) throw new Error("Unsupported job ID");
+  const jobs = single(source, /^jobs:\n([\s\S]*?)(?=^\S|(?![\s\S]))/gm);
+  return single(jobs, new RegExp(`^  ${id}:\\n([\\s\\S]*?)(?=^  [a-z][a-z0-9-]*:\\n|(?![\\s\\S]))`, "gm"));
+}
+function checkoutRef(source: string, id = "live-qa"): string {
+  const step = single(workflowJob(source, id), /^      - uses: actions\/checkout@[^\n]+\n([\s\S]*?)(?=^      - |(?![\s\S]))/gm);
+  const withFields = single(step, /^        with:\n([\s\S]*?)(?=^ {0,8}\S|(?![\s\S]))/gm);
+  return single(withFields, /^          ref: ([^\n]+)$/gm);
+}
+type ExpressionValue = string | boolean;
+function readSubset(source: string, refs: ReadonlyMap<string, string>): ExpressionValue {
+  if (source === "main") return source;
+  const expression = single(source, /^\$\{\{\s*([\s\S]*?)\s*\}\}$/g);
+  const tokens = expression.match(/'(?:[^']|'')*'|[a-z_]\w*(?:\.[a-z_]\w*)*|==|!=|&&|\|\||\S/gi) ?? [];
+  if (!tokens.length || tokens.length % 2 === 0) throw new Error("Incomplete expression");
+  let values: ExpressionValue[] = tokens.filter((_, index) => index % 2 === 0).map(token => {
+    if (/^'(?:[^']|'')*'$/.test(token)) return token.slice(1, -1).replace(/''/g, "'");
+    const value = refs.get(token);
+    if (value === undefined) throw new Error(`Unsupported reference: ${token}`);
+    return value;
+  }); // Resolve every primary before selecting any branch, including unselected operands.
+  const operators = tokens.filter((_, index) => index % 2 === 1);
+  if (operators.some(operator => !["==", "!=", "&&", "||"].includes(operator))) throw new Error("Unsupported operator");
+  for (const priority of [["==", "!="], ["&&"], ["||"]]) {
+    for (let index = 0; index < operators.length;) {
+      const operator = operators[index], left = values[index], right = values[index + 1];
+      if (operator === undefined || left === undefined || right === undefined) throw new Error("Missing operand");
+      if (!priority.includes(operator)) { index++; continue; }
+      let value: ExpressionValue;
+      if (operator === "&&") value = left && right;
+      else if (operator === "||") value = left || right;
+      else {
+        if (typeof left !== "string" || typeof right !== "string") throw new Error("Only string comparisons supported");
+        const equal = left.toLowerCase() === right.toLowerCase();
+        value = operator === "==" ? equal : !equal;
+      }
+      values.splice(index, 2, value); operators.splice(index, 1);
+    }
+  }
+  const value = values[0];
+  if (values.length !== 1 || value === undefined) throw new Error("Invalid expression");
+  return value;
+}
+const RUNNER_SHA = "c".repeat(40), DEPLOYMENT_SHA = "d".repeat(40);
+const refs = (event = "workflow_dispatch", mode = "navigate") => new Map([
+  ["github.event_name", event], ["inputs.mode", mode], ["github.sha", RUNNER_SHA],
+  ["github.ref", "refs/heads/runner-task"], ["github.event.workflow_run.head_sha", DEPLOYMENT_SHA], ["inputs.roles", ""],
+]);
+const expressionOf = (text: string) => "${{ " + text + " }}";
+describe("shared live QA checkout", () => {
+  const job = workflowJob(LIVE_QA, "live-qa");
+  it.each([
+    ["navigate", RUNNER_SHA], ["journeys", "main"], ["passkey", "main"], ["a11y", "main"],
+    ["network", "main"], ["referrer-journey", "main"], ["seeker-journey", "main"], ["meanwhile", "main"],
+  ])("manual %s checks out %s", (mode, expected) => {
+    expect(readSubset(checkoutRef(LIVE_QA), refs("workflow_dispatch", mode))).toBe(expected);
+  });
+  it.each([["workflow_run", ""], ["workflow_run", "navigate"], ["schedule", ""], ["schedule", "navigate"]])("%s with mode '%s' retains main", (event, mode) => {
+    expect(readSubset(checkoutRef(LIVE_QA), refs(event, mode))).toBe("main");
+  });
+  it("pins all modes, existing shared-job admission and the actual roles default", () => {
+    const mode = single(LIVE_QA, /^      mode:\n([\s\S]*?)(?=^  \S|(?![\s\S]))/gm);
+    expect(single(mode, /^        options: \[([^\]\n]+)\]$/gm).split(", ")).toEqual(["navigate", "journeys", "passkey", "a11y", "network", "referrer-journey", "seeker-journey", "meanwhile"]);
+    expect(single(mode, /^        default: ([^\n]+)$/gm)).toBe("navigate");
+    expect(single(job, /^    if: ([^\n]+)$/gm)).toBe("(github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'seeker-journey' && inputs.mode != 'meanwhile') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'");
+    const capture = single(job, /^      - name: Sign in and capture\n([\s\S]*?)(?=^      - |(?![\s\S]))/gm);
+    const roles = single(capture, /^          LIVE_QA_ROLES: ([^\n]+)$/gm);
+    expect(roles).toBe("${{ inputs.roles || 'both' }}");
+    for (const [input, expected] of [["", "both"], ["both", "both"], ["seeker", "seeker"], ["referrer", "referrer"], ["employer", "employer"], ["all", "all"]]) expect(readSubset(roles, refs().set("inputs.roles", input))).toBe(expected);
+  });
+  it("selects immutable runner SHA over branch ref and deployment SHA with case-insensitive comparisons", () => {
+    for (const branch of ["refs/heads/runner-task", "refs/heads/other-task"]) {
+      expect(readSubset(checkoutRef(LIVE_QA), refs("WORKFLOW_DISPATCH", "NAVIGATE").set("github.ref", branch))).toBe(RUNNER_SHA);
+    }
+  });
+  it.each([
+    ["a11y", "${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}"],
+    ["network", "${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}"],
+    ["referrer-journey", "${{ github.ref }}"], ["seeker-journey", "${{ github.ref }}"], ["meanwhile", "${{ github.ref }}"],
+  ])("preserves the %s checkout", (id, expected) => { expect(checkoutRef(LIVE_QA, id)).toBe(expected); });
+  it("rejects missing or duplicate jobs, checkout steps, with mappings and refs within their own scope", () => {
+    const checkout = "      - uses: actions/checkout@v4\n", withLine = "        with:\n";
+    const ref = `          ref: ${checkoutRef(LIVE_QA)}\n`;
+    for (const source of [
+      LIVE_QA.replace("  live-qa:\n", "  absent:\n"), LIVE_QA + `\n  live-qa:\n${job}`,
+      LIVE_QA.replace(checkout, "      - uses: actions/absent@v4\n"), LIVE_QA.replace(checkout, checkout + withLine + ref + checkout),
+      LIVE_QA.replace(withLine, "        absent:\n"), LIVE_QA.replace(withLine, withLine + ref + withLine),
+      LIVE_QA.replace(ref, ""), LIVE_QA.replace(ref, ref + ref),
+    ]) expect(() => checkoutRef(source)).toThrow("Expected one scoped YAML field");
+  });
+  it.each<[string, ExpressionValue]>([
+    ["'A' == 'a'", true], ["'A' != 'a'", false], ["'' || 'false'", "false"], ["'0' && 'yes'", "yes"],
+    ["'first' || '' && 'last'", "first"], ["'x' != 'y' && '' || 'main'", "main"], ["'' == '' || '' && 'last'", true],
+    ["'a||b'", "a||b"], ["'it''s'", "it's"],
+  ])("reads GitHub string selection and precedence: %s", (text, expected) => { expect(readSubset(expressionOf(text), refs())).toBe(expected); });
+  it.each([
+    "github.sha || inputs.absent", "'' && github.absent", "always()", "(github.sha)", "github['sha']",
+    "github.sha ||", "&& github.sha", "github.sha === 'main'", "github.sha 'main'", "github.sha + 'main'", "'unterminated", "",
+  ])("rejects unsupported or malformed syntax before selection: %s", text => { expect(() => readSubset(expressionOf(text), refs())).toThrow(); });
+});

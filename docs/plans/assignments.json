@@ -18427,6 +18427,8 @@
         "client/src/bootSnapshotReveal.test.ts",
         "client/src/pages/Home.tsx",
         "client/src/components/CookieConsent.tsx",
+        "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+        "client/src/pages/goal/how-it-works/landingFooterBadges.test.tsx",
         "client/src/pages/GoalLandingV9.tsx",
         "client/src/pages/goal/home/GoalMobileLanding.tsx",
         "client/src/pages/goal/home/HeroLogoSlot.tsx",
@@ -18438,6 +18440,9 @@
         "scripts/prerender-public-pages.tsx",
         "scripts/live-qa-signed-in.mjs",
         "scripts/liveQaSignedIn.test.ts",
+        ".github/workflows/live-qa.yml",
+        "scripts/liveQaWorkflows.test.ts",
+        "docs/plans/OPS-live-qa-runner.md",
         "client/src/index.css",
         "client/public/brand/landing/globe.svg",
         "client/public/brand/landing/README.md",
@@ -18451,9 +18456,13 @@
         "scripts/prerenderOutput.test.ts",
         "shared/landingGlobalTrust.test.ts",
         "client/src/pages/goal/home/globalLanding.test.tsx",
-        "e2e/mobile-v2-release.e2e.ts"
+        "e2e/mobile-v2-release.e2e.ts",
+        "scripts/productCopyGuard.mjs",
+        "scripts/productCopyGuard.test.ts",
+        "client/src/lib/device.ts",
+        "client/src/lib/device.test.ts"
       ],
-      "note": "Coordinator request Dec 6 2026 from Manicule audit. Dec 7 continuation: PR #2321 merged as 628ede1f (final head 13099592), but acceptance remains incomplete. Correct packet/tier/sync and use a fresh uncreated carrier under D-373 (6); preserve this row's FIFO position and existing ownership. Remaining scope: shared responsive search/query/focus tree, SEARCH_QUERY_MAX, initial HTML semantics/unique IDs, desktop consent clearance, dynamic reduced motion, own-acceptance privacy and imported money copy, bounded critical reveal/font repair, and canonical signed-in / to own-home checks through the existing demo navigate workflow at 1280/390. No runtime fix, new claim, completion or policy is supplied by registration."
+      "note": "Coordinator request Dec 6 2026 from Manicule audit. Dec 7 continuation retains PR #2321's exact concept (merge 628ede1f, head 13099592), removed sections stay removed. Existing holder GPT-6.1 Sol · f4ca / draft PR #2340. Main faf5a29c84 merged/pushed as 7278d4cec7; all seven Group paths byte-preserved. Integration 5 files/298 tests, preceding docs 5 files/90 tests and integrated typecheck passed. Historical CI 47885224663 on 7278 and main CI 47876895479 succeeded. Effective main rules HTTP 200 at 2026-12-07T18:29:53Z confirmed four required contexts with integration 15368/strict up-to-date policy; all four completed/success at 18:32:02Z on exact 7278d4cec7accbb90e18a1dfab29f8721d453bda. Latest supplied readback at 18:53:39Z: all four completed/success on exact b37c1cf7af2c3f3beea98ca3d198b2dbc7bda804, app 15368 github-actions, CI 47894493583. These precede uncommitted implementation; its commit requires own CI. PR draft/BEHIND/MERGEABLE; main f8ef9af5ae617bd540ab97df6739e0642f9e1313 not integrated. No bypass or ship clearance. Frozen 7278 status90 build, strict locales (121 controls/3 routes) and local artifact unchanged (425 files/16 directories/6178719 bytes, globe gzip 21192); acceptanceQualified=false. Original build receipt remains failed from git-status timeout despite build exit 0. Official cold six-sample comparison completed exit 0 at 18:25:59Z, primary review complete: candidate median LCP 6596ms / usable 7623.8ms vs baseline 15064ms / 14732.3ms; candidate 0/3 meets each absolute budget, performance FAIL. Faster local comparison supplies no attribution/acceptance. Interaction-7278-page-a1 report/run.jsonl reviewed: exit 1 execution-error, browser cleanup timeout 3000ms, fatalError null, readiness 6713.2ms browser/6774.1ms host FAIL5000; programmatic fill/preserved input/Enter client-route checks passed, with native GET/new document/physical typing/field INP/mount continuity unproved. Empty owned-group cleanup observation does not exclude detached descendants. Earlier failed performance/interaction/extension receipts and native hidden-tab/zoom/Save-Data/external-badge/request-review gaps remain retained; old Page.enable unrun statement is historical. Canonical public HTTP readback has web 67f112bbb and ready API faf5a29c84; candidate 7278 is not deployed. Browser/canonical/release acceptance blocked. Historical Dec 7 registration added exactly three owns before code. Shared live-qa checkout is now implemented and locally validated, uncommitted at this checkpoint on b37c1cf7a: explicit manual navigate uses immutable github.sha; every other shared-job mode and automatic run retains main. All five other jobs/inputs/permissions/secrets/auth/commands preserved; runner SHA differs from live web/API. Existing signed-in test removes only obsolete global ref: main assertion/title, preserving committed +202/-19 journey fixtures. Red first 56 passed/2 failed; then 4 files/243 tests, strict helper TypeScript and root pnpm check passed (78.341s, Node 22.23.2/pnpm 10.34.7). Packet §7 links source hashes and receipt. Workflow/workflow test matched main and all three paths had zero uncommitted delta at the pre-registration audit. Five other workflow rows and SEO-company-pages test overlap audited 18:09:44Z; in-review OPS-faq-privacy broad scripts/ ownership also covers both tests, not the workflow. Unpublished same-hunk ownership/agreement unknown, D-309/D-314 isolation/preservation/recheck apply. No dispatch or canonical root-to-own-home journey has run. Preserve row ID/FIFO/carrier/tier/lane/dependsOn/todo/D-478; no new decision ID, owner approval, auth/pricing/legal change, completion or activation."
     },
     {
       "row": "ROADMAP",

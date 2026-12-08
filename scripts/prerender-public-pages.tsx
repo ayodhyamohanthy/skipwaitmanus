@@ -22,12 +22,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
 import { CREDIT_PACKS_ON_SALE, FREE_PLAN } from "../shared/planCatalog";
-import { HOME_FAQ, LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
 import { LandingContentProvider } from "../client/src/lib/landingLocale";
 import { landingContentFor } from "../shared/landingLocales";
 import type { LandingLocaleCode } from "../shared/landingContent";
-import { LANDING_ES } from "../shared/landingContentEs";
-import { LANDING_PT_BR } from "../shared/landingContentPtBr";
 import { LANDING_COMPANIES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { publicRoute } from "../shared/publicRoutes";
 import { hreflangFor } from "../shared/hreflang";
@@ -35,11 +32,12 @@ import { GUIDES } from "../client/src/content/guides";
 import { HI_GUIDES } from "../client/src/content/guidesHi";
 import { ES_GUIDES } from "../client/src/content/guidesEs";
 import { PT_BR_GUIDES } from "../client/src/content/guidesPtBr";
-import { GlobalLandingTrust } from "../client/src/pages/goal/home/GlobalLandingTrust";
+import { GlobalLandingFaq, GlobalLandingTrust } from "../client/src/pages/goal/home/GlobalLandingTrust";
 import { LandingHeader, LandingHero } from "../client/src/pages/goal/home/GlobalLandingHero";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } from "./prerenderSeo";
-import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
+import CookieConsent from "../client/src/components/CookieConsent";
+import { GoalClaimOfferButton } from "../client/src/components/goal/GoalClaimOfferButton";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
 
@@ -79,12 +77,26 @@ export const PUBLIC_PAGES: PublicPage[] = [
 ];
 
 /**
- * The landing snapshot's inline mirror: copies a query typed (and focus) into the snapshot's form, and the
- * scroll position, into globals the mounted GoalLandingV9 reads. A fixed string with nothing interpolated, kept
+ * The landing snapshot's inline mirror: copies the query, focus, numeric selection and scroll position
+ * into globals the mounted GoalLandingV9 reads. A fixed string with nothing interpolated, kept
  * out of the hero markup template so no escaped copy is ever built into the same literal as script code
- * (CodeQL js/bad-code-sanitization, PR #2047); the generated HTML is unchanged.
+ * (CodeQL js/bad-code-sanitization, PR #2047).
+ * Scroll reads wait for a frame or lifecycle event instead of forcing layout during parser installation.
+ * Parser completion captures restored scroll before fast module boot; pageshow covers later restoration.
  */
-export const LANDING_HERO_MIRROR_SCRIPT = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing"] input[name="q"]');if(!i)return;var sync=function(){window.__swLandingQuery=i.value;};i.addEventListener("input",sync);i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});sync();var sc=function(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;};window.addEventListener("scroll",sc,{passive:true});sc();})();</script>`;
+export const LANDING_HERO_MIRROR_SCRIPT = `<script>(function(){
+var i=document.querySelector('[data-skipwait-snapshot="landing"] input[name="q"]');if(!i)return;
+var sync=function(){if(!i.isConnected)return;window.__swLandingQuery=i.value;var start=i.selectionStart,end=i.selectionEnd;
+if(typeof start==="number")window.__swLandingSelectionStart=start;else delete window.__swLandingSelectionStart;
+if(typeof end==="number")window.__swLandingSelectionEnd=end;else delete window.__swLandingSelectionEnd;};
+["input","change","select","selectionchange","keyup","pointerup","click"].forEach(function(event){i.addEventListener(event,sync);});
+i.addEventListener("focus",function(){window.__swLandingFocus=true;sync();});
+i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});
+document.addEventListener("selectionchange",function(){if(document.activeElement===i)sync();});
+window.__swLandingQuery=i.value;
+var sc=function(){if(i.isConnected)window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;};window.addEventListener("scroll",sc,{passive:true});
+document.addEventListener("readystatechange",sc);window.addEventListener("pageshow",sc);
+})();</script>`;
 
 /**
  * The landing page as plain HTML for crawlers that never run JavaScript. Every
@@ -111,11 +123,11 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   const header = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHeader /></LandingContentProvider></Router>);
   const hero = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHero /></LandingContentProvider></Router>);
   const story = renderToStaticMarkup(<LandingContentProvider value={content}><GlobalLandingTrust /></LandingContentProvider>);
-  const faqSection = renderToStaticMarkup(<LandingContentProvider value={content}><LandingFaq /></LandingContentProvider>);
+  const faqSection = renderToStaticMarkup(<LandingContentProvider value={content}><GlobalLandingFaq /></LandingContentProvider>);
   const footerCols = content.footerCols.map(col =>
     `<nav aria-label="${escapeHtml(col.title)}"><h3 class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">${escapeHtml(col.title)}</h3><ul class="mt-4 space-y-2.5">${col.links.map(([href, label]) => `<li><a href="${href}" class="text-g-small opacity-70 hover:opacity-100">${escapeHtml(label)}</a></li>`).join("")}</ul></nav>`
   ).join("");
-  const footer = `<footer class="bg-g-ink text-g-ink-inverse"><div class="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16"><div><img src="/brand/lockup-dark.svg" alt="SkipWait.me" class="h-[22px] w-auto" /><p class="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">${escapeHtml(content.footerBlurb)}</p></div>${footerCols}</div><div class="border-t border-g-ink-3/30" data-testid="footer-featured-on"><div class="mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-6 gap-y-4 px-5 py-6 gdesk:px-8"><span class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">${escapeHtml(content.global.featuredOnLabel)}</span><a href="https://startupbase.io/products/skipwait-me?utm_source=startupbase&amp;utm_medium=badge&amp;utm_campaign=launch-badge-light" target="_blank" rel="noopener noreferrer"><img src="https://statics.startupbase.io/site/badges/launched-on-sb.svg" alt="Launched on StartupBase" height="55" style="height:55px;width:auto" /></a><a href="https://startupfa.me/s/skipwaitme?utm_source=skipwait.me" target="_blank" rel="noreferrer noopener"><img alt="SkipWait.me - Featured on Startup Fame" width="171" height="54" src="https://startupfa.me/badge?t=classic&amp;theme=default" /></a></div></div><div class="border-t border-g-ink-3/30"><div class="mx-auto flex max-w-[1120px] items-center justify-between px-5 py-5 text-[13px] opacity-60 gdesk:px-8"><span>skipwait.me</span><span>${escapeHtml(content.global.madeWithCare)}</span></div></div></footer>`;
+  const footer = `<footer class="bg-g-ink text-g-ink-inverse"><div class="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16"><div><img src="/brand/lockup-dark.svg" alt="SkipWait.me" class="h-[22px] w-auto" /><p class="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">${escapeHtml(content.footerBlurb)}</p></div>${footerCols}</div><div class="border-t border-g-ink-3/30" data-testid="footer-featured-on"><div class="mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-6 gap-y-4 px-5 py-6 gdesk:px-8"><span class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">${escapeHtml(content.global.featuredOnLabel)}</span><a href="https://startupbase.io/products/skipwait-me?utm_source=startupbase&amp;utm_medium=badge&amp;utm_campaign=launch-badge-light" target="_blank" rel="noopener noreferrer"><img src="https://statics.startupbase.io/site/badges/launched-on-sb.svg" alt="Launched on StartupBase" height="55" style="height:55px;width:auto" /></a><a href="https://startupfa.me/s/skipwaitme?utm_source=skipwait.me" target="_blank" rel="noreferrer noopener"><img alt="SkipWait.me - Featured on Startup Fame" width="171" height="54" class="h-[54px] w-[171px]" src="https://startupfa.me/badge?t=classic&amp;theme=default" /></a></div></div><div class="border-t border-g-ink-3/30"><div class="mx-auto flex max-w-[1120px] items-center justify-between px-5 py-5 text-[13px] opacity-60 gdesk:px-8"><span>skipwait.me</span><span>${escapeHtml(content.global.madeWithCare)}</span></div></div></footer>`;
   // Crawler-only link graph: routes the goal landing does not render visually
   // (the explore directory, the company pages, the guides, the employer pitch,
   // the policy index). Screen-reader-only so the first paint matches the live
@@ -132,17 +144,13 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
     .map(item => `<li><a href="${item.path}" hreflang="${item.hreflang}" lang="${item.hreflang}">${item.hreflang === "en" ? "English" : item.hreflang === "es" ? "Español" : item.hreflang === "pt-BR" ? "Português (Brasil)" : "हिन्दी"}</a></li>`)
     .join("");
   const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
-  const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink">${header}<main id="landing-top">${hero}${story}</main>${faqSection}${footer}${crawlerLinks}${LANDING_HERO_MIRROR_SCRIPT}</div>`;
-  if (!mobileLandingEnabled) return `${desktop}${landingEarlyRevealScript()}`;
-  // The snapshot holds the desktop and the phone landing at once; only the desktop headline stays an h1, so the page has one.
-  // The phone half drops its copy of the wordmark symbol defs: the desktop half's identical sprite is first in the
-  // document, and <use> references resolve to it (the standard hidden-sprite pattern, unaffected by display:none).
-  const mobile = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><GoalMobileLanding /></LandingContentProvider></Router>)
-    .replace(/<h1(\s[^>]*)?>([\s\S]*?)<\/h1>/, "<p$1>$2</p>")
-    .replace(/<svg class="sw-symbols"[^>]*>[\s\S]*?<\/svg>/, "");
-  const mobileBoot = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing-mobile"] input[name="q"]');if(!i)return;i.addEventListener("input",function(){window.__swLandingQuery=i.value;});i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});})();</script>`;
-  const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${mobileBoot}${landingEarlyRevealScript()}</div>`;
-  return assembled;
+  // Only the existing phone offer and consent slots depend on the mobile switch. The shared page stays
+  // visible at every width; desktop's consent card, language suggestion and offer pill mount with React.
+  const phoneOffer = mobileLandingEnabled
+    ? renderToStaticMarkup(<div className="sw-width py-4 gdesk:hidden"><GoalClaimOfferButton variant="compact" /></div>) : "";
+  const phoneConsent = mobileLandingEnabled
+    ? renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><div className="gdesk:hidden"><CookieConsent variant="bar" /></div></LandingContentProvider></Router>) : "";
+  return `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink">${header}<main id="landing-top">${hero}${story}${phoneOffer}</main>${faqSection}${footer}${phoneConsent}${crawlerLinks}${LANDING_HERO_MIRROR_SCRIPT}</div>${landingEarlyRevealScript()}`;
 }
 
 // Characters that could end an inline <script> element ("</script", "<!--") or a JavaScript string (U+2028,
@@ -170,7 +178,7 @@ export function inlineScriptString(value: string): string {
  * landing first (D-414 rule 2) and no other page flashes it (BOOT-no-wrong-snapshot).
  */
 export function landingEarlyRevealScript(hintKey: string = SIGNED_IN_HINT_KEY): string {
-  return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${inlineScriptString(hintKey)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500","600","700"].map(function(w){return fonts.load(w+' 1em "Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
+  return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${inlineScriptString(hintKey)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500"].map(function(w){return fonts.load(w+' 1em "SW Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
 }
 
 export type PublicSnapshot = { route: string; title: string; description: string; markup: string };
@@ -285,18 +293,21 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const policyLinks = PUBLIC_PAGES.map(page => ({ route: page.route, title: require(page.route).title }));
   const home = require("/");
   const landing = landingSnapshot(policyLinks);
-  // The landing prints HOME_FAQ (desktop and phone), so the FAQPage markup below describes visible text only.
-  write("/", renderPublicPage(template, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)] }), landing.length);
+  // The FAQPage uses the same locale-specific array as the visible GlobalLandingFaq.
+  const content = landingContentFor("en");
+  write("/", renderPublicPage(template, home, landing, { extraJsonLd: [faqJsonLd(content.global.faq ?? content.homeFaq)] }), landing.length);
 
   // I18N-es-pt-landing (wave B): the Spanish landing twin. FAQPage markup mirrors the visible home FAQ.
   const homeEs = require("/es");
   const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es");
-  write("/es", renderPublicPage(template, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)] }), landingEs.length);
+  const contentEs = landingContentFor("es");
+  write("/es", renderPublicPage(template, homeEs, landingEs, { extraJsonLd: [faqJsonLd(contentEs.global.faq ?? contentEs.homeFaq)] }), landingEs.length);
 
   // I18N-es-pt-landing (wave C): the Brazilian Portuguese landing twin.
   const homePtBr = require("/pt-br");
   const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR");
-  write("/pt-br", renderPublicPage(template, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)] }), landingPtBr.length);
+  const contentPtBr = landingContentFor("pt-BR");
+  write("/pt-br", renderPublicPage(template, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(contentPtBr.global.faq ?? contentPtBr.homeFaq)] }), landingPtBr.length);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main().catch(error => { console.error(error); process.exit(1); });
