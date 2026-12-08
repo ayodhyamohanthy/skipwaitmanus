@@ -67,7 +67,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 - FLYWHEEL-colleague-invite-release: in progress — GPT-6.1 Sol · e063 — 2026-12-07 — [task carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-colleague-invite-release); 136 focused tests pass; CI/enabled proof/24 h watch pending.
 - FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
 - FLYWHEEL-supply-contracts: in progress — GPT-6.1 Sol · 96b3 — 2026-12-06 — contracts/419 compatibility tests, typecheck/build/audits pass; full suite incomplete (exit 143); isolation 195 pass/6 fail vs baseline 199/2, two matched failures; final three-file check 27/5, all four disputed cases still fail; exact-head CI/runtime pending; switch false.
-- FLYWHEEL-supply-migration: in progress — GPT-6.1 Sol · 5342 — 2026-12-07 — [task carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-supply-migration); additive SQL-first build, with migration, required-CI and production proof still pending.
+- FLYWHEEL-supply-migration: in progress — Codex GPT-6 · b314 — 2026-12-08 — [PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357); 0141 SQL and 56 focused/19 MySQL tests pass; exact CI/production receipt and later model/readiness stage pending.
 
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
@@ -468,3 +468,45 @@ but `supply:2147483647` is 17 characters for a valid signed INT grant ID.
 enablement; this checkpoint does not widen the ledger. SQL, model/reconcile,
 focused/MySQL proof, production application and activation remain pending;
 `SUPPLY_REWARD_V2_ENABLED` stays false.
+
+### 8.8 SQL-first implementation (Codex GPT-6 · b314, December 8, 2026)
+
+Official takeover `12b3402471` preserves [PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357)
+and the existing carrier. Main `2241271122e3e4792e42158ba4323a5356d30c4c`,
+current entry instructions, prior PR comments and decisions D-473 through D-480
+were read; no newer ruling changes §8.1. Only this row advances to D-480.
+All published deploy paths and open PR files were inspected: 0141 is unused;
+0142 remains the erasure row's reservation. Existing dependencies were reused
+through the requested node_modules symlink; no package installation occurred.
+
+`0141_supply_reward_grants.sql` adds the empty 17-column InnoDB table with
+three independent uniqueness constraints, two inviter lookup indexes, explicit
+indexes for the two user references, and five named cascading foreign keys.
+Normalized domain/company/month identifiers use ascii_bin; state uses the
+explicit utf8mb4_unicode_ci table collation. All identity IDs remain signed INT;
+all dates preserve milliseconds. Existing metadata is compared in full before
+CREATE: engine/collation, ordered columns and defaults, keys and visibility,
+references/actions and constraint count. Incompatible targets refuse with a
+read-only error; no ALTER, backfill, grant, ledger or provider operation exists.
+SQL SHA-256: `343b06b20007fb60c5898d06d26161cf207f25e0bc23b6af596c803083b74085`.
+
+Red-first: the four focused tests failed with ENOENT for the missing migration.
+After implementation, the focused migration/shared-contract run passes 2 files /
+56 tests. The committed Playwright journey passes all 19 scenarios on a private
+local MySQL 8.0.46 instance: fresh and empty replay, populated replay across a
+session timezone change, exact defaults/millisecond receipts, all three unique
+keys, invalid enum, every missing-parent/cascade case, eleven definition drifts
+and an incompatible existing table. Each scenario creates/drops only its own
+fictional database; it neither seeds production nor changes other test servers.
+The normal e2e configuration collects this file without a workflow change.
+
+Migration lint, whitespace, typecheck and production build pass. The stock
+scope/queue command exits 0 after ENOBUFS and supplies no scope proof; a separate
+check using the existing bounded Git reader verifies all changed paths against
+this row's owns, and validates assignments against the current decision log.
+Exact required CI and production apply/checksum remain separate checks. The
+feature switch remains false, and the model plus mandatory readiness stage
+still follows the verified production receipt under §8.7. Rollback retains the
+table and all receipts; an incompatible deployment requires a new forward
+migration, never edits to applied SQL. No stage-one merge may hide the still-pending
+model/readiness work as completed migration.

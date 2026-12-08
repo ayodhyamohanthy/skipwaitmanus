@@ -1870,7 +1870,7 @@
       "lane": "flywheel-supply-migration",
       "branch": "agent/queue/flywheel-supply-migration",
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-480",
       "dependsOn": [
         "FLYWHEEL-supply-contracts"
       ],
@@ -1881,6 +1881,7 @@
         "server/schemaReconcile.ts",
         "server/supplyRewardMigration.test.ts",
         "e2e/supply-reward-migration.e2e.ts",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/FLYWHEEL.md",
         "docs/plans/assignments.json"
       ],
