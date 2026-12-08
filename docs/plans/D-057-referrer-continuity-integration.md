@@ -149,8 +149,12 @@ convention, no-op `assertSessionTx` or new whole-person cutoff is not a substitu
 
 Resume revocation wiring against the routes child's real credential-selected
 source/session and `ContinuityContext.assertSessionTx`, plus the session child's
-durable selected-session validity. Preserve `.revocation`'s current claim/carrier;
-it is not done. D-315/D-399 build-ahead and other independent work remain allowed;
+durable selected-session validity. Its fresh runtime carrier is
+`agent/queue/d057-continuity-revocation-runtime-20261208`: docs-only recovery
+[PR #2369](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2369) and claim
+`609f920eb` remain history, not a completed implementation or a claim on the new
+branch. This prevents the recovery's own merge from hiding unfinished runtime.
+D-315/D-399 build-ahead and other independent work remain allowed;
 only integration/landing needs the missing outputs. Global epoch and suspension
 tests, targeted remote-session cancellation, current-device preservation,
 pending/proven versus committed receipts, response loss and visible partial
@@ -168,5 +172,5 @@ activation rule changes here.
 - D-057-referrer-continuity.otp-canonical: todo
 - D-057-referrer-continuity.employment-access: unblocked by D-480 (2)(d) — Claude Code — 2026-12-07 — finish and wire `assertCurrentEmploymentTx` + transactional `handBackOldWorkTx` in-app `notifications` rows and post-commit `D-060`-capped email via `operationalActivityLogs` daily dedupe key (no new migration needed; `AGENTS.md` and `server/referrerEmploymentAccess.test.ts` added to `owns`).
 - D-057-referrer-continuity.enrollment-cutover: todo
-- D-057-referrer-continuity.revocation: prerequisite recovery — GPT-6.1 Sol · 3b14 — 2026-12-08 — claim `609f920eb` retained; missing route/source output and unfinished [#2151](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2151) are explicit dependencies; no revocation runtime or activation claimed.
+- D-057-referrer-continuity.revocation: runtime continuation registered — GPT-6.1 Sol · 3b14 — 2026-12-08 — [#2369](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2369)/claim `609f920eb` preserve recovery history; fresh `agent/queue/d057-continuity-revocation-runtime-20261208` still needs route/source and [#2151](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2151) outputs; no runtime/activation.
 - D-057-referrer-continuity.integration: composed acceptance, waiting on the eight child rows; fresh branch `agent/queue/d057-continuity-compose` (Claude Code · db76, 2026-12-04). Before the split: GPT-6.1 Sol · d212 checked `e0822aa93`; an early combined run of uncommitted work was 255 passed and 24 failed. That work was never pushed and is not counted here.

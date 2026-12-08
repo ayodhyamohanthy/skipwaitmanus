@@ -15313,7 +15313,7 @@
       "packet": "docs/plans/D-057-referrer-continuity-integration.md",
       "tier": 1,
       "lane": "d057-continuity-revocation",
-      "branch": "agent/queue/d057-continuity-revocation",
+      "branch": "agent/queue/d057-continuity-revocation-runtime-20261208",
       "status": "todo",
       "syncedTo": "D-480",
       "dependsOn": [
@@ -15331,7 +15331,7 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet step 7: this-device logout cancels that session's intents and step-up proof (revokeForSession); global logout and suspension use durable revocation epochs; revoking another session leaves this device signed in; partial external revoke failures are reported, never shown as full revocation. Requires the actual routes/source/assertSessionTx boundary and SESSION-per-device-signout's durable selected-session check, not the partial #2128 contract repair or a new competing session ledger. Retain claim 609f920eb and this carrier; build-ahead is allowed but landing waits for both real outputs."
+      "note": "Packet step 7: this-device logout cancels that session's intents and step-up proof (revokeForSession); global logout and suspension use durable revocation epochs; revoking another session leaves this device signed in; partial external revoke failures are reported, never shown as full revocation. Requires the actual routes/source/assertSessionTx boundary and SESSION-per-device-signout's durable selected-session check, not the partial #2128 contract repair or a new competing session ledger. D-373 (6) fresh runtime carrier prevents docs-only recovery PR #2369 from marking this unfinished row done; claim 609f920eb remains recovery history. Build-ahead is allowed but landing waits for both real outputs."
     },
     {
       "id": "D-057-referrer-continuity.integration",
