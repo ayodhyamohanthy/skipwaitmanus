@@ -2274,3 +2274,42 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Receipt: main `27afc941d`, official SHARE-api claim `d77307463`; current instructions, prior packet/source and merged #2158 (`60fc6f237` / `67f112bbb`) inspected. D-427/D-430, the December 7 publication ruling and D-480 preserve exact consent, native privacy and independent runtime proof. #2158's own body explicitly leaves the store/models/eligibility/MySQL work unfinished; those source modules are absent. No API runtime is supplied by this receipt.
 - D-189 and D-373 (6), 10/10 constraints: a merged partial carrier must not hide its remaining output or make a downstream dependency look complete. Apply only the fresh storage carrier, retain every ID/order/lane/owns/dependency and keep the API's claim/branch. D-480 remains 9/10: removing queue dead ends never waives current storage or consent proof. Same-session review on [#2361](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2361) already covers D-213–D-235 and the first-five open-row constraints; retain cursor D-236 without repeating or reopening historical holds.
 - Human: the seeker wants network reach without changing what they agreed to publish; the employee expects a voluntary native review. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require durable consent and honest unavailable states, not a mocked store or a kind tag treated as authorization. Strongest counterargument: a fresh branch alone cannot implement the missing store or resolve original-publication binding; both remain explicit build/acceptance obligations. No new policy, D-ID, schema, API, legal, price, spending, identity or activation change.
+
+### 2026-12-08, GPT-6.1 Sol · 3b14 (continuity revocation prerequisite recovery)
+
+- Receipt: current main `b34b0e806`, official `.revocation` claim `609f920eb`; current instructions/decisions through D-480, the integration/storage/session packets, actual sources, merged #2128 and open #2151 inspected. #2128 explicitly leaves route/source/session authority unfinished and those modules are absent. #2151 retains failing per-device session tests rather than an implementation. No runtime or source-authority proof is claimed here.
+- D-373 (6), 10/10 correctness constraint: a merged partial carrier must not hide unfinished output. Restore `.routes`' carrier and give `.revocation` a fresh runtime carrier so this docs-only recovery cannot itself be mistaken for completed implementation; retain IDs/order/lanes/owns, existing dependencies and claim history. D-245/D-437, 10/10 identity/session constraints: selected-session authority must come from its real producer; add the genuine per-device output dependency to `.revocation`, never a guessed digest, no-op assertion or competing ledger. D-200/D-223/D-480, 9/10 execution requirements: independently runnable work remains eligible; build-ahead never proves dependencies complete.
+- Human: a referrer changing jobs wants control of their private record and fears a signed-out or recycled inbox retaining authority. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require durable source/session checks and truthful recovery. Strongest counterargument: a fresh carrier does not implement the missing service, so the runtime tests and actual source/producer integration remain explicit unfinished work, not a queue-only all-clear. No new policy, D-ID, price, money, migration, legal, provider or activation change.
+- Same-session [PREP #2265](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2265) contains the first-five board foundations and D-236–D-257 review at `7f9d04ea7`; preserve those provisional ratings without repeating or importing them as merged main. Cursor D-258; this bounded recovery makes no platform-wide acceptance claim.
+
+### 2026-12-08, GPT-6.1 Sol · fbf5 (resolver current-main integration)
+
+- Receipt: main `2241271122`, official takeover `2d83b0dd8`, retained resolver #2177/source `4a49b1426` and exact prior CI `47980281597`; current instructions, BRIEF/PRD, continuity/collaboration/delegation/gate, queue/roadmap, parent/storage/integration packets, actual resolver/callers and psychology read. Preserve the resolver evidence and #2369's unfinished route/revocation prerequisites together. Shared dependencies linked immediately; no install or manifest change.
+- No newer numbered decision than D-480. D-480 remains active, 9/10: isolated workspaces and ordinary claims permit continuation, but this session's timed-out picker and lost claims are not proof of zero waits. D-478 remains active, 9/10 pending its private corroboration/release proof, with no resolver authority added. First-five registry foundations: D-031/D-204 free-only and D-370 exact required CI, 10/10 constraints; D-436 confirmed erasure, 10/10 constraint; D-048/D-150 Goal UI and D-472 feedback, 9/10 pending existing accessible viewport, independent consent and recovery acceptance. No new hold or policy is inferred from a red dependent carrier.
+- Next twenty surviving implementation/release constraints from the D-258 cursor, skipping superseded holds and applying current D-370 gates. Ratings concern those constraints, not historical review/model restrictions or completed acceptance:
+
+| Decision | Current status · rating | Action / existing closing evidence |
+| --- | --- | --- |
+| D-263 | Active deployment-record boundary · 10/10 | No workflow writer or direct main push is added. |
+| D-264 | Active, later release rules apply · 9/10 | Coach/provider/budget and actual user-surface proof remain with existing release rows. |
+| D-265 | Completed scope ruling · 9/10 | Preserve current directly affected caller assertions; no scope waiver. |
+| D-269 | Active release prerequisite · 9/10 | Current CSP collection and release proof cannot be inferred from resolver CI. |
+| D-270 | Completed wording scope · 9/10 | No public availability or referrer-home copy change. |
+| D-271 | Active behavior-only boundary · 10/10 | No duplicate data layer or false Goal styling admission. |
+| D-272 | Active structural queue invariant · 10/10 | Do not pin mutable task selection or revive completed work. |
+| D-276 | Active behavior-only boundary · 10/10 | No kit component or competing employer contract introduced. |
+| D-277 | Active truthful-copy constraint · 10/10 | No invented service, person or response-time promise. |
+| D-278 | Active accepted-request privacy · 10/10 | No pre-accept safety-link or document-access expansion. |
+| D-281 | Active, pricing amended · 9/10 | Existing company/request flow keeps current cost and privacy; no browse availability gate. |
+| D-283 | Active scratch cleanup invariant · 9/10 | Existing BUG-2366 owns migration-preflight repair; no duplicate schema workaround. |
+| D-286 | Historical review route; ordinary dispatch retained · 9/10 | Use the actual picker assignment and preserve required CI under D-370. |
+| D-288 | Active evidence distinction · 10/10 | Generic gate success is not an independent review or a completed journey. |
+| D-290 | Active grant boundary, later releases apply · 10/10 | No agent key becomes a sign-in or gains referrer authority. |
+| D-293 | Active exact-tip CI · 10/10 | Prior green type/unit/build cannot authorize this integration's landing. |
+| D-294 | Historical review route; exact packet retained · 9/10 | No manual verdict or self-authorizing marker; D-370 governs current landing. |
+| D-295 | Active output-only dependencies · 9/10 | Preserve #2369's real prerequisites without adding filename-only serialization. |
+| D-296 | Active behavior-only admission · 10/10 | No UI/helper duplication or boundary-test exception. |
+| D-298 | Active complete CI evidence · 10/10 | Missing or stale tip evidence stays unknown; never default to green. |
+
+- Action: resolve only the packet integration, preserve runtime and validate the resolver plus actual callers. Human: returning referrers want control of the same private account; autonomy and uncertainty reduction (Ryan & Deci 2000; Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`) favor durable ownership and honest recovery. Strongest counterargument: another receipt cannot fix shared E2E setup or prove MySQL/provider/live continuity; BUG-2366 and the existing QA/release rows retain those obligations. No new ruling, D-ID, identity/login method, money, price, legal text, migration, provider setting or activation.
+- Cursor: D-299, skipping superseded historical review restrictions; no platform-wide 10/10 or release claim.
