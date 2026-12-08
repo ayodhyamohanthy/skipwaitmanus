@@ -147,6 +147,7 @@ with no API, persistence or authentication contract changes.
   consent at the same scroll position. Preserve image attributes, loading/decoding,
   artwork, links, wording, StartupBase and all `/how-it-works` copy/defaults.
 - `client/index.html`, `client/src/main.tsx`: the bounded critical reveal/font repair described in §2, preserving existing boot guards and assets.
+- `client/src/lib/device.ts`, `client/src/lib/device.test.ts`: retain the canonical document language (including existing `es` / `pt-BR` prerenders), default unset/invalid language to English and keep `deviceLocale` for Intl; preserve signatures and existing i18n persistence / `sw:language`.
 - `client/src/pages/goal/home/HeroLogoSlot.tsx`
 - `client/src/pages/goal/home/CompanyLogoGrid.tsx`: retained legacy ownership only, no grid restoration.
 - Existing `client/src/pages/goal/home/GlobalLandingHero.tsx`, `LandingGlobe.tsx`
@@ -869,9 +870,20 @@ its own CI. PR #2340 remains draft, `BEHIND`/`MERGEABLE`; main
 6596ms / usable 7623.8ms still fail both absolute budgets. No dispatch, browser
 acceptance, canonical `/`→own-home journey, activation or release proof is added.
 
+### Current-main integration and locale-boot registration — 2026-12-08
+
+Prepared the non-rebase merge of `b34b0e8062cc5516a6c12784ca04b37095a8b634` into
+`eef52650a50199562d6bc8d5106bf21ff92a109d`, preserving both decision-register additions
+and registry changes; the existing landing carrier, `todo`, D-478 and prior ownership remain.
+Registered only `client/src/lib/device.ts` and `client/src/lib/device.test.ts` in §4
+and `owns` before source work: retain canonical document language or English for
+unset/invalid values, keep `deviceLocale` for Intl, and leave persisted i18n /
+`sw:language` unchanged. This docs step edits no source and supplies no runtime,
+locale, performance, canonical or CI acceptance proof.
+
 ## Status
 
-LANDING-global-trust: in progress — GPT-6.1 Sol · f4ca — 2026-12-07 — branch agent/queue/global-trust-landing-acceptance-20261207 — draft PR #2340, BEHIND/MERGEABLE; shared manual-navigate checkout implemented and locally validated, uncommitted at this checkpoint on `b37c1cf7a`; 4 files/243 tests, strict helper TypeScript and root check passed; four required checks passed on pre-change `b37c1cf7a` at 18:53:39Z, app 15368/CI 47894493583; implementation commit requires own CI; main `f8ef9af5ae` not integrated; frozen `7278d4cec7` build/locales/artifact unchanged, acceptanceQualified=false; cold absolute FAIL, median LCP 6596ms / usable 7623.8ms, both budgets 0/3; retained interaction/native gaps; canonical `/`→own-home unrun, browser/canonical/release acceptance blocked; no activation
+LANDING-global-trust: in progress — GPT-6.1 Sol · 24d2 — 2026-12-08 — draft PR #2340; current-main integration prepared; inherited migration CI failure owned by #2356; locale/boot/performance and canonical acceptance unverified.
 
 Historical registration status before claim:
 
