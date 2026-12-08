@@ -116,18 +116,57 @@ From Dec 1 to Dec 4 this row was claimed or taken over eight times and produced 
 | `.otp-canonical` | 5 | session-provenance, resolver | `server/_core/otpLogin.ts`, `server/_core/devAuth.ts` and their tests |
 | `.employment-access` | 6 and the D-433 hand-back | session-provenance | `server/referrerSessionGate.ts`, `referrerStepUp.ts`, `_core/passkeyLogin.ts`, `coverageDelivery.ts`, `referralReviewDispatch.ts`, `referrerDocumentAccess.ts`, new `referrerEmploymentAccess.ts`/`referrerEmploymentHandBack.ts`, the D-038 lapse transitions in `server/db.ts` |
 | `.enrollment-cutover` | 4 | resolver, employment-access | `server/privateReferralRoutes.ts`, new `server/referrerContinuityEnrollment.test.ts` |
-| `.revocation` | 7 | routes | `server/accountSessions.ts`, `server/routers.ts`, `referrerStepUp.ts` (`revokeForSession`) and their tests |
+| `.revocation` | 7 | routes, SESSION-per-device-signout | `server/accountSessions.ts`, `server/routers.ts`, `referrerStepUp.ts` (`revokeForSession`) and their tests |
 
 Unchanged by the split: every rule in this packet, D-245/D-398/D-400/D-406/D-408/D-414/D-415, the off switches, and no money, legal, login-rule or founder change. A child that finds the packet wrong stops and reports; it does not widen its scope.
+
+## December 8 prerequisite and carrier recovery (D-200/D-373 (6)/D-437)
+
+Official `.revocation` claim `609f920ebe7b6ac6c54a7a5af5aff49774485c1f`,
+GPT-6.1 Sol · 3b14, checked main `b34b0e806` through D-480. The prior
+[routes PR #2128](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2128)
+merged head `188a9b951c0644ba59e751d04e51c8c646c8cbbf` as
+`ae36e80d9b8c083ec6b3d8b2135b162808ce5d27`. Its body and final implementation
+comment explicitly leave production source/session/routes unfinished; main has
+only the work-code schema/service correction and `referrerContinuityRoutes.test.ts`.
+`referrerContinuityRoutes.ts`, `referrerContinuityAuth.ts` and
+`referrerContinuitySource.ts` are absent. No replacement open route PR was found.
+
+Apply the existing partial-merge rule, not a new task: `.routes` remains `todo`
+in its original FIFO position, lane, tier, scope and dependencies, now on fresh
+`agent/queue/d057-continuity-routes-runtime-20261208`. The old PR and every landed
+contract remain history. This registration neither claims the new carrier nor
+supplies a runtime/source module, verdict or completed acceptance.
+
+The `.revocation` row also needs the actual selected-session revocation output
+from `SESSION-per-device-signout`, an output dependency rather than shared-file
+serialization. [PR #2151](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2151)
+at `900996cca34411d7a03046c26217bcb567298166` remains an unfinished red checkpoint;
+main's `sdk.revokeSession` still calls global `revokeUserSessions`, and no
+`server/_core/sessionRevocations.ts` consumer exists. Keep that row/holder and its
+0135 migration proof obligations intact. A second session ledger, invented digest
+convention, no-op `assertSessionTx` or new whole-person cutoff is not a substitute.
+
+Resume revocation wiring against the routes child's real credential-selected
+source/session and `ContinuityContext.assertSessionTx`, plus the session child's
+durable selected-session validity. Preserve `.revocation`'s current claim/carrier;
+it is not done. D-315/D-399 build-ahead and other independent work remain allowed;
+only integration/landing needs the missing outputs. Global epoch and suspension
+tests, targeted remote-session cancellation, current-device preservation,
+pending/proven versus committed receipts, response loss and visible partial
+provider failures remain required. Both creation switches stay off. The D-437
+precheck above and QA/release desktop/phone, accessibility/language, slow/offline
+and canonical acceptance remain unproven; no owner, login, money, schema or
+activation rule changes here.
 
 ## Status
 
 - D-057-referrer-continuity.session-provenance: done in this pull request — Claude Code · db76, 2026-12-04, from GPT-6.1 Sol · d212's commits `1e3a11d9d` and `a86b55013` on `agent/queue/d057-continuity-integration`. Session tokens carry `credential_open_id`; a legacy token reads its account as the credential, and a malformed claim signs out. Step-up renewal keeps `auth_time`, the session chain and the credential. Before, it minted a fresh sign-in time, so an old session looked freshly authenticated. Merged with main and fixed against it: `GateIdentity` gains the `authTime` devAuth already projects, and the renewed cookie keeps a passkey or work-code `amr`. The session-scoped logout test and a current-employment gate stub were unfinished work for `.revocation` and `.employment-access`, so main's logout test is back. `pnpm check` is clean, and the 15 session-related server test files pass (348 tests).
 - D-057-referrer-continuity.resolver: unblocked by D-480 (2)(f) — Claude Code — 2026-12-07 — dirty worktree on one host is session-local; next builder checks out a fresh session-tagged worktree from `origin/agent/queue/d057-continuity-resolver`, merges `origin/main` and finishes PR #2177 (`AGENTS.md` and `server/founderAdminRole.test.ts` added to `owns`).
-- D-057-referrer-continuity.routes: make-green — GPT-6.1 Sol · a2db — 2026-12-06 — [PR #2128](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2128); public work-code contract and internal receipt boundary aligned; focused validation/required CI, real route/source registration and composed acceptance remain unverified.
+- D-057-referrer-continuity.routes: runtime continuation registered — GPT-6.1 Sol · 3b14 — 2026-12-08 — partial [#2128](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2128) preserved; fresh `agent/queue/d057-continuity-routes-runtime-20261208`; actual source/session/routes and composed acceptance remain unimplemented/unverified.
 - D-057-referrer-continuity.google-callback: todo
 - D-057-referrer-continuity.otp-canonical: todo
 - D-057-referrer-continuity.employment-access: unblocked by D-480 (2)(d) — Claude Code — 2026-12-07 — finish and wire `assertCurrentEmploymentTx` + transactional `handBackOldWorkTx` in-app `notifications` rows and post-commit `D-060`-capped email via `operationalActivityLogs` daily dedupe key (no new migration needed; `AGENTS.md` and `server/referrerEmploymentAccess.test.ts` added to `owns`).
 - D-057-referrer-continuity.enrollment-cutover: todo
-- D-057-referrer-continuity.revocation: todo
+- D-057-referrer-continuity.revocation: prerequisite recovery — GPT-6.1 Sol · 3b14 — 2026-12-08 — claim `609f920eb` retained; missing route/source output and unfinished [#2151](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2151) are explicit dependencies; no revocation runtime or activation claimed.
 - D-057-referrer-continuity.integration: composed acceptance, waiting on the eight child rows; fresh branch `agent/queue/d057-continuity-compose` (Claude Code · db76, 2026-12-04). Before the split: GPT-6.1 Sol · d212 checked `e0822aa93`; an early combined run of uncommitted work was 255 passed and 24 failed. That work was never pushed and is not counted here.
