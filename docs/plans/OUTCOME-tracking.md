@@ -264,8 +264,28 @@ never inferred by the projections. No dependency, route, SQL execution,
 configuration activation or release change.
 
 
+## OUTCOME-migration reconciliation — December 8, 2026
+
+D-432–D-480 leave this child's migration shape and scope unchanged; D-478
+scoring remains in the separate `TRUST-scoring-*` chain. Advance only
+`OUTCOME-migration.syncedTo` from D-431 to D-480; the parent and other child
+stamps stay unchanged. Preserve the locked §5 DDL: 13 columns, 6 indexes
+(including the primary key), 4 foreign keys and 4 enforced CHECKs, with no
+DDL expansion.
+
+Contracts merged in [PR #2238](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2238)
+at `00c8584a8c8d9cb2d3d2b6684090a07fd0387d56`. The
+[0143 reservation](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7524918780)
+allocates `drizzle/deploy/0143_referral_outcomes.sql` against main `2241271122`
+(deploy ends at 0140), after 0141 in [PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357)
+and 0142 in [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347).
+This is a source reservation only: SQL authoring/hash, real-MySQL validation
+and production application/checksum proof remain unverified; the switch stays off.
+
 ## Status
 
 - OUTCOME-contracts: make-green — GPT-6.1 Sol · d8a4, December 7, 2026 — takeover `6371183f7`, [PR #2238](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2238); main `b0ed2ff157` integrated with all contract source/tests and both branches' receipts preserved; checked through D-478, replacement-head CI and migration/API/UI/release acceptance remain unverified, switch off.
+
+- OUTCOME-migration: working — GPT-6.1 Sol · f2ab, December 8, 2026 — reserved `0143_referral_outcomes.sql` ([reservation](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7524918780)); SQL authoring, real-MySQL verification and production application/checksum remain unverified.
 
 - OUTCOME-tracking: packet authored — Cline GPT-6 · ef30, December 1, 2026 — [PR #1892](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1892), source `d034d9ea6`; registry 562 rows/555 unrelated objects preserved, six-child chain/file/link checks, 94 referral/privacy/session tests, 56 brief-contract tests, `pnpm check` and diff whitespace pass; initial CI's brief-size failure fixed at 10,217 bytes with limit unchanged; merge-commit auto-merge enabled, replacement required CI pending; runtime/migration/activation unimplemented and unverified.

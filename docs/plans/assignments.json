@@ -15582,7 +15582,7 @@
       "lane": "outcome-migration",
       "branch": "agent/queue/outcome-migration",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-480",
       "dependsOn": [
         "OUTCOME-contracts"
       ],
@@ -15593,7 +15593,7 @@
         "docs/plans/OUTCOME-tracking.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Allocate next free number against main/open reservations; guarded additive table, uniqueness/FK/check/drift tests and actual production application before schema-dependent landing. No number reserved by planning.",
+      "note": "0143_referral_outcomes.sql reserved via #2363 comment 7524918780; checked through D-480 with D-478 scoring separate and locked DDL unchanged. Guarded additive table, uniqueness/FK/check/drift tests and actual production application/checksum before schema-dependent landing; SQL and real-MySQL/production proof remain unverified.",
       "epic": "ROADMAP"
     },
     {

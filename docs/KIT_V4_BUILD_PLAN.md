@@ -344,6 +344,16 @@ root proof, consumed liability, counters and receipts survive reruns and rollbac
 No backfill, wallet, provider or feature activation. Production guarded application,
 checksum/schema readback and readiness remain unverified before runtime landing.
 
+**Reserved December 8, 2026:** `0143_referral_outcomes.sql` for `OUTCOME-migration`
+on `agent/queue/outcome-migration`, GPT-6.1 Sol · f2ab, per the
+[published reservation](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7524918780).
+Main `2241271122` ends at 0140; [PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357)
+holds 0141 and [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347) holds 0142.
+The [outcome packet](plans/OUTCOME-tracking.md#locked-migration-blueprint-outcome-contracts)
+locks one additive report table. Source reservation only: SQL is not yet authored,
+and its hash, real-MySQL apply-twice/drift proof and production application/checksum
+remain unverified before schema-dependent landing. Runtime and activation are unverified.
+
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
