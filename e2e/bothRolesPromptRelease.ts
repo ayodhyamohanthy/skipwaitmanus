@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import mysql, { type Connection, type RowDataPacket } from "mysql2/promise";
 import { expect, type BrowserContext, type Locator, type Page, type TestInfo } from "playwright/test";
-import { createServer } from "vite";
+import { createServer, type ViteDevServer } from "vite";
 import { z } from "zod";
 import { workEmailFingerprintSecret, workEmailStorageKeys } from "../server/workEmailKey";
 import { hashCode, otpCodeHashSecret } from "../server/workEmailOtp";
@@ -13,10 +13,10 @@ import { BOTH_ROLES_PROMPT_DISMISS_ACTION } from "../shared/bothRolesPrompt";
 
 export const ORIGIN = "http://127.0.0.1:43163";
 export const ROOT = fileURLToPath(new URL("../", import.meta.url));
-type SourceHash = { file: string; sha256: string };
+export interface BothRolesReleaseSourceHash { file: string; sha256: string }
 const sha256 = (file: string) => createHash("sha256").update(readFileSync(join(ROOT, file))).digest("hex");
 
-export function releaseSources(): SourceHash[] {
+export function releaseSources(): BothRolesReleaseSourceHash[] {
   expect(readFileSync(join(ROOT, "shared/bothRolesPrompt.ts"), "utf8").split("export const BOTH_ROLES_PROMPT = true;")).toHaveLength(2);
   return ["shared/bothRolesPrompt.ts", "server/bothRolesPrompt.ts", "server/bothRolesPromptStore.ts",
     "server/workEmailOtp.ts", "server/workEmailKey.ts", "server/privateReferralRoutes.ts", "server/db.ts",
@@ -46,7 +46,7 @@ export async function startPreview(): Promise<() => Promise<void>> {
   const scratchRoot = dirname(ROOT.replace(/\/$/, ""));
   mkdirSync(scratchRoot, { recursive: true });
   const envDir = mkdtempSync(join(scratchRoot, "both-roles-release-env-"));
-  let server: Awaited<ReturnType<typeof createServer>> | undefined;
+  let server: ViteDevServer | undefined;
   const close = async () => { try { await server?.close(); } finally { rmSync(envDir, { recursive: true }); } };
   try {
     server = await createServer({ configFile: join(ROOT, "vite.config.ts"), mode: "production", envDir,
@@ -154,7 +154,7 @@ export async function capture(page: Page, info: TestInfo, name: string, controls
   }
 }
 
-export async function receipt(info: TestInfo, journey: "dismissal" | "verification", sources: SourceHash[], checks: string[], viewport: { width: number; height: number }) {
+export async function receipt(info: TestInfo, journey: "dismissal" | "verification", sources: BothRolesReleaseSourceHash[], checks: string[], viewport: { width: number; height: number }) {
   const sourceUnchanged = sources.every(source => sha256(source.file) === source.sha256);
   const path = info.outputPath("both-roles-release-receipt.json");
   writeFileSync(path, JSON.stringify({ journey, viewport, sources, sourceUnchanged, checks,

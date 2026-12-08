@@ -73,24 +73,30 @@ After preparing a separate local candidate with the source switch truly on, buil
 
 The phase commands used `pnpm vitest run client/src/components/requests/bothRolesSheet.test.tsx -c <private-diagnostic-config> -t "<the exact selected case name>$" --reporter=verbose --maxWorkers=1`. The scratch config adds before/after timestamps in memory only; it preserves the original test bodies, network stubs, assertions and repository timeout. Both successful diagnostic executions are failed tests, not acceptance passes. The trace demonstrates a test-harness bottleneck before business logic; it supplies no production defect or successful prompt behavior.
 
-Proposed next repair is confined to `client/src/components/requests/bothRolesSheet.test.tsx`: scope company-link lookup in `sendFirstRequest` and the second-send step to the existing `goal-company-wipro` row, retaining the same link role and accessible-name matcher. If the three negative-response scenarios still exceed one shared budget, give each its own independently awaited case while preserving every scenario and assertion. Validate that proposal against the unchanged 20 s limit before claiming it fixes the failures. No runtime change, looser matcher, larger timeout or skipped scenario is justified by this evidence.
+The December 8 continuation applies this narrowly scoped test repair: company-link queries retain their role/name matcher inside `goal-company-wipro`, and all three negative-response cases run independently with the same assertions and timeout. No runtime behavior or acceptance threshold changes. Current validation results are recorded on PR #2282 once observed.
+
+December 8 observed verification, `GPT-6.1 Sol · b3e0`, current-main `b34b0e806`:
+the five focused shared/server/store/erasure/client suites pass **65 tests**;
+the first-request/dismissal case takes 11.489 s under the unchanged 20 s limit,
+and all three negative cases pass. Strict repository-option TypeScript passes
+for the release helper, suite and config. Dedicated discovery exits `0` with
+six cases at 1280/390/320; ordinary CI discovery exits `1` with zero release
+cases, as intended. Token/migration/deploy-trigger audits pass. These are no
+enabled browser execution, screenshot, screen-reader, canonical or Sentry proof.
+Source stays false and the required release evidence below remains open.
 
 ## Evidence still required
 
 - At 1280x800, 390x664 and 320x568: sheet, code, verified, dismissed and already-verified states; every supported language with the actual current copy and country context identified.
 - Actual keyboard focus and screen-reader output: dialog on open, trapped Tab order, labels/errors, code field, Done and focus after close. Slow/offline/error and dismissal-retry behavior must be observed.
 - Canonical-person first-send and alias eligibility, cross-user isolation, durable choice and no request/ledger mutations from reading or dismissing the prompt. Existing requests stay unchanged; new verified-own-employer requests are blocked.
-- Canonical web/API release identity, positive first-request journey, controlled code delivery and a full 24-hour watch after release. Keep credentials, account values, codes, receipts and private request content out of committed evidence.
+- Canonical web/API release identity, the preserved demo seeker's authenticated `show: false` contract without 5xx, 1280/390/320 release captures and a full 24-hour watch after release. Positive first-request and controlled in-portal verification belong to the dedicated local MySQL journey under D-480; do not create a fresh production identity or delete request history.
 
 Existing captures in `design/goal-ui/captures/mobile-both-prompt/` are prior local stubbed layout evidence. They do not complete any pending canonical check above. No Gauge score is assigned without verified evidence.
 
 ## Canonical QA disposition
 
-The demo seeker's preserved history makes it ineligible. Cleanup withdraws rather than deletes requests, while `firstRequests` in `server/bothRolesPromptStore.ts` reads all statuses across the canonical person. The fixed reviewer credentials and existing runner supply no established fresh canonical seeker or controlled enrollment-code inbox path. See the [existing PR #2115 comment](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2115#issuecomment-7456802653).
-
-The primary's latest read found no later comments after that acceptance comment (`2026-12-06 11:42:44 UTC`); the current-main packet still requires the canonical first-ever-request and code-delivery proof. This tooling checkpoint supplies neither.
-
-Technical coordinator action requested: provision an isolated fresh canonical sandbox seeker with authorized sign-in and controlled code delivery under existing policy, with the enrollment routes admitted for that journey; or record the exact acceptance amendment. Request history and first-send eligibility must remain intact. Activation remains pending.
+The demo seeker's preserved history makes it ineligible. Cleanup withdraws rather than deletes requests, while `firstRequests` in `server/bothRolesPromptStore.ts` reads all statuses across the canonical person. D-480 (2)(c) resolves the earlier fresh-production-actor question: use run-scoped ephemeral seekers only in the isolated local MySQL release journeys for positive first-request/OTP proof. Canonical acceptance verifies the deployed flag, authenticated honest `show: false`, zero 5xx, the required captures and full post-release watch. No production identity, request-history deletion, relaxed eligibility or new login method is authorized or needed. The existing local helper simulates email delivery only; its actual verification/enrollment handlers and durable request/dismissal state remain authoritative. Neither positive local journey nor canonical acceptance is claimed by this receipt.
 
 ## Monitoring baseline
 

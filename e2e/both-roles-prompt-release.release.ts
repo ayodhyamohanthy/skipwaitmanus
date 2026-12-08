@@ -13,13 +13,14 @@ import { BOTH_ROLES_CODE_COPY, BOTH_ROLES_COPY, BOTH_ROLES_DONE_COPY, BOTH_ROLES
   bothRolesPromptDismissResponseSchema, bothRolesPromptResponseSchema } from "../shared/bothRolesPrompt";
 import { referrerAccessResponseSchema } from "../shared/referrerAccess";
 import { attachResume, devSignIn, expect, expectCreated, sendAsk, test, writeAsk } from "./fixtures";
-import { capture, facts, installDelivery, isolate, localDatabase, ORIGIN, receipt, releaseSources, requestState, ROOT, startPreview } from "./bothRolesPromptRelease";
+import { capture, facts, installDelivery, isolate, localDatabase, ORIGIN, receipt, releaseSources, requestState, ROOT, startPreview,
+  type BothRolesReleaseSourceHash } from "./bothRolesPromptRelease";
 
 type Company = { name: string; domain: string; slug: string };
 let db: Connection | undefined;
 let closePreview: (() => Promise<void>) | undefined;
 let company: Company | undefined;
-let sources: ReturnType<typeof releaseSources> = [];
+let sources: BothRolesReleaseSourceHash[] = [];
 const run = randomUUID().replaceAll("-", "").slice(0, 10);
 test.use({ baseURL: ORIGIN, contextOptions: { baseURL: ORIGIN }, serviceWorkers: "block", trace: "off", video: "off", screenshot: "off" });
 

@@ -77,9 +77,40 @@ D-480 (2)(c) supplies the current technical disposition: use a dedicated run-sco
 
 The earlier request for a coordinator acceptance amendment is resolved by D-480; it is not a standing task block. Positive local journeys and captures still precede activation. Canonical signed-in checks and a full enabled-release 24-hour watch remain unverified. The prior pre-release Sentry baseline is dated off-state evidence, not a post-release watch.
 
+#### December 8 verification continuation
+
+Official make-green `1c9391649`, `GPT-6.1 Sol · b3e0`, retains PR #2282 and
+main `b34b0e806`. D-480's local-positive/canonical-contract disposition governs;
+the source switch remains false until actual enabled-candidate proof. The
+reported company-selection bottleneck is repaired only in the existing client
+test: scope the identical link role/name to its company row and independently
+run all three negative-response scenarios under the unchanged timeout. E2E
+helper types are named at their owning module; no runtime, eligibility, auth,
+ledger, schema, dependency, source-switch or workflow change is introduced.
+
+Exact predecessor CI 47964145671 fails before journeys at inherited
+`0137_board_discovery.sql:313`, MySQL 3141; the separately announced scratch-schema
+repair remains owned by PR #2356. A clean isolated source checkout reuses the
+existing installed package store without installation. Local enabled-browser,
+captures, canonical and 24-hour acceptance remain unverified, not inferred from
+ordinary CI or a missing local database binary.
+
+After the final tooling edit, the five focused shared/server/store/erasure/client
+suites pass **65 tests**. The first-request/dismissal mount case finishes in
+11.489 s under the unchanged 20 s timeout; all three negative-response cases
+pass independently. The release helper/suite/config pass strict TypeScript
+using repository compiler options. Dedicated Playwright discovery exits zero
+with six cases; ordinary discovery finds zero release cases as intended.
+Token, migration and deploy-trigger audits pass. These are deterministic tooling
+checks, not executed enabled browser journeys or screenshots. The exact
+takeover's CI 47982288898 passes typecheck, all unit shards/aggregate and build,
+but the new source checkpoint still requires its own CI. No switch is flipped.
+
+
+
 ## Status
 
-- MOBILE-both-prompt-release: in progress — Codex GPT-6 Cline1 · 59d4 — 2026-12-08 — takeover `7cb8091c4`, preserving #2282 / `c91db7527`; main `b34b0e806` integrated with D-480's local-positive/canonical-contract disposition; 9 direct contract checks and registry/token/migration/trigger checks pass; shared dependency path denies Vitest/tsc/Vite, so local suites/build/browser remain unrun; exact integrated CI pending; source switch off, enabled-browser/canonical/24 h acceptance unverified.
+- MOBILE-both-prompt-release: make-green — GPT-6.1 Sol · b3e0 — 2026-12-08 — retained [PR #2282](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2282), main `b34b0e806`; scoped query tests/named tooling types, 65 focused tests + strict E2E typecheck and 6-case discovery pass; new exact CI pending, source false and enabled-browser/canonical/24 h proof unverified.
 - MOBILE-both-prompt-release: unblocked by D-480 (2)(c) — Claude Code — 2026-12-07 — never delete request history; prove positive first-request + in-portal OTP sheet in dedicated local MySQL E2E (`e2e/both-roles-prompt-release.release.ts`, added to `owns` with its config/helper), capture 1280/390/320 states, flip `BOTH_ROLES_PROMPT = true`, and verify canonical `/api/account/both-roles-prompt` contract + 24 h Sentry watch.
 - MOBILE-both-prompt-release: GPT-6.1 Sol · 1d6f — 2026-12-04 — prerequisite repair adds durable canonical-person dismissal, erasure cleanup, truthful prospective privacy copy and retryable client persistence; focused 63/63, `pnpm check`, `pnpm build`, token audit, detector and isolated MySQL 8/8 green; live first-request journey, 390/1280 release captures and 24 h Sentry remain unverified; `BOTH_ROLES_PROMPT` stays false.
 - Human: A seeker who just sent a first request wants control and a clear next step, fears exposing the search to colleagues, and expects “Not now” to mean not again. Reciprocity is the honest reason to offer the second role; durable choice and prospective privacy copy preserve autonomy and trust.
