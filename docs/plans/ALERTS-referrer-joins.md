@@ -47,6 +47,7 @@ Account erasure (`server/privacyErasureSteps.ts`) deletes `seekerJobAlerts` and 
 
 - Packet written and 4 build children + retained release row registered (D-475) — Claude Code — 2026-12-05. Switch `ALERTS_DIGEST_ENABLED` starts `false`.
 - ALERTS-contracts: done — implementation: Codex GPT-6 Cline2 · 04db; reconciliation: GPT-6.1 Sol · 00cf, continued by GPT-6.1 Sol · 934d — 2026-12-07 — [PR #2250](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2250), head `aab83bafb`, merged `ee3e57321`; [implementation CI 47671744176](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47671744176) passed; [registry follow-up #2274](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2274) retains the original 55-test proof, with current-head verification pending. Migration, backend/UI and release/activation remain unverified.
+- ALERTS-migration: in progress — GPT-6.1 Sol · 89ed — 2026-12-08 — branch `agent/queue/alerts-migration`; main is `2241271122e3e4792e42158ba4323a5356d30c4c`; current task is adding the two additive tables and isolated MySQL apply-twice/constraint proof. No runtime schema or route edits.
 
 ## Contract integration notes
 
