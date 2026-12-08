@@ -6,6 +6,7 @@ import {
   openReferralInterestInputSchema, openReferralDecisionInputSchema,
   openReferralInterestSchema, openReferralEventSchema, openReferralWeekStart,
 } from "./openToReferrals";
+import { ASK_NOTE_MAX_LENGTH } from "./askNote";
 
 const reference = "7205fd41-1026-4e3e-818d-d006bc468a73";
 const profile = { jobFunction: "Engineering", levelBand: "mid", preference: { kind: "remote" } };
@@ -19,8 +20,9 @@ const matched = {
   targetRole: { catalogJobId: 11, title: "Software engineer" },
 };
 const allocation = { units: 1, band: "mid", source: [{ bucket: "free", units: 1, cycleKey: "2026-12" }] };
+const seekerSelection = { attachmentIds: [7], personalPitch: "I can refer you for this role." };
 
-describe("open-to-referrals contracts (D-425)", () => {
+describe("open-to-referrals contracts (D-425/D-480)", () => {
   it("starts off, denies an empty pilot, and pins owner caps and terminology", () => {
     expect(OPEN_TO_REFERRALS_ENABLED).toBe(false);
     expect(OPEN_REFERRAL_PILOT_COMPANIES).toEqual([]);
@@ -97,14 +99,41 @@ describe("open-to-referrals contracts (D-425)", () => {
     }
   });
 
-  it("binds acceptance to the existing confirmed quote; decline carries no charge", () => {
-    const accept = { decision: "accept", idempotencyKey: reference, acceptedCost: allocation };
-    expect(openReferralDecisionInputSchema.parse(accept)).toEqual(accept);
-    expect(openReferralDecisionInputSchema.safeParse({ decision: "accept", idempotencyKey: reference }).success).toBe(false);
+  it("requires the seeker's selected documents and reason for acceptance", () => {
+    const accept = {
+      decision: "accept", idempotencyKey: reference, acceptedCost: allocation,
+      attachmentIds: [7, 11, 13], personalPitch: "  I can refer you for this role.  ",
+    };
+    expect(openReferralDecisionInputSchema.parse(accept)).toEqual({ ...accept, personalPitch: "I can refer you for this role." });
+    for (const attachmentIds of [[7], [7, 11, 13]]) {
+      expect(openReferralDecisionInputSchema.safeParse({ ...accept, attachmentIds }).success).toBe(true);
+    }
+    expect(openReferralDecisionInputSchema.safeParse({
+      decision: "accept", idempotencyKey: reference, acceptedCost: allocation, personalPitch: seekerSelection.personalPitch,
+    }).success).toBe(false);
+    expect(openReferralDecisionInputSchema.safeParse({
+      decision: "accept", idempotencyKey: reference, acceptedCost: allocation, attachmentIds: seekerSelection.attachmentIds,
+    }).success).toBe(false);
+    for (const personalPitch of ["", " \t\n ", "x".repeat(ASK_NOTE_MAX_LENGTH + 1)]) {
+      expect(openReferralDecisionInputSchema.safeParse({ ...accept, personalPitch }).success).toBe(false);
+    }
+    expect(openReferralDecisionInputSchema.safeParse({ ...accept, attachmentIds: [1, 2, 3, 4] }).success).toBe(false);
+    for (const attachmentIds of [[1, 1], [0], [-1], [1.5], ["11"]]) {
+      expect(openReferralDecisionInputSchema.safeParse({ ...accept, attachmentIds }).success).toBe(false);
+    }
+    expect(openReferralDecisionInputSchema.safeParse({ ...accept, unexpected: true }).success).toBe(false);
+    expect(openReferralDecisionInputSchema.safeParse({
+      decision: "accept", idempotencyKey: reference, attachmentIds: accept.attachmentIds, personalPitch: accept.personalPitch,
+    }).success).toBe(false);
+    expect(openReferralDecisionInputSchema.safeParse({
+      decision: "accept", acceptedCost: allocation, attachmentIds: accept.attachmentIds, personalPitch: accept.personalPitch,
+    }).success).toBe(false);
     expect(openReferralDecisionInputSchema.safeParse({ ...accept, acceptedCost: { ...allocation, units: 0 } }).success).toBe(false);
-    expect(openReferralDecisionInputSchema.parse({ decision: "decline", idempotencyKey: reference }).decision).toBe("decline");
-    expect(openReferralDecisionInputSchema.safeParse({ ...accept, decision: "decline" }).success).toBe(false);
-    expect(openReferralDecisionInputSchema.safeParse({ ...accept, price: 0 }).success).toBe(false);
+    const decline = { decision: "decline", idempotencyKey: reference };
+    expect(openReferralDecisionInputSchema.parse(decline)).toEqual(decline);
+    expect(openReferralDecisionInputSchema.safeParse({ ...decline, attachmentIds: seekerSelection.attachmentIds }).success).toBe(false);
+    expect(openReferralDecisionInputSchema.safeParse({ ...decline, personalPitch: seekerSelection.personalPitch }).success).toBe(false);
+    expect(openReferralDecisionInputSchema.safeParse({ ...decline, acceptedCost: allocation }).success).toBe(false);
   });
 
   it("validates quiet-close timestamps and binds accepted interest to one request", () => {
@@ -166,10 +195,10 @@ describe("open-to-referrals contracts (D-425)", () => {
   it("keeps all current quote sources and refuses inconsistent allocations", () => {
     for (const bucket of ["included", "free", "purchased"]) {
       const source = [{ bucket, units: 1, cycleKey: bucket === "purchased" ? null : "2026-12" }];
-      expect(openReferralDecisionInputSchema.safeParse({ decision: "accept", idempotencyKey: reference, acceptedCost: { ...allocation, source } }).success).toBe(true);
+      expect(openReferralDecisionInputSchema.safeParse({ decision: "accept", idempotencyKey: reference, acceptedCost: { ...allocation, source }, ...seekerSelection }).success).toBe(true);
     }
     for (const source of [[], [{ bucket: "purchased", units: 1, cycleKey: "2026-12" }], [{ bucket: "free", units: 1, cycleKey: null }]]) {
-      expect(openReferralDecisionInputSchema.safeParse({ decision: "accept", idempotencyKey: reference, acceptedCost: { ...allocation, source } }).success).toBe(false);
+      expect(openReferralDecisionInputSchema.safeParse({ decision: "accept", idempotencyKey: reference, acceptedCost: { ...allocation, source }, ...seekerSelection }).success).toBe(false);
     }
   });
 });

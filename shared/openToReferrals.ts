@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { acceptedAskCostSchema } from "./acceptedAskCost";
+import { ASK_NOTE_MAX_LENGTH } from "./askNote";
 import { companySlugSchema } from "./companies";
 import { jobFunctionSchema } from "./jobFunctions";
 import { REFERRAL_LEVELS } from "./planFamily";
@@ -83,7 +84,12 @@ export const openReferralInterestInputSchema = z.strictObject({
 export type OpenReferralInterestInput = z.infer<typeof openReferralInterestInputSchema>;
 /** Existing quote confirmation is mandatory; this creates no price or free path. */
 export const openReferralDecisionInputSchema = z.discriminatedUnion("decision", [
-  z.strictObject({ decision: z.literal("accept"), idempotencyKey: referenceSchema, acceptedCost: acceptedAskCostSchema }),
+  z.strictObject({
+    decision: z.literal("accept"), idempotencyKey: referenceSchema, acceptedCost: acceptedAskCostSchema,
+    attachmentIds: z.array(idSchema).min(1).max(3)
+      .refine(ids => new Set(ids).size === ids.length, "Choose each attachment once"),
+    personalPitch: z.string().trim().min(1).max(ASK_NOTE_MAX_LENGTH),
+  }),
   z.strictObject({ decision: z.literal("decline"), idempotencyKey: referenceSchema }),
 ]);
 export type OpenReferralDecisionInput = z.infer<typeof openReferralDecisionInputSchema>;
