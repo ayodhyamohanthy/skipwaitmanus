@@ -78,7 +78,7 @@ beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
   userRows = [structuredClone(baseUser)];
   personRows = [structuredClone(basePerson)];
-  aliasRows = [{ id: 1, provider: "workos", subject: "user_second", openId: "workos_user_second", canonicalPersonId: 3, canonicalUserId: 9, normalizedVerifiedEmail: "canon@example.com", verifiedAt: now }];
+  aliasRows = [{ id: 1, provider: "workos", subject: "user_second", openId: "workos_user_second", canonicalPersonId: 3, canonicalUserId: 9, normalizedVerifiedEmail: "canon@example.com", verifiedAt: now, retiredAt: null, retiredEmploymentVersion: null, retirementReason: null }];
   database.transaction.mockClear();
   mocks.createPool.mockResolvedValue({});
   mocks.drizzle.mockReturnValue(database);
@@ -115,6 +115,12 @@ describe("FIX-founder-admin-role: administrator role on every verified sign-in (
   it("leaves every other address exactly as stored", async () => {
     seed("canon@example.com", "user");
     expect((await resolveLoginIdentity(input)).role).toBe("user");
+    expect(userRows[0].role).toBe("user");
+  });
+
+  it("a changed provider email cannot promote an unrelated existing credential", async () => {
+    seed("canon@example.com", "user");
+    expect((await resolveLoginIdentity(founder)).role).toBe("user");
     expect(userRows[0].role).toBe("user");
   });
 

@@ -12,6 +12,10 @@ import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, l
 import { workEmailStorageKeys } from "./workEmailKey";
 import { publicDisplayName } from "../shared/publicDisplayName";
 import { normalizeVerifiedEmail } from "../shared/loginIdentity";
+import { continuityEmailSchema } from "../shared/referrerContinuity";
+import { claimVerifiedIdentityEmailTx, type ContinuityTx } from "./identityEmailOwnership";
+import { isDuplicateKeyError } from "./dbErrors";
+import { identityEmailOwners } from "../drizzle/schema";
 import { REQUEST_INBOX_LINK_ENABLED, isChosenScreenName, isSafeFastTrackAlias, publicScreenName, type PublicReferralLinkPayload } from "../shared/requestInboxLink";
 import { passReasonSeekerLabel } from "../shared/passReasons";
 import { CREDIT_ENDED_CAVEAT } from "../shared/moneyCopy";
@@ -172,109 +176,159 @@ export async function listWorkosSubjectsForUser(userId: number): Promise<string[
   return rows.map(row => row.subject).filter(subject => /^user_[A-Za-z0-9]+$/.test(subject));
 }
 
-/** `name` is stored only when a new account is created; null leaves it unnamed (never derived from the email). */
-export async function resolveLoginIdentity(input: { provider: string; subject: string; openId: string; email: string; emailVerified: boolean; name: string | null; loginMethod: string }) {
+type LoginIdentityInput = { provider: string; subject: string; openId: string; email: string; emailVerified: boolean; name: string | null; loginMethod: string };
+type LoginAccount = typeof users.$inferSelect;
+type LoginAlias = typeof verifiedLoginAliases.$inferSelect;
+class RetryLoginIdentity extends Error {}
+function retryableLoginLock(error: Error): boolean {
+  let current: Error | undefined = error;
+  for (let depth = 0; current && depth < 5; depth += 1) {
+    if ("errno" in current && (current.errno === 1205 || current.errno === 1213)) return true;
+    current = current.cause instanceof Error ? current.cause : undefined;
+  }
+  return false;
+}
+const identityReview = (): never => { throw new Error("IDENTITY_REVIEW_REQUIRED"); };
+const liveLoginAlias = (alias: LoginAlias) => alias.retiredAt === null && alias.retiredEmploymentVersion === null && alias.retirementReason === null;
+const sameLoginOwner = (left: { canonicalPersonId: number; canonicalUserId: number }, right: { canonicalPersonId: number; canonicalUserId: number }) =>
+  left.canonicalPersonId === right.canonicalPersonId && left.canonicalUserId === right.canonicalUserId;
+const loginAliasPredicate = (input: LoginIdentityInput) => and(eq(verifiedLoginAliases.provider, input.provider), eq(verifiedLoginAliases.subject, input.subject));
+
+/** Exact credentials win over a changed provider email, but never over retirement or an inconsistent owner. */
+async function existingLoginAccount(db: Pick<ContinuityTx, "select">, alias: LoginAlias): Promise<LoginAccount> {
+  if (!liveLoginAlias(alias)) throw new Error("ACCOUNT_NOT_ACTIVE");
+  const person = (await db.select().from(canonicalPeople).where(eq(canonicalPeople.id, alias.canonicalPersonId)).limit(1))[0];
+  const accounts = await db.select().from(users).where(eq(users.canonicalPersonId, alias.canonicalPersonId)).limit(2);
+  const account = accounts[0];
+  if (!person || person.reviewReason || accounts.length !== 1 || !account || account.id !== alias.canonicalUserId) return identityReview();
+  if (account.suspended || person.suspended) throw new Error("ACCOUNT_NOT_ACTIVE");
+  return { ...account, sessionsValidAfter: person.sessionsValidAfter > account.sessionsValidAfter ? person.sessionsValidAfter : account.sessionsValidAfter };
+}
+
+/** `name` is used only for new accounts. Email ownership and explicit linking use the same durable key. */
+export async function resolveLoginIdentity(input: LoginIdentityInput): Promise<LoginAccount> {
   const email = normalizeVerifiedEmail(input.email);
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  // Returning sign-ins already hold a verified provider alias. Resolve them with
-  // plain reads so every callback/bearer request does not take row locks; only
-  // first-time linking below needs the serialized, locking transaction.
-  const knownAlias = (await db.select().from(verifiedLoginAliases)
-    .where(and(eq(verifiedLoginAliases.provider, input.provider), eq(verifiedLoginAliases.subject, input.subject)))
-    .limit(1))[0];
-  if (knownAlias) {
-    const account = (await db.select().from(users).where(eq(users.id, knownAlias.canonicalUserId)).limit(1))[0];
-    const person = (await db.select().from(canonicalPeople).where(eq(canonicalPeople.id, knownAlias.canonicalPersonId)).limit(1))[0];
-    if (!account || !person || account.suspended || person.suspended) throw new Error(person?.reviewReason ? "IDENTITY_REVIEW_REQUIRED" : "ACCOUNT_NOT_ACTIVE");
-    return withAdministratorRole(db, { ...account, suspended: false, sessionsValidAfter: person.sessionsValidAfter > account.sessionsValidAfter ? person.sessionsValidAfter : account.sessionsValidAfter }, email, input.emailVerified);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const known = (await db.select().from(verifiedLoginAliases).where(loginAliasPredicate(input)).limit(1))[0];
+    if (known) return withAdministratorRole(db, await existingLoginAccount(db, known),
+      email, input.emailVerified && known.normalizedVerifiedEmail === email);
+    if (input.emailVerified && !continuityEmailSchema.safeParse(email).success) return identityReview();
+    try {
+      const account = await db.transaction(async tx => {
+        const appeared = (await tx.select().from(verifiedLoginAliases).where(loginAliasPredicate(input)).limit(1))[0];
+        if (appeared) throw new RetryLoginIdentity();
+        return input.emailVerified ? resolveVerifiedLoginTx(tx, input, email) : resolveUnverifiedLoginTx(tx, input, email);
+      });
+      return withAdministratorRole(db, account, email, input.emailVerified);
+    } catch (error) {
+      // Every loser rolls back provisional rows before discovering the committed winner in a fresh transaction.
+      if (!(error instanceof RetryLoginIdentity) && !isDuplicateKeyError(error)
+        && !(error instanceof Error && retryableLoginLock(error))) throw error;
+    }
   }
-  const result = await db.transaction(async tx => {
-    // Provider subject is the strongest key. It always resolves before email.
-    const aliasRow = (await tx.select().from(verifiedLoginAliases)
-      .where(and(eq(verifiedLoginAliases.provider, input.provider), eq(verifiedLoginAliases.subject, input.subject)))
-      .limit(1).for("update"))[0];
-    if (aliasRow) {
-      const account = (await tx.select().from(users).where(eq(users.id, aliasRow.canonicalUserId)).limit(1))[0];
-      const person = (await tx.select().from(canonicalPeople).where(eq(canonicalPeople.id, aliasRow.canonicalPersonId)).limit(1))[0];
-      if (!account || !person || account.suspended || person.suspended) return { blocked: "ACCOUNT_NOT_ACTIVE" as const };
-      return { account: { ...account, suspended: account.suspended || person.suspended, sessionsValidAfter: person.sessionsValidAfter > account.sessionsValidAfter ? person.sessionsValidAfter : account.sessionsValidAfter } };
-    }
+  return identityReview();
+}
 
-    // A verified email owns exactly one locked person row. INSERT...ON DUPLICATE
-    // plus FOR UPDATE serializes simultaneous WorkOS and OTP first sign-in.
-    let personId: number;
-    if (input.emailVerified) {
-      await tx.insert(canonicalPeople).values({ normalizedVerifiedEmail: email }).onDuplicateKeyUpdate({ set: { normalizedVerifiedEmail: email } });
-      const person = (await tx.select().from(canonicalPeople).where(eq(canonicalPeople.normalizedVerifiedEmail, email)).limit(1).for("update"))[0];
-      if (!person) throw new Error("Canonical identity allocation failed");
-      if (person.suspended || person.reviewReason) return { blocked: person.reviewReason ? "IDENTITY_REVIEW_REQUIRED" as const : "ACCOUNT_NOT_ACTIVE" as const };
-      personId = person.id;
-    } else {
-      const inserted = await tx.insert(canonicalPeople).values({ normalizedVerifiedEmail: null });
-      personId = Number(inserted[0].insertId);
-    }
+async function writeLoginAliasTx(tx: ContinuityTx, input: LoginIdentityInput, account: LoginAccount, email: string, now: Date) {
+  if (account.canonicalPersonId === null) return identityReview();
+  const raced = (await tx.select().from(verifiedLoginAliases).where(loginAliasPredicate(input)).limit(1).for("update"))[0];
+  if (raced) throw new RetryLoginIdentity();
+  await tx.insert(verifiedLoginAliases).values({ provider: input.provider, subject: input.subject, openId: input.openId,
+    canonicalPersonId: account.canonicalPersonId, canonicalUserId: account.id, normalizedVerifiedEmail: input.emailVerified ? email : null,
+    verifiedAt: now, retiredAt: null, retiredEmploymentVersion: null, retirementReason: null });
+  await tx.insert(identityLinkAudits).values({ canonicalPersonId: account.canonicalPersonId, canonicalUserId: account.id,
+    provider: input.provider, subject: input.subject, action: input.emailVerified ? "verified_alias_linked" : "unverified_alias_isolated",
+    evidence: input.emailVerified ? JSON.stringify({ emailHash: createHash("sha256").update(email).digest("hex") }) : null });
+}
 
-    // Recheck after the canonical-person lock. A concurrent first sign-in may
-    // have inserted this provider alias while this transaction was waiting.
-    const racedAlias = (await tx.select().from(verifiedLoginAliases)
-      .where(and(eq(verifiedLoginAliases.provider, input.provider), eq(verifiedLoginAliases.subject, input.subject)))
-      .limit(1).for("update"))[0];
-    if (racedAlias) {
-      if (racedAlias.canonicalPersonId !== personId) {
-        const now = new Date();
-        await tx.update(canonicalPeople).set({ suspended: true, reviewReason: "provider_subject_conflict", sessionsValidAfter: now }).where(inArray(canonicalPeople.id, [personId, racedAlias.canonicalPersonId]));
-        await tx.insert(identityLinkAudits).values({ canonicalPersonId: personId, provider: input.provider, subject: input.subject, action: "provider_subject_conflict_frozen" });
-        return { blocked: "IDENTITY_REVIEW_REQUIRED" as const };
-      }
-      const racedAccount = (await tx.select().from(users).where(eq(users.id, racedAlias.canonicalUserId)).limit(1))[0];
-      if (!racedAccount || racedAccount.suspended) return { blocked: "ACCOUNT_NOT_ACTIVE" as const };
-      return { account: racedAccount };
-    }
+async function newLoginAccountTx(tx: ContinuityTx, input: LoginIdentityInput, email: string, personId: number, now: Date): Promise<LoginAccount> {
+  const role = resolveSyncedUserRole({ openId: input.openId, email, loginMethod: input.loginMethod, emailVerified: input.emailVerified });
+  const inserted = await tx.insert(users).values({ openId: input.openId, canonicalPersonId: personId, name: input.name, email,
+    loginMethod: input.loginMethod, role, suspended: false, sessionsValidAfter: now, lastSignedIn: now });
+  const account = (await tx.select().from(users).where(eq(users.id, Number(inserted[0].insertId))).limit(1))[0];
+  if (!account) throw new Error("Canonical account allocation failed");
+  return account;
+}
 
-    let canonical = (await tx.select().from(users).where(eq(users.canonicalPersonId, personId)).limit(2).for("update"));
-    if (canonical.length > 1) {
-      const now = new Date();
-      await tx.update(canonicalPeople).set({ suspended: true, reviewReason: "multiple_canonical_users", sessionsValidAfter: now }).where(eq(canonicalPeople.id, personId));
-      await tx.update(users).set({ suspended: true, sessionsValidAfter: now }).where(inArray(users.id, canonical.map(row => row.id)));
-      await tx.insert(identityLinkAudits).values({ canonicalPersonId: personId, provider: input.provider, subject: input.subject, action: "multiple_canonical_users_frozen" });
-      return { blocked: "IDENTITY_REVIEW_REQUIRED" as const };
-    }
-    let account = canonical[0];
-    if (!account) {
-      // Exact legacy provider ID is safe even without verified email. Verified
-      // email additionally finds the one old email-keyed row. Distinct hits are
-      // an ambiguous historic split and remain frozen for operator review.
-      const exactCandidates = await tx.select().from(users).where(and(isNull(users.canonicalPersonId), eq(users.openId, input.openId))).for("update");
-      const emailCandidates = input.emailVerified && exactCandidates.length === 0
-        ? await tx.select().from(users).where(and(isNull(users.canonicalPersonId), eq(sql`LOWER(TRIM(${users.email}))`, email))).for("update")
-        : [];
-      // The current provider has attested this email. One historic account is
-      // therefore a unique canonical claim regardless of its old loginMethod;
-      // only multiple historic rows are ambiguous and must be frozen.
-      const candidates = exactCandidates.length ? exactCandidates : emailCandidates;
-      if (candidates.length > 1) {
-        const now = new Date();
-        await tx.update(canonicalPeople).set({ suspended: true, reviewReason: "ambiguous_historic_verified_email", sessionsValidAfter: now }).where(eq(canonicalPeople.id, personId));
-        for (const row of candidates) await tx.update(users).set({ suspended: true, sessionsValidAfter: now }).where(eq(users.id, row.id));
-        await tx.insert(identityLinkAudits).values({ canonicalPersonId: personId, provider: input.provider, subject: input.subject, action: "ambiguous_verified_email_frozen", evidence: JSON.stringify({ candidateUserIds: candidates.map(row => row.id), emailHash: createHash("sha256").update(email).digest("hex") }) });
-        return { blocked: "IDENTITY_REVIEW_REQUIRED" as const };
-      }
-      account = candidates[0];
-      if (account) { await tx.update(users).set({ canonicalPersonId: personId }).where(eq(users.id, account.id)); account = { ...account, canonicalPersonId: personId }; }
-    }
-    if (account?.suspended) return { blocked: "ACCOUNT_NOT_ACTIVE" as const };
-    if (!account) {
-      const role = resolveSyncedUserRole({ openId: input.openId, email, loginMethod: input.loginMethod, emailVerified: input.emailVerified });
-      const insertedUser = await tx.insert(users).values({ openId: input.openId, canonicalPersonId: personId, name: input.name, email, loginMethod: input.loginMethod, lastSignedIn: new Date(), role });
-      account = (await tx.select().from(users).where(eq(users.id, Number(insertedUser[0].insertId))).limit(1))[0];
-    }
-    await tx.insert(verifiedLoginAliases).values({ provider: input.provider, subject: input.subject, openId: input.openId, canonicalPersonId: personId, canonicalUserId: account!.id, normalizedVerifiedEmail: input.emailVerified ? email : null, verifiedAt: new Date() });
-    await tx.insert(identityLinkAudits).values({ canonicalPersonId: personId, canonicalUserId: account!.id, provider: input.provider, subject: input.subject, action: input.emailVerified ? "verified_alias_linked" : "unverified_alias_isolated", evidence: input.emailVerified ? JSON.stringify({ emailHash: createHash("sha256").update(email).digest("hex") }) : null });
-    return { account: account! };
-  });
-  if ("blocked" in result) throw new Error(result.blocked);
-  return withAdministratorRole(db, result.account, email, input.emailVerified);
+async function resolveUnverifiedLoginTx(tx: ContinuityTx, input: LoginIdentityInput, email: string): Promise<LoginAccount> {
+  const now = new Date();
+  // Only an exact legacy provider id can survive unverified email. Email never discovers another account.
+  const legacy = (await tx.select().from(users).where(eq(users.openId, input.openId)).limit(1))[0];
+  if (legacy?.canonicalPersonId != null) return identityReview();
+  const inserted = await tx.insert(canonicalPeople).values({ normalizedVerifiedEmail: null, suspended: false, reviewReason: null, sessionsValidAfter: now });
+  const personId = Number(inserted[0].insertId);
+  let account = legacy;
+  if (account) {
+    if (account.suspended) throw new Error("ACCOUNT_NOT_ACTIVE");
+    await tx.select().from(canonicalPeople).where(eq(canonicalPeople.id, personId)).limit(1).for("update");
+    account = (await tx.select().from(users).where(eq(users.id, account.id)).limit(1).for("update"))[0];
+    if (!account || account.canonicalPersonId !== null) throw new RetryLoginIdentity();
+    await tx.update(users).set({ canonicalPersonId: personId }).where(eq(users.id, account.id));
+    account = { ...account, canonicalPersonId: personId };
+  } else account = await newLoginAccountTx(tx, input, email, personId, now);
+  await writeLoginAliasTx(tx, input, account, email, now);
+  return account;
+}
+
+async function resolveVerifiedLoginTx(tx: ContinuityTx, input: LoginIdentityInput, email: string): Promise<LoginAccount> {
+  const now = new Date();
+  // Discovery is nonlocking; writes below acquire email -> person -> user -> exact alias, like explicit attachment.
+  const owner = (await tx.select().from(identityEmailOwners).where(eq(identityEmailOwners.normalizedVerifiedEmail, email)).limit(1))[0];
+  const anchor = (await tx.select().from(canonicalPeople).where(eq(canonicalPeople.normalizedVerifiedEmail, email)).limit(1))[0];
+  const aliases = await tx.select().from(verifiedLoginAliases).where(eq(verifiedLoginAliases.normalizedVerifiedEmail, email));
+  const exact = (await tx.select().from(users).where(eq(users.openId, input.openId)).limit(1))[0];
+  let personId = owner?.canonicalPersonId ?? anchor?.id ?? aliases[0]?.canonicalPersonId ?? exact?.canonicalPersonId ?? undefined;
+  let account: LoginAccount | undefined;
+  if (personId !== undefined) {
+    const candidates = await tx.select().from(users).where(eq(users.canonicalPersonId, personId)).limit(2);
+    if (candidates.length > 1) return identityReview();
+    account = candidates[0];
+    if (owner && account?.id !== owner.canonicalUserId) return identityReview();
+  }
+  if (!account) {
+    const exact = await tx.select().from(users).where(eq(users.openId, input.openId)).limit(2);
+    const legacy = exact.length ? exact : await tx.select().from(users).where(and(isNull(users.canonicalPersonId), eq(sql`LOWER(TRIM(${users.email}))`, email))).limit(2);
+    if (legacy.length > 1 || legacy[0]?.canonicalPersonId != null) return identityReview();
+    account = legacy[0];
+  }
+  if (personId === undefined) {
+    const inserted = await tx.insert(canonicalPeople).values({ normalizedVerifiedEmail: email, suspended: false, reviewReason: null, sessionsValidAfter: now });
+    personId = Number(inserted[0].insertId);
+  }
+  if (!account) account = await newLoginAccountTx(tx, input, email, personId, now);
+  const pair = { canonicalPersonId: personId, canonicalUserId: account.id };
+  if ((exact && exact.id !== account.id) || (anchor && anchor.id !== personId) || aliases.some(alias => !sameLoginOwner(alias, pair))) return identityReview();
+  if (aliases.some(alias => !liveLoginAlias(alias))) throw new Error("ACCOUNT_NOT_ACTIVE");
+  // A duplicate does not replace ownership. A different winner discards all provisional allocations.
+  try {
+    await tx.insert(identityEmailOwners).values({ normalizedVerifiedEmail: email, ...pair, createdAt: now });
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) throw error;
+  }
+  const lockedOwner = (await tx.select().from(identityEmailOwners).where(eq(identityEmailOwners.normalizedVerifiedEmail, email)).limit(1).for("update"))[0];
+  if (!lockedOwner || !sameLoginOwner(lockedOwner, pair)) throw new RetryLoginIdentity();
+  const person = (await tx.select().from(canonicalPeople).where(eq(canonicalPeople.id, personId)).limit(1).for("update"))[0];
+  if (!person || person.reviewReason) return identityReview();
+  if (person.suspended) throw new Error("ACCOUNT_NOT_ACTIVE");
+  const canonical = await tx.select().from(users).where(eq(users.canonicalPersonId, personId)).limit(2).for("update");
+  if (canonical.length > 1 || (canonical[0] && canonical[0].id !== account.id)) return identityReview();
+  const lockedAccount = (await tx.select().from(users).where(eq(users.id, account.id)).limit(1).for("update"))[0];
+  if (!lockedAccount || (lockedAccount.canonicalPersonId !== null && lockedAccount.canonicalPersonId !== personId)) return identityReview();
+  if (lockedAccount.suspended) throw new Error("ACCOUNT_NOT_ACTIVE");
+  if (lockedAccount.canonicalPersonId === null) await tx.update(users).set({ canonicalPersonId: personId }).where(eq(users.id, lockedAccount.id));
+  account = { ...lockedAccount, canonicalPersonId: personId };
+  const claim = await claimVerifiedIdentityEmailTx(tx, { personId, userId: account.id, normalizedEmail: email, now,
+    evidence: { kind: "provider_verified", email, verified: true } });
+  if (claim.status !== "own") throw new RetryLoginIdentity();
+  // Recheck all email evidence under the shared ownership lock; a recycled/retired inbox never reassigns a person.
+  const currentAnchor = (await tx.select().from(canonicalPeople).where(eq(canonicalPeople.normalizedVerifiedEmail, email)).limit(1))[0];
+  const currentAliases = await tx.select().from(verifiedLoginAliases).where(eq(verifiedLoginAliases.normalizedVerifiedEmail, email)).for("update");
+  if ((currentAnchor && currentAnchor.id !== personId) || currentAliases.some(alias => !sameLoginOwner(alias, pair))) return identityReview();
+  if (currentAliases.some(alias => !liveLoginAlias(alias))) throw new Error("ACCOUNT_NOT_ACTIVE");
+  await writeLoginAliasTx(tx, input, account, email, now);
+  return { ...account, sessionsValidAfter: person.sessionsValidAfter > account.sessionsValidAfter ? person.sessionsValidAfter : account.sessionsValidAfter };
 }
 
 /**

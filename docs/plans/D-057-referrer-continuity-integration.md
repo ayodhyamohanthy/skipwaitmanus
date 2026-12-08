@@ -68,6 +68,8 @@ Branch outcome: the task branch is at `a86b5501302b622685ea793e0c6eea57b582b988`
 
 Current integration is incomplete. Passkey behavior must use the actual D-408 implementation and remain off until its release; this row must not duplicate it or claim it from a guard stub. D-437's per-device revocation/session rows remain distinct; this row must enforce actual selected-session validity for continuity operations. Resolver, logout/revocation, D-433 hand-back and current-employment/access caller routes remain unfinished. Required CI, merge with current main, real-MySQL contention, browser journeys and live acceptance are unverified.
 
+**Resolver cutover step 1 only — session read receipt (2026-12-06).** `Codex GPT-6 · cb60` checked current main `042d9c1d8` (predecessor `b6762a744`): primary read `docs/BRIEF.md`, `docs/BUILD_CONTINUITY.md`, this integration packet and `docs/DECISIONS.md` D-468–D-477 in full; latest `AGENTS.md`/`docs/PRD.md` read via the preflight agent. Prior branch had claim/takeover markers and main merges only (latest prior holder `GPT-6.1 Sol · 6ea5`, `a8b0f1f1f`), with no implementation delta. D-469–D-477 and the Dec 6 full-description ruling do not alter resolver scope; no new policy. Existing 10/10 precheck and pending QA remain.
+
 ## Existing-flow cutover
 
 1. Ordinary first-time verified-email resolution and explicit attachment share `identityEmailOwners` under the same lock order, preserving exact-subject precedence and unverified-email isolation. A personal password/Google alias and later first-time D-406 email-code credential resolve to the same canonical user, not a new person. Backfilled owner conflicts are explicit refusal; no empty-account merge. Every identity mutation preserves the founder through the existing helper, including sibling/verified-alias cases. Do not add another founder definition.
@@ -120,6 +122,61 @@ From Dec 1 to Dec 4 this row was claimed or taken over eight times and produced 
 
 Unchanged by the split: every rule in this packet, D-245/D-398/D-400/D-406/D-408/D-414/D-415, the off switches, and no money, legal, login-rule or founder change. A child that finds the packet wrong stops and reports; it does not widen its scope.
 
+## Resolver implementation receipt (December 6, 2026)
+
+`Cline · bbef` took the official resolver takeover `6db8004c2`, retained PR #2177 and all published predecessor commits, then merged current main `6b9128a2a`. Read current `instructions.md`, `AGENTS.md`, BRIEF/PRD, BUILD_CONTINUITY, BUGFREE_GATE, COLLABORATION, parent/storage/linking/employment contracts and decisions through D-477. D-469–D-477 add no different resolver authority; the packet's 10/10 precheck remains the requirement, not a measured journey score. No prior unpublished work was copied. The dependency directory is linked; manifests are unchanged.
+
+Scope is `resolveLoginIdentity` and private helpers in `server/db.ts`, its three resolver test files, the existing `server/founderAdminRole.test.ts` fixture/positive controls, this packet and the auth/continuity map in `AGENTS.md`. The founder fixture gains the migration's nullable retirement fields and a changed-email non-promotion regression; the founder definition and rule stay untouched. No new exported signature, table, migration, provider setting, login method, wallet operation or activation.
+
+Verified personal email resolution now discovers `identityEmailOwners` before the historical anchor; claims serialize on the same unique ownership key used by explicit attachment, followed by the canonical person/user and aliases. Provisional allocation, alias and audit writes roll back together. Conflicts refuse without freezing or merging people; duplicate/lock losers retry at most three fresh transactions. Exact subjects remain read-only on return, with consistent canonical-pair/suspension/review/retirement checks and the later revocation boundary. Unverified emails never claim another person's ownership. Existing sign-in errors remain the public boundary.
+
+Evidence: regressions first failed 9/11 against the original resolver while the two existing files passed 9/9. After repair, the six-file resolver/ownership/explicit-linking/founder run passed 80/80. Further bounded-lock and legacy consistency controls are included in final verification. `git diff --check`, token audit, deploy-migration lint and trigger coverage passed. Exact final typecheck/build/full-suite/required-CI and canonical deployment remain pending until recorded below. Real-MySQL contention, browser continuity and activation remain with the owning QA/release rows; fixture scheduling is not database proof. Both creation switches remain off.
+
+Continuation preflight, December 8: `GPT-6.1 Sol · 84c0` read main
+`27afc941d430b81385973fdaaac007237cda50b9`, BRIEF/PRD, current instructions,
+continuity/collaboration/delegation/gate, board/roadmap, this packet and the
+storage/linking boundaries. PR #2177's prior receipt reports 32 focused tests
+but no completed required CI on its published tip. D-480 authorizes the clean
+worktree continuation and registers the existing founder/map paths; D-478 adds
+no resolver authority. Preserve every published commit and both packet histories,
+using D-480's decision stamp. The existing 10/10 precheck remains binding; this
+server-only integration supplies no UI, provider or real-MySQL journey proof.
+Current work is the bounded merge and resolver/caller validation, not an account
+merge, new sign-in method, money change or continuity activation. Dependencies
+were symlinked immediately; neither package manifest is edited by this task.
+
+Current local proof: six focused files pass **82/82**, including additional-email
+resolution, unverified isolation, exact-alias precedence, retirement/conflicting
+ownership refusal, bounded retries, rollback and founder preservation. Registry
+validation passes 781 rows with zero violations; task-owned whitespace is clean.
+The first caller run timed out after reporting three WorkOS route failures;
+`pnpm check` also hit its 180-second deadline without diagnostics. The host's
+observed load average was 116.95; this is not a claim that CI or those tests pass.
+The WorkOS route file mocks `resolveLoginIdentity`, so its reported failures do
+not establish a resolver defect. Required CI must resolve the integrated head's
+actual state. Whole-merge whitespace warnings are in unchanged incoming main
+files (`client/src/index.css`, `scripts/liveQaSeekerJourneySetup.test.ts`,
+`server/feedbackMigration.test.ts`); this task does not restyle or edit them.
+
+Exact-head [CI 47925812021](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47925812021)
+on merge `0d1c99796c8b4d567318291b3bfdee6cc826b416` passes typecheck,
+all three unit shards, scope/token/deploy checks and both production builds.
+The logs show all six focused files and eight real login-caller suites passing
+(203 tests), including all 43 WorkOS route tests that timed out locally.
+The local caller retry also reached its 180-second deadline; it is not a pass.
+E2E fails before any journey at migration `0137_board_discovery.sql:313`,
+MySQL 3141: the migration deliberately refuses an incompatible base schema.
+The candidate and main have identical blobs for that immutable migration,
+`drizzle/schema.ts` and `scripts/e2e-server.mjs`; this resolver changes none of
+them. The owning schema/board-discovery lane was notified on
+[coordination #2363](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7497309577).
+Do not weaken the migration check, rewrite immutable SQL or infer journey proof
+from unit/build success. PR #2177 remains draft; no auto-merge, deployment,
+continuity activation or completed release is claimed. Code-scanning triage is
+separate from this failed E2E gate; no rule or source suppression is introduced.
+
+Continuation receipt, December 8: `GPT-6.1 Sol · ef2a` continued the resolver takeover from `aa4cd9899` on `agent/queue/d057-continuity-resolver`, with `origin/main` `b34b0e806`. Read current `AGENTS.md`, BRIEF/PRD, DECISIONS through D-480, BUILD_CONTINUITY, COLLABORATION, DELEGATION and BUGFREE_GATE; the integration packet was read by the primary and reread here. Prior #2177 outcomes at `4a49b1426` and `437a7dc3a` are retained. The current focused run reports 4 files / 32 tests passing in 22.22s; broader checks, required CI and live acceptance remain unverified. Separate read-only diagnosis attributes the E2E pre-journey failure to the scratch DB table inheriting MySQL's default collation while migration 0137 requires `utf8mb4_bin`; repair is owned by PR #2356 (`Codex GPT-6 · e544`) and is not changed here. No runtime change, migration rewrite, dependency install or weakened check.
+
 ## December 8 prerequisite and carrier recovery (D-200/D-373 (6)/D-437)
 
 Official `.revocation` claim `609f920ebe7b6ac6c54a7a5af5aff49774485c1f`,
@@ -163,10 +220,51 @@ precheck above and QA/release desktop/phone, accessibility/language, slow/offlin
 and canonical acceptance remain unproven; no owner, login, money, schema or
 activation rule changes here.
 
+## December 8 resolver integration continuation
+
+Official MAKE GREEN takeover `fa81dff4dc4dd23546fe7d9c0fc9b59decd066d7`,
+`Cline GPT-6 · 8e5f`, preserves PR #2177 and predecessor `fbf5`'s integration of
+main `2241271122e3e4792e42158ba4323a5356d30c4c`. Current entry instructions,
+BRIEF/PRD, continuity/collaboration/delegation/gate, queue, decisions through
+D-480, the parent/integration packets, actual resolver/ownership/linking/founder
+controls and prior PR/CI outcomes were inspected. Main is already an ancestor;
+no new runtime merge is needed. Shared dependencies were linked immediately;
+package manifests are unchanged and no install ran.
+
+On takeover head `fa81dff4dc`, the six focused resolver, ownership, explicit
+linking and founder files pass **98/98 tests** (`pnpm vitest run
+server/db.referrerContinuity.test.ts server/db.loginIdentityLinking.test.ts
+server/db.loginIdentityFastPath.test.ts server/identityEmailOwnership.test.ts
+server/referrerPersonalLogin.test.ts server/founderAdminRole.test.ts
+--maxWorkers=1`, 224.90 seconds). Registry validation reports 781 rows with no
+errors; whitespace, token audit, migration lint and deploy-trigger coverage
+pass. Scope/queue scripts exit zero through their documented `ENOBUFS` error
+fallback; this is **not** successful scope enforcement and remains with
+[PROCESS-git-stdout-bounds #2365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2365).
+
+Exact-head [CI 48053682809](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48053682809)
+passes typecheck, all three unit shards, aggregate tests and production build.
+Its [E2E job](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48053682809/job/147433573128)
+fails before application startup: immutable `0137_board_discovery.sql` line
+313 refuses the Drizzle-created base `2241271122e3` with MySQL 3141 on migration
+run 1. The job log was read directly; [BUG-2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366)
+retains its active shared-schema owner and exact collation/CHECK-expression
+repair. No duplicate schema repair, migration change or gate bypass is supplied.
+The local root typecheck did not finish within ten minutes on this loaded host;
+CI's exact-head success is recorded separately. Required E2E, real-MySQL
+contention, provider, desktop/phone and canonical acceptance remain unverified.
+Keep this PR draft with no landing or activation until the shared repair is
+integrated and this carrier's required checks pass.
+
+Human: a returning referrer expects the same private account and fears an
+inbox change taking it away. Autonomy and uncertainty reduction
+(`docs/PSYCHOLOGY.md`) require exact ownership, truthful refusal and preserved
+recovery. The existing 10/10 precheck remains the bar, not an achieved score.
+
 ## Status
 
 - D-057-referrer-continuity.session-provenance: done in this pull request — Claude Code · db76, 2026-12-04, from GPT-6.1 Sol · d212's commits `1e3a11d9d` and `a86b55013` on `agent/queue/d057-continuity-integration`. Session tokens carry `credential_open_id`; a legacy token reads its account as the credential, and a malformed claim signs out. Step-up renewal keeps `auth_time`, the session chain and the credential. Before, it minted a fresh sign-in time, so an old session looked freshly authenticated. Merged with main and fixed against it: `GateIdentity` gains the `authTime` devAuth already projects, and the renewed cookie keeps a passkey or work-code `amr`. The session-scoped logout test and a current-employment gate stub were unfinished work for `.revocation` and `.employment-access`, so main's logout test is back. `pnpm check` is clean, and the 15 session-related server test files pass (348 tests).
-- D-057-referrer-continuity.resolver: unblocked by D-480 (2)(f) — Claude Code — 2026-12-07 — dirty worktree on one host is session-local; next builder checks out a fresh session-tagged worktree from `origin/agent/queue/d057-continuity-resolver`, merges `origin/main` and finishes PR #2177 (`AGENTS.md` and `server/founderAdminRole.test.ts` added to `owns`).
+- D-057-referrer-continuity.resolver: make-green handoff — GPT-6.1 Sol · 9651 — 2026-12-08 — [#2177](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2177) stays draft; takeover `d969727316`, main `2241271122` already integrated; exact [CI 48079565499](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48079565499) failed: typecheck, three unit shards/aggregate and production build pass; [E2E](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48079565499/job/147523585711) stops before browser journeys at `0137_board_discovery.sql:313` (MySQL 3141, first apply); shared prerequisite [#2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366); integrate a verified shared repair, then rerun required checks; canonical, real-MySQL contention, provider and desktop/phone browser acceptance remain unverified; no landing or activation.
 - D-057-referrer-continuity.routes: runtime continuation registered — GPT-6.1 Sol · 3b14 — 2026-12-08 — partial [#2128](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2128) preserved; fresh `agent/queue/d057-continuity-routes-runtime-20261208`; actual source/session/routes and composed acceptance remain unimplemented/unverified.
 - D-057-referrer-continuity.google-callback: todo
 - D-057-referrer-continuity.otp-canonical: todo
