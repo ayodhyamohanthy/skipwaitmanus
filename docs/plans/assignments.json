@@ -3248,9 +3248,9 @@
       "packet": "docs/plans/SHARE-waiting-request.md",
       "tier": 1,
       "lane": "share-storage",
-      "branch": "agent/queue/share-storage",
+      "branch": "agent/queue/share-storage-runtime",
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-480",
       "dependsOn": [
         "SHARE-migration",
         "XP-request-role-title"
@@ -3269,7 +3269,7 @@
         "docs/plans/SHARE-waiting-request.md",
         "docs/plans/assignments.json"
       ],
-      "note": "December 7 D-200/D-427/D-430 execution direction, not completion: first replace internal isPrivate:false with server-derived company_request kind; POST/public DTOs unchanged. Prove exact request-job join, non-null request idempotency key, expected private marker, canonical owner and listed directory company before minimal facts; ambiguous/custom sources deny. XP snapshots use presentation, never an inferred catalog tag; missing/unsafe role uses an open role. Keep private-job/public-save exclusions intact. Document exact query/witness and contract/source regressions before runtime; retain real MySQL concurrency, canonical aliases, rolling quota and response-loss replay proof. No routing, grants, money, notification, rank or activation change.",
+      "note": "December 8 D-373(6) continuation: PR #2158 merged only the internal company_request kind correction and query specification; no store, eligibility implementation, models/readiness or runtime MySQL proof exists on main 27afc941d. Continue remaining storage on this fresh carrier; preserve #2158/67f112bbb as completed contract history, do not repeat that correction. Prove exact request-job join, request idempotency key/private marker, canonical owner, listed directory, strict blocks/sandbox and safe presentation/missing role projection. Implement canonical rolling quota, hash-only generations, revocation/replay/response-loss and real MySQL concurrency/rollback/source-change proof. Exact pre-create preview and durable original-publication binding remain unresolved per packet 3.1.2 / #2158 comment 7482803021; obtain a compatibility-safe contract/migration ruling before relaxing that acceptance. No routing, grants, money, notification, rank or activation change.",
       "epic": "ROADMAP"
     },
     {
@@ -3281,7 +3281,7 @@
       "lane": "share-api",
       "branch": "agent/queue/share-api",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-480",
       "dependsOn": [
         "SHARE-storage"
       ],
@@ -3300,7 +3300,7 @@
         "docs/plans/SHARE-waiting-request.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Off-gated owner/public/resolve routes with strict privacy, block, origin and code-session checks. Token never grants review rights; no delivery, claim, charge or notification fork.",
+      "note": "Consume the complete SHARE-storage runtime, not merged partial #2158. December 8 API preflight found its store/eligibility/models absent; fresh storage carrier restores the existing output dependency. Off-gated owner/public/resolve routes with strict privacy, block, origin and code-session checks; exact preview/original-publication binding must be resolved before composed implementation. Token never grants review rights; no delivery, claim, charge or notification fork.",
       "epic": "ROADMAP"
     },
     {
