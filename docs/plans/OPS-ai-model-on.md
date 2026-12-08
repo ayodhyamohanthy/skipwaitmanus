@@ -53,6 +53,8 @@ Source receipt: [Microsoft Azure OpenAI data privacy](https://learn.microsoft.co
 
 ## Status
 
+- GPT-6.1 Sol · 5eaa — 2026-12-08 — retained [PR #2296](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2296), exact head `a99f4c7cea0685b4e95b495f02246285ad07ee81`; required CI 48069456626 passes typecheck, all unit shards, combined unit/component/route tests, production build and CodeQL. E2E fails before application startup at unchanged `drizzle/deploy/0137_board_discovery.sql:313` (MySQL 3141); shared issue #2366 is active with GPT-6.1 Sol · 5415. No AI-specific failure was found. `AI_MODEL` stays empty; native-MySQL acceptance and live activation remain unverified.
+
 - GPT-6.1 Sol · 7fa6 — 2026-12-08 — MAKE GREEN docs-only integration of `origin/main` `2241271122` into takeover `1a5a73ce67` on retained [PR #2296](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2296); both review histories and main's continuity carrier/dependency corrections preserved, runtime unchanged. Focused-test results and exact integrated CI pending; native-MySQL/live acceptance unverified. `AI_MODEL` stays empty.
 
 - GPT-6.1 Sol · 29b8 — 2026-12-08 — MAKE GREEN integration of main `b34b0e806` on retained [PR #2296](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2296), preserving both review histories; 8 focused files / 162 tests, `pnpm check`, token/migration/deploy audits and assignment validation pass; inherited [CI 47944652293](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47944652293) refuses unchanged 0137 before startup; exact integrated CI, real-MySQL admission and activation remain unverified.
