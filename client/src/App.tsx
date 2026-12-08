@@ -13,6 +13,8 @@ import { markSecureSessionVerified } from "./lib/pwaContinuity";
 import { askRedirectTarget } from "./lib/fastTrackHandoff";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import Home from "./pages/Home";
+import { LandingContentProvider } from "@/lib/landingLocale";
+import { landingContentFor } from "@shared/landingLocales";
 import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
@@ -134,6 +136,17 @@ function Router() {
       <Suspense fallback={<LoadingScreen />}>
         <Switch>
           <Route path="/" component={Home} />
+          {/* I18N-es-pt-landing (waves B + C): the locale landing renders Home's landing with the twin copy. Signed-in visitors keep the account router, as on /. */}
+          <Route path="/es">
+            <LandingContentProvider value={landingContentFor("es")}>
+              <Home />
+            </LandingContentProvider>
+          </Route>
+          <Route path="/pt-br">
+            <LandingContentProvider value={landingContentFor("pt-BR")}>
+              <Home />
+            </LandingContentProvider>
+          </Route>
           <Route path="/fast/:linkCode" component={FastTrackLink} />
           <Route path="/refer/:companySlug/:vanityAlias" component={VanityFastTrackLink} />
           <Route path="/share-card/:token" component={ShareCard} />
@@ -269,6 +282,10 @@ function Router() {
           <Route path="/job-referral-platform-india" component={GuidePage} />
           <Route path="/hi/job-referral-kaise-maange" component={GuidePage} />
           <Route path="/hi/job-referral-platform" component={GuidePage} />
+          <Route path="/es/como-pedir-un-referido" component={GuidePage} />
+          <Route path="/es/elegir-plataforma-de-referidos" component={GuidePage} />
+          <Route path="/pt-br/como-pedir-uma-indicacao" component={GuidePage} />
+          <Route path="/pt-br/como-escolher-plataforma-de-indicacoes" component={GuidePage} />
           <Route path="/offline" component={Offline} />
           <Route path="/wall" component={OpportunityWall} />
           <Route path="/jobs" component={JobExplorer} />
