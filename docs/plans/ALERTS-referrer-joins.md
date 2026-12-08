@@ -21,7 +21,7 @@
 
 ## 3. Additive storage (`ALERTS-migration`)
 
-Next free deploy SQL remains `drizzle/deploy/*_seeker_job_alerts.sql` (number unassigned); MySQL 8 apply-twice verification is required before runtime models land:
+Reserved `drizzle/deploy/0143_seeker_job_alerts.sql` for `ALERTS-migration` (GPT-6.1 Sol · b523, 2026-12-08): main `2241271` ends at `0140`, [PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357) holds `0141` and [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347) holds `0142`, per the [allocation record](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7525639546). SQL/test verification and MySQL 8 apply-twice/constraint proof remain pending before runtime models land:
 - `seekerJobAlerts`: `id INT AI PK`, `canonicalPersonId INT NOT NULL FK canonicalPeople(id) ON DELETE RESTRICT`, `userId INT NOT NULL FK users(id) ON DELETE CASCADE`, `query VARCHAR(120) NOT NULL`, `location VARCHAR(120) NULL`, `workMode ENUM('remote','hybrid','onsite') NULL`, `companySlug VARCHAR(64) NULL`, `paused BOOLEAN NOT NULL DEFAULT FALSE`, `lastMatchedJobId INT NOT NULL DEFAULT 0`, `lastDigestAt DATETIME(3) NULL`, `createdAt DATETIME(3) NOT NULL`, `updatedAt DATETIME(3) NOT NULL`. Indexes: `(canonicalPersonId, paused)`, `(userId)`.
 - `seekerAlertDigestReceipts`: `id INT AI PK`, `canonicalPersonId INT NOT NULL`, `utcDay CHAR(10) NOT NULL`, `itemCount INT NOT NULL`, `status ENUM('leased','sent','failed') NOT NULL`, `leaseOwner CHAR(36) NULL`, `leaseExpiresAt DATETIME(3) NULL`, `createdAt DATETIME(3) NOT NULL`, `UNIQUE (canonicalPersonId, utcDay)`.
 
@@ -33,14 +33,14 @@ Next free deploy SQL remains `drizzle/deploy/*_seeker_job_alerts.sql` (number un
 - Job-alert FKs are `seekerJobAlerts_person_fk` to `canonicalPeople(id)` and `seekerJobAlerts_user_fk` to `users(id)`, both `ON UPDATE RESTRICT`; deletes are respectively `RESTRICT` and `CASCADE`. Receipts have no FK, preserving the frozen §3 contract.
 - Read-only preflight checks both parents and all existing targets before the first `CREATE`. Only exact-compatible partial/replay schemas are accepted; create missing tables without mutating old rows. Reject drift with a read-only error before any DDL. Add no constraints beyond §3 (including `CHECK`) or durable request-idempotency field.
 
-`ALERTS-backend` owns declarations in `drizzle/schema.ts`, reconciliation in `server/schemaReconcile.ts`, erasure cleanup in `server/privacyErasureSteps.ts` for the subject's `canonicalPersonId` / `accountIds`, and durable API request-idempotency. This migration supplies only the two tables, with no activation.
+`ALERTS-backend` owns declarations in `drizzle/schema.ts`, reconciliation in `server/schemaReconcile.ts`, erasure cleanup in `server/privacyErasureSteps.ts` for the subject's `canonicalPersonId` / `accountIds`, and durable API request-idempotency. This migration supplies only the two tables, with no activation. Rollback retains both tables and all rows; `ALERTS_DIGEST_ENABLED` stays `false`.
 
 ## 4. Five file-owned rows
 
 1. **`ALERTS-contracts` (Tier 2, `done`, dependsOn: `[]`)**
    - Owns: `shared/seekerJobAlerts.ts`, `shared/seekerJobAlerts.test.ts`, `docs/plans/ALERTS-referrer-joins.md`, `docs/plans/assignments.json`.
 2. **`ALERTS-migration` (Tier 1, `todo`, dependsOn: `["ALERTS-contracts"]`)**
-   - Owns: `drizzle/deploy/*_seeker_job_alerts.sql`, `e2e/seeker-job-alerts-migration.e2e.ts`, `docs/plans/ALERTS-referrer-joins.md`, `docs/plans/assignments.json`.
+   - Owns: `drizzle/deploy/*_seeker_job_alerts.sql`, `e2e/seeker-job-alerts-migration.e2e.ts`, `docs/KIT_V4_BUILD_PLAN.md`, `docs/plans/ALERTS-referrer-joins.md`, `docs/plans/assignments.json`.
 3. **`ALERTS-backend` (Tier 1, `todo`, dependsOn: `["ALERTS-contracts", "ALERTS-migration", "SEARCH-jobs-index"]`)**
    - Owns: `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/seekerJobAlertsStore.ts`, `server/seekerJobAlertsRoutes.ts`, `server/seekerJobAlertsSweep.ts`, `server/seekerJobAlerts.test.ts`, `server/privacyErasureSteps.ts`, `server/privacyErasureSteps.test.ts`, `server/_core/index.ts`, `server/scheduledJobRegistry.ts`, `shared/scheduledJobs.ts`, `server/scheduledJobsContract.test.ts`, `AGENTS.md`, `docs/plans/ALERTS-referrer-joins.md`, `docs/plans/assignments.json`.
    - Delivers CRUD (`GET/POST/PATCH/DELETE /api/seeker-job-alerts`), RFC 8058 one-click unsubscribe (`GET/POST /api/seeker-alerts/unsubscribe`), and hourly `seeker-alerts-digest` sweep gated by `ALERTS_DIGEST_ENABLED` and `(canonicalPersonId, utcDay)` unique receipt.

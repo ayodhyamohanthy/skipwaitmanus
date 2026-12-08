@@ -344,6 +344,14 @@ root proof, consumed liability, counters and receipts survive reruns and rollbac
 No backfill, wallet, provider or feature activation. Production guarded application,
 checksum/schema readback and readiness remain unverified before runtime landing.
 
+**Reserved December 8, 2026:** `0143_seeker_job_alerts.sql` for `ALERTS-migration`
+on `agent/queue/alerts-migration` (GPT-6.1 Sol · b523). Main `2241271` ends at `0140`;
+[PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357) holds `0141` and
+[PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347) holds `0142`, per the
+[allocation record](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7525639546).
+SQL/test verification and MySQL 8 apply-twice/constraint proof remain pending.
+Rollback retains both tables and all rows; `ALERTS_DIGEST_ENABLED` stays `false`, with no activation.
+
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
