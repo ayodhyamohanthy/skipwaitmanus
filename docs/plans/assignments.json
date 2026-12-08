@@ -3537,7 +3537,7 @@
       "lane": "reasons-coach-durable-store",
       "branch": "agent/queue/reasons-coach-durable-store",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-480",
       "dependsOn": [
         "REASONS-coach-contracts",
         "REASONS-coach-migration"
