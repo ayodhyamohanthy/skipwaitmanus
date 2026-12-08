@@ -149,9 +149,12 @@ describe("private search reach panel", () => {
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
     fetchMock.mockRejectedValue(new Error("unavailable"));
     act(() => window.dispatchEvent(new Event("online")));
-    fireEvent.click(screen.getByRole("button", { name: "Retry search reach" }));
+    const retry = await screen.findByRole("button", { name: "Retry search reach" });
     await waitFor(() => expect(view.client.getQueryState(["admin-reach", "admin-a", weekStart])?.status).toBe("error"));
     expect(screen.queryByText("3 / 10")).toBeNull();
+    fetchMock.mockResolvedValue(response());
+    fireEvent.click(retry);
+    expect(await screen.findByText("3 / 10")).toBeTruthy();
   });
 
   it("does not send a late token for the previous account and removes its cache", async () => {
