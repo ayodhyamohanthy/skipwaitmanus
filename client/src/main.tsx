@@ -44,8 +44,8 @@ const queryClient = new QueryClient();
 
 function initializeDeviceDefaults() {
   if (typeof window === "undefined") return;
-  // Keep locale available to Intl consumers without declaring the English-only
-  // interface translated or exposing the device preference in the DOM.
+  // Keep Intl's device locale separate from the document's rendered language;
+  // localized entry pages must retain their language through application boot.
   initializeDevicePreferences(navigator, document.documentElement);
 }
 

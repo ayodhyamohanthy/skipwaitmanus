@@ -881,9 +881,31 @@ unset/invalid values, keep `deviceLocale` for Intl, and leave persisted i18n /
 `sw:language` unchanged. This docs step edits no source and supplies no runtime,
 locale, performance, canonical or CI acceptance proof.
 
+### Locale-boot repair and canonical navigation proof — 2026-12-08
+
+`GPT-6.1 Sol · df55` continues #2340 from official takeover `2cb246f1d9`, integrating
+main `2241271122` without dropping either registry change. Boot now canonicalizes
+the existing document language instead of forcing English; invalid/missing values
+fall back to English, while the browser locale remains separate for Intl. No
+persisted language choice, consent, authentication, money or visual concept changes.
+Post-edit device/language-sync/language-consent verification passed **3 files / 25
+tests** with `--maxWorkers=1 --pool=threads`; the registry and token audit passed.
+The ordinary forks run could not start workers; root check and production build
+timed out under host contention, so neither is claimed green.
+
+[Canonical navigate run 48012765027](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48012765027)
+passed using runner `2cb246f1d9`, with web/API both `f8ef9af5ae617bd540ab97df6739e0642f9e1313`.
+Downloaded summary and inspected home captures prove HTTP 200, seeker `/`→`/explore`
+and referrer `/`→`/referrer-home` at 1280/390, without root-route errors or overflow.
+This is deployed-baseline navigation, not candidate deployment or complete landing
+acceptance. The unchanged inherited E2E failure is the separately owned
+[0137 prerequisite #2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366).
+Recorded Slow-4G failures and remaining candidate/browser/canonical release gates
+still prevent ready/merge/done; no performance improvement or ship score is claimed.
+
 ## Status
 
-LANDING-global-trust: in progress — GPT-6.1 Sol · 24d2 — 2026-12-08 — draft PR #2340; current-main integration prepared; inherited migration CI failure owned by #2356; locale/boot/performance and canonical acceptance unverified.
+LANDING-global-trust: make green — GPT-6.1 Sol · df55 — 2026-12-08 — retained draft PR #2340; locale-boot repair passes 25 focused tests, registry/token audit pass, canonical baseline navigation [48012765027](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48012765027) passes both roles at 1280/390; production build, exact CI, performance and candidate release acceptance remain unverified/failed.
 
 Historical registration status before claim:
 
