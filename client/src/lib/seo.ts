@@ -12,6 +12,13 @@ const SITE = "https://skipwait.me";
 const SUFFIX = " · skipwait.me";
 const JSON_LD_MARKER = "data-skipwait-jsonld";
 
+// Post-deploy asset marker. Changing this string re-hashes every chunk that
+// imports this module, which forces Cloudflare Pages to re-upload the lazy
+// chunk graph: Pages skips re-upload of objects with identical content
+// hashes, so after a regional propagation gap a redeploy of the same commit
+// never repairs the gap (see docs/plans/I18N-es-pt-landing.md, 2026-12-07).
+export const SEO_ASSET_BUILD = "2026-12-07-seo-asset-bump-1";
+
 function upsertMeta(attribute: "name" | "property", key: string, content: string) {
   if (typeof document === "undefined") return;
   let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
@@ -28,6 +35,7 @@ function upsertCanonical(href: string) {
 
 export function applySeo(input: { title?: string; fullTitle?: string; description?: string; path?: string; jsonLd?: unknown }) {
   if (typeof document === "undefined") return;
+  document.documentElement.dataset.skipwaitSeoBuild = SEO_ASSET_BUILD;
   const path = input.path ?? (typeof location !== "undefined" ? location.pathname : "/");
   const url = `${SITE}${path}`;
   const title = input.fullTitle ?? (input.title ? `${input.title}${SUFFIX}` : "skipwait.me — Job Referrals");

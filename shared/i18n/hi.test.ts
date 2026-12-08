@@ -135,7 +135,7 @@ describe("I18N-hindi complete, unreviewed catalogue", () => {
   it("keeps Hindi unreviewed and absent from selectable languages", () => {
     expect(LANGUAGES.find(language => language.code === "hi")?.reviewed).toBe(false);
     expect(isVisibleLanguage("hi")).toBe(false);
-    expect(visibleLanguages().map(language => language.code)).toEqual(["en"]);
+    expect(visibleLanguages().map(language => language.code)).toEqual(["en", "es", "pt"]);
   });
 
   it("leaves the authoritative English file and all English lookups unchanged", () => {
