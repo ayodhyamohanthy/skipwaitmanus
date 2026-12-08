@@ -440,18 +440,32 @@ inline composer for owned `attachmentIds`, `personalPitch` and confirmed
 with required `attachmentIds` (1–3 positive integers) and `personalPitch` (trimmed,
 non-empty reason).
 
+The canonical seeker inbox API contract will be exported from
+`shared/openToReferrals.ts`, using the existing
+`client/src/components/requests/requestsApi.ts` fetch/response boundary. The typed
+endpoints will be `GET /api/open-referrals/seeker/interests` and
+`POST /api/open-referrals/seeker/interests/:interestRef/decision`; both are
+default-off and `no-store`.
+
+Request creation is direct-referrer-only through the existing D-050 personal-link
+routing. Never accept a referrer ID from the request body: derive and bind the
+target from the locked interest. Refuse if verified company access, blocked-pair,
+role or consent checks fail.
+
 Extract `createCompanyReferralRequestInTx(tx, userId, input)` in `server/db.ts`,
 keeping `createCompanyReferralRequest` as its thin transaction wrapper.
 `openToReferralsInterest.ts` must run request creation, banded debit,
 `openReferralInterests` transition (`state = 'accepted'`, `referralRequestId`) and
 `open_referrals.interest_accepted` / `request_created` events inside one MySQL
-transaction. D-480 adds `shared/openToReferrals.ts`,
-`shared/openToReferrals.test.ts`, `server/db.ts` and `server/_core/index.ts` to
-`OPEN-interest-inbox.owns`. This preserves main's ruling; it is not proof of a
-runtime implementation or activation.
+transaction, with the seeker-confirmed cost. D-480 adds
+`shared/openToReferrals.ts`, `shared/openToReferrals.test.ts`, `server/db.ts`,
+`server/_core/index.ts`, `client/src/components/requests/requestsApi.ts` and
+`client/src/pages/myRequests.openToReferrals.test.tsx` to `OPEN-interest-inbox.owns`.
+This preserves main's ruling; it is not proof of a runtime implementation or
+activation.
 
 ## Status
-- OPEN-interest-inbox: takeover — GPT-6.1 Sol · 5f66 — 2026-12-08 — [PR #2349](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2349): contract/seam first under D-480 (2)(b); historical contract/atomicity ruling blocker resolved, source runtime/UI still unimplemented; acceptance/CI/release unverified, switch off, pilot list empty.
+- OPEN-interest-inbox: in progress — GPT-6.1 Sol · 2255 — 2026-12-08 — [PR #2349](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2349): implementation begins with these typed endpoints and atomicity; source runtime/UI acceptance, CI and release remain unverified, switch off, pilot empty.
 - OPEN-referrer-cards: integration and compatibility fix complete — GPT-6.1 Sol · f7df — 2026-12-06 — carrier [draft PR #2194](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2194), `agent/queue/open-referrer-cards`: shared contracts, filtered cohort evaluator and signed cursor implemented; focused suites 192/192, evaluator suite 40/40, and `pnpm check` green. Actual routes/services/UI, required CI and signed-in/live acceptance remain unverified; switch off, pilot list empty.
 - OPEN-metrics: takeover — GPT-6.1 Sol · d626 — 2026-12-05 — `agent/queue/open-metrics` at `6bbdcfcb1`: strict aggregate contract and source-injected pure calculator; red-first 2 missing-module suites, then focused 16/16, `pnpm check` and whitespace check passed. Drizzle reads, private admin route/panel, required CI and signed-in/live proof remain unimplemented/unverified; feature off, no commit or publication by this worker.
 - OPEN-seeker-optin: current-main integration/implementation under way — Codex GPT-6 · de10 — 2026-12-06 — `agent/session/de10-open-seeker-optin`: integrating `origin/main` `27d24e590`; historical preview block resolved by D-471 maximum-fields preview; runtime/UI/CI and acceptance UNVERIFIED; `OPEN_TO_REFERRALS_ENABLED = false`, pilot list empty.
