@@ -2331,3 +2331,46 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action: preserve the complete dark UI and route its inherited 0137 pre-start failure to the already owned BUG-2366 repair, not a duplicate migration patch. Exact CI 48000277974 passes typecheck, all unit shards/aggregate and build; e2e remains red. Human: a seeker wants truthful terms and control, not surprise reward conditions; autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) remain the basis. Strongest counterargument: polishing or retesting UI cannot fix an unrelated scratch-schema generator; protected landing stays held on that actual repair. No new policy, D-ID, price, legal, money, dependency, schema, provider, setting or activation change.
 - Cursor: D-291. Ratings describe surviving rules, not platform-wide 10/10 or release acceptance; runtime code is unchanged by this continuation.
+
+### 2026-12-08, Cline GPT-6 · aef0 (supply UI required-CI readback)
+
+- Receipt: main `2241271122`, official MAKE GREEN `171c933cab`, retained #2370,
+  prior §8.8 and actual source/failing job read. No newer numbered decision.
+  D-480 remains 9/10: local contention must not become a task block, while
+  exact-head required CI and genuine ownership remain mandatory. First-five
+  queue foundations D-472/D-480 remain 9/10 pending their own privacy, erasure,
+  accessibility and runtime proof; D-031/D-204 free-only constraints remain 10/10.
+- Next twenty surviving entries from the prior D-291 cursor, assessed under
+  current D-370 review/model policy:
+
+| Decision | Rating | Surviving constraint / existing proof |
+| --- | --- | --- |
+| D-291 | 9/10 | A gate classifier needs actual loader evidence; historical review routing is superseded. |
+| D-292 | 9/10 | Required checks must fetch authoritative inputs before judging a branch. |
+| D-293 | 10/10 | Green CI must name the current origin tip before landing. |
+| D-294 | 9/10 | Docs and runtime stages retain actual output; obsolete review deadlocks stay removed. |
+| D-295 | 9/10 | Release dependencies describe landed outputs, not broad historical groups. |
+| D-296 | 10/10 | Goal boundaries retain explicit behavior-only import checks. |
+| D-297 | 9/10 | Compatibility cutoffs must match actual release timing; current protected CI still applies. |
+| D-298 | 10/10 | Exact-tip CI checks keep real failures visible; fixtures never justify a production carve-out. |
+| D-299 | 9/10 | Same-session ownership and heartbeats remain meaningful after review-policy changes. |
+| D-300 | 9/10 | Shared bookkeeping overlap is not a runtime defect; preserve both histories. |
+| D-301 | 9/10 | Marker or landing-routing state never substitutes for a product verdict. |
+| D-302 | 10/10 | An independently owned real prerequisite must pass before dependent landing. |
+| D-303 | 9/10 | Diagnose the actual producer/parser boundary before editing unrelated code. |
+| D-304 | 9/10 | Bounded test-oracle repairs retain structural contract assertions. |
+| D-306 | 9/10 | Empty markers cannot establish a new runtime defect or a completed fix. |
+| D-307 | 9/10 | Historical review recovery never waives current exact-head required CI. |
+| D-308 | 10/10 | Unsupported pause attribution grants no authority; ordinary current gates apply. |
+| D-309 | 10/10 | Isolate parallel work and preserve the active owner of each actual repair. |
+| D-310 | 9/10 | Read the existing authorized wording correction before proposing another. |
+| D-311 | 10/10 | Provenance labels must describe actual contribution; current policy controls eligibility. |
+
+- Action: retain the dark UI and record CI 48048718093's inherited 0137 failure
+  with BUG-2366, whose active repair remains independently owned. Fresh focused
+  execution passes 80 tests; no runtime edit is justified by this E2E failure.
+  Human: voluntary sharing, explicit terms and private totals preserve autonomy
+  and uncertainty reduction (`docs/PSYCHOLOGY.md`). Strongest counterargument:
+  repeated UI checks cannot repair the shared scratch-schema generator, so this
+  checkpoint supplies no completion or release claim. No policy, D-ID, money,
+  migration, dependency, legal, price, provider or switch change. Cursor D-312.

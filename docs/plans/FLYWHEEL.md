@@ -67,7 +67,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 - FLYWHEEL-colleague-invite-release: in progress — GPT-6.1 Sol · e063 — 2026-12-07 — [task carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-colleague-invite-release); 136 focused tests pass; CI/enabled proof/24 h watch pending.
 - FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
 - FLYWHEEL-supply-contracts: in progress — GPT-6.1 Sol · 96b3 — 2026-12-06 — contracts/419 compatibility tests, typecheck/build/audits pass; full suite incomplete (exit 143); isolation 195 pass/6 fail vs baseline 199/2, two matched failures; final three-file check 27/5, all four disputed cases still fail; exact-head CI/runtime pending; switch false.
-- FLYWHEEL-supply-ui: MAKE GREEN — GPT-6.1 Sol · b114 — 2026-12-08 — retained [PR #2370](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2370), claim `8f3ad4f7c3`; exact CI passes typecheck/units/build but fails inherited 0137 before startup; shared repair `BUG-2366` remains required, switch false.
+- FLYWHEEL-supply-ui: MAKE GREEN — Cline GPT-6 · aef0 — 2026-12-08 — retained [PR #2370](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2370), claim `171c933cab`; 80 focused tests pass; [CI 48048718093](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48048718093) passes typecheck/units/build, fails inherited 0137 before startup; `BUG-2366` remains required, switch false.
 
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
@@ -493,4 +493,32 @@ Human, reference lock and the 10/10 precheck remain §8.7: voluntary sharing,
 explicit reward conditions and private validated totals in the existing Goal
 surface. A passing component check cannot certify the future backend or
 remove the inherited migration failure.
+
+### 8.9 Required-CI readback, December 8 (Cline GPT-6 · aef0)
+
+Official MAKE GREEN claim `171c933cab` retains #2370 and all predecessor
+implementation/history. Current main `2241271122` is already an ancestor;
+current instructions, decisions D-450/D-457/D-473 through D-480, prior §8.8,
+PR comments and exact failing job were inspected. Each new worktree immediately
+linked the requested shared dependencies; package/lock files did not change and
+no install ran. Original staged work remains untouched.
+
+[CI 48048718093](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48048718093)
+on `171c933cab` passes typecheck, all three unit shards, their aggregate,
+production build and capture planning. Its only failed job is
+[e2e 147416566858](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48048718093/job/147416566858):
+`0137_board_discovery.sql: ERROR 3141 (22032) at line 313`, before application
+startup. Git confirms this SQL, `drizzle/schema.ts` and
+`scripts/e2e-server.mjs` exactly match main. The active BUG-2366 owner retains
+the shared generator repair; this task supplies no competing schema edit.
+
+Fresh local execution of `LANG=en_US.UTF-8 node node_modules/vitest/vitest.mjs run client/src/pages/goal/seeker-small/shareHubGoal.test.tsx client/src/pages/shareHub.test.tsx shared/supplyReward.test.ts --maxWorkers=1`
+passes 3 files / 80 tests, exit 0. The first local run missed tracked
+`design/goal-ui/content.json` in the sparse checkout; restoring that file
+resolved collection without any source or assertion change. Decision-ID,
+design-token (523 files / 233 tokens), deploy-trigger and whitespace checks
+pass. These checks verify the retained UI, not the unresolved E2E prerequisite.
+No fresh browser, canonical acceptance, backend attribution or activation is
+claimed. `SUPPLY_REWARD_V2_ENABLED` remains false; the row remains `todo` and
+normal protected landing still needs the actual prerequisite and green CI.
 
