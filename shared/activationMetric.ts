@@ -48,6 +48,7 @@ export type ActivationMetricUnavailableReason = z.infer<typeof activationMetricU
 /** Aggregate output has no identities, raw events, per-person times or arbitrary metadata. */
 export const activationMetricReportSchema = z.strictObject({
   version: z.literal(1), source: source.nullable(),
+  history: z.enum(["complete", "partial", "unavailable"]),
   generatedAt: activationUtcTimestampSchema,
   weekStart: activationUtcTimestampSchema,
   weekEndExclusive: activationUtcTimestampSchema,
@@ -62,13 +63,23 @@ export const activationMetricReportSchema = z.strictObject({
     ctx.addIssue({ code: "custom", message: "Report one completed Monday-to-Monday UTC week", path: ["weekStart"] });
   }
   const valid = value.status === "ok"
-    ? value.reason === null && value.source !== null && value.seeker !== null && value.referrer !== null
-    : value.reason !== null && value.seeker === null && value.referrer === null;
+    ? value.history === "complete" && value.reason === null && value.source !== null && value.seeker !== null && value.referrer !== null
+    : value.reason !== null && value.seeker === null && value.referrer === null && (
+      value.reason === "incomplete_history" ? value.history === "partial" && value.source !== null
+        : value.reason === "incomplete_window" ? value.history === "complete" && value.source !== null
+          : value.history === "unavailable"
+    );
   if (!valid) ctx.addIssue({ code: "custom", message: "Unavailable evidence must not look like measured zeros", path: ["status"] });
 });
 export type ActivationMetricReport = z.infer<typeof activationMetricReportSchema>;
 
-export function activationCompletedWeek(now: Date) {
+export interface ActivationMetricWeek {
+  generatedAt: string;
+  weekStart: string;
+  weekEndExclusive: string;
+}
+
+export function activationCompletedWeek(now: Date): ActivationMetricWeek {
   const generatedAt = activationUtcTimestampSchema.parse(now.toISOString());
   const monday = new Date(generatedAt);
   monday.setUTCHours(0, 0, 0, 0);

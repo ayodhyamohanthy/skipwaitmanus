@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { activationMetricExportSchema, activationMetricReportSchema } from "./activationMetric";
+import { ACTIVATION_EXPORT_MAX_EVENTS, activationMetricExportSchema, activationMetricReportSchema } from "./activationMetric";
 
 const start = "2026-11-23T00:00:00.000Z";
 const end = "2026-11-30T00:00:00.000Z";
 const metric = { visitors: 4, activatedVisitors: 2, activationRate: 0.5, medianTimeToActivationMs: 1000 };
 const report = {
-  version: 1, source: "sandbox", generatedAt: end, weekStart: start, weekEndExclusive: end,
+  version: 1, source: "sandbox", history: "complete", generatedAt: end, weekStart: start, weekEndExclusive: end,
   status: "ok", reason: null, seeker: metric, referrer: metric,
 };
 const event = {
@@ -19,6 +19,13 @@ const snapshot = {
 describe("activation export boundary", () => {
   it("accepts a complete consented export and round trips it", () => {
     expect(activationMetricExportSchema.parse(JSON.parse(JSON.stringify(snapshot)))).toEqual(snapshot);
+  });
+
+  it("accepts the event ceiling and refuses one more event without truncating the cohort", () => {
+    const events = Array.from({ length: ACTIVATION_EXPORT_MAX_EVENTS }, () => event);
+    expect(activationMetricExportSchema.safeParse({ ...snapshot, events }).success).toBe(true);
+    events.push(event);
+    expect(activationMetricExportSchema.safeParse({ ...snapshot, events }).success).toBe(false);
   });
 
   it.each([
@@ -55,6 +62,10 @@ describe("aggregate-only weekly activation report", () => {
     { ...report, generatedAt: start },
     { ...report, status: "unavailable", reason: "source_unavailable" },
     { ...report, reason: "incomplete_history" },
+    { ...report, history: "partial" },
+    { ...report, history: "unavailable" },
+    { ...report, status: "unavailable", reason: "incomplete_history", history: "complete", seeker: null, referrer: null },
+    { ...report, status: "unavailable", reason: "incomplete_window", history: "partial", seeker: null, referrer: null },
   ])("refuses impossible metrics, dates and private fields %#", value => {
     expect(activationMetricReportSchema.safeParse(value).success).toBe(false);
   });
@@ -63,7 +74,7 @@ describe("aggregate-only weekly activation report", () => {
     const empty = { visitors: 0, activatedVisitors: 0, activationRate: null, medianTimeToActivationMs: null };
     expect(activationMetricReportSchema.safeParse({ ...report, seeker: empty, referrer: empty }).success).toBe(true);
     expect(activationMetricReportSchema.safeParse({
-      ...report, status: "unavailable", reason: "source_unavailable", seeker: null, referrer: null,
+      ...report, status: "unavailable", reason: "source_unavailable", history: "unavailable", seeker: null, referrer: null,
     }).success).toBe(true);
   });
 });

@@ -78,7 +78,7 @@ describe("weekly first-visit cohorts", () => {
   it("marks missing, partial, short and invalid evidence unavailable rather than zero", async () => {
     const read = vi.fn().mockResolvedValue(null);
     const unavailable = await createActivationMetricReporter({ read })(generatedAt);
-    expect(unavailable).toMatchObject({ status: "unavailable", reason: "source_unavailable", seeker: null });
+    expect(unavailable).toMatchObject({ status: "unavailable", history: "unavailable", reason: "source_unavailable", seeker: null });
     for (const [input, reason] of [
       [snapshot([], { history: "partial" }), "incomplete_history"],
       [snapshot([], { observedThrough: start }), "incomplete_window"],
@@ -90,6 +90,18 @@ describe("weekly first-visit cohorts", () => {
     const failed = await createActivationMetricReporter({ read: async () => { throw new Error("private provider detail"); } })(generatedAt);
     expect(JSON.stringify(failed)).not.toContain("provider detail");
     expect(failed.reason).toBe("source_unavailable");
+  });
+
+  it("parses exported JSON without publishing malformed input or private validation details", async () => {
+    const complete = await createActivationMetricReporter({ read: async () => JSON.stringify(snapshot([])) })(generatedAt);
+    expect(complete).toMatchObject({ status: "ok", history: "complete" });
+    const partial = await createActivationMetricReporter({ read: async () => snapshot([], { history: "partial" }) })(generatedAt);
+    expect(partial).toMatchObject({ status: "unavailable", history: "partial", reason: "incomplete_history" });
+    for (const text of ['{"subjectKey":"private-canary"', 'null', '42', '[]']) {
+      const report = await createActivationMetricReporter({ read: async () => text })(generatedAt);
+      expect(report).toMatchObject({ status: "unavailable", history: "unavailable", reason: "invalid_source", seeker: null, referrer: null });
+      expect(JSON.stringify(report)).not.toContain("private-canary");
+    }
   });
 
   it("uses UTC across Sunday/year boundaries and refuses a future watermark", () => {

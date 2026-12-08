@@ -1,15 +1,16 @@
 import {
   activationCompletedWeek, activationMetricExportSchema, activationMetricReportSchema,
   type ActivationMetricCohort, type ActivationMetricEvent, type ActivationMetricExport,
-  type ActivationMetricReport, type ActivationMetricUnavailableReason,
+  type ActivationMetricReport, type ActivationMetricUnavailableReason, type ActivationMetricWeek,
 } from "../shared/activationMetric";
 
-type EvidenceReader = (week: ReturnType<typeof activationCompletedWeek>) => Promise<object | null>;
+type EvidenceReader = (week: ActivationMetricWeek) => Promise<object | string | null>;
 interface FirstMoments { visit: number | null; action: number | null }
 
-function unavailable(now: Date, reason: ActivationMetricUnavailableReason, source: ActivationMetricReport["source"] = null): ActivationMetricReport {
+function unavailable(now: Date, reason: ActivationMetricUnavailableReason, source: ActivationMetricReport["source"] = null,
+  history: ActivationMetricReport["history"] = "unavailable"): ActivationMetricReport {
   return activationMetricReportSchema.parse({
-    version: 1, ...activationCompletedWeek(now), source, status: "unavailable", reason,
+    version: 1, ...activationCompletedWeek(now), source, history, status: "unavailable", reason,
     seeker: null, referrer: null,
   });
 }
@@ -51,8 +52,8 @@ export function buildActivationMetricReport(input: object, now: Date): Activatio
   const snapshot = activationMetricExportSchema.parse(input);
   const week = activationCompletedWeek(now);
   if (snapshot.observedThrough > week.generatedAt) throw new Error("Future activation observation watermark");
-  if (snapshot.history !== "complete") return unavailable(now, "incomplete_history", snapshot.source);
-  if (snapshot.observedThrough < week.weekEndExclusive) return unavailable(now, "incomplete_window", snapshot.source);
+  if (snapshot.history !== "complete") return unavailable(now, "incomplete_history", snapshot.source, "partial");
+  if (snapshot.observedThrough < week.weekEndExclusive) return unavailable(now, "incomplete_window", snapshot.source, "complete");
   const receipts = new Map<string, string>();
   for (const event of snapshot.events) {
     const serialized = JSON.stringify(event);
@@ -62,7 +63,7 @@ export function buildActivationMetricReport(input: object, now: Date): Activatio
   }
   const start = Date.parse(week.weekStart), end = Date.parse(week.weekEndExclusive);
   return activationMetricReportSchema.parse({
-    version: 1, ...week, source: snapshot.source, status: "ok", reason: null,
+    version: 1, ...week, source: snapshot.source, history: "complete", status: "ok", reason: null,
     seeker: cohort(snapshot, "seeker", start, end), referrer: cohort(snapshot, "referrer", start, end),
   });
 }
@@ -71,10 +72,10 @@ export function buildActivationMetricReport(input: object, now: Date): Activatio
 export function createActivationMetricReporter({ read }: { read: EvidenceReader }) {
   return async (now: Date): Promise<ActivationMetricReport> => {
     const week = activationCompletedWeek(now);
-    let evidence: object | null;
+    let evidence: object | string | null;
     try { evidence = await read(week); } catch { return unavailable(now, "source_unavailable"); }
     if (evidence === null) return unavailable(now, "source_unavailable");
-    try { return buildActivationMetricReport(evidence, now); }
+    try { return buildActivationMetricReport(typeof evidence === "string" ? JSON.parse(evidence) : evidence, now); }
     catch { return unavailable(now, "invalid_source"); }
   };
 }
@@ -84,7 +85,7 @@ export function formatActivationMetricSummary(input: ActivationMetricReport): st
   const report = activationMetricReportSchema.parse(input);
   const period = `${report.weekStart.slice(0, 10)}–${report.weekEndExclusive.slice(0, 10)} UTC`;
   if (report.status !== "ok" || report.seeker === null || report.referrer === null) {
-    return `Activation ${period}: unavailable (${report.reason}); no measured baseline.`;
+    return `Activation ${period}: unavailable (${report.reason}, history: ${report.history}); no measured baseline.`;
   }
   const describe = (value: ActivationMetricCohort) => {
     const rate = value.activationRate === null ? "n/a" : `${(value.activationRate * 100).toFixed(1)}%`;

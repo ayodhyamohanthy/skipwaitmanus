@@ -5,7 +5,7 @@ Read `docs/BRIEF.md`, this packet and current decisions before work. This is the
 | Field | Contract |
 |---|---|
 | Queue / status | `ROADMAP`; each child and the retained parent writes its own one-line Status entry here |
-| Decisions | D-019(e), D-031, D-086/D-087, D-120/D-150/D-153, D-173/D-176/D-180, D-323, D-360/D-363, D-423–D-430 |
+| Decisions | D-019(e), D-031, D-086/D-087, D-120/D-150/D-153, D-173/D-176/D-180, D-323, D-360/D-363, D-412 (3), D-423–D-431, D-437/D-439/D-443/D-445/D-452/D-454/D-469/D-470/D-475/D-477/D-478 |
 | Tier | Contracts, edge, web and release: 2; migration and public-data backend: 1 |
 | Verified base | Main `55f7eaab0b323752104822cae17e947865ec2f8a`, December 1, 2026; integrated in `7ed2e5ccd` |
 | Prior outcome | PR #1867, `f91ecf71a`: D-430 roadmap re-sync only; no executable SEO packet or implementation |
@@ -159,12 +159,12 @@ Reference lock: `DESIGN.md`, `design/goal-ui/DOCTRINE.md`, and personally inspec
 
 ## 5. File-owned runnable rows (insert in this exact v1 order)
 
-Register these five children immediately before the retained `SEO-company-pages` row. All use this packet, `row: ROADMAP`, `epic: ROADMAP`, `status: todo`, `syncedTo: D-430`. Shared packet/status docs are not output dependencies. Only the output edges below constrain landing; isolated build-ahead remains allowed under D-315.
+Register these five children immediately before the retained `SEO-company-pages` row. All use this packet, `row: ROADMAP` and `epic: ROADMAP`; initial registration used `status: todo`, `syncedTo: D-430`. Current status/stamps live in the registry; the December 7 continuation below stamps backend/edge/web D-478 and retains the fresh backend/edge runtime carriers after partial merges. All three stay todo in their existing FIFO positions, with unchanged IDs/lanes/tiers/owns/dependencies. Shared packet/status docs are not output dependencies. Unfinished output holds review/fix/make-green/landing under D-470 (3)(a); isolated dark BUILD/AHEAD remains allowed only through the normal picker under D-315. Existing withheld-draft refresh has the separate D-412 (3) condition below.
 
 1. **SEO-company-contracts**, tier 2, lane `seo-company-contracts`, branch `agent/queue/seo-company-contracts`, no dependencies. Owns new `shared/companySeo.ts`, `shared/companySeo.test.ts`, `docs/plans/SEO-company-pages.md`, `docs/plans/assignments.json`. Lock/export the DTO, normalization, metadata, eligibility, false switch and storage blueprint before downstream logic.
 2. **SEO-company-migration**, tier 1, lane `seo-company-migration`, branch `agent/queue/seo-company-migration`, depends on `SEO-company-contracts`. Owns `drizzle/deploy/*_company_seo_snapshots.sql`, `scripts/companySeoMigration.test.ts`, `e2e/company-seo-migration.e2e.ts`, `docs/KIT_V4_BUILD_PLAN.md`, `docs/DEPLOY.md`, the packet and assignments. Add and verify only the additive cache table; do not edit application models. Reserve the actual number in plan §5 at implementation time.
-3. **SEO-company-backend**, tier 1, lane `seo-company-backend`, branch `agent/queue/seo-company-backend`, depends on `SEO-company-migration`. Owns `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/schemaReconcile.test.ts`, new `server/companySeoStore.ts`, `server/companySeoSnapshot.ts`, `server/companySeoRoutes.ts`, `server/companySeoRefresh.ts`, `server/companySeoStore.test.ts`, `server/companySeoSnapshot.test.ts`, `server/companySeoRoutes.test.ts`, `server/companySeoRefresh.test.ts`, `e2e/company-seo-store.e2e.ts`, `server/discoveredJobsRoutes.ts`, `server/jobCatalogRoutes.ts`, `server/_core/index.ts`, `server/scheduledJobRegistry.ts`, `shared/scheduledJobs.ts`, `server/scheduledJobsContract.test.ts`, `AGENTS.md`, `docs/PRD.md`, the packet and assignments. Own all runtime integration: migration-matched models/readiness, trusted-source snapshot admission, public lookup/publication endpoints, current visibility checks, bounded refresh, typed failures and telemetry. Proposed public routes: `GET /api/company-seo/directory/:slug`, `/api/company-seo/worldwide/:domain`, and `/api/company-seo/publications`; false switch refuses before new SEO reads/writes. No raw-source or administrative payload.
-4. **SEO-company-edge**, tier 2, lane `seo-company-edge`, branch `agent/queue/seo-company-edge`, depends on `SEO-company-backend`. Owns new `src/companySeoEdge.ts`, `server/companySeoEdge.test.ts`, `shared/companySeoHtml.ts`, `shared/companySeoHtml.test.ts`, `src/worker.ts`, `wrangler.jsonc`, `shared/sitemap.ts`, `shared/sitemap.test.ts`, `server/sitemapRoutes.ts`, `server/sitemapRoutes.test.ts`, `functions/sitemap.xml.ts`, `server/sitemapCoverage.test.ts`, `server/cloudflareOriginBoundary.test.ts`, `AGENTS.md`, `docs/DEPLOY.md`, the packet and assignments. Implement escaped initial HTML, origin-safe delivery, off-switch passthrough and shared sitemap selection without touching the static prerender generator. The worker routes can land dark; activation still belongs to the parent.
+3. **SEO-company-backend**, tier 1, lane `seo-company-backend`, branch `agent/queue/seo-company-backend-runtime` (preserve PR #1994 and the D-475 `agent/queue/seo-company-backend-routes` checkpoint merged in PR #2176), depends on `SEO-company-migration`. Owns `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/schemaReconcile.test.ts`, new `server/companySeoStore.ts`, `server/companySeoSnapshot.ts`, `server/companySeoRoutes.ts`, `server/companySeoRefresh.ts`, `server/companySeoStore.test.ts`, `server/companySeoSnapshot.test.ts`, `server/companySeoRoutes.test.ts`, `server/companySeoRefresh.test.ts`, `e2e/company-seo-store.e2e.ts`, `server/discoveredJobsRoutes.ts`, `server/jobCatalogRoutes.ts`, `server/_core/index.ts`, `server/scheduledJobRegistry.ts`, `shared/scheduledJobs.ts`, `server/scheduledJobsContract.test.ts`, `AGENTS.md`, `docs/PRD.md`, the packet and assignments. Own all runtime integration: migration-matched models/readiness, trusted-source snapshot admission, public lookup/publication endpoints, current visibility checks, bounded refresh, typed failures and telemetry. Proposed public routes: `GET /api/company-seo/directory/:slug`, `/api/company-seo/worldwide/:domain`, and `/api/company-seo/publications`; false switch refuses before new SEO reads/writes. No raw-source or administrative payload.
+4. **SEO-company-edge**, tier 2, lane `seo-company-edge`, branch `agent/queue/seo-company-edge-runtime` (preserve `agent/queue/seo-company-edge`'s renderer/selector checkpoint merged in PR #2188), depends on `SEO-company-backend`. Owns new `src/companySeoEdge.ts`, `server/companySeoEdge.test.ts`, `shared/companySeoHtml.ts`, `shared/companySeoHtml.test.ts`, `src/worker.ts`, `wrangler.jsonc`, `shared/sitemap.ts`, `shared/sitemap.test.ts`, `server/sitemapRoutes.ts`, `server/sitemapRoutes.test.ts`, `functions/sitemap.xml.ts`, `server/sitemapCoverage.test.ts`, `server/cloudflareOriginBoundary.test.ts`, `AGENTS.md`, `docs/DEPLOY.md`, the packet and assignments. Implement escaped initial HTML, origin-safe delivery, off-switch passthrough and shared sitemap selection without touching the static prerender generator. The worker routes can land dark; activation still belongs to the parent.
 5. **SEO-company-web**, tier 2, lane `seo-company-web`, branch `agent/queue/seo-company-web`, depends on `SEO-company-backend`. Owns new `client/src/lib/companySeo.ts`, `client/src/lib/companySeo.test.ts`, `client/src/pages/ExploreDiscoveredCompany.tsx`, `client/src/pages/companySeo.test.tsx`, `client/src/App.tsx`, `client/src/lib/companyDirectory.ts`, `client/src/lib/seo.ts`, `client/src/lib/seo.test.ts`, `client/src/pages/ExploreCompany.tsx`, `client/src/pages/explore/CompanyJobs.tsx`, `client/src/pages/explore/companyJobs.test.tsx`, `client/src/pages/explore/DiscoveredCompanyJobs.tsx`, `client/src/pages/explore/discoveredCompanyJobs.test.tsx`, `client/src/pages/explore/discoveryHandoff.ts`, `client/src/pages/explore/discoveryHandoff.test.ts`, `client/src/lib/askPrefill.ts`, `client/src/lib/askPrefill.test.ts`, `functions/_middleware.ts`, `scripts/seoRouteCoverage.test.ts`, `design/goal-ui/captures/seo-company-pages/**`, `AGENTS.md`, `docs/PRD.md`, the packet and assignments. Own matching bootstrap/React Query lifecycle, shared metadata/robots cleanup, worldwide company route, existing job/request handoff, one invitation, all visible states and 1280/390 captures. Do not rebuild the drawer or change an auth/creator contract.
 
 **Retained parent `SEO-company-pages`**: same id/tier/lane/branch; becomes `todo`, this packet and D-430 sync. Depends on backend, edge, web, `SEARCH-worldwide-open-request` and `SEARCH-worldwide-jobs-release`. Owns `shared/companySeo.ts` (release switch only), `e2e/company-seo.e2e.ts`, `scripts/live-qa-signed-in.mjs`, `scripts/liveQaSignedIn.test.ts`, captures, `AGENTS.md`, `docs/BUGFREE_GATE.md`, `docs/DEPLOY.md`, `docs/PRD.md`, `docs/plans/ROADMAP-versions.md`, this packet and assignments. Compose, exercise real flows, enable only this feature when its prerequisites work, verify release and monitor; it does not enable another row's switch. If the global launch bar is unfinished, record that separately rather than claiming it passed.
@@ -226,6 +226,54 @@ with exit 0 and no diagnostics (`seo-company-store-e880-e2e-types.log`);
 `git diff --check` passed. These are fixture/discovery/compiler results; none
 establish MySQL transaction behavior or release acceptance.
 
+### December 6 web re-sync and runtime-carrier continuation through D-477
+
+Preserve the builder's docs checkpoint `91675c50e4` in [PR #2197](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2197), reconciling its source `691998ce7` with main `4e91d1801`. Contract exports, dependencies and release gates stay unchanged:
+
+- D-439: §4.2 already carries main's correction from PR #2188. Reuse `shared/referrerPresenceCopy.ts`'s `referrerPresenceLabel` and `noReferrerYetExplainer`; unknown presence stays silent.
+- D-445: public indexability here follows §4.2's truthful `ready`-only eligibility, not blanket indexing of empty pages. Healthy empty stays `noindex,follow`; unavailable, not-found, hidden and invalid states stay noindex and outside the company sitemap.
+- D-452 (8): the six-hour schema ceiling never waives at-least-hourly source refresh or refresh on company-page open when the copy is older than 15 minutes. Web reads/revalidates authoritative documents and shows successful source-check times, never client fetch time; backend/source owners retain reads and scheduling.
+- D-469: Workday is never read through any endpoint, crawler or proxy. Keep the company's own careers-page link; only independently permitted sources may supply jobs.
+- D-477: the current shared shell and design/copy contracts outrank old reference screenshots. Reuse them without an ad-hoc shell redesign or obsolete rail/copy recreation.
+- D-373 (6)/D-475, December 6 checkpoint: §5 restores fresh backend/edge runtime carriers after partial merges. PR #2176 (`730da63162`, in main) adds store e2e after #1994, not lookup/publication routes, collection/cursor schema or source/refresh integration; internal `listCurrent` is not the public feed. PR #2188 adds renderer/selector helpers, not the edge handler, Worker delivery or server/Pages sitemap wiring. Its escaped JSON did not establish a DOM ID at that checkpoint; published web `982e8e33e` now establishes `script#skipwait-company-seo-data` and the direct DTO endpoint/status/redirect handoff. The ec45 claim was the December 6 record; current ownership follows the official picker, preserving the web carrier/PR #2197 and every published checkpoint. New runtime carriers still need official future claims; never copy/discard unpublished work. Output dependencies and parent acceptance remain; `COMPANY_SEO_ENABLED=false`.
+
+10/10 precheck: an arriving seeker sees truthful waiting language and keeps the selected role through sign-in; unknown presence never becomes false zero. The referrer invitation remains work-email-only and private. Desktop/phone, keyboard/screen-reader, supported-language, any-country/entry-path and slow/offline/empty/error journeys still require runtime and live proof under §9. Human: reduce uncertainty (Hirsh, Mar & Peterson 2012, [`docs/PSYCHOLOGY.md`](../PSYCHOLOGY.md)), without manufacturing employee supply or a sent/seen request.
+
+### December 7 execution continuation through D-478
+
+Official UNBLOCK `GPT-6.1 Sol · 1126`, marker `b8da0f42f`, continues
+[PR #2203](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2203) against main
+`e03c21628b828605ff3f708091f2fdfd148ff330`; the register's December 7 continuation
+records the D-430–D-478 read receipt. D-478 changes no SEO runtime contract.
+The latest web block is `GPT-6.1 Sol · 2b48`'s `49c8a7934`, with published
+`982e8e33e` in draft [PR #2197](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2197).
+Prior [CI 47709988996](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47709988996)
+has six TypeScript diagnostics and 11 failing tests, neither reproduced nor fixed
+by this docs-only continuation.
+
+Backend still owes `server/companySeoRoutes.ts`, `server/companySeoRefresh.ts`,
+trusted-source admission, current visibility/presence/demand joins, app/scheduler
+integration and the strict public collection/cursor schema. Edge still owes
+`src/companySeoEdge.ts`, Worker/Pages delivery, actual origin smoke and both
+runtime sitemap consumers. Preserve #1994/#2176 and #2188; internal
+`listCurrent` and renderer/selector helpers do not complete those outputs.
+The authoritative ref/PR audit found no old or proposed runtime work branches and
+no renewed open backend PR. Backend `b691e3e2c` (ea25, Dec 5) and edge
+`361c713b5` (6c11, Dec 6) heartbeats are history. Fresh runtime carriers in §5
+require official future claims and must preserve every later published checkpoint;
+unpublished work remains its owner's.
+
+Web retains its branch/status and `SEO-company-backend` dependency. D-470 (3)(a)
+holds review/fix/make-green/landing until real backend output is done. D-412 (3)
+permits refreshing an existing withheld draft only when dependencies already have
+current green open PRs making landing imminent; that condition is absent here.
+Isolated dark BUILD/AHEAD is possible only through normal picker eligibility.
+Clear only the false-completion/dispatch block after the correction lands; this
+ruling dispatches no MAKE GREEN, takes no web source and never marks missing
+output done. The existing 10/10/Human precheck above and §9 runtime/live proof
+remain required; money/privacy/auth/migration/source permissions/protected CI and
+release gates remain, with `COMPANY_SEO_ENABLED=false`.
+
 ## 7. Red-first tests and controls
 
 Builders write behavioural tests before logic; a missing new feature is the expected initial failure, not a reason to weaken an existing test.
@@ -281,6 +329,7 @@ Primary technical references read December 1, 2026 (rationale, not product accep
 
 ## Status
 
+- SEO-company-web unblock: GPT-6.1 Sol · 1126 — 2026-12-07 — [PR #2203](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2203): corrected runtime carriers/upstream dispatch holds; preserved draft [PR #2197](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2197) (`982e8e33e`); runtime/live UNVERIFIED; `COMPANY_SEO_ENABLED=false`.
 - SEO-company-edge: in progress — GPT-6.1 Sol · 6c11 — 2026-12-06 — public renderer + selector: 115 tests, explicit four-file typecheck and diff check passed (exit 0); edge/native/backend feed/runtime/build/live UNVERIFIED; `COMPANY_SEO_ENABLED=false`.
 - SEO-company-migration: landing — GPT-6.1 Sol · da20 — 2026-12-02 — [#1909](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1909): integrated main `dbcb8a91a`, preserved 0133 and its 16 MySQL cases; prior [CI 46780627592](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46780627592) passed; integrated-head CI and production checksum/readiness remain unverified.
 - SEO-company-backend: in progress — GPT-6.1 Sol · e880 — 2026-12-06 — main `b6762a744` integrated in `9fbcb333a`; inherited storage/snapshot/shared baseline 187 passed; 13 MySQL cases discovered, 21 production serializer fixture checks passed, explicit e2e typecheck and `git diff --check` passed (exit 0; local evidence logs above); runtime MySQL/routes/refresh/full gate/release UNVERIFIED; `COMPANY_SEO_ENABLED=false`.
