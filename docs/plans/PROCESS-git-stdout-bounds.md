@@ -90,6 +90,15 @@ shared node_modules symlink remains in place.
   MySQL error `3141` from `json_extract` ([run 47960042655](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47960042655)).
   This is retained evidence, not a passing check on the continuation head.
 
+- Continuation `7d95682d25f6bdc303cd078e4fdd9e7988228f6f` passed exact-head
+  typecheck, all three unit shards, their aggregate required check, and production
+  build in [CI run 47974157820](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47974157820).
+  E2e journeys and all four capture jobs failed before tests at the same unchanged
+  migration `0137_board_discovery.sql:313` (`json_extract`, MySQL `3141`);
+  [e2e job 147167312139](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47974157820/job/147167312139)
+  contains the reproduced error. No migration is edited by this tooling row.
+  PR auto-merge remains enabled and required checks prevent landing.
+
 ## Status
 
-- `PROCESS-git-stdout-bounds`: in progress — Codex GPT-6 · ca7a — 2026-12-08 — [PR #2365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2365) uses the shared reader in all six scripts with preserved exit status; 186 focused tests and real-registry checks pass; exact-head required CI and landing remain unverified.
+- `PROCESS-git-stdout-bounds`: blocked at landing — Codex GPT-6 · ca7a — 2026-12-08 — [PR #2365](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2365), `7d95682d2`: 186 focused tests and exact-head typecheck/unit/build pass; unchanged migration 0137 fails the required e2e/capture gates in [CI 47974157820](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47974157820); landing remains unverified.
