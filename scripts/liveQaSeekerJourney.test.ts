@@ -1,0 +1,166 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ACCOUNTS } from "./live-qa-signed-in.mjs";
+import { UI_STEPS, VIEWPORTS, allowCreate, allowMutation, canonicalTarget, cleanupOwned, completenessProblems, displayedQuoteProblems, freeQuote, ownedRequests, quotedDebitProblems, stepResult } from "./liveQaSeekerJourney.mjs";
+import { runSeekerJourney } from "./live-qa-seeker-journey.mjs";
+
+const note = "QA-seeker-fixed: synthetic run-owned request";
+const cost = { units: 1, band: "early", source: [{ bucket: "free", units: 1, cycleKey: "2026-12" }] };
+const quote = { level: 2, cost: 1, totalAvailable: 3, shortfall: 0, coverageStatus: "covered", acceptedCost: cost };
+const body = { companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/job/Software-Engineer/213488-en_US", candidateMessage: note, attachmentIds: [9], expectedCost: cost };
+const key = "seeker-journey-request-key";
+const state = () => ({ beforeIds: new Set([1]), notes: new Set([note]), note, armed: true, quote, attachmentId: 9, key: null, postSeen: 1, requestIds: [2] });
+const row = (id = 2, status = "pending", pitch = note, companyDomain = "wipro.com") => ({ id, status, pitch, companyDomain });
+const spend = { kind: "credit_spend", credits: -1, bucket: "cycle", reference: { type: "referral_request", id: "2#1" } };
+const refund = { kind: "withdrawal_refund", credits: 1, bucket: "cycle", reference: { type: "referral_request", id: "2#refund#1" } };
+const entry = (value: typeof spend) => ({ id: 1, createdAt: "2026-12-06T00:00:00Z", ...value });
+afterEach(() => vi.unstubAllEnvs());
+
+it("preserves only the verified demo referrer's exact shared recipient", () => {
+  const bound = { ...state(), sharedAlias: "demo-referrer", sharedCode: "demo-link-code" };
+  expect(allowCreate({ ...body, fastTrackCompanySlug: "wipro", fastTrackAlias: "demo-referrer" }, key, bound)).toBe(true);
+  expect(allowCreate({ ...body, fastTrackCode: "demo-link-code" }, key, bound)).toBe(true);
+  expect(allowCreate({ ...body, fastTrackCompanySlug: "wipro", fastTrackAlias: "another-person" }, key, bound)).toBe(false);
+  expect(allowCreate({ ...body, fastTrackCode: "another-person" }, key, bound)).toBe(false);
+  expect(allowCreate({ ...body, fastTrackCode: "demo-link-code", fastTrackAlias: "demo-referrer" }, key, bound)).toBe(false);
+});
+
+describe("seeker write admission", () => {
+  it("admits only the observed free-only UI allocation and its same-key replay", () => {
+    expect(allowCreate(body, key, state())).toBe(true);
+    expect(allowCreate(body, key, { ...state(), key })).toBe(true);
+    for (const changed of [
+      { ...body, companySlug: "another-company" }, { ...body, targetRoleUrl: "https://careers.example.test/job" },
+      { ...body, candidateMessage: "pre-existing note" }, { ...body, attachmentIds: [10] },
+      { ...body, expectedCost: { ...cost, source: [{ ...cost.source[0], bucket: "purchased", cycleKey: null }] } },
+      { ...body, fastTrackCode: "someone-else" }, { ...body, opportunityId: 1 }, { ...body, catalogJobId: 1 },
+      { ...body, expectedCost: { ...cost, source: [{ ...cost.source[0], cycleKey: "old-cycle" }] } },
+    ]) expect(allowCreate(changed, key, state())).toBe(false);
+    expect(allowCreate(body, key, { ...state(), armed: false })).toBe(false);
+    expect(allowCreate(body, "different-journey-request-key", { ...state(), key })).toBe(false);
+    expect(allowCreate(body, "short", state())).toBe(false);
+  });
+  it("refuses wrong actors, pre-existing rows, another company, and irreversible outcome controls before a write", () => {
+    const action = { audience: "seeker", email: ACCOUNTS.seeker.email, method: "POST", pathname: "/api/company-referrals/2/withdraw", rows: [row()] };
+    expect(allowMutation(action, state())).toBe(true);
+    for (const changed of [
+      { ...action, email: "outsider@example.test" }, { ...action, audience: "referrer", email: ACCOUNTS.referrer.email },
+      { ...action, rows: [row(2, "pending", note, "another.example")] }, { ...action, rows: [row(2, "pending", "not this run")] },
+      { ...action, pathname: "/api/company-referrals/1/withdraw", rows: [row(1)] },
+      { ...action, pathname: "/api/company-referrals/2/confirm-referred" },
+      { ...action, pathname: "/api/company-referrals/2/progress", body: { status: "offer" } },
+      { ...action, pathname: "/api/chargebee/banded/plan-checkout" }, { ...action, pathname: "/api/admin/users" },
+    ]) expect(allowMutation(changed, state())).toBe(false);
+    const accept = { ...action, audience: "referrer", email: ACCOUNTS.referrer.email, pathname: "/api/company-referrals/2/one-click-review", body: { decision: "approved", ethicsConfirmed: true } };
+    expect(allowMutation(accept, state())).toBe(true);
+    expect(allowMutation({ ...accept, body: { decision: "approved", ethicsConfirmed: false } }, state())).toBe(false);
+  });
+  it("rejects a crossed source/cost and a displayed quote or debit that disagrees", () => {
+    expect(freeQuote({ ...quote, acceptedCost: { ...cost, source: [{ ...cost.source[0], bucket: "included" }] } })).toBeNull();
+    expect(displayedQuoteProblems("Uses 2 from your balance", quote)).not.toEqual([]);
+    expect(quotedDebitProblems({ quote, displayed: "Uses 1 from your balance when visible", requestId: 2, entries: [entry(spend)] })).toEqual([]);
+    for (const entries of [[], [entry({ ...spend, credits: -2 })], [entry(spend), entry(spend)], [entry({ ...spend, bucket: "purchased" })]]) {
+      expect(quotedDebitProblems({ quote, displayed: "Uses 1 from your balance", requestId: 2, entries })).not.toEqual([]);
+    }
+  });
+  it("rejects sideways origins, admin/payment reads, and malformed request lists", () => {
+    for (const url of ["https://outside.example.test/", "/api/%61dmin/users", "/api/chargebee/banded/offer", "https://user:pass@skipwait.me/"]) expect(() => canonicalTarget(url)).toThrow();
+    expect(() => ownedRequests([{ id: "bad" }], state())).toThrow();
+  });
+});
+
+describe("run-bound, response-loss-safe cleanup", () => {
+  it("never touches a pre-existing request, even one carrying the same note", async () => {
+    let rows = [row(1), row(2, "approved"), row(3, "pending", "another note")];
+    const writes: string[] = [];
+    const result = await cleanupOwned({ mine: async () => rows, ledger: async () => [entry(spend), entry(refund)], mutate: async (audience: string, requestId: number, action: string) => { writes.push(`${audience}:${requestId}:${action}`); rows = rows.map(item => item.id === requestId ? { ...item, status: action === "step-back" ? "pending" : "withdrawn" } : item); } }, state());
+    expect(writes).toEqual(["referrer:2:step-back", "seeker:2:withdraw"]);
+    expect(result.ok).toBe(true);
+    expect(rows[0].status).toBe("pending");
+  });
+  it("reconciles a lost withdrawal reply without blindly retrying, but does not report green", async () => {
+    let status = "pending", writes = 0;
+    const result = await cleanupOwned({ mine: async () => [row(2, status)], ledger: async () => [entry(spend), entry(refund)], mutate: async () => { writes++; status = "withdrawn"; throw Error("lost response"); } }, state());
+    expect(writes).toBe(1);
+    expect(result.ok).toBe(false);
+    expect(result.fails).toContain("Withdrawal response was lost or refused");
+  });
+  it("cannot pass partial cleanup, a lost create without a matching row, a missing ledger or a terminal request", async () => {
+    for (const rows of [[row()], [], [row(2, "offer")]]) {
+      const mutate = vi.fn(async () => {});
+      const result = await cleanupOwned({ mine: async () => rows, ledger: async () => [], mutate }, state());
+      expect(result.ok).toBe(false);
+      if (!rows.length || rows[0].status === "offer") expect(mutate).not.toHaveBeenCalled();
+    }
+  });
+});
+
+describe("complete evidence and secret confinement", () => {
+  it("never passes a missing UI step, capture, accessible tree, release or cleanup", () => {
+    const routes = VIEWPORTS.flatMap(({ width }) => UI_STEPS.map(step => ({ ...stepResult(step, width, "/ask", "User action", "Actual assertion"), captures: ["proof.png"], snapshots: ["proof.yml"] })));
+    const summary = { roles: [{ signIn: { ok: true }, routes }], cleanup: { ok: true }, network: [{ fails: [] }, { fails: [] }], release: { api: "a".repeat(40), web: "b".repeat(40) }, stableRelease: true };
+    expect(completenessProblems(summary)).toEqual([]);
+    expect(completenessProblems({ ...summary, roles: [{ signIn: { ok: true }, routes: routes.slice(1) }] })).not.toEqual([]);
+    expect(completenessProblems({ ...summary, roles: [{ signIn: { ok: true }, routes: [{ ...routes[0], captures: [] }, ...routes.slice(1)] }] })).not.toEqual([]);
+    expect(completenessProblems({ ...summary, cleanup: { ok: false } })).not.toEqual([]);
+    expect(completenessProblems({ ...summary, stableRelease: false })).not.toEqual([]);
+  });
+  it("refuses a local invocation before launching or sending a secret, and persists no secret", async () => {
+    vi.stubEnv("GITHUB_ACTIONS", "false");
+    const launch = vi.fn(), persisted: string[] = [];
+    const result = await runSeekerJourney({ passwords: { seeker: "seeker-secret-canary", referrer: "referrer-secret-canary" }, launch, fetchText: async () => "{}", makeDir: async () => {}, persist: async (_path: string, text: string) => { persisted.push(text); } });
+    expect(result.code).toBe(1);
+    expect(result.summary.failureCode).toBe("invalid_dispatch_context");
+    expect(launch).not.toHaveBeenCalled();
+    expect(persisted.join("")).not.toMatch(/seeker-secret-canary|referrer-secret-canary|cookie|Bearer/);
+  });
+
+  it("records a closed sign-in failure without persisting credentials or identity values", async () => {
+    vi.stubEnv("GITHUB_ACTIONS", "true");
+    vi.stubEnv("GITHUB_EVENT_NAME", "workflow_dispatch");
+    const secret = "seeker-secret-canary";
+    const context = { request: { post: vi.fn().mockResolvedValue({ status: () => 401 }) }, close: vi.fn().mockResolvedValue(undefined) };
+    const browser = { newContext: vi.fn().mockResolvedValue(context), close: vi.fn().mockResolvedValue(undefined) };
+    const persisted: string[] = [];
+    const result = await runSeekerJourney({
+      passwords: { seeker: secret, referrer: "referrer-secret-canary" }, launch: vi.fn().mockResolvedValue(browser),
+      fetchText: async (url: string) => url.endsWith("/api/health/ready")
+        ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) })
+        : `<meta name="git-commit" content="${"b".repeat(40)}">`,
+      makeDir: async () => {}, persist: async (_path: string, text: string) => { persisted.push(text); },
+    });
+    expect(result.code).toBe(1);
+    expect(result.summary.failureCode).toBe("sign_in_rejected");
+    expect(result.summary.roles[0].signIn).toEqual({
+      ok: false, status: 401, message: "Demo sign-in was rejected",
+      attempts: [{ audience: "seeker", status: 401, identityVerified: false, failureCode: "sign_in_rejected" }],
+    });
+    expect(JSON.stringify(result.summary) + persisted.join("")).not.toContain(secret);
+    expect(JSON.stringify(result.summary) + persisted.join("")).not.toContain("referrer-secret-canary");
+  });
+  it("records an unverified identity without exposing its email", async () => {
+    vi.stubEnv("GITHUB_ACTIONS", "true");
+    vi.stubEnv("GITHUB_EVENT_NAME", "workflow_dispatch");
+    const context = {
+      request: {
+        post: vi.fn().mockResolvedValue({ status: () => 200 }),
+        get: vi.fn().mockResolvedValue({ status: () => 200, json: async () => ({ result: { data: { json: { email: "not-the-demo-identity@example.test" } } } }) }),
+      },
+      close: vi.fn().mockResolvedValue(undefined),
+    };
+    const browser = { newContext: vi.fn().mockResolvedValue(context), close: vi.fn().mockResolvedValue(undefined) };
+    const result = await runSeekerJourney({
+      passwords: { seeker: "seeker-secret-canary", referrer: "referrer-secret-canary" }, launch: vi.fn().mockResolvedValue(browser),
+      fetchText: async (url: string) => url.endsWith("/api/health/ready")
+        ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) })
+        : `<meta name="git-commit" content="${"b".repeat(40)}">`,
+      makeDir: async () => {}, persist: async () => {},
+    });
+    expect(result.code).toBe(1);
+    expect(result.summary.failureCode).toBe("identity_unverified");
+    expect(result.summary.roles[0].signIn.attempts).toEqual([
+      { audience: "seeker", status: 200, identityVerified: false, failureCode: "identity_unverified" },
+    ]);
+    expect(JSON.stringify(result.summary)).not.toContain("not-the-demo-identity@example.test");
+  });
+});
