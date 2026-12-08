@@ -118,12 +118,12 @@ function laneFakeMysql(state) {
       async query(sql, params = []) {
         if (!open) throw fail("LANE_CLOSED", "LANE_HARNESS: query on an ended connection");
         const text = String(sql);
-        const ddl = /^(DROP|CREATE) DATABASE IF (?:NOT )?EXISTS `([^`]+)`$/.exec(text);
+        const ddl = /^(DROP|CREATE) DATABASE IF (?:NOT )?EXISTS `([^`]+)`(?: CHARACTER SET (\w+) COLLATE (\w+))?$/.exec(text);
         if (ddl) {
-          const [, verb, name] = ddl;
+          const [, verb, name, charset = "utf8mb4", collation = "utf8mb4_0900_ai_ci"] = ddl;
           if (verb === "CREATE") {
             if (!state.databases.has(name)) state.databases.set(name, { tables: new Map() });
-            state.record({ ev: "create", database: name });
+            state.record({ ev: "create", database: name, charset, collation });
             return [{ affectedRows: 1 }, undefined];
           }
           const existed = state.databases.has(name);
@@ -201,6 +201,10 @@ function laneFakeChildProcess(state) {
         return done(0, "Error: LANE_INJECTED_REFERENCE_PUSH_FAILURE\n");
       }
       const isBase = schemaPath.includes("migration-base");
+      if (isBase && state.faults.has("base-push-fails")) {
+        state.record({ ev: "fault", fault: "base-push-fails" });
+        return done(0, "Error: LANE_INJECTED_BASE_PUSH_FAILURE\n");
+      }
       if (!load(name, isBase ? state.BASE : state.HEAD)) return done(1, "", `Error: Unknown database '${name}'\n`);
       state.record({ ev: "push", database: name, schema: isBase ? "base" : "head" });
       return done(0, "[✓] Pulling schema from database...\n[✓] Changes applied\n");
@@ -293,6 +297,7 @@ const RUNS = {
   R13: { scenario: "fail-drift", faults: ["cleanup-drop-throws"], note: "cleanup DROP throws, verdict fail (drift)" },
   R14: { scenario: "pass", faults: ["s1-throws", "cleanup-drop-throws"], note: "S1 throws, then the cleanup DROP throws" },
   R15: { scenario: "fail-deploy", faults: ["s2-throws"], note: "OBSERVE ONLY (U9): deploy failed, then S2 throws" },
+  R16: { scenario: "pass", faults: ["base-push-fails"], note: "failed base push resets to the head schema" },
   // FT-*: falsy thrown values (latent corner: no current callee throws one).
   "F-S1-false": { scenario: "pass", faults: ["s1-throws-falsy"], falsy: "false", note: "S1 throws a falsy value (false), verdict pass" },
   "F-S1-zero": { scenario: "pass", faults: ["s1-throws-falsy"], falsy: "zero", note: "S1 throws a falsy value (zero), verdict pass" },
@@ -379,6 +384,9 @@ function factsOf(runId, { status, signal = null, stdout, stderr, summary, events
     stderr,
     summary,
     refCreateSeq,
+    creates: events.filter(event => event.ev === "create"),
+    pushes: events.filter(event => event.ev === "push"),
+    deploys: events.filter(event => event.ev === "deploy"),
     cleanupDrops: events.filter(event => event.ev === "drop" && event.database === REFERENCE && after(event)),
     primaryDropsAfterRef: events.filter(event => event.ev === "drop" && event.database === PRIMARY && after(event)),
     finalDbs: exit ? exit.databases : null,
@@ -532,6 +540,22 @@ for (const item of SETTLED_CASES) {
     assert.deepEqual(subjectViolations[item.id], [], `${item.id} violated:\n- ${subjectViolations[item.id].join("\n- ")}`);
   });
 }
+
+test("[DB-1] every scratch database uses the binary collation before a schema push", () => {
+  for (const [runId, expectedNames] of [["R01", [PRIMARY, REFERENCE]], ["R16", [PRIMARY, PRIMARY, REFERENCE]]]) {
+    const facts = subjectRuns[runId];
+    assert.deepEqual(facts.creates.map(event => event.database), expectedNames, runId);
+    for (const event of facts.creates) {
+      assert.equal(event.charset, "utf8mb4", `${runId}: ${event.database} charset`);
+      assert.equal(event.collation, "utf8mb4_bin", `${runId}: ${event.database} inherited the server default`);
+      assert.ok(facts.pushes.some(push => push.database === event.database && push.seq > event.seq), `${runId}: no schema push after create`);
+    }
+    assert.equal(facts.status, 0, runId);
+    assert.deepEqual(facts.deploys.map(event => ({ run: event.run, ok: event.ok, applied: event.applied })), [
+      { run: 1, ok: true, applied: runId === "R16" ? 0 : 1 }, { run: 2, ok: true, applied: 0 },
+    ], `${runId}: migrations still run twice`);
+  }
+});
 
 test("[H-1] harness: no network, no unexpected SQL or command, an exit record on every run", () => {
   const problems = [];

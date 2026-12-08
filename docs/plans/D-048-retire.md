@@ -677,9 +677,28 @@ entry, existing account continuation, honest recovery, reliable return). Agent
 target: read 2 · act 2 = 4/4 through the same accessible browser controls and user
 grant. These are acceptance targets, not fabricated measured or production passes.
 
+### December 8 make-green continuation
+
+`Codex GPT-6 · e544` continues the published #2356 carrier from `ff25e346a`
+against main `b34b0e806`, retaining §5d and D-466–D-478/D-480. Exact CI
+[47968411721](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47968411721)
+fails before startup at immutable 0137 line 313. Native local MySQL 8.0.46
+reproduces that failure with the server default `utf8mb4_0900_ai_ci`; the
+new process regression also fails on that inherited default.
+
+Continue 64f8's announced generator scope (coordination comment 7498105217):
+`scripts/e2e-server.mjs` must create primary, fallback and reference scratch
+schemas as `utf8mb4` / `utf8mb4_bin` before Drizzle pushes. Add the matching
+process assertions in `scripts/migrationGateCleanup.test.ts`; retain all
+cleanup, definite-failure and second-pass idempotency checks. Register those
+two supporting paths only. This corrects local/CI setup without changing
+0137, any migration checksum, production database, deployment gate or auth.
+No dependency, environment key or exported API changes. Candidate captures,
+full gate, exact required CI and canonical dark-route acceptance remain open.
+
 ## Status
 
-- D-048-K-kit-company-claim-signin: make-green — GPT-6.1 Sol · 64f8 — 2026-12-08 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), takeover `75ea87b49`, main `27afc941d` integrated; [CI 47893304330](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47893304330) isolated BRIEF 10,633-byte contract failure, typecheck/build/e2e passed; nine focused files / 124 tests pass (43.94s); brief repair, merged validation/captures/required CI/canonical acceptance in progress; registry `todo`.
+- D-048-K-kit-company-claim-signin: make-green — Codex GPT-6 · e544 — 2026-12-08 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), takeover `ff25e346a`, main `b34b0e806`; inherited 0137 scratch-collation failure reproduced by real MySQL and process regression; generator repair, full gate, candidate captures and canonical acceptance in progress; registry `todo`.
 - D-048-K-kit-saved-alerts: in progress — GPT-6.1 Sol · dd2c — 2026-12-06 — takeover [`75c116311`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/75c116311); integrated main `9bbe35a94`; implementation and full acceptance pending, registry remains `todo`.
 - D-048-K-kit-plans-legacy: boundary checkpoint — GPT-6.1 Sol · 0278 — 2026-12-06 — PR #2141, takeover `8dfb23fb9`, integrated HEAD `96a9a7bcd`; `c52f88054` checkout implementation/tests preserved. Exact missing registration reproduced red (1 failed/2 passed), repaired; 3 focused suites / 30 tests pass (34.00s), TypeScript and diff check pass. Concurrent supporting-component migration, integrated CI/build, 1280/390 captures and canonical acceptance remain open (§5c).
 - D-048-K-kit-privacy-link: make-green — Cline GPT-6 · 1115 — 2026-12-06 — takeover `6d6e3475d`, PR #2208; preserved `c97e365de` and 1280/390 evidence while integrating main `b31e5586d`. Reproduced the missing `TrustPrivacy.tsx` registry entry (1 failed/2 passed), registered only that moved surface, then passed 5 suites/111 tests, typecheck, legal-source parity and token/migration/deploy audits. Fresh 1280/390 browser checks pass visible focus, Enter to `/settings`, 40/44px targets and zero overflow; build/full-suite, exact-head CI and canonical acceptance pending.

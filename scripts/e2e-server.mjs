@@ -50,7 +50,8 @@ async function resetDatabase(db, { drop }) {
   const connection = await mysql.createConnection({ host: db.host, port: db.port, user: db.user, password: db.password });
   try {
     if (drop) await connection.query(`DROP DATABASE IF EXISTS \`${db.name}\``);
-    await connection.query(`CREATE DATABASE IF NOT EXISTS \`${db.name}\``);
+    // Drizzle inherits table defaults; match the deployed migrations' binary contract.
+    await connection.query(`CREATE DATABASE IF NOT EXISTS \`${db.name}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`);
   } finally { await connection.end(); }
 }
 
