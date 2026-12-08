@@ -13,6 +13,7 @@ import { readApiJson } from "@/lib/apiResponse";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 import { applySeo, jobsJsonLd } from "@/lib/seo";
 import { cn } from "@/lib/utils";
+import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
 import { DiscoveryFrame } from "./DiscoveryFrame";
 import { emptyBody, JobsCatalogAnswer, searchCatalog, type CatalogAnswer } from "./JobsCatalogAnswer";
@@ -32,6 +33,7 @@ function jobMetadata(job: JobRow) {
 export default function GoalJobs() {
   const { isSignedIn, openSignIn } = useAuth();
   const [, go] = useLocation();
+  const recordReach = useReachTelemetry();
   // SEO contract (as on the kit page): /jobs?q={term} seeds the search and
   // /jobs?job={id} selects and scrolls to that role.
   const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -114,6 +116,10 @@ export default function GoalJobs() {
   const pasteInstead = () => { localStorage.setItem("skipwait-job-source", "sample"); go("/start"); };
 
   const requestReferral = (job: JobRow) => handOff(job.targetRoleUrl);
+  const requestCatalogReferral = (companySlug: string, roleUrl: string) => {
+    if (searched.query.trim()) recordReach({ kind: "directory", slug: companySlug });
+    handOff(roleUrl);
+  };
   const handOff = (roleUrl: string | null | undefined) => {
     if (!isValidTargetRoleUrl(roleUrl)) { setNotice("We could not use this job link. Open the role on the careers site and paste its link instead."); return; }
     try {
@@ -165,7 +171,7 @@ export default function GoalJobs() {
       <div className="mt-6 max-w-2xl">
         {jobs.length > 0
           ? <GoalEmptyState className="px-0 max-gdesk:px-0" title="No jobs match. Try a broader search." body={emptyBody(searched.location)} />
-          : <JobsCatalogAnswer query={searched.query} location={searched.location} answer={catalog} onRetry={() => { void loadJobs(); }} onAsk={handOff} />}
+          : <JobsCatalogAnswer query={searched.query} location={searched.location} answer={catalog} onRetry={() => { void loadJobs(); }} onAsk={requestCatalogReferral} />}
         <div className="mt-4">
           <GoalNextStep reason="Have the employer’s job link? Paste it and request a referral for that role.">
             <div className="mt-4"><GoalButton variant="primary" onClick={pasteInstead}>Paste a job link</GoalButton></div>

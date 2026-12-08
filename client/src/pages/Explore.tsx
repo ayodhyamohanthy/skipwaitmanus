@@ -42,6 +42,7 @@ import { useAskComposer } from "./explore/useAskComposer";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
+import { useReachTelemetry } from "./explore/reachTelemetry";
 import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
 import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
 import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
@@ -59,6 +60,7 @@ export default function Explore() {
   const [, navigate] = useLocation();
   const search = useSearch();
   const directory = useCompanyDirectory();
+  const recordReach = useReachTelemetry();
   const companies = directory.data?.companies;
 
   const [selectedSlug, setSelectedSlug] = useState<string | null>(() => new URLSearchParams(search).get("company"));
@@ -103,6 +105,9 @@ export default function Explore() {
   };
   useEffect(() => () => { if (closeTimer.current !== null) window.clearTimeout(closeTimer.current); }, []);
   const selectCompany = (slug: string) => {
+    // Shared by Find, directory rows and job-result actions: count only here,
+    // not again in the nested openJobLink/findCompany callbacks.
+    if (query.trim()) recordReach({ kind: "directory", slug });
     clearCloseTimer();
     if (formCompany.current !== slug) {
       formCompany.current = slug;
@@ -421,6 +426,7 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
   const [dismissed, setDismissed] = useState(false);
   // A discovered (worldwide, not-in-directory) candidate the seeker picked; it confirms before acting.
   const [confirm, setConfirm] = useState<DiscoveredCompany | null>(null);
+  const recordReach = useReachTelemetry();
   const tracked = useRef<string | null>(null);
   const { status, suggestions, discovered, query } = search;
   // Only Explore knows whether the directory also has no row for the query.
@@ -442,6 +448,10 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
   }, [query, options.length, noMatch]);
 
   const choose = (option: (typeof options)[number]) => {
+    if (value.trim()) {
+      if (option.kind === "directory") recordReach({ kind: "directory", slug: option.item.slug });
+      else if (option.item.reachWitness) recordReach({ kind: "discovered", domain: option.item.domain, witness: option.item.reachWitness });
+    }
     if (option.kind === "directory") onOpen(option.item.slug);
     else setConfirm(option.item);
   };

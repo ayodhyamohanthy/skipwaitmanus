@@ -1660,7 +1660,7 @@
       "lane": "reach-ui",
       "branch": "agent/queue/reach-ui-completion",
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-480",
       "dependsOn": [
         "REACH-backend"
       ],

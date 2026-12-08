@@ -49,6 +49,23 @@ describe("explicit reach actions", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it("keeps the selected company and action unchanged while authentication is pending", async () => {
+    const pending = Promise.withResolvers<string | null>();
+    token.mockReturnValue(pending.promise);
+    const action = createReachAction(company, false);
+    if (!action) throw new Error("Expected the explicit selection to be admitted");
+    const recording = recordReachAction(action, token);
+    const { actionId, actionAt } = action;
+    expect(Reflect.set(action.company, "slug", "another-company")).toBe(false);
+    expect(Reflect.set(action, "actionId", crypto.randomUUID())).toBe(false);
+    pending.resolve(null);
+    await recording;
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body))).toEqual({
+      version: 1, actionId, actionAt, company, distinctAllowed: false,
+    });
+  });
+
   it("sends only discovered domain/proof, and safely skips missing proof", async () => {
     const discovered = { kind: "discovered", domain: "acme.example", witness: `proof.${"a".repeat(64)}` } as const;
     await recordReachAction(createReachAction(discovered, false), token);

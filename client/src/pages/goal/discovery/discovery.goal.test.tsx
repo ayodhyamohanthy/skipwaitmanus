@@ -8,6 +8,7 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as ReachModule from "@shared/reach";
 import { assertGoalPage } from "@/test/goalPageContract";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 import JobExplorer from "../../JobExplorer";
@@ -15,8 +16,10 @@ import OpportunityWall from "../../OpportunityWall";
 import GoalWall, { GOAL_PAGE as WALL_GOAL } from "./GoalWall";
 import GoalJobs, { GOAL_PAGE as JOBS_GOAL } from "./GoalJobs";
 
-const { auth, go } = vi.hoisted(() => ({ auth: { isSignedIn: false }, go: vi.fn() }));
-vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: auth.isSignedIn }), SignInButton: ({ children }: { children: React.ReactNode }) => children }));
+const { auth, go, reach, getToken } = vi.hoisted(() => ({ auth: { isSignedIn: false }, go: vi.fn(), reach: { enabled: false }, getToken: vi.fn<() => Promise<string | null>>() }));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: auth.isSignedIn, getToken }), SignInButton: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock("@shared/reach", async original => ({ ...await original<typeof ReachModule>(), get REACH_TELEMETRY_ENABLED() { return reach.enabled; } }));
+vi.mock("@/lib/sentry", () => ({ captureClientError: vi.fn() }));
 vi.mock("wouter", () => ({ Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>, useLocation: () => ["/", go] }));
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
 vi.mock("sonner", () => ({ toast: vi.fn() }));
@@ -55,6 +58,7 @@ const searchAnswer = (query: string, hits: Json[] = []) => ({ kind: "job-title",
 function stubJobs({ list = jobs, jobsStatus = 200, saved = [] as number[], toggleStatus = 200, catalog = [] as Json[], searchStatus = 200 } = {}) {
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    if (url === "/api/search/company-resolution") return { ...ok({ ok: true }), status: 202 };
     if (url.startsWith("/api/search?")) return searchStatus === 200 ? ok(searchAnswer(new URL(url, "https://x.example").searchParams.get("q") ?? "", catalog)) : fail({ error: "We could not search right now" }, searchStatus);
     if (url.startsWith("/api/saved-roles/")) return toggleStatus === 200 ? ok({ saved: init?.method === "PUT" }) : fail({ error: "We could not update your saved roles" });
     if (url === "/api/saved-roles") return ok({ saved: saved.map(jobId => ({ jobId })) });
@@ -64,8 +68,8 @@ function stubJobs({ list = jobs, jobsStatus = 200, saved = [] as number[], toggl
   return fetch;
 }
 
-beforeEach(() => { localStorage.clear(); auth.isSignedIn = false; window.history.replaceState(null, "", "/"); });
-afterEach(() => { cleanup(); go.mockClear(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
+beforeEach(() => { localStorage.clear(); auth.isSignedIn = false; reach.enabled = false; getToken.mockReset().mockResolvedValue(null); window.history.replaceState(null, "", "/"); });
+afterEach(() => { cleanup(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
 
 describe("goal /wall", () => {
   it("meets the goal-page contract through the default route with no flag override", async () => {
@@ -339,6 +343,58 @@ describe("goal /jobs", () => {
     expect(go).toHaveBeenCalledWith("/start");
   });
 
+  it("records the chosen catalog company once per deliberate referral gesture without delaying its draft handoff", async () => {
+    reach.enabled = true;
+    window.history.replaceState(null, "", "/jobs?q=engineer");
+    const fetch = stubJobs({ list: [], catalog: [catalogHit(), catalogHit({ id: 902, companySlug: "example-labs", applyUrl: "https://jobs.example.org/data-engineer" })] });
+    const pending = Promise.withResolvers<string | null>();
+    getToken.mockReturnValue(pending.promise);
+    render(<GoalJobs />);
+    const buttons = await screen.findAllByRole("button", { name: "Ask for a referral" });
+    const events = () => fetch.mock.calls.filter(([url]) => url === "/api/search/company-resolution");
+    expect(events()).toHaveLength(0);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search roles" }), { target: { value: "" } });
+    fireEvent.click(buttons[1]);
+    expect(go).toHaveBeenCalledWith("/start");
+    expect(readReferralDraft()?.targetUrl).toBe("https://jobs.example.org/data-engineer");
+    expect(events()).toHaveLength(0);
+    pending.resolve(null);
+    await waitFor(() => expect(events()).toHaveLength(1));
+    const first = JSON.parse(String(events()[0]?.[1]?.body));
+    expect(first).toEqual({ version: 1, actionId: expect.any(String), actionAt: expect.any(String), company: { kind: "directory", slug: "example-labs" }, distinctAllowed: false });
+    fireEvent.click(buttons[1]);
+    await waitFor(() => expect(events()).toHaveLength(2));
+    expect(JSON.parse(String(events()[1]?.[1]?.body)).actionId).not.toBe(first.actionId);
+    expect(go).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["disabled", "essential"] as const)("preserves catalog referral navigation with %s collection", async control => {
+    reach.enabled = control !== "disabled";
+    if (control === "essential") localStorage.setItem("skipwait:cookie-consent", "essential");
+    window.history.replaceState(null, "", "/jobs?q=engineer");
+    const fetch = stubJobs({ list: [], catalog: [catalogHit()] });
+    render(<GoalJobs />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ask for a referral" }));
+    expect(readReferralDraft()?.targetUrl).toBe("https://careers.synthetic.example/jobs/901");
+    expect(go).toHaveBeenCalledWith("/start");
+    expect(getToken).not.toHaveBeenCalled();
+    expect(fetch.mock.calls.some(([url]) => url === "/api/search/company-resolution")).toBe(false);
+  });
+
+  it.each(["", "?q=designer"])("never infers a posted role's company from its name or careers URL (%s)", async search => {
+    reach.enabled = true;
+    window.history.replaceState(null, "", `/jobs${search}`);
+    const fetch = stubJobs();
+    render(<GoalJobs />);
+    await screen.findByRole("heading", { level: 3, name: "Senior Product Designer" });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search roles" }), { target: { value: "typed but not searched" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Backend Engineer/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Senior Product Designer/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Request a referral" }));
+    expect(go).toHaveBeenCalledWith("/start");
+    expect(fetch.mock.calls.some(([url]) => url === "/api/search/company-resolution")).toBe(false);
+  });
+
   it("with no search yet, asks for a role or company instead of saying no jobs match", async () => {
     const fetch = stubJobs({ list: [] });
     const { container } = render(<GoalJobs />);
@@ -370,6 +426,7 @@ describe("goal /jobs", () => {
   });
 
   it("says plainly when the careers-site search fails, with a retry, never as no match", async () => {
+    reach.enabled = true;
     window.history.replaceState(null, "", "/jobs?q=engineer");
     const fetch = stubJobs({ list: [], searchStatus: 500 });
     render(<GoalJobs />);
@@ -379,6 +436,7 @@ describe("goal /jobs", () => {
     const before = fetch.mock.calls.filter(([url]) => String(url).startsWith("/api/search")).length;
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(fetch.mock.calls.filter(([url]) => String(url).startsWith("/api/search")).length).toBeGreaterThan(before));
+    expect(fetch.mock.calls.some(([url]) => url === "/api/search/company-resolution")).toBe(false);
   });
 
   it("at 390px deep-link, selects job 12 of 12 and places its commit action in view above the list", async () => {
