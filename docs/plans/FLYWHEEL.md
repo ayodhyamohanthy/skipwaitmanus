@@ -67,7 +67,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 - FLYWHEEL-colleague-invite-release: in progress — GPT-6.1 Sol · e063 — 2026-12-07 — [task carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-colleague-invite-release); 136 focused tests pass; CI/enabled proof/24 h watch pending.
 - FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
 - FLYWHEEL-supply-contracts: in progress — GPT-6.1 Sol · 96b3 — 2026-12-06 — contracts/419 compatibility tests, typecheck/build/audits pass; full suite incomplete (exit 143); isolation 195 pass/6 fail vs baseline 199/2, two matched failures; final three-file check 27/5, all four disputed cases still fail; exact-head CI/runtime pending; switch false.
-- FLYWHEEL-supply-ui: built — GPT-6.1 Sol · 1f04 — 2026-12-08 — default-off summary/terms; 149 focused tests, typecheck, token audit, design detector and 18 local captures pass on [the retained carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-supply-ui); required CI and composed live activation remain unverified.
+- FLYWHEEL-supply-ui: MAKE GREEN — GPT-6.1 Sol · b114 — 2026-12-08 — retained [PR #2370](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2370), claim `8f3ad4f7c3`; exact CI passes typecheck/units/build but fails inherited 0137 before startup; shared repair `BUG-2366` remains required, switch false.
 
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
@@ -462,4 +462,35 @@ existing multi-section phone layout is not claimed as a one-screen redesign or
 a platform-wide 10/10 journey. Required CI, actual API attribution, money behavior
 and activation remain separately unverified; the shared switch stays false.
 
+
+### 8.8 Exact-CI prerequisite, December 8 (GPT-6.1 Sol · b114)
+
+Official MAKE GREEN takeover `8f3ad4f7c3` retains implementation `699fcaaadb`
+and PR #2370. Current main `2241271122` is already integrated. Instructions,
+decisions through D-480, the prior packet/PR handoff and actual source/callers
+were read; original-checkout changes were untouched. Each isolated worktree
+immediately linked the requested existing dependencies; no install occurred.
+
+[Exact-head CI 48000277974](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48000277974)
+passes typecheck, all three unit shards/aggregate and production build. Its
+only failed job is `e2e journeys`: before app startup, the base-schema/deploy
+preflight refuses immutable `0137_board_discovery.sql:313` with MySQL error
+3141. The earlier run `47984441836` failed at the same boundary. Candidate
+and main have identical blobs for that SQL, `drizzle/schema.ts` and
+`scripts/e2e-server.mjs`; this task adds no schema or migration behavior.
+
+The announced scratch-schema work on #2356 is now being retained/completed by
+the official [BUG-2366 carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366).
+Preserve its ownership, immutable migration and failure controls; do not add a
+second repair or weaken CI in this UI row. No task-owned code defect is shown
+by the failed job, so this continuation changes no runtime code or switch.
+Focused/current browser evidence belongs in the PR once observed. Protected
+landing still requires the actual shared repair and green exact-head CI;
+backend attribution, reward execution and canonical activation/watch remain
+separate unverified release obligations.
+
+Human, reference lock and the 10/10 precheck remain §8.7: voluntary sharing,
+explicit reward conditions and private validated totals in the existing Goal
+surface. A passing component check cannot certify the future backend or
+remove the inherited migration failure.
 
