@@ -67,6 +67,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 - FLYWHEEL-colleague-invite-release: in progress — GPT-6.1 Sol · e063 — 2026-12-07 — [task carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-colleague-invite-release); 136 focused tests pass; CI/enabled proof/24 h watch pending.
 - FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
 - FLYWHEEL-supply-contracts: in progress — GPT-6.1 Sol · 96b3 — 2026-12-06 — contracts/419 compatibility tests, typecheck/build/audits pass; full suite incomplete (exit 143); isolation 195 pass/6 fail vs baseline 199/2, two matched failures; final three-file check 27/5, all four disputed cases still fail; exact-head CI/runtime pending; switch false.
+- FLYWHEEL-supply-ui: built — GPT-6.1 Sol · 1f04 — 2026-12-08 — default-off summary/terms; 149 focused tests, typecheck, token audit, design detector and 18 local captures pass on [the retained carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-supply-ui); required CI and composed live activation remain unverified.
 
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
@@ -408,3 +409,57 @@ the approved temporary `flywheel-supply-contracts-96b3-logs/` directory; the
 last run is `focused-three-changed-20261206-final.log`. The full gate remains
 incomplete, not green. Exact-head required CI, real-MySQL supply behavior and
 runtime activation remain pending; `SUPPLY_REWARD_V2_ENABLED` stays false.
+
+### 8.7 Supply UI execution boundary (December 8, GPT-6.1 Sol · 1f04)
+
+Read current main `b34b0e806`, takeover `c5b10f64d`, the retained marker/merge-only
+history, brief/instructions, PRD, continuity, collaboration, gate and decisions
+through D-480. There was no implementation or PR to inherit. The UI consumes
+only the existing strict aggregate contract at `/api/supply-rewards/me`, with
+account-scoped, uncached React Query state and sanitized load failures. No
+backend, money rule, migration, dependency, environment key or switch changes.
+
+Human: a seeker inviting someone wants useful reach without pressure or a
+surprise reward condition. Uncertainty reduction and autonomy (Hirsh, Mar &
+Peterson 2012; Ryan & Deci 2000, `docs/PSYCHOLOGY.md`) require the first-decision,
+company/month cap, 90-day and non-refundable terms before sharing, explicitly
+separate from the unchanged friend-link reward. Only private aggregates show.
+
+Reference lock: Operate mode in the existing Goal share hub and colleague-invite
+states; white canvas, hairlines, Instrument Sans, GoalNum figures and one black
+copy commit. Bundled Refero craft guidance supplies semantic definitions,
+announced async states, wrapping and named 44px recovery controls. No new visual
+world, imagery, animation, token or nested cards. 10/10 precheck: loading/error
+never invent zero; offline hides stale figures; account changes cancel the old
+read; schema violations reveal no private fields; all states remain operable at
+1280/390/320 and with keyboard/screen-reader names. Composed backend, live release,
+activation and the 24-hour watch remain with the existing downstream rows.
+
+Local proof: `LANG=en_US.UTF-8 pnpm vitest run client/src/pages/goal/seeker-small/shareHubGoal.test.tsx client/src/pages/shareHub.test.tsx shared/supplyReward.test.ts client/src/test/goalPagesBoundary.test.ts --maxWorkers=1`
+passes 4 files / 149 tests, exit 0. This covers legacy/off behavior, sign-in,
+loading/zero/populated, HTTP 401/404/503, network/strict-schema refusal, explicit
+retry, offline suppression and late account-switch responses. An earlier run
+timed out during startup with no results; it is not recorded as a pass.
+`pnpm exec tsc --noEmit --incremental false` exits 0; the token audit passes
+523 files / 233 approved tokens and the scoped Impeccable detector returns `[]`.
+
+The [18 captures](../../design/goal-ui/captures/supply-reward/ui-1f04/) show
+off/loading/zero/populated/error/offline at each of 1280/390/320. Real Goal code,
+styles and controls ran in Chromium with a throwaway auth/flag transform and
+fictional local HTTP responses, not a real sign-in or backend implementation.
+Viewport/client/scroll widths match in every capture and each page has one black
+commit. Browser offline mode hides all definitions; reconnect restores them at
+1280/390, while one 320 reconnect required the visible explicit retry. Keyboard
+focus + Enter also recovers the 503 state. The accessibility tree exposes the
+named region, heading, definition list and UTC expiry. No contact is messaged.
+
+Gauge: intent 2 · win 2 · trust 2 · return 1 = 7/8 for this UI slice; the existing
+alerts/push/release rows still own return and composed live proof. Agent: read 2
+· act 2 = 4/4 at private UI scope: schema-bound self-only read and named keyboard
+controls; no public indexing or broader agent authority. Consent-gated,
+field-free `journey_supply_rewards_viewed` measures successful views. The page's
+existing multi-section phone layout is not claimed as a one-screen redesign or
+a platform-wide 10/10 journey. Required CI, actual API attribution, money behavior
+and activation remain separately unverified; the shared switch stays false.
+
+

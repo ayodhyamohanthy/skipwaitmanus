@@ -2241,3 +2241,55 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Receipt: main `27afc941d`, official SHARE-api claim `d77307463`; current instructions, prior packet/source and merged #2158 (`60fc6f237` / `67f112bbb`) inspected. D-427/D-430, the December 7 publication ruling and D-480 preserve exact consent, native privacy and independent runtime proof. #2158's own body explicitly leaves the store/models/eligibility/MySQL work unfinished; those source modules are absent. No API runtime is supplied by this receipt.
 - D-189 and D-373 (6), 10/10 constraints: a merged partial carrier must not hide its remaining output or make a downstream dependency look complete. Apply only the fresh storage carrier, retain every ID/order/lane/owns/dependency and keep the API's claim/branch. D-480 remains 9/10: removing queue dead ends never waives current storage or consent proof. Same-session review on [#2361](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2361) already covers D-213–D-235 and the first-five open-row constraints; retain cursor D-236 without repeating or reopening historical holds.
 - Human: the seeker wants network reach without changing what they agreed to publish; the employee expects a voluntary native review. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require durable consent and honest unavailable states, not a mocked store or a kind tag treated as authorization. Strongest counterargument: a fresh branch alone cannot implement the missing store or resolve original-publication binding; both remain explicit build/acceptance obligations. No new policy, D-ID, schema, API, legal, price, spending, identity or activation change.
+
+### 2026-12-08, GPT-6.1 Sol · 1f04 (supply-reward UI)
+
+- Receipt: main `b34b0e806`, official takeover `c5b10f64d`, the retained
+  `FLYWHEEL-supply-ui` carrier and its marker/merge-only history; current brief,
+  instructions, continuity/collaboration/delegation, PRD/gate, actual board,
+  roadmap, FLYWHEEL packet, shared contract, psychology and design/gauges read.
+  Dependencies are symlinked. No install or package change.
+- D-480 is the only numbered entry newer than the prior ledger coverage:
+  adopted, 9/10. Actual origin claims and bounded retries avoid dead ends;
+  contention and unfinished output remain evidence obligations, not waived gates.
+  D-478 remains 9/10 with its private corroboration floors and own release proof.
+- First five open registry rows: PROCESS-git-stdout-bounds / D-480, 9/10
+  (bounded output must still expose real violations); FEEDBACK migration/API/UI/
+  admin-UI / D-472/D-480, 9/10 (identity/diagnostics consent, durable erasure,
+  accessible failure recovery and real private-storage proof remain mandatory).
+  Registry order is not a claim that all those rows are unbuilt.
+- Next twenty entries from D-236, rated only for surviving constraints after
+  current amendments, not obsolete review/model gates, pricing or pauses:
+
+| Decision | Rating | Remaining constraint and existing proof owner |
+| --- | --- | --- |
+| D-236 | 9/10 | Status text is not a product verdict; current required CI owns landing proof. |
+| D-237 | 9/10 | Preserve carrier output and explicit targets; shared files no longer invent dependencies. |
+| D-238 | 9/10 | Runtime verification conditions stay aligned with production-write safety checks. |
+| D-239 | 9/10 | Required jobs execute their own commands; rename-based runtime changes cannot become docs-only. |
+| D-240 | 9/10 | Partial deployments are checked against each surface's actual expected release. |
+| D-241 | 10/10 constraint | Goal styling remains transitive and audited; this UI uses existing primitives only. |
+| D-245 | 10/10 constraint | Personal sessions need account/session-bound work proof; supply statistics grant no referrer access. |
+| D-246 | 9/10 | Preserve published predecessor work and real ownership; historical sequencing is not reintroduced. |
+| D-248 | 9/10 | Recovery gates retain per-surface checks and exact inventories, never a bypass. |
+| D-251 | 10/10 constraint | A routing receipt proves no product acceptance; D-370 replaces the historical review requirement. |
+| D-253 | 10/10 constraint | Retain genuine privacy findings; no preselected product pass or owner-hold fabrication. |
+| D-255 | 9/10 | Durable capped delivery and retryable owner alerts remain reliability obligations; old pauses are superseded. |
+| D-259 | 9/10 | Endpoint readiness is not page-header release or an observed collection period. |
+| D-260 | 10/10 constraint | Unfixed private findings stay private; coordination cannot publish them as proof. |
+| D-261 | 9/10 | A partial build is not a completed flow; keep actual viewport/error acceptance. |
+| D-263 | 10/10 constraint | Deployment summaries never become an unprotected main writer. |
+| D-264 | 9/10 | Optional coaching stays independently budgeted and released; this UI makes no model call. |
+| D-265 | 9/10 | Current terminology assertions follow the frozen book without changing money behavior. |
+| D-266 | 9/10 | Green empty changes do not prove a deliverable; preserve implementation and exact-CI evidence. |
+| D-267 | 9/10 | Keep genuine binding findings separate from historic routing; present UI earns no backend pass. |
+
+- Action: implement only the existing default-off UI contract. Human autonomy
+  and uncertainty reduction (`docs/PSYCHOLOGY.md`) require accurate unlock/cap/
+  expiry terms, no pressure, no fabricated zeros and no employee identities.
+  Strongest counterargument: a polished dark summary cannot prove first-decision
+  attribution, charging or availability of the future API; existing backend and
+  release rows still own composed MySQL/live proof. No new policy, D-ID, owner
+  call, queue order, price, legal text, money rule or activation. Cursor D-268;
+  earlier review debt remains, not platform-wide 10/10 acceptance.
+
