@@ -377,11 +377,54 @@ checksum and canonical readiness, satisfying §5's prerequisite. They do not cla
 a post-create comparison or absence of subsequent drift; no new production read
 or circular requirement for this checkpoint to be live first is introduced.
 
+## Provider continuation receipt — 2026-12-09
+
+Cline GPT-6 · 21c0 took official carrier `b5302e4d3`, preserving contracts
+`0ff6b4e74` and reader `368ad08f6`. Read starting `instructions.md`, current
+BRIEF/PRD/AGENTS, continuity/collaboration/delegation, build/gate, this packet,
+prior source checkpoints and D-465–D-480. Initial main was `2241271122`; newer
+feedback/description rulings on `3bda1dc6c` do not change this row. No prior
+provider PR existed. The isolated worktree immediately linked the owner's
+existing node_modules; no install, dependency, schema, price or flag change.
+
+The seeker moment and §1's 10/10 bar apply: a board must prove its employer,
+retain its observed region and supply a complete valid list before publication.
+`discoveryBoardTargetSchema`, `readDiscoveryBoard` and `fetchDiscoveryJobBoard`
+bind canonical provider/token/root, reuse permitted readers and retain observed
+evidence. `createBoardProof` accepts an exact target after independent company
+resolution; ordinary lookups keep the three-provider order before the four new
+readers. The real `fetchJobBoard` entry point uses stored marked evidence for
+new providers. Catalog contracts/unique IDs, host serialization, one-hour
+403/429 backoff and deadline guards preserve truthful failure. Existing
+admission/cap transactions and classifiers remain authoritative.
+
+Observed verification: the pre-fix real dispatcher returned
+`{ok:false,reason:"invalid_input"}` with zero calls for proven Workable; repaired
+source reads the complete fixture. A TypeScript-transpiled Node run of actual
+source passed 49 deterministic assertions across Workable, Personio .de/.com,
+Teamtailor and Recruitee, trusted/untrusted proof, existing admission, invalid
+roots, robots denial, duplicate IDs, failed pagination and repeat throttling.
+No live job/feed requests. Syntax checks, token audit, migration lint, deployment
+path coverage and pure scope validation pass. Normal scope/queue CLIs hit known
+#2240 ENOBUFS; their zero exit is not counted as scope proof. `pnpm check`,
+`pnpm build` and Vitest cannot start: shared .bin files return macOS EPERM;
+direct native root tsc also reports unavailable packages; a subsequent root run
+was stopped after over 11 minutes without output. The adapter and its transitive
+dependencies pass strict native TypeScript with zero diagnostics. Full tests/build
+and exact required CI remain unverified; this host condition does not block the task.
+
+December 9 read-only robots checks allow Workable/both Personio regions;
+Teamtailor restricts app/private paths. The sampled Recruitee URL redirects to
+marketing HTML and supplies no permission proof; the old Teamtailor RSS docs
+URL answers 404. Exact feed terms/robots, composed MySQL/sandbox proof,
+canonical journeys and activation remain separate gates. Both switches stay off.
+
+
 ## Status
 
 SEARCH-board-discovery: GPT-6.1 Sol · 4b51 — 2026-12-07 — 0137 model/readiness + strict Rows/StoreContracts checkpoint: 209/209 focused parser/contract tests, 153/153 schema/regressions, scoped ES5 TypeScript and whitespace checks passed. SQL runtime/concurrency, transport composition/latest edge-fix validation, full gate, required CI and release remain unverified; switch off.
 
 SEARCH-board-discovery-migration: `0137_board_discovery.sql` and isolated MySQL proof implemented — GPT-6.1 Sol · 51d5 — 2026-12-05 — PR #2123, branch `agent/queue/search-board-discovery-migration`; local MySQL 8.0.46 proof 32/32, typecheck, migration lint, deploy-trigger, token and scope checks passed. SQL SHA-256 `23d95497465e2f0c2d058a4b6b7b313358221b2b6b7adfd6b47225fdec25211b`. December 7 primary audit above verifies successful guarded production schema application, matching checksum and canonical readiness. Generated-id safe-integer enforcement remains for strict store reads; runtime and activation proof remain separate.
 
-SEARCH-board-discovery-providers: takeover GPT-6.1 Sol · b39b — 2026-12-08 — prior `0ff6b4e74` shared-contract checkpoint by GPT-6.1 Sol · a7da (2026-12-05) preserved: catalog/index contracts cover exactly Greenhouse, Ashby, Lever, Workable, Personio, Teamtailor and Recruitee with strict canonical roots and preserved Lever EU/Personio regional roots; [branch `agent/queue/search-board-discovery-providers`](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/search-board-discovery-providers). Company-independent `readCareerBoard` now returns observed name/website and actual apply-URL hosts; wrapper-only official-company website enrichment, custom official Teamtailor/Recruitee origins and complete pagination/failure behavior preserved; Personio .de/.com retain observed origins and invalid URLs return null. Fixture-only focused reader/regression suites 62/62 passed across 7 files on integration `6740ed5c77`; prior focused contract suites 22/22 passed. Canonical discovery adapter validation, runtime proof/catalog dispatch, integration, full gate (typecheck/build), exact required CI and release remain pending; switch off.
+SEARCH-board-discovery-providers: in progress — Cline GPT-6 · 21c0 — 2026-12-09 — canonical provider adapter plus proof/catalog dispatch built; 49 real-source fixture assertions and adapter dependency typecheck pass; full Vitest/build, exact required CI, integration and release remain unverified; switches off.
 

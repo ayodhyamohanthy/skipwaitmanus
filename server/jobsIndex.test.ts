@@ -211,6 +211,26 @@ describe("D-424 (3) board proof", () => {
     await expect(createBoardProof({ io })(company, { nameTrusted: true })).resolves.toEqual({ state: "degraded", source: null });
   });
 
+  it.each([
+    ["workable", "https://apply.workable.com/acme/", "https://apply.workable.com/api/v1/widget/accounts/acme", { name: "Acme", jobs: [] }],
+    ["personio", "https://acme.jobs.personio.com", "https://acme.jobs.personio.com/xml?language=en", "<workzag-jobs><position><id>1</id><subcompany>Acme</subcompany><name>Engineer</name></position></workzag-jobs>"],
+    ["teamtailor", "https://acme.teamtailor.com", "https://acme.teamtailor.com/jobs.rss", "<rss><channel><title>Acme</title></channel></rss>"],
+    ["recruitee", "https://acme.recruitee.com", "https://acme.recruitee.com/api/offers/", { offers: [{ id: 1, title: "Engineer", company_name: "Acme", careers_url: "https://acme.recruitee.com/o/one" }] }],
+  ] as const)("proves an exact %s target with the existing trusted-name rule", async (provider, boardUrl, feed, payload) => {
+    const { io, urls } = fakeIo({ [feed]: typeof payload === "string" ? { text: { ok: true, text: payload, bytes: payload.length } } : { json: { ok: true, payload, bytes: 1 } } });
+    const lookup = createBoardProof({ io, target: { provider, token: "acme", boardUrl } });
+    expect(await lookup(company, { nameTrusted: true })).toEqual({ state: "listed", source: { provider, boardUrl }, name: "Acme", proof: "name" });
+    expect(await lookup(company, { nameTrusted: false })).toEqual({ state: "none", source: null });
+    expect(urls.filter(url => !url.endsWith("/robots.txt"))).toEqual([feed, feed]);
+  });
+
+  it("admits Workable from independent domain evidence, with the observed name", async () => {
+    const { io } = fakeIo({ "https://apply.workable.com/api/v1/widget/accounts/acme": { json: { ok: true, bytes: 1,
+      payload: { name: "Acme Robotics", jobs: [{ shortcode: "one", title: "Engineer", url: "https://careers.acme.com/one" }] } } } });
+    expect(await createBoardProof({ io })(company, { nameTrusted: false })).toEqual({ state: "listed",
+      source: { provider: "workable", boardUrl: "https://apply.workable.com/acme/" }, name: "Acme Robotics", proof: "domain" });
+  });
+
   it("answers degraded at the deadline and reads nothing more after it", async () => {
     vi.useFakeTimers();
     try {
