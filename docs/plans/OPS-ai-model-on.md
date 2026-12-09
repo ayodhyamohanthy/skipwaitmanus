@@ -26,6 +26,17 @@
 
 **Human (D-454):** a seeker staring at a blank note wants help to sound credible, and fears sounding generic. A draft they edit keeps them in control (self-determination). **Agent (D-443):** an agent acting for the person gets the same drafts under the person's grant.
 
+## Build now with a stand-in provider (D-484)
+
+Row `OPS-ai-model-build` (Tier 2) does everything up to the flip without a real key.
+- Add `scripts/mock-ai-provider.mjs`, a local OpenAI-compatible stand-in serving `POST /v1/chat/completions` with a Bearer check. It returns deterministic replies, and on request a 401, a 500 or a slow reply.
+- Add `server/aiStandIn.test.ts`, which drives every function in `server/ai.ts` through `server/_core/modelRouter.ts` against it: real output when it answers, the fixed fallback on 401, 500 and timeout, and the D-138 durable caps refusing past the limit.
+- Document the dummy values for local runs in `.env.example`: `AI_PROVIDER_BASE_URL=http://localhost:4010/v1`, `AI_PROVIDER_API_KEY=dummy`, `AI_MODEL=stand-in-mini`.
+- Capture each AI surface at 1280 and 390 against the stand-in, showing output labelled as a suggestion the person edits and approves.
+- Never put a dummy value in the Worker secrets or `wrangler.jsonc`. All three values set turn the router on, and every request would then fail.
+
+`OPS-ai-model-on` is then one line: `AI_MODEL` = the owner's deployment name. That follows his two real secrets, then the live check and 24 hours of Sentry.
+
 ## Status
 
 - Dec 9 2026: the owner approved the D-483 (2) Privacy line ("approved, use that privacy line"). It is on `/privacy` (`client/src/pages/TrustPrivacy.tsx`, updated 9 Dec 2026), pinned by `client/src/pages/trustPrivacy.test.tsx`. Step 2 is done. Step 3 remains the owner's.
