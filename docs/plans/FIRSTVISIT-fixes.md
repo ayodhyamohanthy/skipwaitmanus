@@ -126,6 +126,8 @@ A completed referral ended free (balance back to 3 of 3) and a withdrawal after 
 ### 2.22 `FIRSTVISIT-hired-ending` (Tier 2)
 After the seeker marks Hired, the referrer's thread shows "This thread isn't available" and their alert says "Referral progress: Closed", never "Hired"; a thank-you sent without the wall option is readable only in that thread. Keep the thread readable for both people after a terminal outcome, name the outcome truthfully in the alert, and show the thank-you on the referrer's home.
 
+Status (`FIRSTVISIT-hired-ending`, Claude Fable 5.2 · 7f9b, Dec 9 2026): built on `agent/queue/firstvisit-hired-ending`, in review. `GET /api/company-referrals/:id` now serves a closed request to the referrer whose own acceptance is recorded (never after a pass, never on an assignment alone); the résumé stays closed, D-019(e) rule untouched (`server/hiredEnding.test.ts`). The progress alert says "Hired". The home's thank-you card counts notes kept off the wall and links to the inbox without quoting them. A hire stays in the referrer's private record instead of dropping every count to zero (`getPrivateReferrerImpactSummary`, `server/db.referrerImpact.test.ts`). Not changed: the seeker's own lists and thread still label a hire "Closed" (`client/src/components/requests/askView.ts`, `requestModel.ts`, `statusHelp.ts`); that wording is shared with other closed states and needs its own row or the owner's word.
+
 ### 2.23 `FIRSTVISIT-chat-live` (Tier 2)
 A message didn't appear on the other person's open conversation within 45 s, either direction, until reload. Poll the open thread (React Query `refetchInterval`, a few seconds while visible, paused when hidden) or use the existing worker; no new dependency without approval.
 
