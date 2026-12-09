@@ -1,5 +1,14 @@
 # #2386: a phone opening `/#how-it-goes` or `/#fair-rules` lands on the hero
 
+> **This is a salvage branch, not the repair to land.** `Claude Code · a6eb` holds BUG-2386 and has its own repair
+> on the task branch (`useKeepLandingPosition`, pushed Dec 9 09:00Z). This branch keeps a second, independent
+> implementation (`useLandingArrival`) and its measurements, built before that claim by `Claude Fable 5.2 · b6f0`
+> in an owner-directed session, so the work is not lost (the picker's rule for commits on a task another session
+> holds). Both found the same cause. Prefer the holder's repair: it also leaves the browser's own glide alone when
+> it is already under way, a case this implementation does not handle (it still calls `scrollTo` with a recorded
+> mid-glide position, as main does). An independent build of the holder's branch at `47ee44740`, measured with
+> `tools/capture.mjs` from this folder, landed both sections at 390×664, 320×568 and 1280×800 in two runs each.
+
 **Before** (`before-live-*.png`): https://skipwait.me signed out, Dec 9 2026 07:58Z, web `git-commit`
 `6f634b6e5f31d8fafffa13eb1284ed6234698934`, API `/api/health/ready` `f81e12ab9bc079a7685a4fb6d4a3d3c705da0529`
 (ready). A fresh Chromium context per visit, measured 2.5 s after the page mounted. Two runs gave the same numbers.
@@ -87,6 +96,20 @@ open at the top (the browser restores the position). The defect is the first vis
 address.
 
 Regression: `client/src/pages/goal/home/useLandingArrival.test.tsx` (8 of its 14 cases fail on main).
+
+## Tools (`tools/`, Playwright; run from the repository root)
+
+`CHROME_BIN=<path>` picks a Chromium binary; unset, Playwright uses its own. For the local server pass the
+allow-inline switch each tool documents, because its page policy blocks the snapshot's inline scripts and
+production's does not. Never pass it for the live site.
+
+| Tool | What it measures |
+|---|---|
+| `capture.mjs <baseUrl> <before-live\|after> <outDir> [--allow-inline]` | The tables above: both addresses at 390×664, 320×568 and 1280×800, with JavaScript on and off, twice each, with phone captures |
+| `edges.mjs <baseUrl> <label>` | The six further cases |
+| `desktop-visits.mjs <baseUrl> <label> <0\|1> [hash]` | Where `RUNS` fresh desktop visits end |
+| `trace-desktop.mjs <baseUrl> [0\|1] [max]` | The timeline of a desktop visit that lands and of one that does not |
+| `trace-mount.mjs <baseUrl> <label> <width> <height> [path]` | The timeline around the mount with the app held back |
 
 ## Not changed here
 
