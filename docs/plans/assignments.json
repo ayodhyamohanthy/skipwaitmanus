@@ -2615,6 +2615,27 @@
       "note": "Built and journeyed in draft PR #2099 (Claude Code · db76: switch on, 7/7 phone journeys + 201/201 suite green locally). Parked at owner (D-473) because the sole remaining pre-landing gate is the owner's one real-phone home-screen install (D-459, D-434); once the owner confirms, flip back or merge #2099 after exact-head CI. Rollback: the constant back to false. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-486 (Dec 9): owner's real-phone install done; land #2099 (or redo on current main) after exact-head CI."
     },
     {
+      "id": "MOBILE-install-everyone",
+      "title": "Offer every phone visitor to save SkipWait to the home screen: slim dismissible bar after the first search with results or the second visit, the after-success sheet, and a permanent menu item; never on first paint (D-488)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 2,
+      "lane": "mobile-install-everyone",
+      "branch": "agent/queue/mobile-install-everyone",
+      "status": "todo",
+      "syncedTo": "D-488",
+      "dependsOn": [
+        "MOBILE-install-release"
+      ],
+      "owns": [
+        "client/src/components/install/",
+        "client/src/main.tsx",
+        "docs/plans/MOBILE-app-experience.md"
+      ],
+      "note": "Packet section MOBILE-install-everyone. Behind MOBILE_INSTALL_BAR; ships true in its PR after 320/390 captures and phone journeys (Android prompt and iOS steps). Menu item: add the exact menu file to owns before editing it. Review install and landing-to-search numbers after 14 days (D-457).",
+      "epic": "MOBILE-app-experience"
+    },
+    {
       "row": "ROADMAP",
       "tier": 2,
       "status": "todo",
