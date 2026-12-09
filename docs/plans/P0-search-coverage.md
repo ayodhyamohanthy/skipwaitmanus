@@ -95,3 +95,7 @@ It does not read Workday, iCIMS, SmartRecruiters or company-own job APIs. That i
 ## Proof for the whole fix
 
 Rerun the table above after the three rows land and record it here. Each query must show either real jobs or the honest careers-link-plus-request answer, never an empty list presented as the company's board.
+
+## Status
+
+- `P0-title-search`: in review — added `shared/jobTitleTerms.ts` with hyphen/space compound folding, reviewed role synonyms, phrase-first ranking, every-word `AND`-of-`OR` catalog SQL predicates in `server/search.ts` and `server/jobExplorerStore.ts`, and `classifyTextSearchKind` so loose worldwide discovery names (`"SOFEL"` for `"software engineer"`, `"Salesforce"` for `"sales"`) stay `kind: "job-title"` while `"Stripe"` remains `company-name`.
