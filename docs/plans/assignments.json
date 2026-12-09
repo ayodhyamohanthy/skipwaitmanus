@@ -303,6 +303,77 @@
       "note": "Owner, Dec 5 (D-470). Measured Dec 5: one picker run makes 75 REST reads; every session shares one account's 5,000 an hour; it was spent at 11:35 UTC and every session got 403 and STOP. A repeat read with If-None-Match answered 304 and cost nothing; GraphQL has its own allowance (16 of 5,000 used). Cache in the Git common directory, used only on GitHub's own 304 (D-085 unknown rule unchanged). Picker only. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-run-queue (different functions, D-309). Lands on green required CI (D-370)."
     },
     {
+      "id": "P0-search-500",
+      "title": "P0: one failing part (catalog read, gazetteer, job-link preview, a bad row) turns the whole search into a 500 that blames the person's connection",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-search-500.md",
+      "tier": 2,
+      "lane": "p0-search-500",
+      "branch": "agent/queue/p0-search-500",
+      "status": "todo",
+      "syncedTo": "D-499",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/searchRoutes.ts",
+        "server/search.test.ts",
+        "server/jobPlaces.ts",
+        "server/jobPlaceFilter.ts",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/useCompanySearch.ts",
+        "client/src/lib/",
+        "docs/plans/P0-search-500.md"
+      ],
+      "note": "Packet docs/plans/P0-search-500.md (D-499). Reproduce each failing part first; degrade to catalogState unavailable / jobLink null instead of 500; one DB retry; warm gazetteer at boot; client retries once and tells the truth; one Sentry event per failure.",
+      "epic": "P0-search-500"
+    },
+    {
+      "id": "P0-discovered-empty-board",
+      "title": "P0: an empty or unproven job board (apply.workable.com/<name> for Microsoft, Razorpay, Swiggy, Flipkart, Zomato) is shown as the company's board with 0 jobs; treat it as absent and show the careers link plus request",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-search-coverage.md",
+      "tier": 2,
+      "lane": "p0-discovered-empty-board",
+      "branch": "agent/queue/p0-discovered-empty-board",
+      "status": "todo",
+      "syncedTo": "D-500",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/careerBoards.ts",
+        "server/jobSources/careerBoards.test.ts",
+        "server/discoveredJobBoards.ts",
+        "server/discoveredCompanyJobs.ts",
+        "server/discoveredCompanyJobs.test.ts",
+        "client/src/pages/explore/DiscoveredCompanyJobs.tsx",
+        "docs/plans/P0-search-coverage.md"
+      ],
+      "note": "Packet docs/plans/P0-search-coverage.md (D-500). Reproduce with Microsoft/Razorpay fixtures; empty or self-named-only board = absent; bump the 6 h cache key; honest none state with careers link and Request a referral (D-363).",
+      "epic": "P0-search-coverage"
+    },
+    {
+      "id": "P0-title-search",
+      "title": "P0: job-title search matches the exact phrase only ('frontend developer' finds 0) and a loose worldwide name flips title searches into company searches ('software engineer' -> SOFEL)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-search-coverage.md",
+      "tier": 2,
+      "lane": "p0-title-search",
+      "branch": "agent/queue/p0-title-search",
+      "status": "todo",
+      "syncedTo": "D-500",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "shared/jobTitleTerms.ts",
+        "shared/jobTitleTerms.test.ts",
+        "docs/plans/P0-search-coverage.md"
+      ],
+      "note": "Packet docs/plans/P0-search-coverage.md (D-500). Every-word match with hyphen/space folding, reviewed synonym list, phrase-first ranking; kind = company only on an exact or prefix discovered name. Shares server/search.ts with P0-search-500 (D-314: second lander merges main).",
+      "epic": "P0-search-coverage"
+    },
+    {
       "id": "SEARCH-careers-site-release",
       "title": "Turn on the built careers-site check and the \"Open <company>'s careers page\" link (CAREERS_SITE_ENABLED true), with a sandbox run, captures at 1280/390 and a 24 h Sentry watch",
       "row": "ROADMAP",
@@ -311,7 +382,7 @@
       "lane": "search-careers-site-release",
       "branch": "agent/queue/search-careers-site-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-500",
       "dependsOn": [
         "SEARCH-careers-site-detect"
       ],
@@ -324,8 +395,40 @@
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false); D-459: a built switch with no release row stays off. Flip only after the sandbox check in the packet. Rollback: CAREERS_SITE_ENABLED = false. D-496: moved to the top; the sandbox proof includes go-neutrinos (Neutrinos) at 1280 and 390. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false); D-459: a built switch with no release row stays off. Flip only after the sandbox check in the packet. Rollback: CAREERS_SITE_ENABLED = false. D-496: moved to the top; the sandbox proof includes go-neutrinos (Neutrinos) at 1280 and 390. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-500: moved up behind P0-discovered-empty-board and P0-title-search.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-jobs-index-release",
+      "title": "Turn on the worldwide jobs index sweep (JOBS_INDEX_ENABLED true) after sandbox multi-company title-search proof and 24 h Sentry watch (D-432, D-465, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-jobs-index-release",
+      "branch": "agent/queue/search-jobs-index-release",
+      "status": "todo",
+      "syncedTo": "D-500",
+      "dependsOn": [
+        "SEARCH-jobs-index",
+        "SEARCH-board-conditional-reads"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/jobsIndex.ts",
+        "shared/jobsIndex.test.ts",
+        "server/jobsIndex.ts",
+        "server/jobsIndex.test.ts",
+        "server/jobsIndexSweep.test.ts",
+        "e2e/jobs-index.e2e.ts",
+        "design/goal-ui/captures/search-jobs-index/**",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/PRD.md",
+        "AGENTS.md"
+      ],
+      "note": "D-475 (5); December 9 D-200 unblock: #2271's merged conditional reads have green final-head/main CI and exact API convergence. Keep #2362 and the dependency edge; prove isolated MySQL concurrent admission at the daily boundary, replay/rollback and enabled sweep -> catalog sync -> title search across >2 companies. Repair jobsIndex.ts only on reproduced evidence; a necessary schema change gets a migration-first handoff. JOBS_INDEX_ENABLED stays false until sandbox, final runtime CI, canonical and 24 h acceptance. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-500: moved up behind P0-discovered-empty-board and P0-title-search."
     },
     {
       "id": "JOBS-neutrinos-board",
@@ -347,6 +450,33 @@
       ],
       "note": "Packet docs/plans/JOBS-neutrinos.md (D-496). Needs network access to neutrinos.com (the cloud egress proxy refused it for the registering session; the live-QA Actions runner can read it). Respect robots and board terms (D-452).",
       "epic": "JOBS-neutrinos"
+    },
+    {
+      "id": "SEARCH-company-typos",
+      "title": "Company name typos: autocorrect a clear match (\"Showing results for X · Search instead for Y\") and \"Did you mean\" suggestions, in company search, universal search and the public MCP",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-company-typos.md",
+      "tier": 2,
+      "lane": "search-company-typos",
+      "branch": "agent/queue/search-company-typos",
+      "status": "todo",
+      "syncedTo": "D-498",
+      "dependsOn": [],
+      "owns": [
+        "server/companySearch.ts",
+        "server/companySearch.test.ts",
+        "shared/companyTypos.ts",
+        "shared/companyTypos.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/searchRoutes.ts",
+        "server/companyDirectoryRoutes.ts",
+        "shared/search.ts",
+        "client/src/pages/explore/",
+        "docs/plans/SEARCH-company-typos.md"
+      ],
+      "note": "Packet docs/plans/SEARCH-company-typos.md (D-498). Correction only when the existing match finds nothing; additive response fields; one-tap 'Search instead'; no invented companies; no new dependency; captures at 1280 and 390.",
+      "epic": "SEARCH-company-typos"
     },
     {
       "id": "P0-email-code-server",
@@ -3967,38 +4097,6 @@
       ],
       "note": "Owner, Dec 1: 'linkedin like search ... should get all job links'. D-424 (3) proof or careers-site detection -> D-423 directory admission + verified companyJobSources -> existing catalog sync. <=200 companies/day rising to 1,000 then 5,000 on the D-465 (5) ladder, robots-respecting, JOBS_INDEX_ENABLED off. A needed column becomes a separate Tier 1 migration row first.",
       "epic": "ROADMAP"
-    },
-    {
-      "id": "SEARCH-jobs-index-release",
-      "title": "Turn on the worldwide jobs index sweep (JOBS_INDEX_ENABLED true) after sandbox multi-company title-search proof and 24 h Sentry watch (D-432, D-465, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/SEARCH-every-company.md",
-      "tier": 2,
-      "lane": "search-jobs-index-release",
-      "branch": "agent/queue/search-jobs-index-release",
-      "status": "todo",
-      "syncedTo": "D-497",
-      "dependsOn": [
-        "SEARCH-jobs-index",
-        "SEARCH-board-conditional-reads"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "shared/jobsIndex.ts",
-        "shared/jobsIndex.test.ts",
-        "server/jobsIndex.ts",
-        "server/jobsIndex.test.ts",
-        "server/jobsIndexSweep.test.ts",
-        "e2e/jobs-index.e2e.ts",
-        "design/goal-ui/captures/search-jobs-index/**",
-        "docs/plans/SEARCH-every-company.md",
-        "docs/plans/assignments.json",
-        "docs/DECISIONS.md",
-        "docs/plans/DECISION-REVIEW.md",
-        "docs/PRD.md",
-        "AGENTS.md"
-      ],
-      "note": "D-475 (5); December 9 D-200 unblock: #2271's merged conditional reads have green final-head/main CI and exact API convergence. Keep #2362 and the dependency edge; prove isolated MySQL concurrent admission at the daily boundary, replay/rollback and enabled sweep -> catalog sync -> title search across >2 companies. Repair jobsIndex.ts only on reproduced evidence; a necessary schema change gets a migration-first handoff. JOBS_INDEX_ENABLED stays false until sandbox, final runtime CI, canonical and 24 h acceptance. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "SEARCH-board-validator-migration",
