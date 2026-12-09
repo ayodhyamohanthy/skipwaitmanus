@@ -329,6 +329,26 @@
       "note": "Refs #2240, D-480 (4)(a). Reuse scripts/provenanceGitOutput.mjs (64 MiB cap) instead of bare 1 MiB execFileSync(\"git\") and add red-first >1.2 MiB large-registry violation regressions."
     },
     {
+      "id": "CI-password-limiter-test-clock",
+      "title": "The password sign-in and reset limiter tests count on a pinned clock, so required CI no longer fails when a run crosses a limiter window (#2249)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/CI-password-limiter-test-clock.md",
+      "tier": 2,
+      "lane": "ci-password-limiter-test-clock",
+      "branch": "agent/queue/ci-password-limiter-test-clock",
+      "status": "todo",
+      "syncedTo": "D-483",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/_core/passwordSignIn.test.ts",
+        "server/passwordReset.test.ts",
+        "docs/plans/CI-password-limiter-test-clock.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Refs #2249. Test harness only: the two files' apps answer on a pinned clock and one regression in each replays the window crossing. No change to the password routes, the limiter or any existing assertion."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
@@ -873,7 +893,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-chat-live",
       "title": "Chat messages appear on the other person's open conversation within seconds",
@@ -2351,6 +2371,28 @@
       "note": "D-474, packet §4. End-to-end journey from bottom-left Claim offer -> /plans?offer=early-bird -> Chargebee checkout, referrer suppression check on /queue and /referrer-home, captures at 1280, 390 and 320 across landing, /explore, /pricing and /plans with 0 axe violations and 0px horizontal overflow, flips EARLY_BIRD_OFFER_ENABLED = true, live check and 24 h Sentry watch. Rollback: EARLY_BIRD_OFFER_ENABLED = false."
     },
     {
+      "id": "OPS-ai-model-build",
+      "title": "Build the AI switch-on against a local stand-in OpenAI-compatible provider with dummy keys: every server/ai.ts feature, fallbacks, caps and captures proven; production AI_MODEL stays empty",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-ai-model-on.md",
+      "tier": 2,
+      "lane": "ops-ai-model-build",
+      "branch": "agent/queue/ops-ai-model-build",
+      "status": "todo",
+      "syncedTo": "D-484",
+      "dependsOn": [
+        "OPS-ai-durable-caps"
+      ],
+      "owns": [
+        "scripts/mock-ai-provider.mjs",
+        "server/aiStandIn.test.ts",
+        ".env.example",
+        "docs/plans/OPS-ai-model-on.md"
+      ],
+      "note": "D-484 (owner: \"let agents build it with some dummy keys i will replace\"). Dummy values only in tests and local runs; never in Worker secrets or wrangler.jsonc. Packet section 'Build now with a stand-in provider'.",
+      "epic": "FINAL-open-all"
+    },
+    {
       "id": "OPS-ai-model-on",
       "title": "Turn on a real AI model on startup credits behind a hard stop: Azure OpenAI (or Anthropic) via the existing router, after the owner's Privacy line and key; durable caps and a live check of every AI feature (D-466)",
       "row": "ROADMAP",
@@ -2359,9 +2401,10 @@
       "lane": "ops-ai-model-on",
       "branch": "agent/queue/ops-ai-model-on",
       "status": "owner",
-      "syncedTo": "D-483",
+      "syncedTo": "D-484",
       "dependsOn": [
-        "OPS-ai-durable-caps"
+        "OPS-ai-durable-caps",
+        "OPS-ai-model-build"
       ],
       "epic": "ROADMAP",
       "owns": [
