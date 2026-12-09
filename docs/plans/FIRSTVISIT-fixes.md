@@ -141,6 +141,8 @@ Drafts drop the résumé and the private link. A saved draft keeps the selected 
 ### 2.27 `FIRSTVISIT-referrer-settings-truth` (Tier 2)
 The referrer's screen says "3 / 3 capacity remaining" while account data says 28 used and at capacity (`GoalReferrerHome.tsx`); clearing the work function says "SETTINGS SAVED" but keeps the old value (`client/src/pages/goal/referrer/GoalReferrer.tsx`). Both read and write the server's truth.
 
+Status (`FIRSTVISIT-referrer-settings-truth`, Claude Fable 5.2 · 7f9b, Dec 9 2026): built on `agent/queue/firstvisit-referrer-settings-truth`, in review. Choosing no work function saves an empty list and the select shows what the server kept. The home bundle carries the monthly read model in a `home` section (still one request) and the home shows its total, used, left and at-capacity state; like `/queue`, a used-up month never hides a waiting request. Not changed: the at-capacity sentence ("Review open referral requests before taking on more") was written for the open-load meaning and now also shows for a used-up month with nothing waiting; and "used this month" keeps its interim definition (`server/referrerHome.ts`), which still awaits the owner's confirmation.
+
 ### 2.28 `FIRSTVISIT-speed-a11y` (Tier 2)
 Every page but the landing takes 3.3–4.0 s to show anything on a simulated slow phone (landing 2.0 s, target 2.5 s); company and plans pages scroll sideways at about 680 px; 15 accessibility rule failures across 58 page views and no skip link. Prerender or ship the shell's first paint like the landing, fix the overflow, add a skip link and fix the axe failures; prove with throttled Lighthouse and axe before/after.
 
