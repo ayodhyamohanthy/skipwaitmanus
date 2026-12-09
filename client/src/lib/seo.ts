@@ -5,11 +5,19 @@
 // Titles, descriptions and canonical URLs are declared per route in
 // @shared/publicRoutes so the <head> a crawler reads cannot drift from the
 // no-JavaScript HTML the build writes.
-import { breadcrumbJsonLd } from "@shared/publicRoutes";
+import { breadcrumbJsonLd, publicRoute } from "@shared/publicRoutes";
+import { hreflangFor } from "@shared/hreflang";
 
 const SITE = "https://skipwait.me";
 const SUFFIX = " · skipwait.me";
 const JSON_LD_MARKER = "data-skipwait-jsonld";
+
+// Post-deploy asset marker. Changing this string re-hashes every chunk that
+// imports this module, which forces Cloudflare Pages to re-upload the lazy
+// chunk graph: Pages skips re-upload of objects with identical content
+// hashes, so after a regional propagation gap a redeploy of the same commit
+// never repairs the gap (see docs/plans/I18N-es-pt-landing.md, 2026-12-07).
+export const SEO_ASSET_BUILD = "2026-12-07-seo-asset-bump-1";
 
 function upsertMeta(attribute: "name" | "property", key: string, content: string) {
   if (typeof document === "undefined") return;
@@ -25,11 +33,12 @@ function upsertCanonical(href: string) {
   link.href = href;
 }
 
-export function applySeo(input: { title?: string; description?: string; path?: string; jsonLd?: unknown }) {
+export function applySeo(input: { title?: string; fullTitle?: string; description?: string; path?: string; jsonLd?: unknown }) {
   if (typeof document === "undefined") return;
+  document.documentElement.dataset.skipwaitSeoBuild = SEO_ASSET_BUILD;
   const path = input.path ?? (typeof location !== "undefined" ? location.pathname : "/");
   const url = `${SITE}${path}`;
-  const title = input.title ? `${input.title}${SUFFIX}` : "skipwait.me — Job Referrals";
+  const title = input.fullTitle ?? (input.title ? `${input.title}${SUFFIX}` : "skipwait.me — Job Referrals");
   document.title = title;
   if (input.description) {
     upsertMeta("name", "description", input.description);
@@ -38,6 +47,15 @@ export function applySeo(input: { title?: string; description?: string; path?: s
   upsertMeta("property", "og:title", title);
   upsertMeta("property", "og:url", url);
   upsertCanonical(url);
+  document.documentElement.lang = publicRoute(path)?.lang ?? "en";
+  document.head.querySelectorAll("link[rel=alternate][hreflang]").forEach(stale => stale.remove());
+  for (const item of hreflangFor(path) ?? []) {
+    const link = document.createElement("link");
+    link.rel = "alternate";
+    link.hreflang = item.hreflang;
+    link.href = `${SITE}${item.path}`;
+    document.head.appendChild(link);
+  }
 
   // Every script this module owns is tagged so a route change clears all of
   // them. A route's own structured data and its breadcrumb trail are separate

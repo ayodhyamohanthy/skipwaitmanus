@@ -96,9 +96,8 @@ export default function GoalInbox() {
   const isReferrer = access.status === "verified";
 
   const asking = useQuery({ queryKey: ["inbox", "asking", user?.id ?? null], queryFn: () => fetchAskingRows(fetchToken), enabled: Boolean(isSignedIn), retry: 1, refetchOnWindowFocus: false });
-  // BUG-2077: the referring side is asked for alongside the access check, not after it. Its one call carries the server's
-  // own verdict and reads no inbox for an unverified account; its rows still show only once the shared verdict says verified.
-  const referring = useQuery({ queryKey: ["inbox", "referring", user?.id ?? null], queryFn: () => fetchReferringRowsWithVerdict(fetchToken), enabled: Boolean(isSignedIn) && (isReferrer || access.status === "checking"), retry: 1, refetchOnWindowFocus: false });
+  // The bundle is protected by the work-email session gate; check access before requesting it.
+  const referring = useQuery({ queryKey: ["inbox", "referring", user?.id ?? null], queryFn: () => fetchReferringRowsWithVerdict(fetchToken), enabled: Boolean(isSignedIn) && isReferrer, retry: 1, refetchOnWindowFocus: false });
 
   const threads = useMemo(() => buildInboxThreads(asking.data ?? [], isReferrer && referring.data ? [...referring.data.fresh, ...referring.data.completed] : []), [asking.data, isReferrer, referring.data]);
   const visible = useMemo(() => filterInboxThreads(threads, side, query), [threads, side, query]);
@@ -132,7 +131,7 @@ export default function GoalInbox() {
   // A failed verification check is a failed source, not "not a referrer".
   const failed = [asking.isError ? asking.error : null, access.status === "error" ? access.error : null, isReferrer && referring.isError ? referring.error : null].filter(error => error !== null);
   const retrying = asking.isFetching || referring.isFetching || (access.status === "error" && access.retrying);
-  const retry = () => { if (asking.isError) void asking.refetch(); if (access.status === "error") access.retry(); if (referring.isError) void referring.refetch(); };
+  const retry = () => { if (asking.isError) void asking.refetch(); if (access.status === "error") access.retry(); if (isReferrer && referring.isError) void referring.refetch(); };
   // Rows that did load stay visible; a failed source is never shown as an empty inbox.
   const partial = failed.length > 0 && threads.length > 0;
   // Sections come from the filtered list, so a search narrows what is rendered (review finding 1).

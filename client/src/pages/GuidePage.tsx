@@ -3,6 +3,9 @@ import { useLocation } from "wouter";
 import { applySeo, faqJsonLd } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
 import { guideFor } from "@/content/guides";
+import { hindiGuideFor } from "@/content/guidesHi";
+import { spanishGuideFor } from "@/content/guidesEs";
+import { ptBrGuideFor } from "@/content/guidesPtBr";
 import { GoalGuidePage } from "@/pages/goal/policy/GoalGuidePage";
 
 /**
@@ -19,12 +22,12 @@ import { GoalGuidePage } from "@/pages/goal/policy/GoalGuidePage";
  */
 export default function GuidePage() {
   const [location] = useLocation();
-  const guide = guideFor(location);
+  const guide = guideFor(location) ?? hindiGuideFor(location) ?? spanishGuideFor(location) ?? ptBrGuideFor(location);
   const route = guide ? publicRoute(guide.route) : undefined;
 
   useEffect(() => {
     if (!guide || !route) return;
-    applySeo({ title: route.title, description: route.description, path: route.route, jsonLd: faqJsonLd(guide.faq) });
+    applySeo({ title: route.title, fullTitle: route.seoTitle, description: route.description, path: route.route, jsonLd: faqJsonLd(guide.faq) });
   }, [guide, route]);
 
   if (!guide || !route) return null;

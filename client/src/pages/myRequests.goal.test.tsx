@@ -5,7 +5,14 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import MyRequests from "./MyRequests";
+import MyRequests, { answerTimePhase } from "./MyRequests";
+
+// SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
+const waitTime = vi.hoisted(() => ({ on: false }));
+vi.mock("@shared/companyResponseTime", async importOriginal => {
+  const actual = await importOriginal<typeof import("@shared/companyResponseTime")>();
+  return { ...actual, get COMPANY_RESPONSE_TIME_ENABLED() { return waitTime.on; } };
+});
 
 const { go, getToken, auth, access } = vi.hoisted(() => ({
   go: vi.fn(),
@@ -52,7 +59,7 @@ function stub(requests: unknown[], slotBody: unknown, credits: unknown = { summa
   return fetchMock;
 }
 
-afterEach(() => { cleanup(); go.mockClear(); auth.openSignIn.mockClear(); vi.unstubAllGlobals(); auth.isLoaded = true; auth.isSignedIn = true; access.status = "unverified"; });
+afterEach(() => { cleanup(); go.mockClear(); auth.openSignIn.mockClear(); vi.unstubAllGlobals(); auth.isLoaded = true; auth.isSignedIn = true; access.status = "unverified"; waitTime.on = false; });
 
 describe("My referrals on the goal shell", () => {
   it("uses referral-request wording throughout the visible request list (D-180)", async () => {
@@ -148,15 +155,22 @@ describe("My referrals on the goal shell", () => {
     await waitFor(() => expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).toBe("4 referrals left"));
   });
 
-  it("a verified referrer keeps their queue and sees no credits pill", async () => {
+  it("a verified referrer keeps their queue and live seeker allowance on My referrals", async () => {
     access.status = "verified";
     const fetchMock = stub([openAsk(42)], slots(1));
     renderPage();
     await screen.findAllByText("Product Designer");
-    expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
+    await waitFor(() => {
+      const pills = screen.getAllByTestId("goal-credits-pill");
+      expect(pills).toHaveLength(2);
+      for (const pill of pills) {
+        expect(pill.getAttribute("aria-label")).toBe("4 referrals left. Open plan details");
+        expect(pill.getAttribute("href")).toBe("/plans");
+      }
+    });
     expect(screen.getAllByRole("link", { name: "Queue" }).length).toBeGreaterThan(0);
-    // D-055: the referrer surface never even asks for a seeker balance.
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/credits/summary"))).toBe(false);
+    // D-467: this is a seeker surface even when the person can also refer.
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/credits/summary?role=job_seeker")).toBe(true);
   });
 
   it("gates signed-out visitors behind a sign-in panel and never loads asks", () => {
@@ -254,5 +268,124 @@ describe("My referrals on the goal shell", () => {
     renderPage();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("We could not load your referral requests");
+  });
+});
+
+describe("My referrals answer-time context (D-438, switch off)", () => {
+  const SHOWN = { version: 1, windowDays: 90, state: "shown", medianHoursRoundedUp: 30 };
+  const AFTER_DELIVERY = "An answer-time estimate starts only after a request reaches verified employees.";
+  // Delivered to employees and still undecided; held for payment; waiting for a first employee; awaiting reconfirmation.
+  const delivered = (id: number) => ({ ...openAsk(id), queueStatus: "available_for_review", coverageVisibleAt: iso(Date.now() - day) });
+  const awaitingCoverage = (id: number) => ({ ...openAsk(id), queueStatus: "waiting_for_coverage", waitingForCoverage: true });
+  const held = (id: number) => ({ ...openAsk(id), queueStatus: "held_for_credit", waitingForCoverage: true });
+  const reconfirm = (id: number) => ({ ...openAsk(id), queueStatus: "waiting_for_coverage", waitingForCoverage: true, awaitingReconfirm: true });
+
+  function stubWithAnswers(requests: unknown[], answer: (url: string) => { status: number; body: unknown } = () => ({ status: 200, body: SHOWN })) {
+    const fetchMock = stub(requests, slots(requests.length));
+    const rest = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).startsWith("/api/company-response-time")) { const reply = answer(String(url)); return { ok: reply.status < 400, status: reply.status, json: async () => reply.body }; }
+      return rest?.(url) as never;
+    });
+    return { fetchMock, reads: () => fetchMock.mock.calls.map(call => String(call[0])).filter(url => url.startsWith("/api/company-response-time")) };
+  }
+  const row = (title: string) => screen.getByText(title).closest("li") as HTMLElement;
+
+  it("decides the phase from the request's own state", () => {
+    const phase = (request: unknown) => answerTimePhase(request as Parameters<typeof answerTimePhase>[0]);
+    expect(phase(delivered(1))).toBe("delivered");
+    expect(phase({ ...delivered(1), referrerId: 503 })).toBe("delivered");
+    expect(phase(awaitingCoverage(1))).toBe("awaiting-coverage");
+    expect(phase(held(1))).toBeNull();
+    expect(phase(reconfirm(1))).toBeNull();
+    for (const status of ["approved", "intro_made", "declined", "withdrawn", "closed"]) expect(phase({ ...delivered(1), status })).toBeNull();
+  });
+
+  it("off: no answer-time call and no answer-time words on any card", async () => {
+    const { reads } = stubWithAnswers([delivered(42), awaitingCoverage(43), declined]);
+    const { container } = renderPage();
+    await screen.findAllByText("Product Designer");
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(container.querySelector("[data-testid^='answer-time']")).toBeNull();
+    expect(reads()).toEqual([]);
+  });
+
+  it("on: a delivered request reads by its own id and shows the context under the row, after the next step", async () => {
+    waitTime.on = true;
+    const { reads } = stubWithAnswers([{ ...delivered(42), title: "Staff Engineer" }]);
+    renderPage();
+    const card = within(await waitFor(() => row("Staff Engineer")));
+    const line = await card.findByTestId("answer-time");
+    await waitFor(() => expect(card.getByTestId("answer-time").getAttribute("data-state")).toBe("shown"));
+    expect(card.getByTestId("answer-time").textContent).toBe("Over the last 90 days, the median first answer at acme.com was 30 hours after a request reached verified employees. An answer may be an acceptance or a decline; this is not a deadline.");
+    expect(reads()).toEqual(["/api/company-response-time?requestId=42"]);
+    // The row's link (status and next step) comes first; the context is outside it and adds no control.
+    const link = card.getByRole("link", { name: /Staff Engineer/ });
+    expect(link.contains(line)).toBe(false);
+    expect(link.compareDocumentPosition(card.getByTestId("answer-time")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("on: a request still waiting for a first employee gets the words, no number and no call", async () => {
+    waitTime.on = true;
+    const { reads } = stubWithAnswers([{ ...awaitingCoverage(43), title: "Data Analyst" }]);
+    renderPage();
+    const card = within(await waitFor(() => row("Data Analyst")));
+    expect((await card.findByTestId("answer-time")).textContent).toBe(AFTER_DELIVERY);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(reads()).toEqual([]);
+  });
+
+  it("on: held, reconfirmation and closed requests keep their own instruction and get no answer-time line or call", async () => {
+    waitTime.on = true;
+    const { reads } = stubWithAnswers([{ ...held(44), title: "Held Role" }, { ...reconfirm(47), title: "Reconfirm Role" }, declined, expired]);
+    const { container } = renderPage();
+    await screen.findByText("Held Role");
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(container.querySelector("[data-testid^='answer-time']")).toBeNull();
+    expect(reads()).toEqual([]);
+  });
+
+  it("on: a failed read says so on that card only and leaves the list, the slots and the next step as they were", async () => {
+    waitTime.on = true;
+    const { reads } = stubWithAnswers(
+      [{ ...delivered(42), title: "Staff Engineer" }, { ...delivered(48), title: "Product Manager" }],
+      url => (url.endsWith("requestId=42") ? { status: 503, body: {} } : { status: 200, body: SHOWN }),
+    );
+    renderPage();
+    const failed = within(await waitFor(() => row("Staff Engineer")));
+    expect((await failed.findByRole("status")).textContent).toBe("Answer-time information is unavailable. Your request details are still here.");
+    const fine = within(row("Product Manager"));
+    await waitFor(() => expect(fine.getByTestId("answer-time").getAttribute("data-state")).toBe("shown"));
+    expect(screen.getByTestId("asks-slots").textContent).toContain("Open requests 2 of 3");
+    expect(within(screen.getByRole("region", { name: "Your next step" })).getByRole("link", { name: "View request" }).getAttribute("href")).toBe("/conversation/42");
+    expect(reads().sort()).toEqual(["/api/company-response-time?requestId=42", "/api/company-response-time?requestId=48"]);
+  });
+
+  it("on: six delivered cards never have more than four answer-time reads in flight", async () => {
+    waitTime.on = true;
+    const release: Array<() => void> = [];
+    let inFlight = 0;
+    let peak = 0;
+    const requests = [61, 62, 63, 64, 65, 66].map(id => ({ ...delivered(id), title: `Role ${id}` }));
+    const fetchMock = stub(requests, slots(6, { cap: 15 }));
+    const rest = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((url: string) => {
+      if (!String(url).startsWith("/api/company-response-time")) return rest?.(url) as never;
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      return new Promise(resolve => { release.push(() => { inFlight -= 1; resolve({ ok: true, status: 200, json: async () => SHOWN }); }); }) as never;
+    });
+    renderPage();
+    await screen.findByText("Role 66");
+    await waitFor(() => expect(release.length).toBe(4));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(release.length).toBe(4);
+    for (let index = 0; index < 6; index += 1) {
+      await waitFor(() => expect(release.length).toBeGreaterThan(index));
+      release[index]();
+    }
+    await waitFor(() => expect(document.querySelectorAll("[data-testid='answer-time'][data-state='shown']").length).toBe(6));
+    expect(peak).toBe(4);
   });
 });

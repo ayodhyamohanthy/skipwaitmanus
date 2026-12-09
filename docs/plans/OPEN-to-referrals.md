@@ -33,10 +33,10 @@ Pilot at a few directory companies for two weeks, decided up front. Pass: opt-in
 | OPEN-seeker-optin | 1 | OPEN-schema | `server/openToReferralsStore.ts`, `server/openToReferralsSeekerRoutes.ts`, `client/src/components/requests/OpenToReferralsPrompt.tsx`, `client/src/pages/explore/useAskComposer.tsx` (mount only), their tests |
 | OPEN-referrer-cards | 1 | OPEN-schema | `server/openToReferralsCards.ts`, `server/openToReferralsReferrerRoutes.ts`, `client/src/components/referrer-home/OpenCandidates.tsx`, `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx` (mount only), their tests |
 | OPEN-interest-inbox | 1 | OPEN-seeker-optin, OPEN-referrer-cards | `server/openToReferralsInterest.ts`, `client/src/components/requests/InterestedInYou.tsx`, `client/src/pages/MyRequests.tsx` (tabs), their tests |
-| OPEN-metrics | 2 | OPEN-schema | `server/openToReferralsMetrics.ts`, an admin read route and panel, their tests |
+| OPEN-metrics | 2 | OPEN-schema | `shared/openToReferralsMetrics.ts`, `shared/openToReferralsMetrics.test.ts`, `server/openToReferralsMetrics.ts`, `server/openToReferralsMetrics.test.ts`; admin route/panel scope added before later integration |
 | OPEN-release | 1 | all above | `shared/openToReferrals.ts` (switch and allowlist only), captures under `design/goal-ui/captures/open-to-referrals/` |
 
-Contracts first (AGENTS.md "Lock contracts before logic"): the contracts row writes the Zod schemas, the exact DDL blueprint the migration copies (consents, targets, interests; unique open interest per referrer-seeker pair; weekly cap enforced in the write transaction, race-safe), the card field list and the event names. The migration is additive with no backfill and is accepted in production before schema-dependent code lands. Every route: verified identity first, ownership predicates on every read and write, cross-user access tests, rate limits, `private, no-store`. Every UI: loading, empty, error and offline states, captures at 1280 and 390.
+Contracts first (AGENTS.md "Lock contracts before logic"): the contracts row writes the Zod schemas, exact DDL blueprint (consents, targets, interests; unique open pair; transactional weekly cap), card fields and event names. The additive migration has no backfill and is accepted before schema-dependent code. Routes use verified identity, ownership predicates, rate limits, strict private responses and cross-user tests. The referrer service/store adapter must revalidate privacy inputs transactionally; external block and work-email writers do not share an OPEN mutex, so safe locking/gap reads and real-MySQL concurrency proof are mandatory. Register routes in `server/_core/index.ts` only after that adapter is safe; report blocked if it cannot be proven. UI covers loading, empty, error and offline states, with 1280/390 captures.
 
 ## OPEN-contracts handoff (D-425; implementation remains off)
 
@@ -47,12 +47,35 @@ Continuation receipt, December 1: the official picker resumed `Cline GPT-6 · b4
 ### Boundaries and presentation
 
 - `openReferralConsentInputSchema`: explicit current-version grant from `after_request` or `settings`, one controlled profile and 1–5 unique directory-company targets, each with 1–10 distinct catalog role ids. Revocation is the separate `consent: false` branch, with no profile or targets. The actor and canonical person always come from the authenticated session. Replacing targets is a new grant, never inferred consent.
-- `openReferralCardSchema`: an opaque viewer/company/consent-bound UUID plus job function and the existing early/mid/senior/executive referral band. Only a matched cohort of at least three distinct eligible canonical people exposes the country-or-remote preference and target catalog role. Below three, the coarse variant omits BOTH preference and role and is returned only when at least three eligible canonical people share its remaining function/band fields; otherwise the card is withheld. The role title comes from that open `catalogJobs` row; it is not seeker text. Country preference is an uppercase two-letter region code; the UI offers a controlled list. No name, account/person id, image, school, employer, resume, free text or URL is accepted. The count itself is not returned. The seeker previews each company's actual variant before granting; later cohort changes may only disclose the granted field set.
+- `openReferralCardSchema`: an opaque viewer/company/consent-bound UUID plus job function and the existing early/mid/senior/executive referral band. Only a matched cohort of at least three distinct eligible canonical people exposes the country-or-remote preference and target catalog role. Below three, the coarse variant omits BOTH preference and role and is returned only when at least three eligible canonical people share its remaining function/band fields; otherwise the card is withheld. The role title comes from that open `catalogJobs` row; it is not seeker text. Country preference is an uppercase two-letter region code; the UI offers a controlled list. No name, account/person id, image, school, employer, resume, free text or URL is accepted. The count itself is not returned. The seeker previews, for each company and role, the matched card built from the body about to be submitted: the most a verified employee there can ever see (D-471, amending "each company's actual variant"); cohort changes and viewer filters may only remove fields from it.
 - `openReferralCardsSchema`: at most 50 unique references and an opaque next cursor. The server filters consent, current work verification, own employer across all linked accounts, blocks and role/company status BEFORE grouping and pagination. It recomputes these on every read and interest write; a reference is never authorization by itself.
 - `openReferralInterestInputSchema`: opaque card reference, open catalog role id and UUID idempotency key. The role must be one the seeker chose at that directory company and belong to the referrer's currently verified company; coarse cards still choose from the company's job picker without revealing the seeker's original role. Never accept a seeker id, employer override or message.
 - `openReferralDecisionInputSchema`: accept requires the unchanged `acceptedAskCostSchema` from the existing quote; decline cannot carry it. Existing request creation revalidates source/cycle, coverage, own-employer, blocks and privacy under its normal locks. A changed quote is a refusal requiring confirmation again; it never closes the interest or commits a partial request. Acceptance of interest creates a pending request; only the referrer's later acceptance unlocks identity, documents and messaging.
 - `openReferralInterestSchema`: seeker-owned company/role inbox with open/accepted/closed state and an exact 14-day window. Only accepted interest has a request id. Every close reason is internal; referrer projections say only Closed. An accepted request follows the existing request state machine; the interest's acceptance is not a completed referral.
 - Events are the closed `OPEN_REFERRAL_EVENTS` set. Consent, card-read, interest-create/accept/close and request-created events are durable once-per-transition operational events. Public analytics receive only consent-permitted aggregate event names, never references, identity, role text or metadata bags. Views do not count as interest. Metrics use distinct canonical people; duplicate events and retry replays add nothing.
+
+### Preview and disclosure ceiling (D-471, Dec 5 2026)
+
+Ruling on the `OPEN-seeker-optin` block. Binding on OPEN-seeker-optin, OPEN-referrer-cards and OPEN-interest-inbox.
+
+1. **The preview is the ceiling.** Per chosen company and role it shows the `matched` card (function, level band, country or remote, role title) from the exact body about to be submitted, under the heading "The most a verified employee at <Company> can see", with one plain line: referrers see only function and level until at least 3 people match, or no card at all. It never shows the seeker's current variant or any cohort count.
+2. **The consent row is the approved field set.** `openReferralConsents` (policy version, function, band, preference) plus its `openReferralTargets` rows, bound by `bodyHash`. No new table, column or migration.
+3. **Reads cannot widen it.** Card fields come only from that consent row and its targets, never from the live profile, a resume, an account or request history. Responses are parsed with the strict `openReferralCardSchema` before sending. A matched role is one of that consent's targets at the viewer's company. One shared evaluator computes k after the consent, work-email, own-employer and block filters for card reads and interest writes, and returns only matched, coarse or withheld.
+4. **A new field needs a new policy version.** Adding or changing a card field, or lowering k, changes `OPEN_REFERRAL_POLICY_VERSION`; older grants are shown to nobody until the seeker previews and grants again.
+5. **One validator for preview and grant.** A no-write preview route runs the same schema and the same own-employer, pilot, directory, open-role and 5-by-10 checks. The grant re-runs them under its locks and refuses whole (409, no partial write) when anything changed since the preview. No preview token is stored. The consent box is unticked and disabled until the preview for the current selection is on screen, and unticks when the selection changes.
+
+Tests the seeker row adds for this: preview and grant refuse the same bodies for the same reasons; a role closed between preview and grant gives 409 with no consent or target row; the preview response contains no count and no variant flag; the consent box cannot be ticked before the preview renders and unticks on a selection change. Tests the cards row adds: a profile edited after the grant does not change the card; a field outside the schema never leaves the server; a grant under an older policy version returns no card.
+
+Pure evaluator boundary: `server/openToReferralsCards.ts` exports strict
+`openReferralCohortSnapshotSchema` and `evaluateOpenReferralCohort(snapshot)`.
+The caller supplies complete history and canonical-alias eligibility/work-email,
+block and open-role data before pagination; consent alone supplies profile/targets.
+Results are internal, one per latest consent, ordered by canonical person id.
+Non-withheld results expose `eligibleRoleIds` for the write's chosen-target check;
+matched results retain all `matchedRoles` and select the lowest eligible matched
+role id for display. `projectOpenReferralCard(cardRef, evaluation)` returns only
+a strict shared card or null. Grant bindings, locked fresh re-evaluation and role
+membership enforcement remain the runtime callers' responsibility.
 
 ### Exact additive DDL blueprint for OPEN-migration
 
@@ -228,7 +251,229 @@ broad run without claiming a full pass. Exact-head required CI, real-MySQL journ
 and canonical release readiness remain required. No test timeout or assertion was
 changed to hide that result.
 
+### OPEN-seeker-optin continuation receipt — December 5, 2026
+
+Primary `GPT-6.1 Sol · 6bde` read D-425–D-468 against preflight main
+`217dc274a4a7c3754e7c0b26a081e0bd8bc68490`, plus `docs/BRIEF.md`,
+`docs/PRD.md`, `AGENTS.md`, `docs/BUILD_CONTINUITY.md`, `COLLABORATION.md`,
+`docs/DELEGATION.md`, `DESIGN.md`, `docs/MAGIC_GAUGE.md` and `docs/AGENT_READY.md`.
+Prior claim `cf251395b` and takeover `c862bbc7f` contain only empty markers;
+integration `80764f649` matches that main's content. Remote PR search is pending.
+The bound goal is explicit private seeker consent for chosen directory companies
+and open roles. D-460/D-461 govern separate RSEARCH rows; D-425 remains this row's
+scope. Full implementation, preview binding and acceptance are **UNVERIFIED**.
+`OPEN_TO_REFERRALS_ENABLED = false`; the pilot list is empty.
+
+**D-437 10/10 precheck (to prove):**
+
+- Keyboard and screen-reader completion at 1280 desktop and 390/320 phone widths;
+  readable in every supported language (currently English), with controlled
+  country selection for any country, never free text.
+- Consent starts unchecked; the D-471 maximum-fields anonymous preview precedes
+  the grant. Exclude own employer across every canonical alias, blocked pairs and
+  unsafe viewer cohorts; bind idempotency to the canonical owner and validated body.
+- Immediate serialized revocation invalidates grants and closes open interests;
+  stale roles refuse without partial effects.
+- Loading, empty, error, slow-network and offline states retain choices; only a
+  user-requested retry, revalidated before writing, can submit them. Switch off
+  means no data reads or UI. No price, login, legal or migration change.
+
+**Human:** After a sent request or in Settings, a seeker wants more genuine
+opportunities, fears employer exposure and loss of control, and expects to choose
+who may find them. Self-determination (Ryan & Deci 2000) and uncertainty reduction
+(Hirsh, Mar & Peterson 2012), as named in `docs/PSYCHOLOGY.md`, support explicit
+choices, a maximum-fields preview and immediate revocation: what they would thank us for.
+
+**Historical Technical ruling needed — resolved by D-471:** This checkpoint
+asked how a company's exact preview could represent variants that differ by
+viewing referrer, and bind approval so later reads cannot widen it. The prior
+actual-variant promise is superseded by D-471's maximum-fields preview above.
+Primary checked `shared/openToReferrals.ts:47–55` and all six models in
+`drizzle/schema.ts:1813–1938`, finding no separately stored approved variant or
+field ceiling; `bodyHash` bound validated-input replay, not a stored preview.
+D-471 resolves the ruling: the consent row plus its targets and `bodyHash` is the
+durable approved ceiling, and cohort/viewer filters may only remove fields.
+No new storage is required and no technical-ruling block remains. Runtime
+implementation and acceptance remain unverified.
+
+**Historical Recommendation only, not adopted — superseded by D-471:** The prior
+proposal called for multiple-viewer preview semantics, a shared viewer-filtered
+cohort evaluator, typed actor/selection/policy/expiry-bound confirmation and a
+durable approved field set per company/role (or an explicitly chosen viewer).
+D-471 does not adopt the extra stored field set or preview token: preview and
+grant share one validator, grant revalidates under locks, and existing consent
+and target rows set the disclosure ceiling. The shared viewer-filtered evaluator
+remains required for card reads and interest writes. Immutable 0131 is unchanged;
+this historical recommendation grants no migration or production-write permission.
+
+## OPEN-metrics aggregate boundary — December 5, 2026
+
+D-425 through D-473 checked; D-471 changes preview/card rows, while D-472/D-473
+add no metrics scope change. This step owns the two shared and two server metrics
+files plus this packet and the OPEN-metrics assignment only. No mounted route,
+Drizzle reader, UI, migration, new event collection or activation is supplied.
+`OPEN_TO_REFERRALS_ENABLED` remains false; the pilot allowlist remains empty.
+
+10/10 precheck: an administrator deciding whether the pilot helps real seekers
+and referrers sees each numerator, denominator, timing sample, gap and missing
+source. No empty history becomes a success. The later private admin route/panel
+must prove administrator denial before reads, no-store, keyboard/screen-reader
+names and phone/desktop loading, empty, error and offline recovery, in each
+supported language and network condition. Human: uncertainty reduction
+(`docs/PSYCHOLOGY.md`, Hirsh, Mar & Peterson 2012): show what is measured and what
+still needs evidence; the administrator should thank us for the same disclosure
+if they inspect the calculation. Growth loop L4; no money, messaging or routing
+change. Fixture arithmetic proves no signed-in or live journey.
+
+Exports: shared strict `openReferralMetricsQuerySchema`,
+`openReferralMetricsSnapshotSchema`, `openReferralMetricsReportSchema`,
+`openReferralMetricSchema`, `OPEN_REFERRAL_METRICS_REASONS` and inferred
+`OpenReferralMetricsQuery`, `OpenReferralMetricsSnapshot`,
+`OpenReferralMetricsReport`, `OpenReferralMetric`, `OpenReferralMetricsReason`,
+`OpenReferralMetricsTiming`. Server exports `OpenReferralMetricsSource` with
+`loadSnapshot(query): Promise<OpenReferralMetricsSnapshot>`,
+`buildOpenReferralMetrics(query, snapshot)` and `getOpenReferralMetrics(query, source)`.
+The latter validates before source work and propagates source failures for the
+future route to log and present; it never manufactures an empty report.
+
+Exact source boundary for the next step (a consistent MySQL snapshot, no seeded
+fallback):
+
+- Query: explicit `startAt`, `endExclusive` (exactly 14 UTC days, midnight start)
+  and 1–5 unique directory `companyIds`. Never infer a pilot/deployment date.
+- `people`: one canonical `personId` with explicit `none`/`sandbox`/`operator`
+  exclusion covering every alias. Resolve request seekers and transition actors
+  through their user-to-canonical-person mapping; missing classification is
+  unavailable. Excluded people participate in neither side's metrics.
+- `consents`: all append-only history before the end, projecting `id`,
+  `canonicalPersonId -> personId`, `consent -> granted`, source, policyVersion,
+  createdAt. `targets`: consentId/companyId/catalogJobId for that history.
+  The greatest consent id wins, including settings revokes after after-request
+  grants. The cohort is distinct people with a current-policy scoped grant active
+  at period start or granted during it; `activeAtEnd` is a separate count.
+- `interests`: id, consentId, seekerPersonId, referrerPersonId, companyId,
+  catalogJobId, `referralRequestId -> requestId`, createdAt. Include historic
+  request links before the period so they cannot enter the ordinary baseline.
+  Replay rows and repeated targets/roles add no person. Request links count the
+  seeker's decision; they establish no referrer approval.
+- `requests`: id, canonical seekerPersonId, resolved directory companyId,
+  createdAt, `coverageVisibleAt -> firstVisibleAt` (null stays null). Include
+  records needed for all scoped transition activity in the two pre-pilot weeks
+  and the reporting period, plus interest-linked requests. `transitions`: id,
+  referralRequestId -> requestId, canonical actorPersonId, operationKey, action,
+  resultingStatus, createdAt. Normalize other actions/statuses to `other`.
+  Deduplicate (requestId, operationKey); first actual `approve`, or `review`
+  resulting in `approved`, is acceptance. Passes never supply acceptance timing.
+- `prompts`: null until durable eligible exposure and exact request-to-consent
+  attribution exist; future rows need personId/requestId/consentId/createdAt.
+  Consent source `after_request` alone proves neither exposure nor attribution.
+- `privacyComplaints`: null until an actual structured OPEN privacy source
+  exists; future rows need id/personId/companyId/createdAt and exact kind
+  `open_referrals_privacy`. Safety reports currently have neither the category
+  nor OPEN linkage. Erasure requests are never complaint evidence.
+- `pilot`: null until the named companies/start are recorded; supplied metadata
+  must match the query. Every unavailable dataset is null, not an empty array.
+  Arrays represent supplied observations only, never independently verified
+  completeness or production proof. No outbox input exists: cards_viewed names
+  the seeker consent and cannot identify an active viewing referrer.
+
+Six metrics expose measured/unavailable discriminants, closed reasons, counts,
+samples, gaps and individual threshold gates: attributed opt-in (>=30%), seekers
+receiving interest (>=20%), actual acceptance faster than the ordinary median
+(>=50% of recipients), weekly referrer activity, opt-out after interest (>10%
+kills), and structured privacy complaints (any kills). Timing medians are nullable;
+negative/missing durations are omitted with gaps. Interest-to-acceptance is
+labelled `interest_created`; OPEN and ordinary speed comparisons both use
+`first_visibility`, never unlike clocks. Ordinary timing uses only non-OPEN
+requests created in the reporting period with actual acceptance transitions.
+Activity counts distinct actors creating interests or deciding requests
+(approve/review/pass), with current and previous weeks and both pre-pilot weeks;
+its gate compares the current week to the preceding two weeks' mean.
+
+The report is labelled `supplied_snapshot`. Its verdict has no pass branch:
+`kill` requires the structured complaint or opt-out threshold; otherwise it is
+`unavailable`. Missing pilot, exposure, attribution, privacy source, the six OPEN
+tables' absent erasure integration and unverified release evidence are explicit.
+The source reader must preserve nulls/gaps and later prove query completeness;
+this contract cannot certify it. Route/UI, exact-release CI and signed-in
+1280/390 journeys remain the following step, after their exact paths enter scope.
+
+## OPEN-referrer-cards executable implementation plan
+
+Paths: `server/openToReferralsReferrerRoutes.ts`, `server/openToReferralsReferrerRoutes.test.ts`, `server/openToReferralsReferrerService.ts`, `server/openToReferralsReferrerService.test.ts`, `server/openToReferralsReferrerStore.ts`, existing `server/openToReferralsCards.ts`/`server/openToReferralsCursor.ts`, `server/_core/index.ts`, `client/src/components/referrer-home/OpenCandidates.tsx`, `OpenCandidateInterest.tsx`, `openCandidates.test.tsx`, and `GoalReferrerHome.tsx` (mount only). Signatures: `registerOpenToReferralsReferrerRoutes(app: Express, deps: OpenReferralReferrerRouteDeps): void`; `createOpenToReferralsReferrerService(options: OpenReferralReferrerServiceOptions): OpenReferralReferrerService` (`cards`, `roles`, `createInterest`); store `transaction<T>(operation: (tx: OpenReferralReferrerTransaction) => Promise<T>): Promise<T>` (interface only; add adapter here). Existing helpers: `evaluateOpenReferralCohort(input: OpenReferralCohortSnapshot): readonly OpenReferralEvaluation[]`, `projectOpenReferralCard(cardRef: string, evaluation: OpenReferralEvaluation): OpenReferralCard | null`, `createOpenReferralCursorCodec(rootSecret: string): OpenReferralCursorCodec`. `OpenCandidates` props are `{companyDomain: string; companyName: string}` per its existing test.
+
+Keep switch false and pilot empty; use current work-email verification, no new age cutoff. 0131 adds no mutex shared with external block/work-email writers: prove safe locking/gap-range reads and concurrent changes on real MySQL or report blocked. Register routes only after the real adapter passes this gate. Test off/auth/rate/schema refusals; D-471 ceiling, policy, privacy filters and k; cursor scope/staleness; role ownership, replay, pair/quota races/rollback; real-MySQL isolation and cross-user behavior; UI privacy, loading/empty/error/offline and lost-response retry. No activation or production proof is implied.
+
+## OPEN-interest-inbox integration preflight — December 7, 2026
+
+**Historical preflight — technical-ruling blocker resolved by D-480 (2)(b).**
+The [executed receipt](../qa/open-interest-inbox-preflight-20261207.md) records
+that, at that checkpoint, the strict interest-decision body could not carry the
+seeker's résumé/note, and the ordinary creator owned its transaction with no
+transaction-sharing seam. Its 101 passing focused tests are historical baseline
+evidence, not current acceptance proof.
+Do not implement acceptance as separate creator and interest commits. Lock the
+seeker-confirmed request-selection contract and typed same-transaction creator
+integration first, preserving existing quote/spend, privacy, ownership and replay
+checks. The prerequisite source adapters and mounts remain unimplemented despite
+merged partial carriers. D-480 resolves the contract/atomicity ruling, not its
+implementation: source runtime/UI remain unimplemented and acceptance/CI/release
+unverified, with the switch false and pilot list empty.
+
+10/10 precheck: a seeker reviewing interest sees the real company/role, exact
+cost and their selected note/résumé before confirming. Keyboard/screen-reader,
+1280/390/320, supported-language, empty/error/slow/offline paths preserve choices;
+retry creates one request/debit and only the referrer's later acceptance opens
+identity/documents/messaging. Human: autonomy and uncertainty reduction
+(`docs/PSYCHOLOGY.md`, Ryan & Deci 2000; Hirsh, Mar & Peterson 2012) require explicit
+selection and truthful progress. They would thank us for control and no partial
+charge. No surface or new product policy is supplied by this handoff.
+
+### D-480 (2)(b) implementation ruling — December 7, 2026
+
+Acceptance never auto-attaches a résumé or synthesizes a pitch. **Accept & prepare
+request** routes the seeker into the existing `/ask` composer prefilled with the
+interest's `companySlug`, `catalogJobId` and bound `openInterestRef`, or uses an
+inline composer for owned `attachmentIds`, `personalPitch` and confirmed
+`acceptedCost` validated by `acceptedAskCostSchema`. Extend
+`openReferralDecisionInputSchema`'s `accept` branch in `shared/openToReferrals.ts`
+with required `attachmentIds` (1–3 positive integers) and `personalPitch` (trimmed,
+non-empty reason).
+
+The canonical seeker inbox API contract will be exported from
+`shared/openToReferrals.ts`, using the existing
+`client/src/components/requests/requestsApi.ts` fetch/response boundary. The typed
+endpoints will be `GET /api/open-referrals/seeker/interests` and
+`POST /api/open-referrals/seeker/interests/:interestRef/decision`; both are
+default-off and `no-store`.
+
+Request creation is direct-referrer-only through the existing D-050 personal-link
+routing. Never accept a referrer ID from the request body: derive and bind the
+target from the locked interest. Refuse if verified company access, blocked-pair,
+role or consent checks fail.
+
+Extract `createCompanyReferralRequestInTx(tx, userId, input)` in `server/db.ts`,
+keeping `createCompanyReferralRequest` as its thin transaction wrapper.
+`openToReferralsInterest.ts` must run request creation, banded debit,
+`openReferralInterests` transition (`state = 'accepted'`, `referralRequestId`) and
+`open_referrals.interest_accepted` / `request_created` events inside one MySQL
+transaction, with the seeker-confirmed cost. D-480 adds
+`shared/openToReferrals.ts`, `shared/openToReferrals.test.ts`, `server/db.ts`,
+`server/_core/index.ts`, `client/src/components/requests/requestsApi.ts` and
+`client/src/pages/myRequests.openToReferrals.test.tsx` to `OPEN-interest-inbox.owns`,
+along with `server/db.opportunityFirstLook.test.ts`. Its existing in-memory
+fixture executes the real `createCompanyReferralRequest` DB transaction; extend
+it with coverage for the creator wrapper and OPEN rollback/replay regression.
+This in-memory transaction rollback/replay proof is distinct from, and does not
+replace, mandatory real-MySQL acceptance/e2e proof. This preserves main's
+ruling; it is not proof of a runtime implementation or activation.
+
 ## Status
+- OPEN-release: pilot wait removed, not built — Claude Fable 5.2 · c904 — 2026-12-09 — D-497 amends D-425 (4): no two-week pilot at named companies and no second word to widen. The release turns the feature on for every listed company once sandbox QA and captures pass; this packet's pilot wording is read under D-497; the pass numbers are watched after release; off at once on a privacy complaint.
+- OPEN-interest-inbox: in progress — GPT-6.1 Sol · 2255 — 2026-12-08 — [PR #2349](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2349): implementation begins with these typed endpoints and atomicity; source runtime/UI acceptance, CI and release remain unverified, switch off, pilot empty.
+- OPEN-referrer-cards: integration and compatibility fix complete — GPT-6.1 Sol · f7df — 2026-12-06 — carrier [draft PR #2194](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2194), `agent/queue/open-referrer-cards`: shared contracts, filtered cohort evaluator and signed cursor implemented; focused suites 192/192, evaluator suite 40/40, and `pnpm check` green. Actual routes/services/UI, required CI and signed-in/live acceptance remain unverified; switch off, pilot list empty.
+- OPEN-metrics: takeover — GPT-6.1 Sol · d626 — 2026-12-05 — `agent/queue/open-metrics` at `6bbdcfcb1`: strict aggregate contract and source-injected pure calculator; red-first 2 missing-module suites, then focused 16/16, `pnpm check` and whitespace check passed. Drizzle reads, private admin route/panel, required CI and signed-in/live proof remain unimplemented/unverified; feature off, no commit or publication by this worker.
+- OPEN-seeker-optin: current-main integration/implementation under way — Codex GPT-6 · de10 — 2026-12-06 — `agent/session/de10-open-seeker-optin`: integrating `origin/main` `27d24e590`; historical preview block resolved by D-471 maximum-fields preview; runtime/UI/CI and acceptance UNVERIFIED; `OPEN_TO_REFERRALS_ENABLED = false`, pilot list empty.
 - OPEN-contracts: built — Cline GPT-6 · b421 — 2026-12-01 — `agent/queue/open-contracts`: strict shared contracts, 55 contract tests and six-table migration blueprint; 64 focused tests, typecheck and repository audits passed; full gate and protected PR CI pending, feature off.
 - OPEN-migration: make green — GPT-6.1 Sol · 1af9 — December 2, 2026 — [#1876](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1876): replay metadata and FK drift setup repaired without changing the six-table DDL; all 17 isolated real-MySQL 8.0.46 scenarios pass, including partial/replay, drift refusal, concurrent pair uniqueness and quota rollback. Required CI and production checksum acceptance pending; feature off.
 - OPEN-schema: built — Codex GPT-6 · 6f78 — 2026-12-03 — `agent/queue/open-schema`: recovered six 0131 models and read-only readiness declarations; red-first 15 failures, focused 250/250, typecheck/build/audits passed; full local suite hit an unchanged picker timeout, protected CI/MySQL journeys/live readiness pending; feature off.

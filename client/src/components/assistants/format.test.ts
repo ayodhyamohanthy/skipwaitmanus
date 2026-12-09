@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityStamp, createdLabel, describeEvent, providerLabel, scopeSummary, timeAgo, timeLeft } from "./format";
+import { activityStamp, costSourceLabel, createdLabel, describeEvent, providerLabel, scopeSummary, timeAgo, timeLeft } from "./format";
 
 const NOW = new Date(2026, 9, 8, 10, 0, 0).getTime();
 const at = (offsetMs: number) => new Date(NOW - offsetMs).toISOString();
@@ -7,6 +7,19 @@ const HOUR = 3600000;
 const DAY = 24 * HOUR;
 
 describe("assistant display helpers", () => {
+  it.each([
+    ["included", "your included allowance"],
+    ["free", "your monthly free allowance"],
+    ["supply_reward", "your supply rewards"],
+    ["purchased", "your purchased referrals"],
+  ] as const)("labels the supplied %s allocation without changing legacy words", (source, label) => {
+    expect(costSourceLabel(source)).toBe(label);
+  });
+
+  it("does not invent a source when none was supplied", () => {
+    expect(costSourceLabel(undefined)).toBeNull();
+  });
+
   it("uses the kit's relative-time wording", () => {
     expect(timeAgo(at(10000), NOW)).toBe("just now");
     expect(timeAgo(at(2 * HOUR), NOW)).toBe("2 hours ago");

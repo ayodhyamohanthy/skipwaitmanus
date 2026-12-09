@@ -37,8 +37,8 @@ const facets = {
 const page = { jobs: [job], total: 1, facets, nextOffset: null };
 
 describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
-  it("starts off, pages by 50 and bounds offsets independently of catalog size", () => {
-    expect(JOBS_RESULTS_V2).toBe(false);
+  it("releases catalog results, pages by 50 and bounds offsets independently of catalog size", () => {
+    expect(JOBS_RESULTS_V2).toBe(true);
     expect(JOBS_RESULTS_PAGE_SIZE).toBe(50);
     expect(JOBS_RESULTS_MAX_OFFSET).toBe(1_000_000);
   });

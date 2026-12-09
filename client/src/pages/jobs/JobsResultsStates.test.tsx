@@ -10,8 +10,7 @@ import { jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
 const { go } = vi.hoisted(() => ({ go: vi.fn() }));
 vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
-// Test only: production's shared source constant remains false.
-vi.mock("@shared/jobsResults", async importOriginal => ({ ...await importOriginal<typeof import("@shared/jobsResults")>(), JOBS_RESULTS_V2: true }));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }) }));
 
 let client: QueryClient;
 let online = true;

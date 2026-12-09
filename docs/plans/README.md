@@ -206,3 +206,7 @@ New behaviour starts off; registration provides no runtime, SQL allocation,
 secret, legal approval, device-delivery proof or activation. Unrelated order and
 holders remain unchanged.
 
+## December 4 v1.1 referrer impact-card release
+
+[`SHARE-impact-card-release`](SHARE-impact-card-release.md) registers a route-failure safety child and the missing goal-home UI child before the retained release at its current D-450/D-461 queue position. The safety child uses existing scrubbed telemetry; the UI child mounts the aggregate-only card with account-scoped recovery and the shared requests noun. The parent owns the two production flags, config pins, local-only fictional MySQL/browser ready proof, canonical demo suppression, 1280/390/320 captures, exact identities and a scoped 24-hour watch. The distinct-three floor, sandbox exclusion, private no-store response and no-payment/no-payout rules remain. No production fixtures or new QA accounts; both switches stay off. Registration is not source repair or activation proof.
+

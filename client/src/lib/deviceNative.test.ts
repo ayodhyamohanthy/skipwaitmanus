@@ -3,10 +3,11 @@
 // MOBILE_DEVICE_NATIVE (ships false) and each with a working fallback.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MOBILE_DEVICE_NATIVE,
   SHARE_TARGET_MANIFEST_ENTRY,
+  canNativeShare,
   canPasteFromClipboard,
   deviceNativeEnabled,
   extractSharedJobLink,
@@ -23,10 +24,14 @@ function setNav(key: keyof typeof original, value: unknown) {
   Object.defineProperty(navigator, key, { value, configurable: true, writable: true });
 }
 
+const setPhone = (phone: boolean) => vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: phone && query === "(max-width: 640px)" })));
+beforeEach(() => { setPhone(true); });
+
 afterEach(() => {
   setDeviceNativeForTests(null);
   for (const key of Object.keys(original) as (keyof typeof original)[]) setNav(key, original[key]);
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("switch", () => {
@@ -46,6 +51,7 @@ describe("shareLink", () => {
   const payload = { title: "Stripe on SkipWait", text: "Know someone at Stripe?", url: "https://skipwait.me/explore/stripe" };
 
   it("switch off: copies the link and never opens the share sheet", async () => {
+    setDeviceNativeForTests(false);
     const share = vi.fn();
     const writeText = vi.fn().mockResolvedValue(undefined);
     setNav("share", share);
@@ -80,7 +86,7 @@ describe("shareLink", () => {
     await expect(shareLink(payload)).resolves.toBe("copied");
   });
 
-  it("switch on: no share sheet (desktop) copies; canShare refusing the payload copies", async () => {
+  it("switch on: no share sheet copies; canShare refusing the payload copies", async () => {
     setDeviceNativeForTests(true);
     const writeText = vi.fn().mockResolvedValue(undefined);
     setNav("share", undefined);
@@ -97,6 +103,53 @@ describe("shareLink", () => {
     await expect(shareLink(payload)).resolves.toBe("failed");
     setNav("clipboard", { writeText: vi.fn().mockRejectedValue(new Error("denied")) });
     await expect(shareLink(payload)).resolves.toBe("failed");
+  });
+});
+
+describe("phone-only capabilities", () => {
+  it.each(["desktop", "missing matchMedia", "SSR"])("%s: refuses native APIs even when they exist, but retains copy and global route semantics", async environment => {
+    setDeviceNativeForTests(true);
+    const share = vi.fn().mockResolvedValue(undefined);
+    const readText = vi.fn().mockResolvedValue("https://example.com/job");
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const vibrate = vi.fn();
+    setNav("share", share);
+    setNav("canShare", () => true);
+    setNav("clipboard", { readText, writeText });
+    setNav("vibrate", vibrate);
+    if (environment === "desktop") setPhone(false);
+    else if (environment === "missing matchMedia") vi.stubGlobal("matchMedia", undefined);
+    else vi.stubGlobal("window", undefined);
+
+    expect(deviceNativeEnabled()).toBe(true);
+    expect(canNativeShare()).toBe(false);
+    expect(canPasteFromClipboard()).toBe(false);
+    await expect(readClipboardText()).resolves.toBeNull();
+    hapticTick();
+    await expect(shareLink({ title: "Job", url: "https://example.com/job" })).resolves.toBe("copied");
+    expect(share).not.toHaveBeenCalled();
+    expect(readText).not.toHaveBeenCalled();
+    expect(vibrate).not.toHaveBeenCalled();
+    expect(writeText).toHaveBeenCalledWith("https://example.com/job");
+  });
+
+  it("re-checks phone width at the tap, not the earlier capability check", async () => {
+    setDeviceNativeForTests(true);
+    const share = vi.fn();
+    const readText = vi.fn();
+    const vibrate = vi.fn();
+    setNav("share", share);
+    setNav("clipboard", { readText, writeText: vi.fn().mockResolvedValue(undefined) });
+    setNav("vibrate", vibrate);
+    expect(canNativeShare()).toBe(true);
+    expect(canPasteFromClipboard()).toBe(true);
+    setPhone(false);
+    await expect(readClipboardText()).resolves.toBeNull();
+    await expect(shareLink({ title: "Job", url: "https://example.com/job" })).resolves.toBe("copied");
+    hapticTick();
+    expect(share).not.toHaveBeenCalled();
+    expect(readText).not.toHaveBeenCalled();
+    expect(vibrate).not.toHaveBeenCalled();
   });
 });
 

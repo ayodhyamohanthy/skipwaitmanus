@@ -12,6 +12,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import UnifiedInbox from "./UnifiedInbox";
 import { ThreadListAlias } from "./ThreadAlias";
 import { assertGoalPage } from "@/test/goalPageContract";
+// Resolve the route's dependencies before testing inbox behavior through its lazy wrapper.
+import "./goal/inbox/GoalInbox";
 
 const { authState, accessState, go } = vi.hoisted(() => ({
   authState: { isSignedIn: true },
@@ -170,6 +172,28 @@ describe("goal inbox", () => {
     expect(await screen.findByText("Some conversations could not load.")).toBeTruthy();
     expect(screen.getByText(/Quillmint/)).toBeTruthy();
     expect(screen.queryByText(/We couldn't load your inbox/)).toBeNull();
+  });
+
+  it("does not retry an old referrer failure after verified access is lost", async () => {
+    accessState.status = "verified";
+    let mineReady = false;
+    const fetchMock = stubFetch((url) => {
+      if (url.includes("/api/company-referrals/mine")) return mineReady ? { requests: [askingRow(5)] } : { __status: 503, error: "Requests unavailable" };
+      if (url.includes("scope=new")) return { __status: 503, error: "Referrer inbox unavailable" };
+      return { requests: [] };
+    });
+    const client = queryClient();
+    const { rerender } = render(<QueryClientProvider client={client}><UnifiedInbox /></QueryClientProvider>);
+    await screen.findByText("We couldn't load your inbox.");
+    const beforeRetry = fetchMock.mock.calls.filter(([url]) => /home-bundle|inbox\?scope=/.test(String(url))).length;
+    expect(beforeRetry).toBeGreaterThan(0);
+    accessState.status = "unverified";
+    rerender(<QueryClientProvider client={client}><UnifiedInbox /></QueryClientProvider>);
+    mineReady = true;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/Quillmint/)).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url]) => /home-bundle|inbox\?scope=/.test(String(url))).length).toBe(beforeRetry);
+    expect(screen.queryByRole("button", { name: /^Referring/ })).toBeNull();
   });
 
   it("gates a signed-out visitor on one sign-in commit and fetches nothing", async () => {

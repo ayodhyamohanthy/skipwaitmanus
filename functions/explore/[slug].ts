@@ -3,6 +3,8 @@
 // the home page's HTML, so search engines, AI assistants and agents can read it. The app still mounts over
 // it for people. Every failure falls back to exactly today's response; nothing here can break the page.
 import { COMPANY_PAGE_SLUG, companyPageCompanySchema, companyPageJobsSchema, renderCompanyPage, type CompanyPageJob } from "../../shared/companyPageHtml";
+import { companyDetailResponseSchema } from "../../shared/companies";
+import { z } from "zod";
 
 /**
  * A Pages Function's own fetch to https://skipwait.me/api/... never reaches the API Worker (Cloudflare does not
@@ -49,15 +51,19 @@ export const onRequest: PagesFunction<Env> = async context => {
 
   // Never trust a non-success answer enough to change the page's status: on Dec 2 an unreachable API answered 404
   // for every company and turned real company pages into 404s. Anything but a parsed company serves today's page.
-  const company = companyPageCompanySchema.safeParse((companyRead?.body as { company?: unknown } | null)?.company);
-  if (!shellResponse?.ok || !company.success) {
+  const company = z.object({ company: companyPageCompanySchema }).safeParse(companyRead?.body);
+  if (!shellResponse?.ok || !company.success || company.data.company.slug !== slug) {
     console.error(`[company-page] fell back for ${slug}: shell=${shellResponse?.status ?? "error"} company=${companyRead?.status ?? "error"}`);
     return context.next();
   }
   const jobsParsed = jobsRead?.status === 200 ? companyPageJobsSchema.safeParse(jobsRead.body) : null;
   const jobs: CompanyPageJob[] | null = jobsParsed?.success ? jobsParsed.data : null;
 
-  const html = renderCompanyPage(await shellResponse.text(), company.data, jobs);
+  // Reuse only the existing public response, never request cookies or personalized data. Incomplete
+  // details still produce the established readable HTML, but cannot become a client placeholder.
+  const detail = companyDetailResponseSchema.safeParse(companyRead?.body);
+  const snapshot = detail.success && detail.data.company.slug === slug ? detail.data : undefined;
+  const html = renderCompanyPage(await shellResponse.text(), company.data.company, jobs, snapshot);
   if (!html) {
     console.error(`[company-page] fell back for ${slug}: app shell is not the expected template`);
     return context.next();

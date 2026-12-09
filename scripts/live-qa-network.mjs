@@ -16,7 +16,7 @@ const PAGES = [
   ["/explore", '[data-g-primary="true"], input[aria-label="Search companies"]'],
   ["/explore/wipro", '[data-g-primary="true"]'],
   ["/jobs", 'form[role="search"] button[type="submit"], [data-g-primary="true"]'],
-  ["/sign-in", 'button[data-g-primary="true"]'],
+  ["/sign-in", '[data-testid="seeker-sign-in"] button[type="submit"][data-g-primary="true"]'],
   ["/requests", '[aria-labelledby="requests-next-step"] [data-g-primary="true"]'],
 ];
 const options = { maxRedirects: 0, timeout: TIMEOUT, failOnStatusCode: false };
@@ -93,7 +93,14 @@ async function measure(browser, [route, selector], authenticatedContext) {
     });
     entry.status = (await page.goto(`${ORIGIN}${route}`, { waitUntil: "domcontentloaded", timeout: TIMEOUT }))?.status() ?? null;
     if (page.url() !== `${ORIGIN}${route}` || entry.status !== 200) entry.fails.push("Canonical page did not load successfully");
-    if (route === "/sign-in") await page.locator('input[type="email"]').first().fill(ACCOUNTS.seeker.email, { timeout: TIMEOUT });
+    if (route === "/sign-in") {
+      // Bare phone entry chooses a role before email; no auth submission.
+      const email = page.locator('[data-testid="seeker-sign-in"] input[type="email"]').first();
+      const seekerRole = page.getByRole("button", { name: /^I want a referral\b/ });
+      await email.or(seekerRole).first().waitFor({ state: "visible", timeout: TIMEOUT });
+      if (await seekerRole.isVisible()) await seekerRole.click({ timeout: TIMEOUT });
+      await email.fill(ACCOUNTS.seeker.email, { timeout: TIMEOUT });
+    }
     try {
       await page.waitForFunction(selector => [...document.querySelectorAll(selector)].some(element => {
         const style = getComputedStyle(element), rect = element.getBoundingClientRect();

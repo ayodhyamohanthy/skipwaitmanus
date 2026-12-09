@@ -124,6 +124,70 @@ Turn on what `SEARCH-careers-site-detect` built: `CAREERS_SITE_ENABLED = true` i
 
 After deploy: captures at 1280 and 390 on skipwait.me of a company page with its careers link, `GET /api/careers-site?name=&domain=` answering 200, and 24 hours of Sentry with no new issue from `/api/careers-site` or the worldwide lookup.
 
+#### December 4 takeover plan and 10/10 precheck
+
+Human moment: a seeker opening a company's jobs wants the real employer careers
+link, not a careers-page product or tracking destination; uncertainty must never
+be presented or cached as "none". First and repeat visits, desktop/phone,
+keyboard/screen reader, supported languages, any country and slow/offline states
+must preserve that trust and the existing referral path, without invented jobs.
+Human: reduce psychological entropy (Hirsh, Mar & Peterson, 2012;
+`docs/PSYCHOLOGY.md`) with an honest destination or retry, not false certainty;
+the seeker should thank us if shown exactly how it works. No new UI, capture or
+8/8 Gauge result is claimed by this backend proof.
+Under D-153/D-432/D-452 and D-370 full-edit scope, the activation-only plan above
+also requires narrowly scoped source repairs in `@server/careersSiteDetect.ts`
+and `@server/careersSite.ts`, red-first cases in `@server/careersSiteDetect.test.ts`
+and new focused `@server/careersSite.release.test.ts`; no unrelated refactor.
+Typed exports/API, schema/migrations, money, UI and dependencies remain unchanged;
+robots, source permissions and host backoff are not relaxed. The switch stays off.
+Plan: prove destination selection and uncached uncertainty, then the real-provider
+sandbox matrix, full gate/build, required CI and canonical/24 h acceptance.
+[Local proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)
+records only completed checks, not a release-ready or live-journey claim.
+
+#### December 4 audit and timeout/retry proof
+
+Source checkpoint `1c4b6b875`, integrated HEAD `f304efef6`, is followed by a reviewed
+sandbox audit script/test/receipt and `server/discoveredCompanyJobs.careersRetry.test.ts`.
+The audit ran once: exit 1,
+**INCOMPLETE** matrix (10 companies, 80 guarded attempts; 3 found, 6 degraded,
+1 none; 20 local-route HTTP 200s). Zero policy errors/restricted attempts do not
+prove provider coverage: only `example.com` covers a matrix case (no careers).
+The final seven-file rerun passes 156/156 (including timeout/retry, release, route
+and client cases); the harness rerun passes 8/8. These selections overlap the
+earlier 123/123 and 117/117 runs and are not additive. Integrated verification
+passes typecheck, build, the 503-file token audit, migration lint (Bash 5.3.20),
+deploy-trigger coverage and diff checks; 19 affected files pass 309 tests.
+The full suite **TIMED OUT at 1,200,000 ms: NOT PASS** (28 completed files,
+1,346 passed, 1 skipped, 0 reported failures; no final summary or process exit).
+Next, find proper provider examples without relaxing robots, redirect refusal or
+one-hour host backoff; the incomplete matrix is not an external global blocker.
+The [proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)
+retains root-relative replay commands, source digests, existing build warnings and the
+committed-diff-only scope result. Source/verification artifacts are now committed
+and pushed at `385cd6833640589ba341d6650ab807cb88cff7ad` on
+`agent/queue/search-careers-site-release`; complete committed scope passes with
+five full-edit notices (the earlier four-notice check is historical, not equivalent).
+The provider matrix and canonical/24 h acceptance remain unverified;
+`CAREERS_SITE_ENABLED` stays false. No PR opened while acceptance is incomplete;
+autoLand has no PR to land. A future candidate still needs complete acceptance,
+a normal protected PR and its own exact required green CI.
+
+#### December 4 published checkpoint and CI outcome
+
+Primary confirmed `gh run view 47378586107`: [CI 47378586107](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47378586107)
+**success** for exact `385cd6833640589ba341d6650ab807cb88cff7ad`, not the later docs
+head. E2E journeys, typecheck, build, all three unit shards and the unit aggregate
+passed; captures and plans were skipped, not UI or release proof. The local full-suite
+**TIMEOUT/NOT PASS** above remains historical; the provider matrix is still incomplete.
+
+Local coordination failures only: primary `--report red` timed out at 600,000 ms
+without a confirming footer; the initial heartbeat also timed out at 120,000 ms.
+Neither record is confirmed, and these environment/reporting failures assert no
+new global task block. Primary will publish the shared PR #811 comment fallback;
+no successful report, heartbeat or fallback comment is claimed here.
+
 ### SEARCH-jobs-index (Tier 2, D-432 (3), switch `JOBS_INDEX_ENABLED`, off)
 Title search today reads only `catalogJobs` for the listed companies ("software engineer" returned 20 jobs from 2 companies on Nov 30). Grow that catalog worldwide:
 1. A company whose Greenhouse, Ashby or Lever board passes the D-424 (3) proof (`server/discoveredJobBoards.ts`), or whose board `SEARCH-careers-site-detect` finds from its own official careers page, joins the directory from that verified official domain (the D-423 admission transaction) and gets a `companyJobSources` row with `status: verified`, the proof URL as `evidenceUrl` and a machine marker in the evidence. Never a namesake board, never SmartRecruiters.
@@ -138,30 +202,831 @@ Tests red first: proof pass adds company + source once (replay adds nothing); pr
 
 **Resolved by D-453 (Dec 3); kept for history.** **Implementation blocker found during takeover (Dec 2):** current `GET /api/search` and `/api/companies/search` return discoveries but persist no selected-company search events, and the client selection is in-memory. No durable search-pick feed exists for the required first-priority source. The planned careers detector has no landed result store/interface at this base, so its evidence cannot yet be consumed either. `SEARCH-jobs-index` does not own those route/client/detector boundaries; do not substitute send-time company admissions for search intent or invent a new persistence/collection contract inside this row. Resolve with a file-owned upstream pick-source contract/row (and any needed migration-first registration) before claiming the D-432 candidate-priority acceptance. The row may still build independently against already durable company/source inputs, but its full acceptance remains blocked until that source exists.
 
-### SEARCH-board-validator-migration (Tier 1, D-452 (8))
-All three board APIs the catalog reads send an `ETag` and answer `If-None-Match` with `304 Not Modified` and no body (checked Dec 3 2026 against `boards-api.greenhouse.io`, `api.lever.co` and `api.ashbyhq.com`). Storing the validator needs a column, so this row adds it first: an additive, nullable `companyJobSources.etag varchar(255)` in the next free SQL migration under `drizzle/deploy/` at build time, with `drizzle/schema.ts` and the boot reconcile; apply twice, no backfill, no reader. Tests: the migration applies twice and leaves every existing row unchanged.
+### SEARCH-jobs-index-release (Tier 2, `JOBS_INDEX_ENABLED`, remains false)
 
-### SEARCH-board-conditional-reads (Tier 2, D-452 (8))
+#### December 9 dependency ruling and executable acceptance (Cline · fd26)
+
+Official unblock `affe8a4fe`, main `2241271122`, and existing release
+[draft #2362](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2362) at
+`b9fb2301e` were inspected against current instructions and decisions through
+D-480. Continue that carrier; preserve the inherited preflight/49-test receipt
+when merging this ruling. The December 8 claim that conditional reads remain
+unfinished is superseded by observed merged [#2271](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2271),
+final head `49ace6011`, merge `dcda08d18`, green [final-head CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723209493),
+green [main CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791117)
+and exact [API convergence](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791099/job/146320068166).
+The existing MySQL 12-case and guarded 200→304 sandbox proofs remain recorded
+below; no live scheduled 304 is claimed. Keep the dependency edge; reconcile
+only that completed prerequisite's stale status. The release stays `todo` on
+`agent/queue/search-jobs-index-release`, checked through D-480, with its switch off.
+
+The existing draft promises a real-MySQL admission → catalog sync → title-search
+proof and concurrent-cap regression. Its exact release ownership now includes
+`@server/jobsIndex.ts`, `@server/jobsIndex.test.ts`,
+`@server/jobsIndexSweep.test.ts` and `@e2e/jobs-index.e2e.ts`, plus its affected
+documentation. First reproduce concurrency at the daily boundary: distinct
+companies cannot both spend the last admission, same-source retries add nothing,
+and rollback leaves no company/domain/source/audit fragment. Preserve D-423
+admission, D-424 ownership proof, source permissions, robots/backoff and the
+D-465 cap ladder. Add proof-failure, source conflict and switch-off cases, then
+run the enabled sandbox sweep through the production catalog sync/title-search
+store so `software engineer` returns jobs from more than two companies. Fixtures
+prove contracts only; record permitted provider reads separately. Repair the
+owning admission transaction only if the regression proves a defect; a necessary
+schema change must first use the migration-first handoff. No parallel index,
+new provider, dependency, guessed freshness or lower cap test is a substitute.
+
+10/10: seekers get current jobs for the right employer and an honest next step
+on first/repeat visits, any language/country/device/entry path, keyboard and
+screen reader, and empty/error/slow/offline states; referrers trust the employer
+and source. Human: effort reduction and uncertainty reduction
+(`docs/PSYCHOLOGY.md`) require real source, cap and replay evidence. Background
+reads never run on page views. Existing composed UI acceptance remains required.
+
+After those checks, use protected final-runtime CI and the existing activation,
+canonical 1280/390 and 24-hour Sentry gates; `false` remains rollback. This ruling
+changes no runtime or switch. Current release-head CI is green but covers a
+packet-only checkpoint, not the missing scenario. Local Vitest access returns
+macOS EPERM through the required shared symlink; no install or task block follows.
+
+### SEARCH-board-validator-migration (Tier 1, D-452 (8))
+All three board APIs the catalog reads send an `ETag` and answer `If-None-Match` with `304 Not Modified` and no body (checked Dec 3 2026 against `boards-api.greenhouse.io`, `api.lever.co` and `api.ashbyhq.com`). This row adds nullable `companyJobSources.etag VARCHAR(255)` through `0136_company_job_source_validator.sql`: guarded apply/replay, no backfill, no reader or activation. Production migration proof precedes schema-dependent code; the existing conditional-reader row owns the matching Drizzle/readiness declarations with their first consumer, following the `SESSION-per-device` migration-first handoff.
+
+#### 0136 contract, precheck and execution scope
+
+For a seeker finding current jobs, an employee reviewing them or an administrator
+maintaining coverage, this storage-only step must preserve every existing source,
+job, timestamp, permission and request across devices, entry paths, countries and
+supported languages. Keyboard/screen-reader, slow-network and offline experiences
+stay unchanged; this is not proof of their separate audience journeys. Trust means
+no invented freshness, source fetch, charge or change to a cached job list.
+
+Main `7ea5c5b8970a332b330e68f4995585611924d62d`, current instructions and
+decisions through D-468, the prior #2105 outcome and this packet were read.
+No prior implementation/PR exists on claim `64ca6ea3c`. Main, all published
+migration paths and open PR files ended at 0135 before reservation on December 4.
+The existing conditional-reader carrier has no published branch or PR.
+
+- Targets: `@drizzle/deploy/0136_company_job_source_validator.sql`,
+  `@e2e/company-job-source-validator-schema.e2e.ts`, this packet, the two affected
+  rows in `@docs/plans/assignments.json` and the reservation in
+  `@docs/KIT_V4_BUILD_PLAN.md` section 5. No new export, route, dependency or key.
+- Contract: one ordinary nullable `VARCHAR(255)` column, default NULL, no generated
+  expression or automatic value. Existing rows receive NULL, not an invented tag.
+  A compatible column is retained, including all strong/weak validator bytes;
+  incompatible type, length, nullability, default or generated attributes refuse
+  visibly before DDL rather than rewriting the definition or data.
+- Proof: isolated localhost MySQL 8 databases; legacy 0120 source/job fixtures;
+  empty/populated apply-twice, exact old-row/timestamp preservation, stored-validator
+  replay, 255-character round trip and drift refusal. Required exact-head CI and
+  guarded production apply/checksum/schema evidence remain separate gates.
+- Retry the identical migration after connection loss; never rewrite an applied
+  file or clear its ledger receipt. On drift, retain storage and register a reviewed
+  forward fix. Rollback retains the column and every stored validator.
+- Migration-first handoff (D-200/D-314/D-370): no `drizzle/schema.ts` or
+  `server/schemaReconcile.ts` edit in this SQL-only row. After recorded production
+  proof, `SEARCH-board-conditional-reads` adds `etag` to `companyJobSources` and
+  SELECT-only readiness metadata before using it. Boot must never run DDL.
+
+#### Local migration proof (December 4, 2026)
+
+SQL SHA-256: `76ed300a69e438715b83e2fcb4ba9945f7a97001e653c57cbc0bfb9e45e65424`.
+The regression loads SQL during collection: before implementation it exited 1
+with ENOENT at line 6. The DB-only temporary Playwright config then ran
+`company-job-source-validator-schema.e2e.ts` against isolated localhost MySQL
+Community 8.0.46 on port 33174: **8 passed (15.3s)**. Each test creates and drops
+only its random database in nested finally cleanup; no application DB is used.
+The official x86_64 archive's published MD5 matched before local execution;
+no system service or existing database was changed.
+
+Proof covers empty and populated apply twice, all legacy source/job rows,
+timestamps, columns and indexes unchanged, no validator backfill, old-writer
+inserts still defaulting NULL, byte-exact strong/weak/255-character tags surviving
+replay, 256-character rejection, and five drift refusals (type, length,
+nullability, default, generated expression) without changing rows or DDL.
+Four focused Vitest files (`schemaDeployGuard`, `schemaReconcile`, `registerShape`,
+`briefContract`) pass **102 tests**; migration lint, design-token audit,
+deploy-trigger checks and the 660-row assignment validation pass.
+
+`NODE_OPTIONS=--max-old-space-size=6144 pnpm check` and the separate strict
+ES2022 typecheck of the e2e file pass. These are local results, not production
+application or conditional-reader proof. Full suite/build, required CI, guarded
+production checksum/schema evidence and canonical readiness remain unverified.
+
+
+### SEARCH-board-conditional-reads (Tier 1, D-452 (8))
 After the migration is live: the hourly catalog sync sends the stored validator; a 304 counts as a successful read (`lastFetchedAt` moves, no job changes, the source stays verified); a 200 replaces the validator only after its jobs are upserted and missing ones closed, so a failed write never hides a change. The guarded fetch forwards `If-None-Match` and reports the new `ETag`; no other header and no other host. Tests: 304 keeps every job and closes none; 200 updates jobs then the validator; a failed upsert keeps the old validator; a provider without an `ETag` reads in full as today. Acceptance: required CI; then in a sandbox, a second hourly run of an unchanged board sends `If-None-Match` and gets 304.
 
-### SEARCH-board-discovery (Tier 2, D-465 (4), switch `BOARD_DISCOVERY_ENABLED`, off)
-The index today learns a company only when a seeker searches for it. Find the world's public careers boards ahead of that, for free:
-1. **Board addresses from the Common Crawl URL index.** A monthly scheduled job (existing lease pattern) asks the public index for URLs on the public board hosts of the D-452 permitted providers (Greenhouse `boards.greenhouse.io` and `job-boards.greenhouse.io`, Lever `jobs.lever.co`, Ashby `jobs.ashbyhq.com`, Workable, Recruitee, Teamtailor, Personio; Workday only if `SEARCH-workday-boards` lands), extracts the board token, and queues each new (provider, token) once. Before the first run, the builder records Common Crawl's terms of use and index rate limits in this packet and stops if they don't permit it. One request at a time, backoff on 429/503, a named user agent.
-2. **Companies from Wikidata (CC0).** Businesses with an official website, ordered by employee count where known, queued for `SEARCH-careers-site-detect`.
-3. **Proof before anything shows.** A candidate is only a candidate: it joins the directory only through `SEARCH-jobs-index` after the D-424 (3) ownership proof. A board that fails the proof is retried at most once a month, never shown.
-4. **Storage.** An additive candidate table (provider, token or domain, source, first seen, last tried, outcome), unique on (provider, token); its migration is part of this row (next free SQL number at build time, apply-twice verified). No change to existing tables.
-5. **Order in the sweep.** Seeker-searched companies first, then candidates whose board lists the most jobs, then the rest.
+Owns the matching `companyJobSources.etag` declaration in `drizzle/schema.ts` and
+its declaration/SELECT-only readiness metadata in `server/schemaReconcile.ts`.
+Do not land these until 0136 production apply/checksum/schema proof is recorded;
+the migration's merge alone does not establish that prerequisite.
 
-Tests red first: token extraction for every permitted host and rejection of every other host (SmartRecruiters, Rippling, BambooHR never queued, D-452 (5)); a replayed month adds nothing; switch off makes no request; a failed proof never reaches the directory. Acceptance: required CI; then a sandbox run with a recorded index fixture adds candidates and the sweep proves some of them.
+#### December 6 implementation precheck (Codex GPT-6 · fe7b)
+
+Seeker moment / 10/10: a fast current company-job list, first time and every
+repeat, on any device, country, entry path or supported language, including
+keyboard/screen-reader, slow and offline use. Preserve existing UI, access and
+money behavior. A 304 preserves every job and count; failures never masquerade
+as empty or fresh. Human: preserve truthful evidence of the last source check
+(labour illusion, Buell & Norton 2011, cited in `docs/PSYCHOLOGY.md`); loop L1.
+
+Base `4a2bce617cb49a83f1b9ccc191e7bfc8545f0261` includes main `27d24e590`;
+decisions checked through D-477, with no newer conditional-read scope change.
+Primary's migration evidence: 0136 first applied in run `47345572552`, job
+`145087978472` (December 4, 13:45:06 UTC), SHA-256
+`76ed300a69e438715b83e2fcb4ba9945f7a97001e653c57cbc0bfb9e45e65424`;
+run `47545949786`, job `145756535710` (December 5, 17:14:53 UTC) validated
+the ledger hash and skipped the applied migration. This worker has not made a
+separate current production SQL read or observed a live 304.
+
+Targets: `@drizzle/schema.ts` (etag only), `@server/schemaReconcile.ts` and
+`@server/schemaReconcile.test.ts` (SELECT-only readiness),
+`@server/jobSources/{fetch,greenhouse,ashby,lever,sync}.ts` and paired tests,
+`@server/jobCatalogRoutes.ts` and paired test (stored page-open projection),
+this subsection and only this row's scope/sync in `@docs/plans/assignments.json`.
+Add a dedicated conditional JSON helper/result and a bounded single entity-tag
+validator; retain unconditional `fetchGuardedJson`'s payload contract. Propagate
+validator/304 through all three providers and Lever regions. A 304 only commits
+source refresh metadata; a 200 commits validator/count/time after upsert and
+closeMissing. Full 200 without a usable tag clears the old one. Preserve exact
+strong/weak bytes (RFC 9110 §§8.8.3, 13.1.2, 15.4.5;
+[official source](https://www.rfc-editor.org/rfc/rfc9110.html#name-if-none-match)).
+Hourly and page-open source projections both carry tag/count. No public ETag,
+new host/header API, redirect/DNS guard, robots/backoff, timing/admission, SQL,
+dependency or environment change. Tests first, then focused seven-file Vitest
+and memory-bounded `pnpm check`; full build/CI and sandbox second-read 304 proof
+remain the primary's composed acceptance. Row remains `todo` until actual proof.
+
+Local verification: red-first seven-file Vitest returned **49 failed / 118
+passed** (167 total); failures covered absent validator/helper propagation,
+304 preservation, store/page-open metadata and readiness. Implementation passed
+all 167. A further structural-extra-options regression reproduced **1 failed /
+38 passed** in the fetch suite: unconditional JSON/text wrappers now explicitly
+suppress a stray `etag` rather than letting an object spread forward it. The
+final focused run, including schema deploy guard and unchanged discovery/careers
+readers, passed **221 tests in 10 files** (25.85 s). A failing response stream
+returns `network_error`; no failed response changes jobs or successful freshness.
+On 304 the original sent tag is retained byte-exact, including strong/weak form;
+no body/JSON read, upsert, closure or `lastSeenAt` write occurs. Full responses
+commit their usable tag (or NULL) only after every upsert and closure. Both hourly
+and page-open projections preserve tag/count and Lever-region evidence without
+publicly exposing validator metadata. Both memory-bounded
+`NODE_OPTIONS=--max-old-space-size=6144 pnpm check` runs completed successfully
+(exit 0), including the final runtime changes. Diff whitespace and assignment
+isolation checks pass; only this row's `owns`/`syncedTo` changed, with status
+still `todo`.
+No commit, push, PR, build, full suite, live 304 or separate production SQL read
+was performed by this implementation worker. Required CI, composed sandbox
+second-read 304 proof and canonical release verification remain outstanding.
+
+#### December 7 continuation scope (GPT-6.1 Sol · eabb)
+
+Preserve `d7edf8f26` and recovery `90b908a0e`; the primary's refreshed preflight
+records main `44f25d35b` and unchanged decisions through D-478. Published carrier
+`7311742e7` is retained by empty reclaim `ce7f828e0` (identical tree).
+Primary-supplied 0136 production evidence records apply
+[run 47345572552 / job 145087978472](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47345572552/job/145087978472)
+and checksum validation
+[run 47684908991 / job 146196473853](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47684908991/job/146196473853),
+SHA-256 `76ed300a69e438715b83e2fcb4ba9945f7a97001e653c57cbc0bfb9e45e65424`;
+no standalone current metadata read is claimed. 10/10 means trustworthy current
+jobs on first and repeat visits, in every country and supported language, on any
+device or entry path, with keyboard/screen-reader access and honest empty,
+error, slow and offline states; composed proof of the unchanged UI remains
+unverified. The repair addresses overlapping cron/page-open publications through
+the required `CatalogSyncStore.applyFetch` boundary. `sync.ts` owns orchestration;
+`catalogSyncStore.ts` owns persistence. Typed `CatalogFetchPublication` separates
+full lists from 304, and `CatalogFetchOutcome` separates applied from superseded
+responses; there is no optional non-atomic fallback. Public API contracts stay
+unchanged.
+
+HTTP and normalization finish before the transaction. The store locks the source
+row `FOR UPDATE`, then compares its pre-fetch snapshot: source/company IDs,
+provider, board token, evidence URL, status, opaque ETag, count and nullable
+`lastFetchedAt`. ETag bytes are compared exactly in JavaScript, including case
+and strong/weak form, independently of SQL collation; nullable fields normalize
+omitted values to null. A missing or changed snapshot makes delayed full/304
+successes and failures write nothing. A matching full response atomically commits
+all job upserts, missing-job closures and validator/count/freshness; a matching
+304 updates only source metadata and preserves every job. MySQL timestamps have
+second precision and are not revision tokens: equal stored snapshots can still
+match within one second, while every accepted full publication stays atomic.
+
+Runtime-worker evidence, confirmed by the primary: the three second-upsert,
+closure and metadata rollback regressions went from red to green; earlier focused
+runs passed **251 unique focused tests across 11 files** (263 executions; 12 Lever
+cases overlap). The earlier `pnpm check` exit **0** predates a subsequent type-only
+annotation change. The primary's reader review confirms the boundary.
+New coverage lives in `@server/jobSources/syncAtomic.test.ts` and
+`@server/jobSources/catalogSyncStore.test.ts`; existing store fixtures were
+adapted to the required boundary.
+
+Recovered final proof matches current bytes: **27/27** suite-source hashes and
+**1,199/1,199** composed-proof hashes match, verified by the worker and reviewed
+by the primary. The isolated MySQL **8.0.46** Playwright run of
+`@e2e/job-catalog-sync.e2e.ts` reports **12 passed, exit 0**, with zero unexpected,
+skipped or flaky cases. It proves the real source-row lock barrier, rollback on
+the second upsert/closure/metadata write, stale cron/page-open 304 handling,
+failure and source rebound.
+
+The composed local provider proof ran December 6, **19:23–19:24 UTC** through the
+default guarded Stripe Greenhouse provider and production Drizzle store against
+isolated localhost MySQL: the first **200** stored **751 jobs**; the second
+**304** transferred **0 body bytes**, preserved the all-column job fingerprint
+and source tag/count, kept the source verified and advanced freshness by one
+application-clock hour. This was an advanced application clock, not a one-hour
+wait, scheduler run or production acceptance. Read-only SQL confirms zero
+leftover fixture databases.
+
+Historical local root typecheck **TIMED OUT / NOT PASS** at **900 seconds** via SIGTERM,
+exit **143**, with zero TypeScript diagnostics. Strict typing of both new
+unit-fixture files and the e2e file passed (exit **0**, source hashes unchanged).
+The local 11-file Vitest run reported **249 passed / 2 failed**; the completed
+two-file single-worker retry reported **22 passed / 2 failed**. Both runs failed on
+the same **20-second timeouts**: `server/jobCatalogRoutes.test.ts` (Bengaluru
+through India) and `server/jobSources/locationFiltering.test.ts` (Chicago alias).
+Those failures remain recorded; their exact Vitest cause is unestablished.
+
+The primary recovered a cold-location diagnostic: current **29.696 s wall /
+6.213 s CPU**, baseline **29.506 s wall / 7.477 s CPU**, with identical gazetteer,
+resolver and snapshot bytes; location matching itself took **under 4 ms**.
+This demonstrates enough local cold-path cost to exceed the test limit, but
+does not isolate the Vitest failures or establish a new product regression.
+
+For published repair `9842e0e59`, the primary verified that typecheck, scope check,
+production build, e2e journeys and all other unit shards actually passed in
+[CI 47703786571](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47703786571).
+[Unit shard 1 / job 146253540980](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47703786571/job/146253540980)
+reported **5,092 passed / 1 failed / 12 skipped**: its sole failure was the full-result
+equality at `scripts/buildGazetteer.test.ts:30`, differing only in the
+`cities15000.zip` source SHA-256. This supersedes the unverified typecheck/build/
+journey status for those bytes; the overall required-CI run still failed.
+Main `7766836c4` was integrated at published `15927776d`; the worker verified
+**20/20** conditional-read runtime/schema/test files remain byte-identical to
+`9842e0e59` across that integration and this bounded fixture repair.
+
+The installed fflate `ZipOptions.mtime` contract defaults to the current time;
+ZIP stores it at two-second precision. The fixture rebuilt identical city text
+with different archive timestamps, while the generator correctly hashed the raw
+ZIP bytes. The bounded CI fix pins the fixture's `mtime` to the valid fixed date
+`2026-01-01T00:00:00Z`. The existing deterministic case now fakes **only Date**,
+advances from `00:00:00Z` to `00:00:02Z` across its first and final inputs, and
+restores real timers in `afterEach`. All existing assertions and 13 cases remain.
+Before fixing `mtime`,
+`LANG=en_US.UTF-8 pnpm vitest run scripts/buildGazetteer.test.ts --maxWorkers=1 -t 'builds a versioned hierarchy deterministically and drops small cities and neighbourhoods'`
+failed deterministically: **1 failed / 12 skipped**, exit **1**, with only the ZIP
+checksum differing. After the fix,
+`LANG=en_US.UTF-8 pnpm vitest run scripts/buildGazetteer.test.ts --maxWorkers=1`
+passed **13/13**, exit **0**, **25.23 s**. No generator, snapshot, runtime, schema,
+dependency, timeout or checksum assertion changed. Final-head required CI and
+canonical acceptance remain pending; no activation is claimed.
+
+Earlier focused publication checks: design-token audit (**513 files**), deploy-migration
+lint and deploy-trigger coverage passed. The scope command returned exit **0**
+but its queue and scope checks reported `spawnSync git ENOBUFS`: **fail-open,
+not a scope pass**. Its scope comparison read committed HEAD only; the manual
+diff-scope assertions then covered the three authored documentation targets.
+The later successful CI scope check above applies to the published repair;
+the new fixture/docs/registry delta still needs final-head CI.
+
+Documentation scope: `@AGENTS.md` adds only the catalog-refresh owning row;
+`@docs/PRD.md` adds only source-freshness product truth; only this task's `owns`
+in `@docs/plans/assignments.json` gains those two paths and the explicitly
+authorized `@server/jobSources/catalogSyncStore.test.ts`. The bounded CI repair
+adds only `@scripts/buildGazetteer.test.ts` to this row's `owns` under D-370;
+task order, status, dependencies and all other rows remain unchanged.
+
+Primary-reported December 7 baseline, **before the transaction repair**:
+typecheck exited 0 and 175 focused tests passed. A real public Stripe board
+probe recorded 200 then 304 and 2.815 s elapsed; the 304 wrote no jobs and
+preserved the job fingerprint (temporary results reported by the primary).
+These results do not verify the repaired implementation or final head.
+Current repair evidence and the remaining gates are recorded above.
+
+
+### SEARCH-board-discovery (Tier 2, D-465 (4), switch `BOARD_DISCOVERY_ENABLED`, off)
+The [executable packet](SEARCH-board-discovery.md) and December 4 D-200/D-223
+source/migration ruling preserve the original builder, ID, carrier, seven-provider
+candidate scope and every existing owned path, including #2112's published pure
+contracts/parser and audit history. The row still owns its full runtime build;
+it is not contracts-only, done or converted into release. Four new rows supply
+the SQL prerequisite before it, then provider-catalog support, scheduler/index
+integration and release immediately after it. No migration number is reserved.
+
+Bounded Common Crawl URL/metadata preparation and SQL proceed independently.
+Wikidata enumeration remains `source_unavailable` / `policy_disallowed`, with
+zero queries pending authoritative permission or an evidence-checked permissible
+free path; CC0 and the one-company lookup do not authorize enumeration. Candidates
+are never directory proof: independent official-domain evidence and D-424 (3)
+ownership proof precede existing transactional admission/catalog sync. Production
+SQL proof precedes schema-dependent landing. The packet locks durable monthly
+budgets/cursors, cross-page identity conflicts, backoff/fencing and composed
+sandbox/canonical acceptance. `BOARD_DISCOVERY_ENABLED` stays false; planning is
+not ingestion, migration application, activation or global-coverage proof.
+
+#### Initial contracts/extraction step (Dec 4, GPT-6.1 Sol · a23a)
+
+Read receipt: main `7ea5c5b8970a332b330e68f4995585611924d62d`, claim
+`838a982bdaaef7070f50fb7f465f299583f25529`; BRIEF/PRD/AGENTS,
+COLLABORATION, this row, its assignment, existing catalog/source contracts,
+D-452 and D-465–D-468 checked. The prior outcome is the claim only, with no
+prior implementation. D-465 supplies discovery authority; newer D-466–D-468
+do not change this row. Growth loop L1; no charge or paid-send change.
+
+10/10 precheck: a seeker searching for a company wants genuine jobs quickly,
+fears a namesake's jobs or false completeness, and expects a trustworthy next
+step; a referrer expects their employer's identity never to be guessed. Use
+effort reduction (Fogg Behavior Model, `docs/PSYCHOLOGY.md`) honestly: discover
+ahead of searches, but prove ownership before display. People would thank us
+for less search effort, not invented coverage. Across countries, supported
+languages, entry paths, desktop/phone, keyboard/screen readers and slow/offline
+networks, preserve the existing jobs and empty/error/retry flows. This pure
+step handles malformed input deterministically without I/O; it proves no new
+UI, directory admission, source permission or live journey.
+
+Scope: only `@shared/boardDiscovery.ts`, `@shared/boardDiscovery.test.ts` and
+this packet. Strict source-discriminated candidates separate Common Crawl
+board addresses from Wikidata official-company claims; neither is ownership
+proof. Board tokens retain the readers' lowercase ASCII letter/digit/hyphen
+shape and 63-character cap (below the catalog's 120); URLs cap at 2,000,
+company names/domains reuse the index's 160/255 limits, and canonical Wikidata
+IDs cap at 21 characters. Employee count is a nullable nonnegative safe integer.
+The extractor emits a canonical HTTPS root, drops queries/fragments, and
+never derives a company domain from a board token. Archived HTTP may normalize
+only on the same allowlisted hosts; credentials, every explicit port (default
+included), host tricks and encoded path separators/dots are refused. Personio
+keeps its `.de`/`.com` host; Workable's legacy tenant host normalizes to
+`apply.workable.com/<token>/`. Only the packet's named Greenhouse/Lever regions
+are admitted; regional expansion needs a region-aware identity contract.
+
+Shared checkpoint `6350bc80b` verification (Dec 4): `pnpm vitest run shared/boardDiscovery.test.ts` first
+failed with the expected missing `./boardDiscovery` module (exit 1), then
+passed all 116 extraction/strict-contract tests after implementation (exit 0).
+Final integrated validation below covers the shared contract and parser together.
+`BOARD_DISCOVERY_ENABLED` stays false; no mounted runtime, network, schema,
+migration, config or dependency-contract change.
+Still required: Wikidata's D-452 interpretation below, candidate migration/storage,
+monthly replay-safe readers, sweep/proof integration, disabled/no-request tests,
+required CI and sandbox/canonical acceptance. Runtime acceptance is unverified.
+
+#### Source-policy audit (inspected Dec 4 2026)
+
+- **Common Crawl terms:** [Terms of Use](https://commoncrawl.org/terms-of-use), updated March 7 2024, grant a limited service licence, preserving third-party terms, privacy and rights; no PII harvesting for separate use or service disruption. This is neither a blanket content licence nor ATS-reading permission.
+- **Index access:** the [FAQ](https://commoncrawl.org/faq) warns of heavy rate limits: HTTPS, sleep between calls, no multithreading or proxy networks, slow down on 503 and wait 24 hours after an IP block. No numeric Common Crawl QPS allowance is published in the inspected pages.
+- **Robots/bulk boundary:** the [index robots.txt](https://index.commoncrawl.org/robots.txt) explicitly comments that the general crawler `Disallow: /` does not prohibit talking to the CDX API. The [index homepage](https://index.commoncrawl.org/) directs bulk filtering to the columnar index; paid Athena is **not selected** (D-031).
+- **Pagination:** [official pywb docs](https://pywb.readthedocs.io/en/latest/manual/cdxserver_api.html) document page counts (`showNumPages=true` returning `pages`), zero-based `page` and `pageSize`. The latter counts compressed blocks, not rows; use the same size for count/data calls. No `collapse=urlkey` guarantee is claimed: canonical normalization and durable uniqueness are still required.
+- **Wikidata:** [Copyright](https://www.wikidata.org/wiki/Wikidata:Copyright) licenses structured data as CC0, and the [SPARQL API docs](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/API) invite anonymous queries; nevertheless both [query robots.txt](https://query.wikidata.org/robots.txt) and [query-next robots.txt](https://query-next.wikidata.org/robots.txt) disallow `/sparql`.
+  Wikidata's D-452 interpretation remains unresolved ([coordination requested](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#issuecomment-7413587478)): no Wikidata discovery queries or activation of that source pending resolution. This does not hold Common Crawl pure preparation or the whole task; the audit itself activates nothing.
+
+**PROPOSED Common Crawl runtime pacing/budgets — unimplemented, not provider quotas or permission:**
+- One outstanding request deployment-wide under a sequential durable lease; named SkipWait user agent/contact URL, HTTPS, and at least 5 seconds after each response before another call.
+- At most 10 data pages per scope (pinned collection + host query), and 100 calls total per UTC calendar month, including metadata, counts and retries across deployments. The pure URL builder already fixes `pageSize=1` compressed block; execution and durable budgets are not implemented.
+- Stop on 429/503 for at least 24 hours or longer `Retry-After`; 403 stops source access, with no evasion. Parser bounds below are implemented, not streaming-fetch limits; capped/partial traversal is never complete.
+- Pin the discovered collection ID in durable cursors and reuse it for retries, never silently switch to the latest collection mid-scope. Retain only canonical board/company URLs, never archived bodies, query strings or PII.
+
+#### Completed pure Common Crawl parser checkpoint (Dec 4)
+
+- `@server/boardDiscovery.ts` now provides pure module exports `latestCommonCrawlCollection`, `commonCrawlIndexUrl`, `commonCrawlPageCountSchema` and `parseCommonCrawlBoardPage`, reusing the shared normalizer. Official HTTPS endpoints and declared host/domain scopes only; compressed-block counts, not row counts.
+- Source-shape research: `GET https://index.commoncrawl.org/collinfo.json` returned HTTP 200 on Dec 4 with 130 descriptors, first `CC-MAIN-2026-47`, ending with `CC-MAIN-2012`, `CC-MAIN-2009-2010`, `CC-MAIN-2008-2009`. Source comments cite that inspection; the deterministic 130-descriptor test fixture preserves this shape, not a claim of live ingestion.
+- Implemented application bounds: 512 metadata descriptors; the three explicit legacy IDs are strictly validated but never selectable/requestable. NDJSON input is bounded to 4 MiB, 8 KiB per UTF-8 line and 3,000 lines. Malformed metadata/rows or ambiguous identities fail all-or-nothing with closed codes, no raw payload logs; filtered/empty output is not a pagination end marker.
+- Verification at parser checkpoint `a8fc8c1b3`: expected missing-module red, then five actual metadata/conflicting-identity regressions red → **187 focused tests pass (116 shared + 71 server, exit 0)**; focused TypeScript with exact checkpoint roots reports **zero diagnostics**. Integrated full-repository verification is recorded below.
+- This is unmounted, no-I/O preparation only: no fetch, source cache, API/scheduler, store or activation wiring. **No Wikidata response parser is implemented.**
+
+#### Final integrated local validation (Dec 4)
+
+Validated shared contracts `6350bc80b` and pure parser `a8fc8c1b3` with main
+`284246b60` integrated. The initial integrated build failed with Tailwind
+`ENOENT` against a stale shared `node_modules` path. Replacing that symlink
+with worktree-local pinned dependencies (`pnpm install --frozen-lockfile --offline`,
+exit 0; 1,146 packages reused, zero downloads) resolved it without manifest or
+lockfile changes. No source repair was needed.
+
+- `pnpm vitest run shared/boardDiscovery.test.ts server/boardDiscovery.test.ts shared/jobsIndex.test.ts server/jobsIndex.test.ts server/jobsIndexSweep.test.ts`: **259/259 tests pass across five files**, exit 0 (116 shared discovery + 71 server discovery + 16 shared index + 23 server index + 33 sweep); Vitest 44.42 s, command 61.96 s wall.
+- `pnpm check --incremental false --extendedDiagnostics`: **zero diagnostics**, exit 0, 4,360 files; check 301.94 s, TypeScript total 350.25 s, command 362.95 s wall (900 s limit, no timeout). This includes both discovery modules and the integrated repository with local pinned dependencies.
+- Retained `pnpm build` run with those local dependencies: **exit 0**, 80.2 s wall; not repeated for this docs-only update.
+- Design-token audit, deploy-migration lint, deploy-trigger contract check, task scope check and `git diff --check`: **all exit 0**.
+
+Proof logs: `/private/tmp/opencode/board-discovery-a23a-finaltests.log`,
+`/private/tmp/opencode/board-discovery-a23a-final-check.log`,
+`/private/tmp/opencode/board-discovery-a23a-isolated-build.log` and
+`/private/tmp/opencode/board-discovery-a23a-static-checks.log`.
+These are local checks, not required CI or runtime/live acceptance. Durable
+queue/storage, candidate migration and verified application, monthly readers,
+scheduler/sweep ownership-proof integration, Wikidata permission/response parser,
+sandbox/canonical acceptance remain pending. The task is in
+progress; no activation or production change, and `BOARD_DISCOVERY_ENABLED` stays off.
+
+Handoff: [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112), head `9caecef4b`, is deliberately not landable. The primary session delivered the normal `--report blocked` to `agent/reports/log` for the pending first migration carrier and [unresolved D-452 Wikidata source-policy question](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#issuecomment-7413587478); this holds runtime acceptance only, not pure preparation. Next: register the required SQL/e2e paths within this row, prove the candidate migration by applying it twice on real MySQL, then build durable queue/cursor, monthly-budget/backoff and scheduler/sweep ownership-proof integration. No Wikidata queries before policy resolution, and no migration, runtime or activation actions without the required permission; this grants no new policy, rows or authority. Required CI is separate.
+
+#### Pending migration and runtime (not implemented)
+
+1. The candidate migration remains part of **this row**, next free SQL number with apply-twice real-MySQL proof; none is registered/applied yet. Current `owns` omits required SQL/e2e paths: register those exact paths before migration work, without silently changing the row's scope or `(provider, token)` uniqueness.
+2. Preserve that additive queue, plus durable UTC-calendar-month budget/cursor and source backoff state; audit logs or `companyJobSources` rows are not substitutes. Dependent runtime/schema integration waits for verified migration; no switch flip.
+3. Regional ambiguity needs an explicit durable cross-page disposition before persistence/retry. Within one page, Personio `.de`/`.com` collisions for one provider/token return `conflicting_candidate` in either order, never first-wins; that does not implement cross-page/month conflict handling or authorize changing the identity contract.
+4. Existing `SEARCH-jobs-index` accepts company name + official domain and proves only Greenhouse/Ashby/Lever. A board token is **not** a domain. Other permitted providers may remain candidates, but need explicit file-owned catalog/proof integration before any admission/completeness claim.
 
 ### SEARCH-full-description (Tier 2, D-465 (6), switch `JOB_FULL_DESCRIPTION_ENABLED`, off)
-The job detail panel (`/jobs`, company pages) shows the stored summary at once, then the full description from that job's own posting:
-1. `GET /api/jobs/:id/description` reads the one posting from its source (Greenhouse job endpoint with content, Lever posting, Ashby board read shared with the 15-minute on-open refresh of D-452 (8), or the careers page's `JobPosting.description`), caches it 15 minutes, and returns it reduced to an allow-list of headings, paragraphs, lists and plain text; no scripts, styles, images, forms or outside links (tests pin every stripped element).
-2. The panel says "From <Company>'s careers site · updated <time>" and keeps "Apply on the careers site". On a slow, failed or removed posting it keeps the summary and the careers link with a plain line; never an invented description.
-3. Full text is never stored for every job; storage cost stays flat. Per-IP 60 a minute; `Cache-Control` public for 15 minutes.
-4. Agents: the same text in the job's public JSON (D-443).
 
-Tests red first: each provider's fixture; HTML injection stripped; failure falls back to the summary; switch off answers 404. Acceptance: required CI; captures at 1280, 390 and 320 with a long description, a failed read and keyboard and screen-reader checks.
+**Status:** foundation-only [PR #2280](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2280) merged as `f8ef9af5ae`; remaining runtime continues through the picker on unclaimed `agent/queue/search-full-description-runtime-20261209` (D-373 (6), checked D-480). Flag false; provider/cache/API/UI/captures and release remain unverified; prior checkpoints below are retained.
+
+Planned dark path under construction: the job detail panel (`/jobs`, catalog-backed company pages) must show the stored summary at once, then the full description from that job's own posting:
+1. Public `GET /api/jobs/:id/description` accepts only positive safe-integer numeric catalog IDs, never a user-supplied URL, provider token or standalone discovered-job string ID. Before any provider read or cached response, require an open catalog job, a listed company and a verified source belonging to that same company. Off must answer 404 before store/provider work; cached content never bypasses current eligibility.
+2. Read only that posting: Greenhouse job endpoint with content, Lever posting, Ashby board payload shared with the 15-minute on-open refresh of D-452 (8), or the official careers page's matching `JobPosting.description`. Recheck robots and published terms under D-452; named crawler, per-host serialization/crawl delay, conditional reads and 429/403 backoff remain mandatory. Workday is excluded (D-469); no prohibited source, workaround, paid API or new source permission follows from this plan.
+3. Reduce provider content to a validated safe text AST of headings, paragraphs and lists. Return no raw HTML, scripts, styles, images, forms or outside links. Use a bounded 15-minute process cache and singleflight for concurrent reads; no full-text database persistence or per-catalog-job storage growth. Keep the per-IP 60/minute limit and public 15-minute cache contract.
+4. Show "From <Company>'s careers site · updated <time>" using the actual source/read time, and always preserve the labelled summary and "Apply on the careers site". Loading, slow, failed, offline and removed-posting states must explain the result plainly without invented text or freshness. The existing referral entry and employer identity remain intact.
+5. Agents receive the same safe text/provenance in public JSON (D-443), with no new grant, private field or write. Standalone discovered jobs currently have string IDs and no catalog handoff; this build does not automatically cover them.
+
+#### December 9 release unblock and unfinished-build recovery (D-200/D-373 (6))
+
+On main `2241271122e3e4792e42158ba4323a5356d30c4c`, the shared contract,
+safe-content converter and read-only store are present. [PR #2280](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2280)
+merged head `b7803661851c8485fc882933fa630faa928817db` as
+`f8ef9af5ae617bd540ab97df6739e0642f9e1313` on December 7. Its own handoff
+explicitly leaves the guarded reader, cache/service, route and client integration
+unfinished. Those modules and the API/UI mounts remain absent; the source switch
+is false. Required CI on the foundation is not proof of the complete feature.
+
+The original build carrier is deleted, so retaining it would let merged-PR
+evidence mark the unfinished build done. Give only the existing
+`SEARCH-full-description` row the fresh, unclaimed carrier
+`agent/queue/search-full-description-runtime-20261209`, checked absent on origin.
+Retain task IDs, FIFO positions, statuses, lanes, ownership and dependencies;
+preserve all published foundations and never copy predecessor unpublished work.
+The normal picker must assign runtime work; this unblock claims no build.
+
+`SEARCH-full-description-release` remains `todo`, waiting for the actual build
+through its unchanged output dependency. Clear the obsolete dependency-only block
+through the official unblock report, not an owner hold, a forced completion or
+a flag flip. D-452/D-465/D-469 source permission, eligibility before cached text,
+bounded fifteen-minute cache/singleflight, safe AST, mounted API/UI with summary
+and Apply fallback, exact CI, 1280/390/320 captures, canonical verification and
+the scoped 24-hour watch remain required. No runtime, provider permission, money,
+identity, legal, schema, dependency or activation change is made here.
+
+
+#### December 6 takeover continuation — GPT-6.1 Sol · e30b
+
+Official claim `98f326548`; reviewed main `c14fad5e2`, now included in merge target
+`04d15b386`. Current AGENTS/BRIEF/PRD, packet and D-452/D-465/D-469/D-474–D-478
+read. Prior `c4c990bb1` and `dfa237d43` are planning only. The published expanded
+contract/path proposal stays preserved; the workspace ruling approves no expansion.
+L1 goal: full, trustworthy job text; the existing 10/10 precheck below still applies.
+Primary reports the live `/jobs?q=engineer` baseline still shows Summary only;
+this is not 1280/390 acceptance. Its fresh Lever documentation check confirms
+lists/additional are separate complete content; the conditional-only source gate
+remains. No runtime change; `JOB_FULL_DESCRIPTION_ENABLED=false`.
+
+#### December 6 e30b contract checkpoint plan and local proof
+
+Continue from current-main merge `e4da7e6c8` on the existing carrier. This bounded
+checkpoint owns only `shared/jobDescription.ts`, its contract test and this
+packet's plan/current status. The named user moment and 10/10 precheck above
+apply: seekers, referrers and agents must receive original Unicode text and
+honest provenance, or a closed unavailable reason without invented freshness.
+
+Export the disabled source constant, `JOB_DESCRIPTION_CACHE_TTL_MS = 900000`,
+finite `JOB_DESCRIPTION_LIMITS`, strict numeric-ID/route-params/block/response
+schemas and inferred `JobDescriptionBlock`, `JobDescriptionResponse` and
+`JobDescriptionUnavailableReason`. Reuse the company-name (1–160 characters)
+and credential-free HTTP(S) source-link (at most 2,048 characters) schemas from
+`shared/jobsResults.ts`. Reject padded URLs before its parser can normalize
+whitespace. Source URLs describe provenance, never an arbitrary-URL
+fetch input; catalog eligibility, source ownership and provider policy remain
+later server checks. The numeric route string is canonical positive decimal,
+with no coercion of leading zeros, signs, exponents, hex or unsafe integers.
+
+AST variants are strict headings (levels 2/3/4), paragraphs and ordered/unordered
+lists with text-only items. Preserve text, whitespace and Unicode; nonblank text
+may contain literal angle brackets, comparison operators or tag-like strings
+without becoming HTML. No HTML/href/attributes/children fields. Reject, never
+truncate, more than 256 blocks, 128 items per list, 16,000 UTF-16 code units per
+heading/paragraph, 8,000 per list item or 100,000 across all block text/items.
+Available content must be nonempty. Canonical UTC millisecond timestamps
+(`YYYY-MM-DDTHH:mm:ss.sssZ`, existing repository convention) require a real
+calendar date and `readAt < expiresAt <= readAt + 900000`. Unavailable responses
+contain only state, numeric job ID and one of `policy_disallowed`,
+`source_unavailable`, `posting_removed`, `no_description`, `invalid_content`,
+`over_cap`, `timeout`, `busy`.
+
+Write meaningful tests first and retain the actual missing-module red output,
+then implement and run the contract suite, existing job-catalog/results suites
+and typecheck using existing dependencies. No fetch, runtime/UI/list-contract,
+schema, environment or source-permission change. Lever remains conditional
+under D-452; all other description providers remain fixture-only. The flag
+stays false; composed CI, captures and release proof remain unverified.
+
+Local proof on merge `e4da7e6c8`, using existing dependencies:
+- Before module creation, `pnpm vitest run shared/jobDescription.test.ts --maxWorkers=1`
+  exited 1 with `Cannot find module './jobDescription'` (one failed suite, no tests).
+  Actual output: local `search-description-e30b-contract-red.log`.
+- The first three-suite run exposed two URL-whitespace normalization failures
+  (175 passed, 2 failed, exit 1). Preserved unchanged tests; added validation of
+  the original URL before the existing parser. Actual output retained separately
+  in local `search-description-e30b-contract-url-red.log`.
+- Final `pnpm vitest run shared/jobDescription.test.ts shared/jobCatalog.test.ts shared/jobsResults.test.ts --maxWorkers=1`
+  passed all 177 tests in three suites (99 new contract cases, 78 compatibility
+  cases), exit 0. Actual output: local `search-description-e30b-contract-green.log`.
+- `pnpm check` passed, exit 0; repeated after the final URL correction and passed,
+  exit 0. Actual outputs: local `search-description-e30b-contract-typecheck.log`
+  and `search-description-e30b-contract-typecheck-final.log`. `git diff --check`
+  passed. Logs live in the approved temporary `opencode` directory, outside the
+  repository; these are local results, not required CI or canonical release proof.
+
+#### December 7 e30b safe-content converter checkpoint and local proof
+
+Continue shared checkpoint `a4ebb2e13`; modify only
+`@server/jobDescriptionContent.ts`, `@server/jobDescriptionContent.test.ts` and
+this packet's converter proof/two current e30b status lines. D-465 (6) supplies
+safe-content authority; D-370 permits the necessary helper separation. The
+workspace-only ruling grants no expansion or provider permission.
+The person-first 10/10 precheck above applies: preserve original Unicode wording
+and complete reading order, or return one closed failure without partial claims.
+
+Export `parseJobDescriptionContent(input: string, format: 'html' | 'encoded_html' |
+'text' = 'html'): JobDescriptionContentResult`, with `{ok:true, blocks}` or
+`{ok:false, reason:'no_description'|'invalid_content'|'over_cap'}`. Reuse shared
+text/count/aggregate limits and validate emitted blocks with their strict schema.
+Use a bounded forward tokenizer (quoted attributes, comments, 8,192-character
+tags, 16,384 tokens, depth 64; raw input at most 1,000,000 UTF-16 code units),
+drop forbidden subtrees/attributes, then decode text entities. No repeated
+regex stripping or executable HTML output. Whole-markup encoding unwraps at
+most twice, stopping at real tags; plain text retains literal markup and uses
+blank-line paragraphs. Nested lists flatten into consecutive list runs; parent
+tails and paragraph fragments remain in order with no duplicated words.
+
+Run the new regression before module creation and retain that actual red log,
+then converter/shared-contract suites and final `pnpm check` with existing
+dependencies and one Vitest worker. Record actual results below. This pure
+checkpoint performs no I/O, provider, route/UI, schema, config or dependency
+change; the flag stays false. Source/route/UI/CI/canonical acceptance is separate.
+
+Local proof recorded December 7 on shared checkpoint `a4ebb2e13`, with existing dependencies:
+- Before module creation, `pnpm vitest run server/jobDescriptionContent.test.ts --maxWorkers=1`
+  exited 1: `Cannot find module './jobDescriptionContent'`, one failed suite and
+  no tests. Actual output is retained in `search-description-e30b-content-red.log`.
+- Final corrected-source `pnpm vitest run server/jobDescriptionContent.test.ts shared/jobDescription.test.ts --maxWorkers=1`
+  passed **204 tests in two files**, exit 0 (105 converter + 99 shared contract;
+  the shared cases overlap the previous 177-test checkpoint, not an additive total).
+  This run followed all three TS2802 corrections: `Array.from` for both Sets,
+  explicit `Generator<Token, void, void>`, and `Array.from(tokenize(input))`.
+  Its existing log records start `18:32:25` and duration `22.36s`; no converter
+  or test source changed afterward. Actual output is retained in
+  `search-description-e30b-content-green.log`; this receipt did not repeat tests.
+- Initial `pnpm check` exited 2 with three TS2802 errors for Set/generator
+  iteration under the repository's existing compiler target. Only the new
+  converter's iteration was changed to bounded array traversal; tests and config
+  were preserved. Corrected-source `pnpm check` passed, exit 0, no diagnostics.
+  Both the initial failure and final pass are retained in
+  `search-description-e30b-content-typecheck.log`; this receipt did not repeat it.
+- `git diff --check` passed. The three logs live under the approved local
+  `/private/var/folders/59/_4xyfhys6v57h36gwg4r7xf40000gn/T/opencode/` directory,
+  outside the repository. The converter preserves finite supported typography/
+  NBSP entities and numeric Unicode; unsupported entities remain literal text.
+
+These are pure converter/contract checks, with no provider I/O, mounted API/UI,
+schema/config/dependency change or activation. `JOB_FULL_DESCRIPTION_ENABLED`
+stays false; provider/API/UI/captures/required CI/build/release proof remains pending.
+
+The following e30b status lines and store receipt are historical evidence from
+published `a0c731c3c9d0cafffde76237846eff5dafe29a05`; current ownership and status
+remain with GPT-6.1 Sol · 5a8f above.
+
+> **Status:** GPT-6.1 Sol · e30b — Dec 7 store import checkpoint on `ddc3ad3de`; Dec 6 takeover `98f326548`, main integrated at `e4da7e6c8`; 272 integrated store/content/contract tests pass; prior typechecks passed, whole-app recheck pending; old compatibility timeout retained; flag false; MySQL/provider/API/UI/captures/CI/release pending.
+>
+> - SEARCH-full-description: store import checkpoint — GPT-6.1 Sol · e30b — Dec 7 on `ddc3ad3de`; Dec 6 claim `98f326548`, merge `e4da7e6c8`; 272 integrated store/content/contract tests pass; prior typechecks passed, whole-app recheck pending; old compatibility timeout retained; flag false; MySQL/provider/API/UI/captures/CI/release pending.
+
+#### December 7 e30b read-only store import checkpoint
+
+Import only reviewed `@server/jobDescriptionStore.ts` (80 lines) and
+`@server/jobDescriptionStore.test.ts` (234 lines) from isolated base `a4ebb2e13`
+into authoritative converter head `ddc3ad3de`, using byte-identical patches and
+source/destination SHA-256 checks. This packet's short receipt and two current
+e30b status lines are the only other edits; the existing precheck still applies.
+Run store + converter + shared-description suites together with one worker;
+record the actual integrated result below, with no new whole-app typecheck.
+
+Exports: strict `jobDescriptionRecordSchema`, inferred `JobDescriptionRecord`,
+`JobDescriptionDatabase.execute(SQL): Promise<object>`, `JobDescriptionStore.get(number)`,
+`createJobDescriptionStore({database?})` and `JobDescriptionStoreUnavailableError`.
+Validate positive safe IDs before lazy database acquisition; one bound-ID SELECT
+joins `c.id=j.companyId` and `s.id=j.sourceId AND s.companyId=j.companyId`, then
+requires open/listed/verified before `LIMIT 1`. Strict raw mysql2 tuple/one-row
+validation rechecks company ownership, eligibility and requested ID; preserves
+bounded opaque source fields, derives provider/name/URL constraints from shared
+contracts, and rejects unsafe or padded URLs. Only an empty valid query is null;
+missing database is typed failure and executor failures propagate. Internal source
+metadata is never a public response. No fetch, cache, API mount or activation.
+
+Earlier isolated evidence remains: expected missing-module red; five suites
+**273 passed / 1 timeout**, then existing-store-only **28 passed / the same timeout**
+at `server/jobExplorerStore.test.ts:142` (location hierarchy/gazetteer, 20 seconds).
+That existing test has no source import path to the description store. Scratch
+`pnpm check` passed; these focused/type checks are not full compatibility green.
+Actual earlier logs remain `search-description-e30b-store-{red,green,typecheck}.log`
+under the approved local `opencode` directory. Do not retry or alter that existing
+test, location dependencies or Vitest timeouts in this checkpoint.
+
+Integrated local proof on `ddc3ad3de`, December 7:
+- `pnpm vitest run server/jobDescriptionStore.test.ts server/jobDescriptionContent.test.ts shared/jobDescription.test.ts --maxWorkers=1`
+  passed **272 tests in three files**, exit 0 (68 store + 105 converter + 99 shared;
+  overlapping earlier checkpoints, not an additive total), duration 11.04 seconds.
+  Actual output: approved local `search-description-e30b-store-integrated-green.log`.
+- Both source/destination SHA-256 pairs matched and `cmp` passed for each reviewed
+  store file. `git diff --check` and the exact three-file scope assertion passed.
+  No new whole-app typecheck or existing compatibility-test retry ran here.
+
+Next proof: use the existing native MySQL **8.0.46** binary with a fresh owned
+datadir/socket and reviewed `0120` catalog migration, never an existing database.
+Real MySQL, transport/backend/API/provider/UI integration, whole-app validation,
+required CI and canonical acceptance remain pending. `JOB_FULL_DESCRIPTION_ENABLED`
+stays false; no production or activation proof is claimed.
+
+#### December 7 published-store import validation (GPT-6.1 Sol · 5a8f)
+
+Import onto docs-merge head `c601eaa0b` from published
+`a0c731c3c9d0cafffde76237846eff5dafe29a05`. Both store files in the worktree
+and Git index are byte-identical to that commit's objects:
+`server/jobDescriptionStore.ts` blob `ac873847d135c53bff3040e15236c6783ebd9120`;
+`server/jobDescriptionStore.test.ts` blob `530326414a1dec25fa0acf856f59786e9cd26939`.
+
+Direct Node 22 validation with existing dependencies:
+`/Users/ayodhyarammohanthy/.nvm/versions/node/v22.23.2/bin/node node_modules/vitest/vitest.mjs run server/jobDescriptionStore.test.ts --maxWorkers=1`
+passed **68 tests in one file**, exit **0**, duration **9.85 seconds**.
+Actual output is retained in approved local
+`search-description-5a8f-merge-validation-20261207/store-import-vitest.log`.
+This result is separate from the historical 272-test checkpoint above.
+Registry bytes remain unchanged from `c601eaa0b` with all **780 rows** and this
+task's current ownership/status preserved; this import changes no planned paths.
+No whole-app typecheck/build or real-MySQL acceptance ran in this step.
+`JOB_FULL_DESCRIPTION_ENABLED=false`; the full feature and composed acceptance
+remain incomplete/unverified.
+
+#### Takeover/read receipt (in progress; no new decision)
+
+Main base: `27d24e590c46305b9aabe6ffeb60f1741681efb5`; published task head:
+`cbd5fd98e37e4ebe05cf94e94c41080f07fe4318`; existing carrier:
+`agent/queue/search-full-description`; isolated detached worktree:
+`search-full-description-9ba6`. The published remote contains no full-description
+implementation. Uncommitted predecessor work was not copied or modified.
+
+Read current `docs/BRIEF.md`, `docs/PRD.md`, `AGENTS.md`,
+`docs/BUILD_CONTINUITY.md`, this packet's original lines 336–343,
+`docs/PSYCHOLOGY.md` and D-465–D-476 from the task checkout; D-477 was read from
+`origin/main` because this published task head's register ends at D-476.
+D-465 (6) authorizes the description; D-452 governs source permission and
+15-minute on-open freshness; D-469 excludes Workday; D-475 retains the separate
+`SEARCH-full-description-release` activation row; D-477 keeps Goal `--g-*`
+tokens, WorkOS, Chargebee, R2 privacy and zero fabricated facts. D-466–D-474
+and D-476 add no full-description scope expansion. Only this build row advances
+`syncedTo` to D-477. Its queue order, `todo` status, carrier and dependencies,
+and every other queue row including the release row, are preserved.
+
+#### Person-first 10/10 precheck (D-434/D-437/D-454)
+
+**Human:** a seeker selecting a real job wants complete, trustworthy duties,
+fears the wrong or stale posting and wasted tabs, and expects the employer's
+original wording with a useful Apply/referral next step. A referrer browsing
+expects the same correct employer identity, safe public facts and no pressure.
+Effort reduction (Fogg Behavior Model, B = MAP) and uncertainty reduction
+(Hirsh, Mar & Peterson, 2012), cited in [docs/PSYCHOLOGY.md](../PSYCHOLOGY.md),
+support keeping the description and honest provenance beside the existing
+summary. They would thank us only if fallback stays useful and no description,
+freshness or employer approval is fabricated.
+
+10/10 means first time and every time, for seekers, referrers and their agents:
+- Direct `/jobs`, search selection and catalog-backed company-page entry preserve
+  the selected job, employer, summary, Apply and existing referral draft path.
+- At 1280, 390 and 320, keyboard and screen-reader users can read long headings,
+  paragraphs and lists, operate retry and leave the phone sheet without losing
+  context; every supported language, Unicode text and country remains readable.
+- Loading, no description, error, slow/offline network and removed postings give
+  an honest state and recovery; failure never replaces the summary or Apply.
+- Public JSON and the UI agree on safe text, job identity and actual read time;
+  stale or cross-company content is refused, and injection cannot become HTML.
+- Trust worth sharing comes from real source attribution and a working next
+  step, not a promised referral, fake facts or an unsupported completeness claim.
+
+Growth loops **L1/L6**: reduce effort before the existing referral entry and
+preserve useful job-selection progress. Planned consent-respecting measures are
+description load/failure and job-selection-to-referral-entry counts; collect no
+query text, provider body or personal data. No payment or request-cost change,
+spending or measured lift is claimed.
+
+#### Exact planned paths and proof boundary
+
+D-370 supports the exact row-owned paths below for existing D-465/D-452
+permitted-source work, retaining other `owns` entries; the workspace continuation
+ruling grants no blanket scope or source-policy permission:
+- Contract: `shared/jobDescription.ts`, `shared/jobDescription.test.ts`.
+- Read/cache/content/store/routes: `server/jobDescription.ts`,
+  `server/jobDescription.test.ts`, `server/jobDescriptionContent.ts`,
+  `server/jobDescriptionContent.test.ts`, `server/jobDescriptionSources.ts`,
+  `server/jobDescriptionSources.test.ts`, `server/descriptionRead.ts`,
+  `server/descriptionRead.test.ts`, `server/jobDescriptionStore.ts`,
+   `server/jobDescriptionStore.test.ts`, `server/jobDescriptionRoutes.ts`,
+   `server/jobDescriptionRoutes.test.ts`.
+- Store eligibility proof: `e2e/job-description-store.e2e.ts` for real-MySQL
+  open-job/listed-company/verified-same-company-source eligibility checks.
+- Shared Ashby payload and existing registration: `server/jobSources/ashbyPayload.ts`,
+  `server/jobSources/ashbyPayload.test.ts`, `server/jobSources/ashby.ts`,
+  `server/jobSources/ashby.test.ts`,
+  `server/jobCatalogRoutes.ts`, `server/jobCatalogRoutes.test.ts`,
+  `server/_core/index.ts` (route registration only).
+- Existing client mounts/proof: `client/src/pages/jobs/JobDescription.tsx`,
+  `client/src/pages/jobs/jobDescription.test.tsx`,
+  `client/src/pages/jobs/JobsResultsDetail.tsx`,
+  `client/src/pages/jobs/JobsResultsLayout.test.tsx`,
+   `client/src/pages/explore/CompanyJobs.tsx`,
+   `client/src/pages/explore/companyJobs.test.tsx` (existing lowercase filename),
+   `client/src/test/goalPagesBoundary.test.ts` (`AUDITED` registration for the new
+   nested Goal component),
+   `design/goal-ui/captures/search-full-description/**`.
+- Documentation: this packet, `docs/plans/assignments.json` (this row only),
+  `AGENTS.md`, `docs/PRD.md`, `docs/BRIEF.md`, `docs/DECISIONS.md`, `.env.example`.
+
+`JOB_FULL_DESCRIPTION_ENABLED=false` is a planned source-controlled constant in
+`shared/jobDescription.ts`; `.env.example` documents it with a comment only.
+There is no environment override, required Worker binding, new key, dependency
+or schema/migration. Registration in the existing server is the only planned
+mount boundary. Legal text stays untouched.
+
+Tests must go red first for provider fixtures, HTML injection, cross-company or
+ineligible IDs, bounded cache/singleflight/expiry, failure fallback and switch-off
+404/no work. Required CI, signed-in seeker/referrer journeys, agent JSON parity,
+keyboard/screen-reader checks and inspected 1280/390/320 long-description,
+failed-read and offline captures remain acceptance gates. This receipt claims
+no implementation, test result, capture, source-permission recheck or release
+proof; all remain **unverified**. The separate release row owns activation and
+canonical checks plus its 24-hour Sentry watch (D-475); the build keeps the flag off.
+
+#### December 6 workspace-only unblock (D-200/D-309/D-378; D-477 checked)
+
+The decision register's "December 6 full-description published-carrier
+continuation" resolves report `4f909a4e3`: the carrier advanced from
+`cbd5fd98e` to [published planning checkpoint `c4c990bb1`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/c4c990bb194f4528338d4adf2cc7f74b0dfa693e),
+which already records isolated continuation. Runtime is still unverified. The
+predecessor's dirty files are preserved, not a prerequisite or a source artifact.
+
+The next official builder resumes the same carrier from its current origin tip
+in a clean separate checkout, detached if its branch is occupied. Immediately
+symlink the existing dependencies; no install unless the package manifest or
+lockfile changed. Preserve all published checkpoints, merge current main and
+resolve this ruling alongside the carrier's expanded packet/registry proposal;
+do not overwrite either or assume unlanded scope changes are approved by this
+ruling. Never copy, discard, commit or publish the predecessor's unpublished files.
+No new claim, duplicate task or takeover of an active holder is authorized.
+Coordinate on the affected PR and picker reports; PR #811 no longer accepts
+comments. Normal non-force carrier pushes and protected exact-green CI apply.
+
+10/10 precheck: a seeker deciding whether a job fits, or a referrer reading the
+same public facts, gets the source's full text or an honest labelled summary and
+careers link, without lost referral intent or invented freshness. First and repeat
+visits, every country/supported language, keyboard/screen-reader users, desktop,
+390/320 phones, direct/search/company entry, loading, empty, removed, error, slow
+and offline states must be covered by the composed build/release proof. D-452
+source restrictions, D-469 Workday refusal and the default-off switch remain.
+This docs ruling proves no runtime, provider permission or user journey.
+
+#### December 6 current continuation and source-audit receipt
+
+Primary GPT-6.1 Sol · 69ab reports current-main/preflight and prior repo-only
+outcome reads complete; locally confirmed main `fcc121cba` integrated at
+`23fe06830` after takeover `a8f0db5c4`, with `c4c990bb1` preserved. This receipt
+is planning only, with no PR or implementation/release proof. Existing D-465/D-452
+scope only: no migration, environment change, dependency or activation.
+
+Read-only source receipts supplied by the primary, December 6, 2026,
+10:51–10:53 UTC; these requests fetched no posting content:
+
+- Greenhouse: `docs.greenhouse.io/job-board` 200 and
+  `greenhouse.com/master-subscription-agreement` 200 (updated February 1, 2026)
+  establish customer API/MSA scope, not third-party permission.
+  `boards-api.greenhouse.io/robots.txt` 200 disallows `/embed` only; an API path
+  not denied by robots is not terms permission.
+- Lever: `github.com/lever/postings-api` 200 says “These jobs may be scraped by
+  third parties.” `lever.co/legal/terms-of-service` 200 (updated August 25, 2023)
+  is customer-scoped; `api.lever.co/robots.txt` and `api.eu.lever.co/robots.txt`
+  both 200, `Allow: /`, `Crawl-delay: 1`. A public server-feed read is conditionally
+  permitted only on the verified employer board with D-452 controls.
+- Ashby: `developers.ashbyhq.com/docs/public-job-posting-api` 200 describes
+  organization careers use; `ashbyhq.com/resources/terms` 200 (updated
+  September 29, 2025) is customer-scoped, with no established third-party permission.
+  `api.ashbyhq.com/robots.txt` 401 Unauthorized: fail closed, no auth retry.
+
+Production gate: Lever only under D-452; Greenhouse/Ashby parsers remain
+fixture-only unless new evidence establishes applicability. Full source
+applicability is unproven; unknowns return `policy_disallowed` before I/O. This
+is no new legal ruling. Own-domain `JobPosting` has no numeric catalog handoff;
+do not fabricate one or add a source. Workday, Rippling, SmartRecruiters and
+BambooHR remain excluded. No legacy-reader change while the flag is off.
+Provider fixtures/local captures do not prove real-provider or signed-in
+canonical behavior; code, tests, captures, CI and release remain unverified.
+
+Metadata checks only: `pnpm vitest run scripts/nextTask.test.ts -t 'is valid and every packet it names exists'` passed (1 test, 186 skipped);
+`node --input-type=module` running pure `validateAssignments` and scoped-diff
+assertions returned `[]`/passed; `git diff --check` passed. No full typecheck/build in this step.
+
 
 ### SEARCH-jobs-results-page (Tier 2, D-432 (4), switch `JOBS_RESULTS_V2`, off)
 `/jobs` (`client/src/pages/JobExplorer.tsx`) becomes a LinkedIn-style results page for a title search: the result list on the left (company, title, location, posted date, "Referrers here" or "No referrers yet"), the picked job's detail panel on the right (a full-screen sheet on phones), filters for date posted, location, on-site/hybrid/remote, level and job function with counts (the D-424 (2) set, from the server), and per job "Apply on the careers site", "Ask for a referral" and Save (signed-in; existing saved-jobs path if one exists, otherwise Save is left out, never faked). Goal design (`DESIGN.md`), loading, empty, error and offline states, one black commit per screen. Captures at 1280 and 390; keyboard and screen-reader checks. No pressure copy (D-104).
@@ -237,8 +1102,90 @@ No price, money rule, login rule or legal text changes. Nothing is charged befor
 ### SEARCH-jobs-results-release (Tier 2, owner Dec 3: "pusht o production whatever is built")
 Turn on the built LinkedIn-style `/jobs` results page: `JOBS_RESULTS_V2 = true` in `shared/jobsResults.ts`, keeping `false` as the one-line rollback. Before the flip: the existing results-page tests pass with the switch on (update only tests that pin the off state, keeping an explicit rollback test that the off value still serves the old page and 404s the API); `pnpm check`, focused tests and `pnpm build`; captures of a real title search (for example "software engineer") at 1280, 390 and 320 against local data, plus empty, error and detail-sheet states. After deploy: the same search on skipwait.me at 1280 and 390, `GET /api/jobs/results?q=engineer` answers 200 with jobs and counts, and 24 hours of Sentry with no new issue from `/jobs`. Human: a seeker who types a job title wants a list they can scan and filter in seconds, like LinkedIn; the summary is labelled as a summary and Apply goes to the company's site.
 
+#### December 4 release continuation
+
+Read receipt: main `7ea5c5b8970a332b330e68f4995585611924d62d`; local
+`instructions.md`, current BRIEF/PRD/AGENTS, continuity/collaboration/delegation,
+BUGFREE_GATE, roadmap, this packet and decisions D-425–D-468 checked. The official
+picker resumed `Codex GPT-6 · b0ce` after two 25-second lock retries. Prior carrier
+`72bf0e528` held only the start note; its unpublished release edits/captures were
+inspected and preserved in the earlier worktree, then resumed in isolation on the
+same carrier. L1/L2: a seeker can scan actual jobs and enter the existing private
+request flow. No price, schema, dependency, sign-in method or charging change.
+
+The switch-on contract and the missing existing header actions were reproduced
+as three failing tests before implementation. The new page now keeps Sign in
+and the signed-in My referrals link through the existing discovery account slot.
+Explicit switch-off route and old-page tests remain, while the default-page test
+uses the released source switch. Local public-catalog replay proves UI behavior
+only; production SQL, authenticated journeys, exact release and the post-release
+24-hour watch are separate acceptance checks.
+
+Local evidence on December 4: all 202 focused tests in eight files pass;
+`pnpm check`, the production build, token audit, migration lint and deployment
+trigger coverage pass. The [release harness and captures](../../design/goal-ui/captures/jobs-results-release/)
+replay 50 real public catalog rows through the Express route and built client at
+1280/390/320; all 14 axe scans have zero violations, and there are no page errors
+or results-page overflow. The full local suite was attempted under machine load
+above 100 and hit timeouts in checkout classification, export, clone-cleanup,
+Sentry privacy and the 50-row UI case; the latter passes in the focused run.
+Exact-head required CI must establish the complete gate before landing.
+
+#### December 4 make-green recovery
+
+Cline GPT-6 · 63e0 preserved PR #2106 and claimed takeover `a99885b94` after
+one live-lock wait and a 25-second retry. Current instructions and decisions
+through D-468 were checked against main `7ea5c5b89`; the original checkout's
+24 unfinished files were left untouched. CI runs 47324557034 and 47344263397
+both reproduce five real-MySQL/browser failures: `/api/jobs/results?offset=0`
+answers 503. All unit shards, typecheck and build pass on the takeover head.
+
+Root cause: installed Drizzle 0.45.2 combines `WITH CONSISTENT SNAPSHOT` and
+
+`READ ONLY` without MySQL's required comma. MySQL 8.0.46 independently rejects
+that statement with error 1064. Two red-first assertions reproduce the malformed
+driver output. Keep repeatable-read isolation and read-only access, establishing
+the single snapshot on the first SELECT; every total, facet, row and presence
+read stays inside that transaction. The new real-MySQL journey covers 55 jobs,
+50/5 pagination, full facets, null dates and a concurrent write between reads.
+That populated journey found a second 503: raw Drizzle queries return MySQL
+TIMESTAMP strings, while the projection accepted only Date or ISO values.
+Two additional red-first tests reproduce it. The store now parses the exact
+UTC storage format into the existing ISO response contract and continues
+rejecting invalid calendar dates, times and arbitrary text.
+
+The local capture harness now reads its fixed application HTML once at startup,
+removing the request-time file read CodeQL flagged on line 50. No product UI,
+access, money, schema, provider, dependency or rollback behavior changes in this
+repair. The existing user/device/entry/accessibility/language/slow/offline/empty/
+error precheck remains the acceptance target. Human: a seeker expects the first
+results request to work and its totals to agree with the rows; consistent reads
+reduce uncertainty without hiding failures. Validation: 203 focused tests in
+eight suites passed before the timestamp cases, then all 63 final store/route
+tests passed, including the 29-case store suite. Typecheck, token audit,
+migration lint, deploy-trigger coverage, assignment validation, test-integrity
+and diff checks pass. Isolated MySQL 8.0.46 applied all 66 migrations, replayed
+with zero changes and passed the new populated/concurrent-write journey (2.5 s).
+The production build also passed. Integrated full CI, canonical captures and
+the 24-hour watch remain pending until their actual results are recorded.
 
 ## Status
+- SEARCH-jobs-index-release: unblock — Cline · fd26 — 2026-12-09 — `affe8a4fe`; #2271 prerequisite proven merged/CI-green/deployed, #2362 retained for isolated-MySQL admission/cap/catalog/title-search proof; switch false, release/canonical/24 h acceptance unverified.
+- SEARCH-full-description: foundation-only #2280 merged `f8ef9af5ae`; remaining runtime registered on fresh unclaimed `agent/queue/search-full-description-runtime-20261209` under D-373 (6), checked D-480; source false, provider/cache/API/UI/CI/captures/release unverified.
+- SEARCH-full-description-release: unblock — GPT-6.1 Sol · b589 — 2026-12-09 — claim `9462de23a`, [#2280](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2280) foundation preserved; existing build carrier corrected, unchanged release dependency retained; runtime and activation unverified, flag false.
+- SEARCH-careers-site-release: make green — GPT-6.1 Sol · cc3a — 2026-12-06 — takeover `0a833c3dd` on [draft #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), integrating main `af18cfb00` and preserving both packet updates; switch false, exact-head CI/source matrix/UI/canonical/24 h acceptance unverified.
+- SEARCH-careers-site-release: in progress — GPT-6.1 Sol · ea07 — 2026-12-05 — [draft PR #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), source `7495dffa8`, [CI 47531757638 green](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47531757638); 57-attempt audit incomplete (complete JobPosting/restricted-linked-unread missing); switch false, UI/canonical/24 h acceptance unverified.
+- SEARCH-careers-site-release: in progress — Cline GPT-6 · 63e0 — 2026-12-05 — continuation `a10d7b489`, integrated main `c5b761ecc` at `4bc078c40`; 156 focused tests/typecheck/build pass; audit provenance and receipt preservation repaired, source matrix/canonical captures/24 h acceptance remain unverified, switch false.
+
+- SEARCH-careers-site-release: published branch checkpoint, not release-ready — GPT-6.1 Sol · c794 — 2026-12-04 — exact `385cd6833640589ba341d6650ab807cb88cff7ad` ([CI passed](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47378586107), [proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)); complete committed scope passes with five full-edit notices; audit failed/INCOMPLETE, local full-suite TIMEOUT/NOT PASS retained; switch false, no PR; skipped captures/plans are not UI proof, signed-in/canonical/24 h acceptance unverified; CI does not cover the later docs head.
+
+- SEARCH-board-conditional-reads: merged and deployed — GPT-6.1 Sol · eabb; reconciled by Cline · fd26 — 2026-12-09 — [#2271](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2271), `dcda08d18`, [final-head CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723209493), [main CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791117) and [API convergence](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791099/job/146320068166) passed; local timeout history retained, no live scheduled 304 or index activation claimed.
+- SEARCH-board-conditional-reads: in progress — Codex GPT-6 · 0409 — 2026-12-06 — official takeover 0f6f4bbb9; recovery d7edf8f26 preserved for integration; current tests, sandbox 304 and canonical acceptance remain unverified.
+- SEARCH-full-description: unblock — Cline · 5f37 — December 6, 2026 — lock `3c5432830`, inspected published checkpoint `c4c990bb1`; workspace-only continuation ruling preserves all unpublished files; runtime, source permission, required CI, captures and release remain unverified.
+
+- SEARCH-jobs-results-release: make green — GPT-6.1 Sol · aebd — 2026-12-05 — [PR #2106](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2106); one-line timestamp pipe typing fix, main integration preserved; 136 focused tests + `pnpm check` PASS; build/static/full CI, canonical signed-in journeys and 24-hour Sentry watch remain unverified.
+- SEARCH-board-discovery: in progress — GPT-6.1 Sol · a23a — 2026-12-04 — [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112), head 9caecef4b; 259 tests, full types/build/static green; runtime/migration/Wikidata policy and live acceptance pending; switch off.
+- SEARCH-board-validator-migration: local proof — GPT-6.1 Sol · 74ce — 2026-12-04 — reservation `7bca5a47c`, 0136 MySQL 8/8, focused Vitest 102/102 and both typechecks pass; full suite/build, exact CI and production apply/checksum/readiness unverified.
 - Dec 3 2026: D-465 (owner: "we should get universal global companies job links") adds `SEARCH-board-discovery` and `SEARCH-full-description` and the SEARCH-jobs-index cap ladder (200, 1,000, 5,000 a day); SEARCH-jobs-index re-synced to D-465 in the same commit (Claude Code · a746). No switch is turned on.
 - SEARCH-careers-site-detect: done — Claude Code · abf4 — 2026-12-03 — merged main `2efd886b0` (kept `jobs-index-sweep` last); `CAREERS_SITE_ENABLED` (false) gates the site check, refresh, route and link; 429/403 host back-off, soft-404 guard and honest JobPosting dates added; D-452 source tests (seven providers linked but never requested, robots-disallowed job pages unread); careers link ported from `3ab83cadf` and verified with captures at 1280/390; `SEARCH-careers-site-release` registered. Unverified: real sites, signed-in journeys and canonical acceptance (the release row's sandbox run and live check).
 - SEARCH-careers-site-detect: unblock — Codex GPT-6 · ccc4 — December 3, 2026 — lock `78e669939`, published carrier `413387a87`; isolated continuation preserves prior local edits; runtime, source permission, full gate and canonical acceptance remain unverified.

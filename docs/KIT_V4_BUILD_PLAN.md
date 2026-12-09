@@ -85,6 +85,19 @@ fences keep payload-free browser updates private and optional; email is unchange
 New behaviour starts off. Registration is not runtime, migration, key/legal/device
 readiness or activation proof; status lives in the packet.
 
+December 7 landing continuation: [LANDING-global-trust](plans/LANDING-global-trust.md)
+keeps its existing FIFO position, lane, dependencies and ownership, correcting the
+packet/tier/sync and returning to `todo` on fresh uncreated
+`agent/queue/global-trust-landing-acceptance-20261207` under D-373 (6).
+PR #2321 merged as `628ede1f` (head `13099592`); its later exact-concept correction
+controls presentation and removed landing sections stay removed. The packet adds
+bounded reveal/font, responsive/semantic/consent/motion/copy repairs and existing
+demo navigate `/`→own-home proof at 1280/390, without runtime or workflow edits in
+this registration. Canonical baseline deployment/ready evidence and the prior
+6-file/46-test pass are preserved; source repairs, signed-in/browser/performance
+acceptance and exact future CI/release proof remain unverified. No new approval,
+claim, completion, queue promotion or runtime pass is supplied by this docs change.
+
 | # | Task (audit feature names) | Depends on | Size | Status |
 |---|---|---|---|---|
 | PREMIUM-total-label | Owner-registered narrow Pay selected-total label repair; packet `docs/plans/PREMIUM-total-label.md`, Tier 1, lane premium-display. | — | S | done — Gemini 3.8 Flash · 8f37 — PR #467 (independent review passed). |
@@ -297,7 +310,62 @@ Two empty additive tables, no backfill or runtime switch; complete-definition
 preflight refuses drift before either CREATE. Rollback retains tables/receipts.
 Production apply/checksum proof remains unverified and precedes runtime landing.
 
+**Reserved December 4, 2026:** `0136_company_job_source_validator.sql` for
+`SEARCH-board-validator-migration`, carrier `agent/queue/search-board-validator-migration`,
+GPT-6.1 Sol · 74ce. Main `7ea5c5b8970a332b330e68f4995585611924d62d`, all
+published migration paths and open PR files ended at 0135. Adds only nullable
+`companyJobSources.etag VARCHAR(255)`, no backfill or reader; compatible replay
+preserves rows and validators, incompatible definitions refuse without repair.
+The [packet](plans/SEARCH-every-company.md#0136-contract-precheck-and-execution-scope)
+hands matching declarations/readiness to the existing conditional-reader row
+after production apply/checksum/schema proof. Rollback retains the column/data.
+Local MySQL 8.0.46 passes all eight isolated apply/replay/preservation/drift cases;
+SQL SHA-256 `76ed300a69e438715b83e2fcb4ba9945f7a97001e653c57cbc0bfb9e45e65424`.
+Production apply/checksum/schema/readiness and reader activation remain unverified.
+
+**Reserved December 5, 2026:** `0137_board_discovery.sql` for
+`SEARCH-board-discovery-migration`, carrier `agent/queue/search-board-discovery-migration`,
+GPT-6.1 Sol · 51d5. Checked main `c5b761ecc` and every published origin deploy path;
+the highest reserved migration is 0136. Four empty additive InnoDB tables follow
+the [discovery packet](plans/SEARCH-board-discovery.md#5-additive-sql-blueprint-freeze-constraints-before-ddl):
+source-discriminated candidates, monthly budgets/cursors and source-wide fenced
+backoff. No backfill, old-table change, source request or activation. Local MySQL,
+production apply/checksum/schema and readiness remain unverified. Rollback retains
+all tables, candidates, consumed budgets and source cooldowns.
+
+**0138 `reasons_coach_budget`** is reserved by `REASONS-coach-migration` on
+`agent/queue/reasons-coach-migration` (December 6, 2026), carrying the published
+`a3f3` recovery SQL `ce766c0e2` without changing it. Main `27d24e590`, 1,073
+published origin tips and open PRs checked: main ends at 0137, no competing 0138.
+Five additive tables plus one fresh-table-only disabled/uninitialized control
+seed follow [the coach packet](plans/REASONS-coach-release.md#migration-handoff-0138-december-6-2026).
+MySQL 8.0.46 passes 32 exact-schema/apply/replay/drift/partial-install scenarios;
+root proof, consumed liability, counters and receipts survive reruns and rollback.
+No backfill, wallet, provider or feature activation. Production guarded application,
+checksum/schema readback and readiness remain unverified before runtime landing.
+
+**Reserved December 7, 2026:** `0142_privacy_erasure_recovery.sql` for
+`PRIVACY-erasure-recovery-migration` on `agent/queue/privacy-erasure-recovery-migration`,
+reserved in draft [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347).
+The empty additive recovery table follows the locked packet blueprint; there is no
+backfill, runtime change or activation. Immutable SQL rollback retains receipts.
+Local MySQL 8.0.46 (`lower_case_table_names=2`) passes 35 isolated schema scenarios:
+36 columns, 14 enforced checks, seven indexes and three `RESTRICT` foreign keys;
+fresh/populated replay, drift refusal, malformed-state and fenced-claim proof.
+UUID/hex columns reserve one extra storage character so exact contract-length
+checks reject MySQL's otherwise silently truncated whitespace suffixes.
+SQL SHA-256 `95011e5527fd19f2765b7b0f23617de83f155b2358f774506bd9891b17b73b18`.
+Prior root/focused E2E typechecks and 119-test proof are retained in the packet.
+December 8 takeover independently passes 35 MySQL cases and 78 focused tests;
+[exact CI 47971102776](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47971102776)
+passes typecheck, all unit shards and build. Its E2E preparation fails at unchanged
+0137 before reaching 0142; the scratch-schema repair is owned on #2356. Local
+typecheck timed out without diagnostics. Linux case-sensitive/integrated proof,
+protected landing and production application/checksum/schema/readiness remain
+unverified before runtime consumers land; completion remains off.
+
 ## 6. Owner actions outstanding
+- **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
 - **Paid-product state:** banded seeker sales are enabled by #1664 under D-370; no further activation word is requested for that existing release. Legacy packs remain paused and archived (`CREDIT_PACKS_ON_SALE=false`), and passes stay unsold (`PASS_SALES_ENABLED=false`). `docs/PRICING.md` distinguishes the current `onSale:true` readback from remaining checkout/payment acceptance. Recovery, crediting and refunds of payments already started stay available (D-042). Real payment/refund QA remains owner-only (D-065); agents never pay, change provider settings or enable another product. Legal wording remains owner-controlled.
 - **WorkOS seeker-password setup completed (D-350):** the five production dashboard steps, including the skipwait.me reset URL and default mailer, are confirmed; D-057 is done, satisfying D-080/D-163. The assigned integration still proves delivery, identity and the code-retirement window. Do not repeat the enablement or email-cost question.
@@ -315,6 +383,16 @@ Production apply/checksum proof remains unverified and precedes runtime landing.
 - Confirm launch-company domains (notably `goneutrinos.com`); run `pnpm tsx scripts/backfill-job-function.ts` (dry run, then `--apply`).
 - Check the hourly cron under the Worker's Triggers and `GET /api/admin/jobs` (last run within the hour).
 - Later: VAPID keys for web push (`wrangler secret put`), PayPal reference transactions, Razorpay e-mandate enablement via Chargebee support, CA advice (SAC code; export vs intermediary) when GST-registered, NY/CA counsel before selling Concierge there.
+- **Dec 9 audit: nine questions only the owner can answer** (asked once, numbered as on the audit page he read; evidence in [`plans/AUDIT-number-one.md`](plans/AUDIT-number-one.md) §5). No agent acts on any of them without his word; an answer is recorded here and, where it decides something, in `DECISIONS.md`.
+  1. **Landing logos.** The hero shows eight company logos by his Dec 7 instruction (`shared/landingContent.ts:125`). None of the eight has a verified employee today. Keep them, or show only companies where a request can reach someone? The auditor recommends only covered companies, or none (8/10).
+  2. **A paid month in which nothing could be delivered.** Included monthly referrals lapse at the end of the term even when every request waited (`server/bandedGrants.ts:5`; D-219 frozen). Carry them over once when no request became visible that month? Recommended (8/10). It changes a live plan rule.
+  3. **Legal text that is out of date (his to reword).** Three live pages say new paid plans are not on sale, while banded plans are (#1664): `/refunds` ("New paid plans are not on sale right now; extra credits are sold as one-off packs that never expire.", `client/src/pages/RefundPolicy.tsx:42`; packs are paused as well), `/cancellation` ("New paid plans are not on sale right now.", `client/src/pages/CancellationPolicy.tsx:30`) and `/terms` ("…new paid plans are not on sale right now.", `client/src/pages/Terms.tsx:56`).
+  4. **A second way to prove employment** when a company's mail filter blocks the code: the employee sends an email from the work address. The referrer sign-in rule is founder-locked (D-030). Rated 7/10.
+  5. **Marketing consent and two emails** (a welcome; a nudge 48 hours after sign-up with nothing sent). D-204 (3) puts lifecycle email behind consent, and no consent is collected today. Rated 6/10.
+  6. **A Play Store listing** of the installable app. D-459 (4) says no because of the developer fee. Revisit after the go-live gate. Rated 5/10 now.
+  7. **Real antivirus on uploads**, beyond the structure checks in `AUDIT-upload-active-content`: a larger container or a paid scanner (spend).
+  8. **Three settings only he can read.** Whether `TRUST_CLOUDFLARE_CONNECTING_IP` is `true` in production (without it the sign-in code, passkey and demo sign-in limits see every visitor as one address, `server/_core/trustedClientIp.ts`). Whether automatic database backups are on and one restore has been rehearsed. Whether the Clarity project id secret exists (`AUDIT-analytics-consent` needs it; never put its value in the repo).
+  9. **Answered Dec 9 (D-497): finish everything.** His words: "no restrictions on release we are releasing the final version of our app. no dec 17 or any date blockings". No date, watch period, pilot or gate holds a release, and the audit's first recommendation is declined.
 
 ## 7. Resuming interrupted work
 **Start here (Oct 18, D-075):** the execution order and one packet per row are in `docs/plans/README.md`; hand a packet over with the prompt in `docs/DELEGATION.md` §4. The lane branches named in `AGENTS.md` section 0 hold the work so far.

@@ -125,6 +125,45 @@ describe("Find a referral directory", () => {
     expect(document.querySelector("[data-goal-bottom-bar]")).toBeTruthy();
     window.localStorage.removeItem("skipwait:cookie-consent");
   });
+  it("keeps the desktop cookie choices as the floating card with its reserved space", async () => {
+    stubDirectory();
+    window.localStorage.removeItem("skipwait:cookie-consent");
+    renderWithQuery(<Explore />);
+    expect(await screen.findByText("Get referred.")).toBeTruthy();
+    const notice = screen.getByRole("dialog", { name: "Cookie choices" });
+    expect(notice.className.split(/\s+/)).toContain("fixed");
+    expect(screen.getByTestId("cookie-consent-spacer")).toBeTruthy();
+    expect(screen.queryByTestId("cookie-consent-inline")).toBeNull();
+    window.localStorage.removeItem("skipwait:cookie-consent");
+  });
+  it("on a phone puts the cookie choices in the page after the first step and its results, never over them (BUG-2382)", async () => {
+    stubMatchMedia(false);
+    stubDirectory();
+    window.localStorage.removeItem("skipwait:cookie-consent");
+    renderWithQuery(<Explore />);
+    expect(await screen.findByText("Get referred.")).toBeTruthy();
+    // One notice only: the in-flow one. A pinned card and its spacer would cover the first screen's commit.
+    const notice = screen.getByRole("dialog", { name: "Cookie choices" });
+    expect(notice.getAttribute("data-testid")).toBe("cookie-consent-inline");
+    expect(notice.className).not.toMatch(/(^|[\s:])(fixed|sticky|absolute)(\s|$)/);
+    expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
+    const firstStep = document.getElementById(GOAL_NEXT_STEP_HEADING_ID)?.closest("section");
+    if (!firstStep) throw new Error("no first step");
+    const commit = screen.getByRole("button", { name: "Find your company" });
+    const follows = (earlier: Node, later: Node) => Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
+    // Reading and tab order: the search and its commit, then the notice, then the rest of the page.
+    expect(firstStep.contains(notice)).toBe(false);
+    expect(follows(commit, notice)).toBe(true);
+    expect(follows(notice, screen.getByRole("group", { name: "Filter companies" }))).toBe(true);
+    // It sits below the results slot (which renders between the first step and this line), so a search's
+    // results are never pushed under the notice.
+    expect(notice.nextElementSibling?.textContent).toBe(`${FREE_ASKS_CHIP}.`);
+    fireEvent.click(within(notice).getByRole("button", { name: "Essential only" }));
+    expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
+    expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Find your company" })).toBeTruthy();
+    window.localStorage.removeItem("skipwait:cookie-consent");
+  });
   it("renders the goal directory in alphabetical order from GET /api/companies", async () => {
     const fetchMock = stubDirectory();
     renderWithQuery(<Explore />);
@@ -237,12 +276,14 @@ describe("Find a referral directory", () => {
     expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).not.toMatch(/\b0\b/);
   });
 
-  it("never shows the credits pill to a verified referrer", async () => {
+  it("keeps the seeker allowance while a verified referrer searches for their own referral (D-467)", async () => {
     accessState.status = "verified";
-    stubDirectory();
+    const fetchMock = stubDirectory();
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
-    expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
+    await waitFor(() => expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).toBe("4 referrals left"));
+    expect(screen.getAllByRole("link", { name: "4 referrals left. Open plan details" })).toHaveLength(2);
+    expect(paths(fetchMock)).toContain("/api/credits/summary?role=job_seeker");
   });
 
   it("opens the drawer preselected from ?company= and closes back to /explore", async () => {

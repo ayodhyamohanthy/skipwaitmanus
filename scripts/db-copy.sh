@@ -99,6 +99,15 @@ oldstats)
   echo "== sample providerEventId prefixes"
   oldq -D "$OLD_NAME" -e "SELECT provider, status, LEFT(providerEventId,8), COUNT(*) FROM paymentFulfillments GROUP BY 1,2,3 ORDER BY 4 DESC LIMIT 15; SELECT 'users_with_fulfillments', COUNT(DISTINCT userId) FROM paymentFulfillments; SELECT 'distinct_email_domains_of_those_users', COUNT(DISTINCT SUBSTRING_INDEX(u.email,'@',-1)) FROM users u WHERE u.id IN (SELECT userId FROM paymentFulfillments);"
   ;;
+sandbox-ledger-check)
+  [ "$TARGET_DB" = skipwait ] || { echo "sandbox-ledger-check requires TARGET_DB=skipwait"; exit 2; }
+  # D-458: establish the reported account before touching the sandbox money writer. Identity and bucket
+  # evidence only: no address, session, customer record or credential leaves the existing secret transport.
+  identity=$(newq -D "$TARGET_DB" -e "START TRANSACTION READ ONLY; SELECT COUNT(*) FROM users u WHERE u.id = 128 AND LOWER(TRIM(u.email)) = 'seeker@reviewer.skipwait.me'; ROLLBACK;")
+  [ "$identity" = 1 ] || { echo "REFUSING: reported account is not confirmed as the sandbox seeker"; exit 1; }
+  echo "sandbox seeker identity confirmed"
+  newq -D "$TARGET_DB" -e "START TRANSACTION READ ONLY; SELECT b.role, b.monthlyCycleKey, b.monthlyCreditsRemaining AS actual, COALESCE(SUM(t.tokenCount), 0) AS expected, b.monthlyCreditsRemaining - COALESCE(SUM(t.tokenCount), 0) AS delta FROM tokenBalances b LEFT JOIN tokenTransactions t ON t.userId = b.userId AND t.role = b.role AND t.sourceCycleKey = b.monthlyCycleKey AND (t.source = 'monthly_allowance' OR t.source LIKE 'banded:free:%') WHERE b.userId = 128 AND b.role = 'job_seeker' GROUP BY b.id, b.role, b.monthlyCycleKey, b.monthlyCreditsRemaining; ROLLBACK;"
+  ;;
 verify)
   fail=0
   S_OLD=$(sig oldq "$OLD_NAME" | tr '\n' ' '); S_NEW=$(sig newq "$TARGET_DB" | tr '\n' ' ')

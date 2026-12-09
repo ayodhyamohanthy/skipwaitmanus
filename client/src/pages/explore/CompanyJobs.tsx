@@ -16,6 +16,7 @@ import { usePreferredLocation } from "@/lib/preferredLocation";
 import { useCompanyJobs } from "./companyJobsApi";
 import type { CompanyJobsFilters } from "./companyJobsApi";
 
+import { MeanwhileCompanies } from "./MeanwhileCompanies";
 export interface CompanyJobsProps {
   company: Pick<PublicCompany, "slug" | "name" | "referrerPresence">;
   onPickJob?: (job: CatalogJob) => void;
@@ -134,6 +135,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink }: CompanyJobsP
     <h2 className="text-g-heading text-g-ink">Jobs at {company.name}</h2>
     {company.referrerPresence ? <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{company.referrerPresence === "none" ? referrerPresenceLabel("none", company.name) : "Verified referrers have joined"}</p> : null}
     {company.referrerPresence === "none" ? <p data-testid="company-jobs-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(company.name)}</p> : null}
+    <MeanwhileCompanies company={company} title={keyword} location={filters.location || preferred} ready={!query.isPending && !query.isPlaceholderData} />
     {showFilters ? <div className="mt-3">
       <GoalButton variant="outline" className="gdesk:hidden" aria-expanded={filtersOpen} aria-controls={`${id}-filters`} onClick={() => setFiltersOpen(open => !open)}>Filters{hasFilters || needle ? " · Active" : ""}</GoalButton>
       <div id={`${id}-filters`} className={`${filtersOpen ? "grid" : "hidden gdesk:grid"} min-w-0 grid-cols-1 gap-2 gdesk:grid-cols-4 max-gdesk:mt-2`}>

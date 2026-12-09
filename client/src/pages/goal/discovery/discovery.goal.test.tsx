@@ -6,7 +6,8 @@
 // draft hand-off, and the loading / empty / error states. Fixtures are
 // synthetic (example domains only).
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderUi, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
@@ -20,6 +21,10 @@ vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: a
 vi.mock("wouter", () => ({ Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>, useLocation: () => ["/", go] }));
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
 vi.mock("sonner", () => ({ toast: vi.fn() }));
+// Preserve the existing page as the explicit JOBS_RESULTS_V2=false rollback contract.
+vi.mock("@shared/jobsResults", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/jobsResults")>(), JOBS_RESULTS_V2: false,
+}));
 
 type Json = Record<string, unknown>;
 const ok = (body: Json) => ({ ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) });
@@ -60,8 +65,10 @@ function stubJobs({ list = jobs, jobsStatus = 200, saved = [] as number[], toggl
   return fetch;
 }
 
-beforeEach(() => { localStorage.clear(); auth.isSignedIn = false; window.history.replaceState(null, "", "/"); });
-afterEach(() => { cleanup(); go.mockClear(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
+let queryClient: QueryClient;
+const render = (ui: React.ReactElement) => renderUi(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
+beforeEach(() => { queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }); localStorage.clear(); auth.isSignedIn = false; window.history.replaceState(null, "", "/"); });
+afterEach(() => { cleanup(); queryClient.clear(); go.mockClear(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
 
 describe("goal /wall", () => {
   it("meets the goal-page contract through the default route with no flag override", async () => {
@@ -201,7 +208,7 @@ describe("goal /wall", () => {
 });
 
 describe("goal /jobs", () => {
-  it("meets the goal-page contract through the default route with save and paste as quiet actions", async () => {
+  it("keeps the old goal-page contract through the rolled-back route with save and paste as quiet actions", async () => {
     stubJobs();
     const { container } = render(<JobExplorer />);
     await screen.findByRole("heading", { level: 3, name: "Senior Product Designer" });

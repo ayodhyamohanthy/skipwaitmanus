@@ -36,6 +36,9 @@ const MAX_HTML = 2_000_000;
 /** More distinct boards than this on one page reads as a list of other companies' boards. */
 const MAX_TRUSTED_BOARDS = 2;
 const RESERVED_SUBDOMAINS = new Set(["www", "api", "app", "apply", "jobs", "careers", "help", "support", "status", "blog", "static", "cdn", "assets", "login"]);
+/** Recruitee's marketing and tracking infrastructure, not tenant boards, regardless of the URL path. */
+const RECRUITEE_NON_TENANT_HOSTS = new Set(["landing.recruitee.com", "tagging-server.recruitee.com"]);
+const STATIC_ASSET = /\.(?:[cm]?js|css|map|png|jpe?g|gif|svg|webp|avif|ico|bmp|tiff?|woff2?|ttf|otf|eot|mp4|webm|m4v|mov|avi|mp3|wav|ogg|oga|ogv)$/i;
 
 export const registrable = (host: string): string => getDomain(host.toLowerCase().replace(/\.$/, ""), { allowPrivateDomains: true }) ?? "";
 
@@ -80,6 +83,13 @@ const subdomainSlug = (host: string, suffix: string): string | null => {
 function boardOf(url: URL, pageUrl: string): Omit<AtsDetection, "count"> | null {
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
   const host = url.hostname.toLowerCase();
+  if (RECRUITEE_NON_TENANT_HOSTS.has(host)) return null;
+  // Custom-domain careers sites are identified by these providers' CDN assets, not a tenant host.
+  const origin = new URL(pageUrl).origin;
+  if (/(^|\.)recruiteecdn\.com$/.test(host)) return { provider: "recruitee", slug: null, boardUrl: origin };
+  if (/(^|\.)teamtailor-cdn\.com$/.test(host)) return { provider: "teamtailor", slug: null, boardUrl: origin };
+  // An unrelated tenant asset is not a board; BambooHR's documented embed script is board evidence.
+  if (STATIC_ASSET.test(url.pathname) && !(host.endsWith(".bamboohr.com") && url.pathname === "/js/embed.js")) return null;
   const parts = segments(url);
   if (host === "boards.greenhouse.io" || host === "job-boards.greenhouse.io" || host === "boards.eu.greenhouse.io" || host === "job-boards.eu.greenhouse.io") {
     const eu = host.includes(".eu.");
@@ -135,10 +145,6 @@ function boardOf(url: URL, pageUrl: string): Omit<AtsDetection, "count"> | null 
     const slug = slugOf(host.startsWith("api.") ? parts[2] : parts[0]);
     return slug ? { provider: "smartrecruiters", slug, boardUrl: `https://jobs.smartrecruiters.com/${slug}` } : null;
   }
-  // A careers site on the company's own domain that loads Recruitee's or Teamtailor's assets.
-  const origin = new URL(pageUrl).origin;
-  if (/(^|\.)recruiteecdn\.com$/.test(host)) return { provider: "recruitee", slug: null, boardUrl: origin };
-  if (/(^|\.)teamtailor-cdn\.com$/.test(host)) return { provider: "teamtailor", slug: null, boardUrl: origin };
   return null;
 }
 
@@ -178,6 +184,8 @@ export function pickDetection(found: AtsDetection[], company: { name: string; do
 
 // Link text and paths that name a careers page, in the languages SkipWait's users read most.
 const CAREERS_TEXT = /\b(?:careers?|jobs|job openings|open (?:positions|roles)|join (?:us|our team)|work with us|we['’]re hiring|vacancies|karriere|stellenangebote|jobs? (?:&|und|and) karriere|carri[eè]res?|rejoignez[- ]nous|emplois?|empleos?|trabaja con nosotros|trabalhe conosco|carreiras|vacatures|werken bij|lavora con noi|carriere|kariera|kariyer)\b|採用|채용|招聘|加入我们/i;
+// Products for building or distributing careers pages are not the employer's own careers page.
+const CAREERS_PRODUCT = /\b(?:careers?[-\s/]+pages?|job[-\s/]+boards?)[-\s/]+(?:build(?:er|ing)|software|tools?|templates?|multi[-\s]?posting)\b|\bcareers?[-\s]+software\b/i;
 const CAREERS_SEGMENT = /^(?:careers?|jobs|join(?:-us)?|work-with-us|open-(?:positions|roles)|karriere|stellenangebote|carrieres?|rejoignez-nous|empleo|empleos|trabaja-con-nosotros|carreiras|vacatures|werken-bij|lavora-con-noi|carriere|kariera|kariyer)$/i;
 const LOCALE = /^[a-z]{2}(?:[-_][a-z]{2})?$/i;
 const httpsOf = (url: URL) => { if (url.protocol === "http:") url.protocol = "https:"; url.hash = ""; return url.href; };
@@ -199,7 +207,11 @@ export function readsAsCareersPage(html: string): boolean {
     /<h1\b[^>]*>([\s\S]{0,500}?)<\/h1\s*>/i.exec(head)?.[1],
     /<meta\b[^>]*\bproperty\s*=\s*["']og:title["'][^>]*\bcontent\s*=\s*["']([^"']{1,500})["']/i.exec(head)?.[1],
   ];
-  return named.some(value => value !== undefined && CAREERS_TEXT.test(decode(value.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ")));
+  return named.some(value => {
+    if (value === undefined) return false;
+    const text = decode(value.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ");
+    return CAREERS_TEXT.test(text) && !CAREERS_PRODUCT.test(text);
+  });
 }
 
 /** The homepage's links to a careers page on the company's own site, the strongest first (at most 3). */
@@ -214,6 +226,7 @@ export function careersLinksOf(html: string, pageUrl: string, domain: string): s
     if (url.protocol !== "https:" && url.protocol !== "http:") return;
     const text = anchor[2].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
     const label = `${text} ${/\baria-label\s*=\s*["']([^"']{1,200})["']/i.exec(anchor[1])?.[1] ?? ""}`;
+    if (CAREERS_PRODUCT.test(`${label} ${url.pathname}`)) return;
     const parts = segments(url);
     const byPath = parts.some(part => CAREERS_SEGMENT.test(part)) || /^(?:careers?|jobs)\./i.test(url.hostname);
     const byText = CAREERS_TEXT.test(label);

@@ -7,11 +7,17 @@ import type { PublicCompany } from "@shared/companies";
 import type { CatalogJob, CompanyJobsResponse } from "@shared/jobCatalog";
 import type * as CompanyJobsApi from "./companyJobsApi";
 import type * as GoalComponents from "@/components/goal";
+import type * as SimilarCompaniesContract from "@shared/similarCompanies";
 import ExploreCompany from "../ExploreCompany";
 import { CompanyJobs } from "./CompanyJobs";
 import type { CompanyJobsProps } from "./CompanyJobs";
 
 const state = vi.hoisted(() => ({ flag: {} as { enabled?: boolean }, selectPost: vi.fn(), event: vi.fn() }));
+const meanwhile = vi.hoisted(() => ({ enabled: false }));
+vi.mock("@shared/similarCompanies", async importOriginal => ({
+  ...await importOriginal<typeof SimilarCompaniesContract>(),
+  get MEANWHILE_ENABLED() { return meanwhile.enabled; },
+}));
 vi.mock("./companyJobsApi", async importOriginal => {
   const actual = await importOriginal<typeof CompanyJobsApi>();
   return { ...actual, get COMPANY_JOBS_ENABLED() { return state.flag.enabled ?? actual.COMPANY_JOBS_ENABLED; } };
@@ -68,7 +74,7 @@ function mount(ui: React.ReactElement) {
   const view = render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
   return { ...view, rerender: (next: React.ReactElement) => view.rerender(<QueryClientProvider client={client}>{next}</QueryClientProvider>) };
 }
-beforeEach(() => { delete state.flag.enabled; state.selectPost.mockReset(); state.event.mockReset(); });
+beforeEach(() => { delete state.flag.enabled; state.selectPost.mockReset(); state.event.mockReset(); meanwhile.enabled = false; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Reflect.deleteProperty(navigator, "clipboard"); });
 
 describe("Company door catalog boundary", () => {
@@ -419,5 +425,46 @@ describe("D-441 company jobs use the location picked on /explore", () => {
     renderJobs();
     expect((await screen.findByTestId("company-jobs-location-note")).textContent).toBe("No Example Works jobs in Tokyo right now. Showing jobs in other locations.");
     expect(within(screen.getByRole("list", { name: "Careers-site jobs" })).getAllByRole("listitem")).toHaveLength(2);
+  });
+});
+
+describe("Meanwhile company-door integration", () => {
+  it("waits for the primary jobs read and passes active filters without changing the original request", async () => {
+    meanwhile.enabled = true;
+    const { promise: primary, resolve: releaseJobs } = Promise.withResolvers<Response>();
+    const suggestions = { companies: [{ slug: "juniper-systems", name: "Juniper Systems", syncedAt: "2026-12-05T00:00:00.000Z", jobs: [{ id: 88, title: "Platform Engineer elsewhere", locations: ["Remote"], applyUrl: "https://juniper.example/jobs/88" }] }] };
+    const reads: URL[] = [];
+    let firstRead = true;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "https://skipwait.me");
+      reads.push(url);
+      if (url.pathname.endsWith("/similar")) return response(suggestions);
+      if (url.pathname.endsWith("/jobs")) {
+        if (firstRead) { firstRead = false; return primary; }
+        return response(catalog);
+      }
+      throw new Error(`Unexpected request ${url.pathname}`);
+    }));
+    const pick = vi.fn();
+    const view = renderJobs({ company: { ...company, referrerPresence: "none" }, onPickJob: pick });
+    await waitFor(() => expect(reads.filter(url => url.pathname.endsWith("/jobs"))).toHaveLength(1));
+    expect(reads.some(url => url.pathname.endsWith("/similar"))).toBe(false);
+    await act(async () => { releaseJobs(response(catalog)); });
+    const alternative = await screen.findByRole("link", { name: "Juniper Systems" });
+    expect(alternative.getAttribute("href")).toBe("/explore/juniper-systems");
+    expect(screen.getByTestId("company-jobs-waiting-explainer").compareDocumentPosition(alternative) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    fireEvent.change(screen.getByLabelText("Title or team"), { target: { value: "Platform" } });
+    fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Remote" } });
+    await waitFor(() => {
+      const last = reads.filter(url => url.pathname.endsWith("/similar")).at(-1);
+      expect(last?.searchParams.get("q")).toBe("Platform");
+      expect(last?.searchParams.get("loc")).toBe("Remote");
+    });
+    await screen.findByRole("link", { name: "Juniper Systems" });
+    fireEvent.click(within(jobsList()).getByRole("button", { name: "Ask for a referral" }));
+    expect(pick).toHaveBeenCalledExactlyOnceWith(job);
+    view.rerender(<CompanyJobs company={{ ...company, referrerPresence: "present" }} onPickJob={pick} />);
+    expect(screen.queryByRole("link", { name: "Juniper Systems" })).toBeNull();
+    expect(screen.getByRole("heading", { name: job.title })).toBeTruthy();
   });
 });

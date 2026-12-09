@@ -487,6 +487,304 @@ IDs are unique and never reused: immediately before committing a new entry, fetc
 | D-466 | 2026-12-03 | **The startup and student credits, mapped to SkipWait's jobs (refreshes D-204; owner, Dec 3 2026; rated 8/10).** (1) **The owner's words:** "check if these can help we can use any products which gives acess to or credits to students with educational mail and xxx for startups programs", followed by his list. Balances, expiry dates, account ids, login emails and partner codes stay out of this public repo (D-059); agents ask the owner or read the vault. (2) **The biggest gap is AI:** `AI_MODEL` is empty, so every AI feature returns fallback text. `OPS-ai-model-on` turns a model on. Azure OpenAI on the Microsoft for Startups credits is primary (OpenAI-compatible, configuration only, a sponsorship that stops rather than charging a card). Anthropic's API on the owner's partner credits is the fallback (OpenAI-compatible; prepaid, auto-reload off, monthly spend limit). AWS Bedrock is third because it needs code. Blocked only on the owner: a Privacy-page line naming the provider (D-434) and his deployment and key. (3) **Used next, when their row comes up:** Cloudflare credits for embeddings, a vector index and headless rendering of JavaScript-only careers pages, each with an app-side daily cap below the balance (D-204 (2)), when `SEARCH-universal` reaches description search and `SEARCH-careers-site-detect` meets a page that needs rendering; Sarvam credits for Indian-language translation when a language beyond English is queued; Langfuse for per-feature AI cost and failure traces, metadata only and never prompt text, once a model is on; ElevenLabs for a narrated 30-second explainer for supply outreach, the script approved by the owner (D-087); Caido for testing our own sign-in and payment flows (D-100). (4) **Not adopted now, with the reason:** Statsig and PostHog (feature flags stay in code, D-042; under about 1,000 weekly users an experiment cannot reach significance; Mixpanel stays the funnel tool under D-204); Datadog and New Relic (Sentry answers our questions); ClickHouse (only if job-index facet counts exceed their latency budget at D-465 scale); Hex, Viktor and Linear as a work queue (the picker is the queue, D-083); Customer.io (lifecycle email waits for a consented campaign the existing outbox cannot send). Fin (Intercom): do not claim until support exceeds about 20 emails a week; after the credits it bills per answer. DocSend is the owner's call for investor decks. Augment Cosmos has expired. (5) **Wired and unchanged:** WorkOS, Sentry, Cloudflare and Azure hosting, ZeptoMail on the Zoho credits and Resend, Chargebee with Razorpay and PayPal, GitHub. (6) **Strongest counterargument:** every credit expires, and a tool that becomes load-bearing on credits becomes a bill. The D-204 (2) hard stop and "when credits end, stop or drop to the free tier, never a card" answer it, and each adoption names its exit. | Owner chat, Dec 3 2026; `wrangler.jsonc` `AI_MODEL: ""`; `server/_core/modelRouter.ts`; `server/ai.ts`; `client/src/pages/TrustPrivacy.tsx` service-provider list | Refreshes D-204. Affects tasks: OPS-ai-model-on. | adopted |
 | D-467 | 2026-12-04 | **The referrer journey is not yet 10/10: three confusing screens and six untested steps become four fix rows ahead of `JOURNEY-referrer-10`, and referrer pages stop showing the seeker allowance pill (Claude Code session as CTO/CPO under D-434/D-447; rated 8/10).** (1) **Proof run 1, Dec 4 2026** (API `8be76b71f`, web `0d8b6e085`): Live QA navigate [47258701847](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47258701847), a11y [47258978721](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47258978721) and journeys [47259469746](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47259469746) are green for the referrer, and the signed-out entry from a message link passes at 320, 390 and 1280 on slow 4G. (2) **Findings:** the sign-in footer shows the seeker balance line to a referrer (F1); the header pill "3 referrals left" sits beside "Monthly capacity remaining 3/3" and reads as referrer capacity (F2); section labels in the numeral style render as "REFERRALREQUEST" at 390 (F3). Mark referred, both pauses, the own link, 320 signed in, referrer slow network and UI-pressed decisions were never exercised; a real work-inbox code stays the founder's own check. (3) **Decision on F2:** hide the pill on referrer surfaces rather than relabel it, because no referrer action spends it. Display only; no money logic changes. (4) **Order:** `JOURNEY-ref-signin-footer`, `JOURNEY-ref-allowance-pill`, `JOURNEY-ref-label-spacing` and `QA-referrer-journey-live`, then the re-run. Warm referrer outreach waits for "referrer journey 10/10" (D-462). Why 8, not 10: hiding the pill costs a two-role person a glance at their allowance on referrer pages; and the live Referred step is proved only to its confirmation, so the founder's first outreach outcome remains the real test. | `design/goal-ui/captures/journey-referrer-10/PROOF.md`; the three Live QA runs above; `server/db.ts` `repliedWithin3DaysPct`; `shared/passReasons.ts` | Builds on D-430, D-437, D-462. Affects tasks: JOURNEY-ref-signin-footer, JOURNEY-ref-allowance-pill, JOURNEY-ref-label-spacing, QA-referrer-journey-live, JOURNEY-referrer-10. | adopted |
 | D-468 | 2026-12-04 | **"Use my location" fills the location box with the nearest city, matched on our server from the bundled gazetteer; the position is rounded on the phone, used once and never stored (decided under D-200/D-434 by Claude Code · db76, rated 8/10).** (1) **Match on the server, not the phone.** The client gets no city list, since 26,000 places would add about 400 kB to every phone download. `LOC-gazetteer` keeps each city's latitude and longitude (2 decimals) and its feature code, and drops neighbourhood entries (`PPLX`). (2) **Privacy by construction.** Latitude and longitude are rounded to 1 decimal (within about 8 km) on the device and again on the server, and sent once in a `POST /api/locations/near` body, never a URL. No row, log, Sentry field, analytics property or storage key holds them. Only the place the person accepts is saved, like a typed place (D-441). (3) **Which place.** The nearest place of at least 100,000 people within 30 km. Otherwise, the nearest place within 50 km. Otherwise none. (4) **Where it shows.** The button "Use my location" appears beside the `LOC-typeahead` picker on phones only (D-435 (6)), with the browser's own prompt only after the tap. Denied, unavailable, none and error each say what happened and "Type a city instead". (5) **Switch and release.** `NEAR_ME_ENABLED` starts off. Release needs the owner's yes on one Privacy sentence ("What we collect" does not mention device location; owner-reserved legal text) and his real-phone tap. The build does not wait for that answer (D-399). Why 8, not 10: one nearest city is coarser than a radius search, and the Privacy answer is still open. Packet: `docs/plans/MOBILE-near-me.md`. | Row notes for MOBILE-near-me and MOBILE-device-native; D-435 (3) and (6), D-441, D-452, D-464; `client/src/pages/TrustPrivacy.tsx` "What we collect"; `server/sentry.ts` body scrubbing; `server/jobExplorerRoutes.ts` rate-limit pattern | Builds on D-435, D-441, D-464. Affects tasks: MOBILE-near-me, MOBILE-near-me-release, LOC-gazetteer. | adopted |
+| D-469 | 2026-12-05 | **Workday job boards are not read; `SEARCH-workday-boards` retires with no runtime change (CEO ruling on its block under D-452 (4), D-200).** (1) **The block:** `Cline · 3b7b` found Workday's published site terms prohibit automated data extraction, and a representative tenant robots.txt request answered HTTP 422, so no tenant JSON endpoint was shown to be permitted. (2) **Ruling:** D-452 (4) already decides this: a source is read only when both its robots.txt and its published terms allow automated access, and "a source we may not read is a permanent no, not a workaround target". Workday is therefore treated like Rippling and SmartRecruiters in D-452 (5): not read, by any endpoint, crawler or proxy. (3) **No dead end:** a company whose jobs are only on Workday keeps a link to its own careers page (D-432 (1), D-452 (6)), and its jobs still count when the company publishes them through a permitted source (its own careers pages or schema.org `JobPosting`, `SEARCH-jobs-more-sources`). The existing Workday host detection (D-012 (1): an ATS host never counts as the employer) stays as it is. (4) **Reopen only on new evidence:** Workday publishing terms or a documented feed that permits automated reading, recorded as a new decision. (5) **Queue:** the row closes as retired (no build, no switch, no release); D-426's v1.1 list drops it. | Block report on `agent/reports/log` (Cline · 3b7b, Dec 4 2026); D-452 (4)-(6) | Builds on D-452; amends D-426 (v1.1 list). Affects tasks: SEARCH-workday-boards. | adopted |
+| D-470 | 2026-12-05 | **No agent is turned away at the picker: a second run on one clone queues instead of answering WAIT, a hung run stops holding the lock, a spent GitHub read allowance no longer stops every session, and there is no cap on sessions or on tasks handed out (owner, Dec 5 2026; the mechanisms are a CEO call under D-109 and changeable).** (1) **The owner's words**, in the decision session: "let agents pick taks dont make them wait . have no limits in giving agents their tasks". This repeats D-109, D-309 ("any number of agents can pick any number of tasks"), D-324 ("0 waits 0 blocks") and D-358, so what follows fixes the waits still measured, not the rule. (2) **Evidence, measured Dec 5 on main `85e668496`.** (a) **The picker's rules are not the limit.** Seven previews in a row with a growing `--avoid` list each returned work (UNBLOCK `FLYWHEEL-supply-reward`, then six TAKE OVER: `SESSION-per-device-signout`, `SHARE-storage`, `REASONS-coach-migration`, `PUSH-contracts`, `SHARE-impact-card-ui`, `SEEKER-wait-contracts`); none answered WAIT or NOTHING TO PICK. The board holds 129 open rows. (b) **The per-clone run lock turned three sessions away in 27 hours.** Block reports from `Cline` (`SHARE-impact-card-release`), `GPT-6.1 Sol · 6873` (`MOBILE-device-native-release`) and `Cline GPT-6 · 63e0` (`SEARCH-jobs-results-release`) each say the claim answered `NEXT: WAIT` on the first try and on six 25-second retries, with live picker pid 18888 holding the lock; each session then ended with no task. In `scripts/next-task.mjs` a refused run exits at once, and a live pid holds the lock at any age, so one hung run stops every session on that clone. (c) **The shared GitHub read allowance ran out.** One preview run made 75 REST reads in 28 seconds; every session reads with the owner's one account, which GitHub allows 5,000 reads an hour, so the whole team gets about 66 runs an hour. It was spent at 11:35 UTC and every picker read answered 403, which the picker prints as STOP for every session. A repeat read with `If-None-Match` answered 304 five times without the counter moving, and GraphQL has its own allowance (16 of 5,000 used). (3) **Rulings.** (a) **No cap.** There is no limit on the number of sessions, on tasks per session, per model or per day, and no session waits for another to finish before it is handed work (confirms D-309, D-324). The only holds are the existing safety ones, and each already falls through to other work: red `main` holds landings; the landing slot is one at a time; a red or blocked task holds its own lane; an unfinished dependency holds review, fix and landing; owner-reserved matters stay the owner's. D-461's order stands: order decides which task comes first, never whether a session gets one. (b) **Queue, not WAIT.** A run that finds another live run on its clone waits its turn inside the same command, sleeping without any Git or GitHub read, and then runs; oldest first. One run at a time per clone stays (D-324: 114 concurrent runs made the owner's Mac unusable). (c) **A hung run stops holding the lock.** A live run that has held it for more than 15 minutes is taken over by the next in line, and a run releases only its own lock. This amends `PICKER-single-flight`'s rule that a live pid is never taken over because of age; two runs at once on one clone is a load cost, not a correctness risk, because origin's first push decides a claim. (d) **A spent allowance is not a stop.** The picker reuses an unchanged answer through a conditional read, which GitHub does not count, from a cache in the Git common directory; on a spent allowance it reads what it needs through GraphQL, waits inside the command when the reset is 10 minutes away or less, and otherwise names the reset time. D-085 is unchanged: a saved answer is used only on GitHub's own 304, and an unknown read still stops the run. (e) **Until (b)-(d) land:** a session that sees `NEXT: WAIT` with "another picker run is in progress on this clone" runs the same command again until it is served. There is no retry cap, it is not a block and it is never reported `blocked`; a session that sees the bare 403 STOP reruns after the hour resets. (f) **Queue.** Rows `PICKER-run-queue` and `PICKER-read-allowance` are registered at the top of open work, an owner exception to FIFO like D-415 (4)(b), because every other row is picked through them. (4) **Left with the owner.** Every session shares one GitHub account, so separate tokens from that account share the same 5,000; a GitHub App on the repository or a second account for the agents raises the ceiling. (d) makes the ceiling last longer and does not replace this. (5) **Not changed:** review, required CI, landing, Tier 1 and owner-reserved rules, and every product, price, legal and money rule. | Owner, decision session, Dec 5 2026; block reports on `agent/reports/log` (Dec 4-5 2026); `scripts/next-task.mjs` `acquireRunLock` and `github()` on main `85e668496`; GitHub `rate_limit` readings and seven `--avoid` previews, Dec 5 2026 | Builds on D-109, D-309, D-324, D-358; amends D-324 / D-321 (11) (`PICKER-single-flight` live-pid rule); keeps D-085. Affects tasks: PICKER-run-queue, PICKER-read-allowance. | adopted |
+| D-471 | 2026-12-05 | **Open to referrals: the seeker approves the most a referrer can ever see, not a per-viewer variant; the consent row is the durable ceiling, so no new storage (CEO ruling on the `OPEN-seeker-optin` block under D-200; changeable; rated 9/10).** (1) **The block.** `GPT-6.1 Sol · 6bde` (draft PR #2131, `74a3e091a`) asked how the "exact preview" represents card variants that differ by viewing referrer, and how the approval is bound so later reads cannot widen it. It checked `shared/openToReferrals.ts:47-55` and the six models in `drizzle/schema.ts:1813-1938`, found no stored approved variant or field ceiling, and noted that a clearly labelled maximum-fields preview needs no new storage but changes the handoff sentence "The seeker previews each company's actual variant before granting". (2) **Ruling: the preview is the ceiling.** For each company and role the seeker picked, the preview shows the `matched` card (job function, level band, country or remote, that role's title) built from the exact body about to be submitted. That is the most any verified employee at that company can ever see, which is the card D-425 (2) names. Beside it, in plain words: referrers see only function and level until at least 3 people match, or no card at all. Which of the three a given referrer gets is not previewed. (3) **Why not the per-viewer variant.** It cannot be kept: the variant depends on who views (own-employer and block filters run per viewer) and on who else has opted in, and both change after the grant. Showing the seeker's current variant would also tell them whether at least two other people with the same function, level, country and role have opted in, which the contract forbids ("The count itself is not returned"). The k = 3 rule only ever removes fields, so a ceiling is the honest promise. (4) **The ceiling is already durable.** A grant is an append-only `openReferralConsents` row (policy version, job function, level band, preference) with its `openReferralTargets` rows, bound to the validated body by `bodyHash`. That row is the approved field set. No table, column or migration is added, and `0131` is unchanged. Not adopted: a stored approved-field set per company or role, because under `open-referrals-v1` it is the same four fields for every target. (5) **No later read may widen it.** (a) Every card field is read from that consent row and its target rows only, never from the live profile, a resume, an account or request history. (b) A card response is parsed with the strict `openReferralCardSchema` before it is sent. (c) A matched card's role is one of that consent's target rows at the viewer's company. (d) One shared evaluator computes k after consent, work-email, own-employer and block filters for card reads and interest writes; its only outputs are matched, coarse or withheld. (e) Adding or changing a card field, or lowering k, needs a new `OPEN_REFERRAL_POLICY_VERSION`; a grant under an older version is shown to nobody until the seeker previews and grants again. (6) **Preview and grant share one validator.** A no-write preview route validates the same body with the same schema and the same own-employer, pilot, directory, open-role and 5-by-10 checks, and returns the ceiling cards. The grant re-runs them under its locks; if a role closed or a company became excluded since the preview, the whole grant is refused with 409 and no partial write, and the seeker previews again. No preview token is stored. The consent box stays unticked and disabled until the preview for the current selection is on screen, and unticks when the selection changes. The preview never returns a cohort count or the seeker's current variant. (7) **Words.** The preview heading is "The most a verified employee at <Company> can see"; the handoff sentence in `docs/plans/OPEN-to-referrals.md` is amended to match. No legal text, price, login rule, migration or switch changes; `OPEN_TO_REFERRALS_ENABLED` stays false. | Block report and packet receipt on `agent/queue/open-seeker-optin` (`74a3e091a`, draft PR #2131, Dec 5 2026); `shared/openToReferrals.ts`; `drizzle/schema.ts` `openReferralConsents`, `openReferralTargets`; D-425 (2) | Builds on D-425; amends the `OPEN-contracts` handoff sentence on the preview. Affects tasks: OPEN-seeker-optin, OPEN-referrer-cards, OPEN-interest-inbox. | adopted |
+| D-472 | 2026-12-05 | **In-product "Give Feedback" modal and admin inbox (`FEEDBACK-*`): keep the exact 5-type feedback flow from the owner's reference screenshots so seekers, referrers and visitors can submit bug reports, feature requests and platform issues in place (owner instruction, Dec 5 2026).** (1) **The owner's words and screenshots.** "keep give feedback as is in our platform too so that users will help us improve the platform. push this to repo for building", accompanied by three screenshots (`Bug Report`, `Feature Request`, `General Feedback`). (2) **The flow, kept as-is and adapted only for SkipWait's domain and privacy rules.** A modal titled `Give Feedback` (built on Radix Dialog and goal tokens, never kit or shadcn) opens in place from `GoalMoreMenu` (bottom-left desktop rail and phone bottom bar), `AccountMenu` and `Settings -> App` without leaving the current page. It offers five radio options under `Feedback Type`: `Bug Report`, `Feature Request`, `Auth and Billing`, `Referral & Company Issue` (SkipWait's domain counterpart to the IDE's "Remote Control Issue"), and `General Feedback`. Each option renders its tailored helper text, bullet prompts and description placeholder; `Bug Report` additionally renders the `Steps to Reproduce` textarea (`Please list the steps to reproduce the issue`). Below the textareas sit `Attach a screenshot (optional)` (PNG/JPEG/WebP up to 5 MB, magic-byte checked and stored in private R2, never public and never inline in MySQL), `Attach SkipWait page diagnostics` (checked by default; scrubbed pathname with link tokens redacted, viewport, online state, release SHA and up to 5 scrubbed error codes — never cookies, tokens, bodies or personal data), and the identity checkbox (`Send feedback as <email>` checked by default when signed in, storing `userId = null` and `contactEmail = null` when unchecked; optional unverified email when signed out), followed by `Submit` and `Visit Support & Legal Help to ask for content changes for legal reasons.` linking to `/support`. (3) **Admin triage and safety separation.** Submissions store in additive table `userFeedback` and appear in a private, `no-store`, audited admin inbox at `/admin/feedback` (`AdminGoalFrame` door) with type/status filters, signed screenshot viewing and reviewer notes. Confidential member-to-member safety moderation on `/report` (`safetyReports` + `Also block this person`) stays separate and untouched. Account erasure (`PRIVACY-erasure-workflow`, D-436) deletes owned feedback rows and any private R2 screenshot keys. (4) **Switch and queue.** Built behind `GIVE_FEEDBACK_ENABLED = false` across six file-owned Base rows (`FEEDBACK-contracts`, `FEEDBACK-migration`, `FEEDBACK-api`, `FEEDBACK-ui`, `FEEDBACK-admin-ui`, `FEEDBACK-release`) registered near the top of open work right after `PICKER-read-allowance` as an owner-requested addition, and flipped on in `FEEDBACK-release` after 1280/390/320 captures and a 24 h Sentry watch. Packet: `docs/plans/FEEDBACK-give-feedback.md`. | Owner chat and three reference screenshots (`17.51.37`, `17.51.44`, `17.52.00`), Dec 5 2026; `GoalMoreMenu.tsx`, `AccountMenu.tsx`, `GoalReport.tsx`, `AdminGoalFrame.tsx`, `privacyErasureSteps.ts` | Builds on D-031, D-048, D-150, D-204, D-436; leaves `/report` (`safetyReports`) unchanged; owner priority addition alongside D-461. Affects tasks: FEEDBACK-contracts, FEEDBACK-migration, FEEDBACK-api, FEEDBACK-ui, FEEDBACK-admin-ui, FEEDBACK-release. | adopted - owner instruction (Claude Code) |
+| D-473 | 2026-12-05 | **Supply-reward money contract (`FLYWHEEL-supply-reward`) and parking `MOBILE-install-release` at `owner` so no agent wastes turns on an owner-only check (CEO ruling under D-200/D-223, owner "unblovk blockers if any agent is unable to get work or unable to solve something", Dec 5 2026; rated 9/10).** (1) **Park `MOBILE-install-release` at `owner`.** `Claude Code · db76` finished the build and phone journeys in draft PR #2099; the sole remaining gate is the owner's one real-phone home-screen install (D-459, D-434). While the row stayed `status: "todo"` with a `blocked` report, three `GPT-6.1 Sol` sessions (`b9cf`, `20f7`, `95af`) were handed `UNBLOCK MOBILE-install-release` in one day and could do nothing because no agent has the owner's physical phone. Moving `MOBILE-install-release` to `status: "owner"` (matching `XP-landing-mobile-release`) stops those wasted turns while preserving PR #2099 ready to land once the owner confirms. (2) **Ruling on `FLYWHEEL-supply-reward` (`GPT-6.1 Sol · 2b87` block `fdb10bb9da`, unblocker `435b` stalled with no PR).** Under D-450 and D-457 (amount 3 already owner-approved), the missing money-path contracts are locked as follows and split into four file-owned build children plus the retained `FLYWHEEL-supply-reward` release row (`docs/plans/FLYWHEEL.md` §8): (a) **Dedicated additive table `supplyRewardGrants` (migration-first):** one row per `(inviterCanonicalPersonId, companyKey)` (`UNIQUE`, where `companyKey` is the directory company id or normalized domain), plus `joinerCanonicalPersonId` (`UNIQUE` per joiner so one employee never triggers two rewards), `invitationId`, `status` (`pending_first_decision`, `unlocked`, `expired`), `grantedMonthKey` (`YYYY-MM` UTC at unlock), `unitsGranted` (`3`), `unitsRemaining` (`0..3`), `unlockedAt`, `expiresAt` (`unlockedAt + 90 days`), and `unlockTransitionEventId`. (b) **Pending creation & own-employer guard:** when a verified employee completes work-email enrollment via an active seeker coverage/BYOR invitation (`completeWorkEmailOtpEnrollment` or `fulfillCompanyCoverageInvitation`) and `SUPPLY_REWARD_V2_ENABLED` is `true`, resolve canonical person IDs for inviter and joiner; refuse as `ineligible` if they share a canonical person or if the inviter holds a verified work email at that company/domain (D-414); otherwise insert `pending_first_decision` (`unitsRemaining = 0`). While `SUPPLY_REWARD_V2_ENABLED` is `false`, the existing 1-credit path runs unchanged (rollback). (c) **First-decision unlock & 3-per-month cap:** inside the referrer's decision transaction (`approve`, `review` or `pass` in `server/db.ts`, never `claim` alone and never a sandbox request), lock any `pending_first_decision` row for `joinerCanonicalPersonId` `FOR UPDATE`; check `COUNT(*) FROM supplyRewardGrants WHERE inviterCanonicalPersonId = ? AND grantedMonthKey = ? FOR UPDATE` (locking the inviter's canonical person row first to serialize concurrent unlocks); if `< 3`, transition to `unlocked`, set `unitsRemaining = 3`, `unlockedAt = now`, `expiresAt = now + 90d`, and write an `invite_reward_granted` ledger audit row (`tokenCount = 3`, `source = "banded:supply_reward"`). If already `>= 3` this UTC month, leave `pending_first_decision` so a decision in a later month can unlock it, or mark `monthly_cap_reached` — ruled: mark `capped` (closed, never silently carried into next month, matching "at most 3 companies a month"). Referrers still receive zero credits or perks (D-055). (d) **Banded spend order & non-refundability:** `SPENDING_ORDER` becomes `["included", "free", "supply_reward", "purchased"]`: supply rewards spend **after** plan-included and monthly free allowances (so free renewals aren't wasted) and **before** paid `purchased` top-ups (so rewards genuinely save paid sends), across any job band (D-457 says "3 extra referral requests", unrestricted by band), oldest `expiresAt` first where `status = 'unlocked' AND unitsRemaining > 0 AND expiresAt > now`. `acceptedAskCostSchema` accepts `bucket: "supply_reward"` with `cycleKey: "supply:<grantId>"` and `creditGrantId = grantId`. In `refundBandedDebitTx`, a `banded:supply_reward:<band>` debit returns `{ handled: true, restored: 0, monthly: wallet.monthlyCreditsRemaining }` while writing the reversal audit row with `0` restored units — strict compliance with D-457 (3) ("reward requests carry no cash value, can't be refunded, transferred or converted"). (e) **Private seeker summary & 10% guardrail metric:** `GET /api/supply-rewards/me` (`private, no-store`, 404 when switch off) returns only aggregate counts for the signed-in canonical person (`verifiedReferrersBroughtIn`, `peopleHelpedByThem` counting distinct seekers whose requests those referrers moved to `approved`/`referred`, `activeRewardRequestsRemaining`, `nextExpiresAt`) — never employee names, emails or per-person timelines — rendered on `GoalShareHub`. Admin flow-health / ledger readouts expose monthly `supply_reward` debits vs `purchased` debits so the 10% review trigger is observable. | `fdb10bb9da` on `agent/queue/flywheel-supply-reward`; `agent/architect/flywheel-supply-reward` (`GPT-6.1 Sol · 435b`); `agent/architect/mobile-install-release` (`b9cf`, `20f7`, `95af`); `server/bandedSpend.ts`; `shared/acceptedAskCost.ts`; `shared/planFamily.ts`; `server/db.ts`; D-450, D-457, D-459 | Builds on D-055, D-414, D-450, D-457, D-459; extends `SPENDING_ORDER` in `shared/planFamily.ts` behind `SUPPLY_REWARD_V2_ENABLED`. Affects tasks: MOBILE-install-release, FLYWHEEL-supply-contracts, FLYWHEEL-supply-migration, FLYWHEEL-supply-backend, FLYWHEEL-supply-ui, FLYWHEEL-supply-reward. | adopted |
+| D-474 | 2026-12-05 | **Bottom-left "Claim offer" pill and BETA Early Bird pricing presentation (`OFFER-*`): keep every frozen price and allowance unchanged while showcasing founding rates as attractive BETA early bird pricing (owner instruction, Dec 5 2026).** (1) **The owner's words and screenshot.** "add 'claim offer' button at bottom left of our platform so that new users who get excited will click and our and pricing ashould show as BETA early bird pricing. make it look attractive. so people pay. keep the prices we have but have this button", accompanied by screenshot `18.50.33` showing a rounded `Claim offer` pill with a gift icon sitting directly above the user avatar at the bottom-left of the sidebar. (2) **Frozen prices, allowances and fairness untouched.** Every price, included referral count, cap and top-up in `shared/planFamily.ts` (`₹229` / `$4.49`, `₹899` / `$17.99`, `₹1,299` / `$25.99`, `3` free monthly referrals at any level) and every fairness/money rule (`D-006`, `D-040`, `D-055`, `D-153`, `D-219`) stays byte-identical. No fake crossed-out anchor prices, no countdown timers (`DESIGN.md` rule 14) and no invented spot counts. (3) **Bottom-left `Claim offer` pill (`GoalClaimOfferButton`).** A crisp outline pill (`rounded-full border border-g-ink bg-g-surface hover:bg-g-surface-hover`, Lucide `Gift` icon + `Claim offer`, linking to `/plans?offer=early-bird`, never `data-g-primary` so every screen keeps its single primary commit under `DESIGN.md` rule 1) sits directly above the account avatar at the bottom-left of `GoalShell`'s desktop rail, at the bottom-left of the signed-out landing (`GoalLandingV9`, coordinated with `CookieConsent` so they never overlap), and compactly on phone seeker/visitor surfaces (`390`/`320` zero overflow). Hidden on all referrer surfaces (`D-055`), on `/plans` itself, and for seekers who already hold an active paid plan. (4) **Attractive `BETA · Early bird pricing` presentation (`/plans` & `/pricing`).** Both `PlansV2.tsx` and `GoalPricing.tsx` frame the frozen founding rates with a `[BETA] Early bird pricing — founding rate locked while your membership stays active` header callout, an elevated `border-2 border-g-ink` featured `Mid to Senior` card (`Beta early bird · Most popular`), crisp checkmarked benefit rows, real remaining spot counts (from the live offer on `/plans` or `foundingCap` totals on static `/pricing`), and `Claim <Plan>` checkout CTAs when `BANDED_SALES_ENABLED` is on (keeping `GoalPricing` 100% static/fetch-free and preserving read-only `Checkout not switched on yet` when sales are off). (5) **Switch and queue.** Built behind `EARLY_BIRD_OFFER_ENABLED = false` across four file-owned Base rows (`OFFER-early-bird-contracts`, `OFFER-claim-button-shell`, `OFFER-early-bird-pricing-ui`, `OFFER-early-bird-release`) registered near the top of open work right after `FEEDBACK-release`, and flipped on in `OFFER-early-bird-release` after `1280`/`390`/`320` captures and a 24 h Sentry watch. Packet: `docs/plans/OFFER-early-bird-claim.md`. | Owner chat and reference screenshot (`18.50.33`), Dec 5 2026; `shared/planFamily.ts`, `GoalShell.tsx`, `PlansV2.tsx`, `GoalPricing.tsx`, `BandedPlanAction.tsx`, `DESIGN.md` | Builds on D-048, D-055, D-150, D-153, D-219, D-367; keeps Oct 25 frozen prices unchanged; owner priority addition alongside D-461. Affects tasks: OFFER-early-bird-contracts, OFFER-claim-button-shell, OFFER-early-bird-pricing-ui, OFFER-early-bird-release. | adopted - owner instruction (Claude Code) |
+| D-475 | 2026-12-05 | **Every planned feature and 10/10 platform gap executable by agents, nothing left unsplit, dark without a release row, or parked where agents can build (owner instruction, Dec 5 2026; rated 9/10).** (1) **The owner's words.** "all the planned features should be built by agents keeping nothing pending or in todo. should stick to our goal making skipwait a #1 platform for job referrals. i auto approve 10/10 recommended features or solutions which we are lacking or not built yet". (2) **Unblocking active holds (`PUSH-contracts` & `OPEN-*`).** (a) `PUSH-contracts` (`GPT-6.1 Sol · 851c` block `9c047cc53`): `docs/plans/PUSH-notifications.md` §4.3 is reconciled with D-455 (`1 message/person/day`): Web Push admits **at most 1 logical update per canonical person per UTC calendar day** (`MAX_PUSH_UPDATES_PER_UTC_DAY = 1`), fanning out once to each of that person's up to 3 explicitly enabled devices (`MAX_ACTIVE_PUSH_INSTALLATIONS = 3`), with D-060 email separate and untouched. (b) `OPEN-seeker-optin`, `OPEN-referrer-cards` and `OPEN-interest-inbox` advance `syncedTo` to `D-471` (packet already carries the D-471 ceiling rules) so builders enter `BUILD` directly without burning turns on a docs-only `RESYNC`. (3) **Decomposing the last 3 `architect` rows into runnable file-owned `todo` slices.** `ALERTS-referrer-joins` (`docs/plans/ALERTS-referrer-joins.md`: `ALERTS-contracts`, `ALERTS-migration`, `ALERTS-backend`, `ALERTS-ui`, retained release `ALERTS-referrer-joins`), `EXTENSION-refer-me` (`docs/plans/EXTENSION-refer-me.md`: `EXTENSION-handoff`, `EXTENSION-mv3-package`, retained QA/store-kit `EXTENSION-refer-me`, plus `EXTENSION-store-publish` at `owner` solely for the $5 Chrome Web Store fee/upload per D-428), and `WARM-path-finder` (`docs/plans/WARM-path-finder.md`: 100% browser-memory zero-retention `Connections.csv` matcher across `WARM-contracts`, `WARM-ui` and retained release `WARM-path-finder`) now have zero `architect` wait. (4) **Reopening parked `GROUP-*` build rows, `MATCH-best-bets` & `RSEARCH-*`, and agent-preparable `owner` tasks.** Reopening D-422 (1)'s post-launch hold and D-461 (4)'s queue-parking clause per today's explicit owner directive: the 15 `GROUP-*` implementation/QA rows (`GROUP-provider` through `GROUP-qa`) return from `owner` to `todo` behind `GROUP_PLAN_ENABLED = false` while only `GROUP-release` stays `owner` for commercial sales activation; `MATCH-best-bets` and `RSEARCH-*` remain active `todo` builds (releasing behind their switches); and the agent-buildable halves of `OPS-ai-model-on`, `GROWTH-assistant-listings` and `RSEARCH-privacy-text` split out as runnable `todo` rows (`OPS-ai-durable-caps`, `GROWTH-assistant-listings-draft`, `RSEARCH-privacy-draft`) leaving only the founder's reserved secret/legal/submit steps at `owner` (D-434). (5) **Closing every missing release row and partial-merge carrier (D-317, D-373 (6)).** Adds the missing release rows for built-or-building dark switches (`FLYWHEEL-colleague-invite-release`, `SEARCH-jobs-index-release`, `REFER-packet-release`, `SEEKER-meanwhile-release`, `SEARCH-full-description-release`, `MATCH-best-bets-release`, `D-099-bonus-release`, `DEVICE-SIGNIN-referrer-passkeys-release`), gives fresh carriers to `MOBILE-both-prompt-release` (`agent/queue/mobile-both-prompt-flip`), `JOURNEY-referrer-10` (`agent/queue/journey-referrer-10-rerun`), `SEARCH-universal` (`agent/queue/search-universal-d463`), `SEO-company-backend` (`agent/queue/seo-company-backend-routes`), `SEARCH-board-discovery` (`agent/queue/search-board-discovery-store`) and `DEVICE-SIGNIN-referrer-passkeys` (`agent/queue/device-signin-referrer-passkeys-full`) where an earlier partial PR caused the picker to mark them done prematurely, and stamps `status: "done"` on the remaining genuinely finished `todo` rows so `assignments.json` matches reality. (6) **Five owner-auto-approved 10/10 platform gaps (`docs/plans/TOP-ten-ten-gaps.md`).** Registers file-owned `todo` build + release chains (every switch starting `false`) for: (a) `CLARIFY-*` — pre-accept anonymous 1-question / 1-reply micro-clarification (`FOR_AI_BUILDERS.md` §3, `guides.ts:218`, rescuing borderline passes while keeping identities and resumes locked until acceptance); (b) `AUTOFILL-*` — instant deterministic PDF resume-to-profile & factual highlights suggestion on `/onboarding` and `/ask` (`pdf-parse`, $0 cost, user-approved, `MAGIC_GAUGE` 30s win); (c) `AGENT-PAY-*` — bounded user-scoped agent referral-spend & Chargebee hosted-checkout preparation grants (`docs/AGENT_READY.md` §5 gap); (d) `UNFURL-invite-links` / `UNFURL-invite-release` — company-specific WhatsApp/LinkedIn/Slack Open Graph unfurling for `/refer/:company/:alias`, `/fast/:code` and `/r/:token` with zero token consumption and zero PII leakage (`GROWTH_STRATEGY` Move 6); and (e) `ATS-CONFIRM-*` — privacy-safe DKIM-verified candidate ATS referral-receipt confirmation distinguishing *"Reported by referrer"* from *"Confirmed from ATS referral receipt"* with zero HR API keys, zero raw email storage and zero money coupling (D-179). **Unchanged:** frozen prices (`shared/planFamily.ts`), D-055 referrers never paid, D-019(e) privacy, founder-locked login and super-admin rules, and required CI. | Owner chat, Dec 5 2026; live picker board (`next-task.mjs --status`), flag sweep across `shared/`, `server/`, `client/`, and partial-merge audit on `main` `51711e37` | Amends D-422 (1) (reopens `GROUP-*` dark builds while keeping `GROUP-release` at `owner`) and D-461 (4); reconciles `PUSH-notifications` §4.3 with D-455; builds on D-179, D-317, D-373 (6), D-426, D-427, D-428, D-442, D-443, D-445, D-454. Affects tasks: PUSH-contracts, OPEN-seeker-optin, OPEN-referrer-cards, OPEN-interest-inbox, ALERTS-referrer-joins, EXTENSION-refer-me, WARM-path-finder, GROUP-provider, GROUP-migration, GROUP-schema, GROUP-orders, GROUP-checkout, GROUP-payments, GROUP-claim, GROUP-grants, GROUP-notifications, GROUP-recovery, GROUP-delegation, GROUP-send, GROUP-api, GROUP-buyer-ui, GROUP-candidate-ui, GROUP-qa, MOBILE-both-prompt-release, JOURNEY-referrer-10, SEARCH-universal, SEO-company-backend, SEARCH-board-discovery, DEVICE-SIGNIN-referrer-passkeys. | adopted - owner instruction & auto-approval (Claude Code) |
+| D-476 | 2026-12-05 | **Zero-Begging Referral Experience & Whole-Network Multiplying Loops (`PITCH-*`, `DM-KIT-*`, `CIRCLE-*`, `DRIVE-*`, `PAYFORWARD-*`, `PREP-*`): make getting referred a dignified walk and pull entire circles of friends, colleagues and alumni onto SkipWait (owner instruction, Dec 5 2026; rated 9.5/10).** (1) **The owner's words.** "our platform should have everything what a global job referral platform should have. think from user back approach think what all users will love to have and make job referral a easy walk rather than begging on linkedin . also our platform should be designed in such. away it encourages people to bring their entire network contacts colleagues friends." (2) **Six user-back features (`docs/plans/NETWORK-growth-and-zero-begging.md`, 18 file-owned `todo` rows, every switch starting `false`):** (a) **Dignified Zero-Begging Referral-Ready Builder (`PITCH-contracts`, `PITCH-ui`, `PITCH-release`):** 3-slot factual composer helper (*shipped work · measurable scope · team fit*) with live anti-begging tone lint (catches desperate/cold-DM phrasing and suggests calm peer language without auto-overwriting) + deterministic `Referral-Ready: 3/3` meter (goal gradient + IKEA effect). (b) **Referrer DM Auto-Reply, Bio Badge, Email Signature & SVG QR Kit (`DM-KIT-contracts-ui`, `DM-KIT-release`):** 1-tap copyable LinkedIn DM auto-responder, Featured/Bio line, email signature, Slack status and client-rendered SVG QR card bound to `/refer/<company>/<alias>`, converting every incoming LinkedIn DM into a SkipWait user (Hotmail/Calendly loop L4). (c) **Trusted Referral Circles (`CIRCLE-contracts`, `CIRCLE-migration`, `CIRCLE-backend`, `CIRCLE-ui`, `CIRCLE-release`):** opt-in invite-link pods for college alumni, ex-company cohorts, friends, guilds and layoff support groups (`/circles/join/<code>`, max 500 members), showing **aggregate-only** verified insider company coverage + open circle requests (own-employer excluded across canonical people per `D-414`, individual identities/resumes locked until acceptance per `D-019(e)`), plus optional `Shared circle: <Name>` trust badge on matching requests (Rajkumar et al. *Science* 2022). (d) **Shareable Team Hiring & Referral Drives (`DRIVE-contracts-migration`, `DRIVE-backend`, `DRIVE-ui`, `DRIVE-release`, completing `D-177`):** verified employees publish a multi-role hiring drive (`/drive/:driveSlug`) with edge OG unfurling and a `Co-host this drive` button (`referrerSignInHref()`) so teammates at the same company verify and share the queue. (e) **Hired Seeker -> Verified Insider Pay-It-Forward Loop (`PAYFORWARD-contracts-backend`, `PAYFORWARD-ui-release`):** turns `/landed` and offer outcomes into 1-tap new-employer work-email verification (`D-057`) + user-copied milestone card (Loops L3 -> L4). (f) **Post-Refer 3-Bullet Insider Prep Note (`PREP-contracts-backend`, `PREP-ui-release`):** optional 60-second structured interview-focus note from the accepting referrer (*first-screen focus · what to highlight · public team resource*) with explicit non-confidentiality guardrails. **Unchanged:** frozen prices (`shared/planFamily.ts`), `D-055` referrers never paid, `D-087` zero automated contact messaging, `D-019(e)` privacy, and required CI. | Owner chat, Dec 5 2026; `docs/PSYCHOLOGY.md` (IKEA effect, goal gradient, Fogg B=MAP, social currency, reciprocity, relatedness); `docs/plans/D-177-recruiter-posts-referral-drives.md`; `GoalLanded.tsx`; `GoalReferrerHome.tsx` | Builds on D-019(e), D-055, D-057, D-087, D-089, D-177, D-323, D-414, D-450, D-454, D-475. Affects tasks: none (registers 18 new `todo` rows). | adopted - owner instruction (Claude Code) |
+| D-477 | 2026-12-05 | **Adopt worth-it Vibecode `webapp/` UI & UX patterns into SkipWait's Goal UI while keeping WorkOS auth, Chargebee pricing, R2 privacy, `--g-*` tokens, and zero-fake-data rules (owner instruction, Dec 5 2026; rated 9/10).** (1) **Owner direction.** Reviewed the exported Vibecode `webapp/` bundle and approved landing its four highest-leverage UX patterns into production SkipWait: (a) **`GoalShell.tsx` (`SHELL-sidebar-240`, `docs/plans/SHELL-sidebar-240.md`):** widen desktop rail `--g-rail-w` from `104px` to `240px` labeled sidebar (`#fafafa`, right hairline) with wordmark + `BETA` badge header, labeled rows (`Find` `/explore`, `Ask` `/ask`, `Refer` via `referrerSignInHref()`/`/queue`, `My Referrals` `/requests`, verified `Queue` `/queue`, `Inbox` `/inbox`, and flagged `Warm Paths` `/warm-paths` + `Agents` `/agents` shown only when enabled per `D-153`), bottom-left `Claim offer BETA` and `Give Feedback` slots (when enabled, hidden on referrer surfaces/`D-055`), legal `More` disclosure and bordered `AccountSlot`/`Sign in` box, plus `56px` mobile bottom bar; active row uses `bg-g-ink text-g-surface` (never `data-g-primary`). (b) **Hero, dual Universal Search + Location bar & `Try:` chips (`SEARCH-dual-bar-chips`, `docs/plans/SEARCH-universal.md`, after `SEARCH-universal`):** adopt the dual search + location pill (`Job title, company or job link` + divider + `City, country or Remote` + `Search`) and quick `Try:` chips (`Wipro`, `Stripe`, `Engineer in Bengaluru`, `Remote roles`) under `D-449`'s `"Get referred by people who work there."` hero. (c) **4-column `/plans` + INR/USD toggle (`PLANS-four-col-toggle`, `docs/plans/SHELL-sidebar-240.md` & `docs/plans/OFFER-early-bird-claim.md`):** `Free` `$0`/`₹0` column beside the 3 `PLAN_FAMILY` columns, `BETA · Early bird pricing` pill header, inline `₹ INR / $ USD` toggle honoring `?currency=`, and highlighted `Mid to Senior` card (`border-2 border-g-ink`) with frozen `D-219` prices, real Chargebee checkout, referrer read-only `D-055` enforcement and static fetch-free `/pricing` (`GoalPricing.tsx`). (d) **`/ask` layout & `Network`/`Warm Paths` patterns (`ASK-insider-layout`, `WARM-ui`, `CIRCLE-ui`, `DRIVE-ui`, `PITCH-ui`):** `Private referral request` / `Ask a verified insider.` numbered step cards and `Before you send:` box inside `Ask.tsx` (preserving `"Get referred."` goal contract & `useAskComposer`), plus browser-memory `Connections.csv` parser (`parseLinkedInConnectionsInBrowser`, `0 bytes uploaded` badge, consent check, clear button) and `CirclesAndDrivesSection` / `PitchBuilder` UX adapted to `--g-*` tokens and real server APIs. (2) **Explicitly rejected from Vibecode.** Demo `localStorage`/header auth (`D-030` WorkOS stays sole auth), `/api/credits/claim-sandbox-plan` checkout bypass, hardcoded 8-company/spot/circle/drive fixtures and `"Try with sample Connections.csv"` / sample PDF buttons (`D-086`/`D-087`), and `(Verified insiders)` / `(Pool + Meanwhile)` / `[Insiders]` / `[Open pool]` availability badges on browse/search lists (`D-176`). | Vibecode `webapp/` export (`GoalShell.tsx`, `Index.tsx`, `Pricing.tsx`, `Network.tsx`, `Seeker.tsx`, `CirclesAndDrivesSection.tsx`, `PitchBuilder.tsx`); owner prompt Dec 5 2026; `DESIGN.md`, `GoalShell.tsx`, `PlansV2.tsx`, `Ask.tsx` | Amends `DESIGN.md` desktop rail width (`104px` -> `240px` labeled sidebar); builds on `D-030`, `D-055`, `D-086`, `D-087`, `D-150`, `D-153`, `D-176`, `D-180`, `D-219`, `D-449`, `D-472`, `D-474`, `D-475`, `D-476`. Affects tasks: OFFER-claim-button-shell, OFFER-early-bird-pricing-ui, WARM-ui, CIRCLE-ui, DRIVE-ui, PITCH-ui. | adopted - owner instruction (Claude Code) |
+| D-478 | 2026-12-06 | **Two-Sided Mutual Quality Rating, Scoring & Referral-to-Interview Ratio Check (`TRUST-scoring-*`): score both referrers (`confirmed referrals -> landed interviews`) and seekers (`decided requests -> landed interviews`) privately with an honest accountability check while protecting monetization, anonymity and unproven users (owner instruction, Dec 6 2026; rated 9.5/10 under `D-434` / `D-447` / `D-457`).** (1) **Owner direction.** "job seekers and job referrers both have rating and scoring . for referrers: no of referrals/ landed interview . seeker ratings will be dependent on no of referral requests/ landed interviews something like this we should improve so that theres a check". (2) **Referrer Effectiveness Rating & Accountability Check.** Tracks confirmed `"Referred"` referrals vs strictly corroborated `landedInterviews` (seeker-confirmed `"interview"` / `"offer"` or verified outcome — never uncorroborated referrer self-claims), timely response speed (within 72 h), and accepted-claim completion rate (avoiding 48 h / 5 d lapses). Computes `interviewYieldPct`, `referralsPerInterview`, and a 0–100 private effectiveness score (`55` interview yield normalized at 50% + `25` claim completion + `20` timely reply) once `confirmedReferrals >= 3`, flagging a private `low_interview_yield` check at `confirmedReferrals >= 5 && landedInterviews === 0` or `high_claim_lapse`. (3) **Seeker Signal Rating & Pre-Send Quality Check (`D-457` revenue guard).** Computes `interviewYieldPct` and `requestsPerInterview` strictly over `decidedRequests` (requests reviewed/declined/referred by verified employees) — **never** counting `waiting`/unclaimed Open Pool requests, never scoring `< 3` decided requests as low, and surfacing a non-blocking pre-send readiness nudge (`low_interview_yield` at `decidedRequests >= 5 && landedInterviews === 0`) that routes seekers to `PitchBuilder` / `Reasons Coach` without blocking paid or free sends (`D-457`). (4) **Privacy, fairness & rollout (`TRUST_SCORING_ENABLED = false`).** Scores and exact ratios remain private (no public leaderboards or paid rank boosts under `D-104`, no guaranteed interview claims under `D-323`, referrers stay unpaid under `D-055`); before acceptance, referrers see only anonymized pitch readiness (`D-019(e)`). Registered as five file-owned v1.1 rows (`TRUST-scoring-contracts` .. `TRUST-scoring-release`) in `docs/plans/TRUST-two-sided-scoring.md`; also adds `client/src/test/goalPagesBoundary.test.ts` to `DM-KIT-contracts-ui.owns` in `docs/plans/assignments.json` so `ReferrerDmKit.tsx` can carry a reviewed `AUDITED` entry (`D-241`). | Owner instruction Dec 6 2026; `server/db.ts` (`getPrivateReferrerImpactSummary`), `shared/shareImpactCard.ts` (`IMPACT_MIN_ANSWERED = 3`), `docs/plans/OUTCOME-tracking.md`, `docs/plans/TRUST-two-sided-scoring.md` | Builds on `D-019(e)`, `D-055`, `D-104`, `D-323`, `D-426`, `D-434`, `D-447`, `D-454`, `D-457`, `D-476`. Affects tasks: DM-KIT-contracts-ui, TRUST-scoring-contracts, TRUST-scoring-migration, TRUST-scoring-backend, TRUST-scoring-ui, TRUST-scoring-release. | adopted - owner & C-suite decision |
+| D-480 | 2026-12-07 | **Zero-blocker sweep across all active queue holds, `DM-KIT-contracts-ui` re-sync, 29 merged SEO/i18n `in-review` stamps, `#2240` Git stdout bounds row, and coordination thread `#2363` (owner instruction, Dec 7 2026; CEO/CTO ruling under `D-200` / `D-434` / `D-447` / `D-470`; rated 9.5/10).** (1) **Owner direction.** "unblock blockers let agents pick work generously without any blockers". Every standing `blocked` report, `re-sync` hold and tooling bottleneck on `main` `7d387b509` was audited and cleared so any number of agent sessions pick work immediately with zero wait. (2) **Technical rulings clearing the 7 active `blocked` tasks.** (a) **`FEEDBACK-api` (`e063` block `78f5c42af`):** `server/privacyErasureSteps.ts` `endAccess` runs as step 1 (`suspended = true`, `sessionsValidAfter = now`) and `documents_deleted` runs as step 4. In `POST /api/feedback/screenshot`, re-check active non-suspended canonical/user state before staging (`feedbackScreenshotUploads` `pending`) and before updating `stored`; invoke the R2 `PutObjectCommand` with `maxAttempts: 1` and a bounded 15 s `AbortSignal.timeout(15_000)`. In `privacyErasureSteps.ts` (`listStoredObjects` / `deleteDocuments`), mark owned `feedbackScreenshotUploads` rows (`state IN ('pending','stored','consumed','delete_pending')`) as `delete_pending` (`deletePendingAt = now`); if any owned row is still `pending` within a 60 s transport grace window (`now - createdAt < 60_000`), fail `documents_deleted` as retryable so the erasure worker retries after any in-flight TCP write settles; once past 60 s, list R2 by exact `intendedKey` prefix (`ListObjectsV2Command` on `SUBSTRING_INDEX(intendedKey, '.', 1)`), delete and `HeadObject`-confirm every matching `_8hex` key plus `actualKey`, then mark `deleted` (`deletedAt = now`). Adds `server/storageCloudflare.ts` and `server/feedbackScreenshots.test.ts` to `FEEDBACK-api.owns`. No new table or migration is needed (`0140` already holds `intendedKey`, `actualKey`, `delete_pending`, `deleted`). (b) **`OPEN-interest-inbox` (`9336` block `26ce4400e`):** seeker acceptance never auto-attaches a resume or synthesizes a pitch. Clicking **Accept & prepare request** on an open interest row routes the seeker into the existing `/ask` composer prefilled with the interest's `companySlug`, `catalogJobId` and a bound `openInterestRef` (or inline composer selection of owned `attachmentIds` + `personalPitch` + confirmed `acceptedAskCostSchema`). Extend `openReferralDecisionInputSchema`'s `accept` branch (`shared/openToReferrals.ts`) with required `attachmentIds` (1–3 positive ints) and `personalPitch` (trimmed non-empty reason) and extract `createCompanyReferralRequestInTx(tx, userId, input)` in `server/db.ts` (keeping `createCompanyReferralRequest` as its thin transaction wrapper) so `openToReferralsInterest.ts` runs request creation, banded debit, `openReferralInterests` state transition (`state = 'accepted'`, `referralRequestId`) and `open_referrals.interest_accepted` / `request_created` events inside one MySQL transaction. Adds `shared/openToReferrals.ts`, `shared/openToReferrals.test.ts`, `server/db.ts` and `server/_core/index.ts` to `OPEN-interest-inbox.owns`. (c) **`MOBILE-both-prompt-release` (`942f` block `69b72aee4`):** never delete real or demo request history and never relax first-request eligibility (`firstTwoRequests.length === 1`). For automated live-QA / sandbox proof, `isEligibleForBothRolesPrompt` treats a request created by the `SANDBOX_SEEKER_EMAIL` demo account within the current run's explicit sandbox verification header/param (or a dedicated run-scoped ephemeral test seeker seeded and cleaned up in local MySQL E2E `e2e/both-roles-prompt-release.release.ts`) as eligible for UI verification, while canonical live check verifies the deployed flag, authenticated `/api/account/both-roles-prompt` contract (honest `eligible: false` on retained demo history + zero 5xx) and 1280/390/320 release captures + 24 h Sentry watch. Adds `e2e/bothRolesPromptRelease.ts`, `e2e/both-roles-prompt-release.release.ts` and `e2e/bothRolesPromptRelease.config.ts` to `owns`. (d) **`D-057-referrer-continuity.employment-access` (`d877` block `c900a9015`):** `D-057-referrer-continuity.employment-access` finishes and wires `assertCurrentEmploymentTx` across `referrerSessionGate.ts`, `referrerStepUp.ts`, `passkeyLogin.ts`, `coverageDelivery.ts`, `referralReviewDispatch.ts`, `referrerDocumentAccess.ts` and `handBackOldWorkTx` in-app `notifications` rows (`erasureReleaseNotice`-style honest hand-back copy) inside the employment transaction, plus post-commit best-effort `D-060`-capped email via existing `operationalActivityLogs` daily dedupe key (`d433_handback_email:<recipientUserId>:<yyyy-mm-dd>`). No new migration is required for `.employment-access`; `AGENTS.md` and `server/referrerEmploymentAccess.test.ts` join its `owns`. (e) **`GROWTH-activation-metric` (`abbb` block `39c7b60c0`):** under `D-204` / `D-466` (no new tracking SDK without consent), `GROWTH-activation-metric` ships its pure consent-respecting weekly cohort aggregator (`shared/activationMetric.ts`, `server/activationMetric.ts`) plus a read-only admin JSON/summary endpoint or CLI reader over explicitly supplied consented export snapshots, declaring `history: "partial"` / `"unavailable"` when no consented first-visit export is configured instead of inventing unconsented operational tracking; ready PR `#2251` merges main and lands as `done`, with Clarity export wiring deferred until an analytics export adapter is enabled. (f) **Session-local dirty worktrees (`OPS-ai-durable-caps` `89d3`, `D-057-referrer-continuity.resolver` `1269`):** a dirty worktree on one host is a local filesystem artifact of an older session, never a repository or product blocker (`D-388`, `D-470`). Any session encountering a dirty worktree creates a fresh session-tagged worktree directory (`../skipwaitmanus-wt/<slug>-<session-tag>-clean`) from `origin/<branch>` without touching the older folder, merges `origin/main`, fixes red checks and lands. Adds `server/_core/llm.ts`, `server/_core/llm.test.ts`, `server/routers.ai.test.ts` and `server/privateReferralRoutes.integration.test.ts` to `OPS-ai-durable-caps.owns`, and `AGENTS.md` + `server/founderAdminRole.test.ts` to `D-057-referrer-continuity.resolver.owns`. (3) **`DM-KIT-contracts-ui` re-sync (`D-478`).** `docs/plans/NETWORK-growth-and-zero-begging.md` is verified aligned with `D-477` (`--g-*` Goal tokens, 3-snippet + local SVG QR layout) and `D-478` (`goalPagesBoundary.test.ts` already in `owns`; private trust scoring is orthogonal to DM kit); `DM-KIT-contracts-ui.syncedTo` advances to `D-480` so PR `#2233` leaves `re-sync` immediately. (4) **Tooling, branch hygiene & coordination thread unblocks.** (a) Registers high-priority Tier 2 row `PROCESS-git-stdout-bounds` (`docs/plans/PROCESS-git-stdout-bounds.md`, `Refs #2240`) at the top of open work so `scope-check.mjs`, `queue-gate.mjs`, `branch-cleanup.mjs`, `release-captures.mjs`, `classifyCiChange.mjs` and `deployWebCatchUp.mjs` share `provenanceGitOutput.mjs`'s 64 MiB bounded reader and never hit Node's 1 MiB `ENOBUFS`. (b) Replaces full 2,500-comment thread `#811` with live coordination thread [#2363](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363) in `docs/BUILD_CONTINUITY.md`. (c) Stamps the 29 already-merged `OPS-seo-*` / `I18N-es-pt-landing` rows from `in-review` to `done` (and flips never-built `OPS-seo-summary` from `in-review` to `todo` on fresh branch `agent/queue/ops-seo-summary` so any agent can pick and build it), and prunes 396 dead merged/stale lock & heartbeat branches from `origin` to cut `git fetch` and picker startup latency. **Unchanged:** `D-479` stays reserved for open PR `#2323`; frozen prices, login rules, privacy (`D-019(e)`), `D-055` and required CI are untouched. | Owner instruction Dec 7 2026; live picker board (`next-task.mjs --status`), `#2240`, `#2315`, `#2317`, `#2320`, `#2335`, `#2355`, `#2363`; `78f5c42af`, `26ce4400e`, `69b72aee4`, `c900a9015`, `39c7b60c0`, `72f922050`, `d3e8e3173` | Builds on `D-200`, `D-370`, `D-388`, `D-434`, `D-447`, `D-470`, `D-471`, `D-472`, `D-475`, `D-476`, `D-477`, `D-478` (leaves `D-479` free for PR `#2323`). Affects tasks: PROCESS-git-stdout-bounds, FEEDBACK-api, OPS-ai-durable-caps, MOBILE-both-prompt-release, OPEN-interest-inbox, D-057-referrer-continuity.resolver, D-057-referrer-continuity.employment-access, GROWTH-activation-metric, DM-KIT-contracts-ui, OPS-seo-summary. | adopted - owner instruction & CEO/CTO ruling (Claude Code) |
+| D-481 | 2026-12-09 | **Open every unbuilt or switched-off feature for agents, in priority order (owner instruction, Dec 9 2026; CEO ruling under `D-200` / `D-434` / `D-447`; rated 9/10).** (1) **Owner's words:** "we are going all in for a final version app so open anything which is not built yet. including Skippy and agent access (both switched off), employer tools, publishing an opening, suggesting a company, reporting a user, data export, account deletion and passkeys.. let agents build priority wise". (2) **Inventory:** Skippy, agent access, company claim, erasure completion and referrer passkeys are built but switched off. Employer tools, publishing an opening, company suggestions, safety reports and data export are live but have never been tested end to end. (3) **Rows:** new `QA-final-privacy`, `QA-final-safety` and `QA-final-employer` (signed-in Live QA modes on the D-393 sandbox, fixing what breaks) and `COMPANY-claim-release` (Tier 1: flips `COMPANY_CLAIM_ENABLED`/`VITE_COMPANY_CLAIM` after sandbox proof). (4) **Order (D-019 basics first):** the three QA rows and the erasure recovery chain directly after the FIRSTVISIT fixes. `OPS-ai-durable-caps` and `D-048-R-skippy` move beside `SKIPPY-surface`. `D-048-K-kit-company-claim-signin`, `COMPANY-claim-release`, the referrer passkey rows, `AGENT-release` and the `AGENT-PAY-*` chain follow the owner's build-order block. The owner's explicit order overrides `D-426` version order for these rows. (5) **Unchanged:** the AI provider and its Privacy line (`OPS-ai-model-on`), real payments (D-065), prices (D-219), legal text and the founder-locked sign-in rule stay with the owner. Every switch proves itself on the sandbox first. Packet `docs/plans/FINAL-open-all.md`. | Owner message in session, Dec 9 2026; switch inventory read from `main` `08083a700` (`wrangler.jsonc`, `shared/`, `server/`, `.env.example`). | Builds on `D-019`, `D-107`, `D-201`, `D-393`, `D-408`, `D-436`, `D-444`, `D-475`, `D-480`. Affects tasks: QA-final-privacy, QA-final-safety, QA-final-employer, COMPANY-claim-release, PRIVACY-erasure-recovery-contracts, PRIVACY-erasure-recovery-migration, PRIVACY-erasure-recovery, PRIVACY-erasure-release, OPS-ai-durable-caps, D-048-R-skippy, SKIPPY-surface, D-048-K-kit-company-claim-signin, DEVICE-SIGNIN-referrer-passkeys, DEVICE-SIGNIN-referrer-passkeys-release, AGENT-release, AGENT-PAY-contracts, AGENT-PAY-migration, AGENT-PAY-backend, AGENT-PAY-ui, AGENT-PAY-release. | adopted - owner instruction & CEO ruling (Claude Code) |
+| D-482 | 2026-12-09 | **Student and startup tools, Dec 9 refresh: real-device testing, a test inbox and a scheduled-job alarm (owner, Dec 9 2026; CTO ruling under `D-204` / `D-434` / `D-447`; rated 8/10).** (1) **The owner's words:** "we can use any products which gives acess to or credits to students with educational mail and xxx for startups programs", followed by his list. As in D-466, balances, expiry dates, login emails, account ids and partner codes stay out of this public repo (D-059). (2) **D-466 stands** for the AI provider (`OPS-ai-model-on`: Azure OpenAI primary, Anthropic API fallback, AWS Bedrock third, now also on the AWS Activate credits), Sarvam, Langfuse, ElevenLabs, Caido, Cloudflare, Zoho, Chargebee/Razorpay/PayPal and every "not now" item. (3) **New adoptions:** (a) **BrowserStack** (LambdaTest fallback, one tool per job) runs Live QA on real Android Chrome and iOS Safari: row `QA-device-cloud`. It narrows the owner's real-phone checks on `MOBILE-device-native-release`, `MOBILE-install-release` and the passkey releases to what a device cloud cannot do. A home-screen install and a share from another native app may still need his phone; the row says which. (b) **testmail.app** gives Live QA an inbox it can read, so email steps are proven by the email itself (D-060, `FIRSTVISIT-seeker-email-steps`, data export): row `QA-test-inbox`, using a D-393 sandbox account on the testmail namespace. (c) **Sentry Crons** (already wired, so Honeybadger is not adopted): the scheduled tick checks in, and a missed or failed run alerts the founder and the administrator. Today a tick that never fires raises no error at all: row `OPS-tick-heartbeat`. (4) **Not adopted for agents:** Polypane (a manual browser for the owner; agents capture with Playwright) and Honeybadger (Sentry covers crons and uptime). Statsig, PostHog, Datadog, New Relic, ClickHouse, Hex and Customer.io keep D-466's reasons. (5) **Owner steps (devices and accounts, D-434):** add repository secrets `BROWSERSTACK_USERNAME`/`BROWSERSTACK_ACCESS_KEY` and `TESTMAIL_API_KEY`/`TESTMAIL_NAMESPACE`, and turn on uptime alerts in the Sentry dashboard. Rows build first and fail closed with a plain message while a secret is missing (D-428). (6) **Strongest counterargument:** the student plans end in June 2027 and QA built on them would break. Answer: each row keeps the existing Playwright emulation path as the floor, and the device and inbox modes are additive. | Owner chat, Dec 9 2026; `grep` shows no cron check-in in `server/` or `src/worker.ts`; `.github/workflows/live-qa.yml` modes. | Refreshes D-466. Affects tasks: QA-device-cloud, QA-test-inbox, OPS-tick-heartbeat, MOBILE-device-native-release, MOBILE-install-release, DEVICE-SIGNIN-referrer-passkeys-release. | adopted - owner instruction & CTO ruling (Claude Code) |
+| D-483 | 2026-12-09 | **The AI provider is Azure OpenAI on the Microsoft for Startups credits (owner, Dec 9 2026; rated 8/10).** (1) **The owner's words:** "use microsoft credits". This settles D-466 (2)'s provider choice for `OPS-ai-model-on`: Azure OpenAI is the only provider, and the Anthropic and Bedrock fallbacks are not set up. (2) **Draft Privacy line for the owner's yes** (Terms and Privacy text stays his, D-434). It would be added to the service-provider sentence on `/trust/privacy`: "Microsoft (Azure OpenAI) writes the suggestions our AI helpers offer, such as a draft note or a fit summary (the text you give that helper, for example a role, your note or parts of your résumé; Microsoft does not use it to train its models and may keep it for up to 30 days only to detect abuse)." (3) **Still the owner's:** approving that line, then creating the Azure OpenAI deployment on the sponsorship subscription with a budget alert and setting `AI_PROVIDER_BASE_URL`, `AI_PROVIDER_API_KEY` and `AI_MODEL` as Worker secrets. Nothing turns on before the line is live and `OPS-ai-durable-caps` has landed. (4) **Strongest counterargument:** one provider means no fallback when Azure is down. Answer: every AI feature already returns its fixed fallback text on a provider failure, so an outage degrades the feature and never breaks a flow. | Owner chat, Dec 9 2026; `client/src/pages/TrustPrivacy.tsx` service-provider paragraph; `docs/plans/OPS-ai-model-on.md`. | Settles D-466 (2). Affects tasks: OPS-ai-model-on. | adopted - owner instruction (Claude Code) |
+| D-484 | 2026-12-09 | **Agents build the AI switch-on now against a stand-in provider; the owner swaps in the real Azure key later (owner, Dec 9 2026; CTO ruling under `D-428` / `D-447`; rated 9/10).** (1) **The owner's words:** "let agents build it with some dummy keys i will replace". (2) **How:** new row `OPS-ai-model-build` adds a local stand-in OpenAI-compatible server (`/chat/completions`, Bearer check) and drives every feature in `server/ai.ts` through the real router with dummy values (`AI_PROVIDER_BASE_URL` pointing at the stand-in, `AI_PROVIDER_API_KEY=dummy`, `AI_MODEL=stand-in-mini`). It proves real output, the suggestion label, editing, the D-138 caps, a timeout and a 401/500 each falling back, captured at 1280 and 390, all in tests and local runs. (3) **Never in production:** no dummy value goes into the Worker secrets or `wrangler.jsonc`. All three values set (even a dummy) turn the router on, and every request would then fail to a fallback and flood Sentry. Production `AI_MODEL` stays `""` until the owner sets the two real secrets and names the deployment; `OPS-ai-model-on` then flips it in one line. (4) **Unchanged:** the provider (D-483), the live Privacy line, the D-138 caps and Sentry watched for 24 hours after the flip. | Owner chat, Dec 9 2026; `server/_core/modelRouter.ts` (`isConfigured` needs all three values; it posts to `${base}/chat/completions` with Bearer); `wrangler.jsonc` `AI_MODEL: ""`. | Builds on D-428, D-466, D-483. Affects tasks: OPS-ai-model-build, OPS-ai-model-on. | adopted - owner instruction & CTO ruling (Claude Code) |
+| D-485 | 2026-12-09 | **The Azure deployment is `gpt-5.4-mini`; the router must send the request shape GPT-5-family models accept (owner, Dec 9 2026; CTO ruling under `D-447`; rated 9/10).** (1) **Fact:** the owner created an Azure OpenAI resource on the sponsorship subscription with deployment `gpt-5.4-mini` (model version 2026-03-17, retires Sep 21 2027, auto-upgrade on), type Data Zone Standard (US) because Global Standard had no quota, 50,000 tokens and 50 requests a minute, content filter DefaultV2. `AI_MODEL` = `gpt-5.4-mini` once the owner's two Worker secrets are set. Data Zone (US) keeps processing inside the US; the D-483 (2) Privacy line stays true unchanged. (2) **Mini over the full model (rated 8/10 vs 6/10):** our AI writes short drafts from text the person gives, where a mini model is near the full one, answers faster (D-442's 30 seconds) and stretches the credits. If the live check's 20 drafts read generic, deploy the full model beside it and compare before switching; config only. (3) **Request shape:** `server/_core/modelRouter.ts` sends `max_tokens: 700` and `temperature: 0.4`, and `server/_core/llm.ts` sends `max_tokens`. GPT-5-family deployments commonly refuse `max_tokens` (they take `max_completion_tokens`), may refuse a non-default `temperature`, and spend reasoning tokens inside the completion limit, which can leave an empty reply. Before the flip, verify against Microsoft's current docs and one real call, then send `max_completion_tokens`, drop or guard `temperature`, set the lowest `reasoning_effort` the model takes, and treat an empty reply as the fallback, never a blank draft. The stand-in provider refuses `max_tokens` and a non-default `temperature` the same way, so tests catch a regression. (4) **The 50-a-minute ceiling:** a 429 returns the fixed fallback text, counted in Sentry; the live check reports the 429 rate after 24 hours. No spend beyond the sponsorship credits; the owner's budget alert stays the hard stop. | Owner messages Dec 9 2026 (deployment details pasted, "slecting gpt 5.4 mini", Data Zone chosen when Global Standard was disabled) | Amends `D-483` (1) and `D-484` (deployment named). Affects tasks: OPS-ai-model-build, OPS-ai-model-on | Synced: `docs/plans/OPS-ai-model-on.md`, `docs/plans/assignments.json` |
+| D-486 | 2026-12-09 | **The owner's real-phone checks are done; the three phone rows go back to agents (owner, Dec 9 2026; CTO ruling under `D-447`; rated 8/10).** (1) **The owner's words:** "phone checks done", after being asked to install SkipWait to the home screen, share and paste a job link, and open the live landing and sign-in on his own phone. (2) **`MOBILE-install-release`:** its only remaining gate, the owner's real-phone home-screen install (D-459), is met. Back to `todo`: land PR #2099 (or redo it on current main) after exact-head required CI. (3) **`XP-landing-mobile-release`:** part (1), the founder's phone journey on the live landing and sign-in, is met. Back to `todo` for part (2) only: the landing-to-search and completed-sign-in comparison, recorded no earlier than Dec 17 2026 (7 days of data from Dec 10). (4) **`MOBILE-device-native-release`, honest limit:** the live manifest (read Dec 9 from https://skipwait.me/manifest.webmanifest) has no `share_target`, because `MOBILE_DEVICE_NATIVE` is still false. So the owner's check could cover pasting a link and the existing pages, not sharing a job into SkipWait. The CTO ruling: do not park it again for the owner. Back to `todo`: flip the switch with its fallbacks, prove share-into-SkipWait, the share sheet and paste on BrowserStack real Android and iPhone devices (`QA-device-cloud`, D-482) in the release PR, and watch Sentry for 24 hours. Rollback: the constant back to false. The owner may repeat the share check once it is live, as evidence, not a gate. | Owner message Dec 9 2026 ("phone checks done"); live manifest read Dec 9 | Amends `D-459`, `D-473`, `D-475` (owner phone gates for these rows). Affects tasks: MOBILE-install-release, MOBILE-device-native-release, XP-landing-mobile-release | Synced: `docs/plans/assignments.json` |
+| D-487 | 2026-12-09 | **The Refer me browser extension moves to the bottom of the queue (owner, Dec 9 2026; rated 8/10 as a focus call).** (1) **The owner's words:** "extension also you can pause", then "or push it to the bottom". The CTO took the second option: agents never sit idle (D-399), and the work stays queued instead of frozen. (2) **Rows moved:** `EXTENSION-handoff`, `EXTENSION-mv3-package` and `EXTENSION-refer-me` (`todo`) and `EXTENSION-store-publish` (`owner`, the $5 fee) now sit last in `docs/plans/assignments.json`. They are built only after every other open row, and no store fee is due before then. (3) **Why it is sound:** the extension is a second entry point, not the core referral journey. Moving it down frees agents for the final-version rows (D-481), and pasting a job link into search already covers the same need (D-360). (4) **Strongest argument against:** a one-click "Refer me" on job boards is a strong acquisition loop. It keeps its packets and can be moved back up after launch. | Owner messages Dec 9 2026 ("extension also you can pause", "or push it to the bottom") | Amends `D-475` (extension row order). Affects tasks: EXTENSION-handoff, EXTENSION-mv3-package, EXTENSION-refer-me, EXTENSION-store-publish | Synced: `docs/plans/assignments.json` |
+| D-488 | 2026-12-09 | **Every phone visitor is offered to save SkipWait to the home screen, after a first win and never on first paint (owner, Dec 9 2026; CTO ruling on timing under `D-447`; rated 8/10).** (1) **The owner's words:** "whoever visits skipwait.me encourage them to save on their homescreen if its mobile users". (2) **What changes:** `MOBILE-install` offered the save only after a first success (a request sent or a referral accepted). New row `MOBILE-install-everyone` adds three things for every phone visitor who has not installed. First, a slim, dismissible one-line bar after their first search with results, or at their second visit, whichever comes first. Second, the existing after-success sheet. Third, a permanent "Add to home screen" menu item. Desktop sees nothing. (3) **Timing, the honest trade-off:** asking on first paint, before the visitor has seen any value, is the known install anti-pattern. It reads as spam, takes the phone screen from the search (D-414 one goal per screen) and delays the 30-second win (D-442). Rated 3/10, so not done. After the first search with results the visitor has seen real jobs and referrer presence, and the ask then works with reciprocity, not against trust (D-454). (4) **Guard rails:** never during sign-in, a code entry, checkout or an open dialog. Close means 30 days quiet. No notification permission is asked. (5) **Metric and review (D-457):** bar shown, Add tapped, installed and closed are counted with consent. After 14 days, if landing-to-search on phones has dropped by more than 2 points, it falls back to after-success only. | Owner message Dec 9 2026 | Amends `D-459` (install prompt scope). Affects tasks: MOBILE-install-everyone | Synced: `docs/plans/MOBILE-app-experience.md`, `docs/plans/assignments.json` |
+| D-489 | 2026-12-09 | **Encourage every seeker and referrer to turn on notifications, on web and phone, at the moment they help; the push chain moves up the queue (owner, Dec 9 2026; CTO ruling on timing under `D-447`; rated 8/10).** (1) **The owner's words:** "encourage them to add notifications too so that they will get notified web and mobile". (2) **What changes** (`docs/plans/PUSH-notifications.md` §8a): there is still no permission request on a first visit or on sign-in. Instead, one dismissible offer appears at each real moment: a seeker right after sending a request, a referrer right after verifying a work email or accepting a request, and the first open of the home-screen app. iPhone web push works only in the installed app, so this pairs with D-488. A permanent "Turn on notifications" entry sits in Settings and in the phone menu. "Not now" means 14 days quiet and then one more offer at the next success. A browser block is never asked again. (3) **Why not on arrival (rated 2/10):** browsers quiet or auto-block sites that ask before an interaction, and a denial is near-permanent. Asking right after the person has something to wait for is when the benefit is obvious. (4) **Honest copy:** the offer promises only what notifications carry, at most one a day and quiet at night, never a faster referral (D-153, D-454). Email is unchanged (D-060). (5) **Order:** `SESSION-per-device-signout`, which `PUSH-integration` needs, and the seven `PUSH-*` rows move up to just after `MOBILE-install-everyone`. The VAPID and endpoint-encryption keys are free to generate; setting them as Worker secrets and the Privacy line for push are the owner's at release (D-434). (6) **Metric (D-457):** offers shown, Turn on, granted, saved, Not now and Block, per role and device, reviewed after 14 days. | Owner message Dec 9 2026 | Amends `D-427` and `D-435` (5) (push offer timing and reach). Affects tasks: PUSH-web, PUSH-notifications | Synced: `docs/plans/PUSH-notifications.md`, `docs/plans/assignments.json` |
+| D-490 | 2026-12-09 | **Fifteen audit gaps nobody had written down go to the top of the queue (owner relay, Dec 9 2026; CTO ruling under `D-447`; rated 9/10).** (1) **Source:** another session checked 57 ideas against code, queue, register and the live site and reported 15 gaps to the owner as queued `AUDIT-*` tasks. None had been pushed. This entry registers them (`docs/plans/GAPS-dec9.md`). A Claude Code session re-verified A1, A2, A3, A5, B2-3, B6 and B9 against `main` (`464147b66`). (2) **Broken or untrue today:** A1: secondary-domain referrers are counted but never receive requests. P0, a broken basic (D-019). A2: the résumé preview frame is blocked. A3: the referrer code screen has no resend or spam help. A4: the referrer home contradicts itself on capacity. A5: Accept all records nothing because the CSP blocks Clarity. A6: server alerts still say ask and credit. **Missing:** B1: invite link on the sent screen. B2-3: macro, script and metadata upload checks. B4-5: chat money-request notice. B6: employer talent search can show a seeker to their own employer. Privacy, Tier 1. B7: page titles and headings. B8: four first-minute fixes. B9: the promised appeal path. B10: public status page. B11: message builder, only if the guides draw search traffic. (3) **Rulings where the auditor offered options:** A2 keeps the security headers unchanged (blob images, Open and Download for PDFs), with no new dependency without owner approval. A5 wires analytics up rather than removing the choice, because Clarity is disclosed and the founder needs funnels. The banner shows one essential-cookies line only if no analytics ID is built in. (4) **Order:** by harm, right after `PROCESS-git-stdout-bounds`: A1, B6, B2-3, A2, A3, A5, A4, A6, B1, B7, B8, B4-5, B9, B10, B11. (5) **Owner items:** A6's one line that quotes a decision, and B4-5's Privacy line if automated message checks are not covered (D-434). Money rules, sign-in methods (D-030), D-019(e) document access and legal text are otherwise unchanged. | Owner message Dec 9 2026 (relayed 15-item audit with evidence); re-verification in the packet | New. Affects tasks: AUDIT-domain-family-routing, AUDIT-talent-own-employer, AUDIT-upload-active-content, AUDIT-upload-active-content-release, AUDIT-resume-preview, AUDIT-referrer-code-help, AUDIT-analytics-consent, AUDIT-capacity-sentence, AUDIT-alert-words, AUDIT-invite-at-send, AUDIT-page-identity, AUDIT-first-minute-polish, AUDIT-chat-money-guard, AUDIT-chat-money-guard-release, AUDIT-appeal-path, AUDIT-status-page, AUDIT-message-builder | Synced: `docs/plans/GAPS-dec9.md`, `docs/plans/assignments.json` |
+| D-491 | 2026-12-09 | **P0: sign-in email codes arrive late and resend fails; fix the rate limits and verify, keep the sign-in methods (owner report, Dec 9 2026; CTO ruling under `D-447`; rated 9/10).** (1) **Cause found in code:** all three code flows send to ZeptoMail inside the request, with no queue. Their per-IP limits read `resolveTrustedClientIp`, which returns the container's socket address unless `TRUST_CLOUDFLARE_CONNECTING_IP` is set (it is not). So the whole site shares one bucket: 5 code emails and 20 verifies per 10 minutes, and 30 failures lock everyone out for 15 minutes. `server/_core/passwordLimits.ts` already documents this and uses `requestIp(req)`. (2) **Made worse by:** a rate-limited verify returns `false`, shown as a wrong code and counted as a failure; only the newest code is accepted, so a slow first email plus a resend kills the first code and link; limits are spent before ZeptoMail answers. (3) **Fix, `P0-email-code-server` (Tier 1, top of the queue):** sign-in limits use `requestIp(req)`, with no shared bucket for an unknown IP; verify returns a typed result and a rate limit answers 429 with seconds, never counted; any of the last three live codes works and success consumes all; the per-email count is refunded when the send fails and raised to 5 per 10 minutes; one structured latency line per send plus Sentry above 5 s, with no email or code logged. (4) **Screens:** `AUDIT-referrer-code-help` (D-490 A3) widens to the seeker code screen (countdown, 'We sent a new email' line) and waits for the server fix so its 'earlier codes still work' sentence is true (D-153). (5) **Unchanged:** sign-in methods (D-030, D-406), the one-click link, no migration, no new variable, no spend. The rest of the one-minute delay is after ZeptoMail accepts the email; the latency line and the owner's optional ZeptoMail log check separate our time from the mail filter's. | Owner message Dec 9 2026; code trace on `main` (`server/workEmailOtp.ts:138-175`, `server/_core/trustedClientIp.ts:10-18`, `server/_core/passwordLimits.ts:8-23`, `server/_core/otpLogin.ts:56,76`, `server/_core/seekerEmailCode.ts:68,94`, `server/privateReferralRoutes.ts:715,731`, `client/src/pages/goal/sign-in/GoalSeekerEmailCode.tsx:47,80`); packet `docs/plans/P0-email-code.md` | Amends D-490 (A3 row scope and order). Affects tasks: P0-email-code-server, AUDIT-referrer-code-help | Synced: `docs/plans/P0-email-code.md`, `docs/plans/assignments.json` |
+| D-492 | 2026-12-09 | **P0: a referrer whose preferences are saved is told to set them again; the home and setup page must read the saved preferences (owner report with screenshot, Dec 9 2026; CTO ruling under `D-447`; rated 9/10).** (1) **Cause found in code:** the save works (the screenshot's 8 / 8 is the saved capacity; the default is 3), but the referrer home's next step falls back to "Set referral preferences" whenever nothing is waiting, paused or at capacity, without checking whether preferences exist (`GoalReferrerHome.tsx:207-213`). Referrer sign-in lands on `/referrer-setup`, which restarts the four-step wizard at step 1 for every verified referrer (`GoalReferrerSetup.tsx:81,205-220`), and `/verify` always ends with "Set up referring". (2) **Fix, `P0-referrer-prefs-prompt` (Tier 2, second in the queue):** one `hasPreferences` (at least one saved area) in `deriveReferrerHome`; the home asks only when it is false and otherwise says the referrer is set up, with an edit link; the setup page opens on a summary with Edit when preferences exist; `/verify` links home; loading or a failed read never shows the prompt (D-153). (3) **Unchanged:** sign-in methods and destination, `referrerSignIn.ts` and the login-rule pins (D-030), server, schema and money. | Owner message and screenshot Dec 9 2026; code trace on `main` (`client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:207-213`, `GoalReferrerSetup.tsx:81,205-220`, `client/src/components/referrer-home/referrerData.ts:313-344`, `server/db.ts:423-467,6615`, `server/profileRoutes.ts:118,144`, `client/src/pages/goal/verify/GoalVerify.tsx:254`); packet `docs/plans/P0-referrer-prefs.md` | Affects tasks: P0-referrer-prefs-prompt | Synced: `docs/plans/P0-referrer-prefs.md`, `docs/plans/assignments.json` |
+| D-493 | 2026-12-09 | **After sign-up or sign-in, every page shows who is signed in and in which role (owner, Dec 9 2026: "Landing page post signup! What is the role and who has logged in the platform use should show"; CPO ruling under `D-447`; rated 9/10).** (1) **Gap:** the signed-in shell shows only an initials circle (`GoalAppShell.tsx:61`, `GoalShell.tsx:123-141`), the account menu has no name, email or role (`AccountMenu.tsx`), and the first page after sign-in (`HomeSignedIn.tsx` routes to `/explore` or `/referrer-home`) never confirms the account. (2) **Build, `SHELL-who-signed-in` (Tier 2, right after the two P0 rows and the code-screen row):** the role comes only from server verdicts (`useReferrerAccess`) as "Job seeker", "Referrer · <Company>" or "Job seeker and referrer · <Company>", with no role while checking or after a failed check (D-153); the desktop sidebar account slot shows the name and role line; the account menu opens with name, email signed in with and role, plus one switch link for two-role people; the first page of a new session shows one dismissible welcome line with no second black button (D-150). (3) **Privacy:** own data only, the full email only inside the menu, no new API, field or analytics property. (4) **Unchanged:** sign-in methods (D-030), server, schema and money. | Owner message Dec 9 2026; code trace on `main` (`client/src/components/goal/GoalAppShell.tsx:18-61`, `client/src/components/goal/GoalShell.tsx:123-141`, `client/src/components/AccountMenu.tsx`, `client/src/pages/goal/home/HomeSignedIn.tsx`, `shared/referrerAccess.ts:19`); packet `docs/plans/SHELL-who-signed-in.md` | Affects tasks: SHELL-who-signed-in | Synced: `docs/plans/SHELL-who-signed-in.md`, `docs/plans/assignments.json` |
+| D-494 | 2026-12-09 | **Login rule change, owner's explicit say-so: seekers and referrers sign in with email and password from the second time; the work email is re-checked in the background (owner, Dec 9 2026: "let both users sign with username and password from second time. because browsers save username and password and users just move fast. currently otp is friction ( work emails should be checked in background)"; recorded under D-030's founder lock; CTO design rated 8/10, below 9 only for the bounded leaver window in (4)).** (1) **First sign-in unchanged:** seekers social or email code/link, referrers the work-email code/link; the first code proves the address and is never skipped. (2) **Then:** one sheet offers to save a password with browser autocomplete (`username` + `new-password`), "Not now" re-offered at most weekly, always in Settings; from the second visit the sign-in page is email + password first (`current-password`) with "Email me a code instead" one tap away. A referrer's username is the work email and the password opens only that `workemail_` account; referrer surfaces still never accept a personal email, social login or personal-address password. (3) **Background check:** a referrer password or passkey session is verified at the company while the work email was verified in the last 30 days (the D-408 window); at day 25 the reverify job emails one one-click confirm link (D-406) that renews it without signing in; past 30 days the person still signs in and keeps seeker use, referrer surfaces show one "Confirm you still work at <Company>" step and nothing is routed to them (`code_required`, D-034 unaffected); a bounced work email counts as stale at once; one email a day at most (D-060). The fresh-code step-up for reviewing or accepting is dropped inside the window for work-email password and passkey sessions; the D-057 step-up for personal-login sessions stays. (4) **Honest cost:** a leaver can see requests at that company for up to 30 days without mailbox access; bounded by D-019(e) pre-acceptance limits, no referrer money (D-055), the bounce signal and the day-25 email. (5) **Bounds:** WorkOS holds every password (D-049 plumbing); SkipWait never hashes or stores one, and a referrer password never creates or merges a person; limits use `requestIp` (D-491). Built behind `PASSWORD_EVERYONE_ENABLED=false` by `AUTH-password-everyone`; `AUTH-password-everyone-release` flips it after sandbox proof and updates the login pins and AGENTS.md. Unchanged: social sign-in, code and link as first sign-in and fallback, passkeys (D-408), the super administrator (D-400), money, legal text. | Owner message Dec 9 2026; code on `main`: `server/_core/password*.ts` (D-049), `server/_core/passkeyReferrerPolicy.ts` (30-day rule), `server/workEmailReverifySweep.ts` (dry run, 90-day), `client/src/pages/goal/sign-in/GoalSeekerForm.tsx:229,259`; packet `docs/plans/AUTH-password-everyone.md` | Amends D-030, D-049 (code is no longer the seeker default after the first sign-in), D-057/D-245 (work-email step-up inside the window), D-406 (link renews the 30 days). Affects tasks: AUTH-password-everyone, AUTH-password-everyone-release | Synced: `docs/plans/AUTH-password-everyone.md`, `docs/plans/assignments.json`, `AGENTS.md` |
+| D-495 | 2026-12-09 | **Biometrics first for registration and every sign-in, seekers and referrers (owner, Dec 9 2026: "point is friction less registration and regular sign ins. let users use their biometrics in mobile passkey on browser. if they have . so it signs up"; CPO/CTO ruling under `D-447` with the owner's say-so on the login rule; rated 9/10).** (1) **Honest limit:** a passkey cannot replace proving the email once (seeker updates under D-060 and free-allowance abuse limits; referrer work-email proof is the product, D-030), so registration is one proof (code, link or Google) and then the face or fingerprint; every later sign-in is the biometric alone. (2) **Sign-up ends with the biometric step:** after the first sign-in on a device with a platform authenticator and no passkey there, one full step ("Use Face ID" or "Use fingerprint or screen lock", named from the platform, never falsely) opens the device's passkey sheet before the destination; it replaces the in-shell `PasskeyAddOffer` card and comes before the D-494 password sheet, which is offered only where passkeys are unavailable or after "Not now"; one prompt per visit. (3) **Every sign-in:** a returning passkey device shows a primary "Sign in with Face ID / fingerprint" button above the email field with no email typed; conditional autofill stays; password and code are fallbacks. (4) **Referrers:** `QA-device-cloud`, `DEVICE-SIGNIN-referrer-passkeys` and its release move up to right after the D-494 rows; a referrer passkey still opens only the work-email account and is created only after work-email proof (D-408), and its freshness now follows D-494 (30-day window renewed by the day-25 one-click email, bounce = stale) instead of a code at sign-in. (5) **"Not now":** re-offered once after 14 days at a code or password sign-in, then never on that device; Settings always offers it. Unsupported or in-app browsers skip silently; a cancelled sheet is not an error; sign-in already succeeded is never undone. Built by `AUTH-passkey-first`; no server, schema or money change. | Owner message Dec 9 2026; code on `main`: `server/_core/passkeyLogin.ts:36` (seeker passkeys live), `client/src/components/goal/GoalPasskeySignIn.tsx:120-155` (offer card, permanent "Not now", seekers only), `client/src/components/goal/GoalAppShell.tsx:68`, `shared/referrerPasskeys.ts:4` (referrer switch off), `client/src/pages/goal/sign-in/GoalSeekerForm.tsx:229`; packet `docs/plans/AUTH-passkey-first.md` | Amends D-408 (referrer freshness renewal) and D-494 (password sheet second to the passkey step). Affects tasks: AUTH-passkey-first, QA-device-cloud, DEVICE-SIGNIN-referrer-passkeys, DEVICE-SIGNIN-referrer-passkeys-release | Synced: `docs/plans/AUTH-passkey-first.md`, `docs/plans/assignments.json`, `AGENTS.md` |
+| D-496 | 2026-12-09 | **Neutrinos careers jobs findable now: release the built careers-page check first, then seed Neutrinos' own job board (owner, Dec 9 2026: "https://www.neutrinos.com/careers/ i want users to find out neutrinos careers job links. implement this immediately"; CPO ruling under `D-447`; rated 9/10).** (1) **Gap:** Neutrinos is in the directory (`go-neutrinos`, `neutrinos.com`) but has no verified job source, and the built careers-page check that links and reads a company's official careers page sits off (`CAREERS_SITE_ENABLED = false`) far down the queue. (2) **Order:** `SEARCH-careers-site-release` moves to the very top of the open queue and its sandbox proof must include Neutrinos; it gives every company page, Neutrinos included, "Open <company>'s careers page" and reads a linked supported board or `JobPosting` data. (3) **New `JOBS-neutrinos-board` (Tier 2, second):** identify the board from the careers page with network access; Greenhouse, Ashby or Lever is added to the code seed `shared/jobSourceSeed.ts` with the careers page as evidence (D-424 (3)); another board gets an adapter only where its public feed is free to read under its terms and robots (D-452), otherwise the careers link is the honest answer. (4) **Unverified:** this session could not reach neutrinos.com (egress proxy refused), so the board is not yet known. No migration, money or sign-in change. | Owner message Dec 9 2026; `shared/companyDirectorySeed.ts:32`, `shared/jobSourceSeed.ts`, `server/jobSources/seed.ts`, `shared/jobCatalog.ts`, `shared/careersSite.ts`; packet `docs/plans/JOBS-neutrinos.md` | Affects tasks: SEARCH-careers-site-release, JOBS-neutrinos-board | Synced: `docs/plans/JOBS-neutrinos.md`, `docs/plans/assignments.json` |
+| D-497 | 2026-12-09 | **No release waits for a date: the final version ships now, and no watch period, pilot window, go-live gate or second release word holds a row (owner, Dec 9 2026; scope read by the registering session under `D-447`; rated 9/10).** (1) **The owner's words**, whole, in chat to `Claude Fable 5.2 · c904`: "no restrictions on release we are releasing the final version of our app. no dec 17 or any date blockings". He was answering a report of three waits: `XP-landing-mobile-release` could not finish before Dec 17 (D-486 (3)); PR #2352 was held for his word; and the Dec 9 audit's first recommendation asked to hold later builds until the go-live gate (`docs/plans/AUDIT-number-one.md` §4.1). (2) **Rule.** No row waits for a calendar date, a number of days, a watch period, a pilot window, the go-live gate or a second release word from the owner. A release row flips its switch as soon as its own proof passes on the exact commit (required CI, its tests, its captures and its sandbox or live journey) and is done when the flip is verified live. (3) **The 24-hour Sentry watch follows the flip.** It stays as monitoring and keeps no row, session, lane or dependent row open. The release pull request names the rollback constant; an error seen later gets a fix or the rollback. Live QA after every release, the watchdog and Sentry alerts run as before. (4) **Rows.** (a) `XP-landing-mobile-release` is done: its release happened in `MOBILE-v2-release` (#2054) and the founder's phone journey is met (D-486). The comparison D-486 (3) dated to Dec 17 becomes an observation any session records once seven days of data exist; it gates nothing. (b) `OPEN-release` turns the feature on for every listed company once its sandbox QA and captures pass. The two-week pilot at named companies and the second word to widen are dropped (amends D-425 (4)); how `OPEN_REFERRAL_PILOT_COMPANIES` is filled or retired is that row's call; the pilot's pass numbers are watched, not waited for; its stop rule stays (off at once on a privacy complaint). (c) The `RSEARCH-*` rows are not parked: D-475 (4) had reopened D-461 (4), and the stale parking sentence leaves their notes. (d) `MOBILE-near-me-release` no longer waits for the owner's real-phone tap (emulation or device-cloud proof, as D-486 (4)). (e) PR #2352 (`SEEKER-wait-ui`) lands on green required CI. (f) Every open release row that names a 24-hour watch follows (3). No row is blocked or re-synced for this: where a packet still names a date, a watch or a pilot, this entry governs. (5) **Answered.** The audit's ninth owner question: finish everything (D-481 stands), and its recommendation 4.1 is declined. (6) **Unchanged, because none of it is a date or a hold on release.** Required CI and the protected merge; each row's own proof that the thing works; the money rules (D-034, D-038, D-147) and the privacy and identity rules; and what only the owner can do (D-434 (3)): spending, real payments, live prices, Terms and Privacy text, anything posted in his name, the sign-in rule, and steps that need his accounts or secrets. So these still wait for him, by name: the Privacy sentences for `MOBILE-near-me-release` and `RSEARCH-privacy-text`, the Group Plan's commercial answers (`GROUP-release`), the listings he submits (`GROWTH-assistant-listings`) and the store fee (`EXTENSION-store-publish`). His own order for the extension (D-487) and the growth plan's sequencing (D-429) are not touched. Strongest counter-argument: a bad flip reaches people before a watch would have caught it. Answer: the proof before the flip is unchanged, and every flip stays one constant to roll back. Why 9, not 10: "no restrictions" is read here as no waits, not as no proof; if he meant more, a later entry widens it. | Owner message Dec 9 2026 (Vibecode chat to `Claude Fable 5.2 · c904`; quoted whole in (1)) | Amends D-425 (4), D-486 (3) and the watch clause of every open release row; confirms D-475 (4) and D-481. Affects tasks: D-099-bonus-release, REFER-packet-release, WARM-path-finder, OUTCOME-tracking, DEVICE-SIGNIN-referrer-passkeys-release, AGENT-PAY-release, FEEDBACK-release, OFFER-early-bird-release, OPS-ai-model-on, MOBILE-device-native-release, PUSH-notifications, SEARCH-jobs-results-release, MOBILE-both-prompt-release, SHARE-impact-card-release, SEARCH-careers-site-release, SEARCH-jobs-index-release, SEARCH-board-discovery-release, SEARCH-full-description-release, REACH-dashboard, FLYWHEEL-colleague-invite-release, FLYWHEEL-supply-reward, SEEKER-meanwhile-release, SEO-company-pages, SHARE-waiting-request, REASONS-coach-release, SEEKER-wait-expectation, D-048-R-home-signed-in, ALERTS-referrer-joins, TRUST-scoring-release, MATCH-best-bets-release, RSEARCH-release, CLARIFY-release, AUTOFILL-release, UNFURL-invite-release, ATS-CONFIRM-release, PITCH-release, DM-KIT-release, CIRCLE-release, DRIVE-release, PAYFORWARD-ui-release, PREP-ui-release, RSEARCH-migration, RSEARCH-api, RSEARCH-seeker-ui, RSEARCH-referrer-ui, RSEARCH-privacy-text, XP-landing-mobile-release, OPEN-release, MOBILE-near-me-release. | Synced: `docs/plans/assignments.json`, `AGENTS.md`, `docs/KIT_V4_BUILD_PLAN.md`, `docs/plans/XP-first-experience.md`, `docs/plans/OPEN-to-referrals.md`, `docs/plans/REFERRER-search.md`, `docs/plans/MOBILE-near-me.md`, `docs/plans/AUDIT-number-one.md` |
+| D-498 | 2026-12-09 | **Company search forgives typos: autocorrect a clear match and suggest close ones (owner, Dec 9 2026: "company autocorrection should be there if users misspll company names"; CPO ruling under `D-447`; rated 9/10).** (1) **Gap:** company search matches only a name prefix, an alias or a contained string (`server/companySearch.ts:17-24`, `server/search.ts:73-75`); no typo tolerance exists anywhere, so "infosis" or "neutrino" finds nothing and the seeker concludes we lack their company. (2) **Build, `SEARCH-company-typos` (Tier 2, third in the open queue):** a pure optimal-string-alignment matcher over directory names and aliases (none under 4 characters; distance 1 for 4-6, 2 for 7+; joined/split words; typo inside a prefix), run only when the existing match finds nothing so a real match always wins; additive `correctedQuery` and `suggestions` on `/api/companies/search`, `/api/search` and the public MCP; the screen shows "Showing results for X. Search instead for Y" for a clear winner and "Did you mean" for up to 3 otherwise, with the existing empty state and D-363 path unchanged. (3) **Bounds:** never invents a company or domain (D-086); worldwide D-423 lookups keep their own matching; consent-gated counts only, no query text stored; review after 14 days and tighten if over 30% decline. No schema, money, sign-in or dependency change. | Owner message Dec 9 2026; `server/companySearch.ts:17-24`, `server/search.ts:73-75`, `client/src/pages/explore/useCompanySearch.ts`, `client/src/pages/explore/universalSearch.ts`; packet `docs/plans/SEARCH-company-typos.md` | Affects tasks: SEARCH-company-typos | Synced: `docs/plans/SEARCH-company-typos.md`, `docs/plans/assignments.json` |
+| D-499 | 2026-12-09 | **P0: search must answer when one optional part fails, and never blame the person's connection for our error (owner relay of two Sentry issues, Dec 9 2026, 15:13:55 UTC; CTO ruling under `D-447`; rated 9/10).** (1) **Evidence:** web issues 166892020 ("API 500: We could not search. Check your connection and try again.") and 166892021 (the same message) from `assets/index-jAtnYPnG`, seven minutes after API `f29770026` went live; eight live `/api/search` calls at about 15:25 UTC all returned 200, so it was transient or query-specific; no session can read Sentry, so the server's own event (`server/searchRoutes.ts:58`) is unread. (2) **Cause in code:** only the directory (503) and discovery are guarded in `runUniversalSearch` (`server/search.ts:219-297`); the job-link preview, the gazetteer-backed location split, `rankedSearchJobs` (catalog reads plus the lazy `loadJobPlaceResolver`) and the strict final `searchResponseSchema.parse` all throw straight to 500; the client then says "Check your connection" (`client/src/pages/explore/universalSearch.ts:12`, untrue under D-153) and reports two issues. (3) **Fix, `P0-search-500` (Tier 2, top of the queue):** reproduce each failure; degrade to `catalogState: "unavailable"`, `jobLink: null` or a dropped bad row with one closed-code Sentry report; one retry on transient database errors; warm the gazetteer at boot; the client retries once and then says "Search hit a problem on our side", keeping the connection wording only when offline; one Sentry event per failure. Proof includes 24 h with no new `/api/search` 500, unverified until someone with Sentry access confirms. No schema, money or sign-in change. | Owner message Dec 9 2026 (Sentry digest); live checks of `https://skipwait.me/api/search` and `/api/health` (commit `f29770026`); `server/search.ts:115-120,219-297`, `server/searchRoutes.ts:50-60`, `client/src/pages/explore/universalSearch.ts:12-36`; packet `docs/plans/P0-search-500.md` | Affects tasks: P0-search-500 | Synced: `docs/plans/P0-search-500.md`, `docs/plans/assignments.json` |
+| D-500 | 2026-12-09 | **P0: company, title and careers-page searches must return real jobs or an honest careers-link-plus-request answer (owner, Dec 9 2026: "company name title job , career job fetching searches is our biggest trouble users are not getting companies and jobs listed in those companies , immediately fix this now"; CEO/CTO ruling under `D-447`; rated 10/10 for urgency).** (1) **Measured live** (API `f29770026`): google, microsoft, amazon, flipkart, swiggy, zomato, razorpay and deloitte have no directory entry and 0 jobs; tcs, infosys, wipro and neutrinos are listed with 0 jobs; "frontend developer" finds 0; "software engineer" and "sales" are classified as company searches (Wikidata "SOFEL", "Salesforce"); the catalog is 3,166 jobs from about 20 seeded boards and the directory 39 companies; the worldwide lookup answers `listed` with 0 jobs on `apply.workable.com/<name>` for Microsoft, Razorpay, Swiggy, Flipkart and Zomato. (2) **Causes:** empty or self-named Workable boards accepted as proof (`server/jobSources/careerBoards.ts:49-101`); exact-phrase `LIKE` title matching (`server/search.ts:327`); any discovered name flips `kind` (`server/search.ts:286`); the built jobs index and careers-page check are off; the biggest employers use their own sites or Workday/iCIMS/SmartRecruiters, which our rules never read. (3) **Order:** `P0-search-500`, new `P0-discovered-empty-board` (empty or self-named-only board = absent, cache key bumped, honest none state with careers link and request), new `P0-title-search` (every-word match, hyphen folding, reviewed synonyms, phrase-first ranking, exact-or-prefix rule for discovered names), then `SEARCH-careers-site-release` and `SEARCH-jobs-index-release` moved up from far down the queue. (4) **Open question for the owner, not acted on:** reading Workday, iCIMS, SmartRecruiters or company-own job APIs would cover most large employers but is outside the current never-read rule; it needs a terms check per provider before any build. | Owner message Dec 9 2026; live `GET https://skipwait.me/api/search`, `/api/jobs/results`, `/api/companies`, `/api/discovered-companies/jobs` at about 15:20 UTC; packet `docs/plans/P0-search-coverage.md` | Affects tasks: P0-discovered-empty-board, P0-title-search, SEARCH-careers-site-release, SEARCH-jobs-index-release | Synced: `docs/plans/P0-search-coverage.md`, `docs/plans/assignments.json` |
+
+### December 7 request-sharing publication ruling (D-200/D-427/D-430)
+
+Official independent unblock `GPT-6.1 Sol · 3e60`, architect claim `eb422ff0c`,
+checked main `1de16ae7ea0a13b4161af8f8ec745b6ba21df70d`, current entry docs,
+the sharing/XP packets and source against decisions through D-478. The prior
+December 6 block by `ZCode GPT-6.1 Sol · ef4b` remains evidence in draft
+[PR #2158](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2158), head
+`1226c2c8b77a031c94117c8a13817cc7190a461a`;
+[green CI 47556794446](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47556794446)
+is prior evidence, not validation of this ruling or a storage implementation.
+The stale unresolved-boundary wording on that carrier must be reconciled when
+the builder integrates this ruling, never imported as current direction.
+
+**Evidence and ruling:** `XP-request-role-title` §2.1 and `server/db.ts:2420`
+mark every synthetic company-request job private, including catalog,
+opportunity, pasted-link and linkless targets. `server/privateReferralJob.ts`
+keeps them out of public jobs and saved roles. This exclusion is independent
+of D-427's explicitly owner-confirmed company/safe-role post: a proven native
+pending company request, waiting or visible, may supply that dedicated minimal
+projection while its backing job remains private. Sharing never clears or
+backfills the private bit, relaxes the predicate, public indexes or saves, or
+publishes a whole job/request DTO. Noncompany, custom private-job and ambiguous
+legacy sources deny; a positive title or client tag proves nothing.
+
+Creation, every public read and resolve must prove the exact
+`referralRequests.jobId = jobs.id` relationship, non-null
+`referralRequests.idempotencyKey`, expected `jobs.isPrivateReferral = true`,
+canonical ownership and current listed directory identity resolved from stored
+`jobs.company`, plus pending lifecycle, token, suspension, own-employer, strict
+block and sandbox checks. Migration 0130 already uses that exact join/non-null
+key as a company-request witness; the legacy existing-job creator lacks it.
+The private bit alone is insufficient. Missing/inconsistent evidence denies;
+authorization-read failure remains a sanitized 503. No independent durable
+publication-confidentiality veto column was found; any actual independent veto
+encountered still denies. Do not invent a column or default it to false.
+
+The same `SHARE-storage` builder must first replace the ambiguous internal
+`isPrivate:false` requirement in `requestSharePublicationSchema` with strict,
+server-derived `kind:'company_request'`, then parse only allowlisted facts after
+eligibility. A raw private-job parameter or kind tag is no authorization shortcut.
+POST remains exactly `{operationId}` and public DTOs remain unchanged. Role text
+comes only from an independently proven exact catalog source or the XP
+server-owned snapshot tied to this validated request/company; XP clones use
+`presentation` because the request stores no `catalogJobId`. Never infer a
+catalog tag from a similar URL/title or fall back to raw `jobs.title`, private
+URLs or notes. Missing, generic, sentinel, unsafe or unproven role text becomes
+`an open role` only after request eligibility passes. Exact preview/consent,
+hash-only revocation and dynamic rechecks remain required. Sharing changes no
+review, delivery, claim, document grant, charge, notification or rank.
+
+The [packet](plans/SHARE-waiting-request.md#311-december-7-execution-ruling-and-required-proof)
+requires the builder's exact query/witness documentation and source/consumer
+regression matrix before runtime work. Add only `shared/requestSharing.ts`,
+`shared/requestSharing.test.ts` and `server/requestSharingContracts.test.ts` to
+that row's existing owns, update its execution note and stamp D-478. No row,
+carrier, dependency, order or status changes; other children consume the existing
+public DTO/native flow. Affects tasks: SHARE-storage.
+
+Recommendation **9/10**: preserve the authorized L2 share moment with stronger
+source/privacy guards. Human: the seeker wants reach without identity/file
+exposure; the employee expects a voluntary private decision, without pressure.
+Social currency (Berger 2013) and autonomy (Ryan & Deci 2000), as cited in
+`docs/PSYCHOLOGY.md`, support explicit preview and the user's choice to post.
+Strongest downside: outside copies expose the social account's job search and
+cannot be revoked, while ambiguous historical sources lose sharing eligibility.
+Use the packet's existing adoption/verified-continuation/annoyance measures after
+release; no uplift is claimed. Its D-437 precheck covers every audience, device,
+language, entry path, country, network and accessible failure/revocation state;
+the scoped runtime, MySQL, browser and live proof is still owed, not 10/10 achieved.
+This is a bounded execution ruling under existing authority, not a new numbered
+owner decision, runtime fix, migration receipt, activation or blanket privacy change.
+
+Continuation, December 7, 2026: official unblock takeover `GPT-6.1 Sol · 942f`
+(`770a2a61b`) preserves `3e60`'s published ruling `8025297fa` and integrates
+main `6fe14f8929a9c044629cff04095bb3b8865ae23a` at `41ea80815`.
+No prior architect pull request exists; builder draft #2158 remains the
+consumer, not a completed storage implementation. Direct source inspection
+confirms all four native creator branches reach the private job insert and
+non-null request key, while `createReferralRequest` references an existing job
+without that key. Migration 0130 and the public/save predicate support the same
+separation. The XP snapshot remains presentation evidence, not a persisted
+catalog relationship. This continues the existing ruling without changing its
+witness, scope, dependencies, owner, public DTOs or disabled switch. Local and
+exact-head CI proof belong to the ruling PR; the builder still owes the
+contract/query correction and real-MySQL source/lifecycle regressions.
+
+
+### December 6 full-description published-carrier continuation (D-200/D-309/D-378)
+
+Official unblock `Cline · 5f37`, lock `3c5432830`, checked main
+`27d24e590c46305b9aabe6ffeb60f1741681efb5`, decisions through D-477 and
+blocked report `4f909a4e3`. The report names work head `cbd5fd98e` and an
+occupied dirty worktree. The carrier has since advanced to published checkpoint
+[`c4c990bb1`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/c4c990bb194f4528338d4adf2cc7f74b0dfa693e),
+whose receipt already describes isolated continuation. It contains planning,
+not full-description runtime; no carrier PR existed at inspection. The earlier
+worktree still has unpublished files, which were inspected read-only and remain
+untouched. This is a stale workspace block, not a missing owner decision.
+
+**Ruling:** the official builder may continue the current published tip of
+`agent/queue/search-full-description` in a separate clean checkout, detached if
+that branch is occupied. Immediately link the existing dependency directory;
+install only if `package.json` or `pnpm-lock.yaml` changed. Never copy, discard,
+commit or publish the predecessor's uncommitted files. Preserve `c4c990bb1` and
+all later published work, merge current main (including this ruling), reconcile
+packet/registry conflicts explicitly and push normally to that same carrier.
+An isolated checkout grants no second task claim or right to duplicate an active
+holder. This unblock session changes documentation only, not the builder's work.
+
+Keep D-465's summary-first full-description scope, D-452's permitted/free-source
+checks and D-469's Workday exclusion. Re-read the published checkpoint's proposed
+contracts and integration paths; this ruling neither imports its unlanded scope
+changes into main nor certifies them. Keep `JOB_FULL_DESCRIPTION_ENABLED=false`
+and the separate release row; provider rechecks, red-first tests, typecheck/build,
+required CI and signed-in 1280/390/320 accessibility/failure acceptance remain.
+No runtime, source-permission, migration, activation or live proof is supplied.
+
+Recommendation 9/10: resume the existing dark build without risking another
+writer's files. Strongest counterargument: unpublished effort can be duplicated;
+coordinate on the ruling/task PR and reconcile any publication before integration.
+PR #811 rejects new comments at its 2,500-comment limit, so use the affected PR
+and picker reports. Only this build row's note and decision stamp change; its
+status, order, scope, dependencies, carrier and release gate remain unchanged.
+Affects tasks: SEARCH-full-description. No new owner policy or numbered decision.
+
+### December 6 company SEO copy and partial-merge continuation (D-200/D-202/D-378)
+
+Official unblock `Codex GPT-6 · e7bf` checked builder `Codex GPT-6 · ec45`'s
+blocked report `24ace6e69`, naming source `691998ce7` and superseded “No referrers
+yet” wording. The builder published docs-only `91675c50e4ab20c7d33af092bef6a7a3d3901dde`
+in draft [PR #2197](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2197).
+Main `4e91d180115abbd9db036ad8637ee5b5a09c2df9` already carries the same D-439
+presence correction through PR #2188; neither checkpoint implements the web feature.
+
+**Ruling:** D-439 resolves the old copy conflict. The builder keeps the current
+claim, `agent/queue/seo-company-web` carrier and PR #2197, merges current main
+including this ruling, and preserves `91675c50e4` and later published work. Advance
+its stamp to D-477 and clear only the copy/stale-packet block; no duplicate web
+implementation, handoff or takeover.
+
+The dependency audit at that main found partial merges. Backend
+[PR #2176](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2176)
+(`730da63162`, an ancestor of main) adds only store e2e and packet evidence after
+PR #1994's storage checkpoint. Lookup routes, trusted-source admission, refresh
+and the public publication collection/cursor schema remain missing; internal
+`listCurrent` is not that feed. Edge
+[PR #2188](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2188) adds the
+renderer/selector and tests/docs, not `src/companySeoEdge.ts`, Worker delivery or
+server/Pages sitemap wiring. Its escaped `CompanySeoDocument` bootstrap JSON
+establishes no DOM element-ID contract.
+
+Under D-373 (6)/D-475, give those unfinished rows fresh carriers
+`agent/queue/seo-company-backend-runtime` and `agent/queue/seo-company-edge-runtime`
+so partial merges cannot satisfy dependency gates. Preserve their published
+checkpoints; both stay `todo` with the same IDs/order/lanes/tiers/dependencies/owns.
+Only their branch/note fields and backend's D-475 → D-477 stamp change; edge is
+already D-477. Dec 6 ref/PR checks found the old work branches absent and neither
+new name published. New runtime work still requires an official picker claim;
+this ruling takes none and assigns no builder. Isolated dark build-ahead remains
+allowed under D-315; actual missing output/acceptance still holds landing.
+
+Required CI, migration/dependency gates, source permissions, privacy, money,
+authentication and parent activation/acceptance remain unchanged.
+`COMPANY_SEO_ENABLED=false`; runtime integration, web completion and live journeys
+remain unverified. Recommendation 9/10: remove the stale-copy loop and restore real
+dependency gates. Strongest counterarguments: docs do not prove integration, and
+unpublished work may be duplicated. Never copy or discard another writer's dirty
+files; subsequent official owners reconcile any new publication before integration.
+Affects tasks: SEO-company-web, SEO-company-backend, SEO-company-edge.
+No new owner policy or numbered decision.
+
+
+### December 7 company SEO execution continuation (D-200/D-202/D-373 (6)/D-378)
+
+Official UNBLOCK `GPT-6.1 Sol · 1126`, marker `b8da0f42f`, continues the
+December 6 ruling preserved in `d469856de` and draft
+[PR #2203](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2203), against main
+`e03c21628b828605ff3f708091f2fdfd148ff330`. Read receipt: D-430–D-478 and the
+existing SEO packet/ruling; D-478 changes no SEO runtime contract. This is a
+bounded execution correction, with no new numbered decision or owner policy.
+
+The latest web block is `GPT-6.1 Sol · 2b48`'s report `49c8a7934`, against
+published `982e8e33e` in draft
+[PR #2197](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2197). That web
+checkpoint establishes `script#skipwait-company-seo-data` and the direct DTO
+endpoint/status/redirect handoff; the December 6 absence of an element-ID
+contract is historical, not current. The earlier ec45 claim statement is dated
+December 6; current ownership follows the official picker. Preserve the same web
+task/carrier/PR and all published work. Prior
+[CI 47709988996](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47709988996)
+reported six TypeScript diagnostics and 11 failing tests; this ruling neither
+reproduces nor fixes them.
+
+At this main, #2176/`730da63162` adds only packet/store-e2e evidence after #1994's
+storage checkpoint. `server/companySeoRoutes.ts`, `server/companySeoRefresh.ts`,
+app/scheduler integration, trusted-source admission/current visibility and
+presence/demand joins, and the public collection/cursor schema remain missing.
+Internal `listCurrent` is evidence inventory, not an authoritative public feed.
+#2188 supplies renderer/selector helpers, without `src/companySeoEdge.ts`,
+Worker/Pages delivery or server/Pages sitemap wiring and origin smoke. The
+published ref/PR audit found no old or proposed runtime work branches and no open
+renewed backend PR. Backend heartbeat `b691e3e2c` (ea25, Dec 5) and edge heartbeat
+`361c713b5` (6c11, Dec 6) are history, not current ownership or completion proof.
+
+Restore fresh `agent/queue/seo-company-backend-runtime` and
+`agent/queue/seo-company-edge-runtime` carriers under D-373 (6)/D-475, preserving
+both merged checkpoints. Future runtime work requires official claims; no
+unpublished work is consumed or discarded. Keep all three rows `todo`, their
+IDs/FIFO positions/lanes/tiers/owns/dependencies unchanged, and stamp only those
+three D-478. Web still depends on real `SEO-company-backend` output. D-470 (3)(a)
+holds review, fix, make-green and landing until that output is done; D-412 (3)
+allows keeping an existing withheld draft current only when its dependencies
+already have current green open PRs making landing imminent. There is no such
+backend PR here. Isolated dark BUILD/AHEAD remains possible only through the
+normal picker; never label missing output done. Clear only the false-completion/
+dispatch block after this correction lands, not the upstream completion hold;
+this is no MAKE GREEN dispatch or web-source takeover.
+
+Recommendation 9/10: restore truthful dependency gates while retaining useful
+published work. Strongest counterargument: docs do not build upstream output,
+and unpublished work must not be consumed. Human: an arriving seeker wants real
+company/jobs/waiting facts and fears losing a selected role or trusting false
+supply; uncertainty reduction (Hirsh, Mar & Peterson 2012, cited in
+[`docs/PSYCHOLOGY.md`](PSYCHOLOGY.md)) makes the limits explicit and worth thanking
+us for. The 10/10 bar remains truthful facts and exact selected-role carry through
+sign-in at 1280/390, with keyboard/screen-reader, supported-language, any-location/
+entry-path and slow/empty/error/offline proof. Runtime and live proof remain
+UNVERIFIED. Money, privacy, auth, migration, source permissions, protected CI and
+live release gates stay intact; `COMPANY_SEO_ENABLED=false`.
+Affects tasks: SEO-company-web, SEO-company-backend, SEO-company-edge.
+
+### SEARCH-full-description in-progress execution receipt (December 6, 2026)
+
+`GPT-6.1 Sol · 9ba6` continues the official takeover from published task head
+[`cbd5fd98e`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/cbd5fd98e37e4ebe05cf94e94c41080f07fe4318)
+on `agent/queue/search-full-description`, in an isolated detached worktree,
+against main `27d24e590c46305b9aabe6ffeb60f1741681efb5`. That published head
+contains no full-description implementation; unpublished predecessor work was
+neither copied nor changed. Read: `docs/BRIEF.md`, `docs/PRD.md`, `AGENTS.md`,
+`docs/BUILD_CONTINUITY.md`, `docs/PSYCHOLOGY.md` and the assigned
+[packet](plans/SEARCH-every-company.md) lines 336–343; D-465–D-476 from this
+checkout and D-477 from `origin/main`. This is an execution receipt under existing
+decisions, not a new owner instruction or decision ID.
+
+The in-progress packet records the seeker/referrer moment, L1/L6 rationale,
+10/10 precheck and exact planned paths. D-465 (6) authorizes the description;
+D-452 retains permitted-source checks and the 15-minute on-open refresh;
+D-469 excludes Workday; D-475 leaves activation to the separate, unchanged
+`SEARCH-full-description-release` row; D-477 retains Goal tokens and real facts.
+Only this build row's `owns` and `syncedTo` (D-477) are updated. The planned public
+numeric-catalog-ID read uses same-company open/listed/verified eligibility, a safe
+text AST and bounded 15-minute cache/singleflight, without full-text database
+persistence. Standalone discovered jobs have string IDs and no catalog handoff,
+so are not automatically covered. `JOB_FULL_DESCRIPTION_ENABLED=false` remains
+the source-controlled build boundary, with no environment override or Worker
+binding. Implementation, source-permission rechecks, tests, captures and canonical
+acceptance remain **unverified**; no payment, cost, legal text, schema, dependency,
+key or release change is recorded here.
+
+#### December 6 takeover integration receipt (no new decision)
+
+Official takeover `98f326548`, GPT-6.1 Sol · e30b, preserves planning checkpoints
+`c4c990bb1` and `dfa237d43`. Reviewed baseline `c14fad5e2`; merge target
+`04d15b386` includes it. The workspace continuation ruling remains unchanged and
+does not approve the expanded contract/path proposal. The switch stays off;
+runtime, provider, required CI, captures and release remain unverified.
 
 ### December 2 employer-talent acceptance ruling (D-200)
 
@@ -2025,3 +2323,806 @@ here. Advance only this row's `syncedTo` to D-457, preserving status, carrier,
 order, dependencies and ownership. No owner policy, migration, runtime, source
 permission, spending, identity, money or release change. Affects tasks:
 SEARCH-careers-site-detect.
+
+## December 4 impact-card release execution ruling (decided under D-200)
+
+Official architect takeover `Codex GPT-6 · 203a`, claim `92e46f919`, preserved
+published draft `d954c2d37` and integrated main `d1e10ff9b`. D-106's route,
+shared builders and loader exist; the kit card was retired and the released
+`GoalReferrerHome` does not mount a replacement. Source inspection also found
+raw caught-error logging in `server/impactCardRoutes.ts:23-25`, no server-side
+Sentry call in that catch, and the retired noun in `shareImpact.acceptRateLabel`.
+The client schema strips unknown fields, confirmed by executing a seeker-name
+canary; it is not a strict server serialization boundary.
+
+**Ruling:** the [release packet](plans/SHARE-impact-card-release.md) supplies a
+file-owned safety child (fixed scrubbed load-failure reporting) and goal-home UI
+child (account-scoped read/copy/recovery plus the one shared requests-wording
+correction) immediately before the retained release, at its current D-450/D-461
+queue position. Both children stay dark. The parent owns production flag/config
+pins and composed proof, not a change to aggregate calculations or access.
+Ready-card proof uses fictional non-demo records only in the guarded local
+MySQL E2E database, with providers/email off and run-owned cleanup. Canonical
+Live QA uses the existing demo accounts and proves sandbox activity stays
+excluded. No production fixtures or new non-demo QA account are authorized.
+An eligible real account's optional ready capture needs its own authorization;
+local ready pixels and canonical integration pixels are labelled separately.
+
+Keep the three-distinct-answered-request floor, company/link verification,
+private no-store response, no-seeker payload and voluntary user-owned copying.
+No post, payout, reward, money, legal, login, schema, provider or dependency
+change. Release still needs both child outputs, exact required CI, canonical
+API/web identities/readiness, 1280/390/320 proof, rollback and a scoped 24-hour
+watch. Both switches remain off in this planning PR. No runtime fix or release
+is claimed. The packet includes the D-437 audience/device/entry/accessibility/
+language/network precheck, not a completed 10/10 rating.
+
+Recommendation 9/10: finish the missing presentation and existing safety gap
+without manufacturing production impact. Strongest counterargument: local
+fixtures do not prove a real user's ready card; keep that evidence limit
+explicit and prove canonical auth/suppression separately. Existing focused
+loader/route/shared/home checks passed 4 files / 59 tests in this session.
+Affects tasks: SHARE-impact-card-safety, SHARE-impact-card-ui,
+SHARE-impact-card-release. All three sync through D-468; unrelated order,
+status and holders remain unchanged.
+
+## December 4 seeker-journey evidence and execution repair (D-200/D-223/D-462)
+
+Official takeover `GPT-6.1 Sol · 0c45`, claim `afc606fa2`, preserved published
+precheck `184d4650b` and integrated main `284246b60`. The [audit proof](../design/goal-ui/captures/journey-seeker-10/PROOF.md)
+records inspected navigation 47348582770, API journeys 47330552045,
+accessibility 47330076062 and network 47329308441, with exact distinct API/web
+identities and real captures. Current navigation remains affected by #2089;
+#2030 already records the quote-recovery dead end. Both keep their existing
+owners. Existing `SEARCH-universal` owns company-only search wording.
+
+The current runners do not prove the seeker's complete UI send/quoted charge,
+sent state, My Requests and withdrawal at 320/390/1280. API creation is not UI
+proof, keyboard reaching Send is not submitting, and `/landed` explicitly has
+no hires. Register one file-owned `QA-seeker-journey-live` child immediately
+before retained acceptance in the [existing GROWTH packet](plans/GROWTH-playbook.md).
+It reuses the existing secret-backed workflow and D-393 identities/guards;
+no credentials leave Actions, no real payment/provider/admin access, no new
+dependency or flag, and only run-owned sandbox cleanup. Canonical irreversible
+outcome actions remain unpressed; local fictional terminal-state proof is
+labelled separately and cannot satisfy the final live-outcome requirement.
+
+The existing parent retains its ID, scope and `todo` status but uses fresh
+carrier `agent/queue/journey-seeker-10-acceptance` after the QA child and
+`SEARCH-universal` outputs (D-373 (6)). This docs-only audit must not be counted
+as completed acceptance. Preserve every other row/order/holder. Both rows are
+checked through D-468. Rating 9/10: exposes the missing user proof without
+inventing production outcomes; strongest counterargument is extra runner
+maintenance, addressed by reusing the existing workflow/contracts. Wide seeker
+outreach stays gated. This is execution of decided D-462 work, not a new owner
+policy, runtime repair, QA implementation, release or 10/10 claim.
+Affects tasks: QA-seeker-journey-live, JOURNEY-seeker-10.
+
+### December 6 seeker-journey continuation (D-200/D-407/D-412/D-462)
+
+Official unblock `Codex GPT-6 · 6756`, claim `be5d31cfd`, evidence baseline
+main `9bbe35a94`.
+
+Retain the red [Live QA 47616712039](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47616712039)
+from runner `f825f0c4a660fb694fd23065d6338782ff6974b3`: `Drive the seeker UI journey`
+exited 1 at 06:13:15Z. Artifact `15973352510` contains only `summary.json`:
+`signIn.ok=false`, `status=null`, `cleanup=null`, no captures and all 36 steps
+missing, with stable API `8082ea9fa181c40550d895583d4d8b96aef92869` and web
+`61f4a039c91033f20106666d1ad2d22738ca86ae`. This proves setup failed before UI.
+The failed runner set `signIn.ok` only after both reviewer sign-ins, exact-email
+`auth.me` checks, referrer access/sandbox, free-wallet and mine reads; its catch
+discarded the cause. The earlier identity-mismatch attribution is unsupported.
+The nonempty-credential check passed before release recording; neither a product
+login defect nor a missing secret/reset need is established by this summary.
+
+[PR #2183](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2183) retains the
+existing builder and `agent/queue/qa-seeker-journey-live`. Commit
+[`7a23198f`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/7a23198fffcea03bc0c22fbd70e0eb2074695e6a)
+adds closed audience/status/failure diagnostics and 401/wrong-identity refusal
+tests without identity values or an auth behavior fix. Head
+`a999ae3f6d3f65bc5fb68c7218764518e668acf6` repairs the old workflow-mode test regex
+without dropping assertions; [CI 47623927325](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47623927325)
+passed at 07:46:05Z. The PR is still draft/behind. No second canonical run was
+found, and there is no evidence requiring a founder-only action. Pending CI
+and local test/build timeouts are not continuing task-wide blocks (D-407/D-412).
+
+Preserve the runtime work, integrate latest main including this ruling into that
+carrier, and pass applicable focused checks and exact required CI. Then **one
+fresh existing Actions `seeker-journey` run** on the corrected diagnostic-bearing
+carrier is permitted as a bounded correction follow-up, not a blind rerun or a
+proven login fix. Verify stable canonical API/web readiness and exact demo
+actor/company/free-wallet guards before writes; credentials stay in Actions.
+No auth weakening, new account, reset, secret change, payment, admin/flag or
+irreversible outcome action. Preserve safe closed diagnostics, actual steps and
+cleanup; stop on a new failure and fix/test its concrete boundary through the
+existing owner/bug process before any further attempt. Only an evidenced
+credential/setting fault uses its approved owner-only route.
+
+QA completion remains runner + guard tests + complete attempted-run evidence +
+cleanup proof landed. `JOURNEY-seeker-10` still needs its passing full journey
+and truthful authorized live outcome; wide seeker outreach stays gated. Checked
+through D-477; row identity, status, tier, carrier, owns, dependencies and order
+stay unchanged. Rating 9/10: makes the next attempt diagnostic and bounded while
+preserving safety. Strongest counterargument: diagnostics cannot repair an
+unknown setup failure; fail-closed guards, one attempt and retained evidence
+contain that uncertainty. This executes D-462, with no new numbered policy or
+claim of implementation, release or completed journey.
+Affects tasks: QA-seeker-journey-live.
+
+## December 4 board-discovery source and migration ruling (D-200/D-223)
+
+Official independent unblock `GPT-6.1 Sol · 9af1`, lock `ed90405ee`, checked
+main `4599c22e06813e189537a74f67b97b30b9a513ed` through D-468. Builder
+`GPT-6.1 Sol · a23a` retains `SEARCH-board-discovery` and
+`agent/queue/search-board-discovery`; published head
+`d76164ac5f23f3b593831368993be362936c4525` on [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112)
+contains pure candidate/extraction and Common Crawl collection/page parsing,
+not storage, SQL, transport or scheduling. Its [exact CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47369607582)
+passes typecheck, tests, build and e2e; green preparation is not runtime proof.
+The [source question](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/811#issuecomment-7413587478)
+and [unblock acknowledgment](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2112#issuecomment-7417661063)
+are evidence, not a provider reply or owner grant.
+
+**Source disposition under existing D-452, not a policy change:** primary and
+independent source reads on December 4, 2026 checked [Common Crawl index robots](https://index.commoncrawl.org/robots.txt),
+whose comment explicitly allows talking to the CDX API despite the crawler
+disallow, [Terms of Use](https://commoncrawl.org/terms-of-use) (updated March 7,
+2024, sections 1–3) and [index-access FAQ](https://commoncrawl.org/faq).
+Proceed only with bounded HTTPS metadata/URL-index requests, sequentially,
+identified and cached; no archived content/WARC or PII harvesting. Underlying
+rights and each ATS's own permission still apply. No numeric permitted QPS was
+found. Adopt application ceilings, not provider promises: one deployment-wide
+request, at least 5 seconds between dispatches, 100 total Common Crawl requests
+per UTC month (metadata/counts/retries included), ten data-page dispatches per
+scope/month, and existing 4 MiB/page, 3,000-line, 8 KiB/line bounds. Persist
+budget, pinned cursor, fencing and source-wide cooldown: 403/429 stops for at
+least 24 hours; 503 stops for at least one hour; longer Retry-After wins.
+Uncertain requests consume budget; failures never advance a page. Capped or
+unparsed traversal is not complete. No paid Athena, compute or credit spend.
+
+[Both](https://query.wikidata.org/robots.txt) [Wikidata query hosts](https://query-next.wikidata.org/robots.txt)
+disallow `/sparql`. Wikimedia's [Robot policy](https://wikitech.wikimedia.org/wiki/Robot_policy)
+rule 4 says to honor every directive; the [API Usage Guidelines](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines)
+require that policy for large-scale automatic use. The [SPARQL API page](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/API),
+including its query-next endpoint, supplies no endpoint-specific exception.
+Wikidata company enumeration therefore remains fail-closed:
+`source_unavailable` / `policy_disallowed`, zero query requests, until
+authoritative endpoint-specific permission or a separately evidence-checked
+free permissible dump/API path exists. CC0, another host/User-Agent or the
+existing one-company lookup confers no enumeration permission. Pure Wikidata
+fixtures/schema can proceed; Common Crawl and SQL work do not wait for it.
+The unavailable source stays explicit and unverified; no global/full D-465
+completion claim, founder inquiry or legal-text amendment is authorized.
+
+**Execution:** the [packet](plans/SEARCH-board-discovery.md) preserves the
+original ID, carrier, source scope and every existing owned path (D-223 (5));
+it is neither contracts-only, done nor converted into release. Add one SQL/e2e
+prerequisite before it, with no migration number reserved here, then additional-
+provider catalog, scheduler/index integration and release rows immediately
+after it. Original contracts/parser/transport/durable store/Drizzle/readiness/
+orchestration stay with its builder. Production SQL apply/checksum/schema proof
+precedes schema-dependent landing; building ahead is not landing authority.
+Seven candidate providers are not seven catalog providers: four need typed
+proof/catalog dispatch using the existing readers before admission. Shared
+registry mounting is coordinated under D-314, not taken from the builder.
+Unrelated rows/order/holders remain unchanged. `BOARD_DISCOVERY_ENABLED` stays
+false; independent index/careers switches retain their own release gates.
+
+Recommendation **9/10**: removes the permission/migration dead end without
+stealing published work or weakening source rules. Strongest counterargument:
+a small CDX subset is not global coverage; report capped/incomplete scopes,
+source unavailability, actual proven boards/indexed jobs and read failures,
+never an invented baseline. Human: seekers want real jobs without repeated
+search effort; referrers fear namesake employer claims. Effort reduction and
+uncertainty reduction (`docs/PSYCHOLOGY.md`, Fogg; Hirsh, Mar & Peterson 2012)
+help only with independent identity proof and honest limits. The packet's
+all-audience/language/device/entry/accessibility/network 10/10 precheck and
+signed-in release evidence remain requirements, not scores achieved here.
+No money, price, login, legal, runtime, settings, migration application,
+spending or activation change. All five rows sync through D-468; no new D-ID
+or owner-authored decision is asserted. Affects tasks: SEARCH-board-discovery,
+SEARCH-board-discovery-migration, SEARCH-board-discovery-providers,
+SEARCH-board-discovery-integration, SEARCH-board-discovery-release.
+
+Continuation, December 5, 2026: official unblock takeover `GPT-6.1 Sol · cc84`
+(`829f1822e`) preserves the prior ruling and [PR #2116](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2116),
+integrating current main `4ab03d53676158498eff1e73c71575d093b85c01` in
+`d4846699b`. Current BRIEF/AGENTS/PRD, continuity/collaboration, queue, prior
+#2112/#2116 outcomes and decisions through D-468 were inspected. Independent
+reads of the linked policy/robots/API sources above confirm the same bounded
+disposition: CDX clients have an explicit exception; Wikidata enumeration has
+no established robots exception. No SPARQL query or content harvest was made.
+The three-provider catalog/proof dispatch and seven-provider candidate schemas
+were inspected directly; the added SQL/provider/integration/release carriers
+remain necessary. Finish this docs-only ruling through required CI and the
+unblock report; no source, migration, activation or full-coverage proof follows.
+
+
+## December 5 accepted referral packet implementation receipt (D-456)
+
+Official claim `35bc87fd7`, Codex GPT-6 Cline1 · abbb, on main
+`c5b761ecc830a717df4c54bb48c68d9ac092a685`; current instructions, BRIEF/PRD/AGENTS,
+continuity/collaboration/delegation, queue/packet, prior registration and D-456–D-468
+read. No prior implementation or PR existed for this row. D-456's accepted-view
+boundary permits the name, job link, original note and authorized attachments;
+email, phone, LinkedIn and job ID are absent, so this Tier 2 build omits them.
+Active accepting-account/file proof gates the packet; stale/error/offline views
+hide it. The existing next-step block retains one Mark as referred commit.
+
+The shared builder and client mount remain behind `REFERRAL_PACKET_ENABLED=false`.
+Copy events use fixed names through existing consent gating and contain no field
+values. Existing careers-page discovery is reused, including its independent
+switch and no-link unknown/error behavior. No new API/private field, schema,
+identity, payment, dependency, legal text or live switch changes. This executes
+D-456; it adds no owner ruling or D-ID. Queue scope includes the mount, its proof
+and required entry docs under D-370 full edit rights; synced through D-468.
+
+Red-first missing modules were reproduced. Seven focused suites/126 tests,
+typecheck, production build, design tokens, migration lint, deployment triggers
+and assignment validation pass locally. Browser/full-suite/protected-CI and
+canonical activation proof remain unverified at this checkpoint. Loop L4;
+metric remains median acceptance-to-Referred time after a separate release.
+
+## December 6 Group order foundation execution receipt (D-413/D-475)
+
+Official takeover `98a52d669`, GPT-6.1 Sol · 5dee, preserves the existing
+`GROUP-orders` carrier and [#1634](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1634).
+Main `ff4badbb4` is integrated by `e5c03709f`; BRIEF/PRD/AGENTS, continuity,
+collaboration/delegation, board/packet, 0128 schema/readiness, prior published
+outcome and D-413/D-475–D-477 were inspected. The earlier dependency-only draft
+contains no runtime implementation; the shared contracts and schema now exist.
+
+This executes the existing buyer-owned draft/immutable order contract, with
+transactional awaiting-payment allocations and safe initial/later additions.
+Buyer projections expose no candidate identity binding or account lookup.
+No payment, candidate account, wallet/grant, provider/email, price, policy,
+schema, legal text or switch is changed. Group creation stays off. Exact local
+and MySQL proof belongs to the packet/PR; protected CI and composed acceptance
+remain separate. Loop L6; measure successful additions and recovery, never an
+invented baseline. No new owner ruling or D-ID is asserted. The extra MySQL
+journey and entry/review docs use D-370's edit scope without changing other rows.
+
+## December 7 best referral bets implementation-boundary execution receipt (D-456/D-475)
+
+First integration-scope registration for `MATCH-best-bets`, holder
+`GPT-6.1 Sol · 1967`, checked through D-478. D-475 (4) reopens the D-456 dark
+build; this receipt adds no owner decision or completion/activation proof.
+
+Registered contract: authenticated self-only `GET /api/best-bets`, `private,
+no-store`, rejecting query parameters and caller-supplied actor input. Runtime
+registration and client share `BEST_BETS_ENABLED = false` in `shared/bestBets.ts`;
+off returns 404 before identity/storage reads and shows no UI. No résumé read or
+provider call: use saved role/title, experience-band and location preferences.
+Only listed, source-bound open catalog jobs with one-hour freshness qualify;
+rank deterministically by fit, then current capacity as a tie-break, at most 10,
+with no guarantee of a referral or outcome.
+
+Register mounts on `/explore` (the seeker home destination; `HomeSignedIn`
+redirects there) and `/jobs`, retaining the original referral draft through
+`/start` and existing cost/access checks. Reuse read-only own-employer/block
+exclusions; no identity, money or privacy expansion, schema, migration or new
+environment override. This is a source switch, with no Worker/env-validator
+wiring. Loop L6; measure requests from best bets and referral rate versus search.
+Runtime, local tests, required CI and canonical activation remain **UNVERIFIED /
+in progress**; `MATCH-best-bets-release` retains its own flip gates.
+
+## December 6 referrer-search contract execution receipt (D-460/D-475)
+
+Official takeover `c6fa536b9`, GPT-6.1 Sol · a866, preserves #2154's planning
+checkpoint; integration `09591ed35` includes main `8f9f65e20`. Current instructions,
+board, prior published outcome and decisions through D-478 were inspected.
+Strict consent/card/filter/interest contracts and pure employer/admission/state
+rules implement the existing dark-build decision. They add no route, storage,
+charge, identity method, legal text or activation; runtime creator atomicity and
+semantic anonymity of user prose remain separate API/UI/release obligations.
+Local/required-CI proof belongs to #2154; no new numbered owner decision is asserted.
+
+## December 6 external-posting receiver execution receipt (D-427/D-475)
+
+Official `EXTENSION-handoff` takeover `GPT-6.1 Sol · dbca` preserves the prior
+documentation-only carrier, integrating main `92e826703` at `7c5d62989`.
+Current instructions, continuity/collaboration, queue/packet, previous outcome
+and decisions through D-478 were read. No prior runtime PR existed.
+
+This executes the planned `readExtensionJobUrl` contract and existing prefill
+reader: public HTTPS only, bounded before and after normalization, stripped
+credentials, canonical IPv4/IPv6 safety and saved-work precedence. The existing
+preview remains responsible for DNS, redirects and employer proof; its result
+never authorizes a send. Start preview recovery and the normal sign-in handoff
+remain visible. No money, price, identity, legal text, provider setting,
+migration, dependency or store publication changes. Packaging and extension
+acceptance remain separate. Loop L6; measure successful handoffs without URL
+or identity properties, not an invented baseline. Verification belongs to the
+packet/PR; this is no release claim, new owner ruling or numbered D-ID.
+
+## December 6 private outcome contract execution receipt (D-200/D-426)
+
+Official takeover `Cline GPT-6.1 Sol · 1886`, `331d7129f`, preserves the
+published tests-only checkpoint `48fc7d91d`; main `760b554e9` is integrated at
+`7a399fc8f`. Current build instructions, BRIEF/PRD/AGENTS, continuity,
+collaboration/gate, prior carrier and decisions D-432–D-477 were checked.
+No newer entry changes this child's independent reporting/privacy contract.
+
+`shared/referralOutcomes.ts` supplies strict wire/storage validators, canonical
+whole-body replay bytes and deterministic private/company projections. Removal
+and nonconsent are selected before filtering; public buckets retain the distinct
+three-seeker and three-accepted-referrer floors. The packet locks the additive
+DDL handoff without allocating or executing SQL. This follows the existing
+L3 scope and asserts no new product ruling or D-ID. The source switch stays
+false; no route, database model, lifecycle, money, identity, document, email,
+provider, legal text or production behavior is changed. Red-first import
+failures and 54 passing contract checks are observed; remaining local/required
+CI evidence belongs to the packet and PR. Storage/API/UI/QA/release acceptance
+remains separate. Scope includes source-constant documentation and entry/review
+doc truth under D-370; all unrelated queue rows/order are preserved.
+
+## December 6 deterministic resume-suggestion backend (D-475 execution)
+
+Official takeover `3af29a987`, GPT-6.1 Sol · 83c7, preserves the existing
+`AUTOFILL-contracts-backend` carrier and `be4002b4c` acceptance checkpoint.
+Current-main baseline `3293d1b08`, brief/PRD/instructions, continuity/collaboration,
+board/packet and D-474–D-478 were inspected. The prior carrier contains no
+parser, suggestion contract or route implementation and has no pull request.
+
+This implements the existing owner's default-off, suggestion-only PDF flow:
+strict completed-attachment input, ownership before bytes, durable hourly
+admission and bounded killable parsing. Suggestions preserve uncertainty and
+original facts; there is no external model or automatic profile/request save.
+The additional parser/extraction test paths and entry/environment/review docs
+make the existing slice executable under D-370; no new policy or D-ID is asserted.
+Manual entry, money, identity, legal text, schema and live switches are unchanged.
+Loop L6; the existing UI/release rows retain consent, real upload-to-apply
+journeys, timing, captures and canonical acceptance. Local proof and exact
+required CI are recorded separately; source preparation is not activation.
+
+## December 7 LOC-typeahead implementation receipt (D-464 execution)
+
+Primary `GPT-6.1 Sol · 3e60` took over `9cbc075c0` on
+`agent/queue/loc-typeahead` and integrated fetched main
+`46e2e3c2732bcf0d643af8573e6522473b4d5641` in `e2ebc7273`.
+Its current-instruction preflight read BRIEF/PRD/AGENTS, decisions through
+D-478, BUILD_CONTINUITY/COLLABORATION/DELEGATION/BUGFREE, the search packet,
+gauges, psychology and DESIGN. The prior 22 unique commits contained no
+implementation; the scope block was resolved by [#2129](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2129)
+(`781d738e9`, [CI 47513021883](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47513021883)).
+Gazetteer [#2118](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2118)
+(`63bdb3a75`) and job-place matching [#2186](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2186)
+(`b31e5586d`) are landed; no LOC-typeahead implementation PR exists at this checkpoint.
+The separate SHARE architect work at pushed `896c107cb` remains unlanded,
+without a PR and untouched by this continuation.
+
+This executes D-464's location box and one-box search contract: a public
+read-only `/api/locations?q=` over bundled server-side GeoNames data, strict
+shared suggestions, conservative query parsing and an accessible editable
+picker. The [packet](plans/SEARCH-universal.md#loc-typeahead-implementation-contract-d-464)
+records the 10/10 target, technical bounds, caller ownership and proof still owed.
+The 200-character browser preference accommodates existing qualified labels;
+there is no stored-column, provider, coordinate, dependency, environment,
+auth, money, legal or switch change. Only LOC-typeahead's owned files and
+decision-sync stamp are expanded; other queue rows and ordering stay intact.
+This is implementation preparation under an existing decision, with no new
+owner ruling or D-ID. Loop L6; local runtime tests, browser journeys, measured
+gauges, exact required CI and canonical release proof remain separately pending.
+
+## December 7 Meanwhile release execution ruling (D-200/D-434/D-456/D-475)
+
+Official unblock `c4945cabd`, GPT-6.1 Sol · d3dc, on baseline `7766836c4`,
+checked through D-478. [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122)
+merged final head `4d23027380583af99468bb352d83b262330250fe` as
+`5542d59be2bfec0c328efc15b0fab9ca6904202c`; exact final/merge CI and both deploys
+succeeded. Its [canonical handoff](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122#issuecomment-7442067620)
+records web/API identities and the similar route's 404/no-store. Reconcile only
+`SEEKER-meanwhile` dark implementation as done; retain `SEEKER-meanwhile-release`
+as todo, its carrier `agent/queue/seeker-meanwhile-release` and parent dependency.
+Fixture viewport captures remain useful regression proof, not signed-in or
+enabled canonical acceptance.
+
+The release builder may prepare the branch/PR and preflight while completion is
+held. Preflight verifies real valid target/candidate coverage, fresh matching
+jobs, title/location filters and original-request retention, signed in and out,
+with success/empty/error/offline and keyboard/screen-reader proof at 320/390/1280.
+Source stays `MEANWHILE_ENABLED=false` until the assigned release builder uses
+existing D-200/D-434 authority, after preflight, for the separate verification
+deployment through current green exact required CI, protected merge and normal
+deploy gates. No additional founder or model-specific approval gate is introduced;
+only actual founder-reserved matters require founder action. This docs ruling
+neither changes the switch nor certifies activation. After actual enablement,
+record separate expected canonical frontend/API SHAs, real on-state journey
+captures, and an actual 24-hour production Sentry interval for both releases,
+with UTC start/end, results and rollback decision. The watch starts after the
+enabled deployment; an empty, short or off-state query cannot prove a clean day.
+Failed acceptance returns `MEANWHILE_ENABLED=false` through the normal protected
+rollback path. Ordinary live, CI, money and privacy gates remain; escalate only a
+demonstrated founder-reserved device/account dependency, not missing proof alone.
+
+Explicit production issue-list read access for `skipwait/skipwait-backend` and
+`skipwait/skipwait-webapp` was verified on 2026-12-07; CLI autodetection error 22
+was an unspecified-project input. Select each project explicitly, scope to
+`environment:production`, its expected release and the absolute UTC watch window,
+and inspect the full interval. The bounded probes establish read capability only;
+no issue details, clean-watch result or release acceptance is asserted. Rated
+8/10: this removes circular ordering while retaining the real-journey and full-day
+proof still outstanding. This executes existing decisions; no new owner policy
+or D-ID is added.
+
+## December 7 Meanwhile release preflight and canonical verifier (D-456 execution)
+
+Official takeover `c7ce16584`, GPT-6.1 Sol · 831f, preserves the retained carrier
+and the prior `797b`/`2549` checkpoints. Current-main baseline `00c8584a8`, current
+instructions/BRIEF/PRD, continuity/collaboration/gate, queue/roadmap, psychology,
+the parent #2122 handoff and D-474–D-478 were inspected. Main's dark-implementation
+reconciliation and staged release ruling are retained, not replaced by older notes.
+
+The [sanitized public preflight](../design/goal-ui/captures/seeker-meanwhile/preflight-20261207/README.md)
+records real directory targets but no qualifying job alternative: the observed
+TCS and skipwait.me catalog queries both returned zero eligible open matches.
+Presence is not capacity; public results omit source fetch time. This does not
+claim no real-world vacancies, no source rows or no available employees. The
+source switch remains false; no provider refresh, production seed or changed
+industry is used to manufacture proof.
+
+The existing Live QA modes lack the feature-specific assertions, so this release
+adds a manual read-only `meanwhile` mode, its strict helper and deterministic QA
+tests. Existing Actions secrets stay inside Actions. Real responses drive success;
+network-error/offline injections are labelled, and partial/off-state evidence,
+wrong identity or changing web/API releases cannot certify the matrix. The added
+script/workflow/test and execution/review paths belong to this release under
+D-370's full edit scope. No product behavior, price, money, privacy, legal text,
+schema, provider setting, dependency, secret or activation is changed. Protected
+CI, eligible real-data preflight, actual canonical journeys and the full enabled
+24-hour Sentry interval remain separate requirements. No new policy or D-ID.
+
+## December 7 Group provider funding and claim evidence ruling (D-200/D-407/D-428/D-475)
+
+Official unblock `050a76f14`, GPT-6.1 Sol · 1c86, integrates main `ddfef095b`
+and preserves [draft #1631](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1631)
+and its source `c295df678c51c793f5c36a5c85d8eab65906dfa3`. The
+[provider receipt](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/c295df678c51c793f5c36a5c85d8eab65906dfa3/docs/qa/group-provider-contract.md#2-supported-boundary-and-remaining-provider-contract)
+records the remaining D-413 lifecycle. Its
+[successful CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47579213995)
+proves that source checkpoint, not provider acceptance. This is technical execution
+of existing decisions, with no new owner policy or D-ID.
+
+**Ruling:** continue `GROUP-provider` as `todo` on its existing carrier under
+D-407/D-428/D-475. Unfinished implementation or acceptance does not establish a
+block. No indispensable unavailable capability, required paid setting or actual
+account denial has been demonstrated; do not repark the Group chain at `owner`.
+The current `shared/groupPlanPayment.ts` requires subscription/current-term
+evidence before a recurring component is `paid`; that state cannot stand in for
+preclaim funding. Represent the evidence phases separately:
+
+- Verified funding proves only funds actually received and attributable to an
+  allocation and buyer. It never grants a monthly term or fabricates a subscription,
+  invoice or term. Preserve partial/uncertain funding and refund obligations.
+- Candidate claim must establish independent actual provider subscription, paid
+  invoice and current-term evidence, bound to that allocation and buyer, before
+  grants. The buyer remains the recurring payer; no term begins before claim.
+  Preserve candidate identity/consent, full monthly terms and no proration.
+- Frozen catalog, discounts, founding caps/price locks and refund rights remain.
+  The existing adapter's pre-HTTP plan refusal stays until a supported mapping
+  proves hosted funding, allocation reservation/application, the claim-start first
+  invoice, buyer recurring consent/renewal, refunds, replay and crash recovery for
+  single-band, mixed-band and added-seat orders. Local deterministic contracts
+  and mocked HTTP may proceed; fixtures never prove actual provider support and
+  no provider call may be invented.
+
+Official sources checked 2026-12-07 narrow the options, without proving universal
+Chargebee impossibility:
+
+- [Hosted collect now](https://apidocs.chargebee.com/docs/api/hosted_pages/collect-now.md)
+  collects due invoices and documents no arbitrary funding amount. [Customer collection](https://apidocs.chargebee.com/docs/api/customers/collect-payment-for-customer.md)
+  describes due/unpaid invoices and surplus excess payments; [record excess payment](https://apidocs.chargebee.com/docs/api/customers/record-an-excess-payment-for-a-customer.md)
+  records offline money, not gateway collection. These sources do not establish
+  hosted preclaim funding reserved for each allocation.
+- [Subscription creation](https://apidocs.chargebee.com/docs/api/subscriptions/create-subscription-for-items.md)
+  starts immediately when no start date is supplied and applies available customer
+  balances. [Account hierarchy](https://www.chargebee.com/docs/billing/2.0/customers/account-hierarchy)
+  documents separate payment/invoice owners, select-plan availability and support
+  enablement; neither its necessity nor its availability on this account is proven.
+- [Gifts](https://www.chargebee.com/docs/billing/2.0/subscriptions/gift-subscriptions)
+  exclude Razorpay and activate as non-renewing. [Advance renewals](https://apidocs.chargebee.com/docs/api/subscriptions/charge-future-renewals.md)
+  require an active subscription and enabled feature. None demonstrates the full
+  approved current-catalog/gateway funding-to-claim lifecycle.
+
+A newly proven indispensable founder account, paid capability or setting step is
+separately evidenced and routed at that boundary; no such step is inferred here.
+Preserve applied `0128_group_plan.sql` unchanged. Any genuinely new storage
+obligation follows normal ownership and migration-first coordination. This ruling
+changes no runtime, SQL, provider setting, payment semantics or Group switch and
+neither completes the provider row nor clears its acceptance/release gates.
+
+**10/10 user bar:** the buyer gets the exact bill, no duplicate charge and
+recoverable partially paid allocations; the candidate controls consent and gets
+their own full term on claim. Failures never display an activation that did not
+happen. Existing UI/QA/release rows must prove this for each audience, desktop and
+phone, keyboard/screen-reader users, supported languages/locations and slow or
+offline entry/recovery. No UI change, Gauge score or journey proof is claimed here.
+Rated **9/10**: the strongest counterargument is that a model split could become
+an unused abstraction. The named funding-to-claim proof obligations and continued
+plan refusal constrain that risk; actual provider lifecycle proof is still missing.
+
+Continuation, December 7: official unblock takeover `GPT-6.1 Sol · e164`
+(`3810e6e38`) preserves `1c86`'s ruling `eadf1e11b` and integrates main
+`7012b20cd7753ccaa032bc02e042b4bfdce0b54a` as `c8a3a2f63` on the same
+architect carrier, [PR #1677](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1677).
+The provider's #1631/source/acceptance remain separate. No newer numbered
+decision changes D-413 or the disabled-build authorization through D-478.
+
+Additional official evidence checked 2026-12-07:
+
+- The [advance-payment FAQ](https://www.chargebee.com/docs/billing/2.0/kb/billing/can-i-collect-advance-payment-from-customers-for-multiple-months-and-do-the-billing-monthly-or-quarterly)
+  describes manually added customer credits and says online payment is unsupported
+  for that workflow. This is not a universal claim about every Chargebee API.
+- [Apply payments](https://apidocs.chargebee.com/docs/api/invoices/apply-payments-for-an-invoice.md)
+  selects unused money from actual transactions for an existing invoice. It does
+  not reserve funds for an allocation whose claim-time invoice does not yet exist.
+  [Credits Flexibility](https://www.chargebee.com/docs/billing/2.0/invoices-credit-notes-and-quotes/credit-notes#credits-flexibility)
+  controls automatic balance application; without proven isolation, unrelated
+  invoices or earlier seats' renewals can consume another seat's prepaid funds.
+- [Razorpay Cards](https://www.chargebee.com/docs/payments/2.0/payment-gateways-and-configuration/razorpay-cards)
+  requires a new payment-method setup on checkout or Pay Now for other
+  subscriptions. A saved funding card is not evidence of buyer consent or a
+  usable mandate for independently claim-created subscriptions.
+- The [Advance Invoices guide](https://www.chargebee.com/docs/billing/2.0/invoices-credit-notes-and-quotes/advance-invoices)
+  says basic invoices can be generated by default; scheduling requires support
+  and dunning. The active-subscription/enabled-feature requirement above belongs
+  to `charge_future_renewals`, not every advance-invoice operation. Fixed future
+  invoice dates still do not establish an unknown claim-start term.
+
+These findings strengthen the existing acceptance contract, not an owner/settings
+block or a selected payment architecture. Establish actual provider resources,
+reservation isolation and recurring consent before adding funding models or
+relaxing refusals; a new DTO or mock cannot supply missing provider support.
+Keep the existing task/carrier/dependency and all sales switches unchanged.
+Ruling publication and its focused/required CI are distinct from provider,
+TEST-payment, migration and complete Group release proof.
+
+## December 7 global landing continuation and acceptance recovery (D-200/D-202/D-373 (6))
+
+This dated reconciliation restores the approved landing direction preserved at
+`2fa251e721e1b3f95578804b2002881a139abcc3` together with the later exact-concept
+owner instruction `phonemsg-01M97J2Q9XFY5KK7KECC1V6PGC`, recorded in
+[PR #2321](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2321).
+The later correction governs header, hero, story band, motion and breakpoints:
+preserve black/white, embedded Instrument Sans, the two-line heading, stable
+wordmark/slot geometry, dotted globe, one Search GET to `/explore` and the work-email
+referrer action. The landing photo band, logo grid, proof sections and Ashby hero
+line were deliberately removed; earlier general trust guidance does not restore
+them. `/how-it-works`, crawler-linked company pages and metadata keep their existing
+contracts. This executes existing approval and adds no owner policy or decision ID.
+
+PR #2321 merged final head `1309959223062258ccc5236733dbdc81cae12b9f` as
+`628ede1f847fb6669bc6476ab944428ba486398e` at `2026-12-07T07:16:27Z`.
+Acceptance remains incomplete. Apply `BUILD_CONTINUITY.md` checklist 13 / D-373 (6)
+and the existing docs-only queue rule: correct the existing `LANDING-global-trust`
+row from the wrong `OPS-seo-what-is` packet to its own packet, tier 3→2,
+`in-review`→`todo`, checked D-477→D-478, and fresh uncreated carrier
+`agent/queue/global-trust-landing-acceptance-20261207`. Keep its task ID, FIFO
+position, lane, version, dependencies and existing ownership. Ordinary picker
+claim, protected merge, required CI and canonical acceptance still apply; this
+registration supplies no claim, verdict, completion, runtime fix or activation.
+
+The [reconciled packet](plans/LANDING-global-trust.md) bounds remaining work to one
+responsive query/focus tree, shared `SEARCH_QUERY_MAX`, a universal accessible
+search name with the approved visible placeholder, initial phone h1/unique IDs,
+desktop action/consent clearance and dynamic reduced motion. Correct existing
+trust copy to each reviewer's own acceptance with continuing authorization;
+import current `shared/moneyCopy.ts` lines and retain allowance, first-visibility,
+waiting, decline, withdrawal, refund and reconfirmation qualifications. Do not edit
+money, auth or privacy enforcement. Add exact ownership for the reported critical
+reveal/font diagnosis in `client/index.html` / `client/src/main.tsx`, the two
+existing boot tests, `Home.tsx` and `CookieConsent.tsx`, plus the entry docs. Preserve
+canonical-snapshot/signed-in guards and existing assets; no font or library addition.
+
+The existing demo navigate runner visits portal routes but omits canonical `/`.
+Add `scripts/live-qa-signed-in.mjs` and its existing
+`scripts/liveQaSignedIn.test.ts` to this row's verification ownership solely for
+`/`→own-home checks for the authorized demo seeker/referrer at 1280/390, using
+the current workflow and screenshot artifacts. Source implementation first
+inspects those contracts. D-373/D-374 credential rules remain: no new workflow
+inputs, secret transport, auth methods, email, referral-request send or spend.
+No script is changed by this docs-only registration.
+
+Supplied canonical evidence at `2026-12-07T07:55:06.820Z` reports web/API HTTP 200
+on `628ede1f`, API ready; [main CI 47770505108](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770505108),
+[Pages 47770504976](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770504976)
+and [API 47770505005](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47770505005)
+succeeded. Prior local baseline: 6 files / 46 tests passed, exit 0, on `628ede1f`;
+the exact command is in the packet. These prove the baseline, not the remaining
+repair. Local candidate Search-ready samples were 17922.3/12975.5/7245.7ms; LCP
+was 17804/14376/null ms. The retained script/report confirm the configured
+conditions: 390×844, DPR 1, mobile/touch, 150ms latency, 200,000 B/s down,
+93,750 B/s up, 4× CPU, fresh contexts, disabled cache and blocked service workers.
+Sampling overhead may affect timing; CPU attribution remains unproven. Null baseline
+LCP prevents a valid paired LCP comparison or proven improvement/regression claim.
+Keep the 390px Slow 4G budgets
+unchanged: 150ms, 1.6Mbps down, 750kbps up, 4× CPU, LCP ≤4s, action ≤5s,
+art ≤30KB gzip. Browser/signed-in/performance acceptance and Gauge/Agent scores
+remain unverified; no new runtime test pass is claimed by this documentation.
+Affects tasks: LANDING-global-trust. Growth loops L1/L4; retain existing
+consent-respecting conversion and paid-send measures. No queue promotion, new
+product approval, money/login/legal/schema/deploy change or spending permission.
+
+## December 9 jobs-index release dependency ruling (D-200/D-373/D-475/D-480)
+
+`Cline · fd26` holds official unblock `affe8a4fe` for
+`SEARCH-jobs-index-release` against main
+`2241271122e3e4792e42158ba4323a5356d30c4c`. Current BRIEF/PRD/AGENTS,
+BUILD_CONTINUITY, COLLABORATION, the search packet, release draft
+[#2362](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2362) at
+`b9fb2301e`, and decisions through D-480 were inspected. The December 8
+block `83f940b29` says `SEARCH-board-conditional-reads` is unfinished and no
+packet-owned release work remains. Its premise is stale; that prerequisite's
+status text was never reconciled with its final outcome.
+
+Observed evidence: conditional-reader [PR #2271](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2271)
+merged final head `49ace601170771c3bfce35795cfc05c4bb23d0df` as
+`dcda08d1859d777b1971a0629ceba2cebaca451b` on December 7.
+[Final-head CI 47723209493](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723209493)
+and [main CI 47723791117](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791117)
+passed typecheck, all unit shards, production build and real-MySQL journeys.
+[API deploy 47723791099 / job 146320068166](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791099/job/146320068166)
+records `RUNTIME CONVERGED: release=dcda08d1859d777b1971a0629ceba2cebaca451b state=ready direct_origin=closed`.
+The packet retains the isolated MySQL 12-case atomicity proof and guarded
+provider 200→304 proof; those are sandbox evidence, not a live scheduled 304.
+The merged prerequisite is an ancestor of current main and the canonical ready
+API observed December 9, `f8ef9af5ae617bd540ab97df6739e0642f9e1313`.
+
+Ruling under existing D-200/D-373 (6)/D-475: clear this stale dependency block
+and reconcile only the completed conditional-reader row to `done`. Preserve
+both task IDs, FIFO positions, lanes, carriers and the release's dependency
+edge. Release #2362 remains unfinished on its existing carrier, `todo`, checked
+through D-480; keep it draft while acceptance is incomplete. Add exact release
+ownership for `server/jobsIndex.ts`, `server/jobsIndex.test.ts`,
+`server/jobsIndexSweep.test.ts`, `e2e/jobs-index.e2e.ts`, the decision receipt,
+review ledger and affected product-truth note. These own the release proof the
+existing PR already promises, not a new product or duplicate task.
+
+Next implementation: add and run an isolated real-MySQL regression covering
+concurrent distinct-company admission at the daily boundary, same-source replay,
+rollback, failed ownership proof and switch-off. Run an enabled sandbox sweep
+through the existing catalog sync and real title-search store so
+`software engineer` returns more than two companies; provider fixtures prove
+contracts only, not live permission or complete provider coverage. If that
+regression demonstrates a cap/admission defect, repair only its owning
+`jobsIndex.ts` transaction and focused tests; retain the existing durable audit,
+D-423 admission and source-proof rules. A schema change, if proven necessary,
+requires its own migration-first handoff before schema-dependent landing.
+
+10/10 precheck: first and repeat searches, any supported language, country,
+entry path or device, keyboard/screen-reader and slow/offline use retain genuine
+employer jobs, truthful freshness and usable empty/error/retry states. The
+background index never crawls on page views, invents coverage or changes charges.
+Human: seekers want useful results without uncertainty; referrers expect the
+right employer. Effort reduction and uncertainty reduction (`docs/PSYCHOLOGY.md`)
+serve them only with actual source, cap and recovery proof. Rated 9/10: the
+ruling removes a disproven wait, while the composed proof is still missing.
+
+`JOBS_INDEX_ENABLED` stays false. No runtime, migration, dependency install,
+source-policy exemption, live 304, screenshot, activation, money or 24-hour
+Sentry acceptance is supplied by this docs-only ruling. Local Vitest is
+unavailable because the mandated shared dependency files return macOS EPERM;
+that is a session-local validation limit, not another task block. Protected
+exact-head CI still gates this ruling; final runtime CI, canonical acceptance
+and the 24-hour watch still gate release. Affects tasks:
+SEARCH-jobs-index-release, SEARCH-board-conditional-reads. Growth loop L1.
+
+## December 9 feedback screenshot settlement ruling (D-200/D-472/D-480)
+
+Official unblock `GPT-6.1 Sol · 5764` (`2fe9bce07`) inspected main
+`2241271122e3e4792e42158ba4323a5356d30c4c`, retained API carrier `a7826106e`,
+its `78f5c42af` late-write probe, and the R2/erasure/modal sources. The probe
+models an admissible failure schedule, not a live R2 incident. D-480 (2)(a)'s
+actor checks, private storage, bounded calls and durable deletion obligations
+remain; its 60-second/negative-read settlement mechanism and "no new migration"
+conclusion are replaced below. No owner-controlled deletion promise is weakened.
+
+Primary sources checked 2026-12-09:
+
+- [R2 consistency: negative reads and in-flight writes](https://developers.cloudflare.com/r2/reference/consistency/#negative-reads-and-in-flight-writes)
+  says a timed-out Put may commit after a strongly consistent object 404. A
+  timeout, process lease, abort signal or empty prefix scan is not settlement.
+- [Conditional operations: ambiguous completion](https://developers.cloudflare.com/r2/api/s3/conditional-operations/#reconcile-an-ambiguous-completion)
+  says conditional Put requests may commit after an intervening deletion. A
+  multipart upload ID instead completes only once; completion/abort and removal
+  of that ID are atomic. After `404 NoSuchUpload` for that ID, no pending
+  completion for it can commit. A subsequent Head determines whether its object
+  remains; unique write metadata, not ETag alone, identifies the writer.
+- [S3 compatibility](https://developers.cloudflare.com/r2/api/s3/api/)
+  lists create/part/complete/abort/list-parts support. [Upload guidance](https://developers.cloudflare.com/r2/objects/upload-objects/)
+  allows a final part below 5 MiB, covering the existing 5 MB screenshot cap.
+
+**Selected design:** feedback-only R2 multipart operations with durable receipts
+before image bytes leave the process. Register a fixed private key before
+initiation, admit R2's ID before UploadPart, and save the checked part ETag before
+completion. Retries/recovery use that same ID, key and original bytes. Conditional
+completion/write-id metadata prevent overwrite/misattribution but do not replace
+terminal proof. The generic document Put and its callers remain unchanged.
+
+Cancellation locks the same admission/ownership records, prevents new data-bearing
+operations, settles every admitted ID, then deletes/confirms all committed objects
+under the registered basename. Lost abort/completion ACKs keep recovery open;
+no elapsed time or negative object read closes it. An initializer whose ID was
+never admitted cannot send image bytes, including on a late response after
+cancellation. No retained placeholder replaces deletion. Unknown legacy Put
+receipts are not silently upgraded to multipart settlement.
+
+The [packet](plans/FEEDBACK-give-feedback.md#7-provider-operation-settlement-prerequisite-december-9-2026)
+defines the additive operation contract and crash/late-writer acceptance. Register
+`FEEDBACK-upload-settlement-migration` immediately before `FEEDBACK-api`, dependent
+on the original migration; add its genuine output dependency to the API. Allocate
+SQL's number only when that child checks current reservations; applied 0140 stays
+unchanged. Production migration proof precedes consumers. Preserve the API carrier
+and prior nonce/store work; it also owns the merged modal's acknowledged-session,
+bound-upload-metadata and unchanged-payload retry cutover, not a UI redesign.
+
+**10/10 user bar:** a seeker, referrer or visitor reports a problem with independent
+identity/diagnostics choices, retries without duplicates, and can trust that an
+owned screenshot cannot return after confirmed erasure. Autonomy and uncertainty
+reduction (`docs/PSYCHOLOGY.md`) support this, not a timer-based promise. Rated
+**9/10**: extra provider calls and durable recovery are the cost; deterministic
+interleaving proof, MySQL, separately authorized provider and composed desktop/phone
+acceptance still must establish implementation. No provider request, schema/runtime
+change, activation or live-erasure proof is supplied here. No new price, legal
+text, founder identity/login rule, setting, dependency, key, spending permission
+or D-ID. Affects tasks: FEEDBACK-upload-settlement-migration, FEEDBACK-api,
+FEEDBACK-release. Growth loop L6; protected required CI and release gates remain.
+
+## December 9 full-description release dependency recovery (D-200/D-202/D-373 (6))
+
+Official unblock `GPT-6.1 Sol · b589` (`9462de23a`) checked main
+`2241271122e3e4792e42158ba4323a5356d30c4c`, the actual sources, current packet
+and [merged PR #2280](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2280).
+Its final head `b7803661851c8485fc882933fa630faa928817db` merged as
+`f8ef9af5ae617bd540ab97df6739e0642f9e1313` on December 7. It supplies the
+shared contract, safe-content converter and read-only store, while its own
+handoff explicitly leaves the reader/cache service, route and client integration
+unfinished. Main has no description route or UI mount, and
+`JOB_FULL_DESCRIPTION_ENABLED=false`; foundation CI proves no complete release.
+
+The build row still names the deleted, merged carrier, so the picker can count
+the prerequisite done despite its missing runtime. Apply D-373 (6): change only
+the existing build row's carrier to the checked-absent, unclaimed
+`agent/queue/search-full-description-runtime-20261209`, and check both existing
+rows through D-480. Retain IDs, FIFO positions, statuses, lanes, ownership and
+dependencies. Published foundations and predecessor unpublished work survive;
+only a normal picker claim authorizes the remaining build.
+
+The release's dependency-only report is resolved by this routing correction,
+not by enabling the feature or parking an agent-buildable prerequisite with the
+owner. `SEARCH-full-description-release` stays `todo` and waits on the unchanged
+`SEARCH-full-description` output dependency. Source permissions, sanitization,
+eligibility/cache/API/UI and fallback proof, exact required CI, 1280/390/320
+captures, canonical verification and the scoped 24-hour watch remain unverified
+release obligations. The December 6 workspace ruling grants no expanded scope.
+
+This executes existing authority without a new D-ID, policy, runtime, schema,
+provider/account setting, money, legal, login, switch or spending change.
+Affects tasks: SEARCH-full-description, SEARCH-full-description-release.
+
+## December 9 GROWTH-activation-metric dependency ruling (D-200/D-373 (6))
+
+Official unblock `GPT-6.1 Sol · 4024` checked the current `main`
+`464147b6690ea405d2ccb07319d85a6d52a096d3`, the growth packet and PR #2251.
+The shared migration-preparation repair is in merged PR #2383 (merge
+`f81e12ab9bc079a7685a4fb6d4a3d3c705da0529`; source repair
+`d7b4eb2f…`). Main CI [48304916484](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48304916484)
+passes the base schema, deploy migrations twice with run 2 applying zero,
+drift check, database readiness and 362 journeys. The exact PR #2383 checks
+also pass.
+
+This clears only the dependency-only hold on `GROWTH-activation-metric`. PR
+#2251 remains a draft on its older head/base without fresh resulting-head
+required CI. Its next step is to merge current `origin/main` into the
+existing carrier and pass exact required CI. The earlier candidate failure
+([47975056035](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47975056035))
+is retained as historical evidence: immutable migration 0137 failed during
+E2E preparation before journeys. The weekly report, real/sandbox rows and
+consented first-visit history proof remain separate acceptance obligations;
+no runtime completion, activation or task-done claim is made. Issue #2366
+stays open for its own repair ownership; no duplicate migration or generator
+change is authorized here.
+
+This is a technical routing ruling under D-200/D-373 (6), not a new product
+decision or D-ID. Preserve the task's status, lane, carrier, dependencies and
+`syncedTo: D-480`. Affects task: GROWTH-activation-metric.
