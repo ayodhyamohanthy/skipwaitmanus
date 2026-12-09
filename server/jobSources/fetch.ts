@@ -24,7 +24,7 @@ export const ALLOWED_JOB_SOURCE_HOSTS = [
 export type AllowedJobSourceHost = (typeof ALLOWED_JOB_SOURCE_HOSTS)[number];
 
 export type GuardedFetchFailure =
-  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number }
+  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number; /** Where a refused redirect points (page reads only): never followed here. */ location?: string }
   | { ok: false; reason: "invalid_input" };
 export type GuardedFetchResult = { ok: true; payload: unknown; bytes: number } | GuardedFetchFailure;
 
@@ -108,15 +108,26 @@ export async function fetchGuardedJson(url: string, opts: GuardedFetchOptions): 
  * (one allowlisted host, no redirects, timeout, byte cap) so its company name and website can be read.
  */
 export async function fetchGuardedText(url: string, opts: GuardedFetchOptions & { maxBytes: number }): Promise<GuardedTextResult> {
-  const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "text/html" });
+  const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "text/html", exposeRedirect: true });
   if (!res.ok) return res;
   if ("notModified" in res) return { ok: false, reason: "http_error", status: 304 };
   return { ok: true, text: res.body.toString("utf8"), bytes: res.bytes };
 }
 
+/** A redirect's target as an absolute public https address with no credentials or port, or undefined. */
+function redirectLocation(value: string | null, from: URL): string | undefined {
+  if (!value || value.length > 2_000) return undefined;
+  try {
+    const target = new URL(value, from);
+    return target.protocol === "https:" && !target.username && !target.password && !target.port ? target.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function fetchGuardedBytes(
   url: string,
-  opts: GuardedFetchOptions & { accept: string; maxBytes: number; etag?: string | null }
+  opts: GuardedFetchOptions & { accept: string; maxBytes: number; etag?: string | null; exposeRedirect?: boolean }
 ): Promise<{ ok: true; body: Buffer; bytes: number; etag: string | null } | NotModifiedBoard | GuardedFetchFailure> {
   let parsed: URL;
   try {
@@ -156,7 +167,10 @@ async function fetchGuardedBytes(
   if (response.status === 304 && etag) return { ok: true, notModified: true, bytes: 0, etag };
   if (response.status >= 300 && response.status < 400) {
     await response.body?.cancel().catch(() => undefined);
-    return { ok: false, reason: "redirect_refused", status: response.status };
+    // The redirect is still refused here. A page read is told where it points, so the career reader can decide
+    // whether to ask for that address in its own guarded request (same site only); a board feed read is not.
+    const location = opts.exposeRedirect ? redirectLocation(response.headers.get("location"), parsed) : undefined;
+    return { ok: false, reason: "redirect_refused", status: response.status, ...(location ? { location } : {}) };
   }
   if (!response.ok) {
     await response.body?.cancel().catch(() => undefined);
