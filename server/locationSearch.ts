@@ -6,12 +6,17 @@ const remote: LocationSuggestion = { id: "remote", kind: "remote", label: "Remot
 const suggestion = ({ place, label }: GazetteerMatch): LocationSuggestion => ({ id: `${place.kind}:${place.id}`, kind: place.kind, label });
 const remoteCountry = ({ country }: GazetteerMatch): LocationSuggestion => ({ id: `remote:${country.countryCode}`, kind: "remote", label: `Remote in ${country.name}` });
 
+const scopedCountry = (query: string): string | null => {
+  const words = query.trim().split(/\s+/);
+  return words.length > 2 && words[0].toLowerCase() === "remote" && words[1].toLowerCase() === "in" ? words.slice(2).join(" ") : null;
+};
+
 /** Only the allow-listed projection leaves this server-only index. */
 export async function findLocationSuggestions(query: string, index?: GazetteerIndex): Promise<LocationSearchResponse> {
   const places = index ?? await loadGazetteer();
-  const scoped = /^remote\s+in\s+(.+)$/i.exec(query.trim());
+  const scoped = scopedCountry(query);
   if (scoped) return locationSearchResponseSchema.parse({
-    suggestions: places.search(scoped[1], { kinds: ["country"], limit: LOCATION_SEARCH_LIMIT }).map(remoteCountry),
+    suggestions: places.search(scoped, { kinds: ["country"], limit: LOCATION_SEARCH_LIMIT }).map(remoteCountry),
   });
   const matches = places.search(query, { limit: LOCATION_SEARCH_LIMIT });
   const folded = foldLocation(query);
@@ -32,15 +37,15 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
   const places = index ?? await loadGazetteer();
   for (let size = Math.min(5, tokens.length - 1); size >= 1; size--) {
     const tail = tokens.slice(-size).join(" ");
-    const scoped = /^remote\s+in\s+(.+)$/i.exec(tail);
-    if ((!scoped && size > 3) || (scoped && scoped[1].split(/\s+/).length > 3)) continue;
+    const scoped = scopedCountry(tail);
+    if ((!scoped && size > 3) || (scoped && scoped.split(" ").length > 3)) continue;
     let rest = tokens.slice(0, -size);
     const afterIn = foldLocation(rest[rest.length - 1] ?? "") === "in";
     if (afterIn) rest = rest.slice(0, -1);
     const location = foldLocation(tail);
     if (!rest.length || !foldLocation(rest.join(" ")) || (location.length <= 2 && !afterIn)) continue;
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
-    const found = location === "remote" || places.search(scoped ? scoped[1] : tail, {
+    const found = location === "remote" || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
     }).length > 0;
     if (found) return { query: rest.join(" ").replace(/[,\s]+$/, ""), location };

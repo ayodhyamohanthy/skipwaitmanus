@@ -131,7 +131,7 @@ Exact repair candidate `02ed353cf` passed [all required CI](https://github.com/a
 - **Guardrails (`D-176` / `D-086`):** Omit Vibecode's `(Verified insiders)` / `(Pool + Meanwhile)` chip suffixes and `[Insiders]` / `[Open pool]` directory badges (`D-176`), omit hardcoded waiting counts, and keep `MEANWHILE_ENABLED` copy strictly scoped to real active server data when its separate switch flips.
 
 ## Status
-- LOC-typeahead: implementation checkpoint — Cline GPT-6 · a4b9 — 2026-12-09 — [PR #2313](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2313): endpoint, server inference and Explore/active/fallback jobs combobox built; direct real-code gazetteer/HTTP/component assertions and design audit pass. Root typecheck fails on inaccessible shared dependencies (Vitest/wouter/lucide); standard suite/build, viewport/canonical and exact CI remain unverified; E2E prerequisite #2366 remains open.
+- LOC-typeahead: implementation checkpoint — Cline GPT-6 · a4b9 — 2026-12-09 — [PR #2313](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2313), `cfb350b1b` [CI 48198225509](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48198225509) passes typecheck/build and all unit shards; real component 1280/390/320 captures show 44/48px inputs, no overflow/page errors and keyboard selection/clear. CodeQL scoped-Remote regex replaced by token parsing with direct regression proof; new exact CI owed. Shared E2E #2366 and full-app/canonical acceptance remain unverified.
 
 ### Prior dated receipts
 

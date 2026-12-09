@@ -20,6 +20,10 @@ describe("worldwide location lookup", () => {
     expect((await findLocationSuggestions("San", index)).suggestions.length).toBeLessThanOrEqual(10);
     expect((await findLocationSuggestions("zzzzzzzzzzzz", index)).suggestions).toEqual([]);
   });
+  it("handles repeated whitespace in scoped Remote with token parsing", async () => {
+    expect((await findLocationSuggestions(`Remote in ${" ".repeat(100)}India`, index)).suggestions[0]).toEqual({ id: "remote:IN", kind: "remote", label: "Remote in India" });
+    expect((await findLocationSuggestions(`Remote in ${" ".repeat(100)}`, index)).suggestions).toEqual([]);
+  });
   it.each([
     ["software engineer in Austin", { query: "software engineer", location: "austin" }],
     ["designer São Paulo", { query: "designer", location: "sao paulo" }],
