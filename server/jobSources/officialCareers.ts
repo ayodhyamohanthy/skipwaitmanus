@@ -4,6 +4,19 @@ import { careerBoardFound, careerTargetOf, probeCareerBoard, type CareerTarget }
 import { pageLinks, parseCareerPage } from "./careerPage";
 import { permittedCareerRead } from "./careerRead";
 
+/** The company's own site answered that it will not serve this page to us: 401, 403 and 451 refuse, 404 and 410 have nothing. */
+const REFUSED_OR_MISSING = new Set([401, 403, 404, 410, 451]);
+/**
+ * D-500: a guessed official page that answered, for good, that there is nothing here for us to read: robots.txt
+ * disallows it, the host does not resolve or redirects, or the site refuses our crawler (a 403 on robots.txt, as
+ * www.swiggy.com answers). A retry cannot change any of these, so the page is skipped and the lookup settles on
+ * the boards that did answer. Only a read a retry could fix (a timeout, a 5xx, a broken page) leaves it "degraded".
+ */
+export function nothingToReadHere(page: { reason: string; status?: number }): boolean {
+  if (page.reason === "refused_host" || page.reason === "unsafe_destination" || page.reason === "redirect_refused") return true;
+  return page.reason === "http_error" && page.status !== undefined && REFUSED_OR_MISSING.has(page.status);
+}
+
 export async function probeOfficialCareers(io: BoardIo, company: DiscoveredCompanyRef, onProbe: (probe: BoardProbe) => void = () => undefined): Promise<BoardProbe[]> {
   const results: BoardProbe[] = [];
   const emit = (probe: BoardProbe) => { results.push(probe); onProbe(probe); };
@@ -20,7 +33,7 @@ export async function probeOfficialCareers(io: BoardIo, company: DiscoveredCompa
     try {
       const page = await permittedCareerRead(io, url, "text");
       if (!page.ok) {
-        if (page.reason !== "refused_host" && !(page.reason === "http_error" && page.status === 404) && page.reason !== "unsafe_destination" && page.reason !== "redirect_refused") {
+        if (!nothingToReadHere(page)) {
           incomplete = true;
           emit({ status: "failed", reason: page.reason });
         }

@@ -46,6 +46,17 @@ export const careerBoardFound = (target: { provider: DiscoveredJobProvider; boar
   status: "found", ...target, jobs: board.jobs, ...(company ? { officialLink: true } : {}),
   evidence: { name: board.name, website: company ? `https://${company.domain}` : board.website, jobHosts: [] },
 });
+/**
+ * D-500: a first read that answers, for good, that no board is served at this address: robots.txt refuses us, the
+ * feed is missing or gone, or the tenant's host redirects away (Recruitee sends every unknown tenant's robots.txt
+ * to recruitee.com/careers_not_hosted). A retry cannot change any of these, so the board is absent. Reading them
+ * as "failed" made the whole lookup "degraded" ("we couldn't reach the careers board just now") for every company
+ * without a board, so the honest "none" answer and its request button were never reached.
+ */
+export function noBoardHere(response: { reason: string; status?: number }): boolean {
+  if (response.reason === "refused_host" || response.reason === "redirect_refused") return true;
+  return response.reason === "http_error" && (response.status === 404 || response.status === 410);
+}
 export async function probeCareerBoard(io: BoardIo, target: CareerTarget, company: DiscoveredCompanyRef): Promise<BoardProbe> {
   const { provider, token, boardUrl } = target;
   if (!tokenPattern.test(token)) return { status: "failed", reason: "invalid_input" };
@@ -59,8 +70,7 @@ export async function probeCareerBoard(io: BoardIo, target: CareerTarget, compan
       : provider === "teamtailor" ? `${origin}/jobs.rss` : `${origin}/api/offers/`;
     const xml = provider === "personio" || provider === "teamtailor";
     const response = await permittedCareerRead(io, feed, xml ? "text" : "json");
-    if (!response.ok) return response.reason === "refused_host" || response.reason === "http_error" && response.status === 404
-      ? { status: "absent" } : { status: "failed", reason: response.reason };
+    if (!response.ok) return noBoardHere(response) ? { status: "absent" } : { status: "failed", reason: response.reason };
     let board: CareerBoard;
     if (xml && "text" in response) board = provider === "personio" ? parsePersonioBoard(response.text, origin) : parseTeamtailorBoard(response.text);
     else if ("payload" in response) {
