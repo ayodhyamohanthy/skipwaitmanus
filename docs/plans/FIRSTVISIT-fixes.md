@@ -129,6 +129,8 @@ After the seeker marks Hired, the referrer's thread shows "This thread isn't ava
 ### 2.23 `FIRSTVISIT-chat-live` (Tier 2)
 A message didn't appear on the other person's open conversation within 45 s, either direction, until reload. Poll the open thread (React Query `refetchInterval`, a few seconds while visible, paused when hidden) or use the existing worker; no new dependency without approval.
 
+Status (`FIRSTVISIT-chat-live`, Claude Fable 5.2 · 7f9b, Dec 9 2026): built on `agent/queue/firstvisit-chat-live`, in review. An open thread asks for new messages every 5 s while the page is visible and online (`client/src/pages/conversation/useLiveMessages.ts`, no new dependency); the refresh carries `?poll=1`, the same authorised read that skips only the conversation-viewed activity row (`server/conversationPoll.test.ts`). A refresh never undoes a message just sent. Not changed: a status change (Accepted to Referred, and later ones) still reaches the other person's open page only on reload; this row covers messages.
+
 ### 2.24 `FIRSTVISIT-language-switch` (Tier 2)
 With español chosen, five screens stayed English. Offer only languages whose translations exist (D-093 language row stays the owner's), or hide the switch; never a setting that does nothing (D-153).
 
