@@ -371,6 +371,7 @@
         "drizzle/deploy/",
         "server/schemaReconcile.ts",
         "client/src/pages/goal/settings/",
+        "server/routers.ts",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B6. Reproduce first, then fix. Migration, if needed, additive and contract-first.",
@@ -478,6 +479,7 @@
         "client/src/lib/clarity.test.ts",
         "client/src/components/CookieConsent.tsx",
         "client/src/components/CookieConsent.test.tsx",
+        "client/src/main.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet A5. Reproduce first, then fix.",
@@ -498,6 +500,10 @@
         "client/src/pages/goal/referrer-home/",
         "server/db.ts",
         "server/referrerImpact.test.ts",
+        "client/src/components/referrer-home/",
+        "client/src/pages/referrerHomeCapacityTruth.test.tsx",
+        "client/src/pages/referrerHome.test.tsx",
+        "server/referrerHome.ts",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet A4. Reproduce first, then fix.",
@@ -518,6 +524,19 @@
         "server/db.ts",
         "server/coverageDelivery.ts",
         "server/alertWords.test.ts",
+        "server/referralTimers.ts",
+        "server/privateReferralRoutes.ts",
+        "shared/alertCopy.ts",
+        "shared/alertCopy.test.ts",
+        "server/db.askExpiry.test.ts",
+        "server/db.coverageDelivery.test.ts",
+        "server/db.legacyExpiryNotice.test.ts",
+        "server/db.personalLinkAsk.test.ts",
+        "server/db.referralPassReopen.test.ts",
+        "server/db.referralTimerLapses.test.ts",
+        "server/db.referralTimers.test.ts",
+        "server/referrerOneClickReview.test.ts",
+        "shared/moneyCopy.item7.test.ts",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet A6. Reproduce first, then fix.",
@@ -538,6 +557,7 @@
         "client/src/pages/explore/useAskComposer.tsx",
         "client/src/pages/explore/",
         "client/src/components/requests/AskInviteSheet.tsx",
+        "client/src/pages/Ask.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B1. Reproduce first, then fix.",
@@ -558,6 +578,7 @@
         "client/src/components/goal/GoalShell.tsx",
         "client/src/lib/seo.ts",
         "client/src/pages/goal/",
+        "client/src/test/goalPageContract.ts",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B7. Reproduce first, then fix.",
@@ -580,6 +601,10 @@
         "client/src/pages/explore/CompanyJobs.tsx",
         "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
         "client/public/",
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "client/src/pages/goal/how-it-works/landingFooterBadges.test.tsx",
+        "scripts/prerender-public-pages.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B8. Reproduce first, then fix.",
@@ -602,6 +627,8 @@
         "server/chatMoneyGuard.test.ts",
         "shared/chatMoneyGuard.ts",
         "client/src/pages/conversation/",
+        "server/privateReferralRoutes.ts",
+        "server/safetyRoutes.ts",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B4-5. Reproduce first, then fix.",
@@ -649,6 +676,8 @@
         "client/src/pages/Appeal.tsx",
         "client/src/App.tsx",
         "client/src/pages/goal/admin-ops/",
+        "server/_core/index.ts",
+        "client/src/pages/Guidelines.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B9. Reproduce first, then fix.",
@@ -671,6 +700,9 @@
         "client/src/pages/Status.tsx",
         "client/src/App.tsx",
         "client/public/llms.txt",
+        "shared/publicRoutes.ts",
+        "shared/sitemap.ts",
+        "scripts/prerender-public-pages.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B10. Reproduce first, then fix.",
@@ -688,9 +720,14 @@
       "syncedTo": "D-490",
       "dependsOn": [],
       "owns": [
-        "client/src/pages/guides/",
         "client/src/App.tsx",
-        "client/public/sitemap.xml",
+        "client/src/content/guides.ts",
+        "client/src/pages/ReferralMessageBuilder.tsx",
+        "shared/referralMessageTemplates.ts",
+        "shared/referralMessageTemplates.test.ts",
+        "shared/publicRoutes.ts",
+        "shared/sitemap.ts",
+        "scripts/prerender-public-pages.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B11. Reproduce first, then fix.",
