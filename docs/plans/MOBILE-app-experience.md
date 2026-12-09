@@ -193,7 +193,30 @@ network and other languages remain unverified as recorded in the candidate's
 capture receipt. This handoff applies the existing device gate; it changes no
 runtime, switch or release requirement.
 
+## MOBILE-install-everyone (Tier 2, v1, D-488)
+
+Owner, Dec 9 2026: "whoever visits skipwait.me encourage them to save on their homescreen if its mobile users". This widens `MOBILE-install`, which asks only after a first success, so every phone visitor is offered it, without taking the first screen from the search.
+
+**The person:** a phone visitor, often arriving from a shared link, who wants to know in seconds whether anyone can refer them. They fear spam, and an "install our app" wall before they have seen anything reads as spam. Behavioural principle: the reciprocity of value first. Ask after the person has had a win, with an easy no (`docs/PSYCHOLOGY.md`). An ask on first paint is the classic install anti-pattern, and it would break the D-414 one-goal screen and the D-442 30-second win.
+
+**What every phone visitor gets** (not on desktop, not when the app is already installed, i.e. `display-mode: standalone` or `navigator.standalone`):
+1. **A slim, dismissible one-line bar**, "Save SkipWait to your home screen" with an Add button and a close button.
+   - **When it appears:** after the visitor's first search that shows results, or at the start of their second visit, whichever comes first. Signed in or not.
+   - **Where it never appears:** on first paint, over the primary action, during sign-in, a code entry, checkout or an open dialog (the cookie notice finishes first).
+   - **Add:** on Android Chrome it calls the saved `beforeinstallprompt`. On iOS Safari it opens the existing two-step sheet (Share, then Add to Home Screen). On browsers with neither, the bar is never shown.
+   - **Close:** the bar stays away for 30 days on that browser. Blocked storage fails closed, so the bar is never shown rather than repeated.
+2. **The existing once-only sheet after a first success** (a request sent or a referral accepted) stays as built, unless the bar was dismissed in the last 30 days.
+3. **A permanent "Add to home screen" item** in the phone menu or account menu, so a person who closed the bar can still find it.
+
+**Fit:** at most 44px tall, inside the safe area, above the bottom bar, never covering a commit button. 320 and 390 captures. Screen-reader label, keyboard focus and Escape. Reduced motion means no slide.
+
+**Measure (D-457, consent-respecting):** events for install bar shown, Add tapped, installed (`appinstalled`) and closed. Review after 14 days. If landing-to-search on phones drops by more than 2 percentage points against the 7 days before, go back to after-success only.
+
+**Rollback:** the bar sits behind its own constant, `MOBILE_INSTALL_BAR`, which ships true only in the release PR after captures and journeys. Setting it to false leaves the after-success sheet unchanged.
+
 ## Status
+
+- Dec 9 2026 (D-488): registered `MOBILE-install-everyone` after `MOBILE-install-release`. Every phone visitor is offered the home-screen save, after their first search with results or on their second visit, never on first paint (Claude Code).
 - MOBILE-install-release: owner — GPT-6.1 Sol · 95af — 2026-12-05 — preserved draft [#2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099), exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299) green (7 install scenarios, 201 journeys); founder install/reopen, canonical release journeys and 24-hour Sentry watch unverified; main switch off.
 - MOBILE-device-native-release: in progress — GPT-6.1 Sol · 6873 — 2026-12-04 — dormant phone-only/share/haptic repairs and local 320/390/1280 fixture proof in draft PR https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2101; focused143/neighbors74/typecheck green; full gate pending; switch+manifest off; founder Android, canonical journeys and 24h Sentry unverified.
 - MOBILE-app-shell-release: done — Claude Code · 331c took over 2026-12-03 (after Claude Code · fd49 and Cline · 885a) — branch agent/queue/mobile-app-shell-release. `MOBILE_APP_SHELL` is true in `shared/mobileApp.ts`, with false as the rollback; the pins failed red first (2 failing with the switch off). Two defects the journeys found are fixed, each red first: (1) on a phone, a tab restored its scroll through the page's smooth scrolling, so returning to Find glided several hundred pixels on every switch; it is now instant (`mobileAppShell.ts`); (2) signed-out `/jobs` in the shell lost the website header's Sign in (the `company-jobs` e2e caught it at 320/360/390); the page's own account slot now sits beside Roles and Openings (`DiscoveryFrame.tsx`). On detail screens the phone top bar trades the Give a referral door for the back arrow so it fits 320 px (`GoalShell.tsx`, from Claude Code · fd49). `e2e/mobile-app-shell-release.e2e.ts` runs the built bundle with the released switch against MySQL 8 at 390x664 and 320x568, and passed locally: signed out (landing → search → Find; `/jobs` back to Find; My referrals asks to sign in), seeker (request from Find → My referrals by tab with no reload; pull to refresh online and offline; Inbox; Find returns to its scroll; Alerts and Roles back arrows; the conversation keeps its own back link), and referrer (home → Queue by tab → accept → conversation → its own back link; Impact back to Queue). Every phone screen has 0 px horizontal overflow, bottom-bar targets of at least 44 px, no footer landmark, and a visible keyboard focus ring on the tabs. At 1280, 15 routes (signed out, seeker, referrer) are byte-identical with the switch on and off. `e2e/mobile-v2-release.e2e.ts` also passes with the shell on. [Captures](../../design/goal-ui/captures/mobile-app-shell-release/). Still unverified: a physical phone (touch pull, safe areas, view transitions), a slow network, other languages, the live demo-account journeys on skipwait.me, and the 24-hour Sentry watch after release. Known and unchanged: at 320 px a verified referrer's five bottom-bar items wrap "My referrals" onto two lines.

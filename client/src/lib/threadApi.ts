@@ -197,8 +197,9 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
   };
 }
 
-export async function loadConversation(requestId: number, getToken: TokenGetter): Promise<{ messages: ThreadMessage[]; referenceId: string | null }> {
-  const payload = parse(conversationSchema, await authedFetch(`/api/company-referrals/${requestId}/conversation`, getToken));
+/** `poll` marks the open page's periodic refresh (FIRSTVISIT-chat-live): the same read, not logged as a fresh view. */
+export async function loadConversation(requestId: number, getToken: TokenGetter, options: { poll?: boolean } = {}): Promise<{ messages: ThreadMessage[]; referenceId: string | null }> {
+  const payload = parse(conversationSchema, await authedFetch(`/api/company-referrals/${requestId}/conversation${options.poll ? "?poll=1" : ""}`, getToken));
   return { messages: (payload.messages ?? []).map(message => ({ id: message.id, body: message.body, isMine: message.isMine, createdAt: message.createdAt })), referenceId: payload.referenceId ?? null };
 }
 
