@@ -332,6 +332,29 @@
       "epic": "P0-email-code"
     },
     {
+      "id": "P0-referrer-prefs-prompt",
+      "title": "P0: referrer home and setup ask for referral preferences again after they are saved",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-referrer-prefs.md",
+      "tier": 2,
+      "lane": "p0-referrer-prefs-prompt",
+      "branch": "agent/queue/p0-referrer-prefs-prompt",
+      "status": "todo",
+      "syncedTo": "D-492",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+        "client/src/components/referrer-home/referrerData.ts",
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/goal/referrer-home/",
+        "docs/plans/P0-referrer-prefs.md"
+      ],
+      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492). Reproduce with a failing page test first. hasPreferences from saved areas; home and setup summary tell the truth; sign-in destination and referrerSignIn.ts unchanged (D-030).",
+      "epic": "P0-referrer-prefs"
+    },
+    {
       "id": "AUDIT-referrer-code-help",
       "title": "Sign-in code screens (seeker and referrer): resend with a 30 s countdown and a 'sent again' line, spam/quarantine hint, honest contact step, shared with /verify",
       "row": "ROADMAP",
