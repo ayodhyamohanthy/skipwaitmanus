@@ -136,4 +136,4 @@ Stop if `LOC-gazetteer` lands without coordinates and its owner declines ruling 
 ## Status
 
 - MOBILE-near-me: todo (packet D-468, Dec 4 2026)
-- MOBILE-near-me-release: todo
+- MOBILE-near-me-release: todo — D-494 (Dec 9): the real-phone tap in section 9 no longer gates the flip (emulation or device-cloud proof, as D-486 (4)). The owner's yes on the Privacy sentence still does.
