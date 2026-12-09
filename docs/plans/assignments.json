@@ -752,6 +752,9 @@
         "scripts/branch-cleanup.mjs",
         "scripts/release-captures.mjs",
         "scripts/classifyCiChange.mjs",
+        "scripts/classifyCiChange.test.ts",
+        "scripts/provenanceGitOutput.mjs",
+        "scripts/provenanceGitOutput.test.ts",
         "scripts/deployWebCatchUp.mjs",
         "docs/plans/PROCESS-git-stdout-bounds.md",
         "docs/plans/assignments.json"
