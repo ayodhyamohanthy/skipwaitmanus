@@ -9,8 +9,11 @@ import { LandingFooter } from "../how-it-works/LandingProofSections";
 import { GlobalLandingTrust } from "./GlobalLandingTrust";
 import { LandingHeader, LandingHero } from "./GlobalLandingHero";
 import { LandingFaq } from "./LandingFaq";
+import { useLandingArrival } from "./useLandingArrival";
 
 export default function GoalMobileLanding() {
+  // BUG-2386: the same arrival as the desktop landing. Without it a phone opened /#how-it-goes on the hero.
+  useLandingArrival();
   return (
     <div className="sw-landing min-h-screen bg-white font-g-sans text-g-ink" data-testid="goal-mobile-landing">
       <LandingHeader />
