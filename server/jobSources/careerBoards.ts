@@ -43,7 +43,7 @@ export function careerTargetOf(url: string): CareerTarget | null {
   return careerTargets(token).find(target => target.provider === provider) ?? null;
 }
 export const careerBoardFound = (target: { provider: DiscoveredJobProvider; boardUrl: string }, board: CareerBoard, company?: DiscoveredCompanyRef): BoardProbe => ({
-  status: "found", ...target, jobs: board.jobs,
+  status: "found", ...target, jobs: board.jobs, ...(company ? { officialLink: true } : {}),
   evidence: { name: board.name, website: company ? `https://${company.domain}` : board.website, jobHosts: [] },
 });
 export async function probeCareerBoard(io: BoardIo, target: CareerTarget, company: DiscoveredCompanyRef): Promise<BoardProbe> {
@@ -87,6 +87,7 @@ export async function probeCareerBoard(io: BoardIo, target: CareerTarget, compan
         pageSize = page.jobs.length;
       }
     }
+    if (!target.officialLink && board.jobs.length === 0) return { status: "absent" };
     if (!board.name && !target.officialLink) {
       const page = await permittedCareerRead(io, boardUrl, "text");
       if (!page.ok || !("text" in page)) return { status: "failed", reason: "evidence_unavailable" };
