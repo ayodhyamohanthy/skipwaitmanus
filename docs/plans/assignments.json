@@ -11376,17 +11376,18 @@
       "packet": "docs/plans/D-048-retire.md",
       "tier": 2,
       "lane": "d048-kit-saved-alerts",
-      "branch": "agent/queue/d048-k-kit-saved-alerts",
+      "branch": "agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1",
       "status": "todo",
-      "syncedTo": "D-477",
+      "syncedTo": "D-480",
       "dependsOn": [],
       "owns": [
         "client/src/components/alerts/SavedAlerts.tsx",
         "client/src/components/alerts/savedAlerts.test.tsx",
         "client/src/pages/alertsGoal.test.tsx",
-        "client/src/test/goalDesignRatchet.baseline.json"
+        "client/src/test/goalDesignRatchet.baseline.json",
+        "client/src/components/goal/goalBoundary.test.ts"
       ],
-      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalAlerts (released `alerts`) renders <SavedAlerts> on its Saved view; the list rows, empty card, new-alert form and its buttons are kit Panel/Button/field, so the tab looks Kit v4 inside a goal page. Design call: the goal list-row, empty and inline-form treatment for saved alerts.",
+      "note": "December 9 D-373(6) recovery: #2223/988985cf2 merged captures, QA and planning only; current SavedAlerts.tsx still imports Kit Button/Panel/field. Fresh carrier retains the unfinished runtime and all before/after, behavior, offline, boundary and canonical acceptance in docs/plans/D-048-retire.md. Goal boundary registration is the exact already-specified packet target, now in owns. Original scope: Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalAlerts (released `alerts`) renders <SavedAlerts> on its Saved view; the list rows, empty card, new-alert form and its buttons are kit Panel/Button/field, so the tab looks Kit v4 inside a goal page. Design call: the goal list-row, empty and inline-form treatment for saved alerts.",
       "epic": "D-048-p3"
     },
     {
@@ -15863,9 +15864,9 @@
       "packet": "docs/plans/ALERTS-referrer-joins.md",
       "tier": 2,
       "lane": "alerts-ui",
-      "branch": "agent/queue/alerts-ui",
+      "branch": "agent/queue/alerts-ui-runtime-20261209-fef1",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [
         "ALERTS-contracts",
         "D-048-K-kit-saved-alerts"
@@ -15877,11 +15878,16 @@
         "client/src/pages/goal/alerts/GoalAlerts.tsx",
         "client/src/pages/explore/SaveSearchAlertButton.tsx",
         "client/src/pages/explore/saveSearchAlertButton.test.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/alertsGoal.test.tsx",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/ALERTS-referrer-joins.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3), packet §4. Goal primitives only, 44px phone tap targets, 0px overflow at 320/390/1280; hidden while ALERTS_DIGEST_ENABLED is false."
+      "note": "December 9 execution repair: this row's former carrier contains only claims and dependency/scope recovery, not UI runtime. Fresh runtime carrier prevents that docs merge from marking UI done. Keep both existing dependencies, including the unfinished SavedAlerts Goal retirement restored after partial #2223. Added exact /explore and /jobs mounts plus their existing behavioral tests; backend CRUD response contracts must be checked before networking. D-475 (3), packet §4. Goal primitives only, 44px phone tap targets, 0px overflow at 320/390/1280; hidden while ALERTS_DIGEST_ENABLED is false."
     },
     {
       "id": "ALERTS-referrer-joins",

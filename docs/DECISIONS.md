@@ -3050,3 +3050,41 @@ release obligations. The December 6 workspace ruling grants no expanded scope.
 This executes existing authority without a new D-ID, policy, runtime, schema,
 provider/account setting, money, legal, login, switch or spending change.
 Affects tasks: SEARCH-full-description, SEARCH-full-description-release.
+
+## December 9 saved-alerts output recovery (D-200/D-202/D-373 (6)/D-475)
+
+Official `ALERTS-ui` takeover `165d16ed6`, `Cline GPT-6 · fef1`, inspected main
+`54d052591649063f443dbccb365dc81df33d5589`, current instructions/decisions
+through D-480, both alerts/retirement packets, shared contracts, Goal design
+and [merged #2223](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2223)
+(head `148f5b6c2`, merge `988985cf2`). Its actual file list contains captures,
+fixtures, QA and planning, while its body leaves implementation/acceptance
+unfinished. Current `SavedAlerts.tsx` still imports Kit Button/Panel/field;
+`GoalAlerts` still mounts it. A merged carrier is not its required Goal output.
+
+Apply the existing D-373 (6) continuation rule: retain the retirement row's ID,
+FIFO position, lane, tier, `todo`, dependencies and prior evidence, and restore
+its checked-absent carrier
+`agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1`. Its packet already
+requires `client/src/components/goal/goalBoundary.test.ts`; add that exact path
+to owns. Preserve every behavior assertion, before/after capture and canonical
+acceptance. No implementation is taken from another holder or supplied here.
+
+Retain both `ALERTS-ui` dependencies and give its still-unbuilt runtime the
+checked-absent `agent/queue/alerts-ui-runtime-20261209-fef1` carrier so this
+recovery merge cannot falsely complete the downstream row. Add only the exact
+existing `/explore` and `/jobs` mounts and their tests named in the updated
+packet; preserve all other row fields/order and stamp these two D-480. Backend
+CRUD response semantics remain integration work, never guessed from row types.
+Both new carriers still require their own normal picker claim.
+
+Human: returning seekers want control and retained searches without false success
+or spam. Effort reduction and autonomy (`docs/PSYCHOLOGY.md`) justify preserving
+real dependencies and exact filters. The 10/10 target remains all audiences,
+entry paths, countries and supported languages, keyboard/screen-reader and
+320/390/1280, with honest loading/empty/error/slow/offline recovery and no
+unconfirmed write. Rated 9/10 for truthful execution; the strongest limitation
+is that a queue repair supplies no UI or delivery. Runtime, captures and
+canonical acceptance remain unverified. `ALERTS_DIGEST_ENABLED=false`; no new
+product, API, schema, provider, money, price, legal, login or spending change.
+Affects tasks: D-048-K-kit-saved-alerts, ALERTS-ui. Growth loops L1/L6.

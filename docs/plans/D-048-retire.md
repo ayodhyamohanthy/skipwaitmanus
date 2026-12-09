@@ -423,6 +423,31 @@ This row authorizes the Goal list-row, empty-state and inline-form design call u
 
 **Observed prerequisite validation (before this docs refresh):** `pnpm check` exited 0; four focused files / 79 tests passed, including `savedAlerts`, `alertsGoal`, ratchet and `liveQaSignedIn`; `git diff --check` exited 0. These are prerequisite results, not fresh post-implementation verification. Current-integrated-shell before capture, implementation, after captures, current-head required CI and canonical signed-in acceptance remain pending; no completion is claimed.
 
+### December 9 Saved Alerts runtime continuation (D-373 (6))
+
+The official `ALERTS-ui` takeover `165d16ed6`, `Cline GPT-6 · fef1`, inspected
+main `54d052591649063f443dbccb365dc81df33d5589` and the actual
+[merged #2223](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2223), head
+`148f5b6c2`, merge `988985cf2`. Its file list contains before captures, fixtures,
+QA scripts, packet/registry changes and live-runner fixes; its body explicitly
+leaves implementation and acceptance unfinished. Current
+`client/src/components/alerts/SavedAlerts.tsx` still imports Kit `Button`,
+`Panel` and `field` and is mounted by released `GoalAlerts`. This is an
+unfinished dependency, not proof of completed retirement.
+
+Restore only this existing row's carrier to the checked-absent
+`agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1`, retain `todo`, its
+FIFO position/lane/dependencies and all prior evidence, and stamp D-480. Add
+`client/src/components/goal/goalBoundary.test.ts` to `owns` because the packet already
+requires that exact boundary registration. No source ownership is taken here;
+a normal picker claim still precedes runtime work. Keep every ported assertion,
+before/after viewport check and canonical acceptance above. The new carrier
+prevents merged planning from again hiding unfinished output. The downstream
+alerts packet preserves its existing output dependency and gains only its exact
+search-result mount paths. No runtime, UI redesign, copy, API, auth, money,
+feature switch, migration or deployment changes in this correction.
+
+
 ## 6. What this packet does not decide
 
 - **Order in the list.** Retirement and the gate are new work and sit last (FIFO). Only the release rows moved (D-332 (2)).
@@ -565,7 +590,7 @@ required CI/build, 1280/390 captures and canonical acceptance remain unfinished.
 
 ## Status
 
-- D-048-K-kit-saved-alerts: in progress — GPT-6.1 Sol · dd2c — 2026-12-06 — takeover [`75c116311`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/75c116311); integrated main `9bbe35a94`; implementation and full acceptance pending, registry remains `todo`.
+- D-048-K-kit-saved-alerts: runtime continuation restored — Cline GPT-6 · fef1 — 2026-12-09 — partial #2223/`988985cf2` retains before captures and QA only; fresh `agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1` restores the unfinished Goal migration, unchanged behavior and viewport/canonical proof; `todo`, no new runtime.
 - D-048-K-kit-plans-legacy: boundary checkpoint — GPT-6.1 Sol · 0278 — 2026-12-06 — PR #2141, takeover `8dfb23fb9`, integrated HEAD `96a9a7bcd`; `c52f88054` checkout implementation/tests preserved. Exact missing registration reproduced red (1 failed/2 passed), repaired; 3 focused suites / 30 tests pass (34.00s), TypeScript and diff check pass. Concurrent supporting-component migration, integrated CI/build, 1280/390 captures and canonical acceptance remain open (§5c).
 - D-048-K-kit-privacy-link: make-green — Cline GPT-6 · 1115 — 2026-12-06 — takeover `6d6e3475d`, PR #2208; preserved `c97e365de` and 1280/390 evidence while integrating main `b31e5586d`. Reproduced the missing `TrustPrivacy.tsx` registry entry (1 failed/2 passed), registered only that moved surface, then passed 5 suites/111 tests, typecheck, legal-source parity and token/migration/deploy audits. Fresh 1280/390 browser checks pass visible focus, Enter to `/settings`, 40/44px targets and zero overflow; build/full-suite, exact-head CI and canonical acceptance pending.
 - D-048-K-kit-request-states: in progress — GPT-6.1 Sol · 1918 — 2026-12-05 — branch `agent/queue/d048-k-kit-request-states`, takeover `a47eef74d`, PR #2126; baseline request states 6/6 green (12.54s), boundary red only for the missing exact `RequestStates.tsx` registration (1 failed/2 passed, 2.50s); registration repaired, focused suites 15/15 green (16.91s), `pnpm check` and `git diff --check` pass; current-head required CI, candidate build/captures and canonical acceptance pending.
