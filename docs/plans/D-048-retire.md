@@ -724,6 +724,8 @@ acceptance remain **UNVERIFIED**. Both company-claim switches stay off.
 
 ## Status
 
+- D-048-K-kit-company-claim-signin: make-green — GPT-6.1 Sol · 8c8e — 2026-12-09 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), takeover `fec29e4ea`, main `3bda1dc6c` integration preserves implementation and all review histories; [CI 48137593963](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48137593963) passes typecheck/unit shards/build but fails shared 0137 preparation under #2366; candidate viewport/keyboard, canonical dark-route and resulting-head required CI remain unverified.
+
 - D-048-K-kit-company-claim-signin: make-green — GPT-6.1 Sol · effd — 2026-12-08 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), integrated/pushed `a533128fc7`; shared E2E prerequisite belongs to #2366, local browser/capture attempts timed out; candidate viewport, canonical dark-route and exact required-CI acceptance remain unverified; registry `todo`.
 - D-048-K-kit-saved-alerts: in progress — GPT-6.1 Sol · dd2c — 2026-12-06 — takeover [`75c116311`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/75c116311); integrated main `9bbe35a94`; implementation and full acceptance pending, registry remains `todo`.
 - D-048-K-kit-plans-legacy: boundary checkpoint — GPT-6.1 Sol · 0278 — 2026-12-06 — PR #2141, takeover `8dfb23fb9`, integrated HEAD `96a9a7bcd`; `c52f88054` checkout implementation/tests preserved. Exact missing registration reproduced red (1 failed/2 passed), repaired; 3 focused suites / 30 tests pass (34.00s), TypeScript and diff check pass. Concurrent supporting-component migration, integrated CI/build, 1280/390 captures and canonical acceptance remain open (§5c).
