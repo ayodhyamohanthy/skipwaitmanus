@@ -29,7 +29,7 @@ import {
   GoalTextInput,
   useIsDesktop,
 } from "@/components/goal";
-import { LOCATION_SUGGESTIONS, PREFERRED_LOCATION_MAX } from "@shared/jobLocation";
+import { LocationPicker } from "@/components/location/LocationPicker";
 import { savePreferredLocation, usePreferredLocation } from "@/lib/preferredLocation";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
@@ -410,11 +410,7 @@ function LocationBox({ saved }: { saved: string }) {
   return (
     <div className="mt-3">
       <GoalField label="Your location" htmlFor={`${id}-location`} help="Optional. Jobs there are shown first.">
-        <div className="flex min-w-0 items-center gap-2">
-          <GoalTextInput id={`${id}-location`} list={`${id}-places`} placeholder="Any location, e.g. Bengaluru or Remote" autoComplete="address-level2" maxLength={PREFERRED_LOCATION_MAX} value={value} onChange={event => setValue(event.target.value)} />
-          {value ? <GoalButton variant="ghost" onClick={() => { setValue(""); savePreferredLocation(""); }}>Clear</GoalButton> : null}
-        </div>
-        <datalist id={`${id}-places`}>{LOCATION_SUGGESTIONS.map(place => <option key={place} value={place} />)}</datalist>
+        <LocationPicker id={`${id}-location`} label="Your location" value={value} onChange={next => { setValue(next); if (!next) savePreferredLocation(""); }} />
       </GoalField>
     </div>
   );
