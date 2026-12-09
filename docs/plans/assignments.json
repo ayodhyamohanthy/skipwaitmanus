@@ -303,6 +303,306 @@
       "note": "Owner, Dec 5 (D-470). Measured Dec 5: one picker run makes 75 REST reads; every session shares one account's 5,000 an hour; it was spent at 11:35 UTC and every session got 403 and STOP. A repeat read with If-None-Match answered 304 and cost nothing; GraphQL has its own allowance (16 of 5,000 used). Cache in the Git common directory, used only on GitHub's own 304 (D-085 unknown rule unchanged). Picker only. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-run-queue (different functions, D-309). Lands on green required CI (D-370)."
     },
     {
+      "id": "SEARCH-careers-site-release",
+      "title": "Turn on the built careers-site check and the \"Open <company>'s careers page\" link (CAREERS_SITE_ENABLED true), with a sandbox run, captures at 1280/390 and a 24 h Sentry watch",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-careers-site-release",
+      "branch": "agent/queue/search-careers-site-release",
+      "status": "todo",
+      "syncedTo": "D-496",
+      "dependsOn": [
+        "SEARCH-careers-site-detect"
+      ],
+      "owns": [
+        "shared/careersSite.ts",
+        "server/careersSite.test.ts",
+        "server/careersSiteRoutes.test.ts",
+        "client/src/pages/explore/careersPageLink.test.tsx",
+        "design/goal-ui/captures/search-careers-site-release/**",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false); D-459: a built switch with no release row stays off. Flip only after the sandbox check in the packet. Rollback: CAREERS_SITE_ENABLED = false. D-496: moved to the top; the sandbox proof includes go-neutrinos (Neutrinos) at 1280 and 390.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "JOBS-neutrinos-board",
+      "title": "Neutrinos careers jobs: find its job board from https://www.neutrinos.com/careers/ and seed it as a verified job source (or add the provider adapter if free and allowed)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-neutrinos.md",
+      "tier": 2,
+      "lane": "jobs-neutrinos-board",
+      "branch": "agent/queue/jobs-neutrinos-board",
+      "status": "todo",
+      "syncedTo": "D-496",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobSourceSeed.ts",
+        "server/jobSources/seed.test.ts",
+        "server/jobSources/",
+        "shared/jobCatalog.ts",
+        "docs/plans/JOBS-neutrinos.md"
+      ],
+      "note": "Packet docs/plans/JOBS-neutrinos.md (D-496). Needs network access to neutrinos.com (the cloud egress proxy refused it for the registering session; the live-QA Actions runner can read it). Respect robots and board terms (D-452).",
+      "epic": "JOBS-neutrinos"
+    },
+    {
+      "id": "P0-email-code-server",
+      "title": "P0: sign-in email code resend blocked site-wide (shared container IP in rate limits), rate-limited verify shown as wrong code, only newest code accepted",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-email-code.md",
+      "tier": 1,
+      "lane": "p0-email-code-server",
+      "branch": "agent/queue/p0-email-code-server",
+      "status": "todo",
+      "syncedTo": "D-491",
+      "dependsOn": [],
+      "owns": [
+        "server/workEmailOtp.ts",
+        "server/_core/otpLogin.ts",
+        "server/_core/seekerEmailCode.ts",
+        "server/privateReferralRoutes.ts",
+        "server/referrerStepUpRoutes.ts",
+        "server/_core/passkeyLogin.ts",
+        "server/_core/reviewerLogin.ts",
+        "server/emailDelivery.ts",
+        "server/workEmailOtp.test.ts",
+        "server/_core/otpLogin.test.ts",
+        "server/_core/seekerEmailCode.test.ts",
+        "server/_core/",
+        "docs/plans/P0-email-code.md"
+      ],
+      "note": "Row 1 of docs/plans/P0-email-code.md (D-491). Reproduce the shared-IP 429 as a failing test first. Use requestIp(req) for sign-in limits; typed verify result; any of last 3 live codes; refund per-email count on failed send; ZeptoMail latency logging. Sign-in methods unchanged (D-030/D-406); no migration, no new env var.",
+      "epic": "P0-email-code"
+    },
+    {
+      "id": "P0-referrer-prefs-prompt",
+      "title": "P0: referrer home and setup ask for referral preferences again after they are saved",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-referrer-prefs.md",
+      "tier": 2,
+      "lane": "p0-referrer-prefs-prompt",
+      "branch": "agent/queue/p0-referrer-prefs-prompt",
+      "status": "todo",
+      "syncedTo": "D-492",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+        "client/src/components/referrer-home/referrerData.ts",
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/goal/referrer-home/",
+        "docs/plans/P0-referrer-prefs.md"
+      ],
+      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492). Reproduce with a failing page test first. hasPreferences from saved areas; home and setup summary tell the truth; sign-in destination and referrerSignIn.ts unchanged (D-030).",
+      "epic": "P0-referrer-prefs"
+    },
+    {
+      "id": "AUTH-password-everyone",
+      "title": "Email + password from the second sign-in for seekers and referrers (browser-saved), work email re-checked in the background every 30 days",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-password-everyone.md",
+      "tier": 1,
+      "lane": "auth-password-everyone",
+      "branch": "agent/queue/auth-password-everyone",
+      "status": "todo",
+      "syncedTo": "D-494",
+      "dependsOn": [],
+      "owns": [
+        "shared/emailSignIn.ts",
+        "server/_core/passwordAuthRoutes.ts",
+        "server/_core/passwordSignIn.ts",
+        "server/_core/passwordSession.ts",
+        "server/_core/passwordSteps.ts",
+        "server/_core/passwordWorkosClient.ts",
+        "server/_core/passwordResponses.ts",
+        "server/_core/passwordLimits.ts",
+        "server/_core/otpLogin.ts",
+        "server/_core/referrerPassword.ts",
+        "server/workEmailReverifySweep.ts",
+        "server/workEmailReverify.test.ts",
+        "server/referrerSessionGate.ts",
+        "shared/referrerAccess.ts",
+        "client/src/pages/goal/sign-in/",
+        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+        "client/src/components/goal/SavePasswordSheet.tsx",
+        "client/src/pages/goal/settings/",
+        "docs/plans/AUTH-password-everyone.md"
+      ],
+      "note": "Packet docs/plans/AUTH-password-everyone.md (D-494, owner's explicit say-so on the login rule). Behind PASSWORD_EVERYONE_ENABLED=false; current login pins unchanged while off. Passwords held by WorkOS only; a referrer password opens only the workemail_ account; 30-day work-email freshness like D-408; day-25 one-click confirm email; bounce = stale.",
+      "epic": "AUTH-password-everyone"
+    },
+    {
+      "id": "AUTH-password-everyone-release",
+      "title": "Release password-from-second-sign-in for both roles after sandbox proof",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-password-everyone.md",
+      "tier": 1,
+      "lane": "auth-password-everyone-release",
+      "branch": "agent/queue/auth-password-everyone-release",
+      "status": "todo",
+      "syncedTo": "D-494",
+      "dependsOn": [
+        "AUTH-password-everyone"
+      ],
+      "owns": [
+        "shared/emailSignIn.ts",
+        "client/src/pages/loginRule.test.tsx",
+        "client/src/pages/signIn.test.tsx",
+        "AGENTS.md",
+        "docs/plans/AUTH-password-everyone.md"
+      ],
+      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false.",
+      "epic": "AUTH-password-everyone"
+    },
+    {
+      "id": "AUTH-passkey-first",
+      "title": "Biometrics first: passkey step right after sign-up/first sign-in and a Face ID / fingerprint button first on every sign-in, seekers now and referrers behind their switch",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-passkey-first.md",
+      "tier": 1,
+      "lane": "auth-passkey-first",
+      "branch": "agent/queue/auth-passkey-first",
+      "status": "todo",
+      "syncedTo": "D-495",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/goal/GoalPasskeySignIn.tsx",
+        "client/src/components/goal/GoalAppShell.tsx",
+        "client/src/components/goal/PasskeyStep.tsx",
+        "client/src/pages/goal/sign-in/",
+        "client/src/pages/goal/home/HomeSignedIn.tsx",
+        "client/src/pages/GoalSignIn.tsx",
+        "client/src/_core/auth.tsx",
+        "docs/plans/AUTH-passkey-first.md"
+      ],
+      "note": "Packet docs/plans/AUTH-passkey-first.md (D-495). Passkey step before the D-494 password sheet, one prompt per visit; referrer path gated by REFERRER_PASSKEY_SIGNIN_ENABLED; Playwright virtual-authenticator proof; login pins stay green.",
+      "epic": "AUTH-passkey-first"
+    },
+    {
+      "id": "QA-device-cloud",
+      "title": "Live QA on BrowserStack real Android and iOS devices (LambdaTest fallback): sign-in, request journeys, share sheet and passkey prompt, narrowing the owner's real-phone checks",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 2,
+      "lane": "qa-device-cloud",
+      "branch": "agent/queue/qa-device-cloud",
+      "status": "todo",
+      "syncedTo": "D-495",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa-devices.yml",
+        "scripts/live-qa-devices.mjs",
+        "scripts/liveQaDevices.mjs",
+        "scripts/liveQaDevices.test.ts",
+        "docs/plans/FINAL-open-all.md"
+      ],
+      "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "DEVICE-SIGNIN-referrer-passkeys",
+      "title": "Referrer passkeys bound to the work-email account: enrol only in a work-email-code session, valid while the work email was verified in the last 30 days, behind a switch that starts off (D-408 (2))",
+      "row": "D-172",
+      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
+      "tier": 1,
+      "lane": "auth-device-referrer",
+      "branch": "agent/queue/device-signin-referrer-passkeys-full",
+      "status": "todo",
+      "syncedTo": "D-495",
+      "dependsOn": [
+        "DEVICE-SIGNIN-seeker-release"
+      ],
+      "owns": [
+        "server/_core/passkeyLogin.ts",
+        "server/_core/passkeyReferrer.ts",
+        "server/_core/passkeyReferrer.test.ts",
+        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+        "client/src/pages/loginRule.test.tsx",
+        "client/src/pages/signIn.test.tsx",
+        "docs/plans/DEVICE-SIGNIN-referrer.md"
+      ],
+      "note": "Owner D-408, superseding D-333 (a). Referrer surfaces never offer personal email, social or password. D-475: PR #1754 landed policy helper only; moved to fresh carrier agent/queue/device-signin-referrer-passkeys-full to complete passkeyReferrer.ts routes, GoalReferrerCodeForm UI and loginRule/signIn tests behind REFERRER_PASSKEY_SIGNIN_ENABLED = false. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first.",
+      "epic": "D-172"
+    },
+    {
+      "id": "DEVICE-SIGNIN-referrer-passkeys-release",
+      "title": "Turn on work-email-bound referrer passkey sign-in (REFERRER_PASSKEY_SIGNIN_ENABLED true) after virtual-authenticator journey, 30-day renewal check and 24 h Sentry watch (D-408 (2), D-475)",
+      "row": "D-172",
+      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
+      "tier": 1,
+      "lane": "auth-device-referrer-release",
+      "branch": "agent/queue/device-signin-referrer-passkeys-release",
+      "status": "todo",
+      "syncedTo": "D-495",
+      "dependsOn": [
+        "DEVICE-SIGNIN-referrer-passkeys",
+        "QA-device-cloud"
+      ],
+      "epic": "D-172",
+      "owns": [
+        "shared/referrerPasskeys.ts",
+        "server/_core/passkeyReferrerPolicy.test.ts",
+        "design/goal-ui/captures/referrer-passkeys/**",
+        "docs/plans/DEVICE-SIGNIN-referrer.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md"
+      ],
+      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first."
+    },
+    {
+      "id": "AUDIT-referrer-code-help",
+      "title": "Sign-in code screens (seeker and referrer): resend with a 30 s countdown and a 'sent again' line, spam/quarantine hint, honest contact step, shared with /verify",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-email-code.md",
+      "tier": 1,
+      "lane": "audit-referrer-code-help",
+      "branch": "agent/queue/audit-referrer-code-help",
+      "status": "todo",
+      "syncedTo": "D-491",
+      "dependsOn": [
+        "P0-email-code-server"
+      ],
+      "owns": [
+        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+        "client/src/pages/goal/sign-in/",
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/components/goal/",
+        "docs/plans/GAPS-dec9.md",
+        "docs/plans/P0-email-code.md"
+      ],
+      "note": "Packet A3 in docs/plans/GAPS-dec9.md plus Row 2 of docs/plans/P0-email-code.md (D-491): seeker GoalSeekerEmailCode.tsx resend gets a countdown and 'We sent a new email' line. Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "SHELL-who-signed-in",
+      "title": "Show who is signed in and their role (seeker / referrer at Company / both) in the shell, account menu and a welcome line on the first page after sign-in",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHELL-who-signed-in.md",
+      "tier": 2,
+      "lane": "shell-who-signed-in",
+      "branch": "agent/queue/shell-who-signed-in",
+      "status": "todo",
+      "syncedTo": "D-493",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/goal/GoalAppShell.tsx",
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/components/AccountMenu.tsx",
+        "client/src/pages/goal/home/HomeSignedIn.tsx",
+        "client/src/components/goal/SignedInAs.tsx",
+        "client/src/components/goal/",
+        "client/src/components/appShell.test.tsx",
+        "docs/plans/SHELL-who-signed-in.md"
+      ],
+      "note": "Packet docs/plans/SHELL-who-signed-in.md (D-493). Role from server verdicts only (useReferrerAccess), never guessed; email only inside the menu; no server/schema/sign-in change (D-030). Captures at 1280 and 390 as both demo accounts.",
+      "epic": "SHELL-who-signed-in"
+    },
+    {
       "id": "PROCESS-git-stdout-bounds",
       "title": "Use one bounded 64 MiB Git stdout reader across scope-check, queue-gate, branch-cleanup and CI scripts so >1 MiB assignments.json never triggers ENOBUFS (#2240, D-480)",
       "row": "ROADMAP",
@@ -371,6 +671,7 @@
         "drizzle/deploy/",
         "server/schemaReconcile.ts",
         "client/src/pages/goal/settings/",
+        "server/routers.ts",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B6. Reproduce first, then fix. Migration, if needed, additive and contract-first.",
@@ -439,28 +740,6 @@
       "epic": "GAPS-dec9"
     },
     {
-      "id": "AUDIT-referrer-code-help",
-      "title": "Referrer work-email code screen: resend timer, spam/quarantine hint and an honest contact step, shared with /verify",
-      "row": "ROADMAP",
-      "packet": "docs/plans/GAPS-dec9.md",
-      "tier": 1,
-      "lane": "audit-referrer-code-help",
-      "branch": "agent/queue/audit-referrer-code-help",
-      "status": "todo",
-      "syncedTo": "D-490",
-      "dependsOn": [],
-      "owns": [
-        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
-        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
-        "client/src/pages/goal/sign-in/",
-        "client/src/pages/goal/verify/GoalVerify.tsx",
-        "client/src/components/goal/",
-        "docs/plans/GAPS-dec9.md"
-      ],
-      "note": "Packet A3. Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green.",
-      "epic": "GAPS-dec9"
-    },
-    {
       "id": "AUDIT-analytics-consent",
       "title": "Make Accept all real: allow Clarity's hosts in the enforced CSP (from Microsoft docs); one essential-cookies line when no analytics ID is built in",
       "row": "ROADMAP",
@@ -478,6 +757,7 @@
         "client/src/lib/clarity.test.ts",
         "client/src/components/CookieConsent.tsx",
         "client/src/components/CookieConsent.test.tsx",
+        "client/src/main.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet A5. Reproduce first, then fix.",
@@ -498,6 +778,10 @@
         "client/src/pages/goal/referrer-home/",
         "server/db.ts",
         "server/referrerImpact.test.ts",
+        "client/src/components/referrer-home/",
+        "client/src/pages/referrerHomeCapacityTruth.test.tsx",
+        "client/src/pages/referrerHome.test.tsx",
+        "server/referrerHome.ts",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet A4. Reproduce first, then fix.",
@@ -518,6 +802,19 @@
         "server/db.ts",
         "server/coverageDelivery.ts",
         "server/alertWords.test.ts",
+        "server/referralTimers.ts",
+        "server/privateReferralRoutes.ts",
+        "shared/alertCopy.ts",
+        "shared/alertCopy.test.ts",
+        "server/db.askExpiry.test.ts",
+        "server/db.coverageDelivery.test.ts",
+        "server/db.legacyExpiryNotice.test.ts",
+        "server/db.personalLinkAsk.test.ts",
+        "server/db.referralPassReopen.test.ts",
+        "server/db.referralTimerLapses.test.ts",
+        "server/db.referralTimers.test.ts",
+        "server/referrerOneClickReview.test.ts",
+        "shared/moneyCopy.item7.test.ts",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet A6. Reproduce first, then fix.",
@@ -538,6 +835,7 @@
         "client/src/pages/explore/useAskComposer.tsx",
         "client/src/pages/explore/",
         "client/src/components/requests/AskInviteSheet.tsx",
+        "client/src/pages/Ask.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B1. Reproduce first, then fix.",
@@ -558,6 +856,7 @@
         "client/src/components/goal/GoalShell.tsx",
         "client/src/lib/seo.ts",
         "client/src/pages/goal/",
+        "client/src/test/goalPageContract.ts",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B7. Reproduce first, then fix.",
@@ -580,6 +879,10 @@
         "client/src/pages/explore/CompanyJobs.tsx",
         "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
         "client/public/",
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "client/src/pages/goal/how-it-works/landingFooterBadges.test.tsx",
+        "scripts/prerender-public-pages.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B8. Reproduce first, then fix.",
@@ -602,6 +905,8 @@
         "server/chatMoneyGuard.test.ts",
         "shared/chatMoneyGuard.ts",
         "client/src/pages/conversation/",
+        "server/privateReferralRoutes.ts",
+        "server/safetyRoutes.ts",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B4-5. Reproduce first, then fix.",
@@ -649,6 +954,8 @@
         "client/src/pages/Appeal.tsx",
         "client/src/App.tsx",
         "client/src/pages/goal/admin-ops/",
+        "server/_core/index.ts",
+        "client/src/pages/Guidelines.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B9. Reproduce first, then fix.",
@@ -671,6 +978,9 @@
         "client/src/pages/Status.tsx",
         "client/src/App.tsx",
         "client/public/llms.txt",
+        "shared/publicRoutes.ts",
+        "shared/sitemap.ts",
+        "scripts/prerender-public-pages.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B10. Reproduce first, then fix.",
@@ -688,9 +998,14 @@
       "syncedTo": "D-490",
       "dependsOn": [],
       "owns": [
-        "client/src/pages/guides/",
         "client/src/App.tsx",
-        "client/public/sitemap.xml",
+        "client/src/content/guides.ts",
+        "client/src/pages/ReferralMessageBuilder.tsx",
+        "shared/referralMessageTemplates.ts",
+        "shared/referralMessageTemplates.test.ts",
+        "shared/publicRoutes.ts",
+        "shared/sitemap.ts",
+        "scripts/prerender-public-pages.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet B11. Reproduce first, then fix.",
@@ -1485,27 +1800,6 @@
       "epic": "FINAL-open-all"
     },
     {
-      "id": "QA-device-cloud",
-      "title": "Live QA on BrowserStack real Android and iOS devices (LambdaTest fallback): sign-in, request journeys, share sheet and passkey prompt, narrowing the owner's real-phone checks",
-      "row": "ROADMAP",
-      "packet": "docs/plans/FINAL-open-all.md",
-      "tier": 2,
-      "lane": "qa-device-cloud",
-      "branch": "agent/queue/qa-device-cloud",
-      "status": "todo",
-      "syncedTo": "D-482",
-      "dependsOn": [],
-      "owns": [
-        ".github/workflows/live-qa-devices.yml",
-        "scripts/live-qa-devices.mjs",
-        "scripts/liveQaDevices.mjs",
-        "scripts/liveQaDevices.test.ts",
-        "docs/plans/FINAL-open-all.md"
-      ],
-      "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
-      "epic": "FINAL-open-all"
-    },
-    {
       "id": "QA-test-inbox",
       "title": "Live QA reads real emails via testmail.app for a sandbox seeker: sign-in code, data-export ready and Referred emails arrive once with the right link",
       "row": "ROADMAP",
@@ -2284,56 +2578,6 @@
       ],
       "note": "D-481, packet §2.4; D-107 rules (aggregates hidden below 3, no per-person data). Rollback: set both back to false.",
       "epic": "FINAL-open-all"
-    },
-    {
-      "id": "DEVICE-SIGNIN-referrer-passkeys",
-      "title": "Referrer passkeys bound to the work-email account: enrol only in a work-email-code session, valid while the work email was verified in the last 30 days, behind a switch that starts off (D-408 (2))",
-      "row": "D-172",
-      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
-      "tier": 1,
-      "lane": "auth-device-referrer",
-      "branch": "agent/queue/device-signin-referrer-passkeys-full",
-      "status": "todo",
-      "syncedTo": "D-481",
-      "dependsOn": [
-        "DEVICE-SIGNIN-seeker-release"
-      ],
-      "owns": [
-        "server/_core/passkeyLogin.ts",
-        "server/_core/passkeyReferrer.ts",
-        "server/_core/passkeyReferrer.test.ts",
-        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
-        "client/src/pages/loginRule.test.tsx",
-        "client/src/pages/signIn.test.tsx",
-        "docs/plans/DEVICE-SIGNIN-referrer.md"
-      ],
-      "note": "Owner D-408, superseding D-333 (a). Referrer surfaces never offer personal email, social or password. D-475: PR #1754 landed policy helper only; moved to fresh carrier agent/queue/device-signin-referrer-passkeys-full to complete passkeyReferrer.ts routes, GoalReferrerCodeForm UI and loginRule/signIn tests behind REFERRER_PASSKEY_SIGNIN_ENABLED = false.",
-      "epic": "D-172"
-    },
-    {
-      "id": "DEVICE-SIGNIN-referrer-passkeys-release",
-      "title": "Turn on work-email-bound referrer passkey sign-in (REFERRER_PASSKEY_SIGNIN_ENABLED true) after virtual-authenticator journey, 30-day renewal check and 24 h Sentry watch (D-408 (2), D-475)",
-      "row": "D-172",
-      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
-      "tier": 1,
-      "lane": "auth-device-referrer-release",
-      "branch": "agent/queue/device-signin-referrer-passkeys-release",
-      "status": "todo",
-      "syncedTo": "D-482",
-      "dependsOn": [
-        "DEVICE-SIGNIN-referrer-passkeys",
-        "QA-device-cloud"
-      ],
-      "epic": "D-172",
-      "owns": [
-        "shared/referrerPasskeys.ts",
-        "server/_core/passkeyReferrerPolicy.test.ts",
-        "design/goal-ui/captures/referrer-passkeys/**",
-        "docs/plans/DEVICE-SIGNIN-referrer.md",
-        "docs/plans/assignments.json",
-        "AGENTS.md"
-      ],
-      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check."
     },
     {
       "id": "AGENT-release",
@@ -3696,31 +3940,6 @@
         "client/src/pages/explore/careersPageLink.test.tsx"
       ],
       "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting. D-432 (1): the company page always shows \"Open <company>'s careers page\" once found. Dec 3 unblock: continue published carrier 413387a87 in an isolated worktree; preserve predecessor's unpublished files, finish the careers link/integration, and audit D-452 source restrictions before runtime acceptance.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "SEARCH-careers-site-release",
-      "title": "Turn on the built careers-site check and the \"Open <company>'s careers page\" link (CAREERS_SITE_ENABLED true), with a sandbox run, captures at 1280/390 and a 24 h Sentry watch",
-      "row": "ROADMAP",
-      "packet": "docs/plans/SEARCH-every-company.md",
-      "tier": 2,
-      "lane": "search-careers-site-release",
-      "branch": "agent/queue/search-careers-site-release",
-      "status": "todo",
-      "syncedTo": "D-466",
-      "dependsOn": [
-        "SEARCH-careers-site-detect"
-      ],
-      "owns": [
-        "shared/careersSite.ts",
-        "server/careersSite.test.ts",
-        "server/careersSiteRoutes.test.ts",
-        "client/src/pages/explore/careersPageLink.test.tsx",
-        "design/goal-ui/captures/search-careers-site-release/**",
-        "docs/plans/SEARCH-every-company.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false); D-459: a built switch with no release row stays off. Flip only after the sandbox check in the packet. Rollback: CAREERS_SITE_ENABLED = false.",
       "epic": "ROADMAP"
     },
     {
@@ -6108,7 +6327,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
       "status": "todo",
-      "syncedTo": "D-438",
+      "syncedTo": "D-480",
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-ui",
@@ -6121,6 +6340,8 @@
         "client/src/components/requests/companyResponseTime.test.tsx",
         "client/src/lib/companyResponseTimeApi.ts",
         "client/src/lib/companyResponseTimeApi.test.ts",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/ask.test.tsx",
         "client/src/pages/explore/AskDrawer.tsx",
         "client/src/pages/exploreDrawer.test.tsx",
         "client/src/pages/MyRequests.tsx",
@@ -6130,11 +6351,15 @@
         "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
         "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
         "design/goal-ui/content.json",
+        "shared/i18n/locales/es.json",
+        "shared/i18n/locales/pt.json",
+        "shared/i18n/locales/hi.json",
+        "shared/i18n/hi.test.ts",
         "design/goal-ui/captures/seeker-wait/**",
         "docs/plans/SEEKER-wait-expectation.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Independent account-scoped React Query, coarse historical wording and honest sparse/offline states; no Send dependency or availability oracle. Existing goal UI/i18n, 1280/390/320 captures; switch stays off."
+      "note": "Independent account-scoped React Query, coarse historical wording and honest sparse/offline states; no Send dependency or availability oracle. Existing goal UI/i18n, including selectable es/pt and hidden Hindi parity, with 1280/390/320 captures. Checked D-438 through D-480; D-479 remains reserved for PR #2323 and D-480 does not change this metric contract. Build ahead only: the measured backend/index prerequisite in packet section 10.1 remains unfinished despite its merged documentation carrier; keep PR #2352 draft and the switch off until actual dependency acceptance."
     },
     {
       "id": "SEEKER-wait-expectation",
