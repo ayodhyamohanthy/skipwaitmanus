@@ -32,6 +32,9 @@ MOVED_SURFACES.add("pages/explore/UniversalSearchResults.tsx");
 // MOBILE-both-prompt (D-414): the "Where do you work now?" sheet, new and goal-native, mounted only by the moved
 // composer (useAskComposer) in its sent state on the moved AskDrawer and Ask pages; switch BOTH_ROLES_PROMPT off.
 MOVED_SURFACES.add("components/requests/BothRolesSheet.tsx");
+// SEEKER-wait-ui (D-438): the answer-time context paragraph, new and goal-native, mounted only by the moved AskDrawer,
+// Ask and MyRequests pages; switch COMPANY_RESPONSE_TIME_ENABLED off.
+MOVED_SURFACES.add("components/requests/CompanyResponseTime.tsx");
 // D-089.ui (D-414 (2)): the referral-link panel, new and goal-native, mounted only by the goal /referrer-home aside
 // while REQUEST_INBOX_LINK_ENABLED is on.
 MOVED_SURFACES.add("components/referrer-home/GoalReferralLinkPanel.tsx");
