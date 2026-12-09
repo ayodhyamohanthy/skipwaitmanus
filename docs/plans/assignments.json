@@ -2410,7 +2410,7 @@
       "lane": "ops-ai-model-build",
       "branch": "agent/queue/ops-ai-model-build",
       "status": "todo",
-      "syncedTo": "D-484",
+      "syncedTo": "D-485",
       "dependsOn": [
         "OPS-ai-durable-caps"
       ],
@@ -2420,7 +2420,7 @@
         ".env.example",
         "docs/plans/OPS-ai-model-on.md"
       ],
-      "note": "D-484 (owner: \"let agents build it with some dummy keys i will replace\"). Dummy values only in tests and local runs; never in Worker secrets or wrangler.jsonc. Packet section 'Build now with a stand-in provider'.",
+      "note": "D-484 (owner: \"let agents build it with some dummy keys i will replace\"). Dummy values only in tests and local runs; never in Worker secrets or wrangler.jsonc. Packet section 'Build now with a stand-in provider'. D-485: the stand-in also refuses max_tokens and a non-default temperature (400) and can return empty content, like the real gpt-5.4-mini.",
       "epic": "FINAL-open-all"
     },
     {
@@ -2432,7 +2432,7 @@
       "lane": "ops-ai-model-on",
       "branch": "agent/queue/ops-ai-model-on",
       "status": "owner",
-      "syncedTo": "D-484",
+      "syncedTo": "D-485",
       "dependsOn": [
         "OPS-ai-durable-caps",
         "OPS-ai-model-build"
@@ -2444,9 +2444,11 @@
         "server/_core/modelRouter.ts",
         "server/_core/modelRouter.test.ts",
         "docs/plans/OPS-ai-model-on.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/_core/llm.ts",
+        "server/_core/llm.test.ts"
       ],
-      "note": "AI_MODEL is empty: every AI feature returns fallback text. Owner: approve the Privacy-page line naming the provider (D-434) and set the three Worker secrets from his credit account with a budget alert. Agent: durable per-person caps (D-138), live check at 1280/390, 24 h Sentry. Rollback: unset AI_MODEL. D-483: provider is Azure OpenAI on the Microsoft credits (owner, Dec 9); Privacy line approved and live on /privacy (Dec 9); only step 3 (Azure deployment + two Worker secrets + deployment name) remains his."
+      "note": "AI_MODEL is empty: every AI feature returns fallback text. Owner: approve the Privacy-page line naming the provider (D-434) and set the three Worker secrets from his credit account with a budget alert. Agent: durable per-person caps (D-138), live check at 1280/390, 24 h Sentry. Rollback: unset AI_MODEL. D-483: provider is Azure OpenAI on the Microsoft credits (owner, Dec 9); Privacy line approved and live on /privacy (Dec 9); only step 3 (Azure deployment + two Worker secrets + deployment name) remains his. D-485: deployment gpt-5.4-mini; send max_completion_tokens, lowest reasoning_effort, guard temperature, empty reply = fallback; then AI_MODEL=gpt-5.4-mini once the owner's two secrets are set."
     },
     {
       "row": "ROADMAP",
