@@ -4848,16 +4848,19 @@
         "server/openToReferralsInterest.test.ts",
         "client/src/components/requests/InterestedInYou.tsx",
         "client/src/components/requests/interestedInYou.test.tsx",
+        "client/src/components/requests/requestsApi.ts",
         "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.openToReferrals.test.tsx",
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json",
         "shared/openToReferrals.ts",
         "shared/openToReferrals.test.ts",
         "server/db.ts",
+        "server/db.opportunityFirstLook.test.ts",
         "server/_core/index.ts",
         "docs/qa/open-interest-inbox-preflight-20261207.md"
       ],
-      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction.",
+      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction. Extend owned server/db.opportunityFirstLook.test.ts: its in-memory fixture executes the real createCompanyReferralRequest DB transaction and will cover the creator wrapper plus OPEN rollback/replay. This in-memory transaction proof is distinct from, and does not replace, mandatory real-MySQL acceptance/e2e proof.",
       "epic": "OPEN"
     },
     {
