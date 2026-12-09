@@ -1211,15 +1211,17 @@
       "lane": "privacy-erasure-recovery-migration",
       "branch": "agent/queue/privacy-erasure-recovery-migration",
       "status": "todo",
-      "syncedTo": "D-481",
+      "syncedTo": "D-484",
       "dependsOn": [
         "PRIVACY-erasure-recovery-contracts"
       ],
       "owns": [
         "drizzle/deploy/*_privacy_erasure_recovery.sql",
         "e2e/privacy-erasure-recovery-schema.e2e.ts",
+        "e2e/privacy-erasure-recovery-schema.fixture.ts",
         "docs/KIT_V4_BUILD_PLAN.md",
         "docs/plans/PRIVACY-erasure-recovery.md",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/assignments.json"
       ],
       "note": "Allocate next free SQL number at build after checking main/open PRs. Additive, unique request/notice receipt, claim/version fences and minimized recipient lifecycle per contracts. Apply-twice and production migration proof before schema-dependent code; no activation.",
