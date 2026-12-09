@@ -132,6 +132,41 @@ function ReverifyNotice({ companyName, daysLeft }: { companyName: string; daysLe
   );
 }
 
+/**
+ * FIRSTVISIT-hired-ending (packet §2.22): the wall shows only the notes a seeker let this referrer keep, which is the
+ * seeker's choice, while `total` counts every note delivered (server/db.ts listReferrerThankYous). Each one is also a
+ * message in its conversation, so the rest are named here by count with the way to read them, never quoted.
+ */
+function ThankYouNotes({ wall }: { wall: ReferrerHomeData["thankYous"] }) {
+  const notes = wall?.thankYous ?? [];
+  const elsewhere = Math.max(0, (wall?.total ?? 0) - notes.length);
+  const inbox = <Link href="/inbox" className="mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Open your inbox</Link>;
+  if (notes.length === 0) {
+    if (elsewhere === 0) return <p className="mt-3 text-g-meta text-g-ink-2">Notes from people you help will appear here. Only you can see them.</p>;
+    return (
+      <>
+        <p className="mt-3 text-g-meta text-g-ink-2">{elsewhere === 1 ? "1 thank-you is in its conversation." : `${elsewhere} thank-yous are in their conversations.`}</p>
+        {inbox}
+      </>
+    );
+  }
+  return (
+    <>
+      <ul className="mt-3 grid gap-2">
+        {notes.map(note => (
+          <li key={note.id} className="rounded-g-tile bg-g-surface-sunken p-3 text-g-meta text-g-ink">“{note.message}”<footer className="mt-2 text-g-meta text-g-ink-3">{[note.seekerName, note.roleTitle].filter(Boolean).join(" · ")}</footer></li>
+        ))}
+      </ul>
+      {elsewhere > 0 ? (
+        <>
+          <p className="mt-3 text-g-meta text-g-ink-2">{elsewhere === 1 ? "1 more is in its conversation." : `${elsewhere} more are in their conversations.`}</p>
+          {inbox}
+        </>
+      ) : null}
+    </>
+  );
+}
+
 function Metric({ label, value }: { label: ReactNode; value: string | number }) {
   return (
     <div>
@@ -239,13 +274,7 @@ export default function GoalReferrerHome() {
                 <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Your private thank-you notes">
                   <h2 className="text-g-label font-semibold text-g-ink">Thank-you notes</h2>
                   <p className="mt-1 text-g-meta text-g-ink-3">Private to you</p>
-                  {(home.data?.thankYous?.thankYous ?? []).length === 0 ? <p className="mt-3 text-g-meta text-g-ink-2">Notes from people you help will appear here. Only you can see them.</p> : (
-                    <ul className="mt-3 grid gap-2">
-                      {(home.data?.thankYous?.thankYous ?? []).map(note => (
-                        <li key={note.id} className="rounded-g-tile bg-g-surface-sunken p-3 text-g-meta text-g-ink">“{note.message}”<footer className="mt-2 text-g-meta text-g-ink-3">{[note.seekerName, note.roleTitle].filter(Boolean).join(" · ")}</footer></li>
-                      ))}
-                    </ul>
-                  )}
+                  <ThankYouNotes wall={home.data?.thankYous ?? null} />
                 </section>
                 {COLLEAGUE_INVITE_ENABLED ? <ColleagueInviteCard companyName={company?.name ?? null} companyDomain={home.data?.access.domain ?? ""} /> : (
                 <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Invite a colleague">
