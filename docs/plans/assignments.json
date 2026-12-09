@@ -303,6 +303,107 @@
       "note": "Owner, Dec 5 (D-470). Measured Dec 5: one picker run makes 75 REST reads; every session shares one account's 5,000 an hour; it was spent at 11:35 UTC and every session got 403 and STOP. A repeat read with If-None-Match answered 304 and cost nothing; GraphQL has its own allowance (16 of 5,000 used). Cache in the Git common directory, used only on GitHub's own 304 (D-085 unknown rule unchanged). Picker only. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-run-queue (different functions, D-309). Lands on green required CI (D-370)."
     },
     {
+      "id": "P0-email-code-server",
+      "title": "P0: sign-in email code resend blocked site-wide (shared container IP in rate limits), rate-limited verify shown as wrong code, only newest code accepted",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-email-code.md",
+      "tier": 1,
+      "lane": "p0-email-code-server",
+      "branch": "agent/queue/p0-email-code-server",
+      "status": "todo",
+      "syncedTo": "D-491",
+      "dependsOn": [],
+      "owns": [
+        "server/workEmailOtp.ts",
+        "server/_core/otpLogin.ts",
+        "server/_core/seekerEmailCode.ts",
+        "server/privateReferralRoutes.ts",
+        "server/referrerStepUpRoutes.ts",
+        "server/_core/passkeyLogin.ts",
+        "server/_core/reviewerLogin.ts",
+        "server/emailDelivery.ts",
+        "server/workEmailOtp.test.ts",
+        "server/_core/otpLogin.test.ts",
+        "server/_core/seekerEmailCode.test.ts",
+        "server/_core/",
+        "docs/plans/P0-email-code.md"
+      ],
+      "note": "Row 1 of docs/plans/P0-email-code.md (D-491). Reproduce the shared-IP 429 as a failing test first. Use requestIp(req) for sign-in limits; typed verify result; any of last 3 live codes; refund per-email count on failed send; ZeptoMail latency logging. Sign-in methods unchanged (D-030/D-406); no migration, no new env var.",
+      "epic": "P0-email-code"
+    },
+    {
+      "id": "P0-referrer-prefs-prompt",
+      "title": "P0: referrer home and setup ask for referral preferences again after they are saved",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-referrer-prefs.md",
+      "tier": 2,
+      "lane": "p0-referrer-prefs-prompt",
+      "branch": "agent/queue/p0-referrer-prefs-prompt",
+      "status": "todo",
+      "syncedTo": "D-492",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+        "client/src/components/referrer-home/referrerData.ts",
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/goal/referrer-home/",
+        "docs/plans/P0-referrer-prefs.md"
+      ],
+      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492). Reproduce with a failing page test first. hasPreferences from saved areas; home and setup summary tell the truth; sign-in destination and referrerSignIn.ts unchanged (D-030).",
+      "epic": "P0-referrer-prefs"
+    },
+    {
+      "id": "AUDIT-referrer-code-help",
+      "title": "Sign-in code screens (seeker and referrer): resend with a 30 s countdown and a 'sent again' line, spam/quarantine hint, honest contact step, shared with /verify",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-email-code.md",
+      "tier": 1,
+      "lane": "audit-referrer-code-help",
+      "branch": "agent/queue/audit-referrer-code-help",
+      "status": "todo",
+      "syncedTo": "D-491",
+      "dependsOn": [
+        "P0-email-code-server"
+      ],
+      "owns": [
+        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+        "client/src/pages/goal/sign-in/",
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/components/goal/",
+        "docs/plans/GAPS-dec9.md",
+        "docs/plans/P0-email-code.md"
+      ],
+      "note": "Packet A3 in docs/plans/GAPS-dec9.md plus Row 2 of docs/plans/P0-email-code.md (D-491): seeker GoalSeekerEmailCode.tsx resend gets a countdown and 'We sent a new email' line. Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "SHELL-who-signed-in",
+      "title": "Show who is signed in and their role (seeker / referrer at Company / both) in the shell, account menu and a welcome line on the first page after sign-in",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SHELL-who-signed-in.md",
+      "tier": 2,
+      "lane": "shell-who-signed-in",
+      "branch": "agent/queue/shell-who-signed-in",
+      "status": "todo",
+      "syncedTo": "D-493",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/goal/GoalAppShell.tsx",
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/components/AccountMenu.tsx",
+        "client/src/pages/goal/home/HomeSignedIn.tsx",
+        "client/src/components/goal/SignedInAs.tsx",
+        "client/src/components/goal/",
+        "client/src/components/appShell.test.tsx",
+        "docs/plans/SHELL-who-signed-in.md"
+      ],
+      "note": "Packet docs/plans/SHELL-who-signed-in.md (D-493). Role from server verdicts only (useReferrerAccess), never guessed; email only inside the menu; no server/schema/sign-in change (D-030). Captures at 1280 and 390 as both demo accounts.",
+      "epic": "SHELL-who-signed-in"
+    },
+    {
       "id": "PROCESS-git-stdout-bounds",
       "title": "Use one bounded 64 MiB Git stdout reader across scope-check, queue-gate, branch-cleanup and CI scripts so >1 MiB assignments.json never triggers ENOBUFS (#2240, D-480)",
       "row": "ROADMAP",
@@ -437,28 +538,6 @@
         "docs/plans/GAPS-dec9.md"
       ],
       "note": "Packet A2. Reproduce first, then fix. No new dependency without owner approval.",
-      "epic": "GAPS-dec9"
-    },
-    {
-      "id": "AUDIT-referrer-code-help",
-      "title": "Referrer work-email code screen: resend timer, spam/quarantine hint and an honest contact step, shared with /verify",
-      "row": "ROADMAP",
-      "packet": "docs/plans/GAPS-dec9.md",
-      "tier": 1,
-      "lane": "audit-referrer-code-help",
-      "branch": "agent/queue/audit-referrer-code-help",
-      "status": "todo",
-      "syncedTo": "D-490",
-      "dependsOn": [],
-      "owns": [
-        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
-        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
-        "client/src/pages/goal/sign-in/",
-        "client/src/pages/goal/verify/GoalVerify.tsx",
-        "client/src/components/goal/",
-        "docs/plans/GAPS-dec9.md"
-      ],
-      "note": "Packet A3. Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green.",
       "epic": "GAPS-dec9"
     },
     {
