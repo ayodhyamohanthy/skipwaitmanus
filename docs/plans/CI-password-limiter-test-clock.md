@@ -37,4 +37,4 @@ This is a test-harness defect. The limiter did what it is written to do, and pro
 
 ## Status
 
-- CI-password-limiter-test-clock: in progress — Claude Fable 5.2 · b6f0 — 2026-12-09 — branch agent/queue/ci-password-limiter-test-clock
+- CI-password-limiter-test-clock: done — 8ad1cf82b — Claude Fable 5.2 · b6f0 — 2026-12-09. Evidence: branch agent/queue/ci-password-limiter-test-clock @ 8ad1cf82b, level with origin/main 036fa9201 when gated; origin/main 07355ab5d merged in after. Red first: 2 of 2 new regressions failing before the fix (13781f345): "expected 401 to be 429" in `server/_core/passwordSignIn.test.ts`, "expected 200 to be 429" in `server/passwordReset.test.ts`. Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · vitest 1,094 files passed / 16,229 tests passed / 28 skipped / 0 failed · build 0. Required CI green on 8ad1cf82b (#2400). Live: nothing to check, test files only and no runtime path changes. Left out: the other limiter test files were scanned, not audited (section 4). `scripts/scope-check.mjs` could not run locally (ENOBUFS, #2240); its rule functions, given a bounded read, report no violation.
