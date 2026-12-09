@@ -2307,6 +2307,39 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action: integrate current main, retain existing source and run admission/transport/caller checks. Human: editable fallback preserves autonomy (Ryan & Deci 2000); strongest counterargument is unchanged: request-count caps cannot guarantee a monetary hard stop. Owner provider/Privacy approval, real-MySQL and signed-in release proof remain separate. No new D-ID, price, legal wording, login rule, dependency, provider setting or activation. Cursor: D-261; historical amendments remain preserved, not reopened.
 
+### 2026-12-08, GPT-6.1 Sol · 4f81 (erasure migration make-green)
+
+- Receipt: current main `b34b0e806`, official takeover `8b1607d63`, existing #2347 implementation `033783101` and prior repo-only packet/CI outcomes inspected. Current entry instructions, BRIEF/PRD, continuity/collaboration/delegation/gate, board/roadmap, psychology and D-438–D-480 read. No earlier task assignment is asserted for this run. Preserve the migration carrier and every published source commit; no install, key, provider, runtime or switch change.
+- New entry since the prior ledger review: D-480, active, 9/10. Removing queue dead ends is useful, not proof that every blocker or acceptance case is resolved: exact #2347 CI still fails before 0142 on the inherited 0137 scratch schema. Existing #2356 owns that generator repair; requested its published checkpoint rather than duplicate or bypass it.
+- First-five-open-row foundations: D-031/D-204 are 10/10 free-only constraints; D-436 is a 10/10 truthful-erasure constraint; D-048/D-150 and D-472 remain 9/10 pending their existing accessible viewport and independent anonymity/diagnostic proof. D-480 changes no financial, privacy or legal authority. No owner-reserved decision is reopened.
+- Twenty surviving constraints from cursor D-236, applying current D-370 review/model amendments rather than reviving historical dispatch routes:
+
+| Decision | Current principle · rating | Action or existing closing proof |
+| --- | --- | --- |
+| D-236 | Exact-head evidence, review route amended · 9/10 | Current required CI must pass; a status note cannot certify a new candidate. |
+| D-237 | Explicit bounded ownership · 10/10 constraint | Register the already-committed schema fixture; no runtime scope expansion. |
+| D-240 | Failed deployment is not release truth · 9/10 | Existing exact-target deployment/readiness checks remain after landing. |
+| D-241 | Executable design boundary · 9/10 | Existing UI rows own composed import/pixel proof; no surface changes here. |
+| D-244 | Evidence bound to the actual head · 10/10 constraint | Keep inherited CI separate from takeover and subsequent-head evidence. |
+| D-245 | Same-account, same-session work proof · 10/10 constraint | SQL grants no login, linking or referrer access. |
+| D-246 | Preserve the real carrier and scoped handoffs · 10/10 constraint | Keep #2347 and #2356 ownership separate. |
+| D-248 | Each recovery leg keeps its own gate · 10/10 constraint | Do not change immutable 0137 or treat standalone 0142 tests as integrated proof. |
+| D-251 | Routing is not a product verdict · 10/10 constraint | A claim, green unit suite or request for help clears no release acceptance. |
+| D-253 | Honest findings and authorization · 10/10 constraint | No manual marker, gate waiver or invented completion. |
+| D-254 | Historical deadlock, current CI still authoritative · 9/10 | D-370 removes review dependency, not failing schema preparation. |
+| D-255 | Durable delivery obligation · 9/10 | Existing runtime child owns dispatch uncertainty and provider evidence. |
+| D-256 | Observability does not replace proof · 9/10 | Existing scoped telemetry/release acceptance remains; no logging change. |
+| D-257 | Preserve unresolved product findings · 10/10 constraint | Original false/duplicate notice probes remain the runtime child's obligations. |
+| D-258 | Participation history cannot manufacture evidence · 10/10 constraint | No product or provider verdict follows from this takeover. |
+| D-259 | Narrow delivery boundary · 9/10 | Existing release owns complete collection proof; SQL changes no public headers. |
+| D-260 | Private findings stay private · 10/10 constraint | Evidence contains no address, credentials or raw sensitive state. |
+| D-261 | In-progress work is not landable acceptance · 10/10 constraint | Keep draft while integrated migration proof is red. |
+| D-262 | Historical gate route, current required checks · 9/10 | No duplicate fix or unrelated money-path edit to quiet CI. |
+| D-263 | Run history, not another production writer · 10/10 constraint | Preserve protected merge and guarded migration publication. |
+
+- Action: retain unchanged 0142 SQL; independently run its 35 MySQL schema cases and 78 focused contract/migration tests, identify the exact inherited failure and document remaining integrated/Linux/production proof. Missing evidence stays with existing build/release checks, not a new policy or task. Human: the person deleting their account wants control and one truthful end; uncertainty reduction (Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`) requires deletion, delivery and release evidence to stay distinct. Strongest counterargument: storage constraints cannot prove external delivery, encryption/purge orchestration or legal compliance; the dark runtime and retained release still owe them.
+- Cursor: D-264; superseded routes and holds are historical, not revived. No platform-wide 10/10, completed erasure or production-release claim.
+
 ### 2026-12-08, GPT-6.1 Sol · 3b14 (continuity revocation prerequisite recovery)
 
 - Receipt: current main `b34b0e806`, official `.revocation` claim `609f920eb`; current instructions/decisions through D-480, the integration/storage/session packets, actual sources, merged #2128 and open #2151 inspected. #2128 explicitly leaves route/source/session authority unfinished and those modules are absent. #2151 retains failing per-device session tests rather than an implementation. No runtime or source-authority proof is claimed here.
@@ -2343,6 +2376,38 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 | D-283 | 10/10 | Scratch cleanup must preserve the original failure and never drop the primary database. |
 
 - Action: verify the existing admission/transport/callers, preserve the separately owned #2366 repair and keep the model empty. Human: editable fallback preserves autonomy (Ryan & Deci 2000, `docs/PSYCHOLOGY.md`). Strongest counterargument: count limits do not prove a monetary hard stop, native-MySQL behavior or signed-in provider acceptance; those remain explicit release obligations. No source, dependency, schema, provider, legal, price or activation change. Cursor: D-284; this bounded review supplies no platform-wide acceptance claim.
+
+### 2026-12-08, GPT-6.1 Sol · f7d6 (erasure migration integration)
+
+- Receipt: current main `2241271122`, official make-green takeover `a66d37ec2d`, retained #2347 implementation `033783101` and prior packet/CI comments inspected. Current instructions, BRIEF/PRD, continuity/collaboration/delegation/gate, board, psychology and decisions through D-480 read. Preserve both 4f81 and 3b14 ledger additions and every published task commit; shared dependencies linked immediately, no install.
+- No new numbered decision since the prior review. D-480 remains active, 9/10: independent work should proceed, but queue routing cannot certify migration or release acceptance. The first five open registry rows retain D-031/D-204 (10/10 free-only constraints), D-436 (10/10 truthful-erasure constraint), and D-048/D-150/D-472 (9/10; existing accessible UI and anonymity/diagnostic proof still required). No owner-reserved rule is reopened.
+- Next twenty entries after the retained D-264 cursor, rated on surviving principles under current amendments; historical model/review/parking routes are not reinstated:
+
+| Decision | Current principle · rating | Existing closure or action |
+| --- | --- | --- |
+| D-264 | Contract before disabled integration · 9/10 | Coach release still needs durable budget/provider proof; SQL certifies no sender. |
+| D-265 | Caller assertions follow the changed contract · 10/10 constraint | Preserve existing test ownership and truthful copy, no unrelated caller edit. |
+| D-266 | Preserve deliverables through integration · 10/10 constraint | Retain unchanged 0142 and both append-only histories, not an empty green merge. |
+| D-267 | Routing fixes do not close product findings · 10/10 constraint | Original premature/duplicate erasure-notice probes remain runtime obligations. |
+| D-268 | Exact composed candidate evidence · 9/10 | Current protected CI replaces old review/migration-pause routes; production proof remains. |
+| D-269 | Release requires real prerequisites · 9/10 | Keep #2347 draft while integrated preparation is red; no flag activation. |
+| D-270 | Truthful caller copy · 10/10 constraint | Preserve current privacy/availability wording; storage introduces no public claim. |
+| D-271 | Behavior-only design boundaries · 9/10 | Existing UI tests own import/pixel acceptance; no surface changes here. |
+| D-272 | Structural tests, not mutable first-pick pins · 10/10 constraint | Validate current registry properties without re-pinning queue order. |
+| D-273 | Gate diagnosis is not acceptance · 9/10 | Distinguish inherited preparation failure from this migration's own evidence. |
+| D-274 | Routine decomposition needs no invented owner pause · 9/10 | Preserve current file-owned children and founder-reserved release steps. |
+| D-275 | Build to the genuinely reserved step · 9/10 | Existing provider/live-account release proof remains, no spending or live erasure. |
+| D-276 | Executable goal-page boundary · 9/10 | Existing UI rows retain their audited behavior and viewport checks. |
+| D-277 | Promise only proven support behavior · 10/10 constraint | Report notification uncertainty honestly; no invented operational guarantee. |
+| D-278 | Context never bypasses privacy authorization · 10/10 constraint | Recovery storage grants no request/document/account access. |
+| D-279 | Required checks remain authoritative · 9/10 | D-370 removes review dependency, not the inherited 0137 refusal. |
+| D-281 | Company-neutral request journey · 10/10 constraint | No public availability gate, charge or delivery change in this migration. |
+| D-282 | Preserve valid work without bypassing CI · 9/10 | Keep the existing carrier and resolve its integration; no unrelated source repair. |
+| D-283 | Cleanup preserves the primary failure · 10/10 constraint | Existing schema fixtures retain scratch cleanup and refusal assertions. |
+| D-284 | Audited behavior is not styling authority · 9/10 | Existing admin boundary/release checks remain; no admin surface changes here. |
+
+- Action: integrate main and correct the stale preparation-repair handoff to the current `BUG-2366` carrier, leaving immutable SQL and its tests unchanged. Human: a person leaving wants control and one truthful end; uncertainty reduction (Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`) requires keeping storage, deletion, notice and release proof distinct. Strongest counterargument: documentation integration cannot repair the shared generator or prove delivery. Those existing implementation/release obligations remain open; no new policy, D-ID, schema, money, legal, identity, provider or activation change.
+- Cursor: D-285. This is not a platform-wide 10/10, integrated migration pass or completed erasure claim; post-edit verification is reported separately on #2347.
 
 ### 2026-12-09, Cline · fd26 (jobs-index dependency unblock)
 

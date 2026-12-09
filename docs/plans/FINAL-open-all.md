@@ -57,3 +57,50 @@ After `D-048-K-kit-company-claim-signin` lands:
 ## 3. Owner items (asked once, never blocking the build rows)
 - `OPS-ai-model-on`: the AI provider, its budget alert and the Privacy-page line naming it (spend and legal text, D-434). Skippy's release waits only on this.
 - Real payments stay out of every QA row (D-065). Agent payment proof uses the Chargebee TEST site only.
+
+## 4. Student and startup tools (D-482, Dec 9 2026)
+
+### 4.1 `QA-device-cloud` (Tier 2)
+Add a new workflow, `.github/workflows/live-qa-devices.yml`, that runs signed-in Live QA on BrowserStack real devices (Android Chrome, iOS Safari); LambdaTest is the fallback.
+- Cover the seeker and referrer sign-in and request journeys on real devices.
+- Cover the share-sheet and paste paths `MOBILE-device-native-release` needs, and the passkey prompt on both platforms for `DEVICE-SIGNIN-referrer-passkeys-release`.
+- Write in the packet which owner phone checks this replaces and which still need his phone (home-screen install, a share from another native app).
+- With `BROWSERSTACK_USERNAME`/`BROWSERSTACK_ACCESS_KEY` missing, the run fails closed and names the secret.
+- No money, no real payment (D-065).
+
+### 4.2 `QA-test-inbox` (Tier 2)
+Live QA reads real emails through the testmail.app API for a D-393 sandbox seeker whose address is on the testmail namespace. It proves:
+- the sign-in code email;
+- the data-export-ready email;
+- the "Referred" email once `FIRSTVISIT-seeker-email-steps` lands.
+
+Each email must arrive with the right link, at most once (D-060). Without `TESTMAIL_API_KEY`/`TESTMAIL_NAMESPACE` the run fails closed. Never print an email body or link into a public log.
+
+### 4.3 `OPS-tick-heartbeat` (Tier 2)
+- The scheduled tick sends a Sentry Crons check-in (in progress, then ok or error) with its schedule, so a tick that never fires alerts the founder and the administrator.
+- Add one test proving a failed tick reports `error` and a run with nothing due still checks in.
+- Without a Sentry DSN, the check-in is skipped and nothing else changes.
+- Use monitor slug `scheduled-jobs-tick` in the `skipwait-backend` project. Upsert the monitor from code with crontab `0 * * * *`, timezone UTC, check-in margin 5 minutes, maximum runtime 15 minutes, and an issue after 1 failed or missed run (recovery after 1). The monitor is created by the first check-in, never by hand before this row lands: a hand-made monitor with no check-ins would raise a missed-run issue every hour. All 22 jobs run inside this one hourly tick, so one monitor covers them; per-job monitors are not needed while one tick runs them.
+- Owner: turn on the cron and uptime alerts in the Sentry dashboard.
+
+## 5. Switches with no release row (Dec 9 2026 recount)
+
+A recount of every `*_ENABLED = false` constant on `main` found that each one has an open row that turns it on, except these:
+- `OPEN_TO_REFERRALS_ENABLED` is turned on by `OPEN-release`, and `COMPANY_RESPONSE_TIME_ENABLED` by `SEEKER-wait-expectation`. Both are already queued.
+- `REFERRER_ACCEPT_REWARDS_ENABLED` stays off for good: referrers are never paid (D-055).
+- `PROVIDER_RECON_ENABLED` had no release row. It gets one below.
+
+### 5.1 `PROVIDER-recon-release` (Tier 1, money check, read-only)
+Turn on the daily Chargebee payment comparison built by `D-100.provider-recon` (PR #1171): `PROVIDER_RECON_ENABLED = true` in `server/dailyMoneyCheck.ts`.
+
+**Before flipping, close the open H1 items in `docs/plans/D-100-security-audit.md`:**
+- Prove the check reads the same Chargebee site the banded checkout charges, the live site in production and the TEST site in the sandbox. A mismatch is a finding, never silence.
+- Cover banded plan and extra-referral invoices, not only legacy packs.
+- Report unknown invoice kinds as a count, never skip them silently.
+
+**Prove it read-only:**
+- Run the check against the Chargebee TEST site from a sandbox run with test-mode payments only, never real money (D-065).
+- Show a clean day, one deliberate missing-receipt case reported, and a truncated read reported as `provider_recon_unavailable`.
+- No Chargebee write and no money mutation anywhere.
+
+**After flipping:** watch three daily money-check emails and Sentry. Rollback: the constant back to `false`.

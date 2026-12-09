@@ -56,6 +56,7 @@ import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
+import { registerLocationRoutes } from "../locationRoutes";
 import { registerSearchRoutes } from "../searchRoutes";
 import { defaultReachWitnessIssuer, registerReachRoutes } from "../reachRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
@@ -268,6 +269,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerPublicMcpRoutes(app, { search: universalSearch, getCompany: getCompanyDirectoryEntry, companyJobs: createPublicCompanyJobsReader() });
   // SEARCH-worldwide-company-jobs (D-423): a worldwide company's jobs from its public board; 404 while DISCOVERED_JOBS_ENABLED is false.
   registerDiscoveredJobsRoutes(app);
+  registerLocationRoutes(app);
   registerCareersSiteRoutes(app);
   registerCompanyClaimRoutes(app, { resolveIdentity });
   // skipwait.me/sitemap.xml routes to the Worker (wrangler routes), which

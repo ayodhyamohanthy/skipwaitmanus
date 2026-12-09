@@ -26,7 +26,7 @@ import express, { type Express, type Request, type Response as ExpressResponse }
 import { validatePrivateDocument } from "./documentValidation";
 import { getLastReconcileError, getLastReconcileResults, isSchemaReconciled, reconcileSchema } from "./schemaReconcile";
 import { publicAskRef } from "./askRef";
-import { getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getPrivateReferrerImpactSummary, getPublicReferralShareCard, listMyPaymentReceipts, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, revokeReferralShareCard, listCreditLedger, getMyProfile, getReferrerPreferences, listReferrerThankYous } from "./db";
+import { getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getPrivateReferrerImpactSummary, getPublicReferralShareCard, listMyPaymentReceipts, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, revokeReferralShareCard, listCreditLedger, getMyProfile, getReferrerPreferences, getReferrerHome, listReferrerThankYous } from "./db";
 import type { CreateCompanyReferralInput, ReferrerImpactSummary } from "./db";
 import { draftSmartReferralPitch } from "./ai";
 import { sendReferrerReviewEmail } from "./referrerReviewEmail";
@@ -90,6 +90,8 @@ export type PrivateReferralRouteDeps = {
   getVerifiedWorkEmailAccess?: (userId: number) => Promise<{ workEmailDomain: string } | undefined>;
   getMyProfile?: typeof getMyProfile;
   getReferrerPreferences?: typeof getReferrerPreferences;
+  /** The monthly capacity read model that GET /api/referrer/home serves (FIRSTVISIT-referrer-settings-truth). */
+  getReferrerHome?: (userId: number) => ReturnType<typeof getReferrerHome>;
   getPrivateReferrerImpactSummary?: (userId: number) => Promise<{ reviewed: number; approved: number; introductions: number; interviews: number; offers: number }>;
   getReferrerImpactSummary?: (userId: number) => Promise<ReferrerImpactSummary>;
   getOwnedResumeAttachmentForPitch?: (userId: number, attachmentId: number) => Promise<{ id: number; fileKey: string; mimeType: string }>;
@@ -1385,15 +1387,18 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // BUG-2077: the inbox asks with ?parts=inbox for the verdict and its two lists only, in one call that never reads an
       // inbox for an unverified account, so its referring side no longer waits for a separate access check.
       const skipHomeSections = !verified || req.query.parts === "inbox";
-      const [preferences, fresh, completed, profile, impact, thankYous] = await Promise.all([
+      const [preferences, fresh, completed, profile, impact, thankYous, home] = await Promise.all([
         section("preferences", () => (deps.getReferrerPreferences ?? getReferrerPreferences)(userId), skipHomeSections),
         section("inboxNew", () => loadInbox(userId, "new"), !verified),
         section("inboxCompleted", () => loadInbox(userId, "completed"), !verified),
         section("profile", () => (deps.getMyProfile ?? getMyProfile)(userId), skipHomeSections),
         section("impact", () => (deps.getPrivateReferrerImpactSummary ?? getPrivateReferrerImpactSummary)(userId), skipHomeSections),
         section("thankYous", () => (deps.listReferrerThankYous ?? listReferrerThankYous)(userId), skipHomeSections),
+        // FIRSTVISIT-referrer-settings-truth: the home shows this month's capacity from the same read model as
+        // GET /api/referrer/home, inside the page's one request.
+        section("home", () => (deps.getReferrerHome ?? getReferrerHome)(userId), skipHomeSections),
       ]);
-      res.json({ access, preferences, inboxNew: fresh, inboxCompleted: completed, profile, impact, thankYous, failed, unavailable });
+      res.json({ access, preferences, inboxNew: fresh, inboxCompleted: completed, profile, impact, thankYous, home, failed, unavailable });
     } catch { res.status(500).json({ error: "We could not load your referrer home" }); }
   });
   app.post("/api/company-referrals/availability/open", async (req, res) => {
@@ -1561,7 +1566,10 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       }
       const messages = await deps.listReferralConversation(actorUserId, requestId);
       const progress = await deps.getApprovedReferralProgressStatus?.(actorUserId, requestId);
-      record({ actorUserId, action: "company_referral.conversation_viewed", outcome: "success", resourceType: "referral_conversation", resourceId: requestId, metadata: { messageCount: messages.length } });
+      // FIRSTVISIT-chat-live: the open page refreshes with ?poll=1 every few seconds. It is the same authorised read
+      // with the same answer; only this "viewed" row is skipped, so an open thread does not write one per refresh.
+      // Refusals above and below are always recorded.
+      if (req.query.poll !== "1") record({ actorUserId, action: "company_referral.conversation_viewed", outcome: "success", resourceType: "referral_conversation", resourceId: requestId, metadata: { messageCount: messages.length } });
       res.set("Cache-Control", "private, no-store");
       res.json({ messages, progressStatus: progress?.status, referenceId: progress?.referenceId ?? null });
     } catch (error) {

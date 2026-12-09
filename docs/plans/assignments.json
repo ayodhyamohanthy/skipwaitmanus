@@ -329,6 +329,431 @@
       "note": "Refs #2240, D-480 (4)(a). Reuse scripts/provenanceGitOutput.mjs (64 MiB cap) instead of bare 1 MiB execFileSync(\"git\") and add red-first >1.2 MiB large-registry violation regressions."
     },
     {
+      "id": "AUDIT-domain-family-routing",
+      "title": "P0: deliver requests to verified employees on every listed company domain, not only the primary; subdomains never trusted automatically (admin attach hint)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-domain-family-routing",
+      "branch": "agent/queue/audit-domain-family-routing",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/referrerAvailability.ts",
+        "server/referrerAvailability.test.ts",
+        "server/referrerDomainRouting.test.ts",
+        "server/companyDirectory.ts",
+        "client/src/pages/goal/admin-ops/",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet A1. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-talent-own-employer",
+      "title": "Employer talent search never shows, unlocks or contacts a seeker who works there; seekers can hide from chosen companies",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-talent-own-employer",
+      "branch": "agent/queue/audit-talent-own-employer",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/employerRoutes.ts",
+        "shared/ownEmployer.ts",
+        "server/talentOwnEmployer.test.ts",
+        "drizzle/schema.ts",
+        "drizzle/deploy/",
+        "server/schemaReconcile.ts",
+        "client/src/pages/goal/settings/",
+        "server/routers.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B6. Reproduce first, then fix. Migration, if needed, additive and contract-first.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-upload-active-content",
+      "title": "Refuse résumé files with macros or scripts and strip image metadata, behind UPLOAD_ACTIVE_CONTENT_CHECK (off), no new dependency",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-upload-active-content",
+      "branch": "agent/queue/audit-upload-active-content",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/documentValidation.ts",
+        "server/documentValidation.test.ts",
+        "server/fixtures/documents/",
+        "server/privateReferralRoutes.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B2-3. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-upload-active-content-release",
+      "title": "Turn UPLOAD_ACTIVE_CONTENT_CHECK on after fixtures and a live upload journey; count stored files that would now fail (no names)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-upload-active-content-release",
+      "branch": "agent/queue/audit-upload-active-content-release",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [
+        "AUDIT-upload-active-content"
+      ],
+      "owns": [
+        "server/documentValidation.ts",
+        "server/documentValidation.test.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B2-3. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-resume-preview",
+      "title": "Referrer résumé preview that works with security headers unchanged: images from an in-memory blob, PDFs Open in new tab + Download, untrue sentence removed",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-resume-preview",
+      "branch": "agent/queue/audit-resume-preview",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "client/src/components/referrer/claimedReview.test.tsx",
+        "server/privateReferralRoutes.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet A2. Reproduce first, then fix. No new dependency without owner approval.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-referrer-code-help",
+      "title": "Referrer work-email code screen: resend timer, spam/quarantine hint and an honest contact step, shared with /verify",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-referrer-code-help",
+      "branch": "agent/queue/audit-referrer-code-help",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+        "client/src/pages/goal/sign-in/",
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/components/goal/",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet A3. Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-analytics-consent",
+      "title": "Make Accept all real: allow Clarity's hosts in the enforced CSP (from Microsoft docs); one essential-cookies line when no analytics ID is built in",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-analytics-consent",
+      "branch": "agent/queue/audit-analytics-consent",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "functions/_middleware.ts",
+        "server/pagesCspReporting.test.ts",
+        "client/src/lib/clarity.ts",
+        "client/src/lib/clarity.test.ts",
+        "client/src/components/CookieConsent.tsx",
+        "client/src/components/CookieConsent.test.tsx",
+        "client/src/main.tsx",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet A5. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-capacity-sentence",
+      "title": "Referrer home: true wording when capacity is used and nothing waits, one meaning of monthly capacity, error instead of 0 on a failed count",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-capacity-sentence",
+      "branch": "agent/queue/audit-capacity-sentence",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/referrer-home/",
+        "server/db.ts",
+        "server/referrerImpact.test.ts",
+        "client/src/components/referrer-home/",
+        "client/src/pages/referrerHomeCapacityTruth.test.tsx",
+        "client/src/pages/referrerHome.test.tsx",
+        "server/referrerHome.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet A4. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-alert-words",
+      "title": "Rewrite every server-written alert in referral words (no ask/credit) with a regression test; the decision-quoting line goes to the owner",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-alert-words",
+      "branch": "agent/queue/audit-alert-words",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/coverageDelivery.ts",
+        "server/alertWords.test.ts",
+        "server/referralTimers.ts",
+        "server/privateReferralRoutes.ts",
+        "shared/alertCopy.ts",
+        "shared/alertCopy.test.ts",
+        "server/db.askExpiry.test.ts",
+        "server/db.coverageDelivery.test.ts",
+        "server/db.legacyExpiryNotice.test.ts",
+        "server/db.personalLinkAsk.test.ts",
+        "server/db.referralPassReopen.test.ts",
+        "server/db.referralTimerLapses.test.ts",
+        "server/db.referralTimers.test.ts",
+        "server/referrerOneClickReview.test.ts",
+        "shared/moneyCopy.item7.test.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet A6. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-invite-at-send",
+      "title": "Offer the private invite link on the sent screen of a waiting request (D-429 (3))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-invite-at-send",
+      "branch": "agent/queue/audit-invite-at-send",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/explore/",
+        "client/src/components/requests/AskInviteSheet.tsx",
+        "client/src/pages/Ask.tsx",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B1. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-page-identity",
+      "title": "Every signed-in page gets its own browser title and exactly one h1",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-page-identity",
+      "branch": "agent/queue/audit-page-identity",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/lib/seo.ts",
+        "client/src/pages/goal/",
+        "client/src/test/goalPageContract.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B7. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-first-minute-polish",
+      "title": "Four first-minute fixes: Enter in company search, Sign in for signed-out visitors, honest careers-site message, self-hosted Featured-on badges",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-first-minute-polish",
+      "branch": "agent/queue/audit-first-minute-polish",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/components/goal/GoalAppShell.tsx",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+        "client/public/",
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "client/src/pages/goal/how-it-works/landingFooterBadges.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B8. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-chat-money-guard",
+      "title": "Rule-based money-request notice in chats (no AI, nothing leaves the server) with one-tap report, behind a switch (off)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-chat-money-guard",
+      "branch": "agent/queue/audit-chat-money-guard",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/dmRoutes.ts",
+        "server/chatMoneyGuard.ts",
+        "server/chatMoneyGuard.test.ts",
+        "shared/chatMoneyGuard.ts",
+        "client/src/pages/conversation/",
+        "server/privateReferralRoutes.ts",
+        "server/safetyRoutes.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B4-5. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-chat-money-guard-release",
+      "title": "Turn the chat money guard on after journeys; owner Privacy line first if automated message checks are not covered",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-chat-money-guard-release",
+      "branch": "agent/queue/audit-chat-money-guard-release",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [
+        "AUDIT-chat-money-guard"
+      ],
+      "owns": [
+        "shared/chatMoneyGuard.ts",
+        "server/chatMoneyGuard.test.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B4-5. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-appeal-path",
+      "title": "Make the Guidelines' 14-day appeal real: single-use link in the notice, short form, admin queue item, one answer",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-appeal-path",
+      "branch": "agent/queue/audit-appeal-path",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/appeals.ts",
+        "server/appeals.test.ts",
+        "shared/appeals.ts",
+        "drizzle/schema.ts",
+        "drizzle/deploy/",
+        "server/schemaReconcile.ts",
+        "client/src/pages/Appeal.tsx",
+        "client/src/App.tsx",
+        "client/src/pages/goal/admin-ops/",
+        "server/_core/index.ts",
+        "client/src/pages/Guidelines.tsx",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B9. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-status-page",
+      "title": "Public /status page (readable without JavaScript) fed by the existing watchdog checks; no new paid service",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-status-page",
+      "branch": "agent/queue/audit-status-page",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "watchdog/",
+        "functions/status.ts",
+        "client/src/pages/Status.tsx",
+        "client/src/App.tsx",
+        "client/public/llms.txt",
+        "shared/publicRoutes.ts",
+        "shared/sitemap.ts",
+        "scripts/prerender-public-pages.tsx",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B10. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-message-builder",
+      "title": "Free no-login referral message builder, only if the existing template guides draw search visitors",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-message-builder",
+      "branch": "agent/queue/audit-message-builder",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/App.tsx",
+        "client/src/content/guides.ts",
+        "client/src/pages/ReferralMessageBuilder.tsx",
+        "shared/referralMessageTemplates.ts",
+        "shared/referralMessageTemplates.test.ts",
+        "shared/publicRoutes.ts",
+        "shared/sitemap.ts",
+        "scripts/prerender-public-pages.tsx",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B11. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "CI-password-limiter-test-clock",
+      "title": "The password sign-in and reset limiter tests count on a pinned clock, so required CI no longer fails when a run crosses a limiter window (#2249)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/CI-password-limiter-test-clock.md",
+      "tier": 2,
+      "lane": "ci-password-limiter-test-clock",
+      "branch": "agent/queue/ci-password-limiter-test-clock",
+      "status": "done",
+      "syncedTo": "D-483",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/_core/passwordSignIn.test.ts",
+        "server/passwordReset.test.ts",
+        "docs/plans/CI-password-limiter-test-clock.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Refs #2249. Test harness only: the two files' apps answer on a pinned clock and one regression in each replays the window crossing. No change to the password routes, the limiter or any existing assertion."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
@@ -356,7 +781,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-accept-confirm",
       "title": "Accepting a request needs a confirm step; the 'A' key can no longer accept and reveal names instantly",
@@ -847,7 +1272,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-hired-ending",
       "title": "Hired is a happy ending: the referrer's thread stays readable, the alert says Hired, the thank-you reaches them",
@@ -873,7 +1298,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-chat-live",
       "title": "Chat messages appear on the other person's open conversation within seconds",
@@ -945,7 +1370,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-referrer-settings-truth",
       "title": "Referrer capacity and work-function settings show and save the server's truth",
@@ -1076,6 +1501,91 @@
       "epic": "FINAL-open-all"
     },
     {
+      "id": "PROVIDER-recon-release",
+      "title": "Turn on the daily read-only Chargebee payment comparison (PROVIDER_RECON_ENABLED true) after closing its H1 gaps: same billing site as checkout, banded invoices covered, unknown kinds counted; TEST-site proof first",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 1,
+      "lane": "provider-recon-release",
+      "branch": "agent/queue/provider-recon-release",
+      "status": "todo",
+      "syncedTo": "D-484",
+      "dependsOn": [],
+      "owns": [
+        "server/dailyMoneyCheck.ts",
+        "server/dailyMoneyCheck.test.ts",
+        "server/chargebeeAccountApi.ts",
+        "docs/plans/D-100-security-audit.md",
+        "docs/plans/FINAL-open-all.md"
+      ],
+      "note": "D-481 recount, packet §5.1. Read-only: no Chargebee write, no money mutation, no real-money QA (D-065). Rollback: constant back to false.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "QA-device-cloud",
+      "title": "Live QA on BrowserStack real Android and iOS devices (LambdaTest fallback): sign-in, request journeys, share sheet and passkey prompt, narrowing the owner's real-phone checks",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 2,
+      "lane": "qa-device-cloud",
+      "branch": "agent/queue/qa-device-cloud",
+      "status": "todo",
+      "syncedTo": "D-482",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa-devices.yml",
+        "scripts/live-qa-devices.mjs",
+        "scripts/liveQaDevices.mjs",
+        "scripts/liveQaDevices.test.ts",
+        "docs/plans/FINAL-open-all.md"
+      ],
+      "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "QA-test-inbox",
+      "title": "Live QA reads real emails via testmail.app for a sandbox seeker: sign-in code, data-export ready and Referred emails arrive once with the right link",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 2,
+      "lane": "qa-test-inbox",
+      "branch": "agent/queue/qa-test-inbox",
+      "status": "todo",
+      "syncedTo": "D-482",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/liveQaInbox.mjs",
+        "scripts/liveQaInbox.test.ts",
+        "docs/plans/FINAL-open-all.md"
+      ],
+      "note": "D-482 (3)(b), packet §4.2. Owner adds TESTMAIL_API_KEY/NAMESPACE; never log a body or link.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "OPS-tick-heartbeat",
+      "title": "Scheduled tick checks in with Sentry Crons so a missed or failed run alerts the founder and administrator",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 2,
+      "lane": "ops-tick-heartbeat",
+      "branch": "agent/queue/ops-tick-heartbeat",
+      "status": "todo",
+      "syncedTo": "D-482",
+      "dependsOn": [],
+      "owns": [
+        "src/worker.ts",
+        "server/scheduledJobsRoutes.ts",
+        "server/scheduledJobRunner.ts",
+        "server/sentry.ts",
+        "server/scheduledJobHeartbeat.ts",
+        "server/scheduledJobHeartbeat.test.ts",
+        "docs/plans/FINAL-open-all.md"
+      ],
+      "note": "D-482 (3)(c), packet §4.3. Skipped when no DSN. Owner turns on the alert in the Sentry dashboard.",
+      "epic": "FINAL-open-all"
+    },
+    {
       "id": "PRIVACY-erasure-recovery-contracts",
       "title": "Lock erasure completion truth, compatible progress and durable notification recovery contracts (Base, D-436)",
       "row": "ROADMAP",
@@ -1106,15 +1616,17 @@
       "lane": "privacy-erasure-recovery-migration",
       "branch": "agent/queue/privacy-erasure-recovery-migration",
       "status": "todo",
-      "syncedTo": "D-481",
+      "syncedTo": "D-484",
       "dependsOn": [
         "PRIVACY-erasure-recovery-contracts"
       ],
       "owns": [
         "drizzle/deploy/*_privacy_erasure_recovery.sql",
         "e2e/privacy-erasure-recovery-schema.e2e.ts",
+        "e2e/privacy-erasure-recovery-schema.fixture.ts",
         "docs/KIT_V4_BUILD_PLAN.md",
         "docs/plans/PRIVACY-erasure-recovery.md",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/assignments.json"
       ],
       "note": "Allocate next free SQL number at build after checking main/open PRs. Additive, unique request/notice receipt, claim/version fences and minimized recipient lifecycle per contracts. Apply-twice and production migration proof before schema-dependent code; no activation.",
@@ -1850,9 +2362,10 @@
       "lane": "auth-device-referrer-release",
       "branch": "agent/queue/device-signin-referrer-passkeys-release",
       "status": "todo",
-      "syncedTo": "D-481",
+      "syncedTo": "D-482",
       "dependsOn": [
-        "DEVICE-SIGNIN-referrer-passkeys"
+        "DEVICE-SIGNIN-referrer-passkeys",
+        "QA-device-cloud"
       ],
       "epic": "D-172",
       "owns": [
@@ -1863,7 +2376,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins."
+      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check."
     },
     {
       "id": "AGENT-release",
@@ -2292,6 +2805,28 @@
       "note": "D-474, packet §4. End-to-end journey from bottom-left Claim offer -> /plans?offer=early-bird -> Chargebee checkout, referrer suppression check on /queue and /referrer-home, captures at 1280, 390 and 320 across landing, /explore, /pricing and /plans with 0 axe violations and 0px horizontal overflow, flips EARLY_BIRD_OFFER_ENABLED = true, live check and 24 h Sentry watch. Rollback: EARLY_BIRD_OFFER_ENABLED = false."
     },
     {
+      "id": "OPS-ai-model-build",
+      "title": "Build the AI switch-on against a local stand-in OpenAI-compatible provider with dummy keys: every server/ai.ts feature, fallbacks, caps and captures proven; production AI_MODEL stays empty",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-ai-model-on.md",
+      "tier": 2,
+      "lane": "ops-ai-model-build",
+      "branch": "agent/queue/ops-ai-model-build",
+      "status": "todo",
+      "syncedTo": "D-485",
+      "dependsOn": [
+        "OPS-ai-durable-caps"
+      ],
+      "owns": [
+        "scripts/mock-ai-provider.mjs",
+        "server/aiStandIn.test.ts",
+        ".env.example",
+        "docs/plans/OPS-ai-model-on.md"
+      ],
+      "note": "D-484 (owner: \"let agents build it with some dummy keys i will replace\"). Dummy values only in tests and local runs; never in Worker secrets or wrangler.jsonc. Packet section 'Build now with a stand-in provider'. D-485: the stand-in also refuses max_tokens and a non-default temperature (400) and can return empty content, like the real gpt-5.4-mini.",
+      "epic": "FINAL-open-all"
+    },
+    {
       "id": "OPS-ai-model-on",
       "title": "Turn on a real AI model on startup credits behind a hard stop: Azure OpenAI (or Anthropic) via the existing router, after the owner's Privacy line and key; durable caps and a live check of every AI feature (D-466)",
       "row": "ROADMAP",
@@ -2299,10 +2834,11 @@
       "tier": 1,
       "lane": "ops-ai-model-on",
       "branch": "agent/queue/ops-ai-model-on",
-      "status": "owner",
-      "syncedTo": "D-475",
+      "status": "todo",
+      "syncedTo": "D-485",
       "dependsOn": [
-        "OPS-ai-durable-caps"
+        "OPS-ai-durable-caps",
+        "OPS-ai-model-build"
       ],
       "epic": "ROADMAP",
       "owns": [
@@ -2311,9 +2847,11 @@
         "server/_core/modelRouter.ts",
         "server/_core/modelRouter.test.ts",
         "docs/plans/OPS-ai-model-on.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/_core/llm.ts",
+        "server/_core/llm.test.ts"
       ],
-      "note": "AI_MODEL is empty: every AI feature returns fallback text. Owner: approve the Privacy-page line naming the provider (D-434) and set the three Worker secrets from his credit account with a budget alert. Agent: durable per-person caps (D-138), live check at 1280/390, 24 h Sentry. Rollback: unset AI_MODEL."
+      "note": "AI_MODEL is empty: every AI feature returns fallback text. Owner: approve the Privacy-page line naming the provider (D-434) and set the three Worker secrets from his credit account with a budget alert. Agent: durable per-person caps (D-138), live check at 1280/390, 24 h Sentry. Rollback: unset AI_MODEL. D-483: provider is Azure OpenAI on the Microsoft credits (owner, Dec 9); Privacy line approved and live on /privacy (Dec 9); only step 3 (Azure deployment + two Worker secrets + deployment name) remains his. D-485: deployment gpt-5.4-mini; send max_completion_tokens, lowest reasoning_effort, guard temperature, empty reply = fallback; then AI_MODEL=gpt-5.4-mini once the owner's two secrets are set. Dec 9 2026: owner set both Worker secrets (AI_PROVIDER_BASE_URL, AI_PROVIDER_API_KEY) on skipwaitmanus; no owner step left, so the row is todo and starts when its dependencies land."
     },
     {
       "row": "ROADMAP",
@@ -2452,8 +2990,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-475",
-      "status": "owner",
+      "syncedTo": "D-486",
+      "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "MOBILE-device-native-release",
@@ -2467,13 +3005,13 @@
         "docs/plans/MOBILE-app-experience.md",
         "design/goal-ui/captures/mobile-device-native-release/**"
       ],
-      "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false. D-475: PR #2101 merged emulation proof and captures; parked at owner solely for the founder 2-minute real-phone share/paste check before flipping MOBILE_DEVICE_NATIVE = true."
+      "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false. D-475: PR #2101 merged emulation proof and captures; parked at owner solely for the founder 2-minute real-phone share/paste check before flipping MOBILE_DEVICE_NATIVE = true. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-486 (Dec 9): owner's phone check done but could not cover share-into-SkipWait (switch off, no share_target live). Flip with BrowserStack real Android + iPhone proof in the PR, then 24 h Sentry; no owner gate."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-473",
-      "status": "owner",
+      "syncedTo": "D-486",
+      "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "MOBILE-install-release",
@@ -2487,7 +3025,283 @@
         "docs/plans/MOBILE-app-experience.md",
         "design/goal-ui/captures/mobile-install-release/**"
       ],
-      "note": "Built and journeyed in draft PR #2099 (Claude Code · db76: switch on, 7/7 phone journeys + 201/201 suite green locally). Parked at owner (D-473) because the sole remaining pre-landing gate is the owner's one real-phone home-screen install (D-459, D-434); once the owner confirms, flip back or merge #2099 after exact-head CI. Rollback: the constant back to false."
+      "note": "Built and journeyed in draft PR #2099 (Claude Code · db76: switch on, 7/7 phone journeys + 201/201 suite green locally). Parked at owner (D-473) because the sole remaining pre-landing gate is the owner's one real-phone home-screen install (D-459, D-434); once the owner confirms, flip back or merge #2099 after exact-head CI. Rollback: the constant back to false. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-486 (Dec 9): owner's real-phone install done; land #2099 (or redo on current main) after exact-head CI."
+    },
+    {
+      "id": "MOBILE-install-everyone",
+      "title": "Offer every phone visitor to save SkipWait to the home screen: slim dismissible bar after the first search with results or the second visit, the after-success sheet, and a permanent menu item; never on first paint (D-488)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/MOBILE-app-experience.md",
+      "tier": 2,
+      "lane": "mobile-install-everyone",
+      "branch": "agent/queue/mobile-install-everyone",
+      "status": "todo",
+      "syncedTo": "D-488",
+      "dependsOn": [
+        "MOBILE-install-release"
+      ],
+      "owns": [
+        "client/src/components/install/",
+        "client/src/main.tsx",
+        "docs/plans/MOBILE-app-experience.md"
+      ],
+      "note": "Packet section MOBILE-install-everyone. Behind MOBILE_INSTALL_BAR; ships true in its PR after 320/390 captures and phone journeys (Android prompt and iOS steps). Menu item: add the exact menu file to owns before editing it. Review install and landing-to-search numbers after 14 days (D-457).",
+      "epic": "MOBILE-app-experience"
+    },
+    {
+      "id": "SESSION-per-device-signout",
+      "title": "Sign out ends only this device; sessions last 365 days sliding; 'sign out of all devices' stays explicit (Base, D-437 (1)(2))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SESSION-per-device.md",
+      "tier": 1,
+      "lane": "session-per-device-signout",
+      "branch": "agent/queue/session-per-device-signout",
+      "status": "todo",
+      "syncedTo": "D-437",
+      "dependsOn": [
+        "SESSION-revocation-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/_core/sdk.ts",
+        "server/_core/sessionRevocations.ts",
+        "server/_core/sessionRevocations.test.ts",
+        "server/_core/sdk.test.ts",
+        "server/_core/sessionRenewal.ts",
+        "server/_core/cookies.ts",
+        "server/_core/workosAuth.ts",
+        "server/_core/otpLogin.ts",
+        "server/_core/devAuth.ts",
+        "server/_core/hostedSessionRevoke.ts",
+        "server/_core/workosAuth.test.ts",
+        "e2e/session-multi-device.e2e.ts",
+        "docs/plans/SESSION-per-device.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Logout revokes only the caller's session chain (and only its own WorkOS hosted sid), never sessionsValidAfter for the person. Password reset, suspension, admin and revoke-others still end all. ACCESS_TTL_MS 365 days. Journey: sign in on two browser contexts, sign out one, the other stays signed in; revoke-others signs out the other. Owns the sessionRevocations export (drizzle/schema.ts, matching frozen 0135 SQL) and SELECT-only readiness contract (server/schemaReconcile.ts), implemented only after recorded production migration proof; keep unused declarations with their consumer to avoid two-PR churn (D-200/D-314/D-370 scope only).",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "PUSH-contracts",
+      "title": "Lock opt-in device push contracts, safe previews and durable storage blueprint (v1, D-427/D-435)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PUSH-notifications.md",
+      "tier": 1,
+      "lane": "push-contracts",
+      "branch": "agent/queue/push-contracts",
+      "status": "todo",
+      "syncedTo": "D-475",
+      "dependsOn": [],
+      "owns": [
+        "shared/pushNotifications.ts",
+        "shared/pushNotificationStorage.ts",
+        "shared/pushNotifications.test.ts",
+        "server/pushNotificationContracts.test.ts",
+        "docs/plans/PUSH-notifications.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Candidate hardening — GPT-6 Astra · 80d0 — 2026-12-06 — PR #2169; not landed or released. Strict P-256 validation, extracted four-table blueprint, NULL-safe state/outcome/attempt checks and legacy epoch0 snapshot without invented history FK. Focused regressions: 14 expected red then 34/34 green; private-cache repository typecheck passed (64.84s), local build passed (201.150s), and stable guardrails passed (token audit, migration lint, deployment-trigger checks). WEB_PUSH_ENABLED=false; D-475 retains 1 logical update/person/UTC day across at most 3 enabled devices. Exact required CI/protected landing and MySQL/runtime/device/release acceptance pending.",
+      "epic": "PUSH-notifications"
+    },
+    {
+      "id": "PUSH-migration",
+      "title": "Add durable browser-push subscriptions, events, fenced deliveries and canonical quota gates (v1, migration first)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PUSH-notifications.md",
+      "tier": 1,
+      "lane": "push-migration",
+      "branch": "agent/queue/push-migration",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [
+        "PUSH-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/*_browser_push.sql",
+        "e2e/push-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/PUSH-notifications.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Allocate the next free number against current main/open reservations only at build time; no number reserved by planning. Guarded additive SQL, complete drift checks, real-MySQL apply/replay, exact checksum and production migration proof before schema-dependent runtime. No notification backfill or activation.",
+      "epic": "PUSH-notifications"
+    },
+    {
+      "id": "PUSH-backend",
+      "title": "Build default-off push enrollment, encrypted endpoint storage, safe preview and fenced recovery (v1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PUSH-notifications.md",
+      "tier": 1,
+      "lane": "push-backend",
+      "branch": "agent/queue/push-backend",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [
+        "PUSH-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/pushNotificationStore.ts",
+        "server/pushNotificationRoutes.ts",
+        "server/pushNotificationDelivery.ts",
+        "server/pushNotificationSweep.ts",
+        "server/pushNotificationEndpoint.ts",
+        "server/pushNotification*.test.ts",
+        "server/_core/index.ts",
+        "server/scheduledJobRegistry.ts",
+        "shared/scheduledJobs.ts",
+        "server/scheduledJobsContract.test.ts",
+        "server/configContract.test.ts",
+        ".env.example",
+        "src/worker.ts",
+        "e2e/push-store.e2e.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/PUSH-notifications.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Models only after production migration proof. Three logical updates/person/rolling 24h, quiet hours, three devices, durable generation/attempt fencing and no resend after uncertainty. Zero-body VAPID using installed jose; pinned approved endpoint fetch, no p256dh/auth storage. Declare blank secret contracts/passthrough; do not provision or activate. Integration owns source and access-changing hot files.",
+      "epic": "PUSH-notifications"
+    },
+    {
+      "id": "PUSH-integration",
+      "title": "Atomically connect real notification events and cancel push on access changes, logout and erasure (v1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PUSH-notifications.md",
+      "tier": 1,
+      "lane": "push-integration",
+      "branch": "agent/queue/push-integration",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [
+        "PUSH-backend",
+        "SESSION-per-device-signout"
+      ],
+      "owns": [
+        "server/db.ts",
+        "server/poolNudges.ts",
+        "server/blocksRoutes.ts",
+        "server/privacyErasureSteps.ts",
+        "server/referrerEmploymentStore.ts",
+        "server/_core/sdk.ts",
+        "server/_core/workosAuth.ts",
+        "server/_core/sessionRevocations.ts",
+        "server/accountSessions.ts",
+        "server/db.*.test.ts",
+        "server/poolNudges.test.ts",
+        "server/blocksRoutes.test.ts",
+        "server/privacyErasureSteps.test.ts",
+        "server/referrerEmploymentStore.test.ts",
+        "server/_core/sdk.test.ts",
+        "server/_core/workosAuth.test.ts",
+        "server/_core/sessionRevocations.test.ts",
+        "server/accountSessions.test.ts",
+        "server/pushNotificationIntegration.test.ts",
+        "e2e/push-revocation.e2e.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/PUSH-notifications.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "One integration owner: keyed outbox in real source-notification transactions, safe owner-only export, shared recipient handoff gates at central logout/revocation/suspension/block/employment/erasure. Reuse SESSION-per-device-signout ssid policy and preserve D-433 hand-back injection. Cross-connection race/process-death proof; no email, money, routing or login-method change; push stays off.",
+      "epic": "PUSH-notifications"
+    },
+    {
+      "id": "PUSH-web",
+      "title": "Add explicit device-push consent, quiet controls and safe notifications in the existing worker/settings (v1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PUSH-notifications.md",
+      "tier": 1,
+      "lane": "push-web",
+      "branch": "agent/queue/push-web",
+      "status": "todo",
+      "syncedTo": "D-489",
+      "dependsOn": [
+        "PUSH-backend",
+        "PUSH-integration"
+      ],
+      "owns": [
+        "client/public/sw.js",
+        "client/src/main.tsx",
+        "client/src/_core/auth.tsx",
+        "client/src/_core/authCompat.test.ts",
+        "client/src/pages/goal/settings/NotificationsSection.tsx",
+        "client/src/pages/settings.newAskEmail.test.tsx",
+        "client/src/pages/goal/system/GoalAppStates.tsx",
+        "client/src/pages/goal/system/systemParity.goal.test.tsx",
+        "client/src/pages/appStates.test.tsx",
+        "design/goal-ui/content.json",
+        "client/src/lib/webPush.ts",
+        "client/src/lib/webPush.test.ts",
+        "client/src/components/push/WebPushControls.tsx",
+        "client/src/components/push/webPushControls.test.tsx",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/PUSH-notifications.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Extend only /sw.js and /settings?section=notifications. Benefit then explicit gesture after meaningful action; permission alone is not enrollment. Coordinate existing install offer; central auth detach covers Switch account. Generic-or-safe preview, fixed destinations, denied/unsupported/iOS/offline states, reviewed i18n and narrow/desktop proof. No second worker, manifest identity, badge owner, email toggle or mobile-switch activation. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). Phone-menu entry: add the exact menu file to owns before editing it.",
+      "epic": "PUSH-notifications"
+    },
+    {
+      "id": "PUSH-qa",
+      "title": "Prove composed push consent, real worker delivery/click/off and privacy recovery on demo accounts (v1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PUSH-notifications.md",
+      "tier": 2,
+      "lane": "push-qa",
+      "branch": "agent/queue/push-qa",
+      "status": "todo",
+      "syncedTo": "D-438",
+      "dependsOn": [
+        "PUSH-integration",
+        "PUSH-web"
+      ],
+      "owns": [
+        "server/webPushWorker.test.ts",
+        "e2e/web-push.e2e.ts",
+        "scripts/live-qa-push.mjs",
+        "scripts/liveQaPush.test.ts",
+        ".github/workflows/live-qa.yml",
+        "design/goal-ui/captures/push/**",
+        "docs/qa/push-notifications.md",
+        "docs/plans/PUSH-notifications.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Own worker-enabled contexts because shared fixtures block workers. Compose real MySQL/source/auth cases, safe OS notification/click/disable and 1280/390/320 captures; distinguish injected worker events from real provider/device evidence. Manual live QA mode targets consenting demo registrations only and cleans up. Legal/key/device readiness and switch activation remain the parent release gate.",
+      "epic": "PUSH-notifications"
+    },
+    {
+      "id": "PUSH-notifications",
+      "title": "Release optional private browser updates after composed consent, lifecycle, real-device and legal/key proof (v1, D-427/D-435)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PUSH-notifications.md",
+      "tier": 1,
+      "lane": "push-notifications",
+      "branch": "agent/queue/push-notifications",
+      "status": "todo",
+      "syncedTo": "D-489",
+      "dependsOn": [
+        "PUSH-backend",
+        "PUSH-integration",
+        "PUSH-web",
+        "PUSH-qa"
+      ],
+      "owns": [
+        "shared/pushNotifications.ts (switch only)",
+        "shared/pushNotifications.test.ts (release behaviour only)",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/PRD.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/qa/push-notifications.md",
+        "design/goal-ui/captures/push/**",
+        "docs/plans/PUSH-notifications.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days).",
+      "epic": "ROADMAP"
     },
     {
       "row": "ROADMAP",
@@ -2758,7 +3572,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-universal.md",
-      "syncedTo": "D-464",
+      "syncedTo": "D-480",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "LOC-typeahead",
@@ -2779,7 +3593,29 @@
         "server/_core/index.ts",
         "client/src/pages/Explore.tsx",
         "client/src/pages/goal/discovery/GoalJobs.tsx",
-        "docs/plans/SEARCH-universal.md"
+        "docs/plans/SEARCH-universal.md",
+        "shared/locationSearch.ts",
+        "shared/locationSearch.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/components/location/useLocationSuggestions.ts",
+        "client/src/pages/jobs/JobsResultsFilters.tsx",
+        "client/src/pages/jobs/locationFilter.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/goal/discovery/discovery.goal.test.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "e2e/location-typeahead.e2e.ts",
+        "design/goal-ui/captures/loc-typeahead/**",
+        "docs/plans/assignments.json",
+        "AGENTS.md",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "client/public/llms.txt"
       ],
       "note": "GET /api/locations?q= returns places labelled 'Bengaluru, Karnataka, India' with Remote and 'Remote in <country>'; splitTrailingLocation reads the gazetteer for any place of up to 3 words, with or without 'in'. The picker on /explore, /jobs and the landing box uses it. Public read endpoint for agents (D-443). Captures at 390, 320 and 1280; keyboard and screen reader."
     },
@@ -3901,40 +4737,6 @@
       "epic": "ROADMAP"
     },
     {
-      "id": "SESSION-per-device-signout",
-      "title": "Sign out ends only this device; sessions last 365 days sliding; 'sign out of all devices' stays explicit (Base, D-437 (1)(2))",
-      "row": "ROADMAP",
-      "packet": "docs/plans/SESSION-per-device.md",
-      "tier": 1,
-      "lane": "session-per-device-signout",
-      "branch": "agent/queue/session-per-device-signout",
-      "status": "todo",
-      "syncedTo": "D-437",
-      "dependsOn": [
-        "SESSION-revocation-migration"
-      ],
-      "owns": [
-        "drizzle/schema.ts",
-        "server/schemaReconcile.ts",
-        "server/_core/sdk.ts",
-        "server/_core/sessionRevocations.ts",
-        "server/_core/sessionRevocations.test.ts",
-        "server/_core/sdk.test.ts",
-        "server/_core/sessionRenewal.ts",
-        "server/_core/cookies.ts",
-        "server/_core/workosAuth.ts",
-        "server/_core/otpLogin.ts",
-        "server/_core/devAuth.ts",
-        "server/_core/hostedSessionRevoke.ts",
-        "server/_core/workosAuth.test.ts",
-        "e2e/session-multi-device.e2e.ts",
-        "docs/plans/SESSION-per-device.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Logout revokes only the caller's session chain (and only its own WorkOS hosted sid), never sessionsValidAfter for the person. Password reset, suspension, admin and revoke-others still end all. ACCESS_TTL_MS 365 days. Journey: sign in on two browser contexts, sign out one, the other stays signed in; revoke-others signs out the other. Owns the sessionRevocations export (drizzle/schema.ts, matching frozen 0135 SQL) and SELECT-only readiness contract (server/schemaReconcile.ts), implemented only after recorded production migration proof; keep unused declarations with their consumer to avoid two-PR churn (D-200/D-314/D-370 scope only).",
-      "epic": "ROADMAP"
-    },
-    {
       "id": "REACH-contracts",
       "title": "Lock privacy-safe resolved-search counts, company proof and weekly reach contracts (Base, D-429/D-430)",
       "row": "ROADMAP",
@@ -4062,8 +4864,8 @@
       "tier": 2,
       "lane": "xp-landing-mobile-release",
       "branch": "agent/queue/xp-landing-mobile-release",
-      "status": "owner",
-      "syncedTo": "D-449",
+      "status": "todo",
+      "syncedTo": "D-486",
       "dependsOn": [
         "XP-landing-mobile",
         "MOBILE-v2-release"
@@ -4077,7 +4879,7 @@
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Activation is done: MOBILE-v2-release (PR #2054, 77fca0858, Dec 3) turned MOBILE_LANDING_V2 and MOBILE_SIGNIN_V2 on after agent journeys at 390 and 320 (D-435 (4)). What remains is evidence, not a gate: (1) the founder's physical-phone journey on the live landing and sign-in (D-434, his device); (2) the landing-to-search and completed-sign-in comparison, recorded by any session once 7 days of post-launch data exist (from Dec 10). Rollback stays: set both constants to false. Status owner because only the founder can supply (1); nothing here holds another lane.",
+      "note": "Activation is done: MOBILE-v2-release (PR #2054, 77fca0858, Dec 3) turned MOBILE_LANDING_V2 and MOBILE_SIGNIN_V2 on after agent journeys at 390 and 320 (D-435 (4)). What remains is evidence, not a gate: (1) the founder's physical-phone journey on the live landing and sign-in (D-434, his device); (2) the landing-to-search and completed-sign-in comparison, recorded by any session once 7 days of post-launch data exist (from Dec 10). Rollback stays: set both constants to false. Status owner because only the founder can supply (1); nothing here holds another lane. D-486 (Dec 9): part (1) owner phone journey done. Only part (2) remains: the 7-day comparison, not before Dec 17 2026.",
       "epic": "ROADMAP"
     },
     {
@@ -4457,16 +5259,19 @@
         "server/openToReferralsInterest.test.ts",
         "client/src/components/requests/InterestedInYou.tsx",
         "client/src/components/requests/interestedInYou.test.tsx",
+        "client/src/components/requests/requestsApi.ts",
         "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.openToReferrals.test.tsx",
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json",
         "shared/openToReferrals.ts",
         "shared/openToReferrals.test.ts",
         "server/db.ts",
+        "server/db.opportunityFirstLook.test.ts",
         "server/_core/index.ts",
         "docs/qa/open-interest-inbox-preflight-20261207.md"
       ],
-      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction.",
+      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction. Extend owned server/db.opportunityFirstLook.test.ts: its in-memory fixture executes the real createCompanyReferralRequest DB transaction and will cover the creator wrapper plus OPEN rollback/replay. This in-memory transaction proof is distinct from, and does not replace, mandatory real-MySQL acceptance/e2e proof.",
       "epic": "OPEN"
     },
     {
@@ -5287,227 +6092,6 @@
       ],
       "note": "Owner D-408. Build is on main (PR #697). Real-device proof required before the flip. D-415 (4)(d), (5), owner Nov 28: parked at owner until the owner's real-device session; then flip in production with the owner present (migration 0115 confirmed first), rollback.yml on any failure. D-437 (3): add 'Add a passkey on this device' for any signed-in seeker and a one-time offer after any sign-in method; prove with a CI virtual-authenticator journey and the same journey live as the demo seeker before the owner's real-device check. Dec 3 (owner): real-device check passed (\"passkey works\"); closed with the receipt in DEVICE-SIGNIN-referrer.md.",
       "epic": "D-172"
-    },
-    {
-      "id": "PUSH-contracts",
-      "title": "Lock opt-in device push contracts, safe previews and durable storage blueprint (v1, D-427/D-435)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PUSH-notifications.md",
-      "tier": 1,
-      "lane": "push-contracts",
-      "branch": "agent/queue/push-contracts",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [],
-      "owns": [
-        "shared/pushNotifications.ts",
-        "shared/pushNotificationStorage.ts",
-        "shared/pushNotifications.test.ts",
-        "server/pushNotificationContracts.test.ts",
-        "docs/plans/PUSH-notifications.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Candidate hardening — GPT-6 Astra · 80d0 — 2026-12-06 — PR #2169; not landed or released. Strict P-256 validation, extracted four-table blueprint, NULL-safe state/outcome/attempt checks and legacy epoch0 snapshot without invented history FK. Focused regressions: 14 expected red then 34/34 green; private-cache repository typecheck passed (64.84s), local build passed (201.150s), and stable guardrails passed (token audit, migration lint, deployment-trigger checks). WEB_PUSH_ENABLED=false; D-475 retains 1 logical update/person/UTC day across at most 3 enabled devices. Exact required CI/protected landing and MySQL/runtime/device/release acceptance pending.",
-      "epic": "PUSH-notifications"
-    },
-    {
-      "id": "PUSH-migration",
-      "title": "Add durable browser-push subscriptions, events, fenced deliveries and canonical quota gates (v1, migration first)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PUSH-notifications.md",
-      "tier": 1,
-      "lane": "push-migration",
-      "branch": "agent/queue/push-migration",
-      "status": "todo",
-      "syncedTo": "D-438",
-      "dependsOn": [
-        "PUSH-contracts"
-      ],
-      "owns": [
-        "drizzle/deploy/*_browser_push.sql",
-        "e2e/push-migration.e2e.ts",
-        "docs/KIT_V4_BUILD_PLAN.md",
-        "docs/plans/PUSH-notifications.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Allocate the next free number against current main/open reservations only at build time; no number reserved by planning. Guarded additive SQL, complete drift checks, real-MySQL apply/replay, exact checksum and production migration proof before schema-dependent runtime. No notification backfill or activation.",
-      "epic": "PUSH-notifications"
-    },
-    {
-      "id": "PUSH-backend",
-      "title": "Build default-off push enrollment, encrypted endpoint storage, safe preview and fenced recovery (v1)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PUSH-notifications.md",
-      "tier": 1,
-      "lane": "push-backend",
-      "branch": "agent/queue/push-backend",
-      "status": "todo",
-      "syncedTo": "D-438",
-      "dependsOn": [
-        "PUSH-migration"
-      ],
-      "owns": [
-        "drizzle/schema.ts",
-        "server/schemaReconcile.ts",
-        "server/pushNotificationStore.ts",
-        "server/pushNotificationRoutes.ts",
-        "server/pushNotificationDelivery.ts",
-        "server/pushNotificationSweep.ts",
-        "server/pushNotificationEndpoint.ts",
-        "server/pushNotification*.test.ts",
-        "server/_core/index.ts",
-        "server/scheduledJobRegistry.ts",
-        "shared/scheduledJobs.ts",
-        "server/scheduledJobsContract.test.ts",
-        "server/configContract.test.ts",
-        ".env.example",
-        "src/worker.ts",
-        "e2e/push-store.e2e.ts",
-        "AGENTS.md",
-        "docs/PRD.md",
-        "docs/plans/PUSH-notifications.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Models only after production migration proof. Three logical updates/person/rolling 24h, quiet hours, three devices, durable generation/attempt fencing and no resend after uncertainty. Zero-body VAPID using installed jose; pinned approved endpoint fetch, no p256dh/auth storage. Declare blank secret contracts/passthrough; do not provision or activate. Integration owns source and access-changing hot files.",
-      "epic": "PUSH-notifications"
-    },
-    {
-      "id": "PUSH-integration",
-      "title": "Atomically connect real notification events and cancel push on access changes, logout and erasure (v1)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PUSH-notifications.md",
-      "tier": 1,
-      "lane": "push-integration",
-      "branch": "agent/queue/push-integration",
-      "status": "todo",
-      "syncedTo": "D-438",
-      "dependsOn": [
-        "PUSH-backend",
-        "SESSION-per-device-signout"
-      ],
-      "owns": [
-        "server/db.ts",
-        "server/poolNudges.ts",
-        "server/blocksRoutes.ts",
-        "server/privacyErasureSteps.ts",
-        "server/referrerEmploymentStore.ts",
-        "server/_core/sdk.ts",
-        "server/_core/workosAuth.ts",
-        "server/_core/sessionRevocations.ts",
-        "server/accountSessions.ts",
-        "server/db.*.test.ts",
-        "server/poolNudges.test.ts",
-        "server/blocksRoutes.test.ts",
-        "server/privacyErasureSteps.test.ts",
-        "server/referrerEmploymentStore.test.ts",
-        "server/_core/sdk.test.ts",
-        "server/_core/workosAuth.test.ts",
-        "server/_core/sessionRevocations.test.ts",
-        "server/accountSessions.test.ts",
-        "server/pushNotificationIntegration.test.ts",
-        "e2e/push-revocation.e2e.ts",
-        "AGENTS.md",
-        "docs/PRD.md",
-        "docs/plans/PUSH-notifications.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "One integration owner: keyed outbox in real source-notification transactions, safe owner-only export, shared recipient handoff gates at central logout/revocation/suspension/block/employment/erasure. Reuse SESSION-per-device-signout ssid policy and preserve D-433 hand-back injection. Cross-connection race/process-death proof; no email, money, routing or login-method change; push stays off.",
-      "epic": "PUSH-notifications"
-    },
-    {
-      "id": "PUSH-web",
-      "title": "Add explicit device-push consent, quiet controls and safe notifications in the existing worker/settings (v1)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PUSH-notifications.md",
-      "tier": 1,
-      "lane": "push-web",
-      "branch": "agent/queue/push-web",
-      "status": "todo",
-      "syncedTo": "D-438",
-      "dependsOn": [
-        "PUSH-backend",
-        "PUSH-integration"
-      ],
-      "owns": [
-        "client/public/sw.js",
-        "client/src/main.tsx",
-        "client/src/_core/auth.tsx",
-        "client/src/_core/authCompat.test.ts",
-        "client/src/pages/goal/settings/NotificationsSection.tsx",
-        "client/src/pages/settings.newAskEmail.test.tsx",
-        "client/src/pages/goal/system/GoalAppStates.tsx",
-        "client/src/pages/goal/system/systemParity.goal.test.tsx",
-        "client/src/pages/appStates.test.tsx",
-        "design/goal-ui/content.json",
-        "client/src/lib/webPush.ts",
-        "client/src/lib/webPush.test.ts",
-        "client/src/components/push/WebPushControls.tsx",
-        "client/src/components/push/webPushControls.test.tsx",
-        "AGENTS.md",
-        "docs/PRD.md",
-        "docs/plans/PUSH-notifications.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Extend only /sw.js and /settings?section=notifications. Benefit then explicit gesture after meaningful action; permission alone is not enrollment. Coordinate existing install offer; central auth detach covers Switch account. Generic-or-safe preview, fixed destinations, denied/unsupported/iOS/offline states, reviewed i18n and narrow/desktop proof. No second worker, manifest identity, badge owner, email toggle or mobile-switch activation.",
-      "epic": "PUSH-notifications"
-    },
-    {
-      "id": "PUSH-qa",
-      "title": "Prove composed push consent, real worker delivery/click/off and privacy recovery on demo accounts (v1)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PUSH-notifications.md",
-      "tier": 2,
-      "lane": "push-qa",
-      "branch": "agent/queue/push-qa",
-      "status": "todo",
-      "syncedTo": "D-438",
-      "dependsOn": [
-        "PUSH-integration",
-        "PUSH-web"
-      ],
-      "owns": [
-        "server/webPushWorker.test.ts",
-        "e2e/web-push.e2e.ts",
-        "scripts/live-qa-push.mjs",
-        "scripts/liveQaPush.test.ts",
-        ".github/workflows/live-qa.yml",
-        "design/goal-ui/captures/push/**",
-        "docs/qa/push-notifications.md",
-        "docs/plans/PUSH-notifications.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Own worker-enabled contexts because shared fixtures block workers. Compose real MySQL/source/auth cases, safe OS notification/click/disable and 1280/390/320 captures; distinguish injected worker events from real provider/device evidence. Manual live QA mode targets consenting demo registrations only and cleans up. Legal/key/device readiness and switch activation remain the parent release gate.",
-      "epic": "PUSH-notifications"
-    },
-    {
-      "id": "PUSH-notifications",
-      "title": "Release optional private browser updates after composed consent, lifecycle, real-device and legal/key proof (v1, D-427/D-435)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PUSH-notifications.md",
-      "tier": 1,
-      "lane": "push-notifications",
-      "branch": "agent/queue/push-notifications",
-      "status": "todo",
-      "syncedTo": "D-438",
-      "dependsOn": [
-        "PUSH-backend",
-        "PUSH-integration",
-        "PUSH-web",
-        "PUSH-qa"
-      ],
-      "owns": [
-        "shared/pushNotifications.ts (switch only)",
-        "shared/pushNotifications.test.ts (release behaviour only)",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/PRD.md",
-        "docs/BUGFREE_GATE.md",
-        "docs/qa/push-notifications.md",
-        "design/goal-ui/captures/push/**",
-        "docs/plans/PUSH-notifications.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance.",
-      "epic": "ROADMAP"
     },
     {
       "id": "SEEKER-wait-contracts",
@@ -6587,13 +7171,13 @@
       "tier": 3,
       "lane": "qa-ai-explorer",
       "branch": "agent/queue/qa-ai-explorer-acceptance",
-      "status": "owner",
+      "status": "done",
       "syncedTo": "D-424",
       "dependsOn": [],
       "owns": [
         "docs/plans/QA-automated-testers.md"
       ],
-      "note": "Owner D-409, Nov 26: automated testers raise bugs before users hit them. Dec 1, D-200/D-373 (6): PR #1694 merged the prompt, not acceptance; fresh carrier preserves this row/order. Reuse the named SkipWait daily QA explorer (connector owner-reported on in D-413); read back exact enabled schedule, environment/network, subscription-only usage and duplicate check, then completed-run report/captures/issues or zero-findings proof. Apply D-414 (6)'s separate two/day ux-gap addendum; external acceptance remains unverified. Dec 1, Claude Code · 77ec: parked at owner. The routine runs (issues #1730-#1760, Nov 28-30); its schedule readback and the D-414 (6) two-ux-gap line can be done only in the owner's Claude desktop app (packet Status).",
+      "note": "Owner D-409, Nov 26: automated testers raise bugs before users hit them. Dec 1, D-200/D-373 (6): PR #1694 merged the prompt, not acceptance; fresh carrier preserves this row/order. Reuse the named SkipWait daily QA explorer (connector owner-reported on in D-413); read back exact enabled schedule, environment/network, subscription-only usage and duplicate check, then completed-run report/captures/issues or zero-findings proof. Apply D-414 (6)'s separate two/day ux-gap addendum; external acceptance remains unverified. Dec 1, Claude Code · 77ec: parked at owner. The routine runs (issues #1730-#1760, Nov 28-30); its schedule readback and the D-414 (6) two-ux-gap line can be done only in the owner's Claude desktop app (packet Status). Dec 9 2026, Claude Code: schedule readback done from this session (list_triggers): routine \"SkipWait daily QA explorer\" enabled, daily 02:41 UTC, prompt carries the D-414 (6) two-ux-gap-a-day rule; last run Dec 9 02:41-02:50 UTC succeeded and filed issues #2381, #2382, #2386, #2387 (bug and ux-gap, label ai-tester). Acceptance met; nothing remains for the owner.",
       "epic": "D-212"
     },
     {
@@ -14035,7 +14619,7 @@
       "tier": 1,
       "lane": "i18n",
       "branch": "agent/claude/d093-language",
-      "status": "owner",
+      "status": "todo",
       "syncedTo": "D-475",
       "dependsOn": [
         "D-093.capture",
@@ -14049,7 +14633,7 @@
         "shared/languages.ts (switch only)",
         "client/src/pages/TrustPrivacy.tsx"
       ],
-      "note": "D-093 release row (packet section 5.7, D-223 (3)): flips LANGUAGE_CAPTURE_ENABLED and adds the owner-approved privacy sentence after its five rows land, preview QA and an independent Tier 1 (privacy) review. Status stays owner: the TrustPrivacy wording is the owner's (packet section 8 Q1, unresolved) and LAUNCH-legal-copy owns TrustPrivacy.tsx. The six decomposition rows were registered Nov 2 through the ordinary docs/registry route (routine decomposition of D-093: coordinator qualification, PR #891 comment 6563726334; the earlier \"new rows paused\" premise was the coordinator's recommendation, not an owner restriction, corrected in docs/BUILD_CONTINUITY.md, and no owner pause-lift question is pending; the other restriction clauses there still stand pending their own qualification). Registration is not activation or product acceptance. No language other than English becomes visible. D-413 (3): owner approved the packet's §7 Q1 privacy sentences verbatim; other release gates unchanged."
+      "note": "D-093 release row (packet section 5.7, D-223 (3)): flips LANGUAGE_CAPTURE_ENABLED and adds the owner-approved privacy sentence after its five rows land, preview QA and an independent Tier 1 (privacy) review. Status stays owner: the TrustPrivacy wording is the owner's (packet section 8 Q1, unresolved) and LAUNCH-legal-copy owns TrustPrivacy.tsx. The six decomposition rows were registered Nov 2 through the ordinary docs/registry route (routine decomposition of D-093: coordinator qualification, PR #891 comment 6563726334; the earlier \"new rows paused\" premise was the coordinator's recommendation, not an owner restriction, corrected in docs/BUILD_CONTINUITY.md, and no owner pause-lift question is pending; the other restriction clauses there still stand pending their own qualification). Registration is not activation or product acceptance. No language other than English becomes visible. D-413 (3): owner approved the packet's §7 Q1 privacy sentences verbatim; other release gates unchanged. Dec 9 2026: status corrected from owner to todo (drift): D-413 approved the privacy sentences, all six child rows are done, and D-370 removed the independent review, so no owner step remains; the packet already said todo."
     },
     {
       "id": "D-093.picker",
@@ -17193,98 +17777,6 @@
       "note": "D-478 v1.1 release acceptance gate behind TRUST_SCORING_ENABLED = true."
     },
     {
-      "id": "EXTENSION-handoff",
-      "title": "Refer me extension handoff: validated ?jobUrl= prefill on /start and /ask with immediate company & role resolution (D-427, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/EXTENSION-refer-me.md",
-      "tier": 2,
-      "lane": "extension-handoff",
-      "branch": "agent/queue/extension-handoff",
-      "status": "todo",
-      "syncedTo": "D-478",
-      "dependsOn": [],
-      "epic": "ROADMAP",
-      "owns": [
-        "shared/extensionHandoff.ts",
-        "shared/extensionHandoff.test.ts",
-        "client/src/pages/goal/start/GoalStart.tsx",
-        "client/src/pages/goal/start/goalStart.prefill.test.tsx",
-        "client/src/pages/startGoal.test.tsx",
-        "client/src/lib/askPrefill.ts",
-        "client/src/lib/askPrefill.test.ts",
-        "client/src/pages/ask.startHandoff.test.tsx",
-        "docs/plans/EXTENSION-refer-me.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and direct /ask only when no existing draft overrides it, then uses the existing preview resolver."
-    },
-    {
-      "id": "EXTENSION-mv3-package",
-      "title": "Refer me MV3 browser extension: activeTab-only popup, zero data collection and deterministic zip build (D-427, D-428, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/EXTENSION-refer-me.md",
-      "tier": 2,
-      "lane": "extension-mv3-package",
-      "branch": "agent/queue/extension-mv3-package",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [
-        "EXTENSION-handoff"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "extension/**",
-        "scripts/build-extension.mjs",
-        "scripts/buildExtension.test.ts",
-        "docs/plans/EXTENSION-refer-me.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-475 (3), packet §3. Manifest V3 with permissions: [activeTab] only, zero host_permissions, zero content scripts, built with existing esbuild + fflate."
-    },
-    {
-      "id": "EXTENSION-refer-me",
-      "title": "Prove unpacked Refer me MV3 extension end-to-end in Chromium and assemble store-ready zip + screenshots (v2, D-426, D-428, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/EXTENSION-refer-me.md",
-      "tier": 2,
-      "lane": "extension-refer-me",
-      "branch": "agent/queue/extension-refer-me",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [
-        "EXTENSION-handoff",
-        "EXTENSION-mv3-package"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "design/goal-ui/captures/extension-refer-me/**",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/EXTENSION-refer-me.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-475 (3) retained QA & store-kit carrier. Verifies unpacked extension click -> /start?jobUrl=... -> preview resolution and prepares Chrome Web Store assets."
-    },
-    {
-      "id": "EXTENSION-store-publish",
-      "title": "Chrome Web Store developer registration ($5 one-time fee) and uploading the verified Refer me extension zip (D-031, D-428, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/EXTENSION-refer-me.md",
-      "tier": 3,
-      "lane": "extension-store-publish",
-      "branch": "agent/queue/extension-store-publish",
-      "status": "owner",
-      "syncedTo": "D-475",
-      "dependsOn": [
-        "EXTENSION-refer-me"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "docs/plans/EXTENSION-refer-me.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Owner-only per D-031 / D-428 / D-434: $5 USD Chrome Web Store developer fee (https://developer.chrome.com/docs/webstore/register, checked 2026-12-05) and publishing under SkipWait."
-    },
-    {
       "id": "WARM-contracts",
       "title": "Warm path finder: strict in-memory LinkedIn Connections.csv parser, company matcher and WARM_PATH_FINDER_ENABLED = false (D-426, D-475)",
       "row": "ROADMAP",
@@ -17351,7 +17843,7 @@
         "docs/plans/GROWTH-playbook.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line. D-480 (2)(e): pure consent-respecting cohort aggregator declaring history=partial when no consented first-visit export is configured fulfills this row under D-204/D-466; merge origin/main into PR #2251 and land.",
+      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line. D-480 (2)(e) remains the implementation contract: pure consent-respecting cohort history may be partial when no consented first-visit export is configured. Dependency hold cleared by merged PR #2383 and main CI 48304916484 (migration preparation, run-2 zero-applied drift check, database ready, 362 journeys); PR #2251 remains draft on an older head and must merge current main and pass exact required CI. Preserve todo status and no activation/done claim.",
       "epic": "ROADMAP"
     },
     {
@@ -19604,6 +20096,98 @@
         "shared/i18n/locales/**"
       ],
       "note": "Coordinator request Dec 7 2026: i18n foundation on the existing D-093 system, no i18next, sign-in founder-locked; landing locale twins follow the guides pattern; es/pt registered reviewed:false (hidden) until a recorded native-level review; each landing PR gated on an independent reviewer. Wave A registry+resolver, wave B Spanish landing, wave C Portuguese landing."
+    },
+    {
+      "id": "EXTENSION-handoff",
+      "title": "Refer me extension handoff: validated ?jobUrl= prefill on /start and /ask with immediate company & role resolution (D-427, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXTENSION-refer-me.md",
+      "tier": 2,
+      "lane": "extension-handoff",
+      "branch": "agent/queue/extension-handoff",
+      "status": "todo",
+      "syncedTo": "D-487",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/extensionHandoff.ts",
+        "shared/extensionHandoff.test.ts",
+        "client/src/pages/goal/start/GoalStart.tsx",
+        "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+        "client/src/pages/startGoal.test.tsx",
+        "client/src/lib/askPrefill.ts",
+        "client/src/lib/askPrefill.test.ts",
+        "client/src/pages/ask.startHandoff.test.tsx",
+        "docs/plans/EXTENSION-refer-me.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and direct /ask only when no existing draft overrides it, then uses the existing preview resolver. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row."
+    },
+    {
+      "id": "EXTENSION-mv3-package",
+      "title": "Refer me MV3 browser extension: activeTab-only popup, zero data collection and deterministic zip build (D-427, D-428, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXTENSION-refer-me.md",
+      "tier": 2,
+      "lane": "extension-mv3-package",
+      "branch": "agent/queue/extension-mv3-package",
+      "status": "todo",
+      "syncedTo": "D-487",
+      "dependsOn": [
+        "EXTENSION-handoff"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "extension/**",
+        "scripts/build-extension.mjs",
+        "scripts/buildExtension.test.ts",
+        "docs/plans/EXTENSION-refer-me.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-475 (3), packet §3. Manifest V3 with permissions: [activeTab] only, zero host_permissions, zero content scripts, built with existing esbuild + fflate. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row."
+    },
+    {
+      "id": "EXTENSION-refer-me",
+      "title": "Prove unpacked Refer me MV3 extension end-to-end in Chromium and assemble store-ready zip + screenshots (v2, D-426, D-428, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXTENSION-refer-me.md",
+      "tier": 2,
+      "lane": "extension-refer-me",
+      "branch": "agent/queue/extension-refer-me",
+      "status": "todo",
+      "syncedTo": "D-487",
+      "dependsOn": [
+        "EXTENSION-handoff",
+        "EXTENSION-mv3-package"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "design/goal-ui/captures/extension-refer-me/**",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/EXTENSION-refer-me.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-475 (3) retained QA & store-kit carrier. Verifies unpacked extension click -> /start?jobUrl=... -> preview resolution and prepares Chrome Web Store assets. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row."
+    },
+    {
+      "id": "EXTENSION-store-publish",
+      "title": "Chrome Web Store developer registration ($5 one-time fee) and uploading the verified Refer me extension zip (D-031, D-428, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXTENSION-refer-me.md",
+      "tier": 3,
+      "lane": "extension-store-publish",
+      "branch": "agent/queue/extension-store-publish",
+      "status": "owner",
+      "syncedTo": "D-487",
+      "dependsOn": [
+        "EXTENSION-refer-me"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/EXTENSION-refer-me.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner-only per D-031 / D-428 / D-434: $5 USD Chrome Web Store developer fee (https://developer.chrome.com/docs/webstore/register, checked 2026-12-05) and publishing under SkipWait. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row."
     }
   ]
 }
