@@ -311,6 +311,25 @@ describe("ReferralConversation thread", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/601/progress", expect.objectContaining({ method: "POST" })));
   });
 
+  // FIRSTVISIT-hired-ending (§2.22): after the seeker marks Hired the server now serves the closed request to the
+  // referrer who accepted it (server/hiredEnding.test.ts), so the page shows the happy ending and the thank-you
+  // message instead of "This thread isn't available."
+  it("shows the referrer the Hired ending, the thank-you and a file whose access has ended", async () => {
+    stubFetch(url => {
+      if (url.endsWith("/mine")) return ok({ requests: [] });
+      if (url.endsWith("/preview")) return fail(404, "claimed");
+      if (url.endsWith("/conversation")) return ok({ messages: [{ id: 1, body: "Thank you for opening the door.", createdAt: "2026-12-09T05:06:00.000Z", isMine: false }], progressStatus: "closed", referenceId: "TC-4410" });
+      return ok({ request: { ...referrerPreview, status: "closed", referrerId: 9, candidateName: "Asha R.", attachments: [{ id: 7, fileName: "asha-resume.pdf", mimeType: "application/pdf", fileSize: 2048 }] } });
+    });
+    renderPage();
+    expect(await screen.findByText("Hired. Thank you for opening this door.")).toBeTruthy();
+    expect(await screen.findByText("Thank you for opening the door.")).toBeTruthy();
+    expect(screen.getAllByText("Asha R.").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/This thread isn.t available/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /asha-resume\.pdf/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mark as referred/ })).toBeNull();
+  });
+
   it("sends the optional portal reference ID with Mark as referred", async () => {
     const bodies: unknown[] = [];
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
