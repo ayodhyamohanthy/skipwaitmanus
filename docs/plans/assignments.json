@@ -6712,13 +6712,13 @@
       "tier": 3,
       "lane": "qa-ai-explorer",
       "branch": "agent/queue/qa-ai-explorer-acceptance",
-      "status": "owner",
+      "status": "done",
       "syncedTo": "D-424",
       "dependsOn": [],
       "owns": [
         "docs/plans/QA-automated-testers.md"
       ],
-      "note": "Owner D-409, Nov 26: automated testers raise bugs before users hit them. Dec 1, D-200/D-373 (6): PR #1694 merged the prompt, not acceptance; fresh carrier preserves this row/order. Reuse the named SkipWait daily QA explorer (connector owner-reported on in D-413); read back exact enabled schedule, environment/network, subscription-only usage and duplicate check, then completed-run report/captures/issues or zero-findings proof. Apply D-414 (6)'s separate two/day ux-gap addendum; external acceptance remains unverified. Dec 1, Claude Code · 77ec: parked at owner. The routine runs (issues #1730-#1760, Nov 28-30); its schedule readback and the D-414 (6) two-ux-gap line can be done only in the owner's Claude desktop app (packet Status).",
+      "note": "Owner D-409, Nov 26: automated testers raise bugs before users hit them. Dec 1, D-200/D-373 (6): PR #1694 merged the prompt, not acceptance; fresh carrier preserves this row/order. Reuse the named SkipWait daily QA explorer (connector owner-reported on in D-413); read back exact enabled schedule, environment/network, subscription-only usage and duplicate check, then completed-run report/captures/issues or zero-findings proof. Apply D-414 (6)'s separate two/day ux-gap addendum; external acceptance remains unverified. Dec 1, Claude Code · 77ec: parked at owner. The routine runs (issues #1730-#1760, Nov 28-30); its schedule readback and the D-414 (6) two-ux-gap line can be done only in the owner's Claude desktop app (packet Status). Dec 9 2026, Claude Code: schedule readback done from this session (list_triggers): routine \"SkipWait daily QA explorer\" enabled, daily 02:41 UTC, prompt carries the D-414 (6) two-ux-gap-a-day rule; last run Dec 9 02:41-02:50 UTC succeeded and filed issues #2381, #2382, #2386, #2387 (bug and ux-gap, label ai-tester). Acceptance met; nothing remains for the owner.",
       "epic": "D-212"
     },
     {
@@ -14160,7 +14160,7 @@
       "tier": 1,
       "lane": "i18n",
       "branch": "agent/claude/d093-language",
-      "status": "owner",
+      "status": "todo",
       "syncedTo": "D-475",
       "dependsOn": [
         "D-093.capture",
@@ -14174,7 +14174,7 @@
         "shared/languages.ts (switch only)",
         "client/src/pages/TrustPrivacy.tsx"
       ],
-      "note": "D-093 release row (packet section 5.7, D-223 (3)): flips LANGUAGE_CAPTURE_ENABLED and adds the owner-approved privacy sentence after its five rows land, preview QA and an independent Tier 1 (privacy) review. Status stays owner: the TrustPrivacy wording is the owner's (packet section 8 Q1, unresolved) and LAUNCH-legal-copy owns TrustPrivacy.tsx. The six decomposition rows were registered Nov 2 through the ordinary docs/registry route (routine decomposition of D-093: coordinator qualification, PR #891 comment 6563726334; the earlier \"new rows paused\" premise was the coordinator's recommendation, not an owner restriction, corrected in docs/BUILD_CONTINUITY.md, and no owner pause-lift question is pending; the other restriction clauses there still stand pending their own qualification). Registration is not activation or product acceptance. No language other than English becomes visible. D-413 (3): owner approved the packet's §7 Q1 privacy sentences verbatim; other release gates unchanged."
+      "note": "D-093 release row (packet section 5.7, D-223 (3)): flips LANGUAGE_CAPTURE_ENABLED and adds the owner-approved privacy sentence after its five rows land, preview QA and an independent Tier 1 (privacy) review. Status stays owner: the TrustPrivacy wording is the owner's (packet section 8 Q1, unresolved) and LAUNCH-legal-copy owns TrustPrivacy.tsx. The six decomposition rows were registered Nov 2 through the ordinary docs/registry route (routine decomposition of D-093: coordinator qualification, PR #891 comment 6563726334; the earlier \"new rows paused\" premise was the coordinator's recommendation, not an owner restriction, corrected in docs/BUILD_CONTINUITY.md, and no owner pause-lift question is pending; the other restriction clauses there still stand pending their own qualification). Registration is not activation or product acceptance. No language other than English becomes visible. D-413 (3): owner approved the packet's §7 Q1 privacy sentences verbatim; other release gates unchanged. Dec 9 2026: status corrected from owner to todo (drift): D-413 approved the privacy sentences, all six child rows are done, and D-370 removed the independent review, so no owner step remains; the packet already said todo."
     },
     {
       "id": "D-093.picker",
