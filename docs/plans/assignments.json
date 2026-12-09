@@ -847,7 +847,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-hired-ending",
       "title": "Hired is a happy ending: the referrer's thread stays readable, the alert says Hired, the thank-you reaches them",
