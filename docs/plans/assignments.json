@@ -2577,8 +2577,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-482",
-      "status": "owner",
+      "syncedTo": "D-486",
+      "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "MOBILE-device-native-release",
@@ -2592,13 +2592,13 @@
         "docs/plans/MOBILE-app-experience.md",
         "design/goal-ui/captures/mobile-device-native-release/**"
       ],
-      "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false. D-475: PR #2101 merged emulation proof and captures; parked at owner solely for the founder 2-minute real-phone share/paste check before flipping MOBILE_DEVICE_NATIVE = true. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check."
+      "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false. D-475: PR #2101 merged emulation proof and captures; parked at owner solely for the founder 2-minute real-phone share/paste check before flipping MOBILE_DEVICE_NATIVE = true. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-486 (Dec 9): owner's phone check done but could not cover share-into-SkipWait (switch off, no share_target live). Flip with BrowserStack real Android + iPhone proof in the PR, then 24 h Sentry; no owner gate."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-482",
-      "status": "owner",
+      "syncedTo": "D-486",
+      "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "MOBILE-install-release",
@@ -2612,7 +2612,7 @@
         "docs/plans/MOBILE-app-experience.md",
         "design/goal-ui/captures/mobile-install-release/**"
       ],
-      "note": "Built and journeyed in draft PR #2099 (Claude Code · db76: switch on, 7/7 phone journeys + 201/201 suite green locally). Parked at owner (D-473) because the sole remaining pre-landing gate is the owner's one real-phone home-screen install (D-459, D-434); once the owner confirms, flip back or merge #2099 after exact-head CI. Rollback: the constant back to false. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check."
+      "note": "Built and journeyed in draft PR #2099 (Claude Code · db76: switch on, 7/7 phone journeys + 201/201 suite green locally). Parked at owner (D-473) because the sole remaining pre-landing gate is the owner's one real-phone home-screen install (D-459, D-434); once the owner confirms, flip back or merge #2099 after exact-head CI. Rollback: the constant back to false. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-486 (Dec 9): owner's real-phone install done; land #2099 (or redo on current main) after exact-head CI."
     },
     {
       "row": "ROADMAP",
@@ -4187,8 +4187,8 @@
       "tier": 2,
       "lane": "xp-landing-mobile-release",
       "branch": "agent/queue/xp-landing-mobile-release",
-      "status": "owner",
-      "syncedTo": "D-449",
+      "status": "todo",
+      "syncedTo": "D-486",
       "dependsOn": [
         "XP-landing-mobile",
         "MOBILE-v2-release"
@@ -4202,7 +4202,7 @@
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Activation is done: MOBILE-v2-release (PR #2054, 77fca0858, Dec 3) turned MOBILE_LANDING_V2 and MOBILE_SIGNIN_V2 on after agent journeys at 390 and 320 (D-435 (4)). What remains is evidence, not a gate: (1) the founder's physical-phone journey on the live landing and sign-in (D-434, his device); (2) the landing-to-search and completed-sign-in comparison, recorded by any session once 7 days of post-launch data exist (from Dec 10). Rollback stays: set both constants to false. Status owner because only the founder can supply (1); nothing here holds another lane.",
+      "note": "Activation is done: MOBILE-v2-release (PR #2054, 77fca0858, Dec 3) turned MOBILE_LANDING_V2 and MOBILE_SIGNIN_V2 on after agent journeys at 390 and 320 (D-435 (4)). What remains is evidence, not a gate: (1) the founder's physical-phone journey on the live landing and sign-in (D-434, his device); (2) the landing-to-search and completed-sign-in comparison, recorded by any session once 7 days of post-launch data exist (from Dec 10). Rollback stays: set both constants to false. Status owner because only the founder can supply (1); nothing here holds another lane. D-486 (Dec 9): part (1) owner phone journey done. Only part (2) remains: the 7-day comparison, not before Dec 17 2026.",
       "epic": "ROADMAP"
     },
     {
