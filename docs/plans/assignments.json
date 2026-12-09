@@ -329,6 +329,374 @@
       "note": "Refs #2240, D-480 (4)(a). Reuse scripts/provenanceGitOutput.mjs (64 MiB cap) instead of bare 1 MiB execFileSync(\"git\") and add red-first >1.2 MiB large-registry violation regressions."
     },
     {
+      "id": "AUDIT-domain-family-routing",
+      "title": "P0: deliver requests to verified employees on every listed company domain, not only the primary; subdomains never trusted automatically (admin attach hint)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-domain-family-routing",
+      "branch": "agent/queue/audit-domain-family-routing",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/referrerAvailability.ts",
+        "server/referrerAvailability.test.ts",
+        "server/referrerDomainRouting.test.ts",
+        "server/companyDirectory.ts",
+        "client/src/pages/goal/admin-ops/",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet A1. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-talent-own-employer",
+      "title": "Employer talent search never shows, unlocks or contacts a seeker who works there; seekers can hide from chosen companies",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-talent-own-employer",
+      "branch": "agent/queue/audit-talent-own-employer",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/employerRoutes.ts",
+        "shared/ownEmployer.ts",
+        "server/talentOwnEmployer.test.ts",
+        "drizzle/schema.ts",
+        "drizzle/deploy/",
+        "server/schemaReconcile.ts",
+        "client/src/pages/goal/settings/",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B6. Reproduce first, then fix. Migration, if needed, additive and contract-first.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-upload-active-content",
+      "title": "Refuse résumé files with macros or scripts and strip image metadata, behind UPLOAD_ACTIVE_CONTENT_CHECK (off), no new dependency",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-upload-active-content",
+      "branch": "agent/queue/audit-upload-active-content",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/documentValidation.ts",
+        "server/documentValidation.test.ts",
+        "server/fixtures/documents/",
+        "server/privateReferralRoutes.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B2-3. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-upload-active-content-release",
+      "title": "Turn UPLOAD_ACTIVE_CONTENT_CHECK on after fixtures and a live upload journey; count stored files that would now fail (no names)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-upload-active-content-release",
+      "branch": "agent/queue/audit-upload-active-content-release",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [
+        "AUDIT-upload-active-content"
+      ],
+      "owns": [
+        "server/documentValidation.ts",
+        "server/documentValidation.test.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B2-3. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-resume-preview",
+      "title": "Referrer résumé preview that works with security headers unchanged: images from an in-memory blob, PDFs Open in new tab + Download, untrue sentence removed",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-resume-preview",
+      "branch": "agent/queue/audit-resume-preview",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "client/src/components/referrer/claimedReview.test.tsx",
+        "server/privateReferralRoutes.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet A2. Reproduce first, then fix. No new dependency without owner approval.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-referrer-code-help",
+      "title": "Referrer work-email code screen: resend timer, spam/quarantine hint and an honest contact step, shared with /verify",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-referrer-code-help",
+      "branch": "agent/queue/audit-referrer-code-help",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+        "client/src/pages/goal/sign-in/",
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/components/goal/",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet A3. Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-analytics-consent",
+      "title": "Make Accept all real: allow Clarity's hosts in the enforced CSP (from Microsoft docs); one essential-cookies line when no analytics ID is built in",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-analytics-consent",
+      "branch": "agent/queue/audit-analytics-consent",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "functions/_middleware.ts",
+        "server/pagesCspReporting.test.ts",
+        "client/src/lib/clarity.ts",
+        "client/src/lib/clarity.test.ts",
+        "client/src/components/CookieConsent.tsx",
+        "client/src/components/CookieConsent.test.tsx",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet A5. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-capacity-sentence",
+      "title": "Referrer home: true wording when capacity is used and nothing waits, one meaning of monthly capacity, error instead of 0 on a failed count",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-capacity-sentence",
+      "branch": "agent/queue/audit-capacity-sentence",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/referrer-home/",
+        "server/db.ts",
+        "server/referrerImpact.test.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet A4. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-alert-words",
+      "title": "Rewrite every server-written alert in referral words (no ask/credit) with a regression test; the decision-quoting line goes to the owner",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-alert-words",
+      "branch": "agent/queue/audit-alert-words",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/coverageDelivery.ts",
+        "server/alertWords.test.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet A6. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-invite-at-send",
+      "title": "Offer the private invite link on the sent screen of a waiting request (D-429 (3))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-invite-at-send",
+      "branch": "agent/queue/audit-invite-at-send",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/explore/",
+        "client/src/components/requests/AskInviteSheet.tsx",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B1. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-page-identity",
+      "title": "Every signed-in page gets its own browser title and exactly one h1",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-page-identity",
+      "branch": "agent/queue/audit-page-identity",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/lib/seo.ts",
+        "client/src/pages/goal/",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B7. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-first-minute-polish",
+      "title": "Four first-minute fixes: Enter in company search, Sign in for signed-out visitors, honest careers-site message, self-hosted Featured-on badges",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-first-minute-polish",
+      "branch": "agent/queue/audit-first-minute-polish",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/components/goal/GoalAppShell.tsx",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+        "client/public/",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B8. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-chat-money-guard",
+      "title": "Rule-based money-request notice in chats (no AI, nothing leaves the server) with one-tap report, behind a switch (off)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-chat-money-guard",
+      "branch": "agent/queue/audit-chat-money-guard",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/dmRoutes.ts",
+        "server/chatMoneyGuard.ts",
+        "server/chatMoneyGuard.test.ts",
+        "shared/chatMoneyGuard.ts",
+        "client/src/pages/conversation/",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B4-5. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-chat-money-guard-release",
+      "title": "Turn the chat money guard on after journeys; owner Privacy line first if automated message checks are not covered",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "audit-chat-money-guard-release",
+      "branch": "agent/queue/audit-chat-money-guard-release",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [
+        "AUDIT-chat-money-guard"
+      ],
+      "owns": [
+        "shared/chatMoneyGuard.ts",
+        "server/chatMoneyGuard.test.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B4-5. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-appeal-path",
+      "title": "Make the Guidelines' 14-day appeal real: single-use link in the notice, short form, admin queue item, one answer",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-appeal-path",
+      "branch": "agent/queue/audit-appeal-path",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/appeals.ts",
+        "server/appeals.test.ts",
+        "shared/appeals.ts",
+        "drizzle/schema.ts",
+        "drizzle/deploy/",
+        "server/schemaReconcile.ts",
+        "client/src/pages/Appeal.tsx",
+        "client/src/App.tsx",
+        "client/src/pages/goal/admin-ops/",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B9. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-status-page",
+      "title": "Public /status page (readable without JavaScript) fed by the existing watchdog checks; no new paid service",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-status-page",
+      "branch": "agent/queue/audit-status-page",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "watchdog/",
+        "functions/status.ts",
+        "client/src/pages/Status.tsx",
+        "client/src/App.tsx",
+        "client/public/llms.txt",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B10. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "AUDIT-message-builder",
+      "title": "Free no-login referral message builder, only if the existing template guides draw search visitors",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "audit-message-builder",
+      "branch": "agent/queue/audit-message-builder",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/guides/",
+        "client/src/App.tsx",
+        "client/public/sitemap.xml",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet B11. Reproduce first, then fix.",
+      "epic": "GAPS-dec9"
+    },
+    {
       "id": "CI-password-limiter-test-clock",
       "title": "The password sign-in and reset limiter tests count on a pinned clock, so required CI no longer fails when a run crosses a limiter window (#2249)",
       "row": "ROADMAP",
@@ -3161,7 +3529,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-universal.md",
-      "syncedTo": "D-464",
+      "syncedTo": "D-480",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "LOC-typeahead",
@@ -3182,7 +3550,29 @@
         "server/_core/index.ts",
         "client/src/pages/Explore.tsx",
         "client/src/pages/goal/discovery/GoalJobs.tsx",
-        "docs/plans/SEARCH-universal.md"
+        "docs/plans/SEARCH-universal.md",
+        "shared/locationSearch.ts",
+        "shared/locationSearch.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/components/location/useLocationSuggestions.ts",
+        "client/src/pages/jobs/JobsResultsFilters.tsx",
+        "client/src/pages/jobs/locationFilter.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/goal/discovery/discovery.goal.test.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "e2e/location-typeahead.e2e.ts",
+        "design/goal-ui/captures/loc-typeahead/**",
+        "docs/plans/assignments.json",
+        "AGENTS.md",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "client/public/llms.txt"
       ],
       "note": "GET /api/locations?q= returns places labelled 'Bengaluru, Karnataka, India' with Remote and 'Remote in <country>'; splitTrailingLocation reads the gazetteer for any place of up to 3 words, with or without 'in'. The picker on /explore, /jobs and the landing box uses it. Public read endpoint for agents (D-443). Captures at 390, 320 and 1280; keyboard and screen reader."
     },
@@ -4826,16 +5216,19 @@
         "server/openToReferralsInterest.test.ts",
         "client/src/components/requests/InterestedInYou.tsx",
         "client/src/components/requests/interestedInYou.test.tsx",
+        "client/src/components/requests/requestsApi.ts",
         "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.openToReferrals.test.tsx",
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json",
         "shared/openToReferrals.ts",
         "shared/openToReferrals.test.ts",
         "server/db.ts",
+        "server/db.opportunityFirstLook.test.ts",
         "server/_core/index.ts",
         "docs/qa/open-interest-inbox-preflight-20261207.md"
       ],
-      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction.",
+      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction. Extend owned server/db.opportunityFirstLook.test.ts: its in-memory fixture executes the real createCompanyReferralRequest DB transaction and will cover the creator wrapper plus OPEN rollback/replay. This in-memory transaction proof is distinct from, and does not replace, mandatory real-MySQL acceptance/e2e proof.",
       "epic": "OPEN"
     },
     {
@@ -17413,7 +17806,7 @@
         "docs/plans/GROWTH-playbook.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line. D-480 (2)(e): pure consent-respecting cohort aggregator declaring history=partial when no consented first-visit export is configured fulfills this row under D-204/D-466; merge origin/main into PR #2251 and land.",
+      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line. D-480 (2)(e) remains the implementation contract: pure consent-respecting cohort history may be partial when no consented first-visit export is configured. Dependency hold cleared by merged PR #2383 and main CI 48304916484 (migration preparation, run-2 zero-applied drift check, database ready, 362 journeys); PR #2251 remains draft on an older head and must merge current main and pass exact required CI. Preserve todo status and no activation/done claim.",
       "epic": "ROADMAP"
     },
     {
