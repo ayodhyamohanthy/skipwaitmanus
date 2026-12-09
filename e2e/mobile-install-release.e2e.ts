@@ -211,6 +211,17 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
         await expect(accept).not.toHaveAttribute("aria-disabled", "true");
         const decision = referrerPage.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === `/api/company-referrals/${requestId}/one-click-review`);
         await accept.click();
+        const acceptStep = detail.getByRole("group", { name: "Accept this request" });
+        await expect(acceptStep).toBeVisible();
+        const attestation = acceptStep.getByRole("checkbox");
+        await expect(attestation).not.toBeChecked();
+        // The install offer waits while the confirmation and attestation are pending.
+        await settled(referrerPage);
+        await expect(installSheet(referrerPage)).toHaveCount(0);
+        await attestation.check();
+        await settled(referrerPage);
+        await expect(installSheet(referrerPage)).toHaveCount(0);
+        await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
         expect((await decision).status()).toBe(200);
         accepted = true;
         await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}\\?from=inbox$`));
