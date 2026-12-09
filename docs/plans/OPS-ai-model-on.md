@@ -35,9 +35,13 @@ Row `OPS-ai-model-build` (Tier 2) does everything up to the flip without a real 
 - Capture each AI surface at 1280 and 390 against the stand-in, showing output labelled as a suggestion the person edits and approves.
 - Never put a dummy value in the Worker secrets or `wrangler.jsonc`. All three values set turn the router on, and every request would then fail.
 
-`OPS-ai-model-on` is then one line: `AI_MODEL` = the owner's deployment name. That follows his two real secrets, then the live check and 24 hours of Sentry.
+**GPT-5 request shape (D-485 (3)):** the stand-in refuses `max_tokens` and a non-default `temperature` with a 400, as GPT-5-family deployments do, and can return an empty `content` after reasoning. `server/aiStandIn.test.ts` proves the router sends `max_completion_tokens`, sets the lowest `reasoning_effort`, and falls back on an empty reply.
+
+`OPS-ai-model-on` is then: fix the request shape in `server/_core/modelRouter.ts` and `server/_core/llm.ts` (verified against Microsoft's current docs and one real call), then `AI_MODEL` = `gpt-5.4-mini` (D-485). That follows his two real secrets, then the live check and 24 hours of Sentry.
 
 ## Status
+
+- Dec 9 2026 (D-485): the owner deployed `gpt-5.4-mini` (Data Zone Standard US, 50,000 tokens and 50 requests a minute). Step 3's remaining owner part is setting the two Worker secrets and the budget alert. `AI_MODEL` = `gpt-5.4-mini` after the request-shape fix.
 
 - Dec 9 2026: the owner approved the D-483 (2) Privacy line ("approved, use that privacy line"). It is on `/privacy` (`client/src/pages/TrustPrivacy.tsx`, updated 9 Dec 2026), pinned by `client/src/pages/trustPrivacy.test.tsx`. Step 2 is done. Step 3 remains the owner's.
 
