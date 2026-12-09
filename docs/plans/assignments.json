@@ -1016,6 +1016,183 @@
       "note": "Packet §2.28."
     },
     {
+      "id": "QA-final-privacy",
+      "title": "Live QA 'privacy' mode: data export request/download and account-deletion request (admin rejects it) on the sandbox at 1280 and 390, fixing what breaks",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 2,
+      "lane": "qa-final-privacy",
+      "branch": "agent/queue/qa-final-privacy",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/live-qa-privacy.mjs",
+        "scripts/liveQaPrivacy.mjs",
+        "scripts/liveQaPrivacy.test.ts"
+      ],
+      "note": "D-481, packet §2.1. Never complete erasure on a demo account; no money.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "QA-final-safety",
+      "title": "Live QA 'safety' mode: report a user, block/unblock both ways, suggest a company, admin decisions; sandbox rows excluded from admin totals",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 2,
+      "lane": "qa-final-safety",
+      "branch": "agent/queue/qa-final-safety",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/live-qa-safety.mjs",
+        "scripts/liveQaSafety.mjs",
+        "scripts/liveQaSafety.test.ts"
+      ],
+      "note": "D-481, packet §2.2. A defect outside owns gets its own row with a failing test (D-200).",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "QA-final-employer",
+      "title": "Live QA 'employer' mode: employer tools (talent, intro to consent, billing view, sponsorship) and publishing/closing an opening on /post-opportunity",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 2,
+      "lane": "qa-final-employer",
+      "branch": "agent/queue/qa-final-employer",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/live-qa-employer.mjs",
+        "scripts/liveQaEmployer.mjs",
+        "scripts/liveQaEmployer.test.ts"
+      ],
+      "note": "D-481, packet §2.3. View only on billing: no checkout or payment (D-065).",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "PRIVACY-erasure-recovery-contracts",
+      "title": "Lock erasure completion truth, compatible progress and durable notification recovery contracts (Base, D-436)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-recovery.md",
+      "tier": 1,
+      "lane": "privacy-erasure-recovery-contracts",
+      "branch": "agent/queue/privacy-erasure-recovery-contracts",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [
+        "PRIVACY-erasure-workflow"
+      ],
+      "owns": [
+        "shared/privacyErasureRecovery.ts",
+        "shared/privacyErasureRecovery.test.ts",
+        "docs/plans/PRIVACY-erasure-recovery.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-200 unblock ruling: strict versioned recovery/storage blueprint before SQL. Preserve erasure-v1 log positions; deletion must precede completion notice; encrypted temporary recipient is personal data, not a retention exemption. Define uncertain send/reconciliation; switch stays off.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "PRIVACY-erasure-recovery-migration",
+      "title": "Add durable erasure recovery and completion-notice receipt storage before runtime (Base)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-recovery.md",
+      "tier": 1,
+      "lane": "privacy-erasure-recovery-migration",
+      "branch": "agent/queue/privacy-erasure-recovery-migration",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [
+        "PRIVACY-erasure-recovery-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/*_privacy_erasure_recovery.sql",
+        "e2e/privacy-erasure-recovery-schema.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/PRIVACY-erasure-recovery.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Allocate next free SQL number at build after checking main/open PRs. Additive, unique request/notice receipt, claim/version fences and minimized recipient lifecycle per contracts. Apply-twice and production migration proof before schema-dependent code; no activation.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "PRIVACY-erasure-recovery",
+      "title": "Repair premature and duplicate erasure completion notices with durable cross-worker recovery (Base)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-recovery.md",
+      "tier": 1,
+      "lane": "privacy-erasure-recovery",
+      "branch": "agent/queue/privacy-erasure-recovery",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [
+        "PRIVACY-erasure-recovery-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/privacyErasure.ts",
+        "server/privacyErasure.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "server/privacyErasureRecovery*.ts",
+        "server/privacyErasureDelivery*.ts",
+        "server/privateReferralRoutes.ts",
+        "server/emailDelivery.ts",
+        "server/emailDelivery.test.ts",
+        "shared/privacyErasure.ts",
+        "shared/privacyErasure.test.ts",
+        "client/src/pages/goal/admin-people/GoalAdminPrivacyRequests.tsx",
+        "client/src/pages/goal/admin-people/adminPrivacyRequests.goal.test.tsx",
+        "e2e/privacyErasureRecoveryProbe.ts",
+        "e2e/privacy-erasure-recovery.e2e.ts",
+        "design/goal-ui/captures/privacy-erasure/**",
+        "AGENTS.md",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/plans/PRIVACY-erasure-workflow.md",
+        "docs/plans/PRIVACY-erasure-recovery.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "One integration owner; models only after verified migration. Original PR #1954 probe must pass unchanged expectations. Confirm deletion before notice, preserve recipient safely, fence concurrent workers, reconcile uncertain send without blind resend. Real-MySQL crash/retry/concurrency and SDK/access checks; scoped email changes preserve other callers. Flag false; no legal/provider-retention waiver or live erasure.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "PRIVACY-erasure-release",
+      "title": "Turn on erasure completion: ERASURE_COMPLETION_ENABLED true after a live check on a test account (Base, D-436)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-workflow.md",
+      "tier": 1,
+      "lane": "privacy-erasure-release",
+      "branch": "agent/queue/privacy-erasure-release-flip",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [
+        "PRIVACY-erasure-workflow",
+        "PRIVACY-erasure-recovery"
+      ],
+      "owns": [
+        "shared/privacyErasure.ts",
+        "shared/privacyErasure.test.ts",
+        "e2e/privacy-erasure.e2e.ts",
+        "e2e/privacyErasureSandbox.ts",
+        "e2e/privacyErasureRecoveryProbe.ts",
+        "e2e/playwright.config.ts",
+        "scripts/e2eWorkerEnvironment.mjs",
+        "scripts/e2eWorkerEnvironment.test.ts",
+        "design/goal-ui/captures/privacy-erasure/**",
+        "docs/plans/PRIVACY-erasure-workflow.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-436 release: activation only after the three PRIVACY-erasure-recovery children and all prior gates. Existing test-only PR #1954 remains a separate acceptance carrier, never activation proof. Admin 1280/375 sandbox captures, durable completion/recovery and provider/continuity-retention disposition remain required. ERASURE_COMPLETION_ENABLED stays false; live erasure only on the disposable test account the founder names. D-475: PR #1954 merged local proof with switch kept false pending PRIVACY-erasure-recovery; moved to fresh carrier agent/queue/privacy-erasure-release-flip behind PRIVACY-erasure-recovery.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "D-099-bonus-release",
       "title": "Turn on sourced employer referral-programme fact line on company pages (BONUS_PAGES_ENABLED & VITE_BONUS_PAGES true) after sandbox QA and 24 h Sentry watch (D-099, D-374, D-475)",
       "row": "ROADMAP",
@@ -1264,9 +1441,57 @@
       "note": "Packet §2d (3). Architect: write the packet first."
     },
     {
+      "id": "OPS-ai-durable-caps",
+      "title": "AI router readiness: durable per-person and global daily caps across restarts plus drafted Privacy provider disclosure (D-466, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-ai-model-on.md",
+      "tier": 1,
+      "lane": "ops-ai-durable-caps",
+      "branch": "agent/queue/ops-ai-durable-caps",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/ai.ts",
+        "server/ai.test.ts",
+        "server/_core/modelRouter.ts",
+        "server/_core/modelRouter.test.ts",
+        "docs/plans/OPS-ai-model-on.md",
+        "docs/plans/assignments.json",
+        "server/_core/llm.ts",
+        "server/_core/llm.test.ts",
+        "server/routers.ai.test.ts",
+        "server/privateReferralRoutes.integration.test.ts"
+      ],
+      "note": "D-466 steps 1 & 4, split out by D-475 so agents finish all code/tests now while AI_MODEL stays empty. Enforces durable daily per-person and global AI call caps across restarts and writes the exact proposed Privacy-page sentence into OPS-ai-model-on.md for the owner. D-480 (2)(f): local dirty worktree on another host is session-local; check out a fresh session-tagged worktree from origin/agent/queue/ops-ai-durable-caps, merge origin/main, fix shard test failures and land."
+    },
+    {
+      "id": "D-048-R-skippy",
+      "title": "Release the goal skippy page to production: add \"skippy\" to RELEASED (built and landed in D-048-p3-skippy) (D-317)",
+      "row": "D-048",
+      "packet": "docs/plans/D-048-phase-3-split.md",
+      "tier": 1,
+      "lane": "d048-release-skippy",
+      "branch": "agent/queue/d048-r-skippy",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [
+        "D-048-p3-skippy"
+      ],
+      "owns": [
+        "client/src/lib/goalSurfaces.ts (switch only)",
+        "client/src/lib/goalSurfaces.test.ts (switch only)",
+        "client/src/pages/Skippy.tsx",
+        "client/src/pages/Skippy.test.tsx"
+      ],
+      "note": "Per-surface release row (D-317) replacing this surface's share of the never-registered R1-R8 waves in docs/plans/D-048-phase-3-split.md lines 142-149, so it never waits for a slower sibling. Change: add \"skippy\" to the RELEASED block of client/src/lib/goalSurfaces.ts and to the exact-list assertion in client/src/lib/goalSurfaces.test.ts; nothing else. Gates before landing, none waived: QA on the preview at current main with the id on (VITE_GOAL_SURFACES=skippy); captures at 1280 and 390 of every route the id owns; kit-drift content check of the kit page since D-048-p3-skippy's landing (port any drift first, as R4 did); behaviour tests re-run with the id on; an independent Tier 1 review by a model that neither built the page nor this row (D-151). Skippy switches stay off until SKIPPY-fix lands (D-201). Report the captures to the owner. If two release rows land close together, the second merges main: both ids stay in the list. D-332 (recorded Nov 11 on PR #1164 as D-324, renumbered Nov 13): moved from the end of the list to directly after its build row. Releasing a built page is that row's unfinished acceptance, which the owner's FIFO order puts first; scope, owns, dependencies and every gate above are unchanged. D-344 (2) (Nov 16): fix-in-place. This row also owns its page's files from D-048-p3-skippy, so an independent-review finding on the page is fixed on this row's own pull request, with no separate register ruling. A finding in a file outside these owns (for example the shared shell) is still routed to that file's row, as D-338 did. The tier, the switch, the gates and the independent review are unchanged. D-349 (launch mode): done by D-048-p3-skippy's pull request, which turns the page on as it lands. A separate PR from this row is needed only if that build has already landed with the page switched off. D-352 (Nov 16): out of the launch set (owner: \"skippy also we can push later\"). Skippy stays switched off in production at launch (D-201), so this row follows the launch set.",
+      "epic": "D-048-p3"
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
+      "syncedTo": "D-481",
       "status": "todo",
       "epic": "FIRSTVISIT-fixes",
       "id": "SKIPPY-surface",
@@ -1540,6 +1765,235 @@
         "AGENTS.md"
       ],
       "note": "Packet §2d (7). Architect; D-031/D-428."
+    },
+    {
+      "id": "D-048-K-kit-company-claim-signin",
+      "title": "Move the flag-off company-claim page's kit seeker sign-in (SeekerSignIn, PasswordForm, CheckEmailStep) to goal primitives (D-332, D-048-K-kit follow-up)",
+      "row": "D-048",
+      "packet": "docs/plans/D-048-retire.md",
+      "tier": 1,
+      "lane": "d048-kit-company-signin",
+      "branch": "agent/queue/d048-k-kit-company-claim-signin",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/SeekerSignIn.tsx",
+        "client/src/components/seeker-sign-in/**",
+        "client/src/components/seekerSignIn.test.tsx",
+        "client/src/pages/CompanyClaim.tsx",
+        "client/src/pages/CompanyClaim.test.tsx",
+        "client/src/test/goalDesignRatchet.baseline.json"
+      ],
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Path: CompanyClaim (D-107 draft, VITE_COMPANY_CLAIM off, so production shows 'Page not available') renders the kit SeekerSignIn password flow for a signed-out visitor; GoalSeekerSignIn and GoalSeekerForm also import SEEKER_SOCIAL, seekerSocialUrl, PasswordMode and LOCKED_SIGN_IN_HINT from these files, so those exports must move to a non-kit module first. Sign-in surface under the FOUNDER-LOCKED login rule (D-030/D-049/D-406/D-440): the choice between rendering GoalSeekerSignIn here (a different seeker flow) and re-skinning the password flow is a sign-in design call; loginRule.test.tsx and signIn.test.tsx pins must keep passing unchanged.",
+      "epic": "D-048-p3"
+    },
+    {
+      "id": "COMPANY-claim-release",
+      "title": "Turn on Claim your company (COMPANY_CLAIM_ENABLED + VITE_COMPANY_CLAIM true) after the sandbox mailbox-link and aggregate-only dashboard proof",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 1,
+      "lane": "company-claim-release",
+      "branch": "agent/queue/company-claim-release",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [
+        "D-048-K-kit-company-claim-signin"
+      ],
+      "owns": [
+        "wrangler.jsonc",
+        ".github/workflows/deploy-pages.yml",
+        ".env.example",
+        "docs/plans/FINAL-open-all.md"
+      ],
+      "note": "D-481, packet §2.4; D-107 rules (aggregates hidden below 3, no per-person data). Rollback: set both back to false.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "DEVICE-SIGNIN-referrer-passkeys",
+      "title": "Referrer passkeys bound to the work-email account: enrol only in a work-email-code session, valid while the work email was verified in the last 30 days, behind a switch that starts off (D-408 (2))",
+      "row": "D-172",
+      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
+      "tier": 1,
+      "lane": "auth-device-referrer",
+      "branch": "agent/queue/device-signin-referrer-passkeys-full",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [
+        "DEVICE-SIGNIN-seeker-release"
+      ],
+      "owns": [
+        "server/_core/passkeyLogin.ts",
+        "server/_core/passkeyReferrer.ts",
+        "server/_core/passkeyReferrer.test.ts",
+        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+        "client/src/pages/loginRule.test.tsx",
+        "client/src/pages/signIn.test.tsx",
+        "docs/plans/DEVICE-SIGNIN-referrer.md"
+      ],
+      "note": "Owner D-408, superseding D-333 (a). Referrer surfaces never offer personal email, social or password. D-475: PR #1754 landed policy helper only; moved to fresh carrier agent/queue/device-signin-referrer-passkeys-full to complete passkeyReferrer.ts routes, GoalReferrerCodeForm UI and loginRule/signIn tests behind REFERRER_PASSKEY_SIGNIN_ENABLED = false.",
+      "epic": "D-172"
+    },
+    {
+      "id": "DEVICE-SIGNIN-referrer-passkeys-release",
+      "title": "Turn on work-email-bound referrer passkey sign-in (REFERRER_PASSKEY_SIGNIN_ENABLED true) after virtual-authenticator journey, 30-day renewal check and 24 h Sentry watch (D-408 (2), D-475)",
+      "row": "D-172",
+      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
+      "tier": 1,
+      "lane": "auth-device-referrer-release",
+      "branch": "agent/queue/device-signin-referrer-passkeys-release",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [
+        "DEVICE-SIGNIN-referrer-passkeys"
+      ],
+      "epic": "D-172",
+      "owns": [
+        "shared/referrerPasskeys.ts",
+        "server/_core/passkeyReferrerPolicy.test.ts",
+        "design/goal-ui/captures/referrer-passkeys/**",
+        "docs/plans/DEVICE-SIGNIN-referrer.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md"
+      ],
+      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins."
+    },
+    {
+      "id": "AGENT-release",
+      "title": "Release agent access: D-178.release section 8 proof on the D-393 sandbox, then the agent and auto-send switches with SKIPPIE_AGENT_USER_IDS=all through a reviewed config change, verified live (D-444)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ROADMAP-versions.md",
+      "tier": 1,
+      "lane": "agent-release",
+      "branch": "agent/queue/agent-release",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [],
+      "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "AGENT-PAY-contracts",
+      "title": "Agent payment & spend grants: strict Zod schemas for bounded paid-balance spend and Chargebee hosted-checkout preparation (AGENT_PAYMENT_GRANTS_ENABLED = false) (D-443, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-ten-ten-gaps.md",
+      "tier": 1,
+      "lane": "agent-pay-contracts",
+      "branch": "agent/queue/agent-pay-contracts",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/agentPaymentGrants.ts",
+        "shared/agentPaymentGrants.test.ts",
+        "docs/plans/TOP-ten-ten-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-475 (6)(c), packet Feature 3. Closes docs/AGENT_READY.md §5 gap: user-bounded maxReferralsPerGrant (0..10), allowedBands, quote-locked spend, and hosted-checkout URL preparation (human completes 3DS; agent never sees card data)."
+    },
+    {
+      "id": "AGENT-PAY-migration",
+      "title": "Agent payment & spend grants: additive spend-cap and checkout-proposal columns/table verified apply-twice on MySQL 8 (D-443, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-ten-ten-gaps.md",
+      "tier": 1,
+      "lane": "agent-pay-migration",
+      "branch": "agent/queue/agent-pay-migration",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [
+        "AGENT-PAY-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/deploy/*_agent_payment_grants.sql",
+        "e2e/agent-payment-grants-migration.e2e.ts",
+        "docs/plans/TOP-ten-ten-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-475 (6)(c). Next free deploy SQL number at build time; verified apply-twice before runtime models."
+    },
+    {
+      "id": "AGENT-PAY-backend",
+      "title": "Agent payment & spend grants: FOR UPDATE grant-budget spend enforcement and POST /api/agent/v1/checkout-intent via existing banded checkout (D-443, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-ten-ten-gaps.md",
+      "tier": 1,
+      "lane": "agent-pay-backend",
+      "branch": "agent/queue/agent-pay-backend",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [
+        "AGENT-PAY-contracts",
+        "AGENT-PAY-migration"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/agentPaymentGrants.ts",
+        "server/agentPaymentGrants.test.ts",
+        "server/seekerAgentRoutes.ts",
+        "AGENTS.md",
+        "docs/plans/TOP-ten-ten-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-475 (6)(c). Never charges off-session; reuses bandedCheckout hosted pages with idempotency keys and instant grant pause/revoke."
+    },
+    {
+      "id": "AGENT-PAY-ui",
+      "title": "Agent payment & spend grants: spend budget & checkout-proposal approval controls on /agents (D-443, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-ten-ten-gaps.md",
+      "tier": 1,
+      "lane": "agent-pay-ui",
+      "branch": "agent/queue/agent-pay-ui",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [
+        "AGENT-PAY-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/agents/AgentSpendGrantControls.tsx",
+        "client/src/pages/goal/agents/agentSpendGrantControls.test.tsx",
+        "client/src/pages/goal/agents/GoalAgents.tsx",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/TOP-ten-ten-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-475 (6)(c). Goal UI controls on /agents showing exact referral-spend cap, allowed bands, spend history and one-tap stop."
+    },
+    {
+      "id": "AGENT-PAY-release",
+      "title": "Turn on Agent Payment & Spend Grants (AGENT_PAYMENT_GRANTS_ENABLED true) after Chargebee TEST-site sandbox proof, 1280/390 captures and llms.txt sync (D-443, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-ten-ten-gaps.md",
+      "tier": 1,
+      "lane": "agent-pay-release",
+      "branch": "agent/queue/agent-pay-release",
+      "status": "todo",
+      "syncedTo": "D-481",
+      "dependsOn": [
+        "AGENT-PAY-backend",
+        "AGENT-PAY-ui",
+        "AGENT-release"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/agentPaymentGrants.ts",
+        "shared/agentPaymentGrants.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/AGENT_READY.md",
+        "design/goal-ui/captures/agent-payment-grants/**",
+        "docs/plans/TOP-ten-ten-gaps.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md"
+      ],
+      "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h."
     },
     {
       "id": "FEEDBACK-contracts",
@@ -1830,32 +2284,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-474, packet §4. End-to-end journey from bottom-left Claim offer -> /plans?offer=early-bird -> Chargebee checkout, referrer suppression check on /queue and /referrer-home, captures at 1280, 390 and 320 across landing, /explore, /pricing and /plans with 0 axe violations and 0px horizontal overflow, flips EARLY_BIRD_OFFER_ENABLED = true, live check and 24 h Sentry watch. Rollback: EARLY_BIRD_OFFER_ENABLED = false."
-    },
-    {
-      "id": "OPS-ai-durable-caps",
-      "title": "AI router readiness: durable per-person and global daily caps across restarts plus drafted Privacy provider disclosure (D-466, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/OPS-ai-model-on.md",
-      "tier": 1,
-      "lane": "ops-ai-durable-caps",
-      "branch": "agent/queue/ops-ai-durable-caps",
-      "status": "todo",
-      "syncedTo": "D-480",
-      "dependsOn": [],
-      "epic": "ROADMAP",
-      "owns": [
-        "server/ai.ts",
-        "server/ai.test.ts",
-        "server/_core/modelRouter.ts",
-        "server/_core/modelRouter.test.ts",
-        "docs/plans/OPS-ai-model-on.md",
-        "docs/plans/assignments.json",
-        "server/_core/llm.ts",
-        "server/_core/llm.test.ts",
-        "server/routers.ai.test.ts",
-        "server/privateReferralRoutes.integration.test.ts"
-      ],
-      "note": "D-466 steps 1 & 4, split out by D-475 so agents finish all code/tests now while AI_MODEL stays empty. Enforces durable daily per-person and global AI call caps across restarts and writes the exact proposed Privacy-page sentence into OPS-ai-model-on.md for the owner. D-480 (2)(f): local dirty worktree on another host is session-local; check out a fresh session-tagged worktree from origin/agent/queue/ops-ai-durable-caps, merge origin/main, fix shard test failures and land."
     },
     {
       "id": "OPS-ai-model-on",
@@ -3442,123 +3870,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-436. ERASURE_COMPLETION_ENABLED off. Fixtures only, never real data in QA. No Terms/Privacy text change: stop and report a sentence that cannot be met. A schema change, if any, is a separate migration row registered first.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "PRIVACY-erasure-recovery-contracts",
-      "title": "Lock erasure completion truth, compatible progress and durable notification recovery contracts (Base, D-436)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PRIVACY-erasure-recovery.md",
-      "tier": 1,
-      "lane": "privacy-erasure-recovery-contracts",
-      "branch": "agent/queue/privacy-erasure-recovery-contracts",
-      "status": "todo",
-      "syncedTo": "D-477",
-      "dependsOn": [
-        "PRIVACY-erasure-workflow"
-      ],
-      "owns": [
-        "shared/privacyErasureRecovery.ts",
-        "shared/privacyErasureRecovery.test.ts",
-        "docs/plans/PRIVACY-erasure-recovery.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-200 unblock ruling: strict versioned recovery/storage blueprint before SQL. Preserve erasure-v1 log positions; deletion must precede completion notice; encrypted temporary recipient is personal data, not a retention exemption. Define uncertain send/reconciliation; switch stays off.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "PRIVACY-erasure-recovery-migration",
-      "title": "Add durable erasure recovery and completion-notice receipt storage before runtime (Base)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PRIVACY-erasure-recovery.md",
-      "tier": 1,
-      "lane": "privacy-erasure-recovery-migration",
-      "branch": "agent/queue/privacy-erasure-recovery-migration",
-      "status": "todo",
-      "syncedTo": "D-438",
-      "dependsOn": [
-        "PRIVACY-erasure-recovery-contracts"
-      ],
-      "owns": [
-        "drizzle/deploy/*_privacy_erasure_recovery.sql",
-        "e2e/privacy-erasure-recovery-schema.e2e.ts",
-        "docs/KIT_V4_BUILD_PLAN.md",
-        "docs/plans/PRIVACY-erasure-recovery.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Allocate next free SQL number at build after checking main/open PRs. Additive, unique request/notice receipt, claim/version fences and minimized recipient lifecycle per contracts. Apply-twice and production migration proof before schema-dependent code; no activation.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "PRIVACY-erasure-recovery",
-      "title": "Repair premature and duplicate erasure completion notices with durable cross-worker recovery (Base)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PRIVACY-erasure-recovery.md",
-      "tier": 1,
-      "lane": "privacy-erasure-recovery",
-      "branch": "agent/queue/privacy-erasure-recovery",
-      "status": "todo",
-      "syncedTo": "D-438",
-      "dependsOn": [
-        "PRIVACY-erasure-recovery-migration"
-      ],
-      "owns": [
-        "drizzle/schema.ts",
-        "server/schemaReconcile.ts",
-        "server/privacyErasure.ts",
-        "server/privacyErasure.test.ts",
-        "server/privacyErasureSteps.ts",
-        "server/privacyErasureSteps.test.ts",
-        "server/privacyErasureRecovery*.ts",
-        "server/privacyErasureDelivery*.ts",
-        "server/privateReferralRoutes.ts",
-        "server/emailDelivery.ts",
-        "server/emailDelivery.test.ts",
-        "shared/privacyErasure.ts",
-        "shared/privacyErasure.test.ts",
-        "client/src/pages/goal/admin-people/GoalAdminPrivacyRequests.tsx",
-        "client/src/pages/goal/admin-people/adminPrivacyRequests.goal.test.tsx",
-        "e2e/privacyErasureRecoveryProbe.ts",
-        "e2e/privacy-erasure-recovery.e2e.ts",
-        "design/goal-ui/captures/privacy-erasure/**",
-        "AGENTS.md",
-        "docs/BRIEF.md",
-        "docs/PRD.md",
-        "docs/plans/PRIVACY-erasure-workflow.md",
-        "docs/plans/PRIVACY-erasure-recovery.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "One integration owner; models only after verified migration. Original PR #1954 probe must pass unchanged expectations. Confirm deletion before notice, preserve recipient safely, fence concurrent workers, reconcile uncertain send without blind resend. Real-MySQL crash/retry/concurrency and SDK/access checks; scoped email changes preserve other callers. Flag false; no legal/provider-retention waiver or live erasure.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "PRIVACY-erasure-release",
-      "title": "Turn on erasure completion: ERASURE_COMPLETION_ENABLED true after a live check on a test account (Base, D-436)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PRIVACY-erasure-workflow.md",
-      "tier": 1,
-      "lane": "privacy-erasure-release",
-      "branch": "agent/queue/privacy-erasure-release-flip",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [
-        "PRIVACY-erasure-workflow",
-        "PRIVACY-erasure-recovery"
-      ],
-      "owns": [
-        "shared/privacyErasure.ts",
-        "shared/privacyErasure.test.ts",
-        "e2e/privacy-erasure.e2e.ts",
-        "e2e/privacyErasureSandbox.ts",
-        "e2e/privacyErasureRecoveryProbe.ts",
-        "e2e/playwright.config.ts",
-        "scripts/e2eWorkerEnvironment.mjs",
-        "scripts/e2eWorkerEnvironment.test.ts",
-        "design/goal-ui/captures/privacy-erasure/**",
-        "docs/plans/PRIVACY-erasure-workflow.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-436 release: activation only after the three PRIVACY-erasure-recovery children and all prior gates. Existing test-only PR #1954 remains a separate acceptance carrier, never activation proof. Admin 1280/375 sandbox captures, durable completion/recovery and provider/continuity-retention disposition remain required. ERASURE_COMPLETION_ENABLED stays false; live erasure only on the disposable test account the founder names. D-475: PR #1954 merged local proof with switch kept false pending PRIVACY-erasure-recovery; moved to fresh carrier agent/queue/privacy-erasure-release-flip behind PRIVACY-erasure-recovery.",
       "epic": "ROADMAP"
     },
     {
@@ -6214,55 +6525,6 @@
       ],
       "note": "Owner report Nov 26: /admin/catalog-sync refused and Google sign-in showed 'Authentication could not be completed' (502). resolveLoginIdentity sets the role only on account creation, so a founder account created before D-400 stays 'user'. Promote-only; never demotes; provider-verified email only.",
       "epic": "D-212"
-    },
-    {
-      "id": "DEVICE-SIGNIN-referrer-passkeys",
-      "title": "Referrer passkeys bound to the work-email account: enrol only in a work-email-code session, valid while the work email was verified in the last 30 days, behind a switch that starts off (D-408 (2))",
-      "row": "D-172",
-      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
-      "tier": 1,
-      "lane": "auth-device-referrer",
-      "branch": "agent/queue/device-signin-referrer-passkeys-full",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [
-        "DEVICE-SIGNIN-seeker-release"
-      ],
-      "owns": [
-        "server/_core/passkeyLogin.ts",
-        "server/_core/passkeyReferrer.ts",
-        "server/_core/passkeyReferrer.test.ts",
-        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
-        "client/src/pages/loginRule.test.tsx",
-        "client/src/pages/signIn.test.tsx",
-        "docs/plans/DEVICE-SIGNIN-referrer.md"
-      ],
-      "note": "Owner D-408, superseding D-333 (a). Referrer surfaces never offer personal email, social or password. D-475: PR #1754 landed policy helper only; moved to fresh carrier agent/queue/device-signin-referrer-passkeys-full to complete passkeyReferrer.ts routes, GoalReferrerCodeForm UI and loginRule/signIn tests behind REFERRER_PASSKEY_SIGNIN_ENABLED = false.",
-      "epic": "D-172"
-    },
-    {
-      "id": "DEVICE-SIGNIN-referrer-passkeys-release",
-      "title": "Turn on work-email-bound referrer passkey sign-in (REFERRER_PASSKEY_SIGNIN_ENABLED true) after virtual-authenticator journey, 30-day renewal check and 24 h Sentry watch (D-408 (2), D-475)",
-      "row": "D-172",
-      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
-      "tier": 1,
-      "lane": "auth-device-referrer-release",
-      "branch": "agent/queue/device-signin-referrer-passkeys-release",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [
-        "DEVICE-SIGNIN-referrer-passkeys"
-      ],
-      "epic": "D-172",
-      "owns": [
-        "shared/referrerPasskeys.ts",
-        "server/_core/passkeyReferrerPolicy.test.ts",
-        "design/goal-ui/captures/referrer-passkeys/**",
-        "docs/plans/DEVICE-SIGNIN-referrer.md",
-        "docs/plans/assignments.json",
-        "AGENTS.md"
-      ],
-      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins."
     },
     {
       "id": "QA-auto-issues",
@@ -12236,28 +12498,6 @@
       "note": "D-167 §6.4: had no row. Behind SKIPPIE_SEEKER_ENABLED (off); the CEO adds SKIPPY-fix to dependsOn once REGISTER-520 puts it on main. D-221 (Oct 26): waits for SKIPPY-fix as D-201 requires (no Skippy work before it lands). Goal line uses referral wording (D-180). D-349 (Nov 16, launch mode): this build pull request also turns its page on, adding its id to RELEASED and to the exact-list pin. It sets D-048-R-skippy done in the same commit, so no separate release PR is needed. D-352 (Nov 16): out of the launch set (owner: \"skippy also we can push later\"). Skippy stays switched off in production at launch (D-201), so this row follows the launch set."
     },
     {
-      "id": "D-048-R-skippy",
-      "title": "Release the goal skippy page to production: add \"skippy\" to RELEASED (built and landed in D-048-p3-skippy) (D-317)",
-      "row": "D-048",
-      "packet": "docs/plans/D-048-phase-3-split.md",
-      "tier": 1,
-      "lane": "d048-release-skippy",
-      "branch": "agent/queue/d048-r-skippy",
-      "status": "todo",
-      "syncedTo": "D-352",
-      "dependsOn": [
-        "D-048-p3-skippy"
-      ],
-      "owns": [
-        "client/src/lib/goalSurfaces.ts (switch only)",
-        "client/src/lib/goalSurfaces.test.ts (switch only)",
-        "client/src/pages/Skippy.tsx",
-        "client/src/pages/Skippy.test.tsx"
-      ],
-      "note": "Per-surface release row (D-317) replacing this surface's share of the never-registered R1-R8 waves in docs/plans/D-048-phase-3-split.md lines 142-149, so it never waits for a slower sibling. Change: add \"skippy\" to the RELEASED block of client/src/lib/goalSurfaces.ts and to the exact-list assertion in client/src/lib/goalSurfaces.test.ts; nothing else. Gates before landing, none waived: QA on the preview at current main with the id on (VITE_GOAL_SURFACES=skippy); captures at 1280 and 390 of every route the id owns; kit-drift content check of the kit page since D-048-p3-skippy's landing (port any drift first, as R4 did); behaviour tests re-run with the id on; an independent Tier 1 review by a model that neither built the page nor this row (D-151). Skippy switches stay off until SKIPPY-fix lands (D-201). Report the captures to the owner. If two release rows land close together, the second merges main: both ids stay in the list. D-332 (recorded Nov 11 on PR #1164 as D-324, renumbered Nov 13): moved from the end of the list to directly after its build row. Releasing a built page is that row's unfinished acceptance, which the owner's FIFO order puts first; scope, owns, dependencies and every gate above are unchanged. D-344 (2) (Nov 16): fix-in-place. This row also owns its page's files from D-048-p3-skippy, so an independent-review finding on the page is fixed on this row's own pull request, with no separate register ruling. A finding in a file outside these owns (for example the shared shell) is still routed to that file's row, as D-338 did. The tier, the switch, the gates and the independent review are unchanged. D-349 (launch mode): done by D-048-p3-skippy's pull request, which turns the page on as it lands. A separate PR from this row is needed only if that build has already landed with the page switched off. D-352 (Nov 16): out of the launch set (owner: \"skippy also we can push later\"). Skippy stays switched off in production at launch (D-201), so this row follows the launch set.",
-      "epic": "D-048-p3"
-    },
-    {
       "id": "D-048-K-skippy",
       "title": "Delete the old skippy design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
       "row": "D-048",
@@ -12604,28 +12844,6 @@
         "client/src/test/goalDesignRatchet.baseline.json"
       ],
       "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live paths: (1) PlansV2Connected renders the kit Plans page for every `/plans?payment=pending` hosted-checkout return (PendingCheckoutReturn), and (2) App.tsx renders the whole kit Plans page when VITE_PLAN_FAMILY_V2=false (the plan-family rollback). Money path, Tier 1: the pending-return recovery (readPendingCheckout/clearPendingCheckout, also used by bandedSales.ts) must keep working byte-for-byte in behaviour. Design and money calls: a goal pending-checkout return screen, and whether the VITE_PLAN_FAMILY_V2=false rollback keeps a kit body or is retired. No price, catalog, checkout or refund change; no real payment in QA.",
-      "epic": "D-048-p3"
-    },
-    {
-      "id": "D-048-K-kit-company-claim-signin",
-      "title": "Move the flag-off company-claim page's kit seeker sign-in (SeekerSignIn, PasswordForm, CheckEmailStep) to goal primitives (D-332, D-048-K-kit follow-up)",
-      "row": "D-048",
-      "packet": "docs/plans/D-048-retire.md",
-      "tier": 1,
-      "lane": "d048-kit-company-signin",
-      "branch": "agent/queue/d048-k-kit-company-claim-signin",
-      "status": "todo",
-      "syncedTo": "D-466",
-      "dependsOn": [],
-      "owns": [
-        "client/src/components/SeekerSignIn.tsx",
-        "client/src/components/seeker-sign-in/**",
-        "client/src/components/seekerSignIn.test.tsx",
-        "client/src/pages/CompanyClaim.tsx",
-        "client/src/pages/CompanyClaim.test.tsx",
-        "client/src/test/goalDesignRatchet.baseline.json"
-      ],
-      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Path: CompanyClaim (D-107 draft, VITE_COMPANY_CLAIM off, so production shows 'Page not available') renders the kit SeekerSignIn password flow for a signed-out visitor; GoalSeekerSignIn and GoalSeekerForm also import SEEKER_SOCIAL, seekerSocialUrl, PasswordMode and LOCKED_SIGN_IN_HINT from these files, so those exports must move to a non-kit module first. Sign-in surface under the FOUNDER-LOCKED login rule (D-030/D-049/D-406/D-440): the choice between rendering GoalSeekerSignIn here (a different seeker flow) and re-skinning the password flow is a sign-in design call; loginRule.test.tsx and signIn.test.tsx pins must keep passing unchanged.",
       "epic": "D-048-p3"
     },
     {
@@ -17275,20 +17493,6 @@
       "epic": "ROADMAP"
     },
     {
-      "id": "AGENT-release",
-      "title": "Release agent access: D-178.release section 8 proof on the D-393 sandbox, then the agent and auto-send switches with SKIPPIE_AGENT_USER_IDS=all through a reviewed config change, verified live (D-444)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/ROADMAP-versions.md",
-      "tier": 1,
-      "lane": "agent-release",
-      "branch": "agent/queue/agent-release",
-      "status": "todo",
-      "syncedTo": "D-438",
-      "dependsOn": [],
-      "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live.",
-      "epic": "ROADMAP"
-    },
-    {
       "id": "AGENT-PUBLIC-mcp",
       "title": "A public, read-only MCP endpoint any AI assistant can call without an account: search companies and jobs, see whether insiders are reachable, get the request link (D-443, D-448)",
       "row": "ROADMAP",
@@ -17821,128 +18025,6 @@
         "AGENTS.md"
       ],
       "note": "D-475 (6)(d). Flips INVITE_UNFURL_ENABLED = true and verifies live curl unfurls on /refer/..., /fast/... and /r/... with 24 h Sentry watch. Rollback: false."
-    },
-    {
-      "id": "AGENT-PAY-contracts",
-      "title": "Agent payment & spend grants: strict Zod schemas for bounded paid-balance spend and Chargebee hosted-checkout preparation (AGENT_PAYMENT_GRANTS_ENABLED = false) (D-443, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/TOP-ten-ten-gaps.md",
-      "tier": 1,
-      "lane": "agent-pay-contracts",
-      "branch": "agent/queue/agent-pay-contracts",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [],
-      "epic": "ROADMAP",
-      "owns": [
-        "shared/agentPaymentGrants.ts",
-        "shared/agentPaymentGrants.test.ts",
-        "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-475 (6)(c), packet Feature 3. Closes docs/AGENT_READY.md §5 gap: user-bounded maxReferralsPerGrant (0..10), allowedBands, quote-locked spend, and hosted-checkout URL preparation (human completes 3DS; agent never sees card data)."
-    },
-    {
-      "id": "AGENT-PAY-migration",
-      "title": "Agent payment & spend grants: additive spend-cap and checkout-proposal columns/table verified apply-twice on MySQL 8 (D-443, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/TOP-ten-ten-gaps.md",
-      "tier": 1,
-      "lane": "agent-pay-migration",
-      "branch": "agent/queue/agent-pay-migration",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [
-        "AGENT-PAY-contracts"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "drizzle/deploy/*_agent_payment_grants.sql",
-        "e2e/agent-payment-grants-migration.e2e.ts",
-        "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-475 (6)(c). Next free deploy SQL number at build time; verified apply-twice before runtime models."
-    },
-    {
-      "id": "AGENT-PAY-backend",
-      "title": "Agent payment & spend grants: FOR UPDATE grant-budget spend enforcement and POST /api/agent/v1/checkout-intent via existing banded checkout (D-443, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/TOP-ten-ten-gaps.md",
-      "tier": 1,
-      "lane": "agent-pay-backend",
-      "branch": "agent/queue/agent-pay-backend",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [
-        "AGENT-PAY-contracts",
-        "AGENT-PAY-migration"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "drizzle/schema.ts",
-        "server/schemaReconcile.ts",
-        "server/agentPaymentGrants.ts",
-        "server/agentPaymentGrants.test.ts",
-        "server/seekerAgentRoutes.ts",
-        "AGENTS.md",
-        "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-475 (6)(c). Never charges off-session; reuses bandedCheckout hosted pages with idempotency keys and instant grant pause/revoke."
-    },
-    {
-      "id": "AGENT-PAY-ui",
-      "title": "Agent payment & spend grants: spend budget & checkout-proposal approval controls on /agents (D-443, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/TOP-ten-ten-gaps.md",
-      "tier": 1,
-      "lane": "agent-pay-ui",
-      "branch": "agent/queue/agent-pay-ui",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [
-        "AGENT-PAY-contracts"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "client/src/pages/goal/agents/AgentSpendGrantControls.tsx",
-        "client/src/pages/goal/agents/agentSpendGrantControls.test.tsx",
-        "client/src/pages/goal/agents/GoalAgents.tsx",
-        "docs/plans/GOAL_UI_COVERAGE.md",
-        "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-475 (6)(c). Goal UI controls on /agents showing exact referral-spend cap, allowed bands, spend history and one-tap stop."
-    },
-    {
-      "id": "AGENT-PAY-release",
-      "title": "Turn on Agent Payment & Spend Grants (AGENT_PAYMENT_GRANTS_ENABLED true) after Chargebee TEST-site sandbox proof, 1280/390 captures and llms.txt sync (D-443, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/TOP-ten-ten-gaps.md",
-      "tier": 1,
-      "lane": "agent-pay-release",
-      "branch": "agent/queue/agent-pay-release",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [
-        "AGENT-PAY-backend",
-        "AGENT-PAY-ui",
-        "AGENT-release"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "shared/agentPaymentGrants.ts",
-        "shared/agentPaymentGrants.test.ts",
-        "client/public/llms.txt",
-        "scripts/llmsTxt.test.ts",
-        "docs/AGENT_READY.md",
-        "design/goal-ui/captures/agent-payment-grants/**",
-        "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json",
-        "AGENTS.md"
-      ],
-      "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h."
     },
     {
       "id": "ATS-CONFIRM-contracts",
