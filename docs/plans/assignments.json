@@ -356,7 +356,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-accept-confirm",
       "title": "Accepting a request needs a confirm step; the 'A' key can no longer accept and reveal names instantly",
