@@ -18094,8 +18094,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-475",
-      "status": "todo",
+      "syncedTo": "D-490",
+      "status": "in-review",
       "epic": "ROADMAP",
       "id": "RSEARCH-migration",
       "title": "Referrer candidate search: additive seeker-visibility and referral-interest tables, verified apply-twice (D-460)",
@@ -18110,7 +18110,7 @@
         "server/schemaReconcile.ts",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Next free SQL number at build time, pinned in this row; additive only; no seed visibility or interests. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+      "note": "0143_referrer_candidate_search.sql, SHA-256 9c87445d824b5891e1fa94c33d3afb0e3d9510da7c8a0849bcf783797b1f4320: five empty additive tables for consent, exclusions, opaque card grants, daily counters and interest receipts; no seeded visibility or interests. PR #2408 source aa03a26a42, integrated CI 48318497091 on 681a52df36 passed all jobs, 372 journeys including all 10 migration scenarios and apply-twice (run 2: 0 applied). Local shared contracts 38/38 and build/static/reproducibility pass. Final documentation-head CI and production migration/checksum/readiness remain pending; feature stays off. D-475 supersedes the old D-461 build hold. Runtime schema/reconcile consumers belong to RSEARCH-api after verified migration, as the packet specifies."
     },
     {
       "row": "ROADMAP",
