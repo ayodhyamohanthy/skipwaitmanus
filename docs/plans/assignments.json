@@ -303,6 +303,182 @@
       "note": "Owner, Dec 5 (D-470). Measured Dec 5: one picker run makes 75 REST reads; every session shares one account's 5,000 an hour; it was spent at 11:35 UTC and every session got 403 and STOP. A repeat read with If-None-Match answered 304 and cost nothing; GraphQL has its own allowance (16 of 5,000 used). Cache in the Git common directory, used only on GitHub's own 304 (D-085 unknown rule unchanged). Picker only. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-run-queue (different functions, D-309). Lands on green required CI (D-370)."
     },
     {
+      "id": "P0-search-500",
+      "title": "P0: one failing part (catalog read, gazetteer, job-link preview, a bad row) turns the whole search into a 500 that blames the person's connection",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-search-500.md",
+      "tier": 2,
+      "lane": "p0-search-500",
+      "branch": "agent/queue/p0-search-500",
+      "status": "todo",
+      "syncedTo": "D-499",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/searchRoutes.ts",
+        "server/search.test.ts",
+        "server/jobPlaces.ts",
+        "server/jobPlaceFilter.ts",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/useCompanySearch.ts",
+        "client/src/lib/",
+        "docs/plans/P0-search-500.md"
+      ],
+      "note": "Packet docs/plans/P0-search-500.md (D-499). Reproduce each failing part first; degrade to catalogState unavailable / jobLink null instead of 500; one DB retry; warm gazetteer at boot; client retries once and tells the truth; one Sentry event per failure.",
+      "epic": "P0-search-500"
+    },
+    {
+      "id": "P0-discovered-empty-board",
+      "title": "P0: an empty or unproven job board (apply.workable.com/<name> for Microsoft, Razorpay, Swiggy, Flipkart, Zomato) is shown as the company's board with 0 jobs; treat it as absent and show the careers link plus request",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-search-coverage.md",
+      "tier": 2,
+      "lane": "p0-discovered-empty-board",
+      "branch": "agent/queue/p0-discovered-empty-board",
+      "status": "todo",
+      "syncedTo": "D-500",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/careerBoards.ts",
+        "server/jobSources/careerBoards.test.ts",
+        "server/discoveredJobBoards.ts",
+        "server/discoveredCompanyJobs.ts",
+        "server/discoveredCompanyJobs.test.ts",
+        "client/src/pages/explore/DiscoveredCompanyJobs.tsx",
+        "docs/plans/P0-search-coverage.md"
+      ],
+      "note": "Packet docs/plans/P0-search-coverage.md (D-500). Reproduce with Microsoft/Razorpay fixtures; empty or self-named-only board = absent; bump the 6 h cache key; honest none state with careers link and Request a referral (D-363).",
+      "epic": "P0-search-coverage"
+    },
+    {
+      "id": "P0-title-search",
+      "title": "P0: job-title search matches the exact phrase only ('frontend developer' finds 0) and a loose worldwide name flips title searches into company searches ('software engineer' -> SOFEL)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-search-coverage.md",
+      "tier": 2,
+      "lane": "p0-title-search",
+      "branch": "agent/queue/p0-title-search",
+      "status": "todo",
+      "syncedTo": "D-500",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "shared/jobTitleTerms.ts",
+        "shared/jobTitleTerms.test.ts",
+        "docs/plans/P0-search-coverage.md"
+      ],
+      "note": "Packet docs/plans/P0-search-coverage.md (D-500). Every-word match with hyphen/space folding, reviewed synonym list, phrase-first ranking; kind = company only on an exact or prefix discovered name. Shares server/search.ts with P0-search-500 (D-314: second lander merges main).",
+      "epic": "P0-search-coverage"
+    },
+    {
+      "id": "SEARCH-careers-site-release",
+      "title": "Turn on the built careers-site check and the \"Open <company>'s careers page\" link (CAREERS_SITE_ENABLED true), with a sandbox run, captures at 1280/390 and a 24 h Sentry watch",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-careers-site-release",
+      "branch": "agent/queue/search-careers-site-release",
+      "status": "todo",
+      "syncedTo": "D-500",
+      "dependsOn": [
+        "SEARCH-careers-site-detect"
+      ],
+      "owns": [
+        "shared/careersSite.ts",
+        "server/careersSite.test.ts",
+        "server/careersSiteRoutes.test.ts",
+        "client/src/pages/explore/careersPageLink.test.tsx",
+        "design/goal-ui/captures/search-careers-site-release/**",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false); D-459: a built switch with no release row stays off. Flip only after the sandbox check in the packet. Rollback: CAREERS_SITE_ENABLED = false. D-496: moved to the top; the sandbox proof includes go-neutrinos (Neutrinos) at 1280 and 390. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-500: moved up behind P0-discovered-empty-board and P0-title-search.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "SEARCH-jobs-index-release",
+      "title": "Turn on the worldwide jobs index sweep (JOBS_INDEX_ENABLED true) after sandbox multi-company title-search proof and 24 h Sentry watch (D-432, D-465, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-jobs-index-release",
+      "branch": "agent/queue/search-jobs-index-release",
+      "status": "todo",
+      "syncedTo": "D-500",
+      "dependsOn": [
+        "SEARCH-jobs-index",
+        "SEARCH-board-conditional-reads"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/jobsIndex.ts",
+        "shared/jobsIndex.test.ts",
+        "server/jobsIndex.ts",
+        "server/jobsIndex.test.ts",
+        "server/jobsIndexSweep.test.ts",
+        "e2e/jobs-index.e2e.ts",
+        "design/goal-ui/captures/search-jobs-index/**",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/PRD.md",
+        "AGENTS.md"
+      ],
+      "note": "D-475 (5); December 9 D-200 unblock: #2271's merged conditional reads have green final-head/main CI and exact API convergence. Keep #2362 and the dependency edge; prove isolated MySQL concurrent admission at the daily boundary, replay/rollback and enabled sweep -> catalog sync -> title search across >2 companies. Repair jobsIndex.ts only on reproduced evidence; a necessary schema change gets a migration-first handoff. JOBS_INDEX_ENABLED stays false until sandbox, final runtime CI, canonical and 24 h acceptance. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-500: moved up behind P0-discovered-empty-board and P0-title-search."
+    },
+    {
+      "id": "JOBS-neutrinos-board",
+      "title": "Neutrinos careers jobs: find its job board from https://www.neutrinos.com/careers/ and seed it as a verified job source (or add the provider adapter if free and allowed)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-neutrinos.md",
+      "tier": 2,
+      "lane": "jobs-neutrinos-board",
+      "branch": "agent/queue/jobs-neutrinos-board",
+      "status": "todo",
+      "syncedTo": "D-496",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobSourceSeed.ts",
+        "server/jobSources/seed.test.ts",
+        "server/jobSources/",
+        "shared/jobCatalog.ts",
+        "docs/plans/JOBS-neutrinos.md"
+      ],
+      "note": "Packet docs/plans/JOBS-neutrinos.md (D-496). Needs network access to neutrinos.com (the cloud egress proxy refused it for the registering session; the live-QA Actions runner can read it). Respect robots and board terms (D-452).",
+      "epic": "JOBS-neutrinos"
+    },
+    {
+      "id": "SEARCH-company-typos",
+      "title": "Company name typos: autocorrect a clear match (\"Showing results for X · Search instead for Y\") and \"Did you mean\" suggestions, in company search, universal search and the public MCP",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-company-typos.md",
+      "tier": 2,
+      "lane": "search-company-typos",
+      "branch": "agent/queue/search-company-typos",
+      "status": "todo",
+      "syncedTo": "D-498",
+      "dependsOn": [],
+      "owns": [
+        "server/companySearch.ts",
+        "server/companySearch.test.ts",
+        "shared/companyTypos.ts",
+        "shared/companyTypos.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/searchRoutes.ts",
+        "server/companyDirectoryRoutes.ts",
+        "shared/search.ts",
+        "client/src/pages/explore/",
+        "docs/plans/SEARCH-company-typos.md"
+      ],
+      "note": "Packet docs/plans/SEARCH-company-typos.md (D-498). Correction only when the existing match finds nothing; additive response fields; one-tap 'Search instead'; no invented companies; no new dependency; captures at 1280 and 390.",
+      "epic": "SEARCH-company-typos"
+    },
+    {
       "id": "P0-email-code-server",
       "title": "P0: sign-in email code resend blocked site-wide (shared container IP in rate limits), rate-limited verify shown as wrong code, only newest code accepted",
       "row": "ROADMAP",
@@ -491,7 +667,7 @@
       "lane": "auth-device-referrer-release",
       "branch": "agent/queue/device-signin-referrer-passkeys-release",
       "status": "todo",
-      "syncedTo": "D-495",
+      "syncedTo": "D-497",
       "dependsOn": [
         "DEVICE-SIGNIN-referrer-passkeys",
         "QA-device-cloud"
@@ -505,7 +681,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first."
+      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "AUDIT-referrer-code-help",
@@ -1924,7 +2100,7 @@
       "lane": "d099-bonus-release",
       "branch": "agent/queue/d099-bonus-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "dependsOn": [
         "D-099-bonus-pages",
         "D-099-bonus-line"
@@ -1941,7 +2117,7 @@
         "docs/PRD.md",
         "AGENTS.md"
       ],
-      "note": "D-475 (5): D-099-bonus-pages (#1594) and D-099-bonus-line (#1581) both merged with flags off. Proves D-374 (neutral sourced fact on /explore/:slug only, /bonuses stays 404, not in sitemap), sets BONUS_PAGES_ENABLED and VITE_BONUS_PAGES true, captures 1280/390 and watches Sentry 24 h."
+      "note": "D-475 (5): D-099-bonus-pages (#1594) and D-099-bonus-line (#1581) both merged with flags off. Proves D-374 (neutral sourced fact on /explore/:slug only, /bonuses stays 404, not in sitemap), sets BONUS_PAGES_ENABLED and VITE_BONUS_PAGES true, captures 1280/390 and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "row": "ROADMAP",
@@ -2013,7 +2189,7 @@
       "lane": "refer-packet-release",
       "branch": "agent/queue/refer-packet-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "dependsOn": [
         "REFER-packet"
       ],
@@ -2026,7 +2202,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips REFERRAL_PACKET_ENABLED = true after REFER-packet lands, proves zero fields before acceptance or after lapse/block, captures 1280/390/320 and watches Sentry 24 h. Rollback: REFERRAL_PACKET_ENABLED = false."
+      "note": "D-475 (5). Flips REFERRAL_PACKET_ENABLED = true after REFER-packet lands, proves zero fields before acceptance or after lapse/block, captures 1280/390/320 and watches Sentry 24 h. Rollback: REFERRAL_PACKET_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "row": "ROADMAP",
@@ -2122,7 +2298,7 @@
       "lane": "warm-path-finder",
       "branch": "agent/queue/warm-path-finder",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "dependsOn": [
         "WARM-contracts",
         "WARM-ui"
@@ -2138,7 +2314,7 @@
         "docs/plans/WARM-path-finder.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3) retained release carrier. Flips WARM_PATH_FINDER_ENABLED = true after verifying 0 contact bytes transmitted over HTTP, 1280/390/320 captures and 24 h Sentry watch."
+      "note": "D-475 (3) retained release carrier. Flips WARM_PATH_FINDER_ENABLED = true after verifying 0 contact bytes transmitted over HTTP, 1280/390/320 captures and 24 h Sentry watch. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "row": "ROADMAP",
@@ -2401,7 +2577,7 @@
       "lane": "outcome-tracking",
       "branch": "agent/queue/outcome-tracking",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-497",
       "dependsOn": [
         "OUTCOME-qa"
       ],
@@ -2418,7 +2594,7 @@
         "docs/qa/referral-outcomes.md",
         "design/goal-ui/captures/referral-outcomes/"
       ],
-      "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access.",
+      "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "epic": "ROADMAP"
     },
     {
@@ -2649,7 +2825,7 @@
       "lane": "agent-pay-release",
       "branch": "agent/queue/agent-pay-release",
       "status": "todo",
-      "syncedTo": "D-481",
+      "syncedTo": "D-497",
       "dependsOn": [
         "AGENT-PAY-backend",
         "AGENT-PAY-ui",
@@ -2667,7 +2843,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h."
+      "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "FEEDBACK-contracts",
@@ -2844,7 +3020,7 @@
       "lane": "feedback-release",
       "branch": "agent/queue/feedback-release",
       "status": "todo",
-      "syncedTo": "D-472",
+      "syncedTo": "D-497",
       "dependsOn": [
         "FEEDBACK-api",
         "FEEDBACK-ui",
@@ -2858,7 +3034,7 @@
         "docs/plans/FEEDBACK-give-feedback.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-472. Captures of Bug Report, Feature Request, General Feedback and /admin/feedback at 1280, 390 and 320; end-to-end submission + opt-out anonymity + admin triage proof; flips GIVE_FEEDBACK_ENABLED = true; live verification and 24 h Sentry watch. Rollback: GIVE_FEEDBACK_ENABLED = false."
+      "note": "D-472. Captures of Bug Report, Feature Request, General Feedback and /admin/feedback at 1280, 390 and 320; end-to-end submission + opt-out anonymity + admin triage proof; flips GIVE_FEEDBACK_ENABLED = true; live verification and 24 h Sentry watch. Rollback: GIVE_FEEDBACK_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "OFFER-early-bird-contracts",
@@ -2944,7 +3120,7 @@
       "lane": "offer-early-bird-release",
       "branch": "agent/queue/offer-early-bird-release",
       "status": "todo",
-      "syncedTo": "D-474",
+      "syncedTo": "D-497",
       "dependsOn": [
         "OFFER-claim-button-shell",
         "OFFER-early-bird-pricing-ui"
@@ -2957,7 +3133,7 @@
         "docs/plans/OFFER-early-bird-claim.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-474, packet §4. End-to-end journey from bottom-left Claim offer -> /plans?offer=early-bird -> Chargebee checkout, referrer suppression check on /queue and /referrer-home, captures at 1280, 390 and 320 across landing, /explore, /pricing and /plans with 0 axe violations and 0px horizontal overflow, flips EARLY_BIRD_OFFER_ENABLED = true, live check and 24 h Sentry watch. Rollback: EARLY_BIRD_OFFER_ENABLED = false."
+      "note": "D-474, packet §4. End-to-end journey from bottom-left Claim offer -> /plans?offer=early-bird -> Chargebee checkout, referrer suppression check on /queue and /referrer-home, captures at 1280, 390 and 320 across landing, /explore, /pricing and /plans with 0 axe violations and 0px horizontal overflow, flips EARLY_BIRD_OFFER_ENABLED = true, live check and 24 h Sentry watch. Rollback: EARLY_BIRD_OFFER_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "OPS-ai-model-build",
@@ -2990,7 +3166,7 @@
       "lane": "ops-ai-model-on",
       "branch": "agent/queue/ops-ai-model-on",
       "status": "todo",
-      "syncedTo": "D-485",
+      "syncedTo": "D-497",
       "dependsOn": [
         "OPS-ai-durable-caps",
         "OPS-ai-model-build"
@@ -3006,7 +3182,7 @@
         "server/_core/llm.ts",
         "server/_core/llm.test.ts"
       ],
-      "note": "AI_MODEL is empty: every AI feature returns fallback text. Owner: approve the Privacy-page line naming the provider (D-434) and set the three Worker secrets from his credit account with a budget alert. Agent: durable per-person caps (D-138), live check at 1280/390, 24 h Sentry. Rollback: unset AI_MODEL. D-483: provider is Azure OpenAI on the Microsoft credits (owner, Dec 9); Privacy line approved and live on /privacy (Dec 9); only step 3 (Azure deployment + two Worker secrets + deployment name) remains his. D-485: deployment gpt-5.4-mini; send max_completion_tokens, lowest reasoning_effort, guard temperature, empty reply = fallback; then AI_MODEL=gpt-5.4-mini once the owner's two secrets are set. Dec 9 2026: owner set both Worker secrets (AI_PROVIDER_BASE_URL, AI_PROVIDER_API_KEY) on skipwaitmanus; no owner step left, so the row is todo and starts when its dependencies land."
+      "note": "AI_MODEL is empty: every AI feature returns fallback text. Owner: approve the Privacy-page line naming the provider (D-434) and set the three Worker secrets from his credit account with a budget alert. Agent: durable per-person caps (D-138), live check at 1280/390, 24 h Sentry. Rollback: unset AI_MODEL. D-483: provider is Azure OpenAI on the Microsoft credits (owner, Dec 9); Privacy line approved and live on /privacy (Dec 9); only step 3 (Azure deployment + two Worker secrets + deployment name) remains his. D-485: deployment gpt-5.4-mini; send max_completion_tokens, lowest reasoning_effort, guard temperature, empty reply = fallback; then AI_MODEL=gpt-5.4-mini once the owner's two secrets are set. Dec 9 2026: owner set both Worker secrets (AI_PROVIDER_BASE_URL, AI_PROVIDER_API_KEY) on skipwaitmanus; no owner step left, so the row is todo and starts when its dependencies land. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "row": "ROADMAP",
@@ -3145,7 +3321,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-486",
+      "syncedTo": "D-497",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -3160,7 +3336,7 @@
         "docs/plans/MOBILE-app-experience.md",
         "design/goal-ui/captures/mobile-device-native-release/**"
       ],
-      "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false. D-475: PR #2101 merged emulation proof and captures; parked at owner solely for the founder 2-minute real-phone share/paste check before flipping MOBILE_DEVICE_NATIVE = true. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-486 (Dec 9): owner's phone check done but could not cover share-into-SkipWait (switch off, no share_target live). Flip with BrowserStack real Android + iPhone proof in the PR, then 24 h Sentry; no owner gate."
+      "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false. D-475: PR #2101 merged emulation proof and captures; parked at owner solely for the founder 2-minute real-phone share/paste check before flipping MOBILE_DEVICE_NATIVE = true. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-486 (Dec 9): owner's phone check done but could not cover share-into-SkipWait (switch off, no share_target live). Flip with BrowserStack real Android + iPhone proof in the PR, then 24 h Sentry; no owner gate. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "row": "ROADMAP",
@@ -3437,7 +3613,7 @@
       "lane": "push-notifications",
       "branch": "agent/queue/push-notifications",
       "status": "todo",
-      "syncedTo": "D-489",
+      "syncedTo": "D-497",
       "dependsOn": [
         "PUSH-backend",
         "PUSH-integration",
@@ -3455,14 +3631,14 @@
         "docs/plans/PUSH-notifications.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days).",
+      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "epic": "ROADMAP"
     },
     {
       "row": "ROADMAP",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-466",
+      "syncedTo": "D-497",
       "dependsOn": [],
       "epic": "ROADMAP",
       "id": "SEARCH-jobs-results-release",
@@ -3483,13 +3659,13 @@
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in SEARCH-jobs-results-page. Rollback: JOBS_RESULTS_V2 = false."
+      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in SEARCH-jobs-results-page. Rollback: JOBS_RESULTS_V2 = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "row": "ROADMAP",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-480",
+      "syncedTo": "D-497",
       "dependsOn": [],
       "epic": "ROADMAP",
       "id": "MOBILE-both-prompt-release",
@@ -3517,7 +3693,7 @@
         "e2e/both-roles-prompt-release.release.ts",
         "e2e/bothRolesPromptRelease.config.ts"
       ],
-      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in MOBILE-both-prompt. Rollback: BOTH_ROLES_PROMPT = false. D-475: PR #2115 landed the dismissal repair while keeping BOTH_ROLES_PROMPT = false; moved to fresh carrier agent/queue/mobile-both-prompt-flip to capture, flip true and run the live demo journey. D-480 (2)(c): never delete request history; prove positive first-request + OTP sheet in dedicated local MySQL E2E (both-roles-prompt-release.release.ts), capture 1280/390/320 states, flip BOTH_ROLES_PROMPT = true, and verify canonical /api/account/both-roles-prompt contract + 24h Sentry."
+      "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in MOBILE-both-prompt. Rollback: BOTH_ROLES_PROMPT = false. D-475: PR #2115 landed the dismissal repair while keeping BOTH_ROLES_PROMPT = false; moved to fresh carrier agent/queue/mobile-both-prompt-flip to capture, flip true and run the live demo journey. D-480 (2)(c): never delete request history; prove positive first-request + OTP sheet in dedicated local MySQL E2E (both-roles-prompt-release.release.ts), capture 1280/390/320 states, flip BOTH_ROLES_PROMPT = true, and verify canonical /api/account/both-roles-prompt contract + 24h Sentry. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "QA-a11y-precision",
@@ -3595,7 +3771,7 @@
       "lane": "share-impact-card-release",
       "branch": "agent/queue/share-impact-card-release",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-497",
       "dependsOn": [
         "SHARE-impact-card-safety",
         "SHARE-impact-card-ui"
@@ -3612,7 +3788,7 @@
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained release after safety/UI children. Prove ready with fictional non-demo data only in guarded local MySQL, preserve demo exclusion on canonical Live QA, then two production flags, config pins, 1280/390/320 captures, exact identities and 24-hour watch. No production seeding or new QA account; rollback both values false.",
+      "note": "Retained release after safety/UI children. Prove ready with fictional non-demo data only in guarded local MySQL, preserve demo exclusion on canonical Live QA, then two production flags, config pins, 1280/390/320 captures, exact identities and 24-hour watch. No production seeding or new QA account; rollback both values false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "epic": "ROADMAP"
     },
     {
@@ -3896,31 +4072,6 @@
       "epic": "ROADMAP"
     },
     {
-      "id": "SEARCH-careers-site-release",
-      "title": "Turn on the built careers-site check and the \"Open <company>'s careers page\" link (CAREERS_SITE_ENABLED true), with a sandbox run, captures at 1280/390 and a 24 h Sentry watch",
-      "row": "ROADMAP",
-      "packet": "docs/plans/SEARCH-every-company.md",
-      "tier": 2,
-      "lane": "search-careers-site-release",
-      "branch": "agent/queue/search-careers-site-release",
-      "status": "todo",
-      "syncedTo": "D-466",
-      "dependsOn": [
-        "SEARCH-careers-site-detect"
-      ],
-      "owns": [
-        "shared/careersSite.ts",
-        "server/careersSite.test.ts",
-        "server/careersSiteRoutes.test.ts",
-        "client/src/pages/explore/careersPageLink.test.tsx",
-        "design/goal-ui/captures/search-careers-site-release/**",
-        "docs/plans/SEARCH-every-company.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false); D-459: a built switch with no release row stays off. Flip only after the sandbox check in the packet. Rollback: CAREERS_SITE_ENABLED = false.",
-      "epic": "ROADMAP"
-    },
-    {
       "id": "SEARCH-jobs-index",
       "title": "Title search spans jobs from every proven careers board worldwide: proven companies join the directory with a machine-verified job source, bounded daily sweep (Base, D-432)",
       "row": "ROADMAP",
@@ -3946,38 +4097,6 @@
       ],
       "note": "Owner, Dec 1: 'linkedin like search ... should get all job links'. D-424 (3) proof or careers-site detection -> D-423 directory admission + verified companyJobSources -> existing catalog sync. <=200 companies/day rising to 1,000 then 5,000 on the D-465 (5) ladder, robots-respecting, JOBS_INDEX_ENABLED off. A needed column becomes a separate Tier 1 migration row first.",
       "epic": "ROADMAP"
-    },
-    {
-      "id": "SEARCH-jobs-index-release",
-      "title": "Turn on the worldwide jobs index sweep (JOBS_INDEX_ENABLED true) after sandbox multi-company title-search proof and 24 h Sentry watch (D-432, D-465, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/SEARCH-every-company.md",
-      "tier": 2,
-      "lane": "search-jobs-index-release",
-      "branch": "agent/queue/search-jobs-index-release",
-      "status": "todo",
-      "syncedTo": "D-480",
-      "dependsOn": [
-        "SEARCH-jobs-index",
-        "SEARCH-board-conditional-reads"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "shared/jobsIndex.ts",
-        "shared/jobsIndex.test.ts",
-        "server/jobsIndex.ts",
-        "server/jobsIndex.test.ts",
-        "server/jobsIndexSweep.test.ts",
-        "e2e/jobs-index.e2e.ts",
-        "design/goal-ui/captures/search-jobs-index/**",
-        "docs/plans/SEARCH-every-company.md",
-        "docs/plans/assignments.json",
-        "docs/DECISIONS.md",
-        "docs/plans/DECISION-REVIEW.md",
-        "docs/PRD.md",
-        "AGENTS.md"
-      ],
-      "note": "D-475 (5); December 9 D-200 unblock: #2271's merged conditional reads have green final-head/main CI and exact API convergence. Keep #2362 and the dependency edge; prove isolated MySQL concurrent admission at the daily boundary, replay/rollback and enabled sweep -> catalog sync -> title search across >2 companies. Repair jobsIndex.ts only on reproduced evidence; a necessary schema change gets a migration-first handoff. JOBS_INDEX_ENABLED stays false until sandbox, final runtime CI, canonical and 24 h acceptance. Rollback: false."
     },
     {
       "id": "SEARCH-board-validator-migration",
@@ -4174,7 +4293,7 @@
       "lane": "search-board-discovery-release",
       "branch": "agent/queue/search-board-discovery-release",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-497",
       "dependsOn": [
         "SEARCH-board-discovery",
         "SEARCH-board-discovery-providers",
@@ -4195,7 +4314,7 @@
         "AGENTS.md",
         "docs/BUGFREE_GATE.md"
       ],
-      "note": "Shared boardDiscovery.ts is switch-only; BUGFREE_GATE is evidence-only. No flip before verified production SQL, child outputs, accepted permitted source and composed DB/sandbox evidence, exact protected CI and existing canonical API/web identity/readiness checks. Prove signed-in title/company to Apply/request at 1280/390/320 plus keyboard/screen-reader, language and slow/error/offline honesty, then a scoped 24-hour watch. Wikidata enumeration remains explicitly unavailable/unverified: no disallowed API or global/full D-465 completion claim. No forced JOBS_INDEX_ENABLED/CAREERS_SITE_ENABLED activation; if off, prove sandbox composition without declaring live indexing. Rollback false preserves candidates/month cursor/consumed budget/cooldown. No runtime or release proof from this registration."
+      "note": "Shared boardDiscovery.ts is switch-only; BUGFREE_GATE is evidence-only. No flip before verified production SQL, child outputs, accepted permitted source and composed DB/sandbox evidence, exact protected CI and existing canonical API/web identity/readiness checks. Prove signed-in title/company to Apply/request at 1280/390/320 plus keyboard/screen-reader, language and slow/error/offline honesty, then a scoped 24-hour watch. Wikidata enumeration remains explicitly unavailable/unverified: no disallowed API or global/full D-465 completion claim. No forced JOBS_INDEX_ENABLED/CAREERS_SITE_ENABLED activation; if off, prove sandbox composition without declaring live indexing. Rollback false preserves candidates/month cursor/consumed budget/cooldown. No runtime or release proof from this registration. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "row": "ROADMAP",
@@ -4259,7 +4378,7 @@
       "lane": "search-full-description-release",
       "branch": "agent/queue/search-full-description-release",
       "status": "todo",
-      "syncedTo": "D-480",
+      "syncedTo": "D-497",
       "dependsOn": [
         "SEARCH-full-description"
       ],
@@ -4272,7 +4391,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5), checked through D-480: waits for the actual SEARCH-full-description runtime on its fresh carrier, not foundation-only merged PR #2280. Keep status todo and the existing output dependency; no owner-only blocker or activation is supplied by the December 9 unblock. Enable only after complete sanitization/source/cache/API/UI proof, long/fallback captures at 1280/390/320, exact required CI and canonical release acceptance plus the scoped 24 h Sentry watch. Rollback JOB_FULL_DESCRIPTION_ENABLED=false."
+      "note": "D-475 (5), checked through D-480: waits for the actual SEARCH-full-description runtime on its fresh carrier, not foundation-only merged PR #2280. Keep status todo and the existing output dependency; no owner-only blocker or activation is supplied by the December 9 unblock. Enable only after complete sanitization/source/cache/API/UI proof, long/fallback captures at 1280/390/320, exact required CI and canonical release acceptance plus the scoped 24 h Sentry watch. Rollback JOB_FULL_DESCRIPTION_ENABLED=false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "SEARCH-workday-boards",
@@ -4378,7 +4497,7 @@
       "lane": "reach-dashboard",
       "branch": "agent/queue/reach-dashboard-release",
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-497",
       "dependsOn": [
         "REACH-backend",
         "REACH-ui"
@@ -4396,7 +4515,7 @@
         "docs/BUGFREE_GATE.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion. December 7 carrier recovery (D-200/D-373 (6), checked through D-478): agent/queue/reach-dashboard carries composed proof and this queue correction only; merging its PR is not feature completion. Remaining release work stays todo on agent/queue/reach-dashboard-release, pending REACH-ui completion and every existing release gate; collection remains off. D-450 (5) invite-count acceptance is pending: retained release owner must register subsequent file-owned contract/attribution-backend/UI-proof children in this packet to establish authoritative arrival times, canonical-person deduplication, channel coverage and both private weekly arrival counts before release/completion. Current strict search report/proof does not implement these counts; incomplete attribution is unavailable, never zero.",
+      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion. December 7 carrier recovery (D-200/D-373 (6), checked through D-478): agent/queue/reach-dashboard carries composed proof and this queue correction only; merging its PR is not feature completion. Remaining release work stays todo on agent/queue/reach-dashboard-release, pending REACH-ui completion and every existing release gate; collection remains off. D-450 (5) invite-count acceptance is pending: retained release owner must register subsequent file-owned contract/attribution-backend/UI-proof children in this packet to establish authoritative arrival times, canonical-person deduplication, channel coverage and both private weekly arrival counts before release/completion. Current strict search report/proof does not implement these counts; incomplete attribution is unavailable, never zero. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "epic": "ROADMAP"
     },
     {
@@ -4439,7 +4558,7 @@
       "lane": "flywheel-colleague-invite-release",
       "branch": "agent/queue/flywheel-colleague-invite-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "dependsOn": [
         "FLYWHEEL-colleague-invite"
       ],
@@ -4454,7 +4573,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5): FLYWHEEL-colleague-invite merged dark in PR #2124. Flip COLLEAGUE_INVITE_ENABLED = true, keep rollback test for false, verify on referrer-home at 1280/390/320 with zero reward/ledger writes, and watch Sentry 24 h."
+      "note": "D-475 (5): FLYWHEEL-colleague-invite merged dark in PR #2124. Flip COLLEAGUE_INVITE_ENABLED = true, keep rollback test for false, verify on referrer-home at 1280/390/320 with zero reward/ledger writes, and watch Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "FLYWHEEL-supply-contracts",
@@ -4568,7 +4687,7 @@
       "lane": "flywheel-supply-reward",
       "branch": "agent/queue/flywheel-supply-reward",
       "status": "todo",
-      "syncedTo": "D-473",
+      "syncedTo": "D-497",
       "dependsOn": [
         "FLYWHEEL-supply-backend",
         "FLYWHEEL-supply-ui"
@@ -4580,7 +4699,7 @@
         "docs/plans/FLYWHEEL.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained release row after D-473 split (packet §8.5). Amount 3 approved by the owner (D-457). Flips SUPPLY_REWARD_V2_ENABLED = true after composed MySQL concurrency, replay, monthly cap, 90-day expiry, non-refund and own-employer proof, 1280/390/320 captures, live check and 24 h Sentry watch. Rollback: SUPPLY_REWARD_V2_ENABLED = false (restores the live 1-credit path).",
+      "note": "Retained release row after D-473 split (packet §8.5). Amount 3 approved by the owner (D-457). Flips SUPPLY_REWARD_V2_ENABLED = true after composed MySQL concurrency, replay, monthly cap, 90-day expiry, non-refund and own-employer proof, 1280/390/320 captures, live check and 24 h Sentry watch. Rollback: SUPPLY_REWARD_V2_ENABLED = false (restores the live 1-credit path). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "epic": "ROADMAP"
     },
     {
@@ -4621,7 +4740,7 @@
       "lane": "seeker-meanwhile-release",
       "branch": "agent/queue/seeker-meanwhile-release",
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-497",
       "dependsOn": [
         "SEEKER-meanwhile"
       ],
@@ -4645,7 +4764,7 @@
         "docs/DECISIONS.md",
         "docs/plans/DECISION-REVIEW.md"
       ],
-      "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates."
+      "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "SEARCH-jobs-results-page",
@@ -4820,14 +4939,14 @@
     },
     {
       "id": "MOBILE-near-me-release",
-      "title": "Turn on 'Use my location': NEAR_ME_ENABLED true after the phone-emulation journey, the owner's yes on one Privacy sentence and his real-phone tap (D-468)",
+      "title": "Turn on 'Use my location': NEAR_ME_ENABLED true after the phone-emulation journey and the owner's yes on one Privacy sentence (D-468, D-497)",
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-near-me.md",
       "tier": 2,
       "lane": "mobile-near-me-release",
       "branch": "agent/queue/mobile-near-me-release",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-497",
       "dependsOn": [
         "MOBILE-near-me"
       ],
@@ -4837,7 +4956,7 @@
         "design/goal-ui/captures/mobile-near-me-release/**",
         "docs/plans/MOBILE-near-me.md"
       ],
-      "note": "Owner-reserved: the Privacy page's 'What we collect' does not mention device location; the packet's ruling 10 gives the proposed sentence for his one-line yes in the release batch. The switch stays off until he answers. Agents prove the journey with Playwright geolocation emulation at 390 and 320; the real-phone tap folds into the D-459 phone check. Rollback: the constant back to false.",
+      "note": "Owner-reserved: the Privacy page's 'What we collect' does not mention device location; the packet's ruling 10 gives the proposed sentence for his one-line yes in the release batch. The switch stays off until he answers. Agents prove the journey with Playwright geolocation emulation at 390 and 320; the real-phone tap folds into the D-459 phone check. Rollback: the constant back to false. D-497 (Dec 9): his real-phone tap no longer gates the flip (emulation or device-cloud proof, as D-486 (4)). The Privacy sentence is legal text and is still his.",
       "epic": "ROADMAP"
     },
     {
@@ -5019,8 +5138,8 @@
       "tier": 2,
       "lane": "xp-landing-mobile-release",
       "branch": "agent/queue/xp-landing-mobile-release",
-      "status": "todo",
-      "syncedTo": "D-486",
+      "status": "done",
+      "syncedTo": "D-497",
       "dependsOn": [
         "XP-landing-mobile",
         "MOBILE-v2-release"
@@ -5034,7 +5153,7 @@
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Activation is done: MOBILE-v2-release (PR #2054, 77fca0858, Dec 3) turned MOBILE_LANDING_V2 and MOBILE_SIGNIN_V2 on after agent journeys at 390 and 320 (D-435 (4)). What remains is evidence, not a gate: (1) the founder's physical-phone journey on the live landing and sign-in (D-434, his device); (2) the landing-to-search and completed-sign-in comparison, recorded by any session once 7 days of post-launch data exist (from Dec 10). Rollback stays: set both constants to false. Status owner because only the founder can supply (1); nothing here holds another lane. D-486 (Dec 9): part (1) owner phone journey done. Only part (2) remains: the 7-day comparison, not before Dec 17 2026.",
+      "note": "Activation is done: MOBILE-v2-release (PR #2054, 77fca0858, Dec 3) turned MOBILE_LANDING_V2 and MOBILE_SIGNIN_V2 on after agent journeys at 390 and 320 (D-435 (4)). What remains is evidence, not a gate: (1) the founder's physical-phone journey on the live landing and sign-in (D-434, his device); (2) the landing-to-search and completed-sign-in comparison, recorded by any session once 7 days of post-launch data exist (from Dec 10). Rollback stays: set both constants to false. Status owner because only the founder can supply (1); nothing here holds another lane. D-486 (Dec 9): part (1) owner phone journey done. Only part (2) remains: the 7-day comparison, not before Dec 17 2026. D-497 (Dec 9): closed. The owner removed every date gate (\"no dec 17 or any date blockings\"). The release is live since #2054 and the founder's phone journey is met (D-486). The landing and sign-in comparison is recorded in the packet by any session once seven days of data exist, as an observation; it gates nothing.",
       "epic": "ROADMAP"
     },
     {
@@ -5455,14 +5574,14 @@
     },
     {
       "id": "OPEN-release",
-      "title": "Open to referrals: two-week pilot at named companies, QA and captures, then the owner's word to widen (D-425)",
+      "title": "Open to referrals: turn on for every listed company after sandbox QA and captures (D-425 as amended by D-497: no two-week pilot, no second word to widen)",
       "row": "OPEN",
       "packet": "docs/plans/OPEN-to-referrals.md",
       "tier": 1,
       "lane": "open-release",
       "branch": "agent/queue/open-release",
       "status": "todo",
-      "syncedTo": "D-425",
+      "syncedTo": "D-497",
       "dependsOn": [
         "OPEN-interest-inbox",
         "OPEN-metrics"
@@ -5473,7 +5592,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Switch and allowlist only. QA on the D-393 sandbox with demo accounts, captures at 1280 and 390, then the pilot. Kill at once on any privacy complaint. Widening needs the pass numbers and the owner's word.",
+      "note": "Switch and allowlist only. QA on the D-393 sandbox with demo accounts, captures at 1280 and 390. D-497 (Dec 9): the two-week pilot at named companies and the owner's word to widen are dropped. The release pull request fills or retires OPEN_REFERRAL_PILOT_COMPANIES so every listed company is in; the pass numbers are watched after release, not waited for. Kill at once on any privacy complaint.",
       "epic": "OPEN"
     },
     {
@@ -5647,7 +5766,7 @@
       "lane": "seo-company-pages",
       "branch": "agent/queue/seo-company-pages",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-497",
       "dependsOn": [
         "SEO-company-backend",
         "SEO-company-edge",
@@ -5669,7 +5788,7 @@
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained v1 composed QA/release carrier after five file-owned children. Production migration precedes backend; shared COMPANY_SEO_ENABLED starts false. Prove JS-disabled company HTML, eligible sitemap, private-data/hidden/stale exclusions, exact role/company request flow under two minutes, 1280/390 functional captures, canonical release/seven lights and a scoped 24-hour watch. Enable only this feature after its existing request/job prerequisites work; do not claim the global D-430 bar or activate another row.",
+      "note": "Retained v1 composed QA/release carrier after five file-owned children. Production migration precedes backend; shared COMPANY_SEO_ENABLED starts false. Prove JS-disabled company HTML, eligible sitemap, private-data/hidden/stale exclusions, exact role/company request flow under two minutes, 1280/390 functional captures, canonical release/seven lights and a scoped 24-hour watch. Enable only this feature after its existing request/job prerequisites work; do not claim the global D-430 bar or activate another row. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "epic": "ROADMAP"
     },
     {
@@ -5850,7 +5969,7 @@
       "lane": "share-waiting-request",
       "branch": "agent/queue/share-waiting-request",
       "status": "todo",
-      "syncedTo": "D-430",
+      "syncedTo": "D-497",
       "dependsOn": [
         "SHARE-qa"
       ],
@@ -5867,7 +5986,7 @@
         "docs/qa/request-sharing.md",
         "design/goal-ui/captures/request-sharing/"
       ],
-      "note": "Release parent retained at its v1 position. Six packet-backed children build default off; only this row activates REQUEST_SHARING_ENABLED after composed QA, exact canonical release, 1280/390 captures and 24h scoped Sentry. D-430 founder pitching waits for the full first-experience bar. No price, login, legal, money, external-post or BYOR-switch change.",
+      "note": "Release parent retained at its v1 position. Six packet-backed children build default off; only this row activates REQUEST_SHARING_ENABLED after composed QA, exact canonical release, 1280/390 captures and 24h scoped Sentry. D-430 founder pitching waits for the full first-experience bar. No price, login, legal, money, external-post or BYOR-switch change. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "epic": "ROADMAP"
     },
     {
@@ -6073,7 +6192,7 @@
       "lane": "reasons-coach-release",
       "branch": "agent/queue/reasons-coach-release",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-497",
       "dependsOn": [
         "REASONS-coach-contracts",
         "REASONS-coach-migration",
@@ -6094,7 +6213,7 @@
         "AGENTS.md",
         "design/goal-ui/captures/reasons-coach-release/"
       ],
-      "note": "Packet section 8 retained v1 release only: shared flag and assertions, scoped docs/evidence, no runtime redesign. All five children and migration acceptance first; dated official sole-provider/funding/data terms and account-wide zero-cash hard stop, scoped switch word if absent, sandbox real clicks and canonical API/web exact readiness, seven lights/main CI green, D-430 audience journeys/1280/390/under-two-minute goals/no dead ends or relevant bugs, 24h Sentry. D-428 builds before any paid prerequisite but never authorizes agent spend. Rollback false preserves liabilities/receipts and normal help/Send. Registration is not activation.",
+      "note": "Packet section 8 retained v1 release only: shared flag and assertions, scoped docs/evidence, no runtime redesign. All five children and migration acceptance first; dated official sole-provider/funding/data terms and account-wide zero-cash hard stop, scoped switch word if absent, sandbox real clicks and canonical API/web exact readiness, seven lights/main CI green, D-430 audience journeys/1280/390/under-two-minute goals/no dead ends or relevant bugs, 24h Sentry. D-428 builds before any paid prerequisite but never authorizes agent spend. Rollback false preserves liabilities/receipts and normal help/Send. Registration is not activation. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "epic": "ROADMAP"
     },
     {
@@ -6345,7 +6464,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
       "status": "todo",
-      "syncedTo": "D-438",
+      "syncedTo": "D-497",
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-expectation",
@@ -6369,7 +6488,7 @@
         "docs/plans/SEEKER-wait-expectation.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained release, not planning-only done. Shared switch off until child/real-MySQL/query-plan proof, audience journeys and 1280/390/320 captures; exact CI, canonical/seven-light acceptance and 24h watch. No sparse figures or per-referrer signals."
+      "note": "Retained release, not planning-only done. Shared switch off until child/real-MySQL/query-plan proof, audience journeys and 1280/390/320 captures; exact CI, canonical/seven-light acceptance and 24h watch. No sparse figures or per-referrer signals. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "I18N-hindi",
@@ -10385,7 +10504,7 @@
       "lane": "d048-release-home-signed-in",
       "branch": "agent/queue/d048-r-home-signed-in",
       "status": "todo",
-      "syncedTo": "D-356",
+      "syncedTo": "D-497",
       "dependsOn": [
         "D-048-p3-home-signed-in"
       ],
@@ -10397,7 +10516,7 @@
         "client/src/pages/homeSignedIn.goal.test.tsx",
         "design/goal-ui/captures/home/**"
       ],
-      "note": "Per-surface release row (D-317) replacing this surface's share of the never-registered R1-R8 waves in docs/plans/D-048-phase-3-split.md lines 142-149, so it never waits for a slower sibling. Change: add \"home-signed-in\" to the RELEASED block of client/src/lib/goalSurfaces.ts and to the exact-list assertion in client/src/lib/goalSurfaces.test.ts; nothing else. Gates before landing, none waived: QA on the preview at current main with the id on (VITE_GOAL_SURFACES=home-signed-in); captures at 1280 and 390 of every route the id owns; kit-drift content check of the kit page since D-048-p3-home-signed-in's landing (port any drift first, as R4 did); behaviour tests re-run with the id on; green required CI (Tier 2, D-200 (4)). Seeker to /explore, verified referrer to /referrer-home by the server verdict only. Report the captures to the owner. If two release rows land close together, the second merges main: both ids stay in the list. D-332 (recorded Nov 11 on PR #1164 as D-324, renumbered Nov 13): moved from the end of the list to directly after its build row. Releasing a built page is that row's unfinished acceptance, which the owner's FIFO order puts first; scope, owns, dependencies and every gate above are unchanged. D-344 (2) (Nov 16): fix-in-place. This row also owns its page's files from D-048-p3-home-signed-in, so an independent-review finding on the page is fixed on this row's own pull request, with no separate register ruling. A finding in a file outside these owns (for example the shared shell) is still routed to that file's row, as D-338 did. The tier, the switch, the gates and the independent review are unchanged. Nov 17 runtime landed: PR #1255 source 789c4ead, merge/web 0dc1b07d. PR CI 44105048473 passed 7677 tests, 8 journeys and both 1280/390 captures (artifact 14337577321); main CI, Pages and Release verify 44110594208 passed. API remains healthy on expected unchanged 9d6543b3. Packet and design/goal-ui/captures/home/release-2026-11-17.json retain proof. Not done: real authenticated production QA and 24-hour Sentry watch remain unverified. Reviewer passwords unavailable and paired browser offline in Codex GPT-6 · 2295 session; LAUNCH-live-qa remains the owner-held live-QA carrier. Do not duplicate the shipped switch or treat a merge as completed acceptance.",
+      "note": "Per-surface release row (D-317) replacing this surface's share of the never-registered R1-R8 waves in docs/plans/D-048-phase-3-split.md lines 142-149, so it never waits for a slower sibling. Change: add \"home-signed-in\" to the RELEASED block of client/src/lib/goalSurfaces.ts and to the exact-list assertion in client/src/lib/goalSurfaces.test.ts; nothing else. Gates before landing, none waived: QA on the preview at current main with the id on (VITE_GOAL_SURFACES=home-signed-in); captures at 1280 and 390 of every route the id owns; kit-drift content check of the kit page since D-048-p3-home-signed-in's landing (port any drift first, as R4 did); behaviour tests re-run with the id on; green required CI (Tier 2, D-200 (4)). Seeker to /explore, verified referrer to /referrer-home by the server verdict only. Report the captures to the owner. If two release rows land close together, the second merges main: both ids stay in the list. D-332 (recorded Nov 11 on PR #1164 as D-324, renumbered Nov 13): moved from the end of the list to directly after its build row. Releasing a built page is that row's unfinished acceptance, which the owner's FIFO order puts first; scope, owns, dependencies and every gate above are unchanged. D-344 (2) (Nov 16): fix-in-place. This row also owns its page's files from D-048-p3-home-signed-in, so an independent-review finding on the page is fixed on this row's own pull request, with no separate register ruling. A finding in a file outside these owns (for example the shared shell) is still routed to that file's row, as D-338 did. The tier, the switch, the gates and the independent review are unchanged. Nov 17 runtime landed: PR #1255 source 789c4ead, merge/web 0dc1b07d. PR CI 44105048473 passed 7677 tests, 8 journeys and both 1280/390 captures (artifact 14337577321); main CI, Pages and Release verify 44110594208 passed. API remains healthy on expected unchanged 9d6543b3. Packet and design/goal-ui/captures/home/release-2026-11-17.json retain proof. Not done: real authenticated production QA and 24-hour Sentry watch remain unverified. Reviewer passwords unavailable and paired browser offline in Codex GPT-6 · 2295 session; LAUNCH-live-qa remains the owner-held live-QA carrier. Do not duplicate the shipped switch or treat a merge as completed acceptance. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "epic": "D-048-p3"
     },
     {
@@ -17804,7 +17923,7 @@
       "lane": "alerts-referrer-joins",
       "branch": "agent/queue/alerts-referrer-joins",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "dependsOn": [
         "ALERTS-backend",
         "ALERTS-ui"
@@ -17818,7 +17937,7 @@
         "docs/plans/ALERTS-referrer-joins.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3) retained release carrier. Flips ALERTS_DIGEST_ENABLED = true after composed proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: ALERTS_DIGEST_ENABLED = false."
+      "note": "D-475 (3) retained release carrier. Flips ALERTS_DIGEST_ENABLED = true after composed proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: ALERTS_DIGEST_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "TRUST-scoring-contracts",
@@ -17923,7 +18042,7 @@
       "lane": "trust-scoring-release",
       "branch": "agent/queue/trust-scoring-release",
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-497",
       "dependsOn": [
         "TRUST-scoring-ui"
       ],
@@ -17935,7 +18054,7 @@
         "docs/plans/TRUST-two-sided-scoring.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-478 v1.1 release acceptance gate behind TRUST_SCORING_ENABLED = true."
+      "note": "D-478 v1.1 release acceptance gate behind TRUST_SCORING_ENABLED = true. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "WARM-contracts",
@@ -18216,7 +18335,7 @@
       "lane": "match-best-bets-release",
       "branch": "agent/queue/match-best-bets-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "dependsOn": [
         "MATCH-best-bets",
         "SEARCH-jobs-index-release"
@@ -18230,7 +18349,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips BEST_BETS_ENABLED = true after MATCH-best-bets and SEARCH-jobs-index-release land; captures 1280/390/320 and watches Sentry 24 h. Rollback: BEST_BETS_ENABLED = false."
+      "note": "D-475 (5). Flips BEST_BETS_ENABLED = true after MATCH-best-bets and SEARCH-jobs-index-release land; captures 1280/390/320 and watches Sentry 24 h. Rollback: BEST_BETS_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "row": "ROADMAP",
@@ -18261,7 +18380,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-migration",
@@ -18277,12 +18396,12 @@
         "server/schemaReconcile.ts",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Next free SQL number at build time, pinned in this row; additive only; no seed visibility or interests. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+      "note": "Next free SQL number at build time, pinned in this row; additive only; no seed visibility or interests. D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-api",
@@ -18300,12 +18419,12 @@
         "server/referrerSearchRoutes.test.ts",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "5 interests/day per referrer, one live interest per pair, 90-day quiet after decline, 7-day silent expiry. Accept spends a referral exactly like a request (quote first); referrers never pay (D-055). Agent path for the seeker's grant (D-443). Searching writes nothing a seeker can see; an interest shows only the company and role, never the referrer's identity. Includes the opt-in weekly referrer note job (counts of new matching opted-in seekers, at most weekly, D-060 caps, one-click off), registered in scheduledJobRegistry with the existing lease pattern. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+      "note": "5 interests/day per referrer, one live interest per pair, 90-day quiet after decline, 7-day silent expiry. Accept spends a referral exactly like a request (quote first); referrers never pay (D-055). Agent path for the seeker's grant (D-443). Searching writes nothing a seeker can see; an interest shows only the company and role, never the referrer's identity. Includes the opt-in weekly referrer note job (counts of new matching opted-in seekers, at most weekly, D-060 caps, one-click off), registered in scheduledJobRegistry with the existing lease pattern. D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-seeker-ui",
@@ -18321,12 +18440,12 @@
         "client/src/pages/goal/settings/FindMeToggle.tsx",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Plain consent text, off by default; captures at 390, 320 and 1280; Human and Gauge lines in the PR. The opt-in is offered where a seeker's target company has no referrer yet: 'Let verified employees find you', the demand hook (D-460 (4)). D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+      "note": "Plain consent text, off by default; captures at 390, 320 and 1280; Human and Gauge lines in the PR. The opt-in is offered where a seeker's target company has no referrer yet: 'Let verified employees find you', the demand hook (D-460 (4)). D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-referrer-ui",
@@ -18342,7 +18461,7 @@
         "client/src/pages/goal/referrer/findCandidates.test.tsx",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Captures at 390, 320 and 1280; no identity until the seeker accepts. Shows the company's matching opted-in seeker count (3 or more, counts only) on referrer home and in the verify flow, the supply hook (D-460 (4)). D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+      "note": "Captures at 390, 320 and 1280; no identity until the seeker accepts. Shows the company's matching opted-in seeker count (3 or more, counts only) on referrer home and in the verify flow, the supply hook (D-460 (4)). D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it."
     },
     {
       "id": "RSEARCH-privacy-draft",
@@ -18367,7 +18486,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "status": "owner",
       "epic": "ROADMAP",
       "id": "RSEARCH-privacy-text",
@@ -18381,12 +18500,12 @@
       "owns": [
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Terms and Privacy text is the owner's (D-434). Agents draft the line in the packet; the owner approves the exact wording before release. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+      "note": "Terms and Privacy text is the owner's (D-434). Agents draft the line in the packet; the owner approves the exact wording before release. D-497 (Dec 9): not parked behind the go-live gate (D-475 (4) reopened D-461 (4)). It waits only for the owner to approve the exact Privacy line, which is legal text (D-434 (3))."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-release",
@@ -18403,7 +18522,7 @@
         "shared/referrerSearch.ts",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-461: parked behind the D-426 go-live gate (10 companies with a reachable verified referrer); resumes in order once the gate passes."
+      "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it. The 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "row": "ROADMAP",
@@ -18534,7 +18653,7 @@
       "lane": "clarify-release",
       "branch": "agent/queue/clarify-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "dependsOn": [
         "CLARIFY-backend",
         "CLARIFY-ui"
@@ -18548,7 +18667,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (6)(a). Flips PRE_ACCEPT_QUESTION_ENABLED = true after composed privacy/anonymity proof, captures and 24 h Sentry watch. Rollback: false."
+      "note": "D-475 (6)(a). Flips PRE_ACCEPT_QUESTION_ENABLED = true after composed privacy/anonymity proof, captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "AUTOFILL-contracts-backend",
@@ -18617,7 +18736,7 @@
       "lane": "autofill-release",
       "branch": "agent/queue/autofill-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "dependsOn": [
         "AUTOFILL-contracts-backend",
         "AUTOFILL-ui"
@@ -18631,7 +18750,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (6)(b). Flips RESUME_AUTOFILL_ENABLED = true after end-to-end PDF upload -> suggestion -> apply/dismiss proof at 1280/390/320. Rollback: false."
+      "note": "D-475 (6)(b). Flips RESUME_AUTOFILL_ENABLED = true after end-to-end PDF upload -> suggestion -> apply/dismiss proof at 1280/390/320. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "UNFURL-invite-links",
@@ -18670,7 +18789,7 @@
       "lane": "unfurl-invite-release",
       "branch": "agent/queue/unfurl-invite-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "dependsOn": [
         "UNFURL-invite-links"
       ],
@@ -18683,7 +18802,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (6)(d). Flips INVITE_UNFURL_ENABLED = true and verifies live curl unfurls on /refer/..., /fast/... and /r/... with 24 h Sentry watch. Rollback: false."
+      "note": "D-475 (6)(d). Flips INVITE_UNFURL_ENABLED = true and verifies live curl unfurls on /refer/..., /fast/... and /r/... with 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "ATS-CONFIRM-contracts",
@@ -18750,7 +18869,7 @@
       "lane": "ats-confirm-release",
       "branch": "agent/queue/ats-confirm-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-497",
       "dependsOn": [
         "ATS-CONFIRM-backend-ui"
       ],
@@ -18764,7 +18883,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-179, D-475 (6)(e). Flips ATS_RECEIPT_PROOF_ENABLED = true after valid/forged DKIM fixture proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: false."
+      "note": "D-179, D-475 (6)(e). Flips ATS_RECEIPT_PROOF_ENABLED = true after valid/forged DKIM fixture proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "PITCH-contracts",
@@ -18819,7 +18938,7 @@
       "lane": "pitch-release",
       "branch": "agent/queue/pitch-release",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-497",
       "dependsOn": [
         "PITCH-contracts",
         "PITCH-ui"
@@ -18833,7 +18952,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-476 (2)(a). Flips PITCH_BUILDER_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false."
+      "note": "D-476 (2)(a). Flips PITCH_BUILDER_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "DM-KIT-contracts-ui",
@@ -18869,7 +18988,7 @@
       "lane": "dm-kit-release",
       "branch": "agent/queue/dm-kit-release",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-497",
       "dependsOn": [
         "DM-KIT-contracts-ui"
       ],
@@ -18882,7 +19001,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-476 (2)(b). Flips REFERRER_DM_KIT_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false."
+      "note": "D-476 (2)(b). Flips REFERRER_DM_KIT_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "CIRCLE-contracts",
@@ -18992,7 +19111,7 @@
       "lane": "circle-release",
       "branch": "agent/queue/circle-release",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-497",
       "dependsOn": [
         "CIRCLE-backend",
         "CIRCLE-ui"
@@ -19006,7 +19125,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-476 (2)(c). Flips REFERRAL_CIRCLES_ENABLED = true after composed privacy & cross-user tests, captures and 24 h Sentry watch. Rollback: false."
+      "note": "D-476 (2)(c). Flips REFERRAL_CIRCLES_ENABLED = true after composed privacy & cross-user tests, captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "DRIVE-contracts-migration",
@@ -19096,7 +19215,7 @@
       "lane": "drive-release",
       "branch": "agent/queue/drive-release",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-497",
       "dependsOn": [
         "DRIVE-backend",
         "DRIVE-ui"
@@ -19110,7 +19229,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-177, D-476 (2)(d). Flips REFERRAL_DRIVES_ENABLED = true after composed proof, captures and 24 h Sentry watch. Rollback: false."
+      "note": "D-177, D-476 (2)(d). Flips REFERRAL_DRIVES_ENABLED = true after composed proof, captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "PAYFORWARD-contracts-backend",
@@ -19145,7 +19264,7 @@
       "lane": "payforward-ui-release",
       "branch": "agent/queue/payforward-ui-release",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-497",
       "dependsOn": [
         "PAYFORWARD-contracts-backend",
         "D-048-K-kit-request-states"
@@ -19163,7 +19282,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-476 (2)(e). Mounts Goal UI PayForwardInsiderCard on GoalLanded, captures 1280/390/320, flips PAY_FORWARD_INSIDER_ENABLED = true and watches Sentry 24 h."
+      "note": "D-476 (2)(e). Mounts Goal UI PayForwardInsiderCard on GoalLanded, captures 1280/390/320, flips PAY_FORWARD_INSIDER_ENABLED = true and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "PREP-contracts-backend",
@@ -19198,7 +19317,7 @@
       "lane": "prep-ui-release",
       "branch": "agent/queue/prep-ui-release",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-497",
       "dependsOn": [
         "PREP-contracts-backend"
       ],
@@ -19216,7 +19335,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-476 (2)(f). Mounts InsiderPrepNoteCard after Mark as referred, proves 1280/390/320 layout, flips INSIDER_PREP_NOTE_ENABLED = true and watches Sentry 24 h."
+      "note": "D-476 (2)(f). Mounts InsiderPrepNoteCard after Mark as referred, proves 1280/390/320 layout, flips INSIDER_PREP_NOTE_ENABLED = true and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "SHELL-sidebar-240",
