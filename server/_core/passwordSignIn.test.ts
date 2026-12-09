@@ -24,6 +24,11 @@ vi.mock("../db", () => ({
   getVerifiedWorkEmailAccess: vi.fn(async (userId: number) => (state.workEmailDomains.has(userId) ? { workEmailDomain: state.workEmailDomains.get(userId) } : undefined)),
   recordOperationalActivity: recordActivity,
 }));
+const revocations = vi.hoisted(() => ({ chains: new Set<string>() }));
+vi.mock("./sessionRevocations", () => ({
+  isSessionChainRevoked: async (chain: string) => revocations.chains.has(chain),
+  revokeSessionChain: async (input: { sessionChainId: string }) => { revocations.chains.add(input.sessionChainId); },
+}));
 vi.mock("../sentry", () => ({ captureServerError: capture }));
 
 const wos = vi.hoisted(() => ({
@@ -92,6 +97,7 @@ const LINK = "https://skipwait.me/reset-password?token=tok_secret";
 
 beforeEach(() => {
   queued = [];
+  revocations.chains.clear();
   state.accounts.clear(); state.workEmailDomains.clear(); state.subjects.clear(); state.standings.clear(); state.standingCalls = []; state.standingRules = []; state.referrerDomains.clear(); state.nextId = 10;
   // The usual WorkOS user here already proved the inbox for this password (D-078 ruling 5).
   state.witnesses = new Set(["user_x"]);
@@ -487,17 +493,21 @@ describe("seeker password sign-in", () => {
     }
   });
 
-  it("logout ends a password session everywhere", async () => {
+  it("logout ends only the password session on this device", async () => {
     const app = await buildApp();
     const signedIn = await post(app, SIGN_IN, { email: EMAIL, password: PASSWORD });
     const session = pairOf(cookieOf(signedIn, "app_session_id"));
     expect((await request(app).get("/session-proof").set("Cookie", session)).status).toBe(200);
-    const account = state.accounts.get("workos_user_x");
-    state.subjects.set(account?.id ?? -1, ["user_x"]);
+    const { sdk } = await import("./sdk");
+    const second = await sdk.createSessionToken("workos_user_x", { sid: "session_SECOND" });
     expect((await request(app).post("/api/auth/workos/logout").set("Cookie", session)).body).toEqual({ signedOut: true });
     expect((await request(app).get("/session-proof").set("Cookie", session)).status).toBe(401);
-    expect(hosted.listSessions).toHaveBeenCalledWith("user_x");
-    expect(hosted.revokeSession).toHaveBeenCalledWith({ sessionId: "session_pw" });
+    expect(await sdk.verifySession(second)).toMatchObject({ openId: "workos_user_x", sid: "session_SECOND" });
+    expect(hosted.listSessions).not.toHaveBeenCalled();
+    // This password fixture returns no hosted sid (its accessToken is not a JWT).
+    // Device logout must never discover a sid by enumerating account sessions.
+    expect(hosted.revokeSession).not.toHaveBeenCalled();
+    expect(revokeUserSessions).not.toHaveBeenCalled();
   });
 });
 

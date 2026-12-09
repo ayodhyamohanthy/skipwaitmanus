@@ -5,6 +5,7 @@ import type { ContinuityProofReceipt, ContinuityResult } from "../shared/referre
 import type { CompanySeoSnapshotPayload } from "../server/companySeoSnapshot";
 import type { GroupPlanOrder, GroupPlanAllocation, SendApproval } from "../shared/groupPlan";
 import type { FeedbackDiagnostics, FeedbackStatus, FeedbackType } from "../shared/feedback";
+import type { BoardDiscoveryProvider, BoardDiscoverySource } from "../shared/boardDiscovery";
 
 
 export const canonicalPeople = mysqlTable("canonicalPeople", {
@@ -496,6 +497,166 @@ export const companySeoSnapshots = mysqlTable("companySeoSnapshots", {
   index("company_seo_snapshots_company_idx").on(table.companyId),
   foreignKey({ name: "company_seo_snapshots_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("set null").onUpdate("restrict"),
 ]);
+
+// SEARCH-board-discovery (0137): public candidates only, not directory/source admission.
+// Keep BIGINT driver values lossless; strict store reads must enforce safe integers.
+const boardDiscoveryAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 20 | 21 | 63 | 80 | 100 | 255 | 2000 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const boardDiscoveryAsciiChar = customType<{ data: string; driverData: string; config: { length: 7 | 15 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const boardDiscoveryName = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(160) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+// Buffer avoids the built-in binary builder's lossy UTF-8 string conversion.
+const boardDiscoveryLeaseOwner = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "binary(16)" });
+// Uppercase ENUM preserves custom collation in drizzle-kit's snapshot (see feedback).
+const boardDiscoverySource = customType<{ data: BoardDiscoverySource; driverData: string }>({
+  dataType: () => "ENUM('common_crawl','wikidata') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const boardDiscoveryOutcome = customType<{ data: "pending" | "proving" | "proven" | "no_proof" | "source_unavailable" | "identity_conflict"; driverData: string }>({
+  dataType: () => "ENUM('pending','proving','proven','no_proof','source_unavailable','identity_conflict') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const boardDiscoveryCursorState = customType<{ data: "pending" | "reading" | "complete" | "capped" | "source_unavailable"; driverData: string }>({
+  dataType: () => "ENUM('pending','reading','complete','capped','source_unavailable') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const boardDiscoveryInflightKind = customType<{ data: "metadata" | "count" | "page"; driverData: string }>({
+  dataType: () => "ENUM('metadata','count','page') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const boardDiscoveryError = customType<{ data: "policy_disallowed" | "http_403" | "http_429" | "http_503" | "network" | "invalid_schema" | "over_cap" | "storage" | "identity_conflict" | "no_proof"; driverData: string }>({
+  dataType: () => "ENUM('policy_disallowed','http_403','http_429','http_503','network','invalid_schema','over_cap','storage','identity_conflict','no_proof') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const boardDiscoveryCandidates = mysqlTable("boardDiscoveryCandidates", {
+  id: bigint("id", { mode: "bigint", unsigned: true }).autoincrement().primaryKey(),
+  source: boardDiscoverySource("source").notNull(),
+  provider: boardDiscoveryAsciiVarchar("provider", { length: 20 }).$type<BoardDiscoveryProvider>(),
+  token: boardDiscoveryAsciiVarchar("token", { length: 63 }),
+  boardUrl: boardDiscoveryAsciiVarchar("boardUrl", { length: 2000 }),
+  domain: boardDiscoveryAsciiVarchar("domain", { length: 255 }),
+  name: boardDiscoveryName("name"),
+  entityId: boardDiscoveryAsciiVarchar("entityId", { length: 21 }),
+  employeeCount: bigint("employeeCount", { mode: "bigint", unsigned: true }),
+  conflictBoardUrl: boardDiscoveryAsciiVarchar("conflictBoardUrl", { length: 2000 }),
+  conflictEntityId: boardDiscoveryAsciiVarchar("conflictEntityId", { length: 21 }),
+  firstSeen: datetime("firstSeen", { fsp: 3 }).notNull(),
+  lastSeen: datetime("lastSeen", { fsp: 3 }).notNull(),
+  lastTriedMonth: boardDiscoveryAsciiChar("lastTriedMonth", { length: 7 }),
+  nextEligibleAt: datetime("nextEligibleAt", { fsp: 3 }).notNull(),
+  outcome: boardDiscoveryOutcome("outcome").default("pending").notNull(),
+  liveJobCount: int("liveJobCount", { unsigned: true }),
+  liveJobObservedAt: datetime("liveJobObservedAt", { fsp: 3 }),
+  resolvedDomain: boardDiscoveryAsciiVarchar("resolvedDomain", { length: 255 }),
+  resolvedName: boardDiscoveryName("resolvedName"),
+  proofProvider: boardDiscoveryAsciiVarchar("proofProvider", { length: 20 }).$type<BoardDiscoveryProvider>(),
+  proofToken: boardDiscoveryAsciiVarchar("proofToken", { length: 63 }),
+  proofBoardUrl: boardDiscoveryAsciiVarchar("proofBoardUrl", { length: 2000 }),
+  leaseOwner: boardDiscoveryLeaseOwner("leaseOwner"),
+  leaseUntil: datetime("leaseUntil", { fsp: 3 }),
+  fence: bigint("fence", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
+  lastError: boardDiscoveryError("lastError"),
+}, table => [
+  uniqueIndex("bd_candidates_board_uq").on(table.provider, table.token),
+  uniqueIndex("bd_candidates_domain_uq").on(table.domain),
+  index("bd_candidates_due_idx").on(table.outcome, table.nextEligibleAt, table.id),
+  check("bd_candidates_fence_ck", sql`(fence <= 9007199254740991)`),
+  check("bd_candidates_employeeCount_ck", sql`((employeeCount IS NULL) OR (employeeCount <= 9007199254740991))`),
+  check("bd_candidates_branch_ck", sql`(((source = 'common_crawl') AND (provider IS NOT NULL) AND (token IS NOT NULL) AND (boardUrl IS NOT NULL) AND (domain IS NULL) AND (name IS NULL) AND (entityId IS NULL) AND (employeeCount IS NULL) AND (conflictEntityId IS NULL)) OR ((source = 'wikidata') AND (domain IS NOT NULL) AND (name IS NOT NULL) AND (entityId IS NOT NULL) AND (provider IS NULL) AND (token IS NULL) AND (boardUrl IS NULL) AND (conflictBoardUrl IS NULL)))`),
+  check("bd_candidates_provider_ck", sql`((provider IS NULL) OR (provider IN ('greenhouse', 'lever', 'ashby', 'workable', 'personio', 'teamtailor', 'recruitee')))`),
+  check("bd_candidates_proofProvider_ck", sql`((proofProvider IS NULL) OR (proofProvider IN ('greenhouse', 'lever', 'ashby', 'workable', 'personio', 'teamtailor', 'recruitee')))`),
+  check("bd_candidates_token_ck", sql`((token IS NULL) OR (REGEXP_LIKE(token, '^[a-z0-9][a-z0-9-]{0,62}$', 'c') AND (REGEXP_LIKE(token, '^(www|api|app|apply|jobs|careers|help|support|status|blog|static|cdn|assets|login|embed|j|v0|v1|posting-api|postings)$', 'c') = 0)))`),
+  check("bd_candidates_proofToken_ck", sql`((proofToken IS NULL) OR (REGEXP_LIKE(proofToken, '^[a-z0-9][a-z0-9-]{0,62}$', 'c') AND (REGEXP_LIKE(proofToken, '^(www|api|app|apply|jobs|careers|help|support|status|blog|static|cdn|assets|login|embed|j|v0|v1|posting-api|postings)$', 'c') = 0)))`),
+  check("bd_candidates_domain_ck", sql`((domain IS NULL) OR (REGEXP_LIKE(domain, '^(?=.{4,255}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?([.][a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*[.][a-z]{2,63}$', 'c') AND ((SUBSTRING_INDEX(domain, '.', -1) IN ('test', 'example', 'invalid', 'localhost', 'local', 'internal', 'onion', 'arpa')) = 0) AND (REGEXP_LIKE(domain, '(^|[.])(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|aol|protonmail|gmx|zohomail|yandex|rediffmail|rediff|tutanota|fastmail|qq|163|126|naver|daum|seznam|mailinator|guerrillamail|yopmail)([.][a-z]{2,3}){1,2}$', 'c') = 0)))`),
+  check("bd_candidates_resolvedDomain_ck", sql`((resolvedDomain IS NULL) OR (REGEXP_LIKE(resolvedDomain, '^(?=.{4,255}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?([.][a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*[.][a-z]{2,63}$', 'c') AND ((SUBSTRING_INDEX(resolvedDomain, '.', -1) IN ('test', 'example', 'invalid', 'localhost', 'local', 'internal', 'onion', 'arpa')) = 0) AND (REGEXP_LIKE(resolvedDomain, '(^|[.])(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|aol|protonmail|gmx|zohomail|yandex|rediffmail|rediff|tutanota|fastmail|qq|163|126|naver|daum|seznam|mailinator|guerrillamail|yopmail)([.][a-z]{2,3}){1,2}$', 'c') = 0)))`),
+  check("bd_candidates_entityId_ck", sql`((entityId IS NULL) OR REGEXP_LIKE(entityId, '^Q[1-9][0-9]*$', 'c'))`),
+  check("bd_candidates_conflictEntityId_ck", sql`((conflictEntityId IS NULL) OR REGEXP_LIKE(conflictEntityId, '^Q[1-9][0-9]*$', 'c'))`),
+  check("bd_candidates_boardUrl_length_ck", sql`((boardUrl IS NULL) OR (CHAR_LENGTH(TRIM(boardUrl)) > 0))`),
+  check("bd_candidates_conflictBoardUrl_length_ck", sql`((conflictBoardUrl IS NULL) OR (CHAR_LENGTH(TRIM(conflictBoardUrl)) > 0))`),
+  check("bd_candidates_name_length_ck", sql`((name IS NULL) OR (CHAR_LENGTH(TRIM(name)) > 0))`),
+  check("bd_candidates_resolvedName_length_ck", sql`((resolvedName IS NULL) OR (CHAR_LENGTH(TRIM(resolvedName)) > 0))`),
+  check("bd_candidates_proofBoardUrl_length_ck", sql`((proofBoardUrl IS NULL) OR (CHAR_LENGTH(TRIM(proofBoardUrl)) > 0))`),
+  check("bd_candidates_month_ck", sql`((lastTriedMonth IS NULL) OR REGEXP_LIKE(lastTriedMonth, '^[0-9]{4}-(0[1-9]|1[0-2])$', 'c'))`),
+  check("bd_candidates_seen_ck", sql`(firstSeen <= lastSeen)`),
+  check("bd_candidates_live_ck", sql`((liveJobCount IS NULL) = (liveJobObservedAt IS NULL))`),
+  check("bd_candidates_lease_ck", sql`((leaseOwner IS NULL) = (leaseUntil IS NULL))`),
+  check("bd_candidates_proving_ck", sql`(((outcome = 'proving') = 0) OR (leaseOwner IS NOT NULL))`),
+  check("bd_candidates_proof_pair_ck", sql`(((resolvedDomain IS NULL) AND (resolvedName IS NULL) AND (proofProvider IS NULL) AND (proofToken IS NULL) AND (proofBoardUrl IS NULL)) OR ((resolvedDomain IS NOT NULL) AND (resolvedName IS NOT NULL) AND (proofProvider IS NOT NULL) AND (proofToken IS NOT NULL) AND (proofBoardUrl IS NOT NULL)))`),
+  check("bd_candidates_proven_ck", sql`(((outcome = 'proven') = 0) OR (resolvedDomain IS NOT NULL))`),
+  check("bd_candidates_board_proof_ck", sql`((proofProvider IS NULL) OR (source = 'wikidata') OR ((provider = proofProvider) AND (token = proofToken) AND (boardUrl = proofBoardUrl)))`),
+  check("bd_candidates_company_proof_ck", sql`((resolvedDomain IS NULL) OR (source = 'common_crawl') OR (domain = resolvedDomain))`),
+  check("bd_candidates_conflict_ck", sql`((((outcome = 'identity_conflict') = 0) AND (conflictBoardUrl IS NULL) AND (conflictEntityId IS NULL)) OR ((outcome = 'identity_conflict') AND (leaseOwner IS NULL) AND (resolvedDomain IS NULL) AND (((source = 'common_crawl') AND (conflictBoardUrl IS NOT NULL) AND (boardUrl <> conflictBoardUrl)) OR ((source = 'wikidata') AND (conflictEntityId IS NOT NULL) AND (entityId <> conflictEntityId)))))`),
+]);
+
+export const boardDiscoveryMonths = mysqlTable("boardDiscoveryMonths", {
+  source: boardDiscoverySource("source").notNull(),
+  month: boardDiscoveryAsciiChar("month", { length: 7 }).notNull(),
+  requestsUsed: smallint("requestsUsed", { unsigned: true }).default(0).notNull(),
+}, table => [
+  primaryKey({ columns: [table.source, table.month] }),
+  check("bd_months_month_ck", sql`REGEXP_LIKE(month, '^[0-9]{4}-(0[1-9]|1[0-2])$', 'c')`),
+  check("bd_months_requests_ck", sql`(requestsUsed <= 100)`),
+]);
+
+export const boardDiscoveryCursors = mysqlTable("boardDiscoveryCursors", {
+  source: boardDiscoverySource("source").notNull(),
+  month: boardDiscoveryAsciiChar("month", { length: 7 }).notNull(),
+  scope: boardDiscoveryAsciiVarchar("scope", { length: 80 }).notNull(),
+  collectionId: boardDiscoveryAsciiChar("collectionId", { length: 15 }),
+  collectionEndpoint: boardDiscoveryAsciiVarchar("collectionEndpoint", { length: 100 }),
+  totalPages: bigint("totalPages", { mode: "bigint", unsigned: true }),
+  nextPage: bigint("nextPage", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
+  dataDispatches: tinyint("dataDispatches", { unsigned: true }).default(0).notNull(),
+  retryCount: tinyint("retryCount", { unsigned: true }).default(0).notNull(),
+  version: bigint("version", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
+  state: boardDiscoveryCursorState("state").default("pending").notNull(),
+}, table => [
+  primaryKey({ columns: [table.source, table.month, table.scope] }),
+  foreignKey({ name: "bd_cursors_month_fk", columns: [table.source, table.month], foreignColumns: [boardDiscoveryMonths.source, boardDiscoveryMonths.month] }).onDelete("restrict").onUpdate("restrict"),
+  check("bd_cursors_month_ck", sql`REGEXP_LIKE(month, '^[0-9]{4}-(0[1-9]|1[0-2])$', 'c')`),
+  check("bd_cursors_scope_length_ck", sql`((scope IS NULL) OR (CHAR_LENGTH(TRIM(scope)) > 0))`),
+  check("bd_cursors_collectionId_length_ck", sql`((collectionId IS NULL) OR (CHAR_LENGTH(TRIM(collectionId)) > 0))`),
+  check("bd_cursors_collectionEndpoint_length_ck", sql`((collectionEndpoint IS NULL) OR (CHAR_LENGTH(TRIM(collectionEndpoint)) > 0))`),
+  check("bd_cursors_collection_ck", sql`((collectionId IS NULL) = (collectionEndpoint IS NULL))`),
+  check("bd_cursors_totalPages_ck", sql`((totalPages IS NULL) OR (totalPages <= 9007199254740991))`),
+  check("bd_cursors_nextPage_ck", sql`(nextPage <= 9007199254740991)`),
+  check("bd_cursors_version_ck", sql`(version <= 9007199254740991)`),
+  check("bd_cursors_page_bound_ck", sql`((totalPages IS NULL) OR (nextPage <= totalPages))`),
+  check("bd_cursors_dispatches_ck", sql`(dataDispatches <= 10)`),
+  check("bd_cursors_retries_ck", sql`(retryCount <= 3)`),
+]);
+
+export const boardDiscoverySources = mysqlTable("boardDiscoverySources", {
+  source: boardDiscoverySource("source").notNull().primaryKey(),
+  leaseOwner: boardDiscoveryLeaseOwner("leaseOwner"),
+  leaseUntil: datetime("leaseUntil", { fsp: 3 }),
+  fence: bigint("fence", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
+  nextDispatchAt: datetime("nextDispatchAt", { fsp: 3 }).notNull(),
+  backoffUntil: datetime("backoffUntil", { fsp: 3 }),
+  requestSequence: bigint("requestSequence", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
+  inflightMonth: boardDiscoveryAsciiChar("inflightMonth", { length: 7 }),
+  inflightScope: boardDiscoveryAsciiVarchar("inflightScope", { length: 80 }),
+  inflightPage: bigint("inflightPage", { mode: "bigint", unsigned: true }),
+  inflightKind: boardDiscoveryInflightKind("inflightKind"),
+  lastError: boardDiscoveryError("lastError"),
+}, table => [
+  check("bd_sources_lease_ck", sql`((leaseOwner IS NULL) = (leaseUntil IS NULL))`),
+  check("bd_sources_fence_ck", sql`(fence <= 9007199254740991)`),
+  check("bd_sources_requestSequence_ck", sql`(requestSequence <= 9007199254740991)`),
+  check("bd_sources_inflightPage_ck", sql`((inflightPage IS NULL) OR (inflightPage <= 9007199254740991))`),
+  check("bd_sources_month_ck", sql`((inflightMonth IS NULL) OR REGEXP_LIKE(inflightMonth, '^[0-9]{4}-(0[1-9]|1[0-2])$', 'c'))`),
+  check("bd_sources_inflightScope_length_ck", sql`((inflightScope IS NULL) OR (CHAR_LENGTH(TRIM(inflightScope)) > 0))`),
+  check("bd_sources_inflight_ck", sql`(((inflightKind IS NULL) AND (inflightMonth IS NULL) AND (inflightScope IS NULL) AND (inflightPage IS NULL)) OR ((inflightKind IS NOT NULL) AND (inflightMonth IS NOT NULL) AND (inflightScope IS NOT NULL) AND (((inflightKind = 'page') AND (inflightPage IS NOT NULL)) OR ((inflightKind IN ('metadata', 'count')) AND (inflightPage IS NULL)))))`),
+]);
+
+export type BoardDiscoveryCandidateRow = typeof boardDiscoveryCandidates.$inferSelect;
+export type InsertBoardDiscoveryCandidate = typeof boardDiscoveryCandidates.$inferInsert;
+export type BoardDiscoveryMonthRow = typeof boardDiscoveryMonths.$inferSelect;
+export type InsertBoardDiscoveryMonth = typeof boardDiscoveryMonths.$inferInsert;
+export type BoardDiscoveryCursorRow = typeof boardDiscoveryCursors.$inferSelect;
+export type InsertBoardDiscoveryCursor = typeof boardDiscoveryCursors.$inferInsert;
+export type BoardDiscoverySourceRow = typeof boardDiscoverySources.$inferSelect;
+export type InsertBoardDiscoverySource = typeof boardDiscoverySources.$inferInsert;
 
 // REACH (0132, D-429): aggregate company-resolution telemetry. Contracts: shared/reach.ts. The column types,
 // collations, keys and checks match drizzle/deploy/0132_reach_telemetry.sql exactly, so a drizzle-kit push builds
