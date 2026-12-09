@@ -698,8 +698,9 @@ the public JSON route, with no account and no new grant (D-443).
   transient ones are not. Name and link in the answer come from the current record.
 - `server/jobDescriptionRoutes.ts`, mounted in `server/_core/index.ts`: off answers 404 before
   parsing; canonical numeric IDs only; per-IP 60 a minute; `public, max-age` for the time left
-  on an available answer, `no-store` otherwise; a store outage is 503 and a malformed row 500,
-  both reported with a closed reason and no row content.
+  on an available answer, `no-store` otherwise; a store outage or a stored row the store refuses
+  is 503 and an answer that fails the contract is 500, each reported with a closed reason and no
+  row content.
 - `client/src/pages/jobs/JobDescription.tsx`, placed after the Summary in `JobsResultsDetail.tsx`:
   text nodes only, wrapped at any width, one request per opened job, nothing requested while off.
 
