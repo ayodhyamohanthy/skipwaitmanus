@@ -3088,3 +3088,47 @@ release obligations. The December 6 workspace ruling grants no expanded scope.
 This executes existing authority without a new D-ID, policy, runtime, schema,
 provider/account setting, money, legal, login, switch or spending change.
 Affects tasks: SEARCH-full-description, SEARCH-full-description-release.
+
+## December 9 Group checkout producer recovery (D-200/D-373 (6)/D-475/D-480)
+
+Official unblock `GPT-6.1 Sol · b589`, `cfe25824c`, inspected main
+`ce4ba082f9d59d4fa18a4c3968cc144982930e95`, current Group source/contracts,
+applied-0128 models and [checkout draft #1646](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1646)
+at `62cdd96b9`. Its report names real unfinished producer output, not a reserved
+owner decision. The December 7 provider ruling and D-413 terms remain unchanged.
+
+[PR #1631](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1631) merged
+head `e3333e5cafd621eff37cac85c5facf907704e44f` as
+`faf5a29c84a9e3c81bbcda09db9996b458e248f0`; its handoff leaves recurring
+Group lifecycle support incomplete. Main still refuses plans before HTTP.
+[PR #1632](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1632) merged
+head `9b77fe9e3c2df899090964fdebb2be6d4de26577` as
+`21d6a368d176bb4557a839465b021291c523df04`; it supplies exact arithmetic,
+not the absent `quoteGroupPlan` policy/catalog/private-eligibility authority.
+Both deleted carriers can make the picker falsely count these outputs done.
+
+Execute D-373 (6): restore only the existing provider and quote rows on the
+checked-absent, unclaimed `agent/queue/group-provider-runtime-20261209` and
+`agent/queue/group-quote-runtime-20261209`; quote returns `done` → `todo`.
+Check both and checkout through D-480, add the actual shared quote-definition
+and existing contract-test paths to quote ownership, and retain every ID,
+FIFO position, lane, dependency, published foundation and checkout carrier.
+No producer work is claimed by this unblock; normal picker claims decide it.
+
+Checkout keeps all three genuine output dependencies and stays `todo`/waiting
+on draft #1646. Clear only its obsolete dependency report. The provider owner
+must establish a page/item/component/invoice mapping that fits applied 0128's
+unique page/invoice bindings, or register additive storage before consumers.
+The current one-page/many-item output cannot be bound to multiple unique rows,
+collapsed to one item's evidence, or silently split into payment steps. Keep
+the pre-HTTP plan refusal until the actual hosted funding, allocation isolation,
+claim-start full term, buyer recurring consent and recovery proof required by
+the December 7 ruling is supplied; a mock is not provider capability.
+
+The [packet](plans/GROUP-plan-split.md#december-9-checkout-dependency-recovery-d-200d-373-6)
+keeps buyer certainty, candidate control and all focused/MySQL/provider/TEST,
+viewport, exact-CI and release obligations. No new policy, D-ID, price, money,
+identity, legal, provider/account setting, schema, source, dependency install,
+payment, email, grant or activation change. Group switches remain off.
+Affects tasks: GROUP-provider, GROUP-quote, GROUP-checkout. Growth loop L6.
+

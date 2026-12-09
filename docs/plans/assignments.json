@@ -16017,9 +16017,9 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-provider",
-      "branch": "agent/queue/group-provider",
+      "branch": "agent/queue/group-provider-runtime-20261209",
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-480",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -16030,7 +16030,7 @@
         "docs/qa/group-provider-contract.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum."
+      "note": "D-373 (6) recovery, checked D-480: #1631 merged partial head e3333e5ca as faf5a29c84 while its own handoff leaves recurring Group support incomplete. Continue this existing row on fresh unclaimed group-provider-runtime-20261209; preserve merged one-time/event safety and pre-HTTP plan refusal. December 7 funding/reservation/claim-term/recurring-consent ruling remains authoritative for single-band, mixed-band and added-seat orders; fixtures never establish support. Define exact page-to-item/component/invoice allocation that fits applied 0128's unique page/invoice bindings, or register the required additive migration before consumers; never drop indexes, lose item recognition or silently split confirmed payment steps. No invented funding DTO, changed D-413 term, new SKU, price, settings write, automatic payment, email or activation. Prove actual provider resources before adding funding storage; Group sales stay off."
     },
     {
       "id": "GROUP-migration",
@@ -16106,9 +16106,9 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-quote",
-      "branch": "agent/queue/group-quote",
-      "status": "done",
-      "syncedTo": "D-400",
+      "branch": "agent/queue/group-quote-runtime-20261209",
+      "status": "todo",
+      "syncedTo": "D-480",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -16117,9 +16117,11 @@
         "server/groupPlanQuote.ts",
         "server/groupPlanQuote.test.ts",
         "shared/groupPlan.ts",
+        "shared/groupPlanQuote.ts",
+        "shared/groupPlan.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms."
+      "note": "D-373 (6) recovery, checked D-480: #1632 merged arithmetic-only head 9b77fe9e3 as 21d6a368d; quoteGroupPlan policy/catalog/eligibility authority is still absent. Restore this existing row to todo on fresh unclaimed group-quote-runtime-20261209; retain exact price/discount helpers and their tests. Implement section 6.4 server-owned approved D-413 policy witness, current frozen catalog, private eligibility and bound recipient/site/currency/version fingerprint; a parsed buyer quote is never authority. Reject missing/stale evidence before payable intent, preserve active-plan privacy, application/band/founding rules and 500/501/rounding/overflow tests. Own the actual shared quote schema and existing shared contract assertions; no new commercial default, account-existence disclosure, provider call or activation."
     },
     {
       "id": "GROUP-checkout",
@@ -16130,7 +16132,7 @@
       "lane": "group-checkout",
       "branch": "agent/queue/group-checkout",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [
         "GROUP-orders",
         "GROUP-quote",
@@ -16147,7 +16149,7 @@
         "server/bandedCheckoutStore.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.5. Disabled route factory; confirmed immutable intent before provider action, same-key fingerprint, catalog/policy/application/band/founding checks, atomic site/plan counter ordering and page-loss recovery. Reject unconfirmed terms and unauthorized group before provider calls. Shared group subscription ids cannot be copied into the consumer membership unique index. No live activation or new cap. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "December 9 unblock, checked D-480: preserve incomplete draft #1646/current carrier and all three output dependencies. GROUP-provider/#1631 and GROUP-quote/#1632 merged partial foundations, not the missing plan/payment mapping or quote authority; their fresh carriers restore that work. Remain todo/waiting, not owner-blocked or complete. Keep immutable intent before provider action, exact fingerprint/catalog/policy/ownership/founding checks, established counter ordering and uncertain-page recovery. Applied 0128 page/invoice uniqueness is authoritative; no silent page splitting, index removal, buyer-supplied quote authority or invented funding. Existing switches off, no provider/payment/price/schema/activation change."
     },
     {
       "id": "GROUP-payments",

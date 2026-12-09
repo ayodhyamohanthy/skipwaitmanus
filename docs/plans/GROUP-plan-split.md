@@ -281,9 +281,10 @@ existing validator. The actual provider mapping remains implementation/acceptanc
 unavailable capability, paid setting or account denial is proven, so do not repark the Group chain at `owner`.
 Only a newly evidenced indispensable founder account/capability/settings/spend step is routed separately.
 
-Preserve [draft #1631](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1631) and
-[source receipt c295df678](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/c295df678c51c793f5c36a5c85d8eab65906dfa3/docs/qa/group-provider-contract.md#2-supported-boundary-and-remaining-provider-contract);
-no unlanded source or QA document is imported by this ruling. Its adapter's pre-HTTP plan refusal remains
+Preserve the foundation merged by [PR #1631](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1631)
+(`e3333e5ca` → `faf5a29c84`) and [source receipt c295df678](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/c295df678c51c793f5c36a5c85d8eab65906dfa3/docs/qa/group-provider-contract.md#2-supported-boundary-and-remaining-provider-contract).
+The December 9 recovery below restores its unfinished output on the same existing task, not a new provider design.
+Its adapter's pre-HTTP plan refusal remains
 until documented hosted funding, allocation reservation/application, the claim-start first invoice, buyer
 recurring consent/renewal and refund/replay/crash recovery are demonstrated for all three plan order shapes.
 Local deterministic contracts and mocked HTTP may proceed; fixtures never establish provider support.
@@ -374,7 +375,7 @@ combined check timed out at repository-wide `pnpm check --incremental false` wit
 recorded as a full typecheck pass. Exact-head required CI and composed Group acceptance remain unverified.
 
 
-Quote owns `server/groupPlanQuote.ts`, its tests and the shared quote schema only. Derive item prices and
+Quote owns `server/groupPlanQuote.ts`, its tests, the actual `shared/groupPlanQuote.ts` schema, its `shared/groupPlan.ts` export and existing `shared/groupPlan.test.ts` assertions. Derive item prices and
 units from `shared/planFamily.ts`, `shared/bandedCatalog.ts` and the parser, not copied amounts. Export
 `quoteGroupPlan` with a server-supplied approved-policy witness or `group_terms_unconfirmed`.
 Known 10% arithmetic is integer-only, with a documented deterministic line-allocation algorithm whose shares
@@ -392,6 +393,51 @@ Re-check catalog/provider price and handle reservations under the established co
 binding before returning it; response loss reconciles the same component inside provider replay rules. Old keys
 never silently open another chargeable page. Tests assert zero provider calls on every refusal, cross-buyer
 recovery 404 before lookup, changed-body conflicts, provider timeout and uncertain-bind recovery.
+
+#### December 9 checkout dependency recovery (D-200/D-373 (6))
+
+Official unblock `GPT-6.1 Sol · b589`, claim `cfe25824c`, checked main
+`ce4ba082f9d59d4fa18a4c3968cc144982930e95` and retained
+[checkout draft #1646](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1646)
+at `62cdd96b9`. Its three reported gaps are still present, not a new owner call:
+
+1. Every valid shared quote has a plan line, while `validatedOrder` in
+   `server/groupPlanProvider.ts` refuses every recurring plan before HTTP.
+   The December 7 funding/claim/renewal ruling remains; no fixture, new DTO or
+   successful one-time call establishes its missing supported plan lifecycle.
+2. `planGroupCheckout` returns one page for multiple one-time item components;
+   `createGroupCheckoutPages` returns that same page with all component IDs.
+   Applied 0128 and `groupPlanPaymentComponents` have unique page **and invoice**
+   bindings with one item/amount per row. The provider owner must establish an
+   exact persistable page/item/component/invoice allocation before checkout.
+   Do not drop uniqueness, bind only one item, collapse item evidence or silently
+   split a buyer-confirmed payment. If the documented mapping needs new storage,
+   register an additive migration first; preserve applied 0128 unchanged.
+3. `server/groupPlanQuote.ts` supplies price and discount arithmetic only.
+   `quoteGroupPlan` remains absent, and strict parsing/`confirmDraft` cannot
+   authorize policy, current catalog, private eligibility or a server digest.
+   Finish §6.4 under D-413; no buyer snapshot or account-existence answer substitutes.
+
+Both dependencies were partially merged: [#1631](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1631)
+head `e3333e5cafd621eff37cac85c5facf907704e44f` as
+`faf5a29c84a9e3c81bbcda09db9996b458e248f0`, and
+[#1632](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1632) head
+`9b77fe9e3c2df899090964fdebb2be6d4de26577` as
+`21d6a368d176bb4557a839465b021291c523df04`. Their own handoffs leave those
+outputs unfinished. The old carriers are deleted, so restore only these existing
+rows on checked-absent `agent/queue/group-provider-runtime-20261209` and
+`agent/queue/group-quote-runtime-20261209`; quote returns `done` → `todo`.
+Add the actual shared quote-definition/test paths to that row's ownership.
+Preserve every task ID, FIFO position, lane, dependency and published foundation.
+
+Checkout keeps its carrier/draft, `todo` and all three output dependencies; it
+waits for actual producer work. Clear only its stale dependency report through
+the official unblock route. Fresh carriers are unclaimed and supply no runtime
+or provider proof; the normal picker must assign each build. Existing 10/10
+buyer certainty/candidate-autonomy and composed QA/release obligations remain.
+No source, schema, provider call, commercial term, legal text, money, identity,
+dependency installation or Group switch is changed by this routing correction.
+
 
 Payments owns `server/groupPlanPayments.ts`, `server/groupPlanPaymentStore.ts`, their tests and the
 `server/chargebeeRoutes.ts` group dispatch hunk plus tests. Export one typed settlement function for webhook,
@@ -553,12 +599,12 @@ payment, claimed allocation, activated benefits, provider-accepted email and com
 - GROUP-plan-split: original packet/registry work by GPT-6.1 Sol · 01aa — 2026-11-25 — claim `d16a563a7`, implementation `369f8d1dd`; prior evidence: `pnpm check`, focused `nextTask`/`queueGate`/`decisionIdCheck` 208/208, five registry integration tests, 455-row/20-child order validation and picker simulation passed. PR #1609 merged 2026-11-25T08:55:21Z as `dadc0528975dc4bc7fc6fefb8adc1799fe36acee` from exact head `c0cc452c8c84cb02a1ad937a5a4c55f885e87067`; required CI [run](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/45579946145) passed typecheck, 3 unit shards, aggregate tests, production build and e2e journeys. Reconciled by Codex GPT-6.1 Sol · 721e against main `f7020bb37`, D-398–D-405, sources `BRIEF`, `AGENTS`, `BUILD_CONTINUITY`, `COLLABORATION`, `PRD`, `DECISIONS`, `GROUP-bulk-oct31`, packet, `PRICING`, `DELEGATION`, and actual prior outcome. Fresh standard focused run is blocked by sparse setup: missing `server/_core/testCredentialGuard.ts`; no runtime/payment/email/migration/activation.
 - GROUP-terms: done — Claude Code · 33aa, 2026-11-27 — owner answer recorded as D-413 (4) and in §8 above; Group sales stay off until GROUP-release.
 - GROUP-contracts: in progress — GPT-6.1 Sol · e09c — 2026-11-29 — integrated carrier `55af16a92d` from current main `a71286d89d`; shared strict contracts, pure transitions, default-off flags/config passthrough, and DDL blueprint implemented. Proof: focused contract/config suite 156/156, `pnpm check`, token audit, migration/deploy-trigger checks, and `pnpm build` pass. Required CI, MySQL/apply-twice proof, production migration acceptance, and Group activation remain UNVERIFIED; no provider, payment, email, or runtime switch was enabled.
-- GROUP-provider: todo — MAKE GREEN takeover GPT-6.1 Sol · 87e3, 2026-12-07 — branch `agent/queue/group-provider`, HEAD `240157038da382af28d4c5c5ebb5d026b990da9f`, integrating main `6c69b4b7762f16c975f35bf33cd560f3a235c2e4`; [draft #1631](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1631) retains source `c295df678` and the merged [#1677](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1677) December 7 funding/reservation/recurring-consent ruling. Fresh focused proof: five suites, 339/339 tests passed (14.63 s); pre-HTTP recurring-plan refusal retained. Root `pnpm check` timed out (180 s bound; tool returned at 186 s) without returned diagnostics; typecheck remains unverified. Token audit, migration lint and deploy-trigger guard pass. Build, exact required CI, actual provider lifecycle, TEST-payment and release acceptance remain unverified; no Group activation.
+- GROUP-provider: partial #1631 merged `faf5a29c84`; remaining D-413 lifecycle/page mapping restored on unclaimed `agent/queue/group-provider-runtime-20261209`, checked D-480; pre-HTTP plan refusal retained, actual provider/TEST/release acceptance unverified.
 - GROUP-migration: implementation pushed — GPT-6.1 Sol · 27e6 — 2026-11-30 — nine-table migration and five MySQL scenarios in [#1685](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1685), implementation `a78f200ecb`; local typecheck/lint/blueprint parity pass, and CI [46417293605](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46417293605) typecheck/build pass. MySQL execution, merge and production checksum acceptance remain unverified: GitHub API returned 403 rate-limit exceeded at 12:20:38 UTC. Official report/next claim require that API and were not retried; no manual marker, global task block or Group activation.
 - GROUP-schema: in progress — GPT-6.1 Sol · 6383 — 2026-12-06 — [#1649](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1649): nine exact-0128 Drizzle models, SELECT-only definition/key/FK/CHECK readiness and lossless MySQL BIGINT transport; local focused 265/265, all seven MySQL 8.0.46 scenarios, application/static-test typechecks, build and migration lint pass; production 0128 checksum/apply accepted by [46419612119](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46419612119). Required CI and canonical runtime acceptance remain unverified; Group switches stay off.
 - GROUP-orders: implemented locally — GPT-6.1 Sol · 5dee — 2026-12-06 — [#1634](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1634), takeover `98a52d669`, integration `e5c03709f`; 198 focused tests, six MySQL journeys, focused source/test typecheck and build pass; full local typecheck timed out without diagnostics, exact-head CI/composed acceptance pending, Group switches off.
-- GROUP-quote: build-ahead checkpoint — Cline GPT-6 · 73d8 — 2026-11-25 — branch `agent/queue/group-quote`, claim `0fd637d10`, main `3a5499212`, decisions through D-402. Read BRIEF, AGENTS, BUILD_CONTINUITY, COLLABORATION, PRD, DECISIONS, PRICING, PAYMENTS_TEST_RUNBOOK, this packet and GROUP-bulk-oct31. Parser #1606 and split #1609 merged; GROUP-contracts draft #1629 has no shared schema yet. Catalog-derived integer pricing and deterministic largest-remainder allocation implemented; red-first missing-module reproduction, then 45/45 focused tests passed. Token audit, migration lint, deploy-trigger check and diff check passed. Typecheck/build pending (BigInt literal target error repaired using constructors). Full `quoteGroupPlan`, approved-policy/fingerprint boundary, recipient and stale-policy/application tests await shared contracts. No commercial default, payable intent, provider call or activation. Local disk exhaustion reproduced; own partial clone removed, sparse checkout retained. Draft only; row remains todo.
-- GROUP-checkout: todo — §6.5; disabled.
+- GROUP-quote: partial #1632 merged `21d6a368d`; exact arithmetic retained, missing server quote authority restored to `todo` on unclaimed `agent/queue/group-quote-runtime-20261209`, checked D-480; runtime/eligibility/composed acceptance unverified.
+- GROUP-checkout: unblock — GPT-6.1 Sol · b589 — 2026-12-09 — claim `cfe25824c`; [#1646](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1646) and three dependencies retained, partial producer carriers corrected; runtime/payment/CI/release acceptance unverified, switches off.
 - GROUP-payments: todo — §6.5.
 - GROUP-claim: todo — §6.6.
 - GROUP-grants: todo — §6.6.
