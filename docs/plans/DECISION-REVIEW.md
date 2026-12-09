@@ -2313,3 +2313,33 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - D-373 (6), 10/10 correctness constraint: a merged partial carrier must not hide unfinished output. Restore `.routes`' carrier and give `.revocation` a fresh runtime carrier so this docs-only recovery cannot itself be mistaken for completed implementation; retain IDs/order/lanes/owns, existing dependencies and claim history. D-245/D-437, 10/10 identity/session constraints: selected-session authority must come from its real producer; add the genuine per-device output dependency to `.revocation`, never a guessed digest, no-op assertion or competing ledger. D-200/D-223/D-480, 9/10 execution requirements: independently runnable work remains eligible; build-ahead never proves dependencies complete.
 - Human: a referrer changing jobs wants control of their private record and fears a signed-out or recycled inbox retaining authority. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require durable source/session checks and truthful recovery. Strongest counterargument: a fresh carrier does not implement the missing service, so the runtime tests and actual source/producer integration remain explicit unfinished work, not a queue-only all-clear. No new policy, D-ID, price, money, migration, legal, provider or activation change.
 - Same-session [PREP #2265](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2265) contains the first-five board foundations and D-236–D-257 review at `7f9d04ea7`; preserve those provisional ratings without repeating or importing them as merged main. Cursor D-258; this bounded recovery makes no platform-wide acceptance claim.
+
+### 2026-12-09, GPT-6.1 Sol · 8c8e (AI admission verification)
+
+- Basis: main `2241271122`, official MAKE GREEN `69a37454f`, retained #2296 source, packet and prior outcomes. Current instructions and D-475–D-480 read in full; no newer numbered entry. D-480 remains 9/10: generous assignment cannot replace actual output or green required CI. The first five unfinished registry rows retain D-031/D-204 (10/10 free-only), D-436 (10/10 erasure constraint), D-048/D-150 (9/10: actual surface proof) and D-472 (9/10: separate identity/diagnostic consent and composed erasure proof).
+- Twenty older dispositions reviewed from the retained D-261 cursor, rating only surviving constraints under current amendments; historical model/review/parking rules are not revived:
+
+| Decision | Rating | Remaining goal-aligned constraint or proof |
+| --- | --- | --- |
+| D-261 | 9/10 | Actual builder findings and composed boundary proof precede completion, not a premature landing label. |
+| D-263 | 10/10 | Release evidence belongs to the owning run, never a competing writer to main. |
+| D-264 | 9/10 | Coach activation still needs durable admission, sole-provider and data-term proof; editable fallback is not activation. |
+| D-265 | 9/10 | Consumer assertions must follow approved copy without changing allowance semantics. |
+| D-266 | 10/10 | Preserve the real deliverable through integration; green CI on an empty diff proves no feature. |
+| D-267 | 9/10 | Missing/stale posting context needs actual request-path proof, not a dismissed gate-only diagnosis. |
+| D-269 | 9/10 | A release's required observations remain distinct from a merged implementation. |
+| D-270 | 9/10 | Truthful referral delivery copy and its caller assertions stay aligned. |
+| D-271 | 9/10 | Behavior-only reuse must not hide retired styling or duplicate contracts. |
+| D-272 | 10/10 | Picker tests assert invariants, never pin a changing live first task. |
+| D-273 | 9/10 | Record the actual failed boundary and preserve completed work; D-370 supersedes the historical review hold. |
+| D-274 | 9/10 | Recover the actual instruction; a coordinator recommendation cannot become an owner restriction. |
+| D-275 | 9/10 | Real journeys and free-only infrastructure remain required; current D-393/D-410 govern sandbox proof. |
+| D-276 | 9/10 | Existing typed data reuse needs honest boundary qualification, never a styling waiver. |
+| D-277 | 10/10 | Support promises describe only capabilities that work; no invented response commitment. |
+| D-278 | 10/10 | Safety context must respect acceptance privacy, not merely a non-null referrer id. |
+| D-279 | 9/10 | Separate product failures from process failures without suppressing required checks. |
+| D-281 | 9/10 | Public routing neutrality and truthful cost preserve trust; current D-219/D-439 copy governs. |
+| D-282 | 9/10 | Retain actual source work and current required CI; historical review parking is superseded. |
+| D-283 | 10/10 | Scratch cleanup must preserve the original failure and never drop the primary database. |
+
+- Action: verify the existing admission/transport/callers, preserve the separately owned #2366 repair and keep the model empty. Human: editable fallback preserves autonomy (Ryan & Deci 2000, `docs/PSYCHOLOGY.md`). Strongest counterargument: count limits do not prove a monetary hard stop, native-MySQL behavior or signed-in provider acceptance; those remain explicit release obligations. No source, dependency, schema, provider, legal, price or activation change. Cursor: D-284; this bounded review supplies no platform-wide acceptance claim.
