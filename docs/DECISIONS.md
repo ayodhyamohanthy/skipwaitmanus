@@ -3088,3 +3088,30 @@ release obligations. The December 6 workspace ruling grants no expanded scope.
 This executes existing authority without a new D-ID, policy, runtime, schema,
 provider/account setting, money, legal, login, switch or spending change.
 Affects tasks: SEARCH-full-description, SEARCH-full-description-release.
+
+## December 9 GROWTH-activation-metric dependency ruling (D-200/D-373 (6))
+
+Official unblock `GPT-6.1 Sol · 4024` checked the current `main`
+`464147b6690ea405d2ccb07319d85a6d52a096d3`, the growth packet and PR #2251.
+The shared migration-preparation repair is in merged PR #2383 (merge
+`f81e12ab9bc079a7685a4fb6d4a3d3c705da0529`; source repair
+`d7b4eb2f…`). Main CI [48304916484](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48304916484)
+passes the base schema, deploy migrations twice with run 2 applying zero,
+drift check, database readiness and 362 journeys. The exact PR #2383 checks
+also pass.
+
+This clears only the dependency-only hold on `GROWTH-activation-metric`. PR
+#2251 remains a draft on its older head/base without fresh resulting-head
+required CI. Its next step is to merge current `origin/main` into the
+existing carrier and pass exact required CI. The earlier candidate failure
+([47975056035](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47975056035))
+is retained as historical evidence: immutable migration 0137 failed during
+E2E preparation before journeys. The weekly report, real/sandbox rows and
+consented first-visit history proof remain separate acceptance obligations;
+no runtime completion, activation or task-done claim is made. Issue #2366
+stays open for its own repair ownership; no duplicate migration or generator
+change is authorized here.
+
+This is a technical routing ruling under D-200/D-373 (6), not a new product
+decision or D-ID. Preserve the task's status, lane, carrier, dependencies and
+`syncedTo: D-480`. Affects task: GROWTH-activation-metric.
