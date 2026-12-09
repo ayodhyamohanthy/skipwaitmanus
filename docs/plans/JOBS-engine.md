@@ -51,6 +51,7 @@ Steps:
 - **An unchanged board costs one statement.** A `304` updates the source row only.
 - **Boards on different hosts are read at the same time; one host is never asked twice at once.** Lever's one-second crawl delay is kept. A `429` or `403` ends that host's reads for the run.
 - **Honest dates.** A Greenhouse job's "Posted" date is `first_published`, falling back to `updated_at`.
+- **A failed read keeps the last good list.** Search hides the jobs of a source marked failing, and a failing source is retried after 20 hours. So a read that fails for a passing reason (network, timeout, 5xx, a damaged body) writes nothing while the last good read is less than a day old; the board is read again the next hour. A board that answers that it is gone (404, 410) is marked failing at once. A 429 or 403 is the host's answer to us and never marks a board.
 - No schema change, no new switch, no new source.
 
 Proof:
@@ -91,6 +92,6 @@ Proof: unit and store tests; `e2e/jobs-results.e2e.ts` on local MySQL; captures 
 
 ## Status
 
-- `JOBS-catalog-sync-scale`: todo
+- `JOBS-catalog-sync-scale`: in review — Claude Code · vibecode — 2026-12-10. Built: `planCatalogPublication` and bulk writes (`server/jobSources/catalogSyncStore.ts`), provider lanes, pipelined publications and the failed-read rule (`server/jobSources/sync.ts`), Greenhouse `first_published` dates. Measured on local MySQL 8.0.44 against the 12 real seeded boards that hold the live 3,156 jobs: first fill 3,264 statements on main, 132 here; a full re-read of unchanged boards 3,248 statements on main, 92 here with no job row written; the stored rows are identical in every field except the posted date (1,617 Greenhouse rows now carry `first_published`; jobs "posted in the last 7 days" fall from 890 to 328). `e2e/catalog-sync-scale.e2e.ts` and `e2e/job-catalog-sync.e2e.ts` pass on the same database (15 journeys). One change beyond the packet's steps: a read that fails for a passing reason (network, 5xx, damaged body) keeps the board's last good list for a day before the source is marked failing, because search hides a failing source's jobs for 20 hours. Unverified: production timing (measure the first hourly run after the deploy).
 - `JOBS-index-seed-global`: todo
 - `JOBS-filters-company-sort`: todo

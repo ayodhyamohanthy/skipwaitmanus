@@ -126,10 +126,11 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   {
     // D-174-job-catalog (packet section 5.5): refresh of catalog rows from
     // verified boards. Hourly since SEARCH-jobs-index: each run reads only due
-    // boards (every proven board hourly, D-452 (8)), oldest first, within two minutes. Does nothing
+    // boards (every proven board hourly, D-452 (8)), oldest first, one lane a provider, within four minutes
+    // (JOBS-catalog-sync-scale, D-503). Does nothing
     // while JOB_CATALOG_ENABLED is false.
     name: "job-catalog-sync",
-    description: "Refreshes due verified company boards (each hourly, a failing one after 20 hours; oldest first, two minutes a run): upserts the full fetch, closes missing jobs, marks a failed source failing",
+    description: "Refreshes due verified company boards (each hourly, a failing one after 20 hours; oldest first, one lane a provider, four minutes a run): writes only the jobs that changed, closes missing jobs, keeps the last good list for a day after a failed read, then marks the source failing",
     windowMs: 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createJobCatalogSync(),
