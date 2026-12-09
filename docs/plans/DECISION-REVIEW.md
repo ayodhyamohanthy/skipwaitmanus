@@ -2248,3 +2248,36 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - D-373 (6), 10/10 correctness constraint: a merged partial carrier must not hide unfinished output. Restore `.routes`' carrier and give `.revocation` a fresh runtime carrier so this docs-only recovery cannot itself be mistaken for completed implementation; retain IDs/order/lanes/owns, existing dependencies and claim history. D-245/D-437, 10/10 identity/session constraints: selected-session authority must come from its real producer; add the genuine per-device output dependency to `.revocation`, never a guessed digest, no-op assertion or competing ledger. D-200/D-223/D-480, 9/10 execution requirements: independently runnable work remains eligible; build-ahead never proves dependencies complete.
 - Human: a referrer changing jobs wants control of their private record and fears a signed-out or recycled inbox retaining authority. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require durable source/session checks and truthful recovery. Strongest counterargument: a fresh carrier does not implement the missing service, so the runtime tests and actual source/producer integration remain explicit unfinished work, not a queue-only all-clear. No new policy, D-ID, price, money, migration, legal, provider or activation change.
 - Same-session [PREP #2265](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2265) contains the first-five board foundations and D-236–D-257 review at `7f9d04ea7`; preserve those provisional ratings without repeating or importing them as merged main. Cursor D-258; this bounded recovery makes no platform-wide acceptance claim.
+
+### 2026-12-09, GPT-6.1 Sol · b589 (full-description release dependency recovery)
+
+- Receipt: main `2241271122e3e4792e42158ba4323a5356d30c4c`, official unblock `9462de23a`, current instructions/BRIEF/PRD, continuity/collaboration/gate, board/roadmap, current packet and merged #2280 inspected. The original checkout's denied Git metadata is untouched; a fresh remote clone and task worktree use the requested shared dependency symlink, without an install. #2280's handoff and actual source agree that runtime integration is unfinished.
+- No numbered entry is newer than the previous review. D-480 remains active, 9/10: generous dispatch never proves a missing prerequisite complete. Top-five open-row bases: D-031/D-204, 10/10 free-only constraints; D-048/D-150, 9/10 pending composed surface proof; D-436, 10/10 erasure constraint; D-472, 9/10 pending actual anonymity/screenshot/API/UI proof. This task additionally retains D-200/D-373 (6), 10/10 correctness constraints, and D-465, 9/10 pending permitted-source/full-description acceptance. No owner-reserved change is proposed.
+- Oldest review window from cursor D-258: twenty extant entries, rated under current amendments; historical routing holds are not reopened.
+
+| Decision | Status · rating | Evidence gap / existing closing check |
+| --- | --- | --- |
+| D-258 | Historical routing, 9/10 | D-370 removes the review/model deadlock; preserve actual product acceptance, not the old hold. |
+| D-259 | Active sequence, 9/10 | Existing CSP collection/release proof remains separate from endpoint source. |
+| D-260 | Confidentiality active, routing historical, 10/10 constraint | No private security finding is inferred or published from a routing receipt. |
+| D-261 | Historical disposition, 9/10 | A builder handoff is not a completed mobile/error journey. |
+| D-262 | Historical review hold, 9/10 | Current required CI replaces the deadlock; alert/recovery acceptance remains. |
+| D-263 | Active, 10/10 constraint | Deploy summaries do not write back to main or create another production writer. |
+| D-264 | Active, later release rules apply, 9/10 | Existing coach/source/status work retains actual budget, provenance and release proof. |
+| D-265 | Historical scope correction, 9/10 | Caller assertions must follow current money wording, not retired plan names. |
+| D-266 | Historical carrier recovery, 10/10 constraint | Green CI on missing work never establishes a delivered feature. |
+| D-267 | Product acceptance active, routing historical, 9/10 | Existing personal-link/draft tests own stale-selection and empty-link proof. |
+| D-268 | Migration-order active, pause/review historical, 9/10 | Current schema gates remain; do not restore an unsupported blanket pause. |
+| D-269 | Active release sequence, 9/10 | Actual collection/captures remain distinct from an empty release candidate. |
+| D-270 | Historical scope correction, 9/10 | Current coverage-neutral caller copy remains the existing acceptance. |
+| D-271 | Active boundary principle, 9/10 | Goal import boundaries require real behavior-only separation, not relabeling. |
+| D-272 | Active mutable-registry principle, 10/10 constraint | Picker proof must survive a changing queue rather than pin one current task. |
+| D-273 | Historical review deadlock, 9/10 | D-370 governs landing; do not revive the obsolete owner/model hold. |
+| D-274 | Historical pause attribution, 9/10 | Routine decomposition is not owner-paused; retain the recorded correction. |
+| D-275 | Active cost/isolation constraints, routing amended, 9/10 | Existing sandbox acceptance, not a paid second container or status note, supplies proof. |
+| D-276 | Active audited-boundary principle, 9/10 | Existing component/source checks retain genuine behavior-only imports. |
+| D-277 | Active truth constraint, design/role amended, 10/10 | Promise no unimplemented person, response time or notification service. |
+
+- Action: execute D-373 (6) on the existing build row, retain the release dependency and source false flag, and clear only the obsolete dependency report through the official route. Human: a seeker/referrer opening a job wants original duties and fears stale or mismatched text; effort reduction (Fogg B = MAP) and uncertainty reduction (Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`) require actual readable content and honest fallback. Strongest counterargument: a fresh carrier supplies no missing runtime; source, provider, UI, exact CI and canonical acceptance remain explicit unfinished work. No new policy, D-ID, price, money, identity, schema, dependency, legal, provider setting or activation.
+- Cursor: D-278; historical qualifications and prior review debt remain. This is not a platform-wide or full-description 10/10 acceptance claim.
+

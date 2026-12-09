@@ -2893,3 +2893,36 @@ remain unverified; no new runtime test pass is claimed by this documentation.
 Affects tasks: LANDING-global-trust. Growth loops L1/L4; retain existing
 consent-respecting conversion and paid-send measures. No queue promotion, new
 product approval, money/login/legal/schema/deploy change or spending permission.
+
+## December 9 full-description release dependency recovery (D-200/D-202/D-373 (6))
+
+Official unblock `GPT-6.1 Sol · b589` (`9462de23a`) checked main
+`2241271122e3e4792e42158ba4323a5356d30c4c`, the actual sources, current packet
+and [merged PR #2280](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2280).
+Its final head `b7803661851c8485fc882933fa630faa928817db` merged as
+`f8ef9af5ae617bd540ab97df6739e0642f9e1313` on December 7. It supplies the
+shared contract, safe-content converter and read-only store, while its own
+handoff explicitly leaves the reader/cache service, route and client integration
+unfinished. Main has no description route or UI mount, and
+`JOB_FULL_DESCRIPTION_ENABLED=false`; foundation CI proves no complete release.
+
+The build row still names the deleted, merged carrier, so the picker can count
+the prerequisite done despite its missing runtime. Apply D-373 (6): change only
+the existing build row's carrier to the checked-absent, unclaimed
+`agent/queue/search-full-description-runtime-20261209`, and check both existing
+rows through D-480. Retain IDs, FIFO positions, statuses, lanes, ownership and
+dependencies. Published foundations and predecessor unpublished work survive;
+only a normal picker claim authorizes the remaining build.
+
+The release's dependency-only report is resolved by this routing correction,
+not by enabling the feature or parking an agent-buildable prerequisite with the
+owner. `SEARCH-full-description-release` stays `todo` and waits on the unchanged
+`SEARCH-full-description` output dependency. Source permissions, sanitization,
+eligibility/cache/API/UI and fallback proof, exact required CI, 1280/390/320
+captures, canonical verification and the scoped 24-hour watch remain unverified
+release obligations. The December 6 workspace ruling grants no expanded scope.
+
+This executes existing authority without a new D-ID, policy, runtime, schema,
+provider/account setting, money, legal, login, switch or spending change.
+Affects tasks: SEARCH-full-description, SEARCH-full-description-release.
+

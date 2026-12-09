@@ -581,7 +581,7 @@ Handoff: [draft #2112](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/211
 
 ### SEARCH-full-description (Tier 2, D-465 (6), switch `JOB_FULL_DESCRIPTION_ENABLED`, off)
 
-**Status:** GPT-6.1 Sol · 5a8f — takeover 2026-12-07, MAKE GREEN PR #2280; integrating main `cae466245`, checked through D-478. Published shared-contract and safe-content-converter checkpoints retained; flag false; full-description feature incomplete, reader/provider/API/UI/required CI/captures/release unverified.
+**Status:** foundation-only [PR #2280](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2280) merged as `f8ef9af5ae`; remaining runtime continues through the picker on unclaimed `agent/queue/search-full-description-runtime-20261209` (D-373 (6), checked D-480). Flag false; provider/cache/API/UI/captures and release remain unverified; prior checkpoints below are retained.
 
 Planned dark path under construction: the job detail panel (`/jobs`, catalog-backed company pages) must show the stored summary at once, then the full description from that job's own posting:
 1. Public `GET /api/jobs/:id/description` accepts only positive safe-integer numeric catalog IDs, never a user-supplied URL, provider token or standalone discovered-job string ID. Before any provider read or cached response, require an open catalog job, a listed company and a verified source belonging to that same company. Off must answer 404 before store/provider work; cached content never bypasses current eligibility.
@@ -589,6 +589,34 @@ Planned dark path under construction: the job detail panel (`/jobs`, catalog-bac
 3. Reduce provider content to a validated safe text AST of headings, paragraphs and lists. Return no raw HTML, scripts, styles, images, forms or outside links. Use a bounded 15-minute process cache and singleflight for concurrent reads; no full-text database persistence or per-catalog-job storage growth. Keep the per-IP 60/minute limit and public 15-minute cache contract.
 4. Show "From <Company>'s careers site · updated <time>" using the actual source/read time, and always preserve the labelled summary and "Apply on the careers site". Loading, slow, failed, offline and removed-posting states must explain the result plainly without invented text or freshness. The existing referral entry and employer identity remain intact.
 5. Agents receive the same safe text/provenance in public JSON (D-443), with no new grant, private field or write. Standalone discovered jobs currently have string IDs and no catalog handoff; this build does not automatically cover them.
+
+#### December 9 release unblock and unfinished-build recovery (D-200/D-373 (6))
+
+On main `2241271122e3e4792e42158ba4323a5356d30c4c`, the shared contract,
+safe-content converter and read-only store are present. [PR #2280](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2280)
+merged head `b7803661851c8485fc882933fa630faa928817db` as
+`f8ef9af5ae617bd540ab97df6739e0642f9e1313` on December 7. Its own handoff
+explicitly leaves the guarded reader, cache/service, route and client integration
+unfinished. Those modules and the API/UI mounts remain absent; the source switch
+is false. Required CI on the foundation is not proof of the complete feature.
+
+The original build carrier is deleted, so retaining it would let merged-PR
+evidence mark the unfinished build done. Give only the existing
+`SEARCH-full-description` row the fresh, unclaimed carrier
+`agent/queue/search-full-description-runtime-20261209`, checked absent on origin.
+Retain task IDs, FIFO positions, statuses, lanes, ownership and dependencies;
+preserve all published foundations and never copy predecessor unpublished work.
+The normal picker must assign runtime work; this unblock claims no build.
+
+`SEARCH-full-description-release` remains `todo`, waiting for the actual build
+through its unchanged output dependency. Clear the obsolete dependency-only block
+through the official unblock report, not an owner hold, a forced completion or
+a flag flip. D-452/D-465/D-469 source permission, eligibility before cached text,
+bounded fifteen-minute cache/singleflight, safe AST, mounted API/UI with summary
+and Apply fallback, exact CI, 1280/390/320 captures, canonical verification and
+the scoped 24-hour watch remain required. No runtime, provider permission, money,
+identity, legal, schema, dependency or activation change is made here.
+
 
 #### December 6 takeover continuation — GPT-6.1 Sol · e30b
 
@@ -1095,7 +1123,8 @@ The production build also passed. Integrated full CI, canonical captures and
 the 24-hour watch remain pending until their actual results are recorded.
 
 ## Status
-- SEARCH-full-description: GPT-6.1 Sol · 5a8f — takeover 2026-12-07, MAKE GREEN PR #2280; integrating main `cae466245`, checked through D-478. Published shared-contract and safe-content-converter checkpoints retained; flag false; full-description feature incomplete, reader/provider/API/UI/required CI/captures/release unverified.
+- SEARCH-full-description: foundation-only #2280 merged `f8ef9af5ae`; remaining runtime registered on fresh unclaimed `agent/queue/search-full-description-runtime-20261209` under D-373 (6), checked D-480; source false, provider/cache/API/UI/CI/captures/release unverified.
+- SEARCH-full-description-release: unblock — GPT-6.1 Sol · b589 — 2026-12-09 — claim `9462de23a`, [#2280](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2280) foundation preserved; existing build carrier corrected, unchanged release dependency retained; runtime and activation unverified, flag false.
 - SEARCH-careers-site-release: make green — GPT-6.1 Sol · cc3a — 2026-12-06 — takeover `0a833c3dd` on [draft #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), integrating main `af18cfb00` and preserving both packet updates; switch false, exact-head CI/source matrix/UI/canonical/24 h acceptance unverified.
 - SEARCH-careers-site-release: in progress — GPT-6.1 Sol · ea07 — 2026-12-05 — [draft PR #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), source `7495dffa8`, [CI 47531757638 green](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47531757638); 57-attempt audit incomplete (complete JobPosting/restricted-linked-unread missing); switch false, UI/canonical/24 h acceptance unverified.
 - SEARCH-careers-site-release: in progress — Cline GPT-6 · 63e0 — 2026-12-05 — continuation `a10d7b489`, integrated main `c5b761ecc` at `4bc078c40`; 156 focused tests/typecheck/build pass; audit provenance and receipt preservation repaired, source matrix/canonical captures/24 h acceptance remain unverified, switch false.
