@@ -16601,7 +16601,7 @@
       "tier": 3,
       "lane": "rsearch-privacy-draft",
       "branch": "agent/queue/rsearch-privacy-draft",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-480",
       "dependsOn": [
         "RSEARCH-contracts"
@@ -16611,7 +16611,7 @@
         "docs/plans/REFERRER-search.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (4), checked through D-480: draft-only exact feature sentence and §05 placement plus allow-listed card/filter, verified-employer/exclusion, revocation and processor review are in REFERRER-search.md. No TrustPrivacy.tsx edit or activation. RSEARCH-privacy-text retains the founder approval and inventory-confirmed Azure disclosure question; runtime, legal publication and release proof stay separate."
+      "note": "D-475 (4), checked through D-480: draft preparation merged in PR #2376 as 187b427fc; complete CI 48197230710 on integrated head 958c290ad passed. Exact sentence/§05 placement, bounded visibility and processor review are in REFERRER-search.md. No TrustPrivacy.tsx edit or activation. RSEARCH-privacy-text retains founder approval and the inventory-confirmed Azure disclosure question; runtime, legal publication and release proof stay separate."
     },
     {
       "row": "ROADMAP",
