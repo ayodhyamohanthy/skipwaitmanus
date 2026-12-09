@@ -414,6 +414,205 @@
       "syncedTo": "D-480",
       "status": "todo",
       "epic": "FIRSTVISIT-fixes",
+      "id": "FIRSTVISIT-signin-landing",
+      "title": "Every seeker sign-in entry lands where its page asked or on search, never on pricing",
+      "tier": 1,
+      "lane": "firstvisit-signin",
+      "branch": "agent/queue/firstvisit-signin-landing",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md",
+        "client/src/pages/goal/sign-in/",
+        "client/src/pages/GoalSignIn.tsx",
+        "server/_core/workosAuth.ts",
+        "shared/authReturnTo.ts"
+      ],
+      "note": "Packet §2.12."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "FIRSTVISIT-pricing-consistency",
+      "title": "/plans, /pricing, /premium, the free tier and /developers say the same true thing about what is on sale",
+      "tier": 1,
+      "lane": "firstvisit-pricing",
+      "branch": "agent/queue/firstvisit-pricing-consistency",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md",
+        "client/src/pages/PlansV2.tsx",
+        "client/src/components/plans/",
+        "client/src/pages/goal/developers/",
+        "client/src/pages/goal/premium/",
+        "client/src/pages/goal/pricing/",
+        "shared/planFamily.ts",
+        "shared/moneyCopy.ts"
+      ],
+      "note": "Packet §2.13. No price changes (D-219)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "FIRSTVISIT-job-levels",
+      "title": "Job levels fit the role (1,169 Entry vs 7 Mid; an account executive is not junior), so requests are charged at the right level",
+      "tier": 1,
+      "lane": "firstvisit-levels",
+      "branch": "agent/queue/firstvisit-job-levels",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md",
+        "shared/jobLevel.ts",
+        "shared/jobLevel.test.ts",
+        "server/jobSources/sync.ts",
+        "scripts/relevel-catalog.ts"
+      ],
+      "note": "Packet §2.14. Money: charged by level."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "FIRSTVISIT-demo-isolation",
+      "title": "Prove demo and real accounts never see each other's requests; show the demo account's real company",
+      "tier": 1,
+      "lane": "firstvisit-demo-isolation",
+      "branch": "agent/queue/firstvisit-demo-isolation",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md",
+        "server/sandbox*.ts",
+        "server/db.ts",
+        "server/db.sandboxIsolation.test.ts",
+        "client/src/pages/goal/referrer-home/"
+      ],
+      "note": "Packet §2.15. D-393."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "FIRSTVISIT-employer-brands",
+      "title": "The employer page stops listing 38 brands as 'Companies on skipwait.me'",
+      "tier": 2,
+      "lane": "firstvisit-brands",
+      "branch": "agent/queue/firstvisit-employer-brands",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md",
+        "client/src/pages/goal/for-companies/GoalForCompanies.tsx",
+        "shared/landingContent.ts"
+      ],
+      "note": "Packet §2.17. D-323."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "FIRSTVISIT-location-facets",
+      "title": "One filter option per place (Dublin), no 'LOCATION' placeholder",
+      "tier": 2,
+      "lane": "firstvisit-location",
+      "branch": "agent/queue/firstvisit-location-facets",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md",
+        "server/jobPlaces.ts",
+        "server/jobPlaceFilter.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobSources/sync.ts"
+      ],
+      "note": "Packet §2.18. Coordinate with LOC-job-places."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "FIRSTVISIT-company-cls",
+      "title": "Company pages stop jumping on phones (CLS 0.275 to under 0.1)",
+      "tier": 2,
+      "lane": "firstvisit-cls",
+      "branch": "agent/queue/firstvisit-company-cls",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md",
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/pages/explore/"
+      ],
+      "note": "Packet §2.19."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "FIRSTVISIT-demo-accounts",
+      "title": "Demo accounts show one clean journey ending in Referred instead of 88 withdrawn requests and 99 alerts",
+      "tier": 2,
+      "lane": "firstvisit-demo-accounts",
+      "branch": "agent/queue/firstvisit-demo-accounts",
+      "dependsOn": [
+        "FIRSTVISIT-demo-isolation"
+      ],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md",
+        "scripts/seed-test-accounts.ts",
+        "scripts/reset-demo-accounts.ts"
+      ],
+      "note": "Packet §2.16. Sandbox only."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-discovery-ranking",
       "title": "Worldwide discovery picks the parent company (Amazon, not amazon.it) and stops showing slug-only boards with zero jobs as listed",
       "tier": 2,
@@ -576,6 +775,145 @@
       "syncedTo": "D-480",
       "status": "todo",
       "epic": "FIRSTVISIT-fixes",
+      "id": "FIRSTVISIT-polish",
+      "title": "One name for a sent request, a full-width My referrals on laptops, a referrer-appropriate invite page, and a true email-settings line",
+      "tier": 2,
+      "lane": "firstvisit-polish",
+      "branch": "agent/queue/firstvisit-polish",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md",
+        "client/src/pages/Ask.tsx",
+        "client/src/components/referrer-home/referrerData.ts",
+        "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
+        "client/src/pages/goal/settings/NotificationsSection.tsx",
+        "client/src/pages/goal/requests/"
+      ],
+      "note": "Packet §2.11."
+    },
+    {
+      "id": "D-099-bonus-release",
+      "title": "Turn on sourced employer referral-programme fact line on company pages (BONUS_PAGES_ENABLED & VITE_BONUS_PAGES true) after sandbox QA and 24 h Sentry watch (D-099, D-374, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/D-099-bonus-pages.md",
+      "tier": 2,
+      "lane": "d099-bonus-release",
+      "branch": "agent/queue/d099-bonus-release",
+      "status": "todo",
+      "syncedTo": "D-475",
+      "dependsOn": [
+        "D-099-bonus-pages",
+        "D-099-bonus-line"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "wrangler.jsonc (switch only)",
+        ".github/workflows/deploy-pages.yml (switch only)",
+        ".env.example",
+        "server/configContract.test.ts",
+        "design/goal-ui/captures/bonus-release/**",
+        "docs/plans/D-099-bonus-pages.md",
+        "docs/plans/assignments.json",
+        "docs/PRD.md",
+        "AGENTS.md"
+      ],
+      "note": "D-475 (5): D-099-bonus-pages (#1594) and D-099-bonus-line (#1581) both merged with flags off. Proves D-374 (neutral sourced fact on /explore/:slug only, /bonuses stays 404, not in sitemap), sets BONUS_PAGES_ENABLED and VITE_BONUS_PAGES true, captures 1280/390 and watches Sentry 24 h."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "REFERRER-why-bonus",
+      "title": "Referrer sign-up and home show the employer's own referral-bonus fact, plus a private referred/interview/hired/bonus-due tracker",
+      "tier": 2,
+      "lane": "referrer-why",
+      "branch": "agent/queue/referrer-why-bonus",
+      "dependsOn": [
+        "D-099-bonus-release"
+      ],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md",
+        "client/src/pages/goal/referrer-home/",
+        "client/src/pages/ReferrerSetup.tsx",
+        "client/src/components/bonus/",
+        "server/referralBonusRoutes.ts"
+      ],
+      "note": "Packet §2d (1). Never a SkipWait payout (D-055)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "syncedTo": "D-474",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "REFER-packet",
+      "title": "Referral packet: after accepting, the referrer gets every field their company's referral form asks for, each with a copy button, the resume and a two-line why, beside Mark as referred (D-456)",
+      "tier": 2,
+      "lane": "refer-packet",
+      "branch": "agent/queue/refer-packet",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/referrer/ReferralPacket.tsx",
+        "client/src/components/referrer/ReferralPacket.test.tsx",
+        "shared/referralPacket.ts",
+        "shared/referralPacket.test.ts",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.packet.test.tsx",
+        "design/goal-ui/captures/refer-packet/**",
+        ".env.example",
+        "AGENTS.md",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/plans/assignments.json",
+        "docs/plans/TOP-features.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
+      ],
+      "note": "Switch REFERRAL_PACKET_ENABLED off. Existing accepted-view name/job link/original note/files only; absent contact fields omitted. Current accepting account and active linked attachments required; default-off mount/proof/docs added under D-370 full edit rights. No new privacy field/API/schema. Metric: median accept-to-Referred time."
+    },
+    {
+      "id": "REFER-packet-release",
+      "title": "Turn on the post-accept Referral packet (REFERRAL_PACKET_ENABLED true) after 1280/390/320 captures, access-loss proof and 24 h Sentry watch (D-456, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/TOP-features.md",
+      "tier": 2,
+      "lane": "refer-packet-release",
+      "branch": "agent/queue/refer-packet-release",
+      "status": "todo",
+      "syncedTo": "D-475",
+      "dependsOn": [
+        "REFER-packet"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/referralPacket.ts",
+        "shared/referralPacket.test.ts",
+        "design/goal-ui/captures/refer-packet/**",
+        "docs/plans/TOP-features.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md"
+      ],
+      "note": "D-475 (5). Flips REFERRAL_PACKET_ENABLED = true after REFER-packet lands, proves zero fields before acceptance or after lapse/block, captures 1280/390/320 and watches Sentry 24 h. Rollback: REFERRAL_PACKET_ENABLED = false."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-packet-contact",
       "title": "Seeker-chosen email, phone and LinkedIn revealed only to the accepting referrer, for their employer's form (switch off)",
       "tier": 1,
@@ -607,25 +945,381 @@
       "syncedTo": "D-480",
       "status": "todo",
       "epic": "FIRSTVISIT-fixes",
-      "id": "FIRSTVISIT-polish",
-      "title": "One name for a sent request, a full-width My referrals on laptops, a referrer-appropriate invite page, and a true email-settings line",
+      "id": "REFER-endorsement-draft",
+      "title": "A drafted endorsement note the referrer edits and copies after accepting",
       "tier": 2,
-      "lane": "firstvisit-polish",
-      "branch": "agent/queue/firstvisit-polish",
-      "dependsOn": [],
+      "lane": "refer-endorsement",
+      "branch": "agent/queue/refer-endorsement-draft",
+      "dependsOn": [
+        "REFER-packet"
+      ],
       "owns": [
         "docs/plans/FIRSTVISIT-fixes.md",
         "docs/plans/assignments.json",
         "docs/DECISIONS.md",
         "docs/KIT_V4_BUILD_PLAN.md",
         "AGENTS.md",
-        "client/src/pages/Ask.tsx",
-        "client/src/components/referrer-home/referrerData.ts",
-        "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
-        "client/src/pages/goal/settings/NotificationsSection.tsx",
-        "client/src/pages/goal/requests/"
+        "shared/endorsementDraft.ts",
+        "shared/endorsementDraft.test.ts",
+        "client/src/components/referrer/ReferralPacket.tsx"
       ],
-      "note": "Packet §2.11."
+      "note": "Packet §2d (2). Template now, AI after OPS-ai-model-on."
+    },
+    {
+      "id": "WARM-ui",
+      "title": "Warm path finder: /warm-paths goal screen with explicit consent, zero-upload browser matching, BYOR link copy and instant memory wipe (D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/WARM-path-finder.md",
+      "tier": 1,
+      "lane": "warm-ui",
+      "branch": "agent/queue/warm-ui",
+      "status": "todo",
+      "syncedTo": "D-477",
+      "dependsOn": [
+        "WARM-contracts"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/warm-paths/GoalWarmPaths.tsx",
+        "client/src/pages/goal/warm-paths/warmPaths.test.tsx",
+        "client/src/App.tsx",
+        "functions/_middleware.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/GOAL_UI_MIGRATION.md",
+        "docs/plans/WARM-path-finder.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-475 (3), packet §2.2. Zero contact names or emails leave the browser or enter storage; seeker copies their own BYOR / coverage link per matched company."
+    },
+    {
+      "id": "WARM-path-finder",
+      "title": "Release Warm Path Finder (WARM_PATH_FINDER_ENABLED true) after Chromium zero-network-leak proof, 1280/390/320 captures and 24 h Sentry watch (v2, D-426, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/WARM-path-finder.md",
+      "tier": 1,
+      "lane": "warm-path-finder",
+      "branch": "agent/queue/warm-path-finder",
+      "status": "todo",
+      "syncedTo": "D-475",
+      "dependsOn": [
+        "WARM-contracts",
+        "WARM-ui"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/warmPathFinder.ts",
+        "shared/warmPathFinder.test.ts",
+        "design/goal-ui/captures/warm-path-finder/**",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/WARM-path-finder.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-475 (3) retained release carrier. Flips WARM_PATH_FINDER_ENABLED = true after verifying 0 contact bytes transmitted over HTTP, 1280/390/320 captures and 24 h Sentry watch."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "architect",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "WARM-sources",
+      "title": "Who you already know: college and past-employer matches beside LinkedIn connections, on-device",
+      "tier": 1,
+      "lane": "warm-sources",
+      "branch": "agent/queue/warm-sources",
+      "dependsOn": [
+        "WARM-ui"
+      ],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md"
+      ],
+      "note": "Packet §2d (3). Architect: write the packet first."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "SKIPPY-surface",
+      "title": "Link Skippy from the seeker's main screens and turn assistant access on once its gates pass",
+      "tier": 2,
+      "lane": "skippy-surface",
+      "branch": "agent/queue/skippy-surface",
+      "dependsOn": [
+        "OPS-ai-model-on"
+      ],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md",
+        "client/src/pages/explore/",
+        "client/src/pages/goal/requests/",
+        "client/src/components/AccountMenu.tsx"
+      ],
+      "note": "Packet §2d (4). D-201 gates."
+    },
+    {
+      "id": "OUTCOME-contracts",
+      "title": "Lock private participant outcome schemas, aggregation rules and default-off switch (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-contracts",
+      "branch": "agent/queue/outcome-contracts",
+      "status": "todo",
+      "syncedTo": "D-478",
+      "dependsOn": [],
+      "owns": [
+        "shared/referralOutcomes.ts",
+        "shared/referralOutcomes.test.ts",
+        "server/referralOutcomeContracts.test.ts",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Strict independent report/replay/privacy contracts and exact additive DDL blueprint before migration. No lifecycle, money, identity or activation change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-migration",
+      "title": "Add durable participant outcome receipts with apply-twice and production checksum proof (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-migration",
+      "branch": "agent/queue/outcome-migration",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/*_referral_outcomes.sql",
+        "e2e/referral-outcomes-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Allocate next free number against main/open reservations; guarded additive table, uniqueness/FK/check/drift tests and actual production application before schema-dependent landing. No number reserved by planning.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-storage",
+      "title": "Persist independent outcome reports with epoch authorization, durable replay and private counts (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-storage",
+      "branch": "agent/queue/outcome-storage",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-migration"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/referralOutcomeStore.ts",
+        "server/referralOutcomeStore.test.ts",
+        "server/referralOutcomeEligibility.ts",
+        "server/referralOutcomeEligibility.test.ts",
+        "server/companyOutcomeCounts.ts",
+        "server/companyOutcomeCounts.test.ts",
+        "e2e/referral-outcomes-store.e2e.ts",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Migration/checksum first. Request-lock authorization and actor revisions; latest reports before consent filtering, canonical deduplication, three-seeker/three-referrer public bucket floors. No lifecycle/ledger/grant/email mutation.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-api",
+      "title": "Mount default-off participant outcome and anonymous company-count endpoints (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-api",
+      "branch": "agent/queue/outcome-api",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-storage"
+      ],
+      "owns": [
+        "server/referralOutcomeRoutes.ts",
+        "server/referralOutcomeRoutes.test.ts",
+        "server/_core/index.ts",
+        "server/referrerSessionGate.ts",
+        "server/referrerSessionGate.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fresh proof only for referrer actor; preserve seeker path. Strict origin/schema, neutral denial, no-store and private projection. Existing progress/identity/money behavior unchanged; switch remains false.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-ui",
+      "title": "Connect independent private reports and consented company facts to existing conversations (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-ui",
+      "branch": "agent/queue/outcome-ui",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-api"
+      ],
+      "owns": [
+        "client/src/components/outcomes/",
+        "client/src/pages/ReferralConversation.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/SeekerConversation.goal.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+        "client/src/pages/referralConversation.outcomes.test.tsx",
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/pages/explore/companyOutcomes.test.tsx",
+        "design/goal-ui/captures/referral-outcomes/",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "GoalSheet with unchecked sharing/aggregate consent, correct/remove/retry, server eligibility and actor cache clearing; preserve native lifecycle and request CTAs. Real 1280/390 captures, flag stays false.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-qa",
+      "title": "Prove outcome privacy, concurrency, recovery and unchanged money/access in sandbox (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-qa",
+      "branch": "agent/queue/outcome-qa",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-ui"
+      ],
+      "owns": [
+        "e2e/referral-outcomes.e2e.ts",
+        "scripts/live-qa-referral-outcomes.mjs",
+        ".github/workflows/live-qa.yml",
+        "docs/qa/referral-outcomes.md",
+        "design/goal-ui/captures/referral-outcomes/",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Real MySQL and composed D-393 demo journeys; independent reports, threshold/consent revocation, replay, block and epoch denials; native lifecycle/ledger/grants/notifications unchanged. No production activation.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "OUTCOME-tracking",
+      "title": "Private referral outcomes and per-company counts at 3 or more (v1.1, D-426)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/OUTCOME-tracking.md",
+      "tier": 1,
+      "lane": "outcome-tracking",
+      "branch": "agent/queue/outcome-tracking",
+      "status": "todo",
+      "syncedTo": "D-431",
+      "dependsOn": [
+        "OUTCOME-qa"
+      ],
+      "owns": [
+        "shared/referralOutcomes.ts (switch only)",
+        "shared/referralOutcomes.test.ts",
+        "docs/plans/OUTCOME-tracking.md",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/assignments.json",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "AGENTS.md",
+        "docs/BUGFREE_GATE.md",
+        "docs/qa/referral-outcomes.md",
+        "design/goal-ui/captures/referral-outcomes/"
+      ],
+      "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access.",
+      "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "PROOF-public",
+      "title": "Public accept rate, response time, referrals completed and consented stories, each sourced and dated",
+      "tier": 2,
+      "lane": "proof-public",
+      "branch": "agent/queue/proof-public",
+      "dependsOn": [
+        "OUTCOME-tracking"
+      ],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md",
+        "shared/publicProof.ts",
+        "server/publicProofRoutes.ts",
+        "client/src/pages/goal/home/"
+      ],
+      "note": "Packet §2d (5). D-088, D-426 floors."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "architect",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "VOUCH-evidence",
+      "title": "Evidence for vouching for a stranger: verified past employers, work samples, an AI résumé-vs-job brief, an optional intro call",
+      "tier": 1,
+      "lane": "vouch-evidence",
+      "branch": "agent/queue/vouch-evidence",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md"
+      ],
+      "note": "Packet §2d (6). Architect: write the packet first."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-480",
+      "status": "architect",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "ALERTS-channels",
+      "title": "Alerts beyond email: Slack/Teams, WhatsApp (paid: owner approves spend)",
+      "tier": 1,
+      "lane": "alerts-channels",
+      "branch": "agent/queue/alerts-channels",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md"
+      ],
+      "note": "Packet §2d (7). Architect; D-031/D-428."
     },
     {
       "id": "FEEDBACK-contracts",
@@ -2059,64 +2753,6 @@
       ],
       "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion. December 7 carrier recovery (D-200/D-373 (6), checked through D-478): agent/queue/reach-dashboard carries composed proof and this queue correction only; merging its PR is not feature completion. Remaining release work stays todo on agent/queue/reach-dashboard-release, pending REACH-ui completion and every existing release gate; collection remains off. D-450 (5) invite-count acceptance is pending: retained release owner must register subsequent file-owned contract/attribution-backend/UI-proof children in this packet to establish authoritative arrival times, canonical-person deduplication, channel coverage and both private weekly arrival counts before release/completion. Current strict search report/proof does not implement these counts; incomplete attribution is unavailable, never zero.",
       "epic": "ROADMAP"
-    },
-    {
-      "row": "ROADMAP",
-      "packet": "docs/plans/TOP-features.md",
-      "syncedTo": "D-474",
-      "status": "todo",
-      "epic": "ROADMAP",
-      "id": "REFER-packet",
-      "title": "Referral packet: after accepting, the referrer gets every field their company's referral form asks for, each with a copy button, the resume and a two-line why, beside Mark as referred (D-456)",
-      "tier": 2,
-      "lane": "refer-packet",
-      "branch": "agent/queue/refer-packet",
-      "dependsOn": [],
-      "owns": [
-        "client/src/components/referrer/ReferralPacket.tsx",
-        "client/src/components/referrer/ReferralPacket.test.tsx",
-        "shared/referralPacket.ts",
-        "shared/referralPacket.test.ts",
-        "client/src/pages/conversation/ReferrerConversation.tsx",
-        "client/src/pages/conversation/ReferrerConversation.packet.test.tsx",
-        "design/goal-ui/captures/refer-packet/**",
-        ".env.example",
-        "AGENTS.md",
-        "docs/BRIEF.md",
-        "docs/PRD.md",
-        "docs/DECISIONS.md",
-        "docs/plans/DECISION-REVIEW.md",
-        "docs/plans/assignments.json",
-        "docs/plans/TOP-features.md",
-        "client/src/components/goal/goalBoundary.test.ts",
-        "client/src/test/goalPagesBoundary.test.ts",
-        "docs/plans/GOAL_UI_COVERAGE.md"
-      ],
-      "note": "Switch REFERRAL_PACKET_ENABLED off. Existing accepted-view name/job link/original note/files only; absent contact fields omitted. Current accepting account and active linked attachments required; default-off mount/proof/docs added under D-370 full edit rights. No new privacy field/API/schema. Metric: median accept-to-Referred time."
-    },
-    {
-      "id": "REFER-packet-release",
-      "title": "Turn on the post-accept Referral packet (REFERRAL_PACKET_ENABLED true) after 1280/390/320 captures, access-loss proof and 24 h Sentry watch (D-456, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/TOP-features.md",
-      "tier": 2,
-      "lane": "refer-packet-release",
-      "branch": "agent/queue/refer-packet-release",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [
-        "REFER-packet"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "shared/referralPacket.ts",
-        "shared/referralPacket.test.ts",
-        "design/goal-ui/captures/refer-packet/**",
-        "docs/plans/TOP-features.md",
-        "docs/plans/assignments.json",
-        "AGENTS.md"
-      ],
-      "note": "D-475 (5). Flips REFERRAL_PACKET_ENABLED = true after REFER-packet lands, proves zero fields before acceptance or after lapse/block, captures 1280/390/320 and watches Sentry 24 h. Rollback: REFERRAL_PACKET_ENABLED = false."
     },
     {
       "id": "FLYWHEEL-colleague-invite",
@@ -3796,34 +4432,6 @@
         "docs/KIT_V4_BUILD_PLAN.md"
       ],
       "note": "D-374 (4), owner Nov 21: \"Drop the bonus lead\". Re-sync to D-374: keep the sourced figures, admin entry and report path the company-page fact line needs; drop the public /bonuses and /bonuses/:slug pages and their sitemap entries. Oct 23 owns reconciliation (coordinator): this row and D-048-p3-admin both switch client/src/pages/AdminOverview.tsx; the goal redesign lands first (whole-app mandate) and this row reconciles its bonus sections on top of the goal switch at activation (D-167 one-owner-per-file). D-163 packet (CEO): the owner's order is ideas 2 (BYOR), 1 (request-inbox link), 3 (this), after the demand list (D-089 (3), D-099); D-162 waived the demand-list gate for BYOR only, so this waits for all three. Figures are admin-entered from the employer's own domain only, stored in employer currency, stale after 365 days; one black commit to the referrer (supply, D-087); every route 404 while BONUS_PAGES_ENABLED is off. Tier 1 because it adds a migration (next free number at landing). It also waits for D-048-F-flags and D-048-F-routes, which own App.tsx and .env.example first (CEO, Oct 23). D-219/D-221 (Oct 26): cost lines follow the frozen banded model (one referral of the request's level band, spend source shown before sending; the L1-L10 to band mapping is open), never the superseded D-132 per-level credit cost. D-374 re-sync (2026-11-22): data, admin entry and report path only; no /bonuses pages or sitemap entries."
-    },
-    {
-      "id": "D-099-bonus-release",
-      "title": "Turn on sourced employer referral-programme fact line on company pages (BONUS_PAGES_ENABLED & VITE_BONUS_PAGES true) after sandbox QA and 24 h Sentry watch (D-099, D-374, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/D-099-bonus-pages.md",
-      "tier": 2,
-      "lane": "d099-bonus-release",
-      "branch": "agent/queue/d099-bonus-release",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [
-        "D-099-bonus-pages",
-        "D-099-bonus-line"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "wrangler.jsonc (switch only)",
-        ".github/workflows/deploy-pages.yml (switch only)",
-        ".env.example",
-        "server/configContract.test.ts",
-        "design/goal-ui/captures/bonus-release/**",
-        "docs/plans/D-099-bonus-pages.md",
-        "docs/plans/assignments.json",
-        "docs/PRD.md",
-        "AGENTS.md"
-      ],
-      "note": "D-475 (5): D-099-bonus-pages (#1594) and D-099-bonus-line (#1581) both merged with flags off. Proves D-374 (neutral sourced fact on /explore/:slug only, /bonuses stays 404, not in sitemap), sets BONUS_PAGES_ENABLED and VITE_BONUS_PAGES true, captures 1280/390 and watches Sentry 24 h."
     },
     {
       "id": "REASONS-coach-contracts",
@@ -15895,190 +16503,6 @@
       "note": "Owner answered D-433 (Dec 1): unfinished old-company work returns to colleagues via existing D-038 transitions at no new charge, old-company grants/threads/posts/unsent dispatch end, Referred history stays, one notice each. Release proves exactly that after its dependencies; switch off until then."
     },
     {
-      "id": "OUTCOME-contracts",
-      "title": "Lock private participant outcome schemas, aggregation rules and default-off switch (v1.1, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/OUTCOME-tracking.md",
-      "tier": 1,
-      "lane": "outcome-contracts",
-      "branch": "agent/queue/outcome-contracts",
-      "status": "todo",
-      "syncedTo": "D-478",
-      "dependsOn": [],
-      "owns": [
-        "shared/referralOutcomes.ts",
-        "shared/referralOutcomes.test.ts",
-        "server/referralOutcomeContracts.test.ts",
-        "docs/plans/OUTCOME-tracking.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Strict independent report/replay/privacy contracts and exact additive DDL blueprint before migration. No lifecycle, money, identity or activation change.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "OUTCOME-migration",
-      "title": "Add durable participant outcome receipts with apply-twice and production checksum proof (v1.1, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/OUTCOME-tracking.md",
-      "tier": 1,
-      "lane": "outcome-migration",
-      "branch": "agent/queue/outcome-migration",
-      "status": "todo",
-      "syncedTo": "D-431",
-      "dependsOn": [
-        "OUTCOME-contracts"
-      ],
-      "owns": [
-        "drizzle/deploy/*_referral_outcomes.sql",
-        "e2e/referral-outcomes-migration.e2e.ts",
-        "docs/KIT_V4_BUILD_PLAN.md",
-        "docs/plans/OUTCOME-tracking.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Allocate next free number against main/open reservations; guarded additive table, uniqueness/FK/check/drift tests and actual production application before schema-dependent landing. No number reserved by planning.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "OUTCOME-storage",
-      "title": "Persist independent outcome reports with epoch authorization, durable replay and private counts (v1.1, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/OUTCOME-tracking.md",
-      "tier": 1,
-      "lane": "outcome-storage",
-      "branch": "agent/queue/outcome-storage",
-      "status": "todo",
-      "syncedTo": "D-431",
-      "dependsOn": [
-        "OUTCOME-migration"
-      ],
-      "owns": [
-        "drizzle/schema.ts",
-        "server/schemaReconcile.ts",
-        "server/referralOutcomeStore.ts",
-        "server/referralOutcomeStore.test.ts",
-        "server/referralOutcomeEligibility.ts",
-        "server/referralOutcomeEligibility.test.ts",
-        "server/companyOutcomeCounts.ts",
-        "server/companyOutcomeCounts.test.ts",
-        "e2e/referral-outcomes-store.e2e.ts",
-        "docs/plans/OUTCOME-tracking.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Migration/checksum first. Request-lock authorization and actor revisions; latest reports before consent filtering, canonical deduplication, three-seeker/three-referrer public bucket floors. No lifecycle/ledger/grant/email mutation.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "OUTCOME-api",
-      "title": "Mount default-off participant outcome and anonymous company-count endpoints (v1.1, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/OUTCOME-tracking.md",
-      "tier": 1,
-      "lane": "outcome-api",
-      "branch": "agent/queue/outcome-api",
-      "status": "todo",
-      "syncedTo": "D-431",
-      "dependsOn": [
-        "OUTCOME-storage"
-      ],
-      "owns": [
-        "server/referralOutcomeRoutes.ts",
-        "server/referralOutcomeRoutes.test.ts",
-        "server/_core/index.ts",
-        "server/referrerSessionGate.ts",
-        "server/referrerSessionGate.test.ts",
-        "AGENTS.md",
-        "docs/PRD.md",
-        "docs/plans/OUTCOME-tracking.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Fresh proof only for referrer actor; preserve seeker path. Strict origin/schema, neutral denial, no-store and private projection. Existing progress/identity/money behavior unchanged; switch remains false.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "OUTCOME-ui",
-      "title": "Connect independent private reports and consented company facts to existing conversations (v1.1, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/OUTCOME-tracking.md",
-      "tier": 1,
-      "lane": "outcome-ui",
-      "branch": "agent/queue/outcome-ui",
-      "status": "todo",
-      "syncedTo": "D-431",
-      "dependsOn": [
-        "OUTCOME-api"
-      ],
-      "owns": [
-        "client/src/components/outcomes/",
-        "client/src/pages/ReferralConversation.tsx",
-        "client/src/pages/conversation/SeekerConversation.tsx",
-        "client/src/pages/conversation/ReferrerConversation.tsx",
-        "client/src/pages/conversation/SeekerConversation.goal.test.tsx",
-        "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
-        "client/src/pages/referralConversation.outcomes.test.tsx",
-        "client/src/pages/ExploreCompany.tsx",
-        "client/src/pages/explore/companyOutcomes.test.tsx",
-        "design/goal-ui/captures/referral-outcomes/",
-        "docs/plans/OUTCOME-tracking.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "GoalSheet with unchecked sharing/aggregate consent, correct/remove/retry, server eligibility and actor cache clearing; preserve native lifecycle and request CTAs. Real 1280/390 captures, flag stays false.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "OUTCOME-qa",
-      "title": "Prove outcome privacy, concurrency, recovery and unchanged money/access in sandbox (v1.1, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/OUTCOME-tracking.md",
-      "tier": 1,
-      "lane": "outcome-qa",
-      "branch": "agent/queue/outcome-qa",
-      "status": "todo",
-      "syncedTo": "D-431",
-      "dependsOn": [
-        "OUTCOME-ui"
-      ],
-      "owns": [
-        "e2e/referral-outcomes.e2e.ts",
-        "scripts/live-qa-referral-outcomes.mjs",
-        ".github/workflows/live-qa.yml",
-        "docs/qa/referral-outcomes.md",
-        "design/goal-ui/captures/referral-outcomes/",
-        "docs/plans/OUTCOME-tracking.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Real MySQL and composed D-393 demo journeys; independent reports, threshold/consent revocation, replay, block and epoch denials; native lifecycle/ledger/grants/notifications unchanged. No production activation.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "OUTCOME-tracking",
-      "title": "Private referral outcomes and per-company counts at 3 or more (v1.1, D-426)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/OUTCOME-tracking.md",
-      "tier": 1,
-      "lane": "outcome-tracking",
-      "branch": "agent/queue/outcome-tracking",
-      "status": "todo",
-      "syncedTo": "D-431",
-      "dependsOn": [
-        "OUTCOME-qa"
-      ],
-      "owns": [
-        "shared/referralOutcomes.ts (switch only)",
-        "shared/referralOutcomes.test.ts",
-        "docs/plans/OUTCOME-tracking.md",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/assignments.json",
-        "docs/PRD.md",
-        "docs/BRIEF.md",
-        "AGENTS.md",
-        "docs/BUGFREE_GATE.md",
-        "docs/qa/referral-outcomes.md",
-        "design/goal-ui/captures/referral-outcomes/"
-      ],
-      "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access.",
-      "epic": "ROADMAP"
-    },
-    {
       "id": "ALERTS-contracts",
       "title": "Seeker job & referrer-arrival digest: Zod contracts, RFC 8058 one-click unsubscribe HMAC and ALERTS_DIGEST_ENABLED = false (D-426, D-455, D-475)",
       "row": "ROADMAP",
@@ -16435,61 +16859,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "PR #2245: caller-memory CSV parser and exact directory/alias matching, ambiguity and own-employer exclusions, waiting order, safe errors and 5 MB/25k bounds. 99 focused tests + ES5 compile; isolated CI fixture 111.59 ms on f395e9c93. Final required CI gates landing. WARM-ui/release retain consent/composed-browser/activation acceptance; source switch false."
-    },
-    {
-      "id": "WARM-ui",
-      "title": "Warm path finder: /warm-paths goal screen with explicit consent, zero-upload browser matching, BYOR link copy and instant memory wipe (D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/WARM-path-finder.md",
-      "tier": 1,
-      "lane": "warm-ui",
-      "branch": "agent/queue/warm-ui",
-      "status": "todo",
-      "syncedTo": "D-477",
-      "dependsOn": [
-        "WARM-contracts"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "client/src/pages/goal/warm-paths/GoalWarmPaths.tsx",
-        "client/src/pages/goal/warm-paths/warmPaths.test.tsx",
-        "client/src/App.tsx",
-        "functions/_middleware.ts",
-        "scripts/seoRouteCoverage.test.ts",
-        "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
-        "docs/plans/GOAL_UI_COVERAGE.md",
-        "docs/plans/GOAL_UI_MIGRATION.md",
-        "docs/plans/WARM-path-finder.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-475 (3), packet §2.2. Zero contact names or emails leave the browser or enter storage; seeker copies their own BYOR / coverage link per matched company."
-    },
-    {
-      "id": "WARM-path-finder",
-      "title": "Release Warm Path Finder (WARM_PATH_FINDER_ENABLED true) after Chromium zero-network-leak proof, 1280/390/320 captures and 24 h Sentry watch (v2, D-426, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/WARM-path-finder.md",
-      "tier": 1,
-      "lane": "warm-path-finder",
-      "branch": "agent/queue/warm-path-finder",
-      "status": "todo",
-      "syncedTo": "D-475",
-      "dependsOn": [
-        "WARM-contracts",
-        "WARM-ui"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "shared/warmPathFinder.ts",
-        "shared/warmPathFinder.test.ts",
-        "design/goal-ui/captures/warm-path-finder/**",
-        "AGENTS.md",
-        "docs/PRD.md",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/WARM-path-finder.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-475 (3) retained release carrier. Flips WARM_PATH_FINDER_ENABLED = true after verifying 0 contact bytes transmitted over HTTP, 1280/390/320 captures and 24 h Sentry watch."
     },
     {
       "id": "OWNER-dec2-directions",

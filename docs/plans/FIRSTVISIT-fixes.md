@@ -58,9 +58,11 @@ Every money and deadline sentence must match what happens (D-153):
 - The sent screen says "once someone picks it up, it stays used" (`client/src/pages/explore/useAskComposer.tsx`), but in the owner's test the referral came back on withdrawal both after a pass and after accept-then-step-back. First establish which is right under D-147 (a decline keeps the charge spent) and D-038 (step-back releases). If code refunds a declined request on withdrawal, that is a money bug: fix the code to D-147 with ledger tests; otherwise fix the copy. Report either way with the ledger rows.
 - The step-back notice "If nobody picks it up, your credit comes back" (`server/db.ts` ~3809/3832) is false since no-expiry (D-174/D-411): say what really happens.
 - A request waiting since 26 Nov offers only Withdraw: show the honest state ("waiting for the first verified employee at <Company>"), the share-invite action (D-439) and Withdraw; no invented countdown.
+- The refund rule is one long legal sentence repeated on many screens: product screens get one plain sentence each (what happens to the referral, when), linking to the policy page. The policy pages' legal text is owner-controlled: change it only with his approval.
 - Sync `client/src/content/guides.ts`, `CancellationPolicy.tsx` and `RefundPolicy.tsx` only where they state behaviour, not legal terms (legal text is owner-controlled: flag any needed legal change as an owner question).
 
 ### 2.10 `FIRSTVISIT-inbox-alerts` (Tier 2)
+- "Open requests 0 of 3" shows beside 2 active requests: the count reads the same active set the list shows.
 - Seeker Inbox lists 89 withdrawn requests under "Waiting on them" (`client/src/pages/goal/inbox/GoalInbox.tsx`): withdrawn and closed requests leave active groups.
 - Referrer's empty Inbox says "Find a referrer": role-aware empty states.
 - Referrer has 118 unread alerts, mostly for withdrawn requests, and tapping one opens an empty page (`client/src/pages/goal/alerts/GoalAlerts.tsx`, notification writers): when a request is withdrawn, mark its referrer alerts resolved (read) and make a stale alert open a plain "This request was withdrawn" state, never an empty page.
@@ -72,9 +74,49 @@ Every money and deadline sentence must match what happens (D-153):
 - The invite page is locked "until your first paid invoice", which a referrer never has (`client/src/components/referrer-home/referrerData.ts`, `client/src/pages/goal/seeker-small/GoalShareHub.tsx`): referrers get the referrer invite, seekers the seeker copy.
 - Settings says email covers "Accepts and replies" (`client/src/pages/goal/settings/NotificationsSection.tsx`) but chat replies aren't emailed: make the line true now; `FIRSTVISIT-seeker-email-steps` updates it when reply email ships.
 
+## 2c. Fix now (owner's second live audit, Dec 9 2026)
+
+### 2.12 `FIRSTVISIT-signin-landing` (Tier 1, sign-in)
+A seeker sign-in landed on the pricing page. Reproduce every entry (landing, /explore, /ask, company page, email link, Google) and make each land where its page asked (PR #2383's `seekerSignInReturnTo`) or on /explore. Login rule unchanged (D-030/D-406).
+
+### 2.13 `FIRSTVISIT-pricing-consistency` (Tier 1, money copy)
+/plans shows Buy buttons, /pricing says checkout isn't switched on, /premium says extras are paused; the free tier says "verified card required" while the card switch (D-079) is off; /developers names Land and Concierge plans that no longer exist. Every pricing surface reads one source (`shared/planFamily.ts`, `docs/PRICING.md`, `BANDED_SALES_ENABLED`) and says the same true thing. No price changes (D-219, owner-reserved).
+
+### 2.14 `FIRSTVISIT-job-levels` (Tier 1, money)
+1,169 catalog roles are Entry/junior against 7 Mid-level; a Stripe account executive shows Entry/junior. Requests are charged by level, so this misprices. Fix `shared/jobLevel.ts` (title-first rules for non-engineering ladders: account executive, manager, lead, director) and re-level the catalog through the existing sync; publish the before/after level distribution. The quoted level stays the charged level (PR #2383).
+
+### 2.15 `FIRSTVISIT-demo-isolation` (Tier 1, privacy)
+The demo referrer's queue says "Verified · Stripe" though its company is reviewer.skipwait.me. Prove with tests and a live check that demo/sandbox logins can never see a real seeker's request and real referrers never see demo requests (D-393), and show the demo account's real company.
+
+### 2.16 `FIRSTVISIT-demo-accounts` (Tier 2)
+Demo accounts are buried under 88 withdrawn requests and 99 unread alerts, so a reviewer never sees a successful referral. Reset the sandbox accounts through the seed script (`scripts/seed-test-accounts.ts` family) to one clean, labelled demo journey ending in "Referred"; sandbox only, never real data (D-086/D-087).
+
+### 2.17 `FIRSTVISIT-employer-brands` (Tier 2, positioning)
+The employer page lists 38 brands under "Companies on skipwait.me", which reads as endorsement (D-323: name no employer, claim no approval). Replace with a neutral, true statement or a search box; no logos implying partnership.
+
+### 2.18 `FIRSTVISIT-location-facets` (Tier 2)
+"Dublin", "Dublin, IE", "Dublin, Ireland" and "LOCATION" appear as separate filter options. Facets group by the gazetteer place (`server/jobPlaces.ts`), drop placeholder values like "LOCATION" at sync, and keep raw text only for unresolved places. Coordinate with `LOC-job-places`.
+
+### 2.19 `FIRSTVISIT-company-cls` (Tier 2, performance)
+Company pages shift while loading on phones (CLS 0.275; target under 0.1). Reserve space for the logo, header, job list and optional facts; prove with a throttled-phone Lighthouse run before/after.
+
+## 2d. Build order (owner, Dec 9 2026)
+
+The queue now follows this order after the fix-now rows. Existing rows were moved up, not rewritten.
+1. **A reason to join.** `D-099-bonus-release` moved up, then `REFERRER-why-bonus`: the sourced "your employer may pay its own referral bonus" line on referrer sign-up and home, and a private tracker (referred, interview, hired, bonus due) on the referrer's own requests. Never a SkipWait payout (D-055); the tracker reuses `OUTCOME-*` reports when they land.
+2. **A one-minute referral.** `REFER-packet`, `REFER-packet-release`, `FIRSTVISIT-packet-contact` moved together, then `REFER-endorsement-draft`: a drafted endorsement note from the seeker's reasons and résumé that the referrer edits and copies; deterministic template now, AI wording once `OPS-ai-model-on` lands.
+3. **Who do you already know?** `WARM-ui`, `WARM-path-finder` moved up, then `WARM-sources` (architect): add college and past-employer matches next to LinkedIn connections, same on-device privacy rule.
+4. **Surface the AI already built.** `SKIPPY-surface`: link Skippy from the seeker's main screens and turn assistant access on, after its release gates pass (D-201) and `OPS-ai-model-on`.
+5. **Public proof.** `OUTCOME-*` moved up, then `PROOF-public`: accept rate, response time, referrals completed and consented stories, each with its live source and date (D-088) and k-anonymity floors (D-426).
+6. **Evidence for vouching.** `VOUCH-evidence` (architect): verified past employers (D-057), work samples (existing pinned work), an AI brief of résumé against job, an optional short intro call.
+7. **Alerts beyond email.** `PUSH-*` stays; `ALERTS-channels` (architect): Slack/Teams and WhatsApp. WhatsApp's business API is paid, so its spend goes to the owner (D-031, D-428).
+8. **Employers pay, seekers don't.** Not a row: it reverses frozen seeker pricing (D-219) and sells to employers, both owner-reserved. Owner question below.
+
 ## 3. Owner questions (not rows: frozen decisions)
 
 1. Deadline with automatic return, and no charge when an employee passes: reopens D-147 and D-174/D-411. Rated 7/10.
 2. One price instead of three bands: reopens D-219 frozen prices. Rated 5/10.
 3. Referrer sign-in with a work Google/Microsoft account: the referrer login rule is founder-locked (D-030, D-408).
-4. Turn on the AI model: `OPS-ai-model-on`, already waiting on the owner.
+4. Turn on the AI model: `OPS-ai-model-on`, already waiting on the owner. Build items 2 and 4 depend on it.
+5. Employers pay, seekers don't: a referral programme sold to companies that files accepted referrals into their hiring system. It reverses D-219 seeker pricing and needs D-323 positioning; rated 8/10 on the evidence that it removes the policy fear stopping employees, against the risk that employer sales are slow and SkipWait has no employer pipeline today.
+6. WhatsApp alerts: paid business API; approve a budget or skip.
