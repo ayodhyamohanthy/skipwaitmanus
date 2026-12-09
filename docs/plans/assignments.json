@@ -336,7 +336,7 @@
       "tier": 2,
       "lane": "ci-password-limiter-test-clock",
       "branch": "agent/queue/ci-password-limiter-test-clock",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-483",
       "dependsOn": [],
       "epic": "ROADMAP",
