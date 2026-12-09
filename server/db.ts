@@ -1360,13 +1360,18 @@ export async function getPrivateReferrerImpactSummary(userId: number): Promise<P
   const access = await getVerifiedWorkEmailAccess(userId);
   if (!access) throw new Error("Verify your company email to view your private impact");
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
-  const rows = await db.select({ status: referralRequests.status }).from(referralRequests).where(eq(referralRequests.referrerId, userId));
+  const rows = await db.select({ id: referralRequests.id, status: referralRequests.status }).from(referralRequests).where(eq(referralRequests.referrerId, userId));
   const statusCount = (status: ReferralStatus) => rows.filter(row => row.status === status).length;
   // Reply latency from the append-only transition log: claim instant vs the
   // referrer's first decision (approve, review, or pass) on the same ask.
   // Computed in JS from stored timestamps; null when nothing decided yet.
   const DECISION_ACTIONS = new Set(["approve", "review", "pass"]);
-  const trail = await db.select({ requestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, at: referralTransitionEvents.createdAt }).from(referralTransitionEvents).where(eq(referralTransitionEvents.actorUserId, userId));
+  const trail = await db.select({ requestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, at: referralTransitionEvents.createdAt }).from(referralTransitionEvents).where(eq(referralTransitionEvents.actorUserId, userId));
+  // FIRSTVISIT-hired-ending: a request this referrer accepted themselves and that has since closed is a hire (an
+  // accepted request closes only at the Hired milestone). It stays in their record instead of dropping out of every
+  // count; a closed request they only held, or a colleague accepted, counts nowhere (same rule as getPublicReferralImpact).
+  const acceptedByThisReferrer = new Set(trail.filter(event => event.resultingStatus === "approved").map(event => event.requestId));
+  const hired = rows.filter(row => row.status === "closed" && acceptedByThisReferrer.has(row.id)).length;
   const claimedAt = new Map<number, number>();
   const decidedAt = new Map<number, number>();
   for (const event of trail) {
@@ -1385,10 +1390,10 @@ export async function getPrivateReferrerImpactSummary(userId: number): Promise<P
   }
   return {
     reviewed: rows.length,
-    approved: statusCount("approved") + statusCount("intro_made") + statusCount("interview") + statusCount("offer"),
-    introductions: statusCount("intro_made") + statusCount("interview") + statusCount("offer"),
-    interviews: statusCount("interview") + statusCount("offer"),
-    offers: statusCount("offer"),
+    approved: statusCount("approved") + statusCount("intro_made") + statusCount("interview") + statusCount("offer") + hired,
+    introductions: statusCount("intro_made") + statusCount("interview") + statusCount("offer") + hired,
+    interviews: statusCount("interview") + statusCount("offer") + hired,
+    offers: statusCount("offer") + hired,
     repliedWithin3DaysPct: decided === 0 ? null : Math.round((within3Days / decided) * 100),
   };
 }
