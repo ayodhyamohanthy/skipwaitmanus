@@ -33,6 +33,11 @@ export async function probeOfficialCareers(io: BoardIo, company: DiscoveredCompa
     try {
       const page = await permittedCareerRead(io, url, "text");
       if (!page.ok) {
+        // The official address sends visitors to another site. That page is never read, but when the address is a
+        // careers board, the company itself has named its board.
+        const elsewhere = page.reason === "redirect_refused" && "location" in page ? page.location : undefined;
+        const target = elsewhere ? careerTargetOf(elsewhere) : null;
+        if (target) targets.set(target.boardUrl, { ...target, officialLink: true });
         if (!nothingToReadHere(page)) {
           incomplete = true;
           emit({ status: "failed", reason: page.reason });
@@ -40,16 +45,18 @@ export async function probeOfficialCareers(io: BoardIo, company: DiscoveredCompa
         return;
       }
       if (!("text" in page)) return;
-      const board = parseCareerPage(page.text, url, Date.now(), company);
-      const origin = new URL(url).origin;
+      // After a same-site redirect (/careers -> /careers/), links are relative to the page that answered.
+      const base = "finalUrl" in page && typeof page.finalUrl === "string" ? page.finalUrl : url;
+      const board = parseCareerPage(page.text, base, Date.now(), company);
+      const origin = new URL(base).origin;
       const token = company.domain.split(".")[0] ?? "";
       if (/https:\/\/[^/"'\s]+\.recruiteecdn\.com\//i.test(page.text)) targets.set(origin, { provider: "recruitee", token, boardUrl: origin, officialLink: true });
       if (/https:\/\/[^/"'\s]+\.teamtailor-cdn\.com\//i.test(page.text)) targets.set(origin, { provider: "teamtailor", token, boardUrl: origin, officialLink: true });
       if (board.jobs.length) {
-        structuredUrl ??= url;
+        structuredUrl ??= base;
         for (const job of board.jobs) structured.set(job.applyUrl, job);
       }
-      for (const link of pageLinks(page.text, url)) {
+      for (const link of pageLinks(page.text, base)) {
         const target = careerTargetOf(link);
         if (target) { targets.set(target.boardUrl, { ...target, officialLink: true }); continue; }
         const parsed = new URL(link);
