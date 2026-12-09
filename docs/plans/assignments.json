@@ -329,6 +329,26 @@
       "note": "Refs #2240, D-480 (4)(a). Reuse scripts/provenanceGitOutput.mjs (64 MiB cap) instead of bare 1 MiB execFileSync(\"git\") and add red-first >1.2 MiB large-registry violation regressions."
     },
     {
+      "id": "CI-password-limiter-test-clock",
+      "title": "The password sign-in and reset limiter tests count on a pinned clock, so required CI no longer fails when a run crosses a limiter window (#2249)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/CI-password-limiter-test-clock.md",
+      "tier": 2,
+      "lane": "ci-password-limiter-test-clock",
+      "branch": "agent/queue/ci-password-limiter-test-clock",
+      "status": "todo",
+      "syncedTo": "D-483",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/_core/passwordSignIn.test.ts",
+        "server/passwordReset.test.ts",
+        "docs/plans/CI-password-limiter-test-clock.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Refs #2249. Test harness only: the two files' apps answer on a pinned clock and one regression in each replays the window crossing. No change to the password routes, the limiter or any existing assertion."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
