@@ -374,6 +374,54 @@
       "epic": "P0-search-coverage"
     },
     {
+      "id": "P0-search-company-jobs",
+      "title": "P0: a company search lists 1 of the company's jobs ('coinbase' shows 1 of 255), 'software engineer' shows one company, and short terms match inside other words ('pm' lists 'Development' titles)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-search-followups.md",
+      "tier": 2,
+      "lane": "p0-search-company-jobs",
+      "branch": "agent/queue/p0-search-company-jobs",
+      "status": "todo",
+      "syncedTo": "D-500",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "shared/jobTitleTerms.ts",
+        "shared/jobTitleTerms.test.ts",
+        "docs/plans/P0-search-followups.md"
+      ],
+      "note": "Packet docs/plans/P0-search-followups.md (D-500). A named directory company lists its own jobs first; the bounded read is ordered like the ranking; a term is a whole word (bound REGEXP_LIKE, LIKE fallback); a company word plus a title finds that company's jobs. Shares server/search.ts with P0-search-500 (D-314: second lander merges main).",
+      "epic": "P0-search-coverage"
+    },
+    {
+      "id": "P0-discovered-none-reached",
+      "title": "P0: a company with no readable job board (Microsoft, Google, Razorpay, Swiggy) answers 'couldn't reach … Try again' forever instead of the honest no-jobs screen, and a careers page behind a same-site redirect is never read",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-search-followups.md",
+      "tier": 2,
+      "lane": "p0-discovered-none-reached",
+      "branch": "agent/queue/p0-discovered-none-reached",
+      "status": "todo",
+      "syncedTo": "D-500",
+      "dependsOn": [
+        "P0-discovered-empty-board"
+      ],
+      "owns": [
+        "server/jobSources/careerBoards.ts",
+        "server/jobSources/careerBoards.test.ts",
+        "server/jobSources/officialCareers.ts",
+        "server/jobSources/careerRead.ts",
+        "server/jobSources/careerRead.test.ts",
+        "server/jobSources/fetch.ts",
+        "client/src/pages/explore/DiscoveredCompanyJobs.tsx",
+        "client/src/pages/explore/discoveredCompanyJobs.test.tsx",
+        "docs/plans/P0-search-followups.md"
+      ],
+      "note": "Packet docs/plans/P0-search-followups.md (D-500). A tenant the provider does not host, or an official page the site refuses, is absent rather than a failed read; the degraded screen also shows the company's site and Request a referral (D-363); the career reader follows at most 3 same-site redirects through the guarded fetcher.",
+      "epic": "P0-search-coverage"
+    },
+    {
       "id": "SEARCH-careers-site-release",
       "title": "Turn on the built careers-site check and the \"Open <company>'s careers page\" link (CAREERS_SITE_ENABLED true), with a sandbox run, captures at 1280/390 and a 24 h Sentry watch",
       "row": "ROADMAP",
