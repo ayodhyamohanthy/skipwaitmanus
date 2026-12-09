@@ -46,6 +46,10 @@ function seedAccount(openId: string, overrides: Partial<Row> = {}): Row {
 }
 
 let pending: Promise<void>[] = [];
+// BUG-2249: the hourly caps below sit in windows on the clock grid, so on the wall clock a test that counts up to
+// one can cross the top of an hour part-way and never reach it. Every app here answers on this one instant unless a
+// test passes its own clock.
+const PINNED_NOW = Date.UTC(2026, 9, 18, 10, 5, 0);
 async function buildApp(options: { store?: MemoryDurableLimitStore; now?: () => number } = {}) {
   vi.resetModules();
   Object.assign(process.env, { WORKOS_CLIENT_ID: "client_test", WORKOS_API_KEY: "sk_test_key", WORKOS_COOKIE_PASSWORD: "c".repeat(32), JWT_SECRET: "test-secret-at-least-32-characters-long", VITE_APP_ID: "skipwait", WORKOS_REDIRECT_URI: "https://skipwait.me/api/auth/workos/callback", PUBLIC_BASE_URL: "https://skipwait.me" });
@@ -55,7 +59,7 @@ async function buildApp(options: { store?: MemoryDurableLimitStore; now?: () => 
   app.use(express.json());
   createWorkosAuthRoutesRegistrar({
     workos: { userManagement: { listSessions: vi.fn(async () => ({ data: [] })), revokeSession: vi.fn() } } as never,
-    password: { client: wos, store: options.store ?? createMemoryDurableLimitStore(), now: options.now, responseFloorMs: 0, defer: task => { pending.push(task()); }, witness: { has: async id => state.witnesses.has(id), record: async ({ workosUserId }) => { state.recorded.push(workosUserId); state.witnesses.add(workosUserId); } }, emailStanding: async (email, lookup) => (state.standings.get(email) ?? (lookup?.rule !== "social" && state.referrerDomains.has(email.slice(email.indexOf("@") + 1)) ? "referrer_work_email" : "unknown")) as never },
+    password: { client: wos, store: options.store ?? createMemoryDurableLimitStore(), now: options.now ?? (() => PINNED_NOW), responseFloorMs: 0, defer: task => { pending.push(task()); }, witness: { has: async id => state.witnesses.has(id), record: async ({ workosUserId }) => { state.recorded.push(workosUserId); state.witnesses.add(workosUserId); } }, emailStanding: async (email, lookup) => (state.standings.get(email) ?? (lookup?.rule !== "social" && state.referrerDomains.has(email.slice(email.indexOf("@") + 1)) ? "referrer_work_email" : "unknown")) as never },
   })(app);
   app.get("/session-proof", async (req, res) => {
     const { resolveWorkosIdentity } = await import("./_core/workosAuth");
