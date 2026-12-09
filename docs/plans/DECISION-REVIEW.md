@@ -2236,6 +2236,38 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Action: complete the interrupted integration and prove the actual existing receiver and its callers. Effort reduction (Fogg B = MAP) and endowed progress (Nunes & Drèze 2006, `docs/PSYCHOLOGY.md`) justify prefilling the chosen link without overwriting saved work. Strongest counterargument: local receiver proof cannot certify the unpacked extension, store delivery or a real referral outcome; the existing package/QA/store rows retain those checks. No new policy, D-ID, price, legal text, dependency, migration, money, provider setting or publication action.
 - Cursor: D-213; superseded historical holds are skipped by the next review. No platform-wide 10/10 or production-release claim.
 
+### 2026-12-07, GPT-6.1 Sol · 61d3 (checkout integration contract)
+
+- Receipt: main `27afc941d`, official takeover `559cba7f3`, retained #1646/`cf2167a7d`; current entry docs, continuity/collaboration/gate, board/roadmap, Group packets, psychology, payments runbook and D-475–D-480 read. Dependencies are symlinked; no package install or change. The previous absent-modules handoff is stale, but current source still has no supported payable plan mapping or server-authorized quote service.
+- Since the last ledger review, D-480 is adopted, **8/10**: concrete unblocking instructions and bounded Git reads improve throughput, but publication does not prove runnable contracts or completed acceptance. D-479 remains reserved, not an adopted entry. The first five open rows rest on D-480 (8/10; real large-output and refusal proof), D-472 (9/10; independent anonymity/diagnostic consent still needs composed proof), D-436/D-019(e) (10/10 constraints; erasure and pre-acceptance privacy stay authoritative), D-048/D-150 (9/10; actual UI proof remains), and D-031/D-204 (10/10 free-only constraints). No founder-reserved rule changes.
+- Next twenty surviving entries from the prior D-213 cursor, under current amendments; completed unblocks remain history, never new authority:
+
+| Decision | Status · rating | Existing closing check / constraint |
+| --- | --- | --- |
+| D-213 | QA ruling, later route amended · 9/10 | Actual current authorized signed-in journeys, not a remembered browser limitation. |
+| D-214 | QA identity route, later amended · 10/10 constraint | Preserve current demo credential transport; no owner code or private identity requested here. |
+| D-215 | Completed build unblock · 9/10 | An old scope finding cannot authorize checkout to invent provider support. |
+| D-216 | Historical acceptance hold · 9/10 | A green source checkpoint is not complete payment or audience acceptance. |
+| D-217 | Completed dependency repair · 9/10 | Consume real dependency outputs, not duplicate a missing shared implementation. |
+| D-220 | Active first-look constraint · 10/10 | Group payment never changes posted-job routing or the employee's decision. |
+| D-221 | Active decision-sync discipline · 9/10 | Current D-413/D-475 and December 7 ruling win over stale absent-module notes. |
+| D-222 | Active own-balance visibility · 9/10 | Existing UI acceptance owns visibility; no buyer access to candidate balances. |
+| D-223 | Active file-owned slicing · 9/10 | Keep provider, quote, migration and checkout obligations on their real carriers. |
+| D-224 | Active token exception, light palette retained · 9/10 | Existing theme acceptance stays separate; no styling change here. |
+| D-225 | Active continuity, roles amended · 10/10 constraint | Preserve prior commits and read actual current source before implementing. |
+| D-226 | Completed scope-registration repair · 9/10 | Scope permission is not evidence that a payment boundary composes. |
+| D-227 | Active distinct-person demand floor · 10/10 constraint | No candidate account or identity inference from buyer recipients. |
+| D-228 | Completed findings reconciliation · 9/10 | Correct obsolete evidence, not silently mark unfinished checkout complete. |
+| D-229 | Historical bounded registration · 10/10 constraint | No manual claim or registration exception inferred for this task. |
+| D-230 | Historical owner hold, later amendments apply · 10/10 constraint | Green checks never waive a real reserved boundary or substitute for acceptance. |
+| D-231 | Historical shell hold, later amendments apply · 9/10 | Keep task-local contract questions separate from global blocking. |
+| D-232 | Branch-retention rule, later amended · 10/10 constraint | Preserve all unfinished carriers; no deletion or history rewrite. |
+| D-235 | Active automatic continuation · 10/10 constraint | Report this bounded integration outcome and take the next eligible task. |
+| D-236 | Completed gate repair, current CI rule applies · 9/10 | Exact required CI remains; docs proof cannot certify a payable checkout. |
+
+- Action: reconcile the old packet conflict, name the actual provider/page-uniqueness/quote-authority gaps, and route them on #1646/#2363 without inventing APIs, funding storage or an owner-only hold. Strongest counterargument: another receipt alone does not deliver checkout; the next provider/quote work must supply actual supported contracts before this carrier can complete. This is an integration diagnosis, not a product ruling, new D-ID, migration, activation or payment proof. Affects tasks: GROUP-checkout (receipt only; no scope or acceptance change).
+- Cursor: D-237. Prior history and outstanding product acceptance remain; no platform-wide 10/10 claim.
+
 ### 2026-12-08, GPT-6.1 Sol · d2e7 (sharing dependency continuation)
 
 - Receipt: main `27afc941d`, official SHARE-api claim `d77307463`; current instructions, prior packet/source and merged #2158 (`60fc6f237` / `67f112bbb`) inspected. D-427/D-430, the December 7 publication ruling and D-480 preserve exact consent, native privacy and independent runtime proof. #2158's own body explicitly leaves the store/models/eligibility/MySQL work unfinished; those source modules are absent. No API runtime is supplied by this receipt.
