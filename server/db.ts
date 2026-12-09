@@ -81,7 +81,7 @@ import { askInviteActiveRequestKey } from "../shared/askInvites";
 // these from ./db); the definitions live in server/referrerAvailability.ts.
 export { DEFAULT_REFERRAL_CAPACITY, isOpenReferrer, isVerifiedEmployeeOfCompany, referralCapacityRemaining } from "./referrerAvailability";
 import { CreditSpendConflictError, InsufficientCreditsError, creditsLedgerTx, freshWalletCycle, isDuplicateKey, readGrantsTx, spendAlreadyRecordedTx, spendCreditsTx, writeLedgerRow, type CyclePatch, type GrantRow, type LedgerTx, type PromoHolding } from "./creditLedger";
-import { assignJobLevel, creditsForLevel } from "../shared/jobLevel";
+import { assignJobLevel, creditsForLevel, type JobLevel } from "../shared/jobLevel";
 import { MCP_GRANT_PROVIDER } from "../shared/seekerAgents";
 import { freeCreditsRequireCardValidation } from "./billingSettings";
 import { grantFreeCycleOnValidationTx, openCycleTx, reconcileSeekerWalletTx, rollCycleTx, seekerCycleDue, termOpeningCycle } from "./creditCycles";
@@ -3340,6 +3340,14 @@ async function selectDeliveryCandidatesTx(tx: LedgerTx, input: { companyDomain: 
  * (the ask is no longer waiting: claimed, withdrawn, closed or already
  * delivered).
  */
+const STORED_JOB_LEVELS: readonly JobLevel[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+/** The L1-L10 level an askCosts row stored at creation; a corrupt value fails loudly rather than charging a guessed level. */
+function storedJobLevel(value: number, requestId: number): JobLevel {
+  const level = STORED_JOB_LEVELS.find(candidate => candidate === value);
+  if (level === undefined) throw new Error(`Stored job level ${String(value)} for request ${requestId} is not L1-L10`);
+  return level;
+}
+
 async function deliverWaitingAskTx(tx: LedgerTx, input: { requestId: number; referrerId: number; nowMs: number }): Promise<CoverageDeliveryOutcome> {
   const locked = (await tx.select({ request: referralRequests, companyDomain: jobs.company }).from(referralRequests).innerJoin(jobs, eq(jobs.id, referralRequests.jobId)).where(eq(referralRequests.id, input.requestId)).limit(1).for("update"))[0];
   const request = locked?.request;
@@ -3387,13 +3395,18 @@ async function deliverWaitingAskTx(tx: LedgerTx, input: { requestId: number; ref
     // pricing was off (rows are written only while the flag is on), so it keeps the flat one-credit price:
     // delivery must never reclassify it against the flag as it stands now, or an ask that waited across the
     // activation would be repriced higher than the seeker was ever told.
-    const storedCost = (await tx.select({ creditCost: askCosts.creditCost }).from(askCosts).where(eq(askCosts.referralRequestId, input.requestId)).limit(1))[0];
+    const storedCost = (await tx.select({ creditCost: askCosts.creditCost, jobLevel: askCosts.jobLevel }).from(askCosts).where(eq(askCosts.referralRequestId, input.requestId)).limit(1))[0];
     const deliveryCost = storedCost ? storedCost.creditCost : FLAT_ASK_COST;
     try {
       if (bandedSalesEnabled() && deliveryCost === 1) {
-        const job = (await tx.select({ targetRoleUrl: jobs.targetRoleUrl }).from(jobs).where(eq(jobs.id, request.jobId)).limit(1))[0];
-        if (!job?.targetRoleUrl) throw new Error("The waiting request's job link is unavailable");
-        await spendBandedReferralTx(tx, { wallet: reconciled.wallet, level: assignJobLevel({ url: job.targetRoleUrl }).level, now, meta: { idempotencyKey: askDeliveryKey(input.requestId), referenceType: "referral_request", referenceId: String(input.requestId) } });
+        // P0 (Dec 9): spend at the level stored when the request was created and quoted. A company request with no
+        // job link (D-363) has no URL to re-read, and a URL-only re-read could also differ from the title-aware
+        // level the seeker was quoted. Only a request with no stored row (created before banded sales) re-reads.
+        const level = storedCost ? storedJobLevel(storedCost.jobLevel, input.requestId) : await (async () => {
+          const job = (await tx.select({ targetRoleUrl: jobs.targetRoleUrl }).from(jobs).where(eq(jobs.id, request.jobId)).limit(1))[0];
+          return assignJobLevel(job?.targetRoleUrl ? { url: job.targetRoleUrl } : {}).level;
+        })();
+        await spendBandedReferralTx(tx, { wallet: reconciled.wallet, level, now, meta: { idempotencyKey: askDeliveryKey(input.requestId), referenceType: "referral_request", referenceId: String(input.requestId) } });
       } else await spendCreditsTx(tx, { wallet: reconciled.wallet, grants: reconciled.grants, promo: promoGrantsEnabled() ? promoHolding(promo.grant) : null, credits: deliveryCost, meta: { idempotencyKey: askDeliveryKey(input.requestId), referenceType: "referral_request", referenceId: String(input.requestId) }, now });
     } catch (error) {
       if (!(error instanceof InsufficientCreditsError)) throw error;
