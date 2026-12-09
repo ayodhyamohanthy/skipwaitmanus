@@ -57,3 +57,27 @@ After `D-048-K-kit-company-claim-signin` lands:
 ## 3. Owner items (asked once, never blocking the build rows)
 - `OPS-ai-model-on`: the AI provider, its budget alert and the Privacy-page line naming it (spend and legal text, D-434). Skippy's release waits only on this.
 - Real payments stay out of every QA row (D-065). Agent payment proof uses the Chargebee TEST site only.
+
+## 4. Student and startup tools (D-482, Dec 9 2026)
+
+### 4.1 `QA-device-cloud` (Tier 2)
+Add a new workflow, `.github/workflows/live-qa-devices.yml`, that runs signed-in Live QA on BrowserStack real devices (Android Chrome, iOS Safari); LambdaTest is the fallback.
+- Cover the seeker and referrer sign-in and request journeys on real devices.
+- Cover the share-sheet and paste paths `MOBILE-device-native-release` needs, and the passkey prompt on both platforms for `DEVICE-SIGNIN-referrer-passkeys-release`.
+- Write in the packet which owner phone checks this replaces and which still need his phone (home-screen install, a share from another native app).
+- With `BROWSERSTACK_USERNAME`/`BROWSERSTACK_ACCESS_KEY` missing, the run fails closed and names the secret.
+- No money, no real payment (D-065).
+
+### 4.2 `QA-test-inbox` (Tier 2)
+Live QA reads real emails through the testmail.app API for a D-393 sandbox seeker whose address is on the testmail namespace. It proves:
+- the sign-in code email;
+- the data-export-ready email;
+- the "Referred" email once `FIRSTVISIT-seeker-email-steps` lands.
+
+Each email must arrive with the right link, at most once (D-060). Without `TESTMAIL_API_KEY`/`TESTMAIL_NAMESPACE` the run fails closed. Never print an email body or link into a public log.
+
+### 4.3 `OPS-tick-heartbeat` (Tier 2)
+- The scheduled tick sends a Sentry Crons check-in (in progress, then ok or error) with its schedule, so a tick that never fires alerts the founder and the administrator.
+- Add one test proving a failed tick reports `error` and a run with nothing due still checks in.
+- Without a Sentry DSN, the check-in is skipped and nothing else changes.
+- Owner: turn on the cron and uptime alerts in the Sentry dashboard.

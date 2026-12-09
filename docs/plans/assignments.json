@@ -1076,6 +1076,70 @@
       "epic": "FINAL-open-all"
     },
     {
+      "id": "QA-device-cloud",
+      "title": "Live QA on BrowserStack real Android and iOS devices (LambdaTest fallback): sign-in, request journeys, share sheet and passkey prompt, narrowing the owner's real-phone checks",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 2,
+      "lane": "qa-device-cloud",
+      "branch": "agent/queue/qa-device-cloud",
+      "status": "todo",
+      "syncedTo": "D-482",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa-devices.yml",
+        "scripts/live-qa-devices.mjs",
+        "scripts/liveQaDevices.mjs",
+        "scripts/liveQaDevices.test.ts",
+        "docs/plans/FINAL-open-all.md"
+      ],
+      "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "QA-test-inbox",
+      "title": "Live QA reads real emails via testmail.app for a sandbox seeker: sign-in code, data-export ready and Referred emails arrive once with the right link",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 2,
+      "lane": "qa-test-inbox",
+      "branch": "agent/queue/qa-test-inbox",
+      "status": "todo",
+      "syncedTo": "D-482",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/liveQaInbox.mjs",
+        "scripts/liveQaInbox.test.ts",
+        "docs/plans/FINAL-open-all.md"
+      ],
+      "note": "D-482 (3)(b), packet §4.2. Owner adds TESTMAIL_API_KEY/NAMESPACE; never log a body or link.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "OPS-tick-heartbeat",
+      "title": "Scheduled tick checks in with Sentry Crons so a missed or failed run alerts the founder and administrator",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 2,
+      "lane": "ops-tick-heartbeat",
+      "branch": "agent/queue/ops-tick-heartbeat",
+      "status": "todo",
+      "syncedTo": "D-482",
+      "dependsOn": [],
+      "owns": [
+        "src/worker.ts",
+        "server/scheduledJobsRoutes.ts",
+        "server/scheduledJobRunner.ts",
+        "server/sentry.ts",
+        "server/scheduledJobHeartbeat.ts",
+        "server/scheduledJobHeartbeat.test.ts",
+        "docs/plans/FINAL-open-all.md"
+      ],
+      "note": "D-482 (3)(c), packet §4.3. Skipped when no DSN. Owner turns on the alert in the Sentry dashboard.",
+      "epic": "FINAL-open-all"
+    },
+    {
       "id": "PRIVACY-erasure-recovery-contracts",
       "title": "Lock erasure completion truth, compatible progress and durable notification recovery contracts (Base, D-436)",
       "row": "ROADMAP",
@@ -1844,9 +1908,10 @@
       "lane": "auth-device-referrer-release",
       "branch": "agent/queue/device-signin-referrer-passkeys-release",
       "status": "todo",
-      "syncedTo": "D-481",
+      "syncedTo": "D-482",
       "dependsOn": [
-        "DEVICE-SIGNIN-referrer-passkeys"
+        "DEVICE-SIGNIN-referrer-passkeys",
+        "QA-device-cloud"
       ],
       "epic": "D-172",
       "owns": [
@@ -1857,7 +1922,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins."
+      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check."
     },
     {
       "id": "AGENT-release",
@@ -2446,7 +2511,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-475",
+      "syncedTo": "D-482",
       "status": "owner",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -2461,12 +2526,12 @@
         "docs/plans/MOBILE-app-experience.md",
         "design/goal-ui/captures/mobile-device-native-release/**"
       ],
-      "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false. D-475: PR #2101 merged emulation proof and captures; parked at owner solely for the founder 2-minute real-phone share/paste check before flipping MOBILE_DEVICE_NATIVE = true."
+      "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false. D-475: PR #2101 merged emulation proof and captures; parked at owner solely for the founder 2-minute real-phone share/paste check before flipping MOBILE_DEVICE_NATIVE = true. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-473",
+      "syncedTo": "D-482",
       "status": "owner",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -2481,7 +2546,7 @@
         "docs/plans/MOBILE-app-experience.md",
         "design/goal-ui/captures/mobile-install-release/**"
       ],
-      "note": "Built and journeyed in draft PR #2099 (Claude Code · db76: switch on, 7/7 phone journeys + 201/201 suite green locally). Parked at owner (D-473) because the sole remaining pre-landing gate is the owner's one real-phone home-screen install (D-459, D-434); once the owner confirms, flip back or merge #2099 after exact-head CI. Rollback: the constant back to false."
+      "note": "Built and journeyed in draft PR #2099 (Claude Code · db76: switch on, 7/7 phone journeys + 201/201 suite green locally). Parked at owner (D-473) because the sole remaining pre-landing gate is the owner's one real-phone home-screen install (D-459, D-434); once the owner confirms, flip back or merge #2099 after exact-head CI. Rollback: the constant back to false. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check."
     },
     {
       "row": "ROADMAP",

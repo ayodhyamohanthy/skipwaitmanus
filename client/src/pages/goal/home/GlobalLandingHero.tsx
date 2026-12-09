@@ -23,7 +23,21 @@ function navLinks(copy: { navHowItGoes: string; navFairRules: string; navGiveRef
   ];
 }
 
+/**
+ * BUG-2381: "How it goes" and "Fair rules" are sections of this same page. A router Link answers the click
+ * with history.pushState, which changes the hash and never runs the browser's own fragment navigation, so
+ * the page stayed where it was. A plain anchor leaves the click to the browser: it scrolls to the section
+ * (smoothly, or at once under reduced motion, per index.css), moves the keyboard and screen-reader position
+ * there and records one Back step. The markup is the same as the snapshot's, which already worked.
+ */
 function navLink(link: { href: string; label: string; referrer?: boolean }, onClick?: (event: MouseEvent<HTMLAnchorElement>) => void) {
+  if (link.href.startsWith("#")) {
+    return (
+      <a key={link.label} href={link.href} onClick={onClick}>
+        {link.label}
+      </a>
+    );
+  }
   return (
     <Link key={link.label} href={link.href} onClick={onClick}>
       {link.label}
