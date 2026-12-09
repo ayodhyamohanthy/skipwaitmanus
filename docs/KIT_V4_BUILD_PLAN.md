@@ -364,6 +364,16 @@ typecheck timed out without diagnostics. Linux case-sensitive/integrated proof,
 protected landing and production application/checksum/schema/readiness remain
 unverified before runtime consumers land; completion remains off.
 
+**Reserved December 9, 2026:** `0143_referrer_candidate_search.sql` for
+`RSEARCH-migration`, `Codex GPT-6 · f089`, carrier `agent/queue/rsearch-migration`.
+Checked main `464147b669`, 119 open PRs and published migration carriers; 0141
+supply rewards and 0142 erasure recovery retain their allocations. Five empty,
+additive consent/exclusion/card-grant/daily-limit/interest tables; no backfill,
+activation, business-row or identity change. The [candidate-search contract](plans/REFERRER-search.md#rsearch-migration-storage-contract-d-460d-475)
+requires apply-twice/partial/drift/constraint proof before runtime consumers.
+Production apply/checksum/readiness and feature acceptance remain unverified.
+
+
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
