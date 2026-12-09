@@ -16604,7 +16604,7 @@
       "lane": "rsearch-privacy-draft",
       "branch": "agent/queue/rsearch-privacy-draft",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [
         "RSEARCH-contracts"
       ],
@@ -16613,7 +16613,7 @@
         "docs/plans/REFERRER-search.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (4): drafts the exact Privacy Policy sentence matching RSEARCH-contracts allow-listed fields and own-employer exclusion without touching TrustPrivacy.tsx; RSEARCH-privacy-text stays owner for the founder yes."
+      "note": "D-475 (4), checked through D-480: draft-only exact feature sentence and §05 placement plus allow-listed card/filter, verified-employer/exclusion, revocation and processor review are in REFERRER-search.md. No TrustPrivacy.tsx edit or activation. RSEARCH-privacy-text retains the founder approval and inventory-confirmed Azure disclosure question; runtime, legal publication and release proof stay separate."
     },
     {
       "row": "ROADMAP",
