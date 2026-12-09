@@ -1561,7 +1561,10 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       }
       const messages = await deps.listReferralConversation(actorUserId, requestId);
       const progress = await deps.getApprovedReferralProgressStatus?.(actorUserId, requestId);
-      record({ actorUserId, action: "company_referral.conversation_viewed", outcome: "success", resourceType: "referral_conversation", resourceId: requestId, metadata: { messageCount: messages.length } });
+      // FIRSTVISIT-chat-live: the open page refreshes with ?poll=1 every few seconds. It is the same authorised read
+      // with the same answer; only this "viewed" row is skipped, so an open thread does not write one per refresh.
+      // Refusals above and below are always recorded.
+      if (req.query.poll !== "1") record({ actorUserId, action: "company_referral.conversation_viewed", outcome: "success", resourceType: "referral_conversation", resourceId: requestId, metadata: { messageCount: messages.length } });
       res.set("Cache-Control", "private, no-store");
       res.json({ messages, progressStatus: progress?.status, referenceId: progress?.referenceId ?? null });
     } catch (error) {
