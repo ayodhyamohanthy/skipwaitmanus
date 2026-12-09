@@ -65,13 +65,24 @@ function CookieWords({ className }: { className: string }) {
   return <p className={className}><strong>{global.cookieStrong}</strong> {global.cookieBody} <Link href="/privacy" className="underline">Privacy</Link></p>;
 }
 
+// BUG-2382 (D-414 rule 4): the notice for a phone page that has its own first step, such as Explore. A pinned
+// notice sits over whatever that page put at the bottom of its first screen: at 320x568 it hid Explore's
+// whole commit, and at 390x664 the commit's lower edge. This one is part of the page instead, placed by the
+// page after its first step, so there is nothing it can cover at any width, height, zoom or language. Same
+// words and choices as the card (the wording is the owner's privacy text). The controls stay 32px tall so
+// the notice stays slim; .g-hit (index.css) widens each tap area to --g-touch (44px) inside the 6px above
+// and below them. No safe-area padding: mid-page it would only add a blank band in the installed app.
+const INLINE_CLASS = "g-scope mt-4 border-y border-g-hairline py-1.5";
+const INLINE_CHOICE_CLASS = "g-hit inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
+
 /**
  * Cookie consent banner for the public launch page (first visit). Essential
  * cookies keep sign-in working; optional analytics stay off unless the visitor
  * accepts all. The choice is stored on-device only. `variant="bar"` is the
- * phone landing's slim in-flow bar (layout only).
+ * phone landing's slim in-flow bar and `variant="inline"` the slim notice a phone
+ * page places after its own first step (both layout only).
  */
-export default function CookieConsent({ variant = "card" }: { variant?: "card" | "bar" } = {}) {
+export default function CookieConsent({ variant = "card" }: { variant?: "card" | "bar" | "inline" } = {}) {
   const { global } = useLandingContent();
   const [visible, setVisible] = useState(() => readCookieConsent() === null);
   const bannerRef = useRef<HTMLDivElement | null>(null);
@@ -103,6 +114,18 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     saveCookieConsent(choice);
     setVisible(false);
   };
+
+  if (variant === "inline") {
+    return (
+      <div role="dialog" aria-label="Cookie choices" data-testid="cookie-consent-inline" className={INLINE_CLASS}>
+        <CookieWords className="text-[12px] leading-[1.35] text-g-ink" />
+        <div className="mt-1.5 flex justify-end gap-2">
+          <button type="button" onClick={() => save("essential")} className={INLINE_CHOICE_CLASS}>{global.cookieEssential}</button>
+          <button type="button" onClick={() => save("all")} className={INLINE_CHOICE_CLASS}>{global.cookieAcceptAll}</button>
+        </div>
+      </div>
+    );
+  }
 
   if (variant === "bar") {
     return (
