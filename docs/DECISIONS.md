@@ -2893,3 +2893,160 @@ remain unverified; no new runtime test pass is claimed by this documentation.
 Affects tasks: LANDING-global-trust. Growth loops L1/L4; retain existing
 consent-respecting conversion and paid-send measures. No queue promotion, new
 product approval, money/login/legal/schema/deploy change or spending permission.
+
+## December 9 jobs-index release dependency ruling (D-200/D-373/D-475/D-480)
+
+`Cline · fd26` holds official unblock `affe8a4fe` for
+`SEARCH-jobs-index-release` against main
+`2241271122e3e4792e42158ba4323a5356d30c4c`. Current BRIEF/PRD/AGENTS,
+BUILD_CONTINUITY, COLLABORATION, the search packet, release draft
+[#2362](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2362) at
+`b9fb2301e`, and decisions through D-480 were inspected. The December 8
+block `83f940b29` says `SEARCH-board-conditional-reads` is unfinished and no
+packet-owned release work remains. Its premise is stale; that prerequisite's
+status text was never reconciled with its final outcome.
+
+Observed evidence: conditional-reader [PR #2271](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2271)
+merged final head `49ace601170771c3bfce35795cfc05c4bb23d0df` as
+`dcda08d1859d777b1971a0629ceba2cebaca451b` on December 7.
+[Final-head CI 47723209493](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723209493)
+and [main CI 47723791117](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791117)
+passed typecheck, all unit shards, production build and real-MySQL journeys.
+[API deploy 47723791099 / job 146320068166](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791099/job/146320068166)
+records `RUNTIME CONVERGED: release=dcda08d1859d777b1971a0629ceba2cebaca451b state=ready direct_origin=closed`.
+The packet retains the isolated MySQL 12-case atomicity proof and guarded
+provider 200→304 proof; those are sandbox evidence, not a live scheduled 304.
+The merged prerequisite is an ancestor of current main and the canonical ready
+API observed December 9, `f8ef9af5ae617bd540ab97df6739e0642f9e1313`.
+
+Ruling under existing D-200/D-373 (6)/D-475: clear this stale dependency block
+and reconcile only the completed conditional-reader row to `done`. Preserve
+both task IDs, FIFO positions, lanes, carriers and the release's dependency
+edge. Release #2362 remains unfinished on its existing carrier, `todo`, checked
+through D-480; keep it draft while acceptance is incomplete. Add exact release
+ownership for `server/jobsIndex.ts`, `server/jobsIndex.test.ts`,
+`server/jobsIndexSweep.test.ts`, `e2e/jobs-index.e2e.ts`, the decision receipt,
+review ledger and affected product-truth note. These own the release proof the
+existing PR already promises, not a new product or duplicate task.
+
+Next implementation: add and run an isolated real-MySQL regression covering
+concurrent distinct-company admission at the daily boundary, same-source replay,
+rollback, failed ownership proof and switch-off. Run an enabled sandbox sweep
+through the existing catalog sync and real title-search store so
+`software engineer` returns more than two companies; provider fixtures prove
+contracts only, not live permission or complete provider coverage. If that
+regression demonstrates a cap/admission defect, repair only its owning
+`jobsIndex.ts` transaction and focused tests; retain the existing durable audit,
+D-423 admission and source-proof rules. A schema change, if proven necessary,
+requires its own migration-first handoff before schema-dependent landing.
+
+10/10 precheck: first and repeat searches, any supported language, country,
+entry path or device, keyboard/screen-reader and slow/offline use retain genuine
+employer jobs, truthful freshness and usable empty/error/retry states. The
+background index never crawls on page views, invents coverage or changes charges.
+Human: seekers want useful results without uncertainty; referrers expect the
+right employer. Effort reduction and uncertainty reduction (`docs/PSYCHOLOGY.md`)
+serve them only with actual source, cap and recovery proof. Rated 9/10: the
+ruling removes a disproven wait, while the composed proof is still missing.
+
+`JOBS_INDEX_ENABLED` stays false. No runtime, migration, dependency install,
+source-policy exemption, live 304, screenshot, activation, money or 24-hour
+Sentry acceptance is supplied by this docs-only ruling. Local Vitest is
+unavailable because the mandated shared dependency files return macOS EPERM;
+that is a session-local validation limit, not another task block. Protected
+exact-head CI still gates this ruling; final runtime CI, canonical acceptance
+and the 24-hour watch still gate release. Affects tasks:
+SEARCH-jobs-index-release, SEARCH-board-conditional-reads. Growth loop L1.
+
+## December 9 feedback screenshot settlement ruling (D-200/D-472/D-480)
+
+Official unblock `GPT-6.1 Sol · 5764` (`2fe9bce07`) inspected main
+`2241271122e3e4792e42158ba4323a5356d30c4c`, retained API carrier `a7826106e`,
+its `78f5c42af` late-write probe, and the R2/erasure/modal sources. The probe
+models an admissible failure schedule, not a live R2 incident. D-480 (2)(a)'s
+actor checks, private storage, bounded calls and durable deletion obligations
+remain; its 60-second/negative-read settlement mechanism and "no new migration"
+conclusion are replaced below. No owner-controlled deletion promise is weakened.
+
+Primary sources checked 2026-12-09:
+
+- [R2 consistency: negative reads and in-flight writes](https://developers.cloudflare.com/r2/reference/consistency/#negative-reads-and-in-flight-writes)
+  says a timed-out Put may commit after a strongly consistent object 404. A
+  timeout, process lease, abort signal or empty prefix scan is not settlement.
+- [Conditional operations: ambiguous completion](https://developers.cloudflare.com/r2/api/s3/conditional-operations/#reconcile-an-ambiguous-completion)
+  says conditional Put requests may commit after an intervening deletion. A
+  multipart upload ID instead completes only once; completion/abort and removal
+  of that ID are atomic. After `404 NoSuchUpload` for that ID, no pending
+  completion for it can commit. A subsequent Head determines whether its object
+  remains; unique write metadata, not ETag alone, identifies the writer.
+- [S3 compatibility](https://developers.cloudflare.com/r2/api/s3/api/)
+  lists create/part/complete/abort/list-parts support. [Upload guidance](https://developers.cloudflare.com/r2/objects/upload-objects/)
+  allows a final part below 5 MiB, covering the existing 5 MB screenshot cap.
+
+**Selected design:** feedback-only R2 multipart operations with durable receipts
+before image bytes leave the process. Register a fixed private key before
+initiation, admit R2's ID before UploadPart, and save the checked part ETag before
+completion. Retries/recovery use that same ID, key and original bytes. Conditional
+completion/write-id metadata prevent overwrite/misattribution but do not replace
+terminal proof. The generic document Put and its callers remain unchanged.
+
+Cancellation locks the same admission/ownership records, prevents new data-bearing
+operations, settles every admitted ID, then deletes/confirms all committed objects
+under the registered basename. Lost abort/completion ACKs keep recovery open;
+no elapsed time or negative object read closes it. An initializer whose ID was
+never admitted cannot send image bytes, including on a late response after
+cancellation. No retained placeholder replaces deletion. Unknown legacy Put
+receipts are not silently upgraded to multipart settlement.
+
+The [packet](plans/FEEDBACK-give-feedback.md#7-provider-operation-settlement-prerequisite-december-9-2026)
+defines the additive operation contract and crash/late-writer acceptance. Register
+`FEEDBACK-upload-settlement-migration` immediately before `FEEDBACK-api`, dependent
+on the original migration; add its genuine output dependency to the API. Allocate
+SQL's number only when that child checks current reservations; applied 0140 stays
+unchanged. Production migration proof precedes consumers. Preserve the API carrier
+and prior nonce/store work; it also owns the merged modal's acknowledged-session,
+bound-upload-metadata and unchanged-payload retry cutover, not a UI redesign.
+
+**10/10 user bar:** a seeker, referrer or visitor reports a problem with independent
+identity/diagnostics choices, retries without duplicates, and can trust that an
+owned screenshot cannot return after confirmed erasure. Autonomy and uncertainty
+reduction (`docs/PSYCHOLOGY.md`) support this, not a timer-based promise. Rated
+**9/10**: extra provider calls and durable recovery are the cost; deterministic
+interleaving proof, MySQL, separately authorized provider and composed desktop/phone
+acceptance still must establish implementation. No provider request, schema/runtime
+change, activation or live-erasure proof is supplied here. No new price, legal
+text, founder identity/login rule, setting, dependency, key, spending permission
+or D-ID. Affects tasks: FEEDBACK-upload-settlement-migration, FEEDBACK-api,
+FEEDBACK-release. Growth loop L6; protected required CI and release gates remain.
+
+## December 9 full-description release dependency recovery (D-200/D-202/D-373 (6))
+
+Official unblock `GPT-6.1 Sol · b589` (`9462de23a`) checked main
+`2241271122e3e4792e42158ba4323a5356d30c4c`, the actual sources, current packet
+and [merged PR #2280](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2280).
+Its final head `b7803661851c8485fc882933fa630faa928817db` merged as
+`f8ef9af5ae617bd540ab97df6739e0642f9e1313` on December 7. It supplies the
+shared contract, safe-content converter and read-only store, while its own
+handoff explicitly leaves the reader/cache service, route and client integration
+unfinished. Main has no description route or UI mount, and
+`JOB_FULL_DESCRIPTION_ENABLED=false`; foundation CI proves no complete release.
+
+The build row still names the deleted, merged carrier, so the picker can count
+the prerequisite done despite its missing runtime. Apply D-373 (6): change only
+the existing build row's carrier to the checked-absent, unclaimed
+`agent/queue/search-full-description-runtime-20261209`, and check both existing
+rows through D-480. Retain IDs, FIFO positions, statuses, lanes, ownership and
+dependencies. Published foundations and predecessor unpublished work survive;
+only a normal picker claim authorizes the remaining build.
+
+The release's dependency-only report is resolved by this routing correction,
+not by enabling the feature or parking an agent-buildable prerequisite with the
+owner. `SEARCH-full-description-release` stays `todo` and waits on the unchanged
+`SEARCH-full-description` output dependency. Source permissions, sanitization,
+eligibility/cache/API/UI and fallback proof, exact required CI, 1280/390/320
+captures, canonical verification and the scoped 24-hour watch remain unverified
+release obligations. The December 6 workspace ruling grants no expanded scope.
+
+This executes existing authority without a new D-ID, policy, runtime, schema,
+provider/account setting, money, legal, login, switch or spending change.
+Affects tasks: SEARCH-full-description, SEARCH-full-description-release.
