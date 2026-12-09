@@ -51,11 +51,13 @@ import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
+import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
 import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
+import { registerLocationRoutes } from "../locationRoutes";
 import { registerSearchRoutes } from "../searchRoutes";
 import { defaultReachWitnessIssuer, registerReachRoutes } from "../reachRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
@@ -197,6 +199,8 @@ async function startServer() {
   registerReasonsCoachRoutes(app, { resolveIdentity });
   registerResumeAutofillRoutes(app, { resolveIdentity, storageGetBytes });
   registerJobExplorerRoutesWithDrizzle(app);
+  // SEARCH-full-description (D-465 (6)): 404 while JOB_FULL_DESCRIPTION_ENABLED is false; construction reads nothing.
+  registerJobDescriptionRoutesWithDrizzle(app);
   // BYOR off must answer before body parsers and session renewal can reach any user/database state.
   app.use(askInviteFeatureGateMiddleware);
     // Public control-plane bodies stay small. The two deprecated JSON document
@@ -268,6 +272,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerPublicMcpRoutes(app, { search: universalSearch, getCompany: getCompanyDirectoryEntry, companyJobs: createPublicCompanyJobsReader() });
   // SEARCH-worldwide-company-jobs (D-423): a worldwide company's jobs from its public board; 404 while DISCOVERED_JOBS_ENABLED is false.
   registerDiscoveredJobsRoutes(app);
+  registerLocationRoutes(app);
   registerCareersSiteRoutes(app);
   registerCompanyClaimRoutes(app, { resolveIdentity });
   // skipwait.me/sitemap.xml routes to the Worker (wrangler routes), which

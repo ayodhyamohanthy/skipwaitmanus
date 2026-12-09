@@ -51,13 +51,34 @@ export async function fetchGuardedJobBoardJson(
   url: string,
   opts: GuardedFetchOptions & { etag?: string | null }
 ): Promise<GuardedJobBoardJsonResult> {
+  return fetchConditionalJson(url, opts, (host, path) =>
+    host === "boards-api.greenhouse.io" ? /^\/v1\/boards\/[a-z0-9-]+\/jobs$/i.test(path)
+      : host === "api.ashbyhq.com" ? /^\/posting-api\/job-board\/[a-z0-9.-]+$/i.test(path)
+      : (host === "api.lever.co" || host === "api.eu.lever.co") && /^\/v0\/postings\/[a-z0-9.-]+$/i.test(path));
+}
+
+/**
+ * SEARCH-full-description (D-465 (6)): one posting on a Greenhouse or Lever board, read with the
+ * same validator rules as the board itself (D-452 (4): conditional reads). The path is one board
+ * token and one posting id and the URL carries no query, so nothing a caller typed can be fetched.
+ */
+export async function fetchGuardedJobPostingJson(
+  url: string,
+  opts: GuardedFetchOptions & { etag?: string | null }
+): Promise<GuardedJobBoardJsonResult> {
+  return fetchConditionalJson(url, opts, (host, path, search) => !search && (
+    host === "boards-api.greenhouse.io" ? /^\/v1\/boards\/[a-z0-9-]+\/jobs\/[1-9]\d{0,18}$/i.test(path)
+      : (host === "api.lever.co" || host === "api.eu.lever.co") && /^\/v0\/postings\/[a-z0-9.-]+\/[a-z0-9-]+$/i.test(path)));
+}
+
+async function fetchConditionalJson(
+  url: string,
+  opts: GuardedFetchOptions & { etag?: string | null },
+  supported: (host: string, path: string, search: string) => boolean
+): Promise<GuardedJobBoardJsonResult> {
   let parsed: URL;
   try { parsed = new URL(url); } catch { return { ok: false, reason: "invalid_input" }; }
-  const path = parsed.pathname;
-  const boardPath = parsed.hostname === "boards-api.greenhouse.io" ? /^\/v1\/boards\/[a-z0-9-]+\/jobs$/i.test(path)
-    : parsed.hostname === "api.ashbyhq.com" ? /^\/posting-api\/job-board\/[a-z0-9.-]+$/i.test(path)
-    : (parsed.hostname === "api.lever.co" || parsed.hostname === "api.eu.lever.co") && /^\/v0\/postings\/[a-z0-9.-]+$/i.test(path);
-  if (!boardPath || parsed.protocol !== "https:" || parsed.port || parsed.username || parsed.password || parsed.hash) {
+  if (!supported(parsed.hostname, parsed.pathname, parsed.search) || parsed.protocol !== "https:" || parsed.port || parsed.username || parsed.password || parsed.hash) {
     return { ok: false, reason: "refused_host" };
   }
   const res = await fetchGuardedBytes(url, { ...opts, etag: parseJobSourceEtag(opts.etag), accept: "application/json", maxBytes: JOB_SOURCE_MAX_BYTES });

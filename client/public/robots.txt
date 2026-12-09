@@ -30,6 +30,9 @@ Disallow: /api/
 Allow: /api/search
 Allow: /api/companies
 Allow: /api/jobs
+# Exact location read and query strings; nested routes keep the /api/ restriction.
+Allow: /api/locations$
+Allow: /api/locations?
 Disallow: /conversation/
 Disallow: /inbox
 Disallow: /messages
