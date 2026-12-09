@@ -376,6 +376,32 @@
       "note": "D-472, checked through D-478. 0140_user_feedback.sql (0139 reserved by PR #2241): userFeedback plus durable screenshot-upload/cleanup and status-write receipts; explicit column collations, Drizzle contracts and SELECT-only optional-group metadata with bounded CHECK-expression equality. Verify both fresh SQL and canonical Drizzle creation on MySQL's normal default, apply-twice, database bounds/recovery and serializability. No feedback-row consumer, mounted route or activation; production migration proof is required before FEEDBACK-api consumers land."
     },
     {
+      "id": "FEEDBACK-upload-settlement-migration",
+      "title": "Give Feedback: additive durable R2 multipart-operation receipts and verified migration before screenshot consumers (D-472/D-480)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEEDBACK-give-feedback.md",
+      "tier": 1,
+      "lane": "feedback-upload-settlement-migration",
+      "branch": "agent/queue/feedback-upload-settlement-migration",
+      "status": "todo",
+      "syncedTo": "D-480",
+      "dependsOn": [
+        "FEEDBACK-migration"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/deploy/*_feedback_upload_settlement.sql",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/feedbackUploadSettlementSchema.test.ts",
+        "server/feedbackUploadSettlementSchema.mysql.test.ts",
+        "server/drizzleSchemaSerializable.test.ts",
+        "docs/plans/FEEDBACK-give-feedback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "December 9 technical ruling amends D-480 (2)(a)'s time-only settlement and no-migration inference. Packet §7 locks feedbackScreenshotOperations: fixed key/hash, provider ID admitted before image bytes, durable ETag and terminal evidence. Allocate next-free SQL number when claimed; applied 0140 unchanged. Additive models and separate optional SELECT-only metadata; fresh SQL/Drizzle export, real MySQL replay/drift/preservation and guarded production apply/checksum/schema before consumers. No row consumer, backfill, provider call or activation."
+    },
+    {
       "id": "FEEDBACK-api",
       "title": "Give Feedback: submission API, private R2 screenshot upload, admin triage endpoints and account-erasure cleanup (D-472)",
       "row": "ROADMAP",
@@ -387,7 +413,9 @@
       "syncedTo": "D-480",
       "dependsOn": [
         "FEEDBACK-contracts",
-        "FEEDBACK-migration"
+        "FEEDBACK-migration",
+        "FEEDBACK-upload-settlement-migration",
+        "FEEDBACK-ui"
       ],
       "epic": "ROADMAP",
       "owns": [
@@ -401,9 +429,17 @@
         "docs/plans/FEEDBACK-give-feedback.md",
         "docs/plans/assignments.json",
         "server/storageCloudflare.ts",
-        "server/feedbackScreenshots.test.ts"
+        "server/feedbackScreenshots.test.ts",
+        "server/storageCloudflare.test.ts",
+        "server/feedbackScreenshots.ts",
+        "server/feedbackScreenshotStore.ts",
+        "server/feedbackScreenshotStore.test.ts",
+        "shared/feedback.ts",
+        "shared/feedback.test.ts",
+        "client/src/components/goal/GoalFeedbackModal.tsx",
+        "client/src/components/goal/goalFeedbackModal.test.tsx"
       ],
-      "note": "D-472. Refuses with 404 while GIVE_FEEDBACK_ENABLED is false. Enforces same-origin POST, rate limits, PNG/JPEG/WebP magic-byte check <= 5 MB into private R2, genuine anonymity when signed-in user unticks 'Send feedback as <email>', private no-store audited admin endpoints, and R2 + row cleanup in privacy erasure. D-480 (2)(a): screenshot upload checks non-suspended actor before staging/stored and sends PutObject with maxAttempts=1 + 15s timeout; erasure marks delete_pending, retries if pending <60s, then prefix-lists intendedKey + confirms deletion."
+      "note": "D-472/D-480, amended by December 9's provider-settlement ruling. Retain the runtime carrier and nonce/store checkpoints. Private R2 multipart requires persisted key/UploadId before image bytes, immutable ETag and terminal provider proof before deletion/erasure completion; 60 seconds or an object 404 is insufficient. FEEDBACK-upload-settlement-migration supplies the genuine prerequisite. Also own the merged modal's acknowledged-session, bound-upload-metadata and exact-payload/UUID retry cutover without redesign. Off -> 404/no side effects; consent, admin auditing and composed/live acceptance remain required."
     },
     {
       "id": "FEEDBACK-ui",
@@ -1292,7 +1328,7 @@
       "lane": "search-jobs-index-release",
       "branch": "agent/queue/search-jobs-index-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [
         "SEARCH-jobs-index",
         "SEARCH-board-conditional-reads"
@@ -1301,12 +1337,19 @@
       "owns": [
         "shared/jobsIndex.ts",
         "shared/jobsIndex.test.ts",
+        "server/jobsIndex.ts",
+        "server/jobsIndex.test.ts",
+        "server/jobsIndexSweep.test.ts",
+        "e2e/jobs-index.e2e.ts",
         "design/goal-ui/captures/search-jobs-index/**",
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/PRD.md",
         "AGENTS.md"
       ],
-      "note": "D-475 (5): SEARCH-jobs-index merged dark in #2053. Prove sandbox sweep adds proven boards once under the 200/day cap and software engineer returns >2 companies, flip JOBS_INDEX_ENABLED = true, verify live and watch Sentry 24 h. Rollback: JOBS_INDEX_ENABLED = false."
+      "note": "D-475 (5); December 9 D-200 unblock: #2271's merged conditional reads have green final-head/main CI and exact API convergence. Keep #2362 and the dependency edge; prove isolated MySQL concurrent admission at the daily boundary, replay/rollback and enabled sweep -> catalog sync -> title search across >2 companies. Repair jobsIndex.ts only on reproduced evidence; a necessary schema change gets a migration-first handoff. JOBS_INDEX_ENABLED stays false until sandbox, final runtime CI, canonical and 24 h acceptance. Rollback: false."
     },
     {
       "id": "SEARCH-board-validator-migration",
@@ -1339,7 +1382,7 @@
       "tier": 1,
       "lane": "search-board-conditional-reads",
       "branch": "agent/queue/search-board-conditional-reads",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [
         "SEARCH-board-validator-migration"
@@ -1531,12 +1574,12 @@
       "packet": "docs/plans/SEARCH-every-company.md",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-480",
       "dependsOn": [],
       "epic": "ROADMAP",
       "id": "SEARCH-full-description",
       "lane": "search-full-description",
-      "branch": "agent/queue/search-full-description",
+      "branch": "agent/queue/search-full-description-runtime-20261209",
       "title": "The job detail panel shows the full job description from the company's own posting, fetched on open and cached 15 minutes, reduced to safe headings, paragraphs and lists, with the summary as fallback (D-465)",
       "owns": [
         "server/jobDescription.ts",
@@ -1577,7 +1620,7 @@
         "client/src/test/goalPagesBoundary.test.ts",
         "e2e/job-description-store.e2e.ts"
       ],
-      "note": "Owner, Dec 3: 'check how job boards get the jd's'. Our readers already receive the full text and keep 400 characters; this shows it without storing it. JOB_FULL_DESCRIPTION_ENABLED off. D-200 workspace ruling, Dec 6: report 4f909a4e3 names older head cbd5fd98e; preserve published checkpoint c4c990bb1 and all later work, continue the same carrier in a clean isolated checkout, and never copy or change predecessor unpublished files. Merge current main and reconcile the checkpoint's packet/registry proposal explicitly; runtime and release remain unverified. Takeover GPT-6.1 Sol · e30b, claim 98f326548: preserves c4c990bb1/dfa237d43 planning and the expanded owns/contracts as a proposal; the workspace ruling does not approve expanded scope. D-452/D-465/D-469/D-474–D-478 read; provider/CI/captures/release unverified."
+      "note": "D-373 (6) recovery, checked through D-480: PR #2280 merged foundation-only head b780366185 as f8ef9af5ae; its deleted carrier cannot represent completed reader/cache/API/UI work. Continue the same existing task on fresh unclaimed agent/queue/search-full-description-runtime-20261209, preserving every published contract/converter/store checkpoint on main and all predecessor unpublished files. Keep JOB_FULL_DESCRIPTION_ENABLED=false. The December 6 workspace ruling and c4c990bb1/dfa237d43 expanded contract/path proposal grant no additional scope or provider permission. Finish the existing D-452/D-465/D-469 source, eligibility/cache, mounted API/UI and composed tests/captures before the separate release; runtime, provider, required CI and canonical acceptance remain unverified."
     },
     {
       "id": "SEARCH-full-description-release",
@@ -1588,7 +1631,7 @@
       "lane": "search-full-description-release",
       "branch": "agent/queue/search-full-description-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [
         "SEARCH-full-description"
       ],
@@ -1601,7 +1644,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips JOB_FULL_DESCRIPTION_ENABLED = true after SEARCH-full-description lands, captures long/fallback states at 1280/390/320, live check and 24 h Sentry watch. Rollback: JOB_FULL_DESCRIPTION_ENABLED = false."
+      "note": "D-475 (5), checked through D-480: waits for the actual SEARCH-full-description runtime on its fresh carrier, not foundation-only merged PR #2280. Keep status todo and the existing output dependency; no owner-only blocker or activation is supplied by the December 9 unblock. Enable only after complete sanitization/source/cache/API/UI proof, long/fallback captures at 1280/390/320, exact required CI and canonical release acceptance plus the scoped 24 h Sentry watch. Rollback JOB_FULL_DESCRIPTION_ENABLED=false."
     },
     {
       "id": "SEARCH-workday-boards",
@@ -16568,8 +16611,8 @@
       "tier": 3,
       "lane": "rsearch-privacy-draft",
       "branch": "agent/queue/rsearch-privacy-draft",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-480",
       "dependsOn": [
         "RSEARCH-contracts"
       ],
@@ -16578,7 +16621,7 @@
         "docs/plans/REFERRER-search.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (4): drafts the exact Privacy Policy sentence matching RSEARCH-contracts allow-listed fields and own-employer exclusion without touching TrustPrivacy.tsx; RSEARCH-privacy-text stays owner for the founder yes."
+      "note": "D-475 (4), checked through D-480: draft preparation merged in PR #2376 as 187b427fc; complete CI 48197230710 on integrated head 958c290ad passed. Exact sentence/§05 placement, bounded visibility and processor review are in REFERRER-search.md. No TrustPrivacy.tsx edit or activation. RSEARCH-privacy-text retains founder approval and the inventory-confirmed Azure disclosure question; runtime, legal publication and release proof stay separate."
     },
     {
       "row": "ROADMAP",
