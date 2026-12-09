@@ -2255,3 +2255,36 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - D-432/D-452/D-453/D-465/D-475, active · 9/10: broader current jobs still require official-domain proof, permitted free reads, replay, daily-cap and title-search evidence. D-200/D-373 (6), active · 10/10 constraints: actual merged completion defeats stale status; preserve the original carrier, dependency and unfinished release. D-480, active · 9/10: clear a disproven hold without confusing green packet CI with missing runtime acceptance. D-478 stays active and orthogonal; no scoring or product rule changes.
 - Action: reconcile the completed prerequisite and hand the existing release exact ownership for its promised isolated-MySQL concurrency/admission/catalog/title-search proof. Keep the index off and draft until acceptance. Human: seekers want real employer jobs with less effort and uncertainty; referrers expect source identity (Fogg; Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`). Strongest counterargument: removing the stale dependency does not itself prove admission safety or useful coverage; the composed regression and canonical/watch gates remain mandatory. Local Vitest EPERM is session-local; no install, runtime, activation or spending.
 - Cursor: retain D-258; no platform-wide 10/10, new audience-journey result or complete session-wide decision audit is claimed.
+
+### 2026-12-09, GPT-6.1 Sol · 5764 (feedback provider-settlement prerequisite)
+
+- Receipt: main `2241271122e3e4792e42158ba4323a5356d30c4c`, official unblock `2fe9bce07`; current brief/instructions, continuity/collaboration/delegation, PRD/gate/queue/roadmap, API carrier `a7826106e`, probe `78f5c42af`, actual R2/erasure/modal sources and Cloudflare primary contracts read. The old worktree's inaccessible Git metadata was untouched; this isolated carrier links existing dependencies, no install.
+- No numbered entry is newer than the prior ledger's D-480. D-475/476/477/478 remain 9/10: actionable dark builds, voluntary growth, approved Goal UI and private corroborated scoring retain their proof/release requirements. D-480's 60-second screenshot-settlement inference rates 3/10 against the documented late-write case; the dated ruling replaces only that mechanism with durable multipart identity/terminal evidence (9/10 pending implementation/provider proof), not the owner's deletion promise.
+- First five open board rows: BUG-2178, BUG-2326, BUG-2328, BUG-2344 and BUG-2366. Foundations: D-019 (10/10 correctness constraint), D-437/D-438 (9/10, actual accessibility/slow-network and migration proof required), D-470/D-480 (9/10, independent work proceeds without proof waivers). No performance baseline is rerun or claimed repaired here.
+- Next twenty from cursor D-258, under current amendments, not superseded model/review or unsupported pause language:
+
+| Decision | Rating | Current action / evidence |
+| --- | --- | --- |
+| D-258 | 9/10 | D-370 removes model/review deadlock; actual privacy/source acceptance remains. |
+| D-259 | 9/10 | Preserve CSP endpoint/page separation and collection proof, not historical serialization. |
+| D-260 | 10/10 constraint | Keep exploitable findings private; no invented security clearance. |
+| D-261 | 9/10 | A layout artifact is not responsive/error journey acceptance. |
+| D-262 | 9/10 | Required CI replaces old review gating; webhook observability still needs proof. |
+| D-263 | 10/10 constraint | Workflow summaries cannot create a competing main writer. |
+| D-264 | 9/10 | Existing coach releases retain durable budget, sole-provider and truthful-status proof. |
+| D-265 | 9/10 | Scope corrections preserve behavior assertions, not unrelated test takeover. |
+| D-266 | 9/10 | Empty green CI cannot prove a missing deliverable; frozen banded terms remain. |
+| D-267 | 9/10 | Open consumer cases remain acceptance work, not a gate-only all-clear. |
+| D-268 | 9/10 | Retain current identity/session/migration proof; do not revive unsupported pauses. |
+| D-269 | 9/10 | CSP activation retains collection and actual regression acceptance. |
+| D-270 | 10/10 constraint | Referrer copy cannot reintroduce public availability claims. |
+| D-271 | 9/10 | Goal boundaries preserve behavior without resurrecting Kit presentation. |
+| D-272 | 10/10 constraint | Queue tests assert invariants, not mutable first-task pins. |
+| D-273 | 9/10 | D-370 removes old review routing; real closure evidence remains. |
+| D-274 | 9/10 | Language work follows current approval, not unsupported blanket row pauses. |
+| D-275 | 9/10 | Reuse journeys; no second-container spend or invented checkout proof. |
+| D-276 | 9/10 | Behavior-only boundary admission needs source evidence, not a label. |
+| D-277 | 10/10 constraint | Support cannot promise operations that do not exist. |
+
+- Action: register the missing migration output and exact API/client integration scope, retaining FIFO/carrier history and switches. Human: the person reporting a rough edge wants control/truth, fears exposure/duplicates and expects owned images to stay erased. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require terminal proof. Strongest counterargument: extra multipart calls/metadata cannot prove deployed safety; deterministic interleaving, MySQL, separately authorized provider and composed release proof remain. No new reserved call, D-ID, runtime, schema application, legal, money, account/provider setting or activation.
+- Cursor: D-278; no platform-wide 10/10, successful upload or completed-erasure claim.
