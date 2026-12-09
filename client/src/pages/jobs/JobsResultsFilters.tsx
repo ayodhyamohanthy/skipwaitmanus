@@ -52,7 +52,7 @@ export function JobsResultsFilters({ filters, facets, desktop, onChange, onPaste
         <FacetSelect label="Date posted" value={filters.posted} choices={POSTED_LABELS} counts={facets?.posted} onChange={value => update("posted", value)} />
         <div className="min-w-0"><label className="mb-1 block min-h-5 text-g-meta text-g-ink-2" htmlFor="jobs-location-filter">Location</label>
           <LocationPicker id="jobs-location-filter" value={filters.location ?? ""} counts={facets?.locations} onChange={value => update("location", value)} />
-          {filters.location && facets ? <p className="mt-1 text-g-meta text-g-ink-2"><GoalNum>{facets.locations[filters.location] ?? 0}</GoalNum> matches with other filters applied</p> : null}
+          {filters.location && facets?.locations[filters.location] !== undefined ? <p className="mt-1 text-g-meta text-g-ink-2"><GoalNum>{facets.locations[filters.location]}</GoalNum> matches with other filters applied</p> : null}
         </div>
         <FacetSelect label="Work mode" value={filters.workMode} choices={WORK_MODE_LABELS} counts={facets?.workModes} onChange={value => update("workMode", value)} />
         <FacetSelect label="Level" value={filters.level === undefined ? undefined : String(filters.level)} choices={JOB_LEVEL_LABELS} counts={facets?.levels} onChange={value => update("level", value)} />

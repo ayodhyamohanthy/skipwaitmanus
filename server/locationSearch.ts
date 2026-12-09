@@ -14,7 +14,8 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
     suggestions: places.search(scoped[1], { kinds: ["country"], limit: LOCATION_SEARCH_LIMIT }).map(remoteCountry),
   });
   const matches = places.search(query, { limit: LOCATION_SEARCH_LIMIT });
-  const items: LocationSuggestion[] = foldLocation("Remote").startsWith(foldLocation(query)) ? [remote] : [];
+  const folded = foldLocation(query);
+  const items: LocationSuggestion[] = folded.length > 0 && "remote".startsWith(folded) ? [remote] : [];
   for (const match of matches) {
     items.push(suggestion(match));
     if (match.place.kind === "country") items.push(remoteCountry(match));

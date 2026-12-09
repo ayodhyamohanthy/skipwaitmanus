@@ -39,7 +39,7 @@ export function LocationPicker({ id, value, onChange, label = "Location", placeh
     if (event.key === "Escape") { if (open) event.preventDefault(); setOpen(false); setActive(-1); return; }
     if (event.key === "Tab") { setOpen(false); setActive(-1); return; }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault(); setOpen(true); setActiveQuery(value);
+      event.preventDefault(); setLookup(true); setOpen(true); setActiveQuery(value);
       setActive(current => {
         const previous = activeQuery === value ? current : -1;
         return options.length ? event.key === "ArrowDown" ? (previous + 1) % options.length : previous <= 0 ? options.length - 1 : previous - 1 : -1;
