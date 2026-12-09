@@ -76,7 +76,13 @@ export type ReferrerHomeData = {
   hasEverReviewed: boolean | null;
   /** The seeker-writable private thank-you wall (queue row 20 slice D); null until it loads. */
   thankYous: ReferrerThankYouWall | null;
+  /**
+   * The server's own monthly capacity read model (GET /api/referrer/home, the one /queue follows); null when it
+   * could not be read. FIRSTVISIT-referrer-settings-truth: the home shows these numbers, never its own count.
+   */
+  monthlyCapacity?: MonthlyCapacity | null;
 };
+export type MonthlyCapacity = { total: number; used: number; left: number; atCapacity: boolean };
 
 function authHeaders(token: string | null | undefined): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -147,6 +153,18 @@ export async function fetchImpactCard(getToken: TokenSource): Promise<ImpactCard
   return getJson("/api/referrer/impact-card", getToken, impactCardPayloadSchema, "We could not load your impact card.");
 }
 
+/** The server's monthly read model, as GET /api/referrer/home and the home bundle's `home` section serve it. */
+const monthlyHomeSchema = z.object({
+  capacity: z.object({ total: z.number().int().positive(), usedThisMonth: z.number().int().nonnegative(), left: z.number().int().nonnegative() }),
+  routing: z.object({ state: z.string() }),
+});
+const monthlyHomePayloadSchema = z.object({ home: monthlyHomeSchema });
+
+function toMonthlyCapacity(home: z.infer<typeof monthlyHomeSchema> | null | undefined): MonthlyCapacity | null {
+  if (!home) return null;
+  return { total: home.capacity.total, used: home.capacity.usedThisMonth, left: home.capacity.left, atCapacity: home.routing.state === "at_capacity" };
+}
+
 const bundleSchema = z.object({
   access: referrerAccessResponseSchema,
   preferences: preferencesPayloadSchema.shape.preferences.nullable(),
@@ -157,6 +175,9 @@ const bundleSchema = z.object({
   // Null when the bundle came from a server that has not shipped the wall yet: the
   // aside then shows no count rather than inventing one.
   thankYous: referrerThankYouWallSchema.nullish().transform(value => value ?? null),
+  // The monthly capacity read model; absent from a server that has not shipped it, or null when that section failed.
+  // A malformed section is dropped rather than failing the page: the home then shows its own open-load count.
+  home: monthlyHomeSchema.nullish().catch(null),
   failed: z.array(z.string()),
 });
 
@@ -188,7 +209,7 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
     const bundle = (await takePrefetchedBundle()) ?? await getJson("/api/referrer/home-bundle", getToken, bundleSchema, "bundle unavailable");
     setPrefetchHint(true);
     const access: CompanyAccess = (() => { const a = bundle.access; return { verified: isVerifiedReferrer(a), domain: a.workEmailDomain ?? "", companyName: a.companyName, companyInitials: a.companyInitials }; })();
-    if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null };
+    if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
     // The page needs preferences and both lists; profile, impact and the wall are optional extras.
     if (!bundle.preferences || !bundle.inboxNew || !bundle.inboxCompleted) return null;
     return {
@@ -201,6 +222,7 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
       completed: bundle.inboxCompleted.requests,
       hasEverReviewed: bundle.inboxNew.hasEverReviewed ?? null,
       thankYous: bundle.thankYous ?? null,
+      monthlyCapacity: toMonthlyCapacity(bundle.home),
     };
   } catch { return null; }
 }
@@ -211,14 +233,15 @@ export async function fetchReferrerHome(getToken: TokenSource): Promise<Referrer
 
 async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<ReferrerHomeData> {
   const access = await fetchCompanyAccess(getToken);
-  if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null };
-  const [preferences, fresh, completed, profile, impact, thankYous] = await Promise.all([
+  if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
+  const [preferences, fresh, completed, profile, impact, thankYous, monthly] = await Promise.all([
     fetchReferrerPreferences(getToken),
     getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load new asks."),
     getJson("/api/company-referrals/inbox?scope=completed", getToken, inboxSchema, "We could not load your reviews."),
     getOptional("/api/profile/me", getToken, profileSchema),
     getOptional("/api/referrer-impact/me", getToken, impactSchema),
     getOptional("/api/referrer/thank-yous", getToken, referrerThankYouWallSchema),
+    getOptional("/api/referrer/home", getToken, monthlyHomePayloadSchema),
   ]);
   return {
     access,
@@ -230,6 +253,7 @@ async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<Refer
     completed: completed.requests,
     hasEverReviewed: fresh.hasEverReviewed ?? null,
     thankYous,
+    monthlyCapacity: toMonthlyCapacity(monthly?.home),
   };
 }
 
@@ -289,10 +313,13 @@ export type ReferrerHomeView = {
 export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): ReferrerHomeView {
   const verified = data.access.verified;
   const waiting = data.fresh.filter(row => row.status === "pending");
-  // Active load: asks you claimed that are approved or still have unread messages.
+  // FIRSTVISIT-referrer-settings-truth: the capacity shown is the server's month (GET /api/referrer/home), the same
+  // read model /queue follows. Only when it cannot be read does the page fall back to the open load: asks you
+  // claimed that are approved or still have unread messages.
+  const month = data.monthlyCapacity;
   const active = data.completed.filter(row => row.isClaimedByYou && (row.status === "approved" || row.unreadMessageCount > 0));
-  const capacity = data.preferences?.referralCapacity ?? data.profileCapacity ?? 3;
-  const used = active.length;
+  const capacity = month?.total ?? data.preferences?.referralCapacity ?? data.profileCapacity ?? 3;
+  const used = month ? month.used : active.length;
   const expiringSoon = waiting.filter(row => {
     const ms = expiryMs(row);
     return askCountdown(row, nowMs) !== null && ms !== null && ms - nowMs <= DAY_MS;
@@ -305,8 +332,9 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
     expiringSoon,
     capacity,
     used,
-    left: Math.max(0, capacity - used),
-    atCapacity: verified && used >= capacity,
+    left: month ? month.left : Math.max(0, capacity - used),
+    // Like /queue, a used-up month never hides a request that is already waiting for this referrer.
+    atCapacity: verified && (month ? month.atCapacity && waiting.length === 0 : used >= capacity),
     isNew: verified && waiting.length === 0 && (data.impact?.reviewed ?? 0) === 0,
     showSamples: verified && waiting.length === 0 && data.hasEverReviewed === false,
     paused: verified && Boolean(data.preferences?.paused),

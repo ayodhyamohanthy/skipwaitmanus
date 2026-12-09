@@ -20,6 +20,10 @@ with bottom-left utility slots + mobile bottom bar), `PLANS-four-col-toggle` (`4
 privacy (`D-019(e)`), `--g-*` tokens, `D-153` zero dead links, `D-176` no list badges and
 `D-086`/`D-087` zero fake data.
 
+## Final version: open every unbuilt or switched-off feature (D-481)
+
+`docs/plans/FINAL-open-all.md` lists each feature's code state, switch and finishing row. It adds Live QA rows `QA-final-privacy`, `QA-final-safety` and `QA-final-employer` for live journeys that have never been tested, and `COMPANY-claim-release`. It orders by priority the Skippy, agent access, company-claim, account-deletion and referrer-passkey releases. Switches still prove themselves on the D-393 sandbox first. The AI provider and its Privacy line, real payments, prices and legal text stay with the owner.
+
 ## Two-sided mutual quality rating & ratio check (D-478)
 
 `docs/plans/TRUST-two-sided-scoring.md` registers five file-owned v1.1 rows
