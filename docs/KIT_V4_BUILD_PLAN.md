@@ -344,6 +344,26 @@ root proof, consumed liability, counters and receipts survive reruns and rollbac
 No backfill, wallet, provider or feature activation. Production guarded application,
 checksum/schema readback and readiness remain unverified before runtime landing.
 
+**Reserved December 7, 2026:** `0142_privacy_erasure_recovery.sql` for
+`PRIVACY-erasure-recovery-migration` on `agent/queue/privacy-erasure-recovery-migration`,
+reserved in draft [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347).
+The empty additive recovery table follows the locked packet blueprint; there is no
+backfill, runtime change or activation. Immutable SQL rollback retains receipts.
+Local MySQL 8.0.46 (`lower_case_table_names=2`) passes 35 isolated schema scenarios:
+36 columns, 14 enforced checks, seven indexes and three `RESTRICT` foreign keys;
+fresh/populated replay, drift refusal, malformed-state and fenced-claim proof.
+UUID/hex columns reserve one extra storage character so exact contract-length
+checks reject MySQL's otherwise silently truncated whitespace suffixes.
+SQL SHA-256 `95011e5527fd19f2765b7b0f23617de83f155b2358f774506bd9891b17b73b18`.
+Prior root/focused E2E typechecks and 119-test proof are retained in the packet.
+December 8 takeover independently passes 35 MySQL cases and 78 focused tests;
+[exact CI 47971102776](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47971102776)
+passes typecheck, all unit shards and build. Its E2E preparation fails at unchanged
+0137 before reaching 0142; the scratch-schema repair is owned on #2356. Local
+typecheck timed out without diagnostics. Linux case-sensitive/integrated proof,
+protected landing and production application/checksum/schema/readiness remain
+unverified before runtime consumers land; completion remains off.
+
 **Reserved December 7, 2026:** `0143_browser_push.sql` for `PUSH-migration` on
 `agent/queue/push-migration`, reservation `31aba4b00`. At allocation, main
 `faf5a29c8` ended at 0140; supply PR #2357 reserved 0141 and erasure PR #2347

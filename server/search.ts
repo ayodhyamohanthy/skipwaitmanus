@@ -13,7 +13,7 @@ import { and, eq, isNull, like, or } from "drizzle-orm";
 import { getDomainWithoutSuffix } from "tldts";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
-import { splitTrailingLocation } from "../shared/jobLocation";
+import { splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { catalogJobs, companies as companiesTable, companyJobSources } from "../drizzle/schema";
@@ -270,8 +270,8 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     .map(company => companyHit(company, snapshot.presentIds));
   // D-441: "software engineer bengaluru" searches "software engineer" with Bengaluru first, unless the
   // location box already says where. A company whose own name ends with a place still matches whole.
-  const split = location ? null : splitTrailingLocation(query);
   const whole = companiesFor(query);
+  const split = location || whole.length > 0 ? null : await splitTrailingLocation(query);
   const companies = whole.length > 0 || !split ? whole : companiesFor(split.query);
   const searchText = split && whole.length === 0 ? split.query : query;
   const effectiveLocation = location ?? (searchText === query ? undefined : split?.location);

@@ -87,6 +87,30 @@ function referenceDatabase(db) {
   return { ...db, name: REFERENCE_DATABASE, url: urlFor(db, REFERENCE_DATABASE) };
 }
 
+/**
+ * BUG-2366: tables a deploy migration must create itself. drizzle-kit push cannot give them the
+ * migration's exact shape: it has no table options (so the table collation is the database default,
+ * not utf8mb4_bin) and it sends CREATE TABLE as a prepared statement (so MySQL stores ascii-column
+ * CHECK literals as `_ascii'…'`, not `_utf8mb4'…'`). The immutable migration's strict compatibility
+ * guard then rightly refuses the pushed copy. Production never pushes; it runs the migration, so the
+ * base drops exactly these tables and the migration's own CREATE TABLE runs for real. Every guard,
+ * the apply-twice check and the drift comparison stay in force. Children before parents (FKs).
+ */
+export const DEPLOY_OWNED_TABLES = Object.freeze([
+  "boardDiscoveryCursors", "boardDiscoveryCandidates", "boardDiscoverySources", "boardDiscoveryMonths", // 0137_board_discovery.sql
+]);
+
+async function dropDeployOwnedTables(db) {
+  const connection = await connect(db, db.name);
+  try {
+    for (const table of DEPLOY_OWNED_TABLES) {
+      if (!/^[A-Za-z0-9_]+$/.test(table)) throw new Error(`unexpected deploy-owned table name: ${table}`);
+      await connection.query(`DROP TABLE IF EXISTS \`${table}\``);
+    }
+  } finally { await connection.end(); }
+  log(`base: dropped ${DEPLOY_OWNED_TABLES.length} deploy-owned tables for their migration to create (BUG-2366)`);
+}
+
 /** Ruling 5: the base `schema.ts` is read with `git show`, never written by hand. */
 function baseSchemaFile(sha) {
   const shown = spawnSync("git", ["show", `${sha}:drizzle/schema.ts`], { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
@@ -153,6 +177,8 @@ async function prepare() {
       throw new Error("drizzle-kit push of the head schema failed");
     }
   }
+
+  await dropDeployOwnedTables(db);
 
   const deployEnv = { DB_HOST: db.host, DB_PORT: String(db.port), DB_USER: db.user, DB_NAME: db.name, MYSQL_PWD: db.password, GITHUB_STEP_SUMMARY: "" };
   const deployRuns = [];
