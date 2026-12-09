@@ -1340,7 +1340,7 @@
       "lane": "search-jobs-index-release",
       "branch": "agent/queue/search-jobs-index-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [
         "SEARCH-jobs-index",
         "SEARCH-board-conditional-reads"
@@ -1349,12 +1349,19 @@
       "owns": [
         "shared/jobsIndex.ts",
         "shared/jobsIndex.test.ts",
+        "server/jobsIndex.ts",
+        "server/jobsIndex.test.ts",
+        "server/jobsIndexSweep.test.ts",
+        "e2e/jobs-index.e2e.ts",
         "design/goal-ui/captures/search-jobs-index/**",
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/PRD.md",
         "AGENTS.md"
       ],
-      "note": "D-475 (5): SEARCH-jobs-index merged dark in #2053. Prove sandbox sweep adds proven boards once under the 200/day cap and software engineer returns >2 companies, flip JOBS_INDEX_ENABLED = true, verify live and watch Sentry 24 h. Rollback: JOBS_INDEX_ENABLED = false."
+      "note": "D-475 (5); December 9 D-200 unblock: #2271's merged conditional reads have green final-head/main CI and exact API convergence. Keep #2362 and the dependency edge; prove isolated MySQL concurrent admission at the daily boundary, replay/rollback and enabled sweep -> catalog sync -> title search across >2 companies. Repair jobsIndex.ts only on reproduced evidence; a necessary schema change gets a migration-first handoff. JOBS_INDEX_ENABLED stays false until sandbox, final runtime CI, canonical and 24 h acceptance. Rollback: false."
     },
     {
       "id": "SEARCH-board-validator-migration",
@@ -1387,7 +1394,7 @@
       "tier": 1,
       "lane": "search-board-conditional-reads",
       "branch": "agent/queue/search-board-conditional-reads",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [
         "SEARCH-board-validator-migration"
@@ -16617,7 +16624,7 @@
       "lane": "rsearch-privacy-draft",
       "branch": "agent/queue/rsearch-privacy-draft",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [
         "RSEARCH-contracts"
       ],
@@ -16626,7 +16633,7 @@
         "docs/plans/REFERRER-search.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (4): drafts the exact Privacy Policy sentence matching RSEARCH-contracts allow-listed fields and own-employer exclusion without touching TrustPrivacy.tsx; RSEARCH-privacy-text stays owner for the founder yes."
+      "note": "D-475 (4), checked through D-480: draft-only exact feature sentence and §05 placement plus allow-listed card/filter, verified-employer/exclusion, revocation and processor review are in REFERRER-search.md. No TrustPrivacy.tsx edit or activation. RSEARCH-privacy-text retains the founder approval and inventory-confirmed Azure disclosure question; runtime, legal publication and release proof stay separate."
     },
     {
       "row": "ROADMAP",
