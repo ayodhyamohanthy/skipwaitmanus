@@ -4030,6 +4030,9 @@ async function referralWasClaimedTxFromDb(db: NonNullable<Awaited<ReturnType<typ
 // (D-019(e)), so a pending ask loads on its assignment alone; an accepted ask needs this referrer's own recorded
 // acceptance, never a grant alone (isAcceptingReferrer). Only the accepting referrer gets the seeker's name, and
 // documentAccessActive is the same rule as GET /api/documents/:id. server/referrerAskView.ts builds the response.
+// FIRSTVISIT-hired-ending: after the terminal outcome ("closed", the Hired milestone) the thread stays readable for the
+// referrer whose own acceptance is recorded and who never passed. Files stay closed: documentAccessActive keeps the
+// unchanged rule above (closing revokes the grant), so the response lists file names with no link.
 export async function getClaimedCompanyReferralDetail(userId: number, requestId: number) {
   const db = await getDb(); if (!db) return undefined;
   const rows = await db.select({ id: referralRequests.id, title: referralDisplayTitle, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company, jobFunction: jobs.jobFunction, candidateName: users.name, candidateMessage: referralRequests.personalPitch, referrerId: referralRequests.referrerId, status: referralRequests.status, revision: referralRequests.revision, coverageVisibleAt: referralRequests.coverageVisibleAt, grantId: referralDocumentAccessGrants.id, grantRevokedAt: referralDocumentAccessGrants.revokedAt, grantExpiresAt: referralDocumentAccessGrants.expiresAt, passId: referralRequestPasses.id, acceptedByActorAt: referralTransitionEvents.createdAt, acceptedByActorEventId: referralTransitionEvents.id, askChannel: askOrigins.channel })
@@ -4039,11 +4042,13 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
     .leftJoin(referralTransitionEvents, actorAcceptanceEventOn(userId))
     // SKIPPY-6 (D-142): the referrer sees "Sent via the seeker's assistant" only for an agent ask.
     .leftJoin(askOrigins, eq(askOrigins.referralRequestId, referralRequests.id))
-    .where(and(eq(referralRequests.id, requestId), eq(referralRequests.referrerId, userId), inArray(referralRequests.status, ["pending", ...REFERRER_DOCUMENT_ACCESS_STATUSES]))).limit(1);
+    .where(and(eq(referralRequests.id, requestId), eq(referralRequests.referrerId, userId), inArray(referralRequests.status, ["pending", ...REFERRER_DOCUMENT_ACCESS_STATUSES, "closed"]))).limit(1);
   const row = rows[0];
   if (!row || (row.passId ?? null) !== null) return undefined;
   const access = { actorUserId: userId, referrerId: row.referrerId, requestStatus: row.status, passedByActor: false, grant: grantFromJoin(row), acceptedByActorAt: row.acceptedByActorAt, now: new Date() };
-  const accepted = isAcceptingReferrer(access);
+  const acceptedOpen = isAcceptingReferrer(access);
+  const acceptedAndClosed = row.status === "closed" && row.referrerId === userId && row.acceptedByActorAt instanceof Date && Number.isFinite(row.acceptedByActorAt.getTime());
+  const accepted = acceptedOpen || acceptedAndClosed;
   if (row.status !== "pending" && !accepted) return undefined;
   const attachments = await db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, mimeType: referralAttachments.mimeType, fileSize: referralAttachments.fileSize }).from(referralAttachments).where(eq(referralAttachments.referralRequestId, requestId));
   // D-038-B: when the Referred decision is due for an accepted ask, and whether
@@ -4052,7 +4057,7 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
   // client can offer its controls.
   let referredDueAt: string | null = null;
   let extensionUsed = false;
-  if (REFERRED_DEADLINE_ENABLED && accepted && row.acceptedByActorAt) {
+  if (REFERRED_DEADLINE_ENABLED && acceptedOpen && row.acceptedByActorAt) {
     const acceptedAtMs = row.acceptedByActorAt instanceof Date ? row.acceptedByActorAt.getTime() : Date.parse(String(row.acceptedByActorAt));
     const hasExtension = await db.select({ id: referralTransitionEvents.id }).from(referralTransitionEvents)
       .where(referredExtensionOn(requestId, Number(row.acceptedByActorEventId))).limit(1);
@@ -4206,6 +4211,15 @@ export function authorizeApprovedReferralConversation(userId: number, request: {
   return { jobSeekerId: request.jobSeekerId, referrerId: request.referrerId, recipientId: userId === request.jobSeekerId ? request.referrerId : request.jobSeekerId };
 }
 
+/**
+ * FIRSTVISIT-hired-ending: what the other person's alert calls a recorded milestone. An accepted request reaches
+ * "closed" through progress only at the Hired milestone (SEEKER_MILESTONES, client/src/components/thread/threadModel.ts),
+ * so the alert says "Hired", never the internal "Closed".
+ */
+export function referralProgressAlertLabel(status: ReferralProgressUpdateStatus): string {
+  return status === "closed" ? "Hired" : referralStatusLabels[status];
+}
+
 export async function updateReferralProgress(userId: number, input: { requestId: number; status: ReferralProgressUpdateStatus; referenceId?: string | null }) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   return db.transaction(async tx => {
@@ -4216,7 +4230,7 @@ export async function updateReferralProgress(userId: number, input: { requestId:
     const currentIndex = referralProgressUpdateStatuses.indexOf(existing.status as ReferralProgressUpdateStatus);
     const nextIndex = referralProgressUpdateStatuses.indexOf(input.status);
     if (!prior && (existing.status === "closed" || (input.status !== "closed" && (nextIndex < 0 || nextIndex <= currentIndex)))) throw new ReferralTransitionConflict("Choose a later real progress milestone", { status: existing.status, revision: existing.revision });
-    const result = await transitionReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, action: "progress", operationKey, toStatus: input.status, allowedFrom: [existing.status], eventReferenceId: input.status === "intro_made" ? input.referenceId ?? null : null, authorize: row => { authorizeApprovedReferralConversation(userId, row); }, notification: { userId: recipientId, title: `Referral progress: ${referralStatusLabels[input.status]}`, body: "Your private referral partner recorded a factual progress update." } });
+    const result = await transitionReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, action: "progress", operationKey, toStatus: input.status, allowedFrom: [existing.status], eventReferenceId: input.status === "intro_made" ? input.referenceId ?? null : null, authorize: row => { authorizeApprovedReferralConversation(userId, row); }, notification: { userId: recipientId, title: `Referral progress: ${referralProgressAlertLabel(input.status)}`, body: "Your private referral partner recorded a factual progress update." } });
     return { ...result, status: result.status as ReferralProgressUpdateStatus, changed: !result.replayed };
   });
 }
