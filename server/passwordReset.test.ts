@@ -3,7 +3,7 @@
 // the link to its own /reset-password (D-078 ruling 6) and never logs the token.
 import express from "express";
 import request from "supertest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BadRequestException, NotFoundException, RateLimitExceededException } from "@workos-inc/node";
 import { activeDurableLock } from "./_core/durableRateLimit";
 import { createMemoryDurableLimitStore, type MemoryDurableLimitStore } from "./_core/memoryDurableLimitStore";
@@ -83,6 +83,7 @@ beforeEach(() => {
   wos.createPasswordReset.mockImplementation(async ({ email }: { email: string }) => resetObject(email));
   wos.resetPassword.mockResolvedValue({ user: workosUser() });
 });
+afterEach(() => { vi.useRealTimers(); });
 
 describe("forgot password (SkipWait emails the WorkOS reset link)", () => {
   it("is neutral, and only real seeker accounts get a WorkOS reset", async () => {
@@ -140,6 +141,21 @@ describe("forgot password (SkipWait emails the WorkOS reset link)", () => {
     for (let attempt = 0; attempt < 10; attempt++) expect((await post(app, FORGOT, { email: `u${attempt}@gmail.com` }, "198.51.100.40")).status).toBe(200);
     expect((await post(app, FORGOT, { email: "z@gmail.com" }, "198.51.100.40")).status).toBe(429);
     expect((await post(app, FORGOT, { email: "not-an-email" })).status).toBe(400);
+  });
+
+  // BUG-2249: the same wall-clock hazard as the sign-in lock, on the hourly caps. Crossing the top of an hour between
+  // the requests must not reopen the per-address cap, because no app in this file counts on the wall clock.
+  it("the hourly caps do not depend on where the wall clock sits in a limiter window", async () => {
+    const boundary = Date.UTC(2026, 11, 6, 16, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now: boundary - 1_000 });
+    const app = await buildApp();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt === 2) vi.setSystemTime(boundary + 1_000);
+      expect((await post(app, FORGOT, { email: EMAIL }, "198.51.100.30")).status).toBe(200);
+    }
+    const perEmail = await post(app, FORGOT, { email: EMAIL }, "198.51.100.31");
+    expect(perEmail.status).toBe(429);
+    expect(perEmail.body.code).toBe("rate_limited");
   });
 
   it("a misconfigured WorkOS reset URL is reported, not hidden", async () => {

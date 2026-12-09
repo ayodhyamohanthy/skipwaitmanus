@@ -327,6 +327,24 @@ describe("seeker password sign-in", () => {
     expect(limited.body).toEqual(expect.objectContaining({ code: "rate_limited", retryAfterSeconds: 42 }));
   });
 
+  // BUG-2249: CI job 146137837984 started this file four seconds before 15:30:00Z. The wall clock then put the wrong
+  // passwords in two 15-minute windows, neither count reached five, and the sixth attempt was answered 401. The same
+  // crossing is replayed here on the wall clock; the lock must hold because no app in this file counts on it.
+  it("the lock does not depend on where the wall clock sits in a limiter window", async () => {
+    const boundary = Date.UTC(2026, 11, 6, 15, 30, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now: boundary - 1_000 });
+    const app = await buildApp();
+    wos.authenticateWithPassword.mockRejectedValue(wrongPassword());
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (attempt === 2) vi.setSystemTime(boundary + 1_000);
+      expect((await post(app, SIGN_IN, { email: EMAIL, password: `wrong-${attempt}` })).status).toBe(401);
+    }
+    const locked = await post(app, SIGN_IN, { email: EMAIL, password: PASSWORD });
+    expect(locked.status).toBe(429);
+    expect(locked.body.code).toBe("rate_limited");
+    expect(wos.authenticateWithPassword).toHaveBeenCalledTimes(5);
+  });
+
   // S-6 (D-078 ruling 7): how long sign-in and sign-up take must not say what the server found for an email.
   it("sign-in and sign-up never answer before the response-time floor, whatever the outcome", async () => {
     const { AUTH_RESPONSE_FLOOR_MS } = await import("./passwordResponses");
