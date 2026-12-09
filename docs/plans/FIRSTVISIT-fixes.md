@@ -20,7 +20,7 @@ Status: packet registered by a Claude session (Dec 9 2026, owner instruction "pu
 A pasted job link resolves to its listed company when the host/board is one we already know.
 - In `resolveEmployerDomainFromTargetUrl` and `server/employerRouting.ts`, before the page fetch: match an ATS URL's provider + board token against `companyJobSources` (verified rows) and return that company's primary directory domain; when the composer sent `selectedCompany`, also accept a direct link whose registrable domain is one of that company's `companyDomains`.
 - `findModel.ts:48`: "a/an" article helper, and only promise "we'll confirm" when the send can actually succeed; otherwise say plainly what happens.
-- Refuse early: check the link when it is pasted (before the résumé step), never only at send. Owner's live test Dec 9: a real OpenAI link on OpenAI's page took the résumé and was then refused with "This job link is not from OpenAI".
+- Refuse early: check the link when it is pasted (before the résumé step), never only at send. Owner's hands-on test (Dec 9, round 3): one listed job per company for 12 companies; 5 recognised (2 with the page title as the role, e.g. "Careers at Nintendo - Join Our Team"), 7 refused with "The link matches several companies. Name the employer's domain". Ask "Which company?" by name, never by domain; a private-link company mismatch is also checked before the form is filled. Owner's live test Dec 9: a real OpenAI link on OpenAI's page took the résumé and was then refused with "This job link is not from OpenAI".
 - Tests: OpenAI Ashby link with zero verified referrers resolves to `openai.com` and sends; an unknown board still refuses with the current error; a board token belonging to another company never matches.
 
 ### 2.2 `FIRSTVISIT-discovery-ranking` (Tier 2)
@@ -63,6 +63,7 @@ Every money and deadline sentence must match what happens (D-153):
 
 ### 2.10 `FIRSTVISIT-inbox-alerts` (Tier 2)
 - "Open requests 0 of 3" shows beside 2 active requests: the count reads the same active set the list shows.
+- After a pass the request page still says only "Waiting"; show the pass and the next step on the request itself, not only in alerts.
 - Seeker Inbox lists 89 withdrawn requests under "Waiting on them" (`client/src/pages/goal/inbox/GoalInbox.tsx`): withdrawn and closed requests leave active groups.
 - Referrer's empty Inbox says "Find a referrer": role-aware empty states.
 - Referrer has 118 unread alerts, mostly for withdrawn requests, and tapping one opens an empty page (`client/src/pages/goal/alerts/GoalAlerts.tsx`, notification writers): when a request is withdrawn, mark its referrer alerts resolved (read) and make a stale alert open a plain "This request was withdrawn" state, never an empty page.
@@ -80,13 +81,13 @@ Every money and deadline sentence must match what happens (D-153):
 A seeker sign-in landed on the pricing page. Reproduce every entry (landing, /explore, /ask, company page, email link, Google) and make each land where its page asked (PR #2383's `seekerSignInReturnTo`) or on /explore. Login rule unchanged (D-030/D-406).
 
 ### 2.13 `FIRSTVISIT-pricing-consistency` (Tier 1, money copy)
-/plans shows Buy buttons, /pricing says checkout isn't switched on, /premium says extras are paused; the free tier says "verified card required" while the card switch (D-079) is off; /developers names Land and Concierge plans that no longer exist. Every pricing surface reads one source (`shared/planFamily.ts`, `docs/PRICING.md`, `BANDED_SALES_ENABLED`) and says the same true thing. No price changes (D-219, owner-reserved).
+/plans shows Buy buttons, /pricing says checkout isn't switched on, /premium says extras are paused; the free tier says "verified card required" while the card switch (D-079) is off; /developers names Land and Concierge plans that no longer exist. Round 3: "Buy" on /plans opens a real $4.49/month cart (banded sales are on, `BANDED_SALES_ENABLED=true`), so /plans is right and /pricing ("Checkout is not switched on yet") and /premium ("extras are paused") are wrong. Billing shows "3 each month" beside "Used this cycle 21" with no per-request history: add the per-request ledger lines the summary already has (`summary.ledger`). Every pricing surface reads one source (`shared/planFamily.ts`, `docs/PRICING.md`, `BANDED_SALES_ENABLED`) and says the same true thing. No price changes (D-219, owner-reserved).
 
 ### 2.14 `FIRSTVISIT-job-levels` (Tier 1, money)
 1,169 catalog roles are Entry/junior against 7 Mid-level; a Stripe account executive shows Entry/junior. Requests are charged by level, so this misprices. Fix `shared/jobLevel.ts` (title-first rules for non-engineering ladders: account executive, manager, lead, director) and re-level the catalog through the existing sync; publish the before/after level distribution. The quoted level stays the charged level (PR #2383).
 
 ### 2.15 `FIRSTVISIT-demo-isolation` (Tier 1, privacy)
-The demo referrer's queue says "Verified · Stripe" though its company is reviewer.skipwait.me. Prove with tests and a live check that demo/sandbox logins can never see a real seeker's request and real referrers never see demo requests (D-393), and show the demo account's real company.
+The demo referrer's queue says "Verified · Stripe" though its company is reviewer.skipwait.me. Prove with tests and a live check that demo/sandbox logins can never see a real seeker's request and real referrers never see demo requests (D-393), and show the demo account's real company. Round 3: a demo seeker's Stripe request was reported as "It reached verified stripe.com employees" (`client/src/pages/explore/useAskComposer.tsx`) and landed with the demo referrer labelled "Verified · Stripe", whose verified domain is reviewer.skipwait.me, while the public API says Stripe has no referrer. Sandbox-to-sandbox delivery is by design (D-393); the sentence and the label are false. Prove a real seeker's request can never reach a demo login.
 
 ### 2.16 `FIRSTVISIT-demo-accounts` (Tier 2)
 Demo accounts are buried under 88 withdrawn requests and 99 unread alerts, so a reviewer never sees a successful referral. Reset the sandbox accounts through the seed script (`scripts/seed-test-accounts.ts` family) to one clean, labelled demo journey ending in "Referred"; sandbox only, never real data (D-086/D-087).
@@ -111,6 +112,39 @@ The queue now follows this order after the fix-now rows. Existing rows were move
 6. **Evidence for vouching.** `VOUCH-evidence` (architect): verified past employers (D-057), work samples (existing pinned work), an AI brief of résumé against job, an optional short intro call.
 7. **Alerts beyond email.** `PUSH-*` stays; `ALERTS-channels` (architect): Slack/Teams and WhatsApp. WhatsApp's business API is paid, so its spend goes to the owner (D-031, D-428).
 8. **Employers pay, seekers don't.** Not a row: it reverses frozen seeker pricing (D-219) and sells to employers, both owner-reserved. Owner question below.
+
+## 2e. Round 3: hands-on flow test (owner, Dec 9 2026; demo seeker and referrer, desktop and phone)
+
+Held up: 79 sitemap pages load with no errors or broken links; private data refused signed out; admin data refused to a normal account; no name, email or file reaches the referrer's browser before acceptance; sign-out is immediate; fake PDF rejected; chat escapes markup; a double click sends one request; jobs filters correct; layout holds at 320/390/820. Outcome tracking exists (Interviewing, Offer, Hired, thank-you, pay it forward), so `REFERRER-why-bonus` reuses it rather than waiting for `OUTCOME-*`.
+
+### 2.20 `FIRSTVISIT-accept-confirm` (Tier 1, privacy)
+Pressing "A" on the referrer queue accepts at once with no confirmation, revealing both names and the résumé (`client/src/components/goal/GoalDecisionBar.tsx`, `client/src/pages/MyCompanyInbox.tsx`). Acceptance needs an explicit confirm step (keyboard included: a shortcut may open the confirm, never complete it); pass stays one step. Tests for click, keyboard and screen reader.
+
+### 2.21 `FIRSTVISIT-credit-refund-bugs` (Tier 1, money, highest priority)
+A completed referral ended free (balance back to 3 of 3) and a withdrawal after a pass refunded. Reproduce both on the real ledger, compare with D-034 (spent at first visibility), D-147 (decline keeps it spent) and D-038 (referred within 5 days), fix the code where it breaks the decision, and add ledger tests for referred, passed-then-withdrawn and accepted-then-stepped-back. Report the affected production rows by count, never by person. Coordinates with `FIRSTVISIT-money-truth`, which owns the copy.
+
+### 2.22 `FIRSTVISIT-hired-ending` (Tier 2)
+After the seeker marks Hired, the referrer's thread shows "This thread isn't available" and their alert says "Referral progress: Closed", never "Hired"; a thank-you sent without the wall option is readable only in that thread. Keep the thread readable for both people after a terminal outcome, name the outcome truthfully in the alert, and show the thank-you on the referrer's home.
+
+### 2.23 `FIRSTVISIT-chat-live` (Tier 2)
+A message didn't appear on the other person's open conversation within 45 s, either direction, until reload. Poll the open thread (React Query `refetchInterval`, a few seconds while visible, paused when hidden) or use the existing worker; no new dependency without approval.
+
+### 2.24 `FIRSTVISIT-language-switch` (Tier 2)
+With español chosen, five screens stayed English. Offer only languages whose translations exist (D-093 language row stays the owner's), or hide the switch; never a setting that does nothing (D-153).
+
+### 2.25 `FIRSTVISIT-invite-links` (Tier 2)
+Free users see "Your personal link is unavailable" until a first paid invoice (`client/src/pages/goal/seeker-small/GoalShareHub.tsx`), and the referrer's "personal" invite link is the generic skipwait.me/verify. Give every account an attributed link (existing invite/BYOR machinery), with no credit or reward attached unless a decision says so (D-457).
+
+### 2.26 `FIRSTVISIT-drafts-keep` (Tier 2)
+Drafts drop the résumé and the private link. A saved draft keeps the selected résumé reference and the private-link code (never file bytes in local storage); the phone request sheet gives the form more than 478 of 844 px by collapsing the refund paragraph into one line and a link.
+
+### 2.27 `FIRSTVISIT-referrer-settings-truth` (Tier 2)
+The referrer's screen says "3 / 3 capacity remaining" while account data says 28 used and at capacity (`GoalReferrerHome.tsx`); clearing the work function says "SETTINGS SAVED" but keeps the old value (`client/src/pages/goal/referrer/GoalReferrer.tsx`). Both read and write the server's truth.
+
+### 2.28 `FIRSTVISIT-speed-a11y` (Tier 2)
+Every page but the landing takes 3.3–4.0 s to show anything on a simulated slow phone (landing 2.0 s, target 2.5 s); company and plans pages scroll sideways at about 680 px; 15 accessibility rule failures across 58 page views and no skip link. Prerender or ship the shell's first paint like the landing, fix the overflow, add a skip link and fix the axe failures; prove with throttled Lighthouse and axe before/after.
+
+Not a row: recruiting referrers at five companies is outreach, which the owner put after product. The public API shows referrers at 3 of 39 companies.
 
 ## 3. Owner questions (not rows: frozen decisions)
 
