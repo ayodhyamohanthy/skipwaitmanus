@@ -35,6 +35,8 @@ type AuditEntry = { file: string; kind: AuditKind; reason: string; goalCallSites
  * named components passes tone="goal".
  */
 const AUDITED: AuditEntry[] = [
+  { file: "components/location/LocationPicker.tsx", kind: "goal-styled", reason: "LOC-typeahead editable combobox uses existing Goal controls and tokens only" },
+  { file: "components/location/useLocationSuggestions.ts", kind: "behavior-only", reason: "LOC-typeahead bounded public lookup, React Query cancellation and debounce without presentation" },
   { file: "components/BetaNotice.tsx", kind: "dual-tone", goalCallSites: ["BetaBadge", "BetaNoticeLine"], reason: "beta badge and notice line; the goal tone uses goal tokens only, the kit tone serves the legacy shell" },
   { file: "components/referrer-home/ReferrerSampleRows.tsx", kind: "goal-styled", reason: "referrer-home sample rows drawn with goal tokens only" },
   { file: "components/CookieConsent.tsx", kind: "goal-styled", reason: "cookie consent banner styled with goal tokens only" },

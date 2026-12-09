@@ -1,0 +1,48 @@
+import { locationSearchResponseSchema, LOCATION_SEARCH_LIMIT, type LocationSearchResponse, type LocationSuggestion } from "../shared/locationSearch";
+import { foldLocation } from "../shared/jobLocation";
+import { loadGazetteer, type GazetteerIndex, type GazetteerMatch } from "./gazetteer";
+
+const remote: LocationSuggestion = { id: "remote", kind: "remote", label: "Remote" };
+const suggestion = ({ place, label }: GazetteerMatch): LocationSuggestion => ({ id: `${place.kind}:${place.id}`, kind: place.kind, label });
+const remoteCountry = ({ country }: GazetteerMatch): LocationSuggestion => ({ id: `remote:${country.countryCode}`, kind: "remote", label: `Remote in ${country.name}` });
+
+/** Only the allow-listed projection leaves this server-only index. */
+export async function findLocationSuggestions(query: string, index?: GazetteerIndex): Promise<LocationSearchResponse> {
+  const places = index ?? await loadGazetteer();
+  const scoped = /^remote\s+in\s+(.+)$/i.exec(query.trim());
+  if (scoped) return locationSearchResponseSchema.parse({
+    suggestions: places.search(scoped[1], { kinds: ["country"], limit: LOCATION_SEARCH_LIMIT }).map(remoteCountry),
+  });
+  const matches = places.search(query, { limit: LOCATION_SEARCH_LIMIT });
+  const items: LocationSuggestion[] = foldLocation("Remote").startsWith(foldLocation(query)) ? [remote] : [];
+  for (const match of matches) {
+    items.push(suggestion(match));
+    if (match.place.kind === "country") items.push(remoteCountry(match));
+  }
+  return locationSearchResponseSchema.parse({ suggestions: items.slice(0, LOCATION_SEARCH_LIMIT) });
+}
+
+const TITLE_WORDS = new Set(["engineer", "engineering", "developer", "designer", "design", "product", "software", "senior", "junior", "manager", "director", "analyst", "data", "sales", "marketing", "lead", "principal", "staff", "support", "operations", "intern"]);
+
+/** Exact aliases only; preserve scoped Remote and never strip the complete query. */
+export async function splitTrailingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
+  const tokens = phrase.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  const places = index ?? await loadGazetteer();
+  for (let size = Math.min(5, tokens.length - 1); size >= 1; size--) {
+    const tail = tokens.slice(-size).join(" ");
+    const scoped = /^remote\s+in\s+(.+)$/i.exec(tail);
+    if ((!scoped && size > 3) || (scoped && scoped[1].split(/\s+/).length > 3)) continue;
+    let rest = tokens.slice(0, -size);
+    const afterIn = foldLocation(rest[rest.length - 1] ?? "") === "in";
+    if (afterIn) rest = rest.slice(0, -1);
+    const location = foldLocation(tail);
+    if (!rest.length || !foldLocation(rest.join(" ")) || (location.length <= 2 && !afterIn)) continue;
+    if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
+    const found = location === "remote" || places.search(scoped ? scoped[1] : tail, {
+      exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
+    }).length > 0;
+    if (found) return { query: rest.join(" ").replace(/[,\s]+$/, ""), location };
+  }
+  return null;
+}

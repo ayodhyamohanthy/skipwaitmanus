@@ -129,7 +129,7 @@ Exact repair candidate `02ed353cf` passed [all required CI](https://github.com/a
 - **Guardrails (`D-176` / `D-086`):** Omit Vibecode's `(Verified insiders)` / `(Pool + Meanwhile)` chip suffixes and `[Insiders]` / `[Open pool]` directory badges (`D-176`), omit hardcoded waiting counts, and keep `MEANWHILE_ENABLED` copy strictly scoped to real active server data when its separate switch flips.
 
 ## Status
-- LOC-typeahead: make-green takeover / in progress — GPT-6.1 Sol · 1380 — 2026-12-08 — branch `agent/queue/loc-typeahead`, [PR #2313](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2313); current main `2241271122e3e4792e42158ba4323a5356d30c4c` integrated; repaired search route/metadata boundary tests to accept 81/200-character locations and reject 201, retaining strict invalid-input checks; [CI 48063814110](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48063814110) separately fails E2E before journeys at the known migration 0137 preflight `JSON_EXTRACT` ERROR 3141, tracked in [BUG #2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366); runtime implementation, final required CI, browser journeys/captures and live acceptance unverified.
+- LOC-typeahead: implementation checkpoint — Cline GPT-6 · a4b9 — 2026-12-09 — [PR #2313](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2313): endpoint, server inference and Explore/active/fallback jobs combobox built; direct real-code gazetteer/HTTP/component assertions and design audit pass. Root typecheck fails on inaccessible shared dependencies (Vitest/wouter/lucide); standard suite/build, viewport/canonical and exact CI remain unverified; E2E prerequisite #2366 remains open.
 
 ### Prior dated receipts
 
