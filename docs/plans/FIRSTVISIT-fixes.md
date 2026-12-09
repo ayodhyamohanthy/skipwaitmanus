@@ -154,3 +154,6 @@ Not a row: recruiting referrers at five companies is outreach, which the owner p
 4. Turn on the AI model: `OPS-ai-model-on`, already waiting on the owner. Build items 2 and 4 depend on it.
 5. Employers pay, seekers don't: a referral programme sold to companies that files accepted referrals into their hiring system. It reverses D-219 seeker pricing and needs D-323 positioning; rated 8/10 on the evidence that it removes the policy fear stopping employees, against the risk that employer sales are slow and SkipWait has no employer pipeline today.
 6. WhatsApp alerts: paid business API; approve a budget or skip.
+
+## Status
+- FIRSTVISIT-accept-confirm: in progress — Claude Code · a6eb — 2026-12-09 — branch agent/queue/firstvisit-accept-confirm
