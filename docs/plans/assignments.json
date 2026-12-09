@@ -303,6 +303,52 @@
       "note": "Owner, Dec 5 (D-470). Measured Dec 5: one picker run makes 75 REST reads; every session shares one account's 5,000 an hour; it was spent at 11:35 UTC and every session got 403 and STOP. A repeat read with If-None-Match answered 304 and cost nothing; GraphQL has its own allowance (16 of 5,000 used). Cache in the Git common directory, used only on GitHub's own 304 (D-085 unknown rule unchanged). Picker only. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-run-queue (different functions, D-309). Lands on green required CI (D-370)."
     },
     {
+      "id": "SEARCH-careers-site-release",
+      "title": "Turn on the built careers-site check and the \"Open <company>'s careers page\" link (CAREERS_SITE_ENABLED true), with a sandbox run, captures at 1280/390 and a 24 h Sentry watch",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-every-company.md",
+      "tier": 2,
+      "lane": "search-careers-site-release",
+      "branch": "agent/queue/search-careers-site-release",
+      "status": "todo",
+      "syncedTo": "D-496",
+      "dependsOn": [
+        "SEARCH-careers-site-detect"
+      ],
+      "owns": [
+        "shared/careersSite.ts",
+        "server/careersSite.test.ts",
+        "server/careersSiteRoutes.test.ts",
+        "client/src/pages/explore/careersPageLink.test.tsx",
+        "design/goal-ui/captures/search-careers-site-release/**",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false); D-459: a built switch with no release row stays off. Flip only after the sandbox check in the packet. Rollback: CAREERS_SITE_ENABLED = false. D-496: moved to the top; the sandbox proof includes go-neutrinos (Neutrinos) at 1280 and 390.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "JOBS-neutrinos-board",
+      "title": "Neutrinos careers jobs: find its job board from https://www.neutrinos.com/careers/ and seed it as a verified job source (or add the provider adapter if free and allowed)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-neutrinos.md",
+      "tier": 2,
+      "lane": "jobs-neutrinos-board",
+      "branch": "agent/queue/jobs-neutrinos-board",
+      "status": "todo",
+      "syncedTo": "D-496",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobSourceSeed.ts",
+        "server/jobSources/seed.test.ts",
+        "server/jobSources/",
+        "shared/jobCatalog.ts",
+        "docs/plans/JOBS-neutrinos.md"
+      ],
+      "note": "Packet docs/plans/JOBS-neutrinos.md (D-496). Needs network access to neutrinos.com (the cloud egress proxy refused it for the registering session; the live-QA Actions runner can read it). Respect robots and board terms (D-452).",
+      "epic": "JOBS-neutrinos"
+    },
+    {
       "id": "P0-email-code-server",
       "title": "P0: sign-in email code resend blocked site-wide (shared container IP in rate limits), rate-limited verify shown as wrong code, only newest code accepted",
       "row": "ROADMAP",
@@ -3893,31 +3939,6 @@
         "client/src/pages/explore/careersPageLink.test.tsx"
       ],
       "note": "Owner, Dec 1: 'look how linkedin and other job boards get jobs from different companies and implement'. Official-domain careers page -> ATS detection (ownership proof) -> existing readers; JobPosting JSON-LD fallback; cached, robots-respecting. D-432 (1): the company page always shows \"Open <company>'s careers page\" once found. Dec 3 unblock: continue published carrier 413387a87 in an isolated worktree; preserve predecessor's unpublished files, finish the careers link/integration, and audit D-452 source restrictions before runtime acceptance.",
-      "epic": "ROADMAP"
-    },
-    {
-      "id": "SEARCH-careers-site-release",
-      "title": "Turn on the built careers-site check and the \"Open <company>'s careers page\" link (CAREERS_SITE_ENABLED true), with a sandbox run, captures at 1280/390 and a 24 h Sentry watch",
-      "row": "ROADMAP",
-      "packet": "docs/plans/SEARCH-every-company.md",
-      "tier": 2,
-      "lane": "search-careers-site-release",
-      "branch": "agent/queue/search-careers-site-release",
-      "status": "todo",
-      "syncedTo": "D-466",
-      "dependsOn": [
-        "SEARCH-careers-site-detect"
-      ],
-      "owns": [
-        "shared/careersSite.ts",
-        "server/careersSite.test.ts",
-        "server/careersSiteRoutes.test.ts",
-        "client/src/pages/explore/careersPageLink.test.tsx",
-        "design/goal-ui/captures/search-careers-site-release/**",
-        "docs/plans/SEARCH-every-company.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false); D-459: a built switch with no release row stays off. Flip only after the sandbox check in the packet. Rollback: CAREERS_SITE_ENABLED = false.",
       "epic": "ROADMAP"
     },
     {
