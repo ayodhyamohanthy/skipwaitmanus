@@ -2893,3 +2893,65 @@ remain unverified; no new runtime test pass is claimed by this documentation.
 Affects tasks: LANDING-global-trust. Growth loops L1/L4; retain existing
 consent-respecting conversion and paid-send measures. No queue promotion, new
 product approval, money/login/legal/schema/deploy change or spending permission.
+
+## December 9 feedback screenshot settlement ruling (D-200/D-472/D-480)
+
+Official unblock `GPT-6.1 Sol · 5764` (`2fe9bce07`) inspected main
+`2241271122e3e4792e42158ba4323a5356d30c4c`, retained API carrier `a7826106e`,
+its `78f5c42af` late-write probe, and the R2/erasure/modal sources. The probe
+models an admissible failure schedule, not a live R2 incident. D-480 (2)(a)'s
+actor checks, private storage, bounded calls and durable deletion obligations
+remain; its 60-second/negative-read settlement mechanism and "no new migration"
+conclusion are replaced below. No owner-controlled deletion promise is weakened.
+
+Primary sources checked 2026-12-09:
+
+- [R2 consistency: negative reads and in-flight writes](https://developers.cloudflare.com/r2/reference/consistency/#negative-reads-and-in-flight-writes)
+  says a timed-out Put may commit after a strongly consistent object 404. A
+  timeout, process lease, abort signal or empty prefix scan is not settlement.
+- [Conditional operations: ambiguous completion](https://developers.cloudflare.com/r2/api/s3/conditional-operations/#reconcile-an-ambiguous-completion)
+  says conditional Put requests may commit after an intervening deletion. A
+  multipart upload ID instead completes only once; completion/abort and removal
+  of that ID are atomic. After `404 NoSuchUpload` for that ID, no pending
+  completion for it can commit. A subsequent Head determines whether its object
+  remains; unique write metadata, not ETag alone, identifies the writer.
+- [S3 compatibility](https://developers.cloudflare.com/r2/api/s3/api/)
+  lists create/part/complete/abort/list-parts support. [Upload guidance](https://developers.cloudflare.com/r2/objects/upload-objects/)
+  allows a final part below 5 MiB, covering the existing 5 MB screenshot cap.
+
+**Selected design:** feedback-only R2 multipart operations with durable receipts
+before image bytes leave the process. Register a fixed private key before
+initiation, admit R2's ID before UploadPart, and save the checked part ETag before
+completion. Retries/recovery use that same ID, key and original bytes. Conditional
+completion/write-id metadata prevent overwrite/misattribution but do not replace
+terminal proof. The generic document Put and its callers remain unchanged.
+
+Cancellation locks the same admission/ownership records, prevents new data-bearing
+operations, settles every admitted ID, then deletes/confirms all committed objects
+under the registered basename. Lost abort/completion ACKs keep recovery open;
+no elapsed time or negative object read closes it. An initializer whose ID was
+never admitted cannot send image bytes, including on a late response after
+cancellation. No retained placeholder replaces deletion. Unknown legacy Put
+receipts are not silently upgraded to multipart settlement.
+
+The [packet](plans/FEEDBACK-give-feedback.md#7-provider-operation-settlement-prerequisite-december-9-2026)
+defines the additive operation contract and crash/late-writer acceptance. Register
+`FEEDBACK-upload-settlement-migration` immediately before `FEEDBACK-api`, dependent
+on the original migration; add its genuine output dependency to the API. Allocate
+SQL's number only when that child checks current reservations; applied 0140 stays
+unchanged. Production migration proof precedes consumers. Preserve the API carrier
+and prior nonce/store work; it also owns the merged modal's acknowledged-session,
+bound-upload-metadata and unchanged-payload retry cutover, not a UI redesign.
+
+**10/10 user bar:** a seeker, referrer or visitor reports a problem with independent
+identity/diagnostics choices, retries without duplicates, and can trust that an
+owned screenshot cannot return after confirmed erasure. Autonomy and uncertainty
+reduction (`docs/PSYCHOLOGY.md`) support this, not a timer-based promise. Rated
+**9/10**: extra provider calls and durable recovery are the cost; deterministic
+interleaving proof, MySQL, separately authorized provider and composed desktop/phone
+acceptance still must establish implementation. No provider request, schema/runtime
+change, activation or live-erasure proof is supplied here. No new price, legal
+text, founder identity/login rule, setting, dependency, key, spending permission
+or D-ID. Affects tasks: FEEDBACK-upload-settlement-migration, FEEDBACK-api,
+FEEDBACK-release. Growth loop L6; protected required CI and release gates remain.
+
