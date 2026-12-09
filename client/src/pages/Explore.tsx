@@ -27,6 +27,7 @@ import {
   GoalSearchInput,
   GoalSkeletonRows,
   GoalTextInput,
+  useIsDesktop,
 } from "@/components/goal";
 import { LOCATION_SUGGESTIONS, PREFERRED_LOCATION_MAX } from "@shared/jobLocation";
 import { savePreferredLocation, usePreferredLocation } from "@/lib/preferredLocation";
@@ -57,6 +58,7 @@ import CookieConsent from "@/components/CookieConsent";
 // claim the page's own test could not make.
 export default function Explore() {
   const [, navigate] = useLocation();
+  const phone = !useIsDesktop();
   const search = useSearch();
   const directory = useCompanyDirectory();
   const companies = directory.data?.companies;
@@ -320,6 +322,9 @@ export default function Explore() {
         </GoalNextStep>
         </div>
         {discoveredJobs && pickedDiscovered ? <DiscoveredCompanyJobs company={pickedDiscovered} /> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
+        {/* BUG-2382 (D-414 rule 4): on a phone the cookie choices are part of the page, after the first step
+            and any results it returned, so they can never sit over the search, the commit or a result. */}
+        {phone ? <CookieConsent variant="inline" /> : null}
         <p className="mt-3 text-g-meta text-g-ink-3">{FREE_ASKS_CHIP}.</p>
         <div role="group" aria-label="Filter companies" className="mt-4 flex flex-wrap gap-2 max-gdesk:gap-y-3">
           <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); }} />
@@ -349,7 +354,7 @@ export default function Explore() {
           </ol>
         </section>
       </div>
-      <CookieConsent />
+      {phone ? null : <CookieConsent />}
     </GoalAppShell>
   );
 }
