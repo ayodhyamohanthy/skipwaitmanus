@@ -413,6 +413,101 @@
       "epic": "AUTH-password-everyone"
     },
     {
+      "id": "AUTH-passkey-first",
+      "title": "Biometrics first: passkey step right after sign-up/first sign-in and a Face ID / fingerprint button first on every sign-in, seekers now and referrers behind their switch",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-passkey-first.md",
+      "tier": 1,
+      "lane": "auth-passkey-first",
+      "branch": "agent/queue/auth-passkey-first",
+      "status": "todo",
+      "syncedTo": "D-495",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/goal/GoalPasskeySignIn.tsx",
+        "client/src/components/goal/GoalAppShell.tsx",
+        "client/src/components/goal/PasskeyStep.tsx",
+        "client/src/pages/goal/sign-in/",
+        "client/src/pages/goal/home/HomeSignedIn.tsx",
+        "client/src/pages/GoalSignIn.tsx",
+        "client/src/_core/auth.tsx",
+        "docs/plans/AUTH-passkey-first.md"
+      ],
+      "note": "Packet docs/plans/AUTH-passkey-first.md (D-495). Passkey step before the D-494 password sheet, one prompt per visit; referrer path gated by REFERRER_PASSKEY_SIGNIN_ENABLED; Playwright virtual-authenticator proof; login pins stay green.",
+      "epic": "AUTH-passkey-first"
+    },
+    {
+      "id": "QA-device-cloud",
+      "title": "Live QA on BrowserStack real Android and iOS devices (LambdaTest fallback): sign-in, request journeys, share sheet and passkey prompt, narrowing the owner's real-phone checks",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 2,
+      "lane": "qa-device-cloud",
+      "branch": "agent/queue/qa-device-cloud",
+      "status": "todo",
+      "syncedTo": "D-495",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/live-qa-devices.yml",
+        "scripts/live-qa-devices.mjs",
+        "scripts/liveQaDevices.mjs",
+        "scripts/liveQaDevices.test.ts",
+        "docs/plans/FINAL-open-all.md"
+      ],
+      "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "DEVICE-SIGNIN-referrer-passkeys",
+      "title": "Referrer passkeys bound to the work-email account: enrol only in a work-email-code session, valid while the work email was verified in the last 30 days, behind a switch that starts off (D-408 (2))",
+      "row": "D-172",
+      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
+      "tier": 1,
+      "lane": "auth-device-referrer",
+      "branch": "agent/queue/device-signin-referrer-passkeys-full",
+      "status": "todo",
+      "syncedTo": "D-495",
+      "dependsOn": [
+        "DEVICE-SIGNIN-seeker-release"
+      ],
+      "owns": [
+        "server/_core/passkeyLogin.ts",
+        "server/_core/passkeyReferrer.ts",
+        "server/_core/passkeyReferrer.test.ts",
+        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+        "client/src/pages/loginRule.test.tsx",
+        "client/src/pages/signIn.test.tsx",
+        "docs/plans/DEVICE-SIGNIN-referrer.md"
+      ],
+      "note": "Owner D-408, superseding D-333 (a). Referrer surfaces never offer personal email, social or password. D-475: PR #1754 landed policy helper only; moved to fresh carrier agent/queue/device-signin-referrer-passkeys-full to complete passkeyReferrer.ts routes, GoalReferrerCodeForm UI and loginRule/signIn tests behind REFERRER_PASSKEY_SIGNIN_ENABLED = false. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first.",
+      "epic": "D-172"
+    },
+    {
+      "id": "DEVICE-SIGNIN-referrer-passkeys-release",
+      "title": "Turn on work-email-bound referrer passkey sign-in (REFERRER_PASSKEY_SIGNIN_ENABLED true) after virtual-authenticator journey, 30-day renewal check and 24 h Sentry watch (D-408 (2), D-475)",
+      "row": "D-172",
+      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
+      "tier": 1,
+      "lane": "auth-device-referrer-release",
+      "branch": "agent/queue/device-signin-referrer-passkeys-release",
+      "status": "todo",
+      "syncedTo": "D-495",
+      "dependsOn": [
+        "DEVICE-SIGNIN-referrer-passkeys",
+        "QA-device-cloud"
+      ],
+      "epic": "D-172",
+      "owns": [
+        "shared/referrerPasskeys.ts",
+        "server/_core/passkeyReferrerPolicy.test.ts",
+        "design/goal-ui/captures/referrer-passkeys/**",
+        "docs/plans/DEVICE-SIGNIN-referrer.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md"
+      ],
+      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first."
+    },
+    {
       "id": "AUDIT-referrer-code-help",
       "title": "Sign-in code screens (seeker and referrer): resend with a 30 s countdown and a 'sent again' line, spam/quarantine hint, honest contact step, shared with /verify",
       "row": "ROADMAP",
@@ -1659,27 +1754,6 @@
       "epic": "FINAL-open-all"
     },
     {
-      "id": "QA-device-cloud",
-      "title": "Live QA on BrowserStack real Android and iOS devices (LambdaTest fallback): sign-in, request journeys, share sheet and passkey prompt, narrowing the owner's real-phone checks",
-      "row": "ROADMAP",
-      "packet": "docs/plans/FINAL-open-all.md",
-      "tier": 2,
-      "lane": "qa-device-cloud",
-      "branch": "agent/queue/qa-device-cloud",
-      "status": "todo",
-      "syncedTo": "D-482",
-      "dependsOn": [],
-      "owns": [
-        ".github/workflows/live-qa-devices.yml",
-        "scripts/live-qa-devices.mjs",
-        "scripts/liveQaDevices.mjs",
-        "scripts/liveQaDevices.test.ts",
-        "docs/plans/FINAL-open-all.md"
-      ],
-      "note": "D-482 (3)(a), packet §4.1. Owner adds BROWSERSTACK_USERNAME/ACCESS_KEY; build first, fail closed without them (D-428). No money.",
-      "epic": "FINAL-open-all"
-    },
-    {
       "id": "QA-test-inbox",
       "title": "Live QA reads real emails via testmail.app for a sandbox seeker: sign-in code, data-export ready and Referred emails arrive once with the right link",
       "row": "ROADMAP",
@@ -2458,56 +2532,6 @@
       ],
       "note": "D-481, packet §2.4; D-107 rules (aggregates hidden below 3, no per-person data). Rollback: set both back to false.",
       "epic": "FINAL-open-all"
-    },
-    {
-      "id": "DEVICE-SIGNIN-referrer-passkeys",
-      "title": "Referrer passkeys bound to the work-email account: enrol only in a work-email-code session, valid while the work email was verified in the last 30 days, behind a switch that starts off (D-408 (2))",
-      "row": "D-172",
-      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
-      "tier": 1,
-      "lane": "auth-device-referrer",
-      "branch": "agent/queue/device-signin-referrer-passkeys-full",
-      "status": "todo",
-      "syncedTo": "D-481",
-      "dependsOn": [
-        "DEVICE-SIGNIN-seeker-release"
-      ],
-      "owns": [
-        "server/_core/passkeyLogin.ts",
-        "server/_core/passkeyReferrer.ts",
-        "server/_core/passkeyReferrer.test.ts",
-        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
-        "client/src/pages/loginRule.test.tsx",
-        "client/src/pages/signIn.test.tsx",
-        "docs/plans/DEVICE-SIGNIN-referrer.md"
-      ],
-      "note": "Owner D-408, superseding D-333 (a). Referrer surfaces never offer personal email, social or password. D-475: PR #1754 landed policy helper only; moved to fresh carrier agent/queue/device-signin-referrer-passkeys-full to complete passkeyReferrer.ts routes, GoalReferrerCodeForm UI and loginRule/signIn tests behind REFERRER_PASSKEY_SIGNIN_ENABLED = false.",
-      "epic": "D-172"
-    },
-    {
-      "id": "DEVICE-SIGNIN-referrer-passkeys-release",
-      "title": "Turn on work-email-bound referrer passkey sign-in (REFERRER_PASSKEY_SIGNIN_ENABLED true) after virtual-authenticator journey, 30-day renewal check and 24 h Sentry watch (D-408 (2), D-475)",
-      "row": "D-172",
-      "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
-      "tier": 1,
-      "lane": "auth-device-referrer-release",
-      "branch": "agent/queue/device-signin-referrer-passkeys-release",
-      "status": "todo",
-      "syncedTo": "D-482",
-      "dependsOn": [
-        "DEVICE-SIGNIN-referrer-passkeys",
-        "QA-device-cloud"
-      ],
-      "epic": "D-172",
-      "owns": [
-        "shared/referrerPasskeys.ts",
-        "server/_core/passkeyReferrerPolicy.test.ts",
-        "design/goal-ui/captures/referrer-passkeys/**",
-        "docs/plans/DEVICE-SIGNIN-referrer.md",
-        "docs/plans/assignments.json",
-        "AGENTS.md"
-      ],
-      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check."
     },
     {
       "id": "AGENT-release",
