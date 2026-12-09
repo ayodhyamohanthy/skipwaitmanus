@@ -63,7 +63,7 @@ Every seeker, referrer and visitor who hits a rough edge, has an idea, or runs i
 ## 3. Architecture, privacy and security rules (decided under D-472)
 
 1. **Feature switch:** `GIVE_FEEDBACK_ENABLED = false` in `shared/feedback.ts` until `FEEDBACK-release` flips it after composed proof and captures at 1280, 390 and 320. While `false`, `POST /api/feedback`, `POST /api/feedback/screenshot`, `GET /api/admin/feedback`, `GET /api/admin/feedback/:id/screenshot` and `POST /api/admin/feedback/:id/status` answer `404` before any storage or auth side effect, and no trigger renders in `GoalMoreMenu`, `AccountMenu` or `Settings`.
-2. **No new vendor, SDK or paid service (D-031, D-204):** uses existing MySQL/Drizzle, existing Cloudflare R2 private object storage (`storagePut` / `storageGetSignedUrl`) and existing Express/Worker routes.
+2. **No new vendor, SDK or paid service (D-031, D-204):** uses existing MySQL/Drizzle, Cloudflare R2's existing AWS SDK and Express/Worker routes. New screenshots use the feedback-only multipart settlement contract in §7; the generic document `storagePut` and its callers remain unchanged.
 3. **Abuse & payload bounds:**
    - Same-origin JSON POST check; bounded per-IP rate limit (10 submissions / hour / IP in memory, bounded map, IP never stored in MySQL) plus per-account cap (20 submissions / 24 h when `sendAsUser` is true).
    - Strict Zod schemas (`shared/feedback.ts`) rejecting unknown keys, HTML/script injection in strings (stored as plain text, rendered via React text nodes only), oversized diagnostics (`<= 2 KB` serialized) and invalid MIME/magic bytes on screenshots.
@@ -102,7 +102,7 @@ Every seeker, referrer and visitor who hits a rough edge, has an idea, or runs i
 - Table `feedbackScreenshotUploads`:
   - `uploadId` `CHAR(36) PRIMARY KEY`; `clientRequestId` `CHAR(36) NOT NULL` + `actorDigest` `CHAR(64) NOT NULL` bind the upload to one submitting request/actor. `(clientRequestId, actorDigest)` is indexed; multiple staged images may exist, but each opaque upload UUID can be consumed once.
   - Nullable `userId`, `canonicalPersonId` are consent-only cleanup ownership, with separate `(owner, state)` indexes. No account FK/cascade removes this recovery record; opted-out submissions leave both null.
-  - Unique non-null `intendedKey` and unique nullable `actualKey`, each `VARCHAR(512)`: register `feedback-screenshots/<yyyy-mm>/<uploadId>.<png|jpg|webp>` before the external write. The R2 adapter returns the actual key with `_8hex` before the extension; checks bind it to that exact intended basename and MIME. Never accept a client key.
+  - Unique non-null `intendedKey` and unique nullable `actualKey`, each `VARCHAR(512)`: register `feedback-screenshots/<yyyy-mm>/<uploadId>.<png|jpg|webp>` before external work. The committed actual key has `_8hex` before the extension; checks bind it to that exact intended basename and MIME. §7's separate operation receipt fixes that key before initiation. Never accept a client key.
   - Checked `mimeType VARCHAR(64) NOT NULL`, `byteSize INT NOT NULL` (PNG/JPEG/WebP, 1–5,242,880); `state ENUM('pending','stored','consumed','delete_pending','deleted') NOT NULL DEFAULT 'pending'`.
   - Nullable indexed `consumedFeedbackId` references `userFeedback(id) ON DELETE SET NULL`; separate `consumedAt` survives target deletion. Nullable `storedAt`, `deletePendingAt`, `deletedAt`, non-null `expiresAt`, and defaulted `createdAt`/`updatedAt` (same defaults as feedback). `(state, expiresAt)` supports bounded recovery. State/metadata/date CHECKs preserve coherent pending, stored, consumed and deletion states without using the SET NULL column.
 - Table `feedbackStatusWrites`:
@@ -124,7 +124,7 @@ Import/read audit: `rg -n --glob '!*.test.ts' --glob '!*.test.tsx' '\b(userFeedb
 
 The existing `deploy-api` path applies pending migrations from exact green main before rollout; there is no branch-stage production apply. Bundling DDL, Drizzle definitions and SELECT-only metadata matches this row's contract without introducing a schema-dependent row consumer. Production application/verification remains **unverified**, and FEEDBACK-api must wait for that proof before its consumers land. Local MySQL checks, protected CI and canonical release proof are distinct.
 
-## 5. Six file-owned queue rows (Base, D-472)
+## 5. File-owned queue rows (Base, D-472)
 
 1. **`FEEDBACK-contracts` (Tier 1, `todo`, dependsOn: `[]`)**
    - **Owns:** `shared/feedback.ts`, `shared/feedback.test.ts`, `docs/plans/FEEDBACK-give-feedback.md`, `docs/plans/assignments.json`
@@ -132,8 +132,9 @@ The existing `deploy-api` path applies pending migrations from exact green main 
 2. **`FEEDBACK-migration` (Tier 1, `todo`, dependsOn: `["FEEDBACK-contracts"]`)**
     - **Owns:** `drizzle/deploy/0140_user_feedback.sql`, `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/feedbackMigration.test.ts`, `server/feedbackMigration.mysql.test.ts`, `server/feedbackSchemaCheckExpression.ts`, `server/feedbackSchemaCheckExpression.test.ts`, `docs/plans/FEEDBACK-give-feedback.md`, `docs/plans/assignments.json`
     - **Delivers:** additive `userFeedback`, `feedbackScreenshotUploads` and `feedbackStatusWrites` DDL/model contracts, SELECT-only optional-group reconcile parity, apply-twice and `drizzle-kit` serializability proof; no data-row consumer or API behavior.
-3. **`FEEDBACK-api` (Tier 1, `todo`, dependsOn: `["FEEDBACK-contracts", "FEEDBACK-migration"]`)**
-   - **Owns:** `server/feedbackStore.ts`, `server/feedbackStore.test.ts`, `server/feedbackRoutes.ts`, `server/feedbackRoutes.test.ts`, `server/_core/index.ts`, `server/privacyErasureSteps.ts`, `server/privacyErasureSteps.test.ts`, `docs/plans/FEEDBACK-give-feedback.md`, `docs/plans/assignments.json`
+   - **New output prerequisite:** `FEEDBACK-upload-settlement-migration` (Tier 1, `todo`, dependsOn: `FEEDBACK-migration`) supplies §7's separate operation table, models and SELECT-only metadata checks. Owns `drizzle/deploy/*_feedback_upload_settlement.sql`, `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/feedbackUploadSettlementSchema.test.ts`, `server/feedbackUploadSettlementSchema.mysql.test.ts`, `server/drizzleSchemaSerializable.test.ts`, this packet and `assignments.json`. Allocate the next free SQL number when claimed; no 0140 rewrite, backfill, row consumer or activation. Actual MySQL/production migration proof precedes consumers.
+3. **`FEEDBACK-api` (Tier 1, `todo`, dependsOn: `FEEDBACK-contracts`, `FEEDBACK-migration`, `FEEDBACK-upload-settlement-migration`, `FEEDBACK-ui`)**
+   - **Owns:** existing store/route/entry/erasure paths in the registry, plus `server/storageCloudflare.ts`, `server/storageCloudflare.test.ts`, `server/feedbackScreenshots.ts`, `server/feedbackScreenshots.test.ts`, `server/feedbackScreenshotStore.ts`, `server/feedbackScreenshotStore.test.ts`, `shared/feedback.ts`, `shared/feedback.test.ts`, `client/src/components/goal/GoalFeedbackModal.tsx` and `client/src/components/goal/goalFeedbackModal.test.tsx`. Preserve the prior carrier's nonce/store checkpoints and any other session's untracked route test. The modal cutover is bounded to the acknowledged session, bound upload metadata and unchanged-payload retries; its merged layout/entry points stay intact.
    - **Delivers:** `POST /api/feedback` (respecting `GIVE_FEEDBACK_ENABLED`, `sendAsUser` opt-out anonymity, signed-out unverified email vs signed-in verified email, rate limits), private screenshot upload (`POST /api/feedback/screenshot` or multipart/binary upload with PNG/JPEG/WebP magic-byte verification and 5 MB cap into private R2), admin endpoints (`GET /api/admin/feedback`, `GET /api/admin/feedback/:id/screenshot` returning short-lived signed URL, `POST /api/admin/feedback/:id/status` with `private, no-store` and `admin.feedback_*` operational audit events), and account-erasure cleanup of owned feedback rows + R2 screenshot keys.
 4. **`FEEDBACK-ui` (Tier 2, `todo`, dependsOn: `["FEEDBACK-contracts"]`)**
    - **Owns:** `client/src/components/goal/GoalFeedbackModal.tsx`, `client/src/components/goal/goalFeedbackModal.test.tsx`, `client/src/components/goal/GoalMoreMenu.tsx`, `client/src/components/goal/goalMoreMenu.test.tsx`, `client/src/components/AccountMenu.tsx`, `client/src/pages/goal/settings/AppSection.tsx`, `docs/plans/FEEDBACK-give-feedback.md`, `docs/plans/assignments.json`
@@ -153,7 +154,7 @@ The existing `deploy-api` path applies pending migrations from exact green main 
 - Identity is never supplied as account IDs or a verification flag. `sendAsUser: true` forbids a typed email; `FEEDBACK-api` derives identity and verified contact from the authenticated session. A signed-in caller opting out must persist **null `userId`, null `canonicalPersonId`, null `contactEmail` and false `contactEmailVerified`**, regardless of session identity; the API must refuse a typed visitor email in that signed-in case. Only signed-out callers may supply the optional, explicitly unverified visitor email. Admin `contact` is a strict tagged union: `anonymous`, `verified_account` + email, or `unverified_visitor` + email.
 - `feedbackDiagnosticsSchema`: strict `pathname`, `viewport: { width, height }` (integers 0–32,768, including hidden viewports), boolean `online`, nullable 7–40 hex `releaseSha` and at most five closed native error names. Admission is limited to 2,048 UTF-8 JSON bytes **before** path redaction; cookies, headers, IP, emails, user agents, storage, bodies and arbitrary error strings have no fields. `scrubFeedbackPath(path: string): string` emits only known static paths or route templates: dynamic IDs/handles/tokens, including thread, conversation, company, admin and request-share routes, are redacted; reset-password suffixes collapse to one placeholder. Queries/fragments are dropped; unknown paths, encoded/double-encoded paths, external/protocol-relative URLs, controls, backslashes and traversal fail closed to `/:redacted`. Scrubbing is idempotent; diagnostics opt-out is `null`.
 - `feedbackScreenshotMetadataSchema`: only `mimeType` (PNG/JPEG/WebP) and integer `byteSize` (1–5,242,880). `validateFeedbackScreenshot(bytes: Uint8Array, mimeType: string): FeedbackScreenshotValidation` returns `{ ok: true, metadata }` or `{ ok: false, reason }`, with closed `mime_mismatch | invalid_magic | too_large | empty` reasons; `feedbackScreenshotValidationSchema` validates this strict result. Full PNG signature, JPEG prefix and WebP RIFF length/supported first-chunk signature are checked. This is **signature validation, not full image decoding or sanitization**. Filenames stay local to the picker; no filename, key, URL or base64 is accepted in metadata or submissions.
-- `FEEDBACK-api` must require **private R2**, not the generic adapter's Forge/DB fallback, and mint an opaque upload UUID bound to the submitting actor/session and request. Resolve and authorize it server-side, once, against checked bytes and the actual R2-returned key (the current writer adds `_8hex` before the extension); never trust a client object key. No upload/storage behavior is implemented here; screenshot unavailability must still permit a screenshot-free submission (§2.2).
+- `FEEDBACK-api` must require **private R2**, never Forge/DB fallback, and mint an opaque upload UUID bound to the submitting actor/session and request. §7 fixes its `_8hex` key and durably admits its multipart operation before image bytes; resolve the UUID server-side, once, against checked bytes, metadata and terminal provider evidence. No client key is trusted. Screenshot unavailability still permits an explicitly screenshot-free submission (§2.2), never a narrowed text-only feature.
 - `feedbackSubmissionResultSchema` admits only `{ ok: true, publicRef: "FB-<positive decimal reference>" }` (at most 24 characters). An uncertain network result cannot imply success or failure: retry the unchanged payload with the **same** `clientRequestId`. The migration's durable unique keys and binding/result columns support §6.1; UUID validation alone supplies no durable idempotency, and runtime replay/conflict handling remains FEEDBACK-api work.
 - `feedbackAdminListQuerySchema`: limit defaults to 50 (1–100), optional positive 32-bit integer cursor, enum status/type filters; canonical decimal query strings are parsed, arbitrary sort/SQL bags refused. `feedbackAdminItemSchema` includes the public reference, plain text, tagged contact, nullable scrubbed diagnostics/screenshot metadata, status, nullable note (1,000 code points maximum), nullable review time and exact serialized UTC timestamps. No storage key, signed URL or account IDs are projected. `feedbackAdminListResultSchema` is `{ items, nextCursor }`, at most 100 unique descending IDs; a non-null cursor is the last returned ID. `feedbackAdminStatusSchema` requires UUID `clientRequestId` and status, with an optional nullable note; reviewer identity is server-owned. Authorization, no-store headers, audits and replay-safe writes remain API work.
 
@@ -161,9 +162,9 @@ The existing `deploy-api` path applies pending migrations from exact green main 
 
 1. Normalize UUIDs to lowercase. Bind every request to a server-authorized random request/session nonce digest (`actorDigest`), including signed-out and signed-in opted-out callers. Anonymous actor digests must not derive from account/person IDs, email or IP; no raw nonce, session secret or IP belongs in these tables. Canonicalize the initial validated wire body in stable field order and hash it into immutable `payloadHash`, including the identity/diagnostics choices and opaque upload UUID. Normalize absent nullable values consistently. Never derive replay equality from mutable triage fields or today's account email.
 2. `userFeedback.clientRequestId` is globally unique. Within one transaction, authorize any existing row's actor binding **before** disclosing its reference; unchanged canonical payload returns the same stored `publicRef`, different actor/body refuses a conflict without revealing another caller's result. Serialize concurrent creates through the unique key, then re-read and compare on a duplicate; never overwrite original body, digests or reference. Authentication, per-account caps, origin/rate checks and typed boundary validation remain necessary.
-3. Validate screenshot bytes/MIME and register a pending upload receipt before private R2 `storagePut`. Preserve the actual returned key; on an uncertain storage result retain the intended UUID basename so recovery can enumerate that prefix and account for the adapter's random suffix. Do not blindly retry a write that may have stored an object. Receipt owner columns follow the explicit identity choice, never mere session presence; if consent changes before submission, reconcile these columns in the final transaction. For a signed-in opt-out, feedback and its upload receipt both retain null identity/contact ownership.
+3. Validate screenshot bytes/MIME and register the pending upload and §7 operation receipt before external work. Persist the chosen key before initiation, R2 ID before any part and the checked part ETag before completion. All data-bearing retries use the same durable operation. Unknown completion/abort results remain unsettled; no new Put/operation, timeout or absent object substitutes for terminal proof. Receipt ownership follows explicit consent, not session presence, and reconciles in the final submission transaction; opted-out feedback and upload ownership remain null.
 4. Lock a stored, unexpired upload for the same request/actor; require `consumedAt IS NULL`, checked metadata and the actual key. Commit feedback creation and the upload's `consumedFeedbackId`, immutable `consumedAt` and `consumed` state together. A matching feedback retry reads its existing result, not a second upload consumption. A null `consumedFeedbackId` after erasure **never** reopens an upload; lifecycle transitions cannot clear a recorded consumption marker.
-5. Account erasure enumerates owned feedback **and upload receipts** across consented user/canonical-person ownership. Mark deletion obligations durably before deleting owned feedback rows. Its status receipts cascade, while screenshot receipts survive and keep ownership, intended/actual keys and consumption proof for retries. Reconcile uncertain/in-flight writes and delete all objects under that upload's registered basename; record `deleted` only after actual deletion and all write uncertainty is resolved. Do not purge receipts or claim erasure completion merely because a row/FK disappeared, a request timed out, or a delete was attempted. No R2 deletion/recovery implementation is supplied here.
+5. Account erasure enumerates owned feedback **and upload/operation receipts** across consented user/canonical-person ownership. Serialize cancellation against admission, durably mark deletion obligations, settle every admitted provider operation under §7, then enumerate/delete/confirm the complete registered basename before `deleted`. Delete owned feedback and cascading status receipts; retain recovery receipts and consumption proof until their obligations resolve. No absent FK, timeout, grace window, negative object read or attempted delete establishes settlement. Unknown legacy Put receipts remain unconfirmed, never reclassified as the new protocol.
 6. Admin status updates lock/authorize the target, bind `(clientRequestId, actorDigest, payloadHash)` to target/status/note, and atomically save both triage and the **immutable committed result** in `feedbackStatusWrites`. Exact old retries return their own stored status/note/reviewer/time even after newer triage. Changed actor/target/body refuses a conflict; a last-key-only column on feedback is insufficient. Never upsert over a historical result. Erasing feedback removes its result receipts.
 
 Strict diagnostics parsing/scrubbing applies on both admission and read. The database's object/byte CHECK is an additional guard, not a privacy validator. Shared code-point bounds and utf8mb4 storage preserve multilingual text; plain-text rendering and all empty/error/offline/uncertain UX remain downstream work. All current switches stay unchanged.
@@ -183,11 +184,136 @@ Strict diagnostics parsing/scrubbing applies on both admission and read. The dat
 - Final `NODE_OPTIONS=--max-old-space-size=6144 pnpm check` passed with no diagnostics, exit **0**, after the completed review fixes and database tests. New SQL / unit / MySQL / parser / parser-test files are **117 / 182 / 134 / 110 / 36 lines**. Task-local MySQL PID `14757` on port `43386` shut down cleanly; scratch schemas and both metadata probes were removed. Logs/export remain outside tracked files under the task's temporary parent directory with prefix `feedback-migration-b4c3-`.
 - Unit CI has no MySQL URL, so the ten database tests are explicitly skipped there; existing generic e2e preparation separately applies migrations twice and compares schema drift. No full suite/build, production migration, R2 deletion or composed release acceptance is claimed by this bounded worker step.
 
+## 7. Provider-operation settlement prerequisite (December 9, 2026)
+
+This technical amendment replaces D-480 (2)(a)'s 60-second settlement inference,
+not D-472's screenshot/erasure requirements. Official unblock `GPT-6.1 Sol · 5764`
+preserves `a7826106e`, nonce checkpoint `c97198d36`, store checkpoint `c9cb412e0`
+and probe `78f5c42af`; no API source is copied onto the architect carrier.
+The four prior probe passes characterize the missing guarantee, not a repaired
+upload or live Cloudflare observation. Migration and runtime proof stay separate.
+
+### 7.1 Provider contract and protocol
+
+Primary sources checked 2026-12-09: [R2 consistency](https://developers.cloudflare.com/r2/reference/consistency/#negative-reads-and-in-flight-writes),
+[conditional operations and ambiguous completion](https://developers.cloudflare.com/r2/api/s3/conditional-operations/#reconcile-an-ambiguous-completion),
+[S3 compatibility](https://developers.cloudflare.com/r2/api/s3/api/) and
+[upload guidance](https://developers.cloudflare.com/r2/objects/upload-objects/).
+An object 404 does not cancel an accepted Put. Conditional Put alone also fails
+once deletion makes the key absent. A multipart ID completes only once; after
+`404 NoSuchUpload` for that ID, no pending completion for it can commit. Successful
+completion atomically retires its ID. These documented semantics support building,
+not a live-provider pass or permission to spend on one.
+
+1. Use one final multipart part per validated 1–5,242,880-byte image. No new SDK,
+   public bucket, presigned browser write or generic document-writer change.
+   Bound calls/SDK attempts; client aborts limit work, never prove settlement.
+2. Lock actor/consented owner and pending receipt together with erasure admission.
+   Fix the `_8hex` key and immutable payload hash before CreateMultipartUpload;
+   metadata `write-id` is the opaque upload UUID, never an account/email.
+   Initiation sends no image bytes. Persist its checked provider ID with a current
+   pending/active-owner CAS **before** UploadPart is permitted. A late/duplicate
+   initializer losing that CAS sends no part, aborts its empty operation when
+   known and is reclaimable by bounded exact-key recovery. A crash before durable
+   ID admission cannot strand image bytes. Never admit data after cancellation,
+   including on a stale process's late response.
+3. After admission there is one durable provider ID per screenshot. Part retries
+   use that ID, part number and original bytes/hash. Persist its checked ETag
+   before CompleteMultipartUpload, with `If-None-Match: *` on completion itself.
+   Reconcile ambiguous completion against that ID and original part list, never
+   a new upload; write metadata, not ETag alone, identifies the committed upload.
+4. Completion success is terminal for that ID. On uncertainty/cancellation use
+   same-ID completion/abort and ListParts until a definitive terminal result;
+   `404 NoSuchUpload` is terminal, an object 404 is not. A 409, timeout, lost ACK,
+   unknown response or unavailable provider keeps recovery open. Generic Abort
+   ACK alone is insufficient. Bound each recovery run and resume later, never
+   an unbounded synchronous loop or a new data-bearing operation.
+5. Erasure marks cancellation under the same locks before provider cleanup. No
+   later transaction admits an ID, part, completion or `stored` transition.
+   Settle every admitted ID; then paginate the registered basename, delete all
+   committed objects and confirm absence via private S3. Cover completion winning
+   before abort and delete ACK loss. Persist terminal/cleanup progress before
+   removing owned feedback rows; retain consumption/deletion recovery receipts.
+   No screenshot placeholder, 60-second timer or expired lease replaces proof.
+6. If cancellation wins with no admitted provider ID, record `never_admitted`
+   under that lock: no data-bearing request was allowed. This is admission proof,
+   not a claim that an unknown empty initiation vanished from R2. Late empty
+   initializations cannot upload parts; reclaim them when identified. Historic
+   Put receipts without this invariant cannot take this path and stay unconfirmed
+   until independently resolved.
+
+### 7.2 Additive operation-receipt contract and migration owner
+
+`FEEDBACK-upload-settlement-migration` adds initially empty InnoDB table
+`feedbackScreenshotOperations`; applied 0140 and existing rows stay unchanged:
+
+| Column | Contract |
+| --- | --- |
+| `uploadId` | `CHAR(36)` ASCII/ascii_bin primary key, normalized UUID; FK to `feedbackScreenshotUploads.uploadId`, RESTRICT deletion. One protocol-v1 operation per upload; no account/contact field. |
+| `objectKey` | `VARCHAR(512)` ASCII/ascii_bin, NOT NULL/UNIQUE; registered feedback UUID basename with `_8hex` before the checked extension, fixed before initiation. |
+| `payloadHash` | `CHAR(64)` ASCII/ascii_bin, NOT NULL; immutable lowercase SHA-256 of checked image bytes. |
+| `providerUploadId` | Nullable `VARCHAR(2048)` ASCII/ascii_bin; exact nonempty printable provider value. Reject unsupported length/characters before part admission; never truncate or log. |
+| `partETag` | Nullable `VARCHAR(256)` ASCII/ascii_bin; exact checked single-part ETag, quotes preserved. No image bytes or part list in MySQL. |
+| `terminalEvidence` | Nullable `ENUM('completed','no_such_upload','never_admitted')`, utf8mb4_unicode_ci; provider completion, terminal NoSuchUpload, or lock-proven absence of data admission respectively. |
+| `terminalAt` | Nullable `DATETIME(3)`; recorded only with terminal evidence, never a lease or timeout. |
+| `createdAt`, `updatedAt` | NOT NULL `DATETIME(3)`, repository defaults; application-clock decisions and ordered dates. |
+
+CHECKs enforce UUID/hash/key syntax, explicit collations, bounded nonempty opaque
+values, ETag requiring an admitted ID, terminal timestamp/evidence parity,
+`completed` requiring ID+ETag, `no_such_upload` requiring ID, and `never_admitted`
+requiring null ID+ETag. Code enforces parent-key equality and immutable admission/
+terminal transitions under parent/owner locks; SQL cannot check another row.
+Terminal records and consumption/deletion progress survive reruns and rollback.
+An absent operation row on a historic Put receipt is not no-admission proof.
+
+The child owns its next-free `*_feedback_upload_settlement.sql`, matching Drizzle
+model, separate optional SELECT-only metadata, schema/MySQL tests and actual
+Drizzle serializability. While feedback is off, absence of this new table cannot
+break the already-installed original group; a present table must match its full
+contract, and activation requires both groups. No backfill, row consumer or SQL
+number is supplied by registration. Verify fresh SQL/actual Drizzle export,
+replay/data preservation, FK/CHECK/collation drift and partial installation on
+MySQL, then guarded production apply/checksum/schema before consumers land.
+No raw production DDL or migration waiver.
+
+### 7.3 API, client and acceptance ownership
+
+The existing `FEEDBACK-api` row builds the screenshot store/provider protocol,
+routes, erasure integration and bounded recovery after the migration's output.
+Keep `agent/queue/feedback-api` and prior source/claim history. It may build ahead
+default-off; registration/ruling does not complete implementation. The API owner
+also corrects PR #2230's merged modal consumer, without reopening its design:
+acknowledge GET `/api/feedback/session` before mutations, bind upload metadata to
+the exact `clientRequestId`/`sendAsUser`, use shared strict response validators and
+retain the exact initial serialized submission/upload UUID across uncertainty
+retries. Recomputed diagnostics or re-uploading must not change a reused request's
+payload. An explicit edit starts a new request, not a conflicting replay.
+
+Required deterministic consumer-visible cases: lost initiation ACK before a part;
+crash after ID persistence and before/after a part; lost part/completion ACK;
+completion-before-abort and abort-before-completion; delayed completion after
+terminal NoSuchUpload/deletion; stale initializer/part sender after cancellation;
+restart/concurrent recovery; delete ACK loss, paginated cleanup and provider
+409/timeout; legacy unknown Put denial; identity opt-out/consent changes and
+account erasure; unchanged JSON/UUID retry and changed-payload conflict. Assert
+no premature `deleted`/erasure completion and no later readable image, not helper
+wiring. Extend the preserved late-write probe against the actual new adapter/
+store/erasure composition; a model is not separately authorized provider proof.
+
+10/10 remains every audience, keyboard/screen-reader and supported language,
+desktop/phone and slow/offline/empty/error entry/recovery: honest submission,
+independent consent, no duplicates and no image resurrection after erasure.
+Existing admin-UI/release owns 1280/390/320 captures, canonical exact-release and
+24-hour watch. Feedback/erasure switches remain unchanged. No legal, money,
+login, setting, paid I/O, secret or dependency change is authorized. Rated 9/10:
+extra multipart calls/recovery are a real cost; production success is unverified.
+
 ## Status
 
 - `FEEDBACK-contracts`: done — merged in [PR #2157](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2157) (`shared/feedback.ts`, `GIVE_FEEDBACK_ENABLED = false`).
 - `FEEDBACK-migration`: in progress — GPT-6.1 Sol · b4c3 — 2026-12-07 — [PR #2272](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2272): explicit enum collations and exact CHECK validation; 191 focused tests + 21 local MySQL tests, final typecheck/export/lint passed; broader CI and production migration remain unverified.
-- `FEEDBACK-api`: unblocked by D-480 (2)(a) — Claude Code — 2026-12-07 — `endAccess` suspends before `documents_deleted`; screenshot upload checks non-suspended actor before staging and `stored`, uses `maxAttempts: 1` + 15 s timeout; erasure marks `delete_pending`, retries if any `pending` upload is `< 60 s` old, then prefix-lists `intendedKey` (`ListObjectsV2`), deletes & `HeadObject`-confirms all `_8hex` objects + `actualKey`, and marks `deleted` (no new migration needed; `server/storageCloudflare.ts` and `server/feedbackScreenshots.test.ts` added to `owns`).
+- `FEEDBACK-upload-settlement-migration`: registered — GPT-6.1 Sol · 5764 — 2026-12-09 — §7 defines the operation receipt on `agent/queue/feedback-upload-settlement-migration`; SQL/models, MySQL and production migration remain unimplemented/unverified.
+- `FEEDBACK-api`: provider contract ruled — GPT-6.1 Sol · 5764 — 2026-12-09 — architect claim `2fe9bce07`, main `224127112`; preserves runtime carrier `a7826106e` and probe `78f5c42af`. §7 replaces time-only settlement with multipart identity/terminal proof and a migration prerequisite; API/erasure/client implementation, required CI and live acceptance remain unverified. Switch stays false.
 - `FEEDBACK-ui`: in progress — Gemini · d477 — 2026-12-06 — branch `agent/queue/feedback-ui`; builds Radix/Goal `GoalFeedbackModal` + `GoalMoreMenu`, `AccountMenu`, and `Settings > App` triggers behind `GIVE_FEEDBACK_ENABLED = false`.
 - `FEEDBACK-admin-ui`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
 - `FEEDBACK-release`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
