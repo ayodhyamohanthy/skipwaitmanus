@@ -3749,7 +3749,7 @@
       "lane": "share-impact-card-ui",
       "branch": "agent/queue/share-impact-card-ui",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-480",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/referrer-home/GoalImpactCard.tsx",
@@ -3760,7 +3760,8 @@
         "shared/shareImpactCard.test.ts",
         "design/goal-ui/captures/share-impact-card/ui/**",
         "docs/plans/SHARE-impact-card-release.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "AGENTS.md"
       ],
       "note": "Goal-page mount for the existing aggregate-only route, shared acceptRateLabel asks-to-requests correction only, account-scoped query and privacy/copy/error states with captures. Both flags false; no server/schema/payment/auth/legal change, kit restoration, seeker field or external post.",
       "epic": "ROADMAP"
