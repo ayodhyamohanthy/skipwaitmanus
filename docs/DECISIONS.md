@@ -3053,3 +3053,42 @@ release obligations. The December 6 workspace ruling grants no expanded scope.
 This executes existing authority without a new D-ID, policy, runtime, schema,
 provider/account setting, money, legal, login, switch or spending change.
 Affects tasks: SEARCH-full-description, SEARCH-full-description-release.
+
+## December 9 erasure recovery migration continuation (D-200/D-378/D-481)
+
+Official unblock `ZCode GPT-6.1 Sol · 5b21` (`6c024db664`) checked main
+`54bc01e40f` and decisions through D-483. The predecessor `933f` published
+empty claim markers only, with no ruling PR. Preserve implementation
+[PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347), carrier
+`agent/queue/privacy-erasure-recovery-migration`, published head
+`bbf6e906611ac59cb90d900e6d72f3fc43a15982`, SQL/test and existing holder.
+Cline GPT-6 · e30c's [failing E2E](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48058188332/job/147449064521)
+stops at immutable `0137_board_discovery.sql:313` (MySQL 3141, invalid JSON),
+before 0142. Separately owned BUG-2366 [PR #2383](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2383)
+is merged as `f81e12ab9bc079a7685a4fb6d4a3d3c705da0529`; fix
+`d7b4eb2f76fb33e70c034fec0f07556b06cfca55` changes only the E2E preparation
+generator/cleanup test, leaving 0137 bytes unchanged. Its passing
+[PR E2E](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48231047047/job/148054808154)
+and [main E2E](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48235234131/job/148068555025)
+show 0137 and 71 migrations applied, zero on replay; that repair head contains
+neither 0142 nor its schema suite. These runs prove the shared fixture repair only.
+
+Resolve only the stale wait for BUG-2366 publication. The official implementation
+owner preserves #2347/current published commits, merges current main, and reruns
+focused/schema/apply-twice checks and exact required CI on the resulting head.
+Diagnose any new failure with evidence; no duplicate fix, immutable SQL rewrite,
+allocation/renumbering or test/gate waiver. Main's green
+[CI 48261847254](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48261847254)
+is docs-only evidence, not 0142 or runtime acceptance. Recommendation **9/10**:
+integrating the repair is only the next step; a new migration failure may emerge.
+
+**10/10 user bar:** every audience, language, device and entry path, including
+keyboard/screen-reader and slow/offline use, gets truthful erasure state and
+durable notice recovery, never false completion. Guarded production application,
+0142 checksum, schema/readiness proof remain required before schema-dependent
+runtime lands, followed by runtime and retained release acceptance.
+`ERASURE_COMPLETION_ENABLED=false`; founder-named disposable live-account,
+provider/retention and legal gates remain. Final-head 0142 and production
+acceptance are **UNVERIFIED**. This execution ruling adds no D-ID, policy,
+SQL/runtime/provider/legal/money setting or activation.
+Affects tasks: PRIVACY-erasure-recovery-migration.

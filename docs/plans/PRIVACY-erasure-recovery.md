@@ -185,7 +185,31 @@ success. Contract fixtures do not prove a mounted audience/device journey.
 
 Rating 9/10: a durable recovery boundary addresses reproduced false completion and duplication; the strongest counterargument is that no local transaction makes an external send exactly once. The explicit uncertain state and release gate prevent that unsupported promise. Loop L6: trustworthy saved account state and recovery; no fabricated conversion or retention metrics.
 
+## December 9 migration continuation
+
+Preserve published 0142 and its schema test on
+[PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347), head
+`bbf6e906611ac59cb90d900e6d72f3fc43a15982`, with its existing carrier and holder;
+do not allocate another SQL number. The [old E2E failure](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48058188332/job/147449064521)
+reaches immutable `0137_board_discovery.sql:313` (MySQL 3141, invalid JSON)
+before 0142. BUG-2366 [PR #2383](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2383)
+is merged; its preparation repair leaves 0137 unchanged. Passing
+[repair-main E2E](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48235234131/job/148068555025)
+applies 71 migrations and zero on replay, but its head lacks 0142 and this schema
+suite. The shared fixture's publication wait is resolved; migration acceptance
+is still unverified.
+
+The official implementation owner preserves #2347/current published commits,
+merges current main and reruns focused/schema/apply-twice checks and exact
+required CI on the resulting head. Diagnose new failures with evidence; no
+immutable SQL rewrite, duplicate fix or test/gate waiver. Then obtain guarded
+production application, 0142 checksum and schema/readiness proof before
+schema-dependent runtime lands; runtime and retained release acceptance follow.
+Docs-only main CI is no 0142/runtime proof. `ERASURE_COMPLETION_ENABLED=false`;
+founder-named disposable live-account, provider/retention and legal gates remain.
+
 ## Status
 
 - Cline GPT-6 · f00f — 2026-12-02 — two probe violations reproduced against main `a6e060f44`; 187 picker + 29 queue/scope tests pass, 596 assignments valid with unrelated rows/order preserved; three repair children registered; runtime, migration, provider guarantees and activation remain unverified/off.
 - PRIVACY-erasure-recovery-contracts: built — GPT-6.1 Sol · ab1b — 2026-12-06 — [claim 84343ed52](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/84343ed52383f5b0cdcdb76d01c43526f35ebfde); final-code contract tests 29/29 and focused strict TypeScript pass; earlier six-suite run 92/92, full typecheck and broader rerun timed out; protected CI, runtime repair, SQL, provider capability and activation remain unverified/off.
+- ZCode GPT-6.1 Sol · 5b21 — 2026-12-09 — [BUG-2366 #2383](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2383) merged; publication wait resolved, #2347 retained for current-main integration/retest; final-head migration and production acceptance **UNVERIFIED**, switch off.

@@ -1170,7 +1170,7 @@
       "lane": "privacy-erasure-recovery-migration",
       "branch": "agent/queue/privacy-erasure-recovery-migration",
       "status": "todo",
-      "syncedTo": "D-481",
+      "syncedTo": "D-483",
       "dependsOn": [
         "PRIVACY-erasure-recovery-contracts"
       ],
@@ -1181,7 +1181,7 @@
         "docs/plans/PRIVACY-erasure-recovery.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Allocate next free SQL number at build after checking main/open PRs. Additive, unique request/notice receipt, claim/version fences and minimized recipient lifecycle per contracts. Apply-twice and production migration proof before schema-dependent code; no activation.",
+      "note": "Preserve published 0142 migration/schema test on PR #2347 and its current commits/carrier/holder; do not allocate anew. Additive, unique request/notice receipt, claim/version fences and minimized recipient lifecycle per contracts remain. BUG-2366 #2383 is merged: merge current main and rerun focused/schema/apply-twice checks plus exact final-head required CI; diagnose any new failure without immutable SQL rewrite or gate waiver. Guarded production application, 0142 checksum and schema/readiness proof precede schema-dependent runtime, then runtime/retained release acceptance. ERASURE_COMPLETION_ENABLED=false; founder disposable live-account/provider/legal gates remain; no activation. Final-head migration/production acceptance UNVERIFIED.",
       "epic": "ROADMAP"
     },
     {
