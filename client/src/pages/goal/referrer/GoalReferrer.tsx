@@ -232,6 +232,8 @@ function GoalCapacityForm({ initial, getToken }: { initial: CapacitySettings; ge
     mutationFn: () => saveCapacitySettings(getToken, { preferAreas: orderAreas(area, savedAreas), referralCapacity: capacity, paused }),
     onSuccess: next => {
       setSavedAreas(next.areas);
+      // The select shows what the server kept, never only what was sent.
+      setArea(next.areas[0] ?? "");
       setCapacity(next.capacity);
       setPaused(next.paused);
       setSaved(true);
