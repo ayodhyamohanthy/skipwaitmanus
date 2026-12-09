@@ -303,6 +303,31 @@
       "note": "Owner, Dec 5 (D-470). Measured Dec 5: one picker run makes 75 REST reads; every session shares one account's 5,000 an hour; it was spent at 11:35 UTC and every session got 403 and STOP. A repeat read with If-None-Match answered 304 and cost nothing; GraphQL has its own allowance (16 of 5,000 used). Cache in the Git common directory, used only on GitHub's own 304 (D-085 unknown rule unchanged). Picker only. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-run-queue (different functions, D-309). Lands on green required CI (D-370)."
     },
     {
+      "id": "P0-search-500",
+      "title": "P0: one failing part (catalog read, gazetteer, job-link preview, a bad row) turns the whole search into a 500 that blames the person's connection",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-search-500.md",
+      "tier": 2,
+      "lane": "p0-search-500",
+      "branch": "agent/queue/p0-search-500",
+      "status": "todo",
+      "syncedTo": "D-498",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/searchRoutes.ts",
+        "server/search.test.ts",
+        "server/jobPlaces.ts",
+        "server/jobPlaceFilter.ts",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/useCompanySearch.ts",
+        "client/src/lib/",
+        "docs/plans/P0-search-500.md"
+      ],
+      "note": "Packet docs/plans/P0-search-500.md (D-498). Reproduce each failing part first; degrade to catalogState unavailable / jobLink null instead of 500; one DB retry; warm gazetteer at boot; client retries once and tells the truth; one Sentry event per failure.",
+      "epic": "P0-search-500"
+    },
+    {
       "id": "SEARCH-careers-site-release",
       "title": "Turn on the built careers-site check and the \"Open <company>'s careers page\" link (CAREERS_SITE_ENABLED true), with a sandbox run, captures at 1280/390 and a 24 h Sentry watch",
       "row": "ROADMAP",
