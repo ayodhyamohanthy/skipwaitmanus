@@ -4365,9 +4365,12 @@
         "docs/BRIEF.md",
         "docs/DECISIONS.md",
         "client/src/test/goalPagesBoundary.test.ts",
-        "e2e/job-description-store.e2e.ts"
+        "e2e/job-description-store.e2e.ts",
+        "server/jobSources/fetch.ts",
+        "server/jobSources/fetch.test.ts",
+        "client/src/components/goal/goalBoundary.test.ts"
       ],
-      "note": "D-373 (6) recovery, checked through D-480: PR #2280 merged foundation-only head b780366185 as f8ef9af5ae; its deleted carrier cannot represent completed reader/cache/API/UI work. Continue the same existing task on fresh unclaimed agent/queue/search-full-description-runtime-20261209, preserving every published contract/converter/store checkpoint on main and all predecessor unpublished files. Keep JOB_FULL_DESCRIPTION_ENABLED=false. The December 6 workspace ruling and c4c990bb1/dfa237d43 expanded contract/path proposal grant no additional scope or provider permission. Finish the existing D-452/D-465/D-469 source, eligibility/cache, mounted API/UI and composed tests/captures before the separate release; runtime, provider, required CI and canonical acceptance remain unverified."
+      "note": "Dec 9 runtime built by Claude Fable 5.2 · c904 on agent/queue/search-full-description-runtime-20261209; foundation PR #2280 (f8ef9af5ae) kept as merged. In: provider reader (Greenhouse posting, Lever posting, Ashby board; named crawler, one request per host, 429/403 pauses, conditional reads), eligibility-first read service (15-minute memory, singleflight), public GET /api/jobs/:id/description, the panel under the Summary on /jobs, e2e/job-description-store.e2e.ts on MySQL 8 and 1280/390/320 captures. JOB_FULL_DESCRIPTION_ENABLED stays false. Not covered: the company page job list (no detail panel there) and standalone discovered jobs. Production, a live Lever read and release acceptance remain unverified; activation belongs to SEARCH-full-description-release."
     },
     {
       "id": "SEARCH-full-description-release",
