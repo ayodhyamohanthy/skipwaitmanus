@@ -1,112 +1,127 @@
-# Five confirmed gaps, December 9 2026 (D-490)
+# Fifteen audit gaps, December 9 2026 (D-490)
 
-Another session checked 57 ideas against the code, the queue and the register and reported 15 that existed nowhere. The owner relayed the five that matter most. A Claude Code session then checked each one against the code on `main` (commit `464147b66`). All five are real; the fifth is partly covered. The other ten or so ideas were not relayed and are not registered here.
+Another session checked 57 ideas against the code, the queue, the register and the live site. It found 15 that nobody had written down: six basics broken or untrue today (A) and nine missing pieces (B). It told the owner it had queued them as `AUDIT-*` tasks, but none were pushed. This packet registers them.
 
-Each row below lands on its own branch with green required CI (D-370). Each one writes its 10/10 precheck (D-437) first and proves the fix with a failing test that turns green.
+A Claude Code session re-checked A1, A2, A3, A5, B2-3, B6 and B9 against `main` (`464147b66`); each is confirmed with the evidence below. The rest carry the auditor's evidence. Every row starts by reproducing the gap as a failing test or a capture (D-437), then fixes it. Each lands on green required CI (D-370).
 
-## 1. `REFERRER-domain-alias-routing` (Tier 1, P0: a basic is broken)
+## A. Broken or untrue today
 
-**The person:** a verified employee whose work email is on a company's second domain, for example a regional or acquired domain listed in `companyDomains`. They verified and believe they are helping. They never see a request, and the seeker waits on a referrer the directory says is there.
+### A1 `AUDIT-domain-family-routing` (Tier 1, P0)
+A verified employee on a company's second listed domain is counted ("verified employees have joined") but receives nothing.
+- Presence maps every listed domain to the company (`server/companyDirectory.ts:26`, `:42`). Enrollment stores the raw email domain (`server/db.ts:1726`, `:1743`).
+- A request resolves only the primary domain (`db.ts:2092`/`2107`). The recipient queries match it exactly: creation `:2363`, waiting delivery `selectDeliveryCandidatesTx` `:3327`, review emails `:2591`/`:2596`, the queue `:2696`/`:2717`, and `server/referrerAvailability.ts:29`.
+- Live example: `go-neutrinos` lists `neutrinos.com` and `goneutrinos.com`.
 
-**Evidence:**
-- Presence and counts map every listed domain to the company (`server/companyDirectory.ts:26`, `:42`).
-- Enrollment stores the raw email domain (`server/db.ts:1726`, `:1743` `workEmailDomain: domain`).
-- A request resolves the company's primary domain only (`server/db.ts:2092`).
-- Recipients must equal that one domain:
-  - creation (`db.ts:2363`)
-  - waiting-pool delivery `selectDeliveryCandidatesTx` (`:3327`)
-  - notification emails (`:2591`, `:2596`)
-  - the queue (`:2696`, `:2717`)
-  - availability (`server/referrerAvailability.ts:29`)
+**Fix:** every recipient query uses the company's full set of listed domains, resolved once inside the existing transaction. No migration. Subdomains of a listed domain are never trusted automatically, because they can be alumni or contractor addresses. The admin sees a one-step "attach this domain to <company>" hint instead. Money, blocks, own-employer guard and first look are unchanged.
 
-**Fix:** match recipients by company, not by domain text. Every recipient query uses the set of the company's listed domains (`inArray(profiles.workEmailDomain, domainsOf(company))`), resolved once per request inside the existing transaction.
-- No migration, and no rewrite of stored `workEmailDomain`.
-- Blocks, own-employer guard (`server/ownEmployerGuard.ts`), capacity, first look and every D-034/D-038 money rule stay exactly as they are.
+**Tests:** a secondary-domain referrer gets a new request, a waiting delivery, the review email and a queue entry. An unrelated domain and a bare subdomain get nothing. The PR also reports a read-only count of the referrers who were missed.
 
-**Tests:**
-- A referrer on a secondary domain receives a new request, a waiting-pool delivery and the review email, and sees it in the queue.
-- A referrer on an unrelated domain still does not.
-- Presence and delivery now agree for every listed domain.
+### A2 `AUDIT-resume-preview` (Tier 1)
+The review screen promises a direct view of PDFs and images, but frames `/api/documents/:id` (`client/src/components/referrer/ClaimedReview.tsx:110`). That route is sent as a download (`server/privateReferralRoutes.ts:653`), and framing is forbidden (`server/securityHeaders.ts:23`, `:35`; `functions/_middleware.ts:175`, `:218`). So the box stays empty.
 
-**Owns:** `server/db.ts`, `server/referrerAvailability.ts`, their tests, and a new `server/referrerDomainRouting.test.ts`.
+**Fix, with the security headers unchanged:**
+- Images are fetched by the signed-in referrer and shown from an in-memory blob.
+- PDFs offer Open (a new tab, never framed) and Download. Rendering the first page needs a new dependency, so that needs owner approval first and is not part of this row.
+- The untrue "view directly" sentence is removed.
 
-**Afterwards:** count the verified referrers on non-primary domains with a read-only query in the PR. They are the people who were missed.
+Access is unchanged (D-019(e)): only the referrer's own recorded acceptance while the grant is active, and a blocked pair gets a 404.
 
-## 2. `REFERRER-signin-resend` (Tier 2)
+### A3 `AUDIT-referrer-code-help` (Tier 1, sign-in)
+The referrer code screen (`client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx:83-84`, also `client/src/pages/goal/referrer/GoalOtpSignIn.tsx:88`) has no resend and no spam or quarantine hint. `/verify` has both (`GoalVerify.tsx:349-352`).
 
-**The person:** an employee at a company whose mail filter holds the code. Today they see only "Verify & sign in" and "Change email", so they give up.
+**Fix:** one shared component with the `/verify` resend timer and wording, one line of help, and an honest last step ("Still nothing? Email support"). It reuses the existing send endpoint and rate limit. The sign-in is still the work-email code only (D-030). `loginRule.test.tsx` stays green and untouched.
 
-**Evidence:** `client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx:83-84` and `client/src/pages/goal/referrer/GoalOtpSignIn.tsx:88` have no resend control and no spam hint. `/verify` already has both (`GoalVerify.tsx:349-352`, `RESEND_SECONDS` countdown, "Check spam or quarantine — some company filters hold codes.").
+### A4 `AUDIT-capacity-sentence` (Tier 2)
+The demo referrer home says "0 requests waiting · 0 / 3 capacity remaining · You have reached your referral capacity. Review open referral requests before taking on more." The private record shows 0 introductions while `/referrer/impact` shows 1. The two counts come from `server/db.ts:1359` and `:1439`, and the home copy from `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:74-75`.
 
-**Fix:** one shared component carrying GoalVerify's countdown, a "Resend code" button and the spam line, used by both forms.
-- It reuses the existing send endpoint and its rate limit.
-- It adds no new sign-in method or route, so the work-email-only rule (D-030) is unchanged.
-- Keyboard and screen-reader status, captures at 320, 390 and 1280.
+**Fix:** when the month is used up and nothing waits, say only what is true. Give "monthly capacity" one meaning everywhere. Show an error, never 0, when a number fails to load.
 
-**Owns:** the two forms, a new shared component under `client/src/components/goal/` or `client/src/pages/goal/sign-in/`, and their tests. `client/src/pages/loginRule.test.tsx` must stay green, untouched.
+### A5 `AUDIT-analytics-consent` (Tier 2)
+"Accept all" turns on nothing in practice:
+- Clarity starts at boot (`client/src/main.tsx:32`).
+- The enforced CSP has no Clarity host in `script-src` or `connect-src` (`functions/_middleware.ts:180-181`), so the script is blocked.
+- In a live test, no analytics host was contacted after Accept all.
 
-## 3. `DOCS-resume-inline-preview` (Tier 1, privacy and documents)
+**Ruling (D-490 (3)): wire it up, don't remove the choice.** The founder needs funnels (analytics is part of every feature) and the Privacy Policy already describes Clarity (`TrustPrivacy.tsx:54`, `:64`).
 
-**The person:** a referrer who has just accepted and wants to read the résumé before referring. The preview frame shows a download or a blocked frame instead.
+**Fix:** add Clarity's hosts, taken from Microsoft's current docs. If `VITE_CLARITY_PROJECT_ID` is empty in the build, the banner shows one line about essential cookies instead of a choice. Report the empty variable for the owner, and never put the value in the repo.
 
-**Evidence:**
-- `client/src/components/referrer/ClaimedReview.tsx:110` embeds `document.url` in an iframe, for PDFs and images (`:80`).
-- `server/privateReferralRoutes.ts:653` sends `Content-Disposition: attachment`.
-- Framing is refused by `functions/_middleware.ts` (`X-Frame-Options: DENY` `:218`, CSP `frame-ancestors 'none'` `:175`, `:222`), `functions/api/[[path]].ts:22` and `server/securityHeaders.ts:35`.
+**Proof on the live site:** after Accept all, Clarity requests answer 2xx with no CSP report. After Essential only, there is no analytics storage. On phones the banner must not sit between the search box and its results; reuse the existing placement rules.
 
-**Fix:** on `GET /api/documents/:id` only, for PDF and image types only:
-- send `Content-Disposition: inline`, `X-Frame-Options: SAMEORIGIN`, `Content-Security-Policy: frame-ancestors 'self'; sandbox` and `X-Content-Type-Options: nosniff`;
-- add `sandbox` (no scripts) on the iframe;
-- keep Word files as a download;
-- keep every other route at `DENY`.
+### A6 `AUDIT-alert-words` (Tier 2)
+Server-written alerts still say "ask" and "credit", for example "Your ask was withdrawn" and "your credit comes back, only if…". Sources: `server/db.ts:2904`, `:3025-3028`, `:3070`, `:3087` and `server/coverageDelivery.ts:60-74`.
 
-The access rule is unchanged (D-019(e)): files only for the referrer's own recorded acceptance while the grant is active. A blocked pair still gets the no-access 404.
+**Fix:** rewrite every server-written alert in referral words (D-173, D-180, D-153). Add a test that fails if "ask" or "credit" returns in alert text. One notice quotes an owner decision word for word. Leave that line unchanged and bring the proposed rewording to the owner in the PR's owner batch.
 
-**Tests:**
-- Per-path header tests in the middleware and server.
-- A real-browser journey as the demo referrer showing the PDF rendering in the frame.
-- A cross-origin page still cannot frame it.
+## B. Missing pieces
 
-**Owns:** `server/privateReferralRoutes.ts`, `server/securityHeaders.ts`, `functions/_middleware.ts`, `functions/api/[[path]].ts`, `client/src/components/referrer/ClaimedReview.tsx`, their tests and `server/pagesCspReporting.test.ts`.
+### B1 `AUDIT-invite-at-send` (Tier 2)
+When a request waits, the invite link is offered only on My referrals (`client/src/pages/MyRequests.tsx:110`). D-429 (3) asks for it at every request to a company with no referrer.
 
-## 4. `ANALYTICS-clarity-csp` (Tier 2)
+**Fix:** the sent screen of a waiting request shows "Know someone at this company? Send them your private link." The rules and the work-email verification are unchanged.
 
-**The person:** the founder, who reads funnels to decide what to build. Accept all records nothing, so every analytics-based decision is blind.
+### B2-3 `AUDIT-upload-active-content` (Tier 1), then `AUDIT-upload-active-content-release`
+Uploads are checked for type, extension, magic bytes and size only (`server/documentValidation.ts:3-23`). A macro DOCM renamed `.docx`, a `.doc` with macros, or a PDF with JavaScript passes. Photos keep their location data.
 
-**Evidence:**
-- The enforced CSP has no Clarity host in `script-src` (`functions/_middleware.ts:180`) or in `connect-src` (`:181`).
-- The package loads `https://www.clarity.ms/tag/`, so the browser blocks it.
+**Fix, behind `UPLOAD_ACTIVE_CONTENT_CHECK`, which starts off, with no new dependency:**
+- Refuse a ZIP whose entries include `vbaProject.bin` or `activeX`, or whose `[Content_Types].xml` declares a macro-enabled type.
+- Refuse an OLE `.doc` holding a `Macros` or `VBA` storage.
+- Refuse a PDF containing `/JavaScript`, `/JS`, `/OpenAction`, `/AA`, `/Launch`, `/EmbeddedFile` or `/RichMedia`. Check the raw bytes, and also after inflating `FlateDecode` streams with the built-in `zlib`, within the 10 MB limit and a time cap.
+- Strip metadata from JPEG (APP1/EXIF, XMP) and PNG (`eXIf`, `tEXt`, `iTXt`, `zTXt`) by dropping those segments.
+- Show one plain fix: "This file has macros or scripts. Save it as a plain PDF and upload again."
 
-**Fix:** add Clarity's script and collection hosts to `script-src` and `connect-src`, taken from Microsoft's current Clarity CSP documentation, not guessed. The consent flow stays as the Privacy Policy describes it (`client/src/pages/TrustPrivacy.tsx:54`, `:64`): storage is granted only after Accept all. No legal text changes.
+This is structure checking, not antivirus.
 
-**Proof:**
-- On the live site after deploy, Accept all leads to Clarity requests answering 2xx and no CSP violation report.
-- Essential only leads to no analytics storage.
-- Record whether `VITE_CLARITY_PROJECT_ID` reaches the build (`deploy-pages.yml:91`). If it is empty, report that for the owner. Never put the value in the repo.
+**Release:** turn the switch on after fixture tests and a live upload journey. Also report, without names, how many stored files would now fail.
 
-**Owns:** `functions/_middleware.ts`, `server/pagesCspReporting.test.ts`, `client/src/lib/clarity.test.ts`.
+### B4-5 `AUDIT-chat-money-guard` (Tier 1), then `AUDIT-chat-money-guard-release`
+Messages after acceptance are free text (`server/dmRoutes.ts:83` and the conversation message route). Nothing reacts when someone asks for money, although every page promises referrers never do (D-055, D-323).
 
-## 5. `UPLOAD-active-content-check` (Tier 1, security)
+**Fix, behind a switch that starts off:**
+- A rule-based check (no AI, nothing leaves the server) flags a message that asks the other person for payment: amounts with currency, UPI/PayPal/bank handles together with "pay", "fee", "charge", in English first.
+- The recipient sees "SkipWait referrers never ask for money" with a one-tap report into the existing report path.
+- No blocking and no automatic penalty. The message text is not stored again.
 
-**The person:** a referrer opening a stranger's résumé at work. They trust that SkipWait checked it. A macro-enabled Word file renamed `.docx`, or a PDF with JavaScript, passes today.
+**Release:** check whether the Privacy Policy covers automated message checks. If it does not, the line goes to the owner (D-434) before the switch turns on.
 
-**Evidence:**
-- `server/documentValidation.ts` checks the extension, the declared type and the magic bytes (`:3-20`). A `.docx` only has to be a ZIP (`:6`).
-- PDFs are not checked for active content, and `.doc` (OLE) is allowed.
-- Both upload paths call it (`server/privateReferralRoutes.ts:346`, `:626`).
+### B6 `AUDIT-talent-own-employer` (Tier 1, privacy)
+Employer talent search shows every opted-in seeker to every approved employer (`server/db.ts:6332` `listAnonymizedSeekerProfiles`), with no own-employer filter. A headline, location and skills can identify a quietly-looking colleague.
 
-**Fix:** in `documentValidation.ts`, with no new dependency:
-- Reject a ZIP whose central-directory names include `vbaProject.bin` or `activeX`, or whose `[Content_Types].xml` declares a macro-enabled type.
-- Reject a PDF containing `/JavaScript`, `/JS`, `/OpenAction`, `/AA`, `/Launch`, `/EmbeddedFile` or `/RichMedia`. Check the raw bytes, and after inflating `FlateDecode` object streams with the built-in `zlib`, within the existing 10 MB limit and a time cap.
-- Decide `.doc` in the PR: rejecting OLE files that contain a `Macros` or `VBA` storage is acceptable; dropping `.doc` is acceptable only with a clear message offering PDF or DOCX.
-- The seeker sees one plain sentence: "This file has macros or scripts. Save it as a PDF and upload again."
+**Fix:**
+- An employer never sees, unlocks or contacts a seeker whose verified work email or stated current employer matches the employer's company. Reuse `shared/ownEmployer.ts` matching across all listed domains.
+- Seekers can add a "hide me from" list of companies. If that needs a column or table, it takes a contracts-and-migration-first step inside this row, additive only.
+- Tests for list, unlock and contact.
 
-**Tests:** fixtures for a macro DOCX, a renamed DOCM, a JavaScript PDF, an embedded-file PDF, a clean PDF and a clean DOCX.
+### B7 `AUDIT-page-identity` (Tier 2)
+Signed-in pages (`/requests`, `/alerts`, `/inbox`, `/settings`, `/queue`, `/billing`) show the landing page's browser title and two `h1` headings (`client/src/components/goal/GoalShell.tsx:280`, `client/src/lib/seo.ts:36`).
 
-**Afterwards:** a read-only count of stored files that would now fail, reported without names, so the owner can decide whether to re-check them.
+**Fix:** each page sets its own title and has exactly one `h1`. Add a test across the goal routes.
 
-**Owns:** `server/documentValidation.ts`, `server/documentValidation.test.ts`, new fixtures under `server/fixtures/documents/`.
+### B8 `AUDIT-first-minute-polish` (Tier 2)
+Four fixes in one row:
+1. Pressing Enter in company search only answers "Pick a company from the suggestions" (`client/src/pages/Explore.tsx:454-459`). Enter should take the top match or run the search.
+2. Signed-out visitors see a bell and no Sign in button (`client/src/components/goal/GoalAppShell.tsx:61-63`).
+3. "We can't list careers-site jobs right now" reads like an outage (`client/src/pages/explore/CompanyJobs.tsx:110`). Say what is true and offer the next step.
+4. The "Featured on" badges load from other sites, and one was broken (`client/src/pages/goal/how-it-works/LandingProofSections.tsx:172`, `:175`). Self-host them under `client/public/` with their source and date (D-088).
+
+### B9 `AUDIT-appeal-path` (Tier 2)
+The Guidelines promise "can be appealed within 14 days" (`client/src/pages/Guidelines.tsx:58`). No form, link or admin view exists.
+
+**Fix:**
+- A single-use "Appeal this decision" link in the enforcement notice.
+- A short form, an item in the existing admin queue, one answer by email, and the 14-day window enforced.
+- Contracts and storage first. A migration is additive.
+
+### B10 `AUDIT-status-page` (Tier 2)
+A watchdog already checks every five minutes (`watchdog/src/core.ts:19-30`), but there is no public page.
+
+**Fix:** a public `/status` page, readable without JavaScript (D-443), showing search, sign-in, requests, email codes and payments, fed by the existing checks. Show "unknown" when a check has no recent answer. No new paid service.
+
+### B11 `AUDIT-message-builder` (Tier 2, lowest of these)
+Free, no-login page: company, role and three facts go in, and a ready message for LinkedIn, email and WhatsApp comes out. Nothing is stored. It ends with "or send it privately to verified employees". It complements `/referral-request-message-template` and `/linkedin-referral-message-examples`.
+
+**First step:** read how those guides perform in search (Search Console or the existing analytics). Build only if they draw visitors; otherwise record the numbers and close the row as not needed.
 
 ## Status
 
-- Dec 9 2026 (D-490): registered by Claude Code at the top of the open queue, after `PROCESS-git-stdout-bounds`. Rows 1 and 5 come first.
+- Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
