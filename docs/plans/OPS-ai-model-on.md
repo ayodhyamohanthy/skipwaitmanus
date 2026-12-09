@@ -41,7 +41,7 @@ Row `OPS-ai-model-build` (Tier 2) does everything up to the flip without a real 
 
 ## Status
 
-- Dec 9 2026: the owner set both Worker secrets, `AI_PROVIDER_BASE_URL` and `AI_PROVIDER_API_KEY`, on the `skipwaitmanus` Worker ("secrets set"). Step 3 is done. The router stays off until `AI_MODEL` is set, so nothing changes for users yet. The row moves from `owner` to `todo`: after `OPS-ai-durable-caps` and `OPS-ai-model-build` land, the agent fixes the GPT-5 request shape (D-485 (3)), sets `AI_MODEL` = `gpt-5.4-mini` and runs step 5. If the first real call returns 401 or 404, report the exact status with `--report` and stop; the key and address are the owner's to recheck.
+- Dec 9 2026: the owner set both Worker secrets, `AI_PROVIDER_BASE_URL` and `AI_PROVIDER_API_KEY`, on the `skipwaitmanus` Worker ("secrets set"), and set the Azure budget alert ("set the budget too"). Step 3 is done. The router stays off until `AI_MODEL` is set, so nothing changes for users yet. The row moves from `owner` to `todo`: after `OPS-ai-durable-caps` and `OPS-ai-model-build` land, the agent fixes the GPT-5 request shape (D-485 (3)), sets `AI_MODEL` = `gpt-5.4-mini` and runs step 5. If the first real call returns 401 or 404, report the exact status with `--report` and stop; the key and address are the owner's to recheck.
 
 - Dec 9 2026 (D-485): the owner deployed `gpt-5.4-mini` (Data Zone Standard US, 50,000 tokens and 50 requests a minute). Step 3's remaining owner part is setting the two Worker secrets and the budget alert. `AI_MODEL` = `gpt-5.4-mini` after the request-shape fix.
 
