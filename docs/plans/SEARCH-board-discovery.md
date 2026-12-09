@@ -419,6 +419,18 @@ marketing HTML and supplies no permission proof; the old Teamtailor RSS docs
 URL answers 404. Exact feed terms/robots, composed MySQL/sandbox proof,
 canonical journeys and activation remain separate gates. Both switches stay off.
 
+Initial [CI 48197836924](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48197836924)
+on `ae24ba6e8` passed production build and the focused Vitest files: adapter
+17/17, jobs-index 28/28, raw reader 12/12, Greenhouse 41/41 and shared index
+17/17. It exposed an ES5 Map-iteration error in the adapter; `Array.from`
+repairs it, with strict native ES5 dependency typecheck zero diagnostics and
+49/49 actual-source fixture assertions repeated green. E2E failed before
+journeys at unchanged `0137_board_discovery.sql:313`, MySQL 3141 (`BUG-2366`).
+Unit shard 2 reported the unrelated scope-tool fixture in `scripts/nextTask.test.ts`
+(5,314 passed). No picker/migration repair is mixed into this task; new-head
+required CI must decide its final result.
+
+
 
 ## Status
 

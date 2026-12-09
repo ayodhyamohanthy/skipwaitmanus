@@ -30,7 +30,7 @@ function serializedCareerIo(io: BoardIo): BoardIo {
   const read = <Result extends Awaited<ReturnType<BoardIo["text"]>> | Awaited<ReturnType<BoardIo["json"]>>>(host: string, send: () => Promise<Result>): Promise<Result | GuardedFetchFailure> => {
     const previous = hostTails.get(host) ?? Promise.resolve();
     const result = previous.then(async (): Promise<Result | GuardedFetchFailure> => {
-      for (const [key, entry] of hostBackoff) if (entry.until <= Date.now()) hostBackoff.delete(key);
+      for (const [key, entry] of Array.from(hostBackoff)) if (entry.until <= Date.now()) hostBackoff.delete(key);
       const held = hostBackoff.get(host);
       if (held) return { ok: false, reason: "http_error", status: held.status };
       if (hostBackoff.size >= 500) return { ok: false, reason: "refused_host" };
