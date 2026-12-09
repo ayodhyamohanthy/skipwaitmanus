@@ -80,4 +80,5 @@ Each email must arrive with the right link, at most once (D-060). Without `TESTM
 - The scheduled tick sends a Sentry Crons check-in (in progress, then ok or error) with its schedule, so a tick that never fires alerts the founder and the administrator.
 - Add one test proving a failed tick reports `error` and a run with nothing due still checks in.
 - Without a Sentry DSN, the check-in is skipped and nothing else changes.
+- Use monitor slug `scheduled-jobs-tick` in the `skipwait-backend` project. Upsert the monitor from code with crontab `0 * * * *`, timezone UTC, check-in margin 5 minutes, maximum runtime 15 minutes, and an issue after 1 failed or missed run (recovery after 1). The monitor is created by the first check-in, never by hand before this row lands: a hand-made monitor with no check-ins would raise a missed-run issue every hour. All 22 jobs run inside this one hourly tick, so one monitor covers them; per-job monitors are not needed while one tick runs them.
 - Owner: turn on the cron and uptime alerts in the Sentry dashboard.
