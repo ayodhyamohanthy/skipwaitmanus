@@ -35,7 +35,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("jobs-results viewport layout regressions", () => {
-  it("keeps all five selects out of the initial phone list and discloses them in an accessible quiet dialog", async () => {
+  it("keeps all five filters out of the initial phone list and discloses them in an accessible quiet dialog", async () => {
     const user = userEvent.setup(); mount();
     await screen.findByRole("list", { name: "Job results" });
     expect(screen.queryByRole("combobox")).toBeNull();
@@ -44,7 +44,11 @@ describe("jobs-results viewport layout regressions", () => {
     const dialog = screen.getByRole("dialog", { name: "Filter jobs" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     expect(within(dialog).getAllByRole("combobox")).toHaveLength(5);
-    expect(within(dialog).getByRole("option", { name: "London (14)" })).toBeTruthy();
+    const location = within(dialog).getByRole("combobox", { name: "Location" });
+    expect(location.getAttribute("aria-autocomplete")).toBe("list");
+    fireEvent.change(location, { target: { value: "London" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("location")).toBe("London"));
+    expect(await within(dialog).findByText("14")).toBeTruthy();
     expect(dialog.querySelector("[data-g-primary]")).toBeNull();
     expect(within(dialog).getByRole("button", { name: "Reset filters" })).toBeTruthy();
     await user.keyboard("{Escape}");

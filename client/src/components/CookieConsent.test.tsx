@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CookieConsent from "./CookieConsent";
 
@@ -95,5 +95,61 @@ describe("CookieConsent", () => {
     fireEvent.click(screen.getByRole("button", { name: "Essential only" }));
     expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
     setItem.mockRestore();
+  });
+});
+
+// BUG-2382: on a phone a pinned notice sits over whatever the page put at the bottom of its first screen
+// (at 320x568 that was Explore's whole commit). The inline notice is the same words and choices in the
+// page's own flow, so there is nothing it can cover at any width, height, zoom or language.
+describe("CookieConsent inline phone notice (BUG-2382)", () => {
+  it("keeps the card's exact words, the Privacy link and two equal choices", () => {
+    const card = render(<CookieConsent />);
+    const cardWords = card.getByRole("dialog", { name: "Cookie choices" }).querySelector("p")?.textContent;
+    card.unmount();
+    render(<CookieConsent variant="inline" />);
+    const notice = screen.getByRole("dialog", { name: "Cookie choices" });
+    expect(notice.getAttribute("data-testid")).toBe("cookie-consent-inline");
+    expect(cardWords).toBeTruthy();
+    expect(notice.querySelector("p")?.textContent).toBe(cardWords);
+    expect(within(notice).getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
+    // Refusing looks exactly as easy as accepting.
+    expect(within(notice).getByRole("button", { name: "Essential only" }).className).toBe(within(notice).getByRole("button", { name: "Accept all" }).className);
+  });
+
+  it("sits in the page flow: not pinned, no reserved spacer, slim controls with 44px targets", () => {
+    render(<CookieConsent variant="inline" />);
+    const notice = screen.getByTestId("cookie-consent-inline");
+    expect(notice.className).not.toMatch(/(^|[\s:])(fixed|sticky|absolute)(\s|$)/);
+    expect(screen.queryByTestId("cookie-consent-spacer")).toBeNull();
+    for (const button of within(notice).getAllByRole("button")) {
+      const classes = button.className.split(/\s+/);
+      expect(classes).toContain("h-8");
+      // index.css .g-hit widens the tap area to --g-touch (44px) without growing the notice.
+      expect(classes).toContain("g-hit");
+    }
+  });
+
+  it("stores either choice and leaves the page", () => {
+    render(<CookieConsent variant="inline" />);
+    fireEvent.click(screen.getByRole("button", { name: "Essential only" }));
+    expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("essential");
+    expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
+    cleanup();
+    window.localStorage.removeItem("skipwait:cookie-consent");
+    render(<CookieConsent variant="inline" />);
+    fireEvent.click(screen.getByRole("button", { name: "Accept all" }));
+    expect(window.localStorage.getItem("skipwait:cookie-consent")).toBe("all");
+    expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
+    cleanup();
+    render(<CookieConsent variant="inline" />);
+    expect(screen.queryByRole("dialog", { name: "Cookie choices" })).toBeNull();
+  });
+
+  it("keeps Clarity analytics storage denied until the visitor accepts all, like the card", () => {
+    clarity.active = true;
+    render(<CookieConsent variant="inline" />);
+    expect(consentV2).toHaveBeenLastCalledWith({ ad_Storage: "denied", analytics_Storage: "denied" });
+    fireEvent.click(screen.getByRole("button", { name: "Accept all" }));
+    expect(consentV2).toHaveBeenLastCalledWith({ ad_Storage: "denied", analytics_Storage: "granted" });
   });
 });
