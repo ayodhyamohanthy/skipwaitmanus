@@ -17837,7 +17837,7 @@
         "docs/plans/GROWTH-playbook.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line. D-480 (2)(e): pure consent-respecting cohort aggregator declaring history=partial when no consented first-visit export is configured fulfills this row under D-204/D-466; merge origin/main into PR #2251 and land.",
+      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line. D-480 (2)(e) remains the implementation contract: pure consent-respecting cohort history may be partial when no consented first-visit export is configured. Dependency hold cleared by merged PR #2383 and main CI 48304916484 (migration preparation, run-2 zero-applied drift check, database ready, 362 journeys); PR #2251 remains draft on an older head and must merge current main and pass exact required CI. Preserve todo status and no activation/done claim.",
       "epic": "ROADMAP"
     },
     {
