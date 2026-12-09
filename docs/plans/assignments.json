@@ -329,6 +329,112 @@
       "note": "Refs #2240, D-480 (4)(a). Reuse scripts/provenanceGitOutput.mjs (64 MiB cap) instead of bare 1 MiB execFileSync(\"git\") and add red-first >1.2 MiB large-registry violation regressions."
     },
     {
+      "id": "REFERRER-domain-alias-routing",
+      "title": "P0: route requests to verified referrers on every listed company domain, not only the primary (presence counts them, delivery skips them)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "referrer-domain-alias-routing",
+      "branch": "agent/queue/referrer-domain-alias-routing",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/referrerAvailability.ts",
+        "server/referrerAvailability.test.ts",
+        "server/referrerDomainRouting.test.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet §1. No migration; money, blocks, own-employer and first-look rules unchanged.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "UPLOAD-active-content-check",
+      "title": "Reject résumé uploads carrying macros or scripts (DOCX vbaProject/activeX, PDF JavaScript/OpenAction/Launch/EmbeddedFile), no new dependency",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "upload-active-content-check",
+      "branch": "agent/queue/upload-active-content-check",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/documentValidation.ts",
+        "server/documentValidation.test.ts",
+        "server/fixtures/documents/",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet §5.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "DOCS-resume-inline-preview",
+      "title": "Let an accepted referrer's résumé preview render: inline + same-origin sandboxed framing on /api/documents/:id for PDF and images only",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 1,
+      "lane": "docs-resume-inline-preview",
+      "branch": "agent/queue/docs-resume-inline-preview",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "server/privateReferralRoutes.ts",
+        "server/securityHeaders.ts",
+        "server/securityHeaders.test.ts",
+        "functions/_middleware.ts",
+        "functions/api/[[path]].ts",
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "server/pagesCspReporting.test.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet §3. Access rule D-019(e) unchanged; every other route stays DENY.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "REFERRER-signin-resend",
+      "title": "Referrer work-email code: add resend with countdown and the spam/quarantine hint (shared with /verify)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "referrer-signin-resend",
+      "branch": "agent/queue/referrer-signin-resend",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+        "client/src/pages/goal/sign-in/",
+        "client/src/components/goal/",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet §2. Sign-in methods unchanged (D-030); loginRule.test.tsx stays green untouched.",
+      "epic": "GAPS-dec9"
+    },
+    {
+      "id": "ANALYTICS-clarity-csp",
+      "title": "Allow Microsoft Clarity's hosts in the enforced CSP so Accept all actually records analytics",
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "tier": 2,
+      "lane": "analytics-clarity-csp",
+      "branch": "agent/queue/analytics-clarity-csp",
+      "status": "todo",
+      "syncedTo": "D-490",
+      "dependsOn": [],
+      "owns": [
+        "functions/_middleware.ts",
+        "server/pagesCspReporting.test.ts",
+        "client/src/lib/clarity.test.ts",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "Packet §4. Hosts from Microsoft's current docs; consent flow unchanged.",
+      "epic": "GAPS-dec9"
+    },
+    {
       "id": "CI-password-limiter-test-clock",
       "title": "The password sign-in and reset limiter tests count on a pinned clock, so required CI no longer fails when a run crosses a limiter window (#2249)",
       "row": "ROADMAP",
