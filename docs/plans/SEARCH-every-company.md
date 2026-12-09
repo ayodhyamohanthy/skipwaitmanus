@@ -202,6 +202,53 @@ Tests red first: proof pass adds company + source once (replay adds nothing); pr
 
 **Resolved by D-453 (Dec 3); kept for history.** **Implementation blocker found during takeover (Dec 2):** current `GET /api/search` and `/api/companies/search` return discoveries but persist no selected-company search events, and the client selection is in-memory. No durable search-pick feed exists for the required first-priority source. The planned careers detector has no landed result store/interface at this base, so its evidence cannot yet be consumed either. `SEARCH-jobs-index` does not own those route/client/detector boundaries; do not substitute send-time company admissions for search intent or invent a new persistence/collection contract inside this row. Resolve with a file-owned upstream pick-source contract/row (and any needed migration-first registration) before claiming the D-432 candidate-priority acceptance. The row may still build independently against already durable company/source inputs, but its full acceptance remains blocked until that source exists.
 
+### SEARCH-jobs-index-release (Tier 2, `JOBS_INDEX_ENABLED`, remains false)
+
+#### December 9 dependency ruling and executable acceptance (Cline · fd26)
+
+Official unblock `affe8a4fe`, main `2241271122`, and existing release
+[draft #2362](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2362) at
+`b9fb2301e` were inspected against current instructions and decisions through
+D-480. Continue that carrier; preserve the inherited preflight/49-test receipt
+when merging this ruling. The December 8 claim that conditional reads remain
+unfinished is superseded by observed merged [#2271](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2271),
+final head `49ace6011`, merge `dcda08d18`, green [final-head CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723209493),
+green [main CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791117)
+and exact [API convergence](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791099/job/146320068166).
+The existing MySQL 12-case and guarded 200→304 sandbox proofs remain recorded
+below; no live scheduled 304 is claimed. Keep the dependency edge; reconcile
+only that completed prerequisite's stale status. The release stays `todo` on
+`agent/queue/search-jobs-index-release`, checked through D-480, with its switch off.
+
+The existing draft promises a real-MySQL admission → catalog sync → title-search
+proof and concurrent-cap regression. Its exact release ownership now includes
+`@server/jobsIndex.ts`, `@server/jobsIndex.test.ts`,
+`@server/jobsIndexSweep.test.ts` and `@e2e/jobs-index.e2e.ts`, plus its affected
+documentation. First reproduce concurrency at the daily boundary: distinct
+companies cannot both spend the last admission, same-source retries add nothing,
+and rollback leaves no company/domain/source/audit fragment. Preserve D-423
+admission, D-424 ownership proof, source permissions, robots/backoff and the
+D-465 cap ladder. Add proof-failure, source conflict and switch-off cases, then
+run the enabled sandbox sweep through the production catalog sync/title-search
+store so `software engineer` returns jobs from more than two companies. Fixtures
+prove contracts only; record permitted provider reads separately. Repair the
+owning admission transaction only if the regression proves a defect; a necessary
+schema change must first use the migration-first handoff. No parallel index,
+new provider, dependency, guessed freshness or lower cap test is a substitute.
+
+10/10: seekers get current jobs for the right employer and an honest next step
+on first/repeat visits, any language/country/device/entry path, keyboard and
+screen reader, and empty/error/slow/offline states; referrers trust the employer
+and source. Human: effort reduction and uncertainty reduction
+(`docs/PSYCHOLOGY.md`) require real source, cap and replay evidence. Background
+reads never run on page views. Existing composed UI acceptance remains required.
+
+After those checks, use protected final-runtime CI and the existing activation,
+canonical 1280/390 and 24-hour Sentry gates; `false` remains rollback. This ruling
+changes no runtime or switch. Current release-head CI is green but covers a
+packet-only checkpoint, not the missing scenario. Local Vitest access returns
+macOS EPERM through the required shared symlink; no install or task block follows.
+
 ### SEARCH-board-validator-migration (Tier 1, D-452 (8))
 All three board APIs the catalog reads send an `ETag` and answer `If-None-Match` with `304 Not Modified` and no body (checked Dec 3 2026 against `boards-api.greenhouse.io`, `api.lever.co` and `api.ashbyhq.com`). This row adds nullable `companyJobSources.etag VARCHAR(255)` through `0136_company_job_source_validator.sql`: guarded apply/replay, no backfill, no reader or activation. Production migration proof precedes schema-dependent code; the existing conditional-reader row owns the matching Drizzle/readiness declarations with their first consumer, following the `SESSION-per-device` migration-first handoff.
 
@@ -1123,6 +1170,7 @@ The production build also passed. Integrated full CI, canonical captures and
 the 24-hour watch remain pending until their actual results are recorded.
 
 ## Status
+- SEARCH-jobs-index-release: unblock — Cline · fd26 — 2026-12-09 — `affe8a4fe`; #2271 prerequisite proven merged/CI-green/deployed, #2362 retained for isolated-MySQL admission/cap/catalog/title-search proof; switch false, release/canonical/24 h acceptance unverified.
 - SEARCH-full-description: foundation-only #2280 merged `f8ef9af5ae`; remaining runtime registered on fresh unclaimed `agent/queue/search-full-description-runtime-20261209` under D-373 (6), checked D-480; source false, provider/cache/API/UI/CI/captures/release unverified.
 - SEARCH-full-description-release: unblock — GPT-6.1 Sol · b589 — 2026-12-09 — claim `9462de23a`, [#2280](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2280) foundation preserved; existing build carrier corrected, unchanged release dependency retained; runtime and activation unverified, flag false.
 - SEARCH-careers-site-release: make green — GPT-6.1 Sol · cc3a — 2026-12-06 — takeover `0a833c3dd` on [draft #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), integrating main `af18cfb00` and preserving both packet updates; switch false, exact-head CI/source matrix/UI/canonical/24 h acceptance unverified.
@@ -1131,7 +1179,7 @@ the 24-hour watch remain pending until their actual results are recorded.
 
 - SEARCH-careers-site-release: published branch checkpoint, not release-ready — GPT-6.1 Sol · c794 — 2026-12-04 — exact `385cd6833640589ba341d6650ab807cb88cff7ad` ([CI passed](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47378586107), [proof](../../design/goal-ui/captures/search-careers-site-release/PROOF.md)); complete committed scope passes with five full-edit notices; audit failed/INCOMPLETE, local full-suite TIMEOUT/NOT PASS retained; switch false, no PR; skipped captures/plans are not UI proof, signed-in/canonical/24 h acceptance unverified; CI does not cover the later docs head.
 
-- SEARCH-board-conditional-reads: in progress — GPT-6.1 Sol · eabb — 2026-12-07 — [draft #2271](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2271), main integrated at `15927776d` (20/20 runtime/schema/test files preserved); [CI 47703786571](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47703786571) passed typecheck/scope/build/journeys, sole unit failure reproduced and fixed in ZIP fixture (13/13 local); final-head required CI and canonical acceptance unverified.
+- SEARCH-board-conditional-reads: merged and deployed — GPT-6.1 Sol · eabb; reconciled by Cline · fd26 — 2026-12-09 — [#2271](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2271), `dcda08d18`, [final-head CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723209493), [main CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791117) and [API convergence](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791099/job/146320068166) passed; local timeout history retained, no live scheduled 304 or index activation claimed.
 - SEARCH-board-conditional-reads: in progress — Codex GPT-6 · 0409 — 2026-12-06 — official takeover 0f6f4bbb9; recovery d7edf8f26 preserved for integration; current tests, sandbox 304 and canonical acceptance remain unverified.
 - SEARCH-full-description: unblock — Cline · 5f37 — December 6, 2026 — lock `3c5432830`, inspected published checkpoint `c4c990bb1`; workspace-only continuation ruling preserves all unpublished files; runtime, source permission, required CI, captures and release remain unverified.
 

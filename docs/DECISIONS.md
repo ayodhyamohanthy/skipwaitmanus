@@ -2894,6 +2894,70 @@ Affects tasks: LANDING-global-trust. Growth loops L1/L4; retain existing
 consent-respecting conversion and paid-send measures. No queue promotion, new
 product approval, money/login/legal/schema/deploy change or spending permission.
 
+## December 9 jobs-index release dependency ruling (D-200/D-373/D-475/D-480)
+
+`Cline · fd26` holds official unblock `affe8a4fe` for
+`SEARCH-jobs-index-release` against main
+`2241271122e3e4792e42158ba4323a5356d30c4c`. Current BRIEF/PRD/AGENTS,
+BUILD_CONTINUITY, COLLABORATION, the search packet, release draft
+[#2362](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2362) at
+`b9fb2301e`, and decisions through D-480 were inspected. The December 8
+block `83f940b29` says `SEARCH-board-conditional-reads` is unfinished and no
+packet-owned release work remains. Its premise is stale; that prerequisite's
+status text was never reconciled with its final outcome.
+
+Observed evidence: conditional-reader [PR #2271](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2271)
+merged final head `49ace601170771c3bfce35795cfc05c4bb23d0df` as
+`dcda08d1859d777b1971a0629ceba2cebaca451b` on December 7.
+[Final-head CI 47723209493](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723209493)
+and [main CI 47723791117](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791117)
+passed typecheck, all unit shards, production build and real-MySQL journeys.
+[API deploy 47723791099 / job 146320068166](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47723791099/job/146320068166)
+records `RUNTIME CONVERGED: release=dcda08d1859d777b1971a0629ceba2cebaca451b state=ready direct_origin=closed`.
+The packet retains the isolated MySQL 12-case atomicity proof and guarded
+provider 200→304 proof; those are sandbox evidence, not a live scheduled 304.
+The merged prerequisite is an ancestor of current main and the canonical ready
+API observed December 9, `f8ef9af5ae617bd540ab97df6739e0642f9e1313`.
+
+Ruling under existing D-200/D-373 (6)/D-475: clear this stale dependency block
+and reconcile only the completed conditional-reader row to `done`. Preserve
+both task IDs, FIFO positions, lanes, carriers and the release's dependency
+edge. Release #2362 remains unfinished on its existing carrier, `todo`, checked
+through D-480; keep it draft while acceptance is incomplete. Add exact release
+ownership for `server/jobsIndex.ts`, `server/jobsIndex.test.ts`,
+`server/jobsIndexSweep.test.ts`, `e2e/jobs-index.e2e.ts`, the decision receipt,
+review ledger and affected product-truth note. These own the release proof the
+existing PR already promises, not a new product or duplicate task.
+
+Next implementation: add and run an isolated real-MySQL regression covering
+concurrent distinct-company admission at the daily boundary, same-source replay,
+rollback, failed ownership proof and switch-off. Run an enabled sandbox sweep
+through the existing catalog sync and real title-search store so
+`software engineer` returns more than two companies; provider fixtures prove
+contracts only, not live permission or complete provider coverage. If that
+regression demonstrates a cap/admission defect, repair only its owning
+`jobsIndex.ts` transaction and focused tests; retain the existing durable audit,
+D-423 admission and source-proof rules. A schema change, if proven necessary,
+requires its own migration-first handoff before schema-dependent landing.
+
+10/10 precheck: first and repeat searches, any supported language, country,
+entry path or device, keyboard/screen-reader and slow/offline use retain genuine
+employer jobs, truthful freshness and usable empty/error/retry states. The
+background index never crawls on page views, invents coverage or changes charges.
+Human: seekers want useful results without uncertainty; referrers expect the
+right employer. Effort reduction and uncertainty reduction (`docs/PSYCHOLOGY.md`)
+serve them only with actual source, cap and recovery proof. Rated 9/10: the
+ruling removes a disproven wait, while the composed proof is still missing.
+
+`JOBS_INDEX_ENABLED` stays false. No runtime, migration, dependency install,
+source-policy exemption, live 304, screenshot, activation, money or 24-hour
+Sentry acceptance is supplied by this docs-only ruling. Local Vitest is
+unavailable because the mandated shared dependency files return macOS EPERM;
+that is a session-local validation limit, not another task block. Protected
+exact-head CI still gates this ruling; final runtime CI, canonical acceptance
+and the 24-hour watch still gate release. Affects tasks:
+SEARCH-jobs-index-release, SEARCH-board-conditional-reads. Growth loop L1.
+
 ## December 9 feedback screenshot settlement ruling (D-200/D-472/D-480)
 
 Official unblock `GPT-6.1 Sol · 5764` (`2fe9bce07`) inspected main
@@ -2986,4 +3050,3 @@ release obligations. The December 6 workspace ruling grants no expanded scope.
 This executes existing authority without a new D-ID, policy, runtime, schema,
 provider/account setting, money, legal, login, switch or spending change.
 Affects tasks: SEARCH-full-description, SEARCH-full-description-release.
-
