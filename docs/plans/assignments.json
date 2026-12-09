@@ -3702,7 +3702,7 @@
     },
     {
       "id": "OFFER-early-bird-release",
-      "title": "Turn on Claim offer & Beta early bird pricing (EARLY_BIRD_OFFER_ENABLED true) after 1280/390/320 captures, referrer-suppression proof and 24 h Sentry watch (D-474)",
+      "title": "Turn on Claim offer & Beta early bird pricing after exact-commit CI, 1280/390/320 captures and sandbox checkout/referrer proof; verify live; 24 h Sentry monitoring follows activation (D-474/D-497)",
       "row": "ROADMAP",
       "packet": "docs/plans/OFFER-early-bird-claim.md",
       "tier": 2,
