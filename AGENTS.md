@@ -24,6 +24,10 @@ privacy (`D-019(e)`), `--g-*` tokens, `D-153` zero dead links, `D-176` no list b
 
 `docs/plans/FINAL-open-all.md` lists each feature's code state, switch and finishing row. It adds Live QA rows `QA-final-privacy`, `QA-final-safety` and `QA-final-employer` for live journeys that have never been tested, and `COMPANY-claim-release`. It orders by priority the Skippy, agent access, company-claim, account-deletion and referrer-passkey releases. Switches still prove themselves on the D-393 sandbox first. The AI provider and its Privacy line, real payments, prices and legal text stay with the owner.
 
+## Every public job, found by company, title or link (D-501, owner, Dec 9 2026)
+
+The owner's end goal: "all global jobs to be able to be fetched freely be it by search through company name or job title or url. like linkedin job search and filters". `docs/plans/JOBS-global-search.md` sets the order (after the P0 search and sign-in rows, ahead of the password and passkey rows) and adds `JOBS-sources-review`, `JOBS-sources-readers`, `JOBS-search-scale-migration`, `JOBS-search-scale`, `JOBS-filters-more`, `JOBS-url-any` and `JOBS-coverage-report`. Read only where robots.txt and published terms allow (D-452 (4)); LinkedIn, Indeed, Naukri, Glassdoor, aggregators, Workday, SmartRecruiters, BambooHR and Rippling stay unread, and their companies still get a careers link and a referral request. Copy never claims "all jobs".
+
 ## No date gates on release (D-497, owner, Dec 9 2026)
 
 The owner: "no restrictions on release we are releasing the final version of our app. no dec 17 or any date blockings". No row waits for a calendar date, a number of days, a watch period, a pilot window, the go-live gate or a second release word. A release row flips its switch as soon as its own proof passes on the exact commit, and is done when the flip is verified live. The 24-hour Sentry watch follows the flip as monitoring and keeps nothing open; the rollback is the switch. Required CI, each row's proof, the money, privacy and identity rules and the owner's reserved list (D-434 (3)) are unchanged.
