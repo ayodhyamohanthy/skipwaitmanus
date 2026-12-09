@@ -1,0 +1,291 @@
+{
+  "note": "Fictional local fixtures with the switch forced on in a scratch build; not production data, not live acceptance.",
+  "generatedAt": "2026-12-09T15:07:48.216Z",
+  "states": [
+    {
+      "state": "long",
+      "width": 1280,
+      "file": "long-1280.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "long",
+      "width": 390,
+      "file": "long-390.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "long",
+      "width": 320,
+      "file": "long-320.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "failed",
+      "width": 1280,
+      "file": "failed-1280.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "failed",
+      "width": 390,
+      "file": "failed-390.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "failed",
+      "width": 320,
+      "file": "failed-320.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "offline",
+      "width": 1280,
+      "file": "offline-1280.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "offline",
+      "width": 390,
+      "file": "offline-390.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "offline",
+      "width": 320,
+      "file": "offline-320.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "removed",
+      "width": 1280,
+      "file": "removed-1280.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "removed",
+      "width": 390,
+      "file": "removed-390.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "removed",
+      "width": 320,
+      "file": "removed-320.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "busy",
+      "width": 1280,
+      "file": "busy-1280.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "busy",
+      "width": 390,
+      "file": "busy-390.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    },
+    {
+      "state": "busy",
+      "width": 320,
+      "file": "busy-320.png",
+      "descriptionReads": [
+        "/api/jobs/1/description"
+      ],
+      "sidewaysOverflowPx": 0,
+      "widerThanPanel": 0,
+      "markupFromText": 0,
+      "summaryVisible": true,
+      "applyLinks": 1,
+      "primaryCommits": [
+        "Request a referral"
+      ],
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": []
+    }
+  ]
+}
