@@ -104,6 +104,7 @@ describe("PlansV2 on a phone (BUG-1760, D-414 rules 1 and 5)", () => {
     const action = within(card).getByText("Checkout not switched on yet").closest("div.mt-auto");
     expect(action?.className).toContain("max-gdesk:order-1");
     expect(within(card).getByTestId("band-mid_to_senior").parentElement?.className).toContain("max-gdesk:order-2");
+    expect(within(card).getByRole("heading", { level: 2 }).className).toContain("max-gdesk:order-2");
   });
 
   it("keeps every explanation line, word for word, behind 'How plans work' on a phone", () => {
@@ -113,7 +114,7 @@ describe("PlansV2 on a phone (BUG-1760, D-414 rules 1 and 5)", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(toggle.getAttribute("aria-controls")).toBe(lines.id);
     expect(lines.className).toContain("max-gdesk:hidden");
-    for (const line of ["Founding-member prices for India", "Plan names say which referrers you can reach, not how senior you are.", "Reach sets who you can ask. It never changes your place in a queue.", "Bands overlap at Mid and Senior on purpose.", "they never promise or guarantee an accepted, submitted or completed referral."]) {
+    for (const line of ["Every account starts with 3 free referrals every month at any level, with a verified card. Plans add monthly referrals inside a band of referrer levels.", "Founding-member prices for India", "Plan names say which referrers you can reach, not how senior you are.", "Reach sets who you can ask. It never changes your place in a queue.", "Bands overlap at Mid and Senior on purpose.", "they never promise or guarantee an accepted, submitted or completed referral."]) {
       expect(lines.textContent).toContain(line);
     }
     fireEvent.click(toggle);

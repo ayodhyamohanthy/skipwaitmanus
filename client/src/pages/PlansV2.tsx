@@ -119,7 +119,7 @@ function PlanCard({ planId, book, sales, phoneHidden, earlyBirdEnabled }: { plan
       ) : null}
       {/* On a phone the plan picker right above already names the plan. */}
       <p className="mt-3 font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3 max-gdesk:sr-only">{entry.label}</p>
-      <h2 className="mt-2 text-[22px] font-semibold leading-tight tracking-[-0.01em] max-gdesk:mt-0 max-gdesk:text-[19px]">{copy.tagline}</h2>
+      <h2 className="mt-2 text-[22px] font-semibold leading-tight tracking-[-0.01em] max-gdesk:order-2 max-gdesk:mt-4 max-gdesk:text-[19px]">{copy.tagline}</h2>
       <p className="mt-1 text-g-small text-g-ink-2">
         Founding price {money(fee, book)} / month{entry.byApplication ? " - by application" : ""}
       </p>
@@ -201,8 +201,9 @@ export default function PlansV2({ book = "INR", onBookChange, sales, offerHighli
   const recommended = PLAN_FAMILY.find(plan => plan.id === target)?.id ?? PLAN_FAMILY.find(plan => CARD_COPY[plan.id].primary)?.id ?? PLAN_FAMILY[0].id;
   const [picked, setPicked] = useState<PlanFamilyId | null>(null);
   const shown = picked ?? recommended;
+  const planIntroduction = `Every account starts with ${FREE_REFERRALS_PER_MONTH} free referrals every month at any level, with a verified card. Plans add monthly referrals inside a band of referrer levels.`;
   return (
-    <div className="mx-auto max-w-[1200px] px-5 py-6 gdesk:px-8 gdesk:py-12">
+    <div className="mx-auto max-w-[1200px] px-5 py-2 gdesk:px-8 gdesk:py-12">
       {earlyBirdEnabled ? (
         <div className={`inline-flex flex-wrap items-center gap-2 rounded-full border border-g-hairline bg-g-surface px-3 py-1 text-g-badge font-medium text-g-ink-2${offerHighlight ? " max-gdesk:hidden" : ""}`}>
           <span className="rounded-g-control bg-g-ink px-1.5 py-0.5 font-g-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-g-surface">Beta</span>
@@ -224,11 +225,9 @@ export default function PlansV2({ book = "INR", onBookChange, sales, offerHighli
       <div className="mt-4 flex flex-col gap-4 gdesk:flex-row gdesk:items-end gdesk:justify-between">
         <div>
           <h1 className="text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">Choose your referrers.</h1>
-          <p className="mt-3 max-w-[640px] text-g-body text-g-ink-2 max-gdesk:mt-2">
-            Every account starts with {FREE_REFERRALS_PER_MONTH} free referrals every month at any level, with a verified card. Plans add monthly referrals inside a band of referrer levels.
-            {/* BUG-1760: on phones the lines below sit behind this toggle, unchanged, so the plans come first; desktop shows them as before. */}
-            <button type="button" aria-expanded={howOpen} aria-controls={howId} onClick={() => setHowOpen(open => !open)} className="g-hit ml-1 inline font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] gdesk:hidden">How plans work</button>
-          </p>
+          <p className="mt-3 max-w-[640px] text-g-body text-g-ink-2 max-gdesk:hidden">{planIntroduction}</p>
+          {/* Phone explanations stay behind the existing disclosure so price and action fit above navigation. */}
+          <button type="button" aria-expanded={howOpen} aria-controls={howId} onClick={() => setHowOpen(open => !open)} className="g-hit inline-flex font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] gdesk:hidden">How plans work</button>
         </div>
         <div role="tablist" aria-label="Currency" className="inline-flex w-fit shrink-0 items-center rounded-[10px] border border-g-control-edge bg-g-surface p-1">
           <button
@@ -252,6 +251,7 @@ export default function PlansV2({ book = "INR", onBookChange, sales, offerHighli
         </div>
       </div>
       <div id={howId} data-testid="how-plans-work" className={howOpen ? "" : "max-gdesk:hidden"}>
+        <p className="mt-2 text-g-small text-g-ink-2 gdesk:hidden">{planIntroduction}</p>
         <p className="mt-2 text-g-small text-g-ink-3">
           {activeBook === "INR"
             ? "Founding-member prices for India - set by your profile location, confirmed against your card's billing country at checkout."
