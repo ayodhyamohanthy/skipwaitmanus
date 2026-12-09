@@ -37,4 +37,4 @@ This is a test-harness defect. The limiter did what it is written to do, and pro
 
 ## Status
 
-- `CI-password-limiter-test-clock`: todo — registered with the diagnosis above; the repair is built and waits on this row — Claude Fable 5.2 (owner-directed Vibecode session) — 2026-12-09 (`Refs #2249`).
+- CI-password-limiter-test-clock: in progress — Claude Fable 5.2 · b6f0 — 2026-12-09 — branch agent/queue/ci-password-limiter-test-clock
