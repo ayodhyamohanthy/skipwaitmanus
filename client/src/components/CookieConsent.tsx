@@ -100,7 +100,7 @@ export function nextCookiePlace(current: CookiePlace, wide: boolean): CookiePlac
 
 // The first step is the page's one black commit (DESIGN.md rule 1, marked data-g-primary) with the search form
 // or "Your next step" box it belongs to. The id is GoalNextStep's GOAL_NEXT_STEP_HEADING_ID: this file may not
-// import components/goal (goalBoundary.test.ts), so CookieConsent.placement.test.tsx pins the two together.
+// import the goal primitives (goalBoundary.test.ts), so CookieConsent.placement.test.tsx pins the two together.
 const FIRST_STEP_SELECTOR = 'form, section[aria-labelledby="goal-next-step-heading"]';
 const CONTROL_SELECTOR = "a[href], button, input, select, textarea, summary";
 
