@@ -28,6 +28,8 @@
 
 ## Status
 
+- Dec 9 2026: the owner approved the D-483 (2) Privacy line ("approved, use that privacy line"). It is on `/privacy` (`client/src/pages/TrustPrivacy.tsx`, updated 9 Dec 2026), pinned by `client/src/pages/trustPrivacy.test.tsx`. Step 2 is done. Step 3 remains the owner's.
+
 - Dec 9 2026 (D-483): the owner chose Azure OpenAI on the Microsoft for Startups credits ("use microsoft credits"). Step 1's draft line is in D-483 (2), waiting for his yes. Steps 2 and 3 remain his: approve the line, then create the deployment with a budget alert and set the three Worker secrets.
 
 - Dec 7 2026 (D-480 (2)(f)): `OPS-ai-durable-caps` unblocked — any session hitting a local dirty worktree uses a fresh session-tagged worktree folder from `origin/agent/queue/ops-ai-durable-caps`, merges `origin/main`, fixes the shard test failures on PR #2296, and lands (`server/_core/llm.ts`, `server/_core/llm.test.ts`, `server/routers.ai.test.ts`, `server/privateReferralRoutes.integration.test.ts` added to `owns`).
