@@ -1,16 +1,17 @@
 // SEARCH-full-description (D-465 (6)): read one posting's own description from the board that
 // proved it. D-452 (4) binds every read: only the three public, keyless board APIs the catalog
 // already reads; a request named as SkipWait's crawler; one request at a time per host; a pause
-// after a 429 or a refusal; no redirect followed and no link from a caller ever fetched. The
-// request is built from the validated store record alone, and only text nodes leave
-// (jobDescriptionContent). Nothing here is stored: storage cost stays flat (D-465 (6)).
+// after a 429 or a refusal; a conditional request once the source has given a validator, so an
+// unchanged posting answers with no body; no redirect followed and no link from a caller ever
+// fetched. The request is built from the validated store record alone, and only text nodes leave
+// (jobDescriptionContent). Nothing here is written to the database: storage cost stays flat.
 import type { fetch as undiciFetch } from "undici";
 import { z } from "zod";
 import { JOB_DESCRIPTION_CACHE_TTL_MS, type JobDescriptionBlock, type JobDescriptionUnavailableReason } from "../shared/jobDescription";
 import { parseJobDescriptionContent } from "./jobDescriptionContent";
 import type { JobDescriptionRecord } from "./jobDescriptionStore";
 import { ASHBY_API_HOST } from "./jobSources/ashby";
-import { fetchGuardedJson, type GuardedFetchFailure } from "./jobSources/fetch";
+import { fetchGuardedJobBoardJson, fetchGuardedJobPostingJson, type GuardedFetchFailure } from "./jobSources/fetch";
 import { GREENHOUSE_API_HOST } from "./jobSources/greenhouse";
 import { LEVER_API_HOST, LEVER_EU_API_HOST, waitLeverCrawlDelay } from "./jobSources/lever";
 
@@ -28,9 +29,17 @@ export const DESCRIPTION_SOURCE_TIMEOUT_MS = 12_000;
 export const DESCRIPTION_BUSY_BACKOFF_MS = 5 * 60_000;
 /** After a refusal (401, 403, 451) the host is left alone for longer; a block is never worked around. */
 export const DESCRIPTION_REFUSED_BACKOFF_MS = 60 * 60_000;
-/** An Ashby board answers every posting on it, so its descriptions are kept for the 15-minute window. */
+/**
+ * An Ashby board answers every posting on it, so its descriptions answer for the 15-minute window.
+ * After that the board is asked again with its validator and reused only on the source's 304.
+ */
 export const ASHBY_BOARD_CACHE_BOARDS = 4;
 const ASHBY_BOARD_CACHE_CHARS = 8_000_000;
+/**
+ * Conditional reads (D-452 (4)): how many single postings keep the validator the source sent and
+ * what those exact bytes reduced to. Never an answer on their own: only the source's 304 reuses one.
+ */
+export const DESCRIPTION_VALIDATOR_POSTINGS = 200;
 
 // Tokens and ids are slugs, never URL parts: anything with URL anatomy is refused before a request.
 const GREENHOUSE_TOKEN = /^[a-z0-9][a-z0-9-]{0,119}$/i;
@@ -131,7 +140,8 @@ export function createPostingDescriptionReader(options: {
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
   const paused = new Map<DescriptionHost, { until: number; reason: "busy" | "policy_disallowed" }>();
   const queues = new Map<DescriptionHost, Promise<unknown>>();
-  const boards = new Map<string, { at: number; descriptions: Map<string, AshbyDescription> }>();
+  const boards = new Map<string, { at: number; etag: string | null; descriptions: Map<string, AshbyDescription> }>();
+  const postings = new Map<string, { etag: string; result: PostingDescriptionResult }>();
   const boardReads = new Map<string, Promise<{ ok: true; descriptions: Map<string, AshbyDescription> } | { ok: false; reason: JobDescriptionUnavailableReason }>>();
 
   const pauseOf = (host: DescriptionHost) => {
@@ -150,14 +160,23 @@ export function createPostingDescriptionReader(options: {
     return turn;
   }
 
-  async function fetchPayload(request: PostingRequest): Promise<{ ok: true; payload: unknown } | { ok: false; reason: JobDescriptionUnavailableReason }> {
+  /** `etag` is the validator this source sent for the same URL earlier, or null for a plain read. */
+  async function fetchPayload(request: PostingRequest, etag: string | null): Promise<
+    | { ok: true; unchanged: false; payload: unknown; etag: string | null }
+    | { ok: true; unchanged: true }
+    | { ok: false; reason: JobDescriptionUnavailableReason }
+  > {
     return onHost(request.host, async () => {
       // Checked inside the turn: a request queued behind the one that drew the 429 must not go out.
       const pause = pauseOf(request.host);
       if (pause) return { ok: false as const, reason: pause };
       if (request.host === LEVER_API_HOST || request.host === LEVER_EU_API_HOST) await waitLeverCrawlDelay(now(), sleep);
-      const result = await fetchGuardedJson(request.url, { allowedHost: request.host, fetchImpl: options.fetchImpl });
-      if (result.ok) return { ok: true as const, payload: result.payload };
+      const guardedRead = request.board ? fetchGuardedJobBoardJson : fetchGuardedJobPostingJson;
+      const result = await guardedRead(request.url, { allowedHost: request.host, fetchImpl: options.fetchImpl, etag });
+      if (result.ok) {
+        return result.notModified ? { ok: true as const, unchanged: true as const }
+          : { ok: true as const, unchanged: false as const, payload: result.payload, etag: result.etag };
+      }
       const reason = failureReason(result);
       if (reason === "busy") paused.set(request.host, { until: now() + DESCRIPTION_BUSY_BACKOFF_MS, reason });
       if (reason === "policy_disallowed") paused.set(request.host, { until: now() + DESCRIPTION_REFUSED_BACKOFF_MS, reason });
@@ -165,12 +184,12 @@ export function createPostingDescriptionReader(options: {
     });
   }
 
-  function rememberBoard(token: string, descriptions: Map<string, AshbyDescription>) {
+  function rememberBoard(token: string, etag: string | null, descriptions: Map<string, AshbyDescription>) {
     let chars = 0;
     descriptions.forEach(description => { chars += (description.html?.length ?? 0) + (description.plain?.length ?? 0); });
-    if (chars > ASHBY_BOARD_CACHE_CHARS) return;
     boards.delete(token);
-    boards.set(token, { at: now(), descriptions });
+    if (chars > ASHBY_BOARD_CACHE_CHARS) return;
+    boards.set(token, { at: now(), etag, descriptions });
     while (boards.size > ASHBY_BOARD_CACHE_BOARDS) {
       const oldest = boards.keys().next().value;
       if (oldest === undefined) break;
@@ -184,13 +203,22 @@ export function createPostingDescriptionReader(options: {
     let pending = boardReads.get(record.boardToken);
     if (!pending) {
       pending = (async () => {
-        const fetched = await fetchPayload(request);
-        if (!fetched.ok) return fetched;
+        // `cached` is past its window here: it is reused only if the board answers 304 to its validator.
+        const fetched = await fetchPayload(request, cached?.etag ?? null);
+        if (!fetched.ok) {
+          if (fetched.reason === "posting_removed") boards.delete(record.boardToken);
+          return fetched;
+        }
+        if (fetched.unchanged) {
+          if (!cached) return { ok: false as const, reason: "source_unavailable" as const };
+          rememberBoard(record.boardToken, cached.etag, cached.descriptions);
+          return { ok: true as const, descriptions: cached.descriptions };
+        }
         const board = ashbyBoardSchema.safeParse(fetched.payload);
         if (!board.success) return { ok: false as const, reason: "invalid_content" as const };
         const descriptions = new Map<string, AshbyDescription>();
         for (const job of board.data.jobs) descriptions.set(job.id, { html: job.descriptionHtml ?? null, plain: job.descriptionPlain ?? null });
-        rememberBoard(record.boardToken, descriptions);
+        rememberBoard(record.boardToken, fetched.etag, descriptions);
         return { ok: true as const, descriptions };
       })().finally(() => { boardReads.delete(record.boardToken); });
       boardReads.set(record.boardToken, pending);
@@ -203,8 +231,25 @@ export function createPostingDescriptionReader(options: {
     const request = postingRequestFor(record);
     if (!request) return { ok: false, reason: "source_unavailable" };
     if (request.board) return readAshby(record, request);
-    const fetched = await fetchPayload(request);
-    return fetched.ok ? descriptionFromPayload(record, fetched.payload) : fetched;
+    const known = postings.get(request.url);
+    const fetched = await fetchPayload(request, known?.etag ?? null);
+    if (!fetched.ok) {
+      if (fetched.reason === "posting_removed") postings.delete(request.url);
+      return fetched;
+    }
+    // A 304 only ever answers the validator sent with this request: same URL, same bytes, same result.
+    if (fetched.unchanged) return known ? known.result : { ok: false, reason: "source_unavailable" };
+    const result = descriptionFromPayload(record, fetched.payload);
+    postings.delete(request.url);
+    if (fetched.etag) {
+      postings.set(request.url, { etag: fetched.etag, result });
+      while (postings.size > DESCRIPTION_VALIDATOR_POSTINGS) {
+        const oldest = postings.keys().next().value;
+        if (oldest === undefined) break;
+        postings.delete(oldest);
+      }
+    }
+    return result;
   }
 
   return {

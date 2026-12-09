@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { jobDescriptionBlockSchema } from "../shared/jobDescription";
 import {
   ASHBY_BOARD_CACHE_BOARDS, DESCRIPTION_BUSY_BACKOFF_MS, DESCRIPTION_REFUSED_BACKOFF_MS, DESCRIPTION_SOURCE_TIMEOUT_MS,
-  createPostingDescriptionReader, descriptionFromPayload, postingRequestFor,
+  DESCRIPTION_VALIDATOR_POSTINGS, createPostingDescriptionReader, descriptionFromPayload, postingRequestFor,
 } from "./jobDescriptionSources";
 import type { JobDescriptionRecord } from "./jobDescriptionStore";
 import { JOB_SOURCE_USER_AGENT } from "./jobSources/fetch";
@@ -314,5 +314,104 @@ describe("an Ashby board is read once for all its postings", () => {
     const before = test.calls.length;
     await test.reader.read(ashby());
     expect(test.calls.length).toBe(before + 1);
+  });
+});
+
+describe("conditional reads: a posting the source says is unchanged is not downloaded again (D-452 (4))", () => {
+  const tagged = (body: unknown, etag: string) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json", etag } });
+  const unchanged = () => new Response(null, { status: 304 });
+  const validators = (calls: Array<{ headers: Record<string, string> }>) => calls.map(call => call.headers["if-none-match"]);
+  /** The source answers in the order given, then keeps saying "unchanged". */
+  const scripted = (...answers: Array<() => Response>) => harness(() => (answers.shift() ?? unchanged)());
+  const NEW_DUTIES = { ...GREENHOUSE_BODY, content: "&lt;p&gt;New duties.&lt;/p&gt;" };
+
+  it("sends back the validator a posting came with and reuses the text on the source's 304", async () => {
+    const test = scripted(() => tagged(GREENHOUSE_BODY, 'W/"v1"'));
+    const first = await test.reader.read(record());
+    expect(first).toMatchObject({ ok: true });
+    await expect(test.reader.read(record())).resolves.toEqual(first);
+    expect(validators(test.calls)).toEqual([undefined, 'W/"v1"']);
+  });
+
+  it("takes the new text and the new validator when the posting changed", async () => {
+    const test = scripted(() => tagged(GREENHOUSE_BODY, '"v1"'), () => tagged(NEW_DUTIES, '"v2"'));
+    await test.reader.read(record());
+    const changed = await test.reader.read(record());
+    expect(changed).toEqual({ ok: true, blocks: [{ type: "paragraph", text: "New duties." }] });
+    await expect(test.reader.read(record())).resolves.toEqual(changed);
+    expect(validators(test.calls)).toEqual([undefined, '"v1"', '"v2"']);
+  });
+
+  it("stays a plain read when the source gives no validator, or one that is not a single entity-tag", async () => {
+    const test = scripted(() => json(GREENHOUSE_BODY), () => tagged(GREENHOUSE_BODY, '"a", "b"'), () => json(GREENHOUSE_BODY));
+    for (let read = 0; read < 3; read += 1) await expect(test.reader.read(record())).resolves.toMatchObject({ ok: true });
+    expect(validators(test.calls)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("drops the validator the moment a newer answer comes without one", async () => {
+    const test = scripted(() => tagged(GREENHOUSE_BODY, '"v1"'), () => json(NEW_DUTIES), () => json(NEW_DUTIES));
+    for (let read = 0; read < 3; read += 1) await test.reader.read(record());
+    expect(validators(test.calls)).toEqual([undefined, '"v1"', undefined]);
+  });
+
+  it("forgets a removed posting, and keeps the validator through a failed read", async () => {
+    const test = scripted(
+      () => tagged(GREENHOUSE_BODY, '"v1"'), () => new Response("x", { status: 500 }), unchanged,
+      () => new Response("gone", { status: 404 }), () => json(GREENHOUSE_BODY),
+    );
+    const first = await test.reader.read(record());
+    await expect(test.reader.read(record())).resolves.toEqual({ ok: false, reason: "source_unavailable" });
+    await expect(test.reader.read(record())).resolves.toEqual(first);
+    await expect(test.reader.read(record())).resolves.toEqual({ ok: false, reason: "posting_removed" });
+    await expect(test.reader.read(record())).resolves.toEqual(first);
+    expect(validators(test.calls)).toEqual([undefined, '"v1"', '"v1"', '"v1"', undefined]);
+  });
+
+  it("never takes a 304 nobody asked for as an answer", async () => {
+    const test = scripted(unchanged);
+    await expect(test.reader.read(record())).resolves.toEqual({ ok: false, reason: "source_unavailable" });
+    expect(validators(test.calls)).toEqual([undefined]);
+  });
+
+  it("keeps each posting's validator to that posting's own address", async () => {
+    const leverBody = { id: lever().externalId, description: "<p>Lever duties.</p>" };
+    const test = harness(url => (url.includes("lever") ? tagged(leverBody, '"lever-1"') : tagged(GREENHOUSE_BODY, '"greenhouse-1"')));
+    await test.reader.read(lever());
+    await test.reader.read(record());
+    await test.reader.read(record({ externalId: "4012346" }));
+    await test.reader.read(lever());
+    await test.reader.read(record());
+    expect(test.calls.map(call => [new URL(call.url).pathname.split("/").pop(), call.headers["if-none-match"]])).toEqual([
+      [lever().externalId, undefined], ["4012345", undefined], ["4012346", undefined],
+      [lever().externalId, '"lever-1"'], ["4012345", '"greenhouse-1"'],
+    ]);
+  });
+
+  it("remembers validators for a bounded number of postings, oldest forgotten first", async () => {
+    const test = harness(url => {
+      const id = Number(url.split("/").pop());
+      return tagged({ ...GREENHOUSE_BODY, id }, `"v-${id}"`);
+    });
+    const firstId = 5_000_000;
+    for (let offset = 0; offset <= DESCRIPTION_VALIDATOR_POSTINGS; offset += 1) await test.reader.read(record({ externalId: String(firstId + offset) }));
+    await test.reader.read(record({ externalId: String(firstId) }));
+    await test.reader.read(record({ externalId: String(firstId + DESCRIPTION_VALIDATOR_POSTINGS) }));
+    expect(validators(test.calls.slice(-2))).toEqual([undefined, `"v-${firstId + DESCRIPTION_VALIDATOR_POSTINGS}"`]);
+  });
+
+  it("asks an Ashby board again with its validator after the window, and a 304 opens another window", async () => {
+    const first = "9a8b7c6d-1111-2222-3333-abcdefabcdef", second = "11111111-2222-3333-4444-555555555555";
+    const board = (ids: string[]) => ({ jobs: ids.map(id => ({ id, title: `Role ${id}`, descriptionHtml: `<p>Duties for ${id}.</p>` })) });
+    const test = scripted(() => tagged(board([first, second]), '"board-1"'), unchanged, () => tagged(board([first]), '"board-2"'));
+    await test.reader.read(ashby());
+    test.clock.now += 15 * 60_000;
+    await expect(test.reader.read(ashby({ externalId: second }))).resolves.toEqual({ ok: true, blocks: [{ type: "paragraph", text: `Duties for ${second}.` }] });
+    await test.reader.read(ashby());
+    expect(validators(test.calls)).toEqual([undefined, '"board-1"']);
+    test.clock.now += 15 * 60_000;
+    await expect(test.reader.read(ashby({ externalId: second }))).resolves.toEqual({ ok: false, reason: "posting_removed" });
+    test.clock.now += 15 * 60_000;
+    await expect(test.reader.read(ashby())).resolves.toEqual({ ok: true, blocks: [{ type: "paragraph", text: `Duties for ${first}.` }] });
+    expect(validators(test.calls)).toEqual([undefined, '"board-1"', '"board-1"', '"board-2"']);
   });
 });
