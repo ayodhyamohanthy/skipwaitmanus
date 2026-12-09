@@ -11,6 +11,8 @@ import { useLocation } from "wouter";
 import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { saveAskPrefill } from "@/lib/askPrefill";
+import { saveDiscoveryHandoff } from "./discoveryHandoff";
+import { possessive } from "./jobLinkPrefill";
 import { discoveredJobsResponseSchema, DISCOVERED_JOBS_MAX, type DiscoveredJob, type DiscoveredJobsResponse } from "@shared/discoveredJobs";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
 import { GoalButton, GoalField, GoalNum, GoalSearchInput, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
@@ -115,6 +117,10 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
     trackClarityEvent("journey_job_picked");
     navigate("/ask");
   };
+  const askForCompany = () => {
+    saveDiscoveryHandoff({ name: company.name, domain: company.domain });
+    navigate("/ask");
+  };
 
   let body;
   if (!online && !first) {
@@ -133,8 +139,10 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
     </div>;
   } else if (first?.state === "none") {
     body = <div className="mt-4 text-g-meta text-g-ink-2">
-      <p>No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>
+      <p>We can’t read {possessive(company.name)} job list yet.</p>
+      <p className="mt-1">No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>
       {careersLink ? <CareersPageLinkView companyName={company.name} careersUrl={careersLink} className="mt-1" /> : <p className="mt-1"><a href={websiteUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center ${TEXT_LINK}`}>Visit {company.domain}<span className="sr-only"> (opens in a new tab)</span></a></p>}
+      {DISCOVERED_REQUEST_ENABLED ? <div className="mt-2"><GoalButton variant="outline" onClick={askForCompany}>Request a referral at {company.name}</GoalButton></div> : null}
     </div>;
   } else if (first && first.total === 0) {
     body = <p className="mt-4 text-g-meta text-g-ink-2">{company.name}’s careers board lists no open jobs right now.</p>;
