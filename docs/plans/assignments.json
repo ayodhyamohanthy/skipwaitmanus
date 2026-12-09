@@ -1564,12 +1564,12 @@
       "packet": "docs/plans/SEARCH-every-company.md",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-480",
       "dependsOn": [],
       "epic": "ROADMAP",
       "id": "SEARCH-full-description",
       "lane": "search-full-description",
-      "branch": "agent/queue/search-full-description",
+      "branch": "agent/queue/search-full-description-runtime-20261209",
       "title": "The job detail panel shows the full job description from the company's own posting, fetched on open and cached 15 minutes, reduced to safe headings, paragraphs and lists, with the summary as fallback (D-465)",
       "owns": [
         "server/jobDescription.ts",
@@ -1610,7 +1610,7 @@
         "client/src/test/goalPagesBoundary.test.ts",
         "e2e/job-description-store.e2e.ts"
       ],
-      "note": "Owner, Dec 3: 'check how job boards get the jd's'. Our readers already receive the full text and keep 400 characters; this shows it without storing it. JOB_FULL_DESCRIPTION_ENABLED off. D-200 workspace ruling, Dec 6: report 4f909a4e3 names older head cbd5fd98e; preserve published checkpoint c4c990bb1 and all later work, continue the same carrier in a clean isolated checkout, and never copy or change predecessor unpublished files. Merge current main and reconcile the checkpoint's packet/registry proposal explicitly; runtime and release remain unverified. Takeover GPT-6.1 Sol · e30b, claim 98f326548: preserves c4c990bb1/dfa237d43 planning and the expanded owns/contracts as a proposal; the workspace ruling does not approve expanded scope. D-452/D-465/D-469/D-474–D-478 read; provider/CI/captures/release unverified."
+      "note": "D-373 (6) recovery, checked through D-480: PR #2280 merged foundation-only head b780366185 as f8ef9af5ae; its deleted carrier cannot represent completed reader/cache/API/UI work. Continue the same existing task on fresh unclaimed agent/queue/search-full-description-runtime-20261209, preserving every published contract/converter/store checkpoint on main and all predecessor unpublished files. Keep JOB_FULL_DESCRIPTION_ENABLED=false. The December 6 workspace ruling and c4c990bb1/dfa237d43 expanded contract/path proposal grant no additional scope or provider permission. Finish the existing D-452/D-465/D-469 source, eligibility/cache, mounted API/UI and composed tests/captures before the separate release; runtime, provider, required CI and canonical acceptance remain unverified."
     },
     {
       "id": "SEARCH-full-description-release",
@@ -1621,7 +1621,7 @@
       "lane": "search-full-description-release",
       "branch": "agent/queue/search-full-description-release",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [
         "SEARCH-full-description"
       ],
@@ -1634,7 +1634,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips JOB_FULL_DESCRIPTION_ENABLED = true after SEARCH-full-description lands, captures long/fallback states at 1280/390/320, live check and 24 h Sentry watch. Rollback: JOB_FULL_DESCRIPTION_ENABLED = false."
+      "note": "D-475 (5), checked through D-480: waits for the actual SEARCH-full-description runtime on its fresh carrier, not foundation-only merged PR #2280. Keep status todo and the existing output dependency; no owner-only blocker or activation is supplied by the December 9 unblock. Enable only after complete sanitization/source/cache/API/UI proof, long/fallback captures at 1280/390/320, exact required CI and canonical release acceptance plus the scoped 24 h Sentry watch. Rollback JOB_FULL_DESCRIPTION_ENABLED=false."
     },
     {
       "id": "SEARCH-workday-boards",
