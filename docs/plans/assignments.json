@@ -355,6 +355,64 @@
       "epic": "P0-referrer-prefs"
     },
     {
+      "id": "AUTH-password-everyone",
+      "title": "Email + password from the second sign-in for seekers and referrers (browser-saved), work email re-checked in the background every 30 days",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-password-everyone.md",
+      "tier": 1,
+      "lane": "auth-password-everyone",
+      "branch": "agent/queue/auth-password-everyone",
+      "status": "todo",
+      "syncedTo": "D-494",
+      "dependsOn": [],
+      "owns": [
+        "shared/emailSignIn.ts",
+        "server/_core/passwordAuthRoutes.ts",
+        "server/_core/passwordSignIn.ts",
+        "server/_core/passwordSession.ts",
+        "server/_core/passwordSteps.ts",
+        "server/_core/passwordWorkosClient.ts",
+        "server/_core/passwordResponses.ts",
+        "server/_core/passwordLimits.ts",
+        "server/_core/otpLogin.ts",
+        "server/_core/referrerPassword.ts",
+        "server/workEmailReverifySweep.ts",
+        "server/workEmailReverify.test.ts",
+        "server/referrerSessionGate.ts",
+        "shared/referrerAccess.ts",
+        "client/src/pages/goal/sign-in/",
+        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+        "client/src/components/goal/SavePasswordSheet.tsx",
+        "client/src/pages/goal/settings/",
+        "docs/plans/AUTH-password-everyone.md"
+      ],
+      "note": "Packet docs/plans/AUTH-password-everyone.md (D-494, owner's explicit say-so on the login rule). Behind PASSWORD_EVERYONE_ENABLED=false; current login pins unchanged while off. Passwords held by WorkOS only; a referrer password opens only the workemail_ account; 30-day work-email freshness like D-408; day-25 one-click confirm email; bounce = stale.",
+      "epic": "AUTH-password-everyone"
+    },
+    {
+      "id": "AUTH-password-everyone-release",
+      "title": "Release password-from-second-sign-in for both roles after sandbox proof",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-password-everyone.md",
+      "tier": 1,
+      "lane": "auth-password-everyone-release",
+      "branch": "agent/queue/auth-password-everyone-release",
+      "status": "todo",
+      "syncedTo": "D-494",
+      "dependsOn": [
+        "AUTH-password-everyone"
+      ],
+      "owns": [
+        "shared/emailSignIn.ts",
+        "client/src/pages/loginRule.test.tsx",
+        "client/src/pages/signIn.test.tsx",
+        "AGENTS.md",
+        "docs/plans/AUTH-password-everyone.md"
+      ],
+      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false.",
+      "epic": "AUTH-password-everyone"
+    },
+    {
       "id": "AUDIT-referrer-code-help",
       "title": "Sign-in code screens (seeker and referrer): resend with a 30 s countdown and a 'sent again' line, spam/quarantine hint, honest contact step, shared with /verify",
       "row": "ROADMAP",
