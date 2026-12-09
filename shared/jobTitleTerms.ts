@@ -1,6 +1,13 @@
 // P0-title-search (D-500): pure job-title tokenization, hyphen/space folding,
 // reviewed role synonyms, title ranking, and discovered-company vs job-title
 // kind classification. Bounded and deterministic with no external dependency.
+//
+// D-500 follow-up: a term is read as a word, never as letters inside another word. It starts where a
+// title word starts ("engineer" finds "Engineering"); a term of one or two characters, a number and every
+// multi-word alternative also ends where a word ends, so "pm" finds "Product Manager" and "Sr. PM" and
+// never "Development", and "hr" never finds "Threat". jobTitleTermPattern writes the same reading as a
+// regular expression for the database, so the rows it returns are the rows the ranking keeps. A term the
+// title does not say may be the company's own name ("stripe frontend engineer").
 import type { DiscoveredCompany } from "./companies";
 
 export const MAX_JOB_TITLE_GROUPS = 8;
@@ -124,6 +131,38 @@ function expandCompoundVariants(term: string): string[] {
   return Array.from(variants);
 }
 
+/** A term this short, or a number, is an abbreviation or a level: it matches a whole word only. */
+const isShortTerm = (token: string): boolean => token.length <= 2 || /^\d+$/.test(token);
+/** Whether an alternative must end where a title word ends: every multi-word alternative and every short term. */
+const endsAtWordEnd = (canonicalTokens: readonly string[]): boolean => canonicalTokens.length > 1 || isShortTerm(canonicalTokens[0] ?? "");
+const canonicalTokensOf = (text: string): string[] => foldCompoundsToCanonical(normalizeTitleText(text).split(" ").filter(Boolean));
+
+const COMPOUND_BY_JOINED: ReadonlyMap<string, readonly [string, string]> = new Map(COMPOUND_PAIRS.map(([a, b, joined]) => [joined, [a, b] as const]));
+/** Accented forms a stored title may use for a typed plain letter ("developpeur" finds "Développeur"). */
+const ACCENTED: Readonly<Record<string, string>> = { a: "àáâãäå", c: "ç", e: "èéêë", i: "ìíîï", n: "ñ", o: "òóôõöø", u: "ùúûü", y: "ýÿ" };
+const letterPattern = (text: string): string => Array.from(text, letter => (ACCENTED[letter] ? `[${letter}${ACCENTED[letter]}]` : letter)).join("");
+
+/**
+ * One alternative as a regular-expression source for a stored title, reading it exactly as findTermPosition reads
+ * the folded title: it starts where a word starts; a compound may be written solid, spaced or hyphenated; its
+ * words follow one another; and a short term or a multi-word alternative (or any term when `whole`) ends where a
+ * word ends. `alnum` is the inside of a character class meaning "a letter or digit": "[:alnum:]" for MySQL's ICU
+ * engine, "a-z0-9" for JavaScript on normalized text. Built only from the alternative's own letters and digits,
+ * so nothing a person types can add syntax. Null for an alternative with no letter or digit.
+ */
+export function jobTitleTermPattern(alternative: string, alnum: string, whole = false): string | null {
+  const tokens = canonicalTokensOf(alternative);
+  if (tokens.length === 0) return null;
+  const body = tokens.map(token => {
+    const parts = COMPOUND_BY_JOINED.get(token);
+    return parts ? `${letterPattern(parts[0])}[^${alnum}]*${letterPattern(parts[1])}` : letterPattern(token);
+  }).join(`[^${alnum}]+`);
+  return `(?<![${alnum}])${body}${whole || endsAtWordEnd(tokens) ? `(?![${alnum}])` : ""}`;
+}
+
+/** One AND-group of a search: the typed word(s) it came from, and every way a title may say it. */
+export type JobTitleTermGroup = { typed: string[]; alternatives: string[] };
+
 /**
  * Parses a job search query into bounded AND-groups of OR-alternatives.
  * Every group must match the job title; each group holds the typed term, its
@@ -171,6 +210,11 @@ export function buildJobTitleTermGroups(rawQuery: string): string[][] {
  * "software engineer" matching "SDE").
  */
 export function buildPhraseCollapsedGroups(rawQuery: string): string[][] | null {
+  return collapsedPlan(rawQuery)?.map(group => group.alternatives) ?? null;
+}
+
+/** buildPhraseCollapsedGroups with the typed words of each group kept beside its alternatives. */
+function collapsedPlan(rawQuery: string): JobTitleTermGroup[] | null {
   const normalized = normalizeTitleText(rawQuery);
   if (!normalized) return null;
   const words = foldCompoundsToCanonical(normalized.split(" ").filter(Boolean));
@@ -188,7 +232,7 @@ export function buildPhraseCollapsedGroups(rawQuery: string): string[][] | null 
   allPhrases.sort((a, b) => b.tokens.length - a.tokens.length);
 
   let usedPhrase = false;
-  const groups: string[][] = [];
+  const groups: JobTitleTermGroup[] = [];
   let index = 0;
   while (index < words.length && groups.length < MAX_JOB_TITLE_GROUPS) {
     const matched = allPhrases.find(
@@ -204,7 +248,7 @@ export function buildPhraseCollapsedGroups(rawQuery: string): string[][] | null 
           if (variant) alts.add(variant);
         }
       }
-      groups.push(Array.from(alts));
+      groups.push({ typed: [...matched.tokens], alternatives: Array.from(alts) });
       index += matched.tokens.length;
     } else {
       const word = words[index]!;
@@ -218,11 +262,22 @@ export function buildPhraseCollapsedGroups(rawQuery: string): string[][] | null 
           }
         }
       }
-      groups.push(Array.from(alts));
+      groups.push({ typed: [word], alternatives: Array.from(alts) });
       index += 1;
     }
   }
   return usedPhrase ? groups : null;
+}
+
+/**
+ * The readings of a search, each an AND of groups: every typed word on its own, and, when the search holds a
+ * listed multi-word term ("product manager"), that term as one group. A title matches when any reading does.
+ */
+export function buildJobTitleTermPlans(rawQuery: string): JobTitleTermGroup[][] {
+  const words = canonicalTokensOf(rawQuery);
+  const byWord = buildJobTitleTermGroups(rawQuery).map((alternatives, index) => ({ typed: [words[index] ?? ""], alternatives }));
+  const collapsed = collapsedPlan(rawQuery);
+  return [...(byWord.length > 0 ? [byWord] : []), ...(collapsed ? [collapsed] : [])];
 }
 
 /**
@@ -231,18 +286,29 @@ export function buildPhraseCollapsedGroups(rawQuery: string): string[][] | null 
  * Returns the start character offset in `canonicalTitle` when matched, or -1.
  */
 function findTermPosition(canonicalTitle: string, rawAlternative: string): number {
-  const altTokens = foldCompoundsToCanonical(normalizeTitleText(rawAlternative).split(" ").filter(Boolean));
+  const altTokens = canonicalTokensOf(rawAlternative);
   if (altTokens.length === 0) return -1;
   const target = altTokens.join(" ");
-  const paddedTitle = ` ${canonicalTitle} `;
-  const needle = ` ${target} `;
-  const exactIdx = paddedTitle.indexOf(needle);
-  if (exactIdx >= 0) return exactIdx;
+  // A term starts where a title word starts: "engineer" finds "engineering" and "test" finds "testing", and
+  // never letters inside another word ("test" in "latest", "dev" in "codev"). A term of one or two characters
+  // ("sr", "pm", "ai", "ml", "hr", "ba", "qa", "ux", "ui", "ii"), a number and a multi-word alternative also end
+  // where a word ends. jobTitleTermPattern gives the database the same reading.
+  return ` ${canonicalTitle} `.indexOf(endsAtWordEnd(altTokens) ? ` ${target} ` : ` ${target}`);
+}
 
-  // For terms >= 3 chars, also permit prefix/substring inside compound words (e.g. "engineer" matching "engineering", "test" matching "testing"),
-  // while keeping 1-2 char abbreviations ("sr", "pm", "ai", "ml", "hr", "ba", "qa", "ux", "ui", "ii", "2") strictly word-bounded!
-  if (altTokens.length === 1 && target.length >= 3) {
-    return canonicalTitle.indexOf(target);
+/** A digit, or a letter that has an upper and a lower case (plain and accented Latin, Greek, Cyrillic). */
+const isWordCharacter = (character: string): boolean => /[0-9]/.test(character) || character.toLowerCase() !== character.toUpperCase();
+
+/**
+ * Where the typed phrase starts in a lowercased title at the start of a word (and, when `wholeEnd`, ends at the
+ * end of one); -1 when it only appears inside other words. A script without letter case has no boundary this
+ * reader can see, so a search in it keeps the plain whole-phrase match it always had.
+ */
+function phraseIndex(text: string, phrase: string, wholeEnd: boolean): number {
+  for (let at = text.indexOf(phrase); at >= 0; at = text.indexOf(phrase, at + 1)) {
+    const before = at === 0 ? "" : text.charAt(at - 1);
+    const after = text.charAt(at + phrase.length);
+    if (!isWordCharacter(before) && (!wholeEnd || !isWordCharacter(after))) return at;
   }
   return -1;
 }
@@ -261,14 +327,20 @@ export function rankJobTitleWithSynonyms(
   title: string,
   locations: readonly string[],
   rawQuery: string,
+  /** D-500 follow-up: a term the title does not say may be a whole word of this name ("stripe frontend engineer"). */
+  companyName?: string,
 ): number | undefined {
   const rawCompact = rawQuery.trim().toLowerCase().replace(/\s+/g, " ");
   if (!rawCompact) return undefined;
 
   const titleCompact = title.trim().toLowerCase().replace(/\s+/g, " ");
   if (titleCompact === rawCompact) return 0;
-  if (titleCompact.startsWith(rawCompact)) return 1;
-  if (titleCompact.includes(rawCompact)) return 2;
+  // The phrase counts where it starts a word, never inside one: "pm" is not in "Development".
+  const typedWords = normalizeTitleText(rawQuery).split(" ").filter(Boolean);
+  const shortEnd = typedWords.length > 0 && isShortTerm(typedWords[typedWords.length - 1]!);
+  const phraseAt = phraseIndex(titleCompact, rawCompact, shortEnd);
+  if (phraseAt === 0) return 1;
+  if (phraseAt > 0) return 2;
 
   const normQueryWords = foldCompoundsToCanonical(normalizeTitleText(rawQuery).split(" ").filter(Boolean));
   const normTitleWords = foldCompoundsToCanonical(normalizeTitleText(title).split(" ").filter(Boolean));
@@ -284,38 +356,38 @@ export function rankJobTitleWithSynonyms(
     if (` ${canonicalTitle} `.includes(` ${canonicalQuery} `)) return 2;
   }
 
-  const matchGroups = (groups: string[][]): number | undefined => {
+  const companyWords = companyName ? new Set(canonicalTokensOf(companyName)) : null;
+  const matchGroups = (groups: readonly JobTitleTermGroup[]): number | undefined => {
     const positions: number[] = [];
     for (const group of groups) {
       let bestPos = -1;
-      for (const alt of group) {
+      for (const alt of group.alternatives) {
         const pos = findTermPosition(canonicalTitle, alt);
         if (pos >= 0 && (bestPos === -1 || pos < bestPos)) {
           bestPos = pos;
         }
       }
-      if (bestPos < 0) return undefined;
-      positions.push(bestPos);
+      if (bestPos >= 0) { positions.push(bestPos); continue; }
+      // The title does not say this term: it still counts when it is the company's own name, whole words only.
+      if (!companyWords || !group.typed.every(word => companyWords.has(word))) return undefined;
     }
+    // The order is judged on the terms the title itself says.
     const inOrder = positions.every((pos, idx) => idx === 0 || pos >= positions[idx - 1]!);
     return inOrder ? 3 : 4;
   };
 
-  const groups = buildJobTitleTermGroups(rawQuery);
-  if (groups.length > 0 && canonicalTitle) {
-    const wordRank = matchGroups(groups);
-    if (wordRank !== undefined) return wordRank;
-    const collapsed = buildPhraseCollapsedGroups(rawQuery);
-    if (collapsed) {
-      const phraseRank = matchGroups(collapsed);
-      if (phraseRank !== undefined) return phraseRank;
+  if (canonicalTitle) {
+    for (const plan of buildJobTitleTermPlans(rawQuery)) {
+      const rank = matchGroups(plan);
+      if (rank !== undefined) return rank;
     }
   }
 
-  if (locations.some(loc => loc.trim().toLowerCase().replace(/\s+/g, " ").includes(rawCompact))) {
+  // A place is read the same way: "us" is the US, never Austin or Brussels; "ba" is not the Bay Area.
+  if (locations.some(loc => phraseIndex(loc.trim().toLowerCase().replace(/\s+/g, " "), rawCompact, shortEnd) >= 0)) {
     return 5;
   }
-  if (canonicalQuery && locations.some(loc => normalizeTitleText(loc).includes(canonicalQuery))) {
+  if (canonicalQuery && locations.some(loc => ` ${normalizeTitleText(loc)} `.includes(shortEnd ? ` ${canonicalQuery} ` : ` ${canonicalQuery}`))) {
     return 5;
   }
 

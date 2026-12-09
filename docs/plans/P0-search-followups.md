@@ -48,5 +48,5 @@ Steps:
 
 ## Status
 
-- `P0-search-company-jobs`: todo
+- `P0-search-company-jobs`: in review — Claude Code · vibecode — a named directory company lists its own open jobs first (`server/search.ts`), the bounded read is ordered like the ranking, and terms match whole words through bound `REGEXP_LIKE` patterns from `shared/jobTitleTerms.ts` with the #2427 `LIKE` reading as fallback.
 - `P0-discovered-none-reached`: in review — Claude Code · vibecode — a tenant the provider does not host and an official page the site refuses are absent, not failed reads (`careerBoards.ts`, `officialCareers.ts`); the degraded screen also shows the company site and the request button; the career reader follows at most 3 same-site redirects through the guarded fetcher (`fetch.ts`, `careerRead.ts`).
