@@ -407,14 +407,18 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
   previewError: string; onRetryPreview(): void;
   working: boolean; passOpen: boolean; acceptOpen: boolean; attested: boolean; onMove(step: -1 | 1): void; onPassOpen(open: boolean): void; onAcceptOpen(open: boolean): void; onAttest(checked: boolean): void; onAccept(): void; onPass(reason: PassReasonCode): void; onBack(): void;
 }) {
-  // Opening the accept step moves focus into it, so a keyboard or screen-reader user lands on its first control;
-  // closing it without accepting hands focus back to the button that opened it.
+  // Opening the accept step moves focus into it, so a keyboard or screen-reader user lands on its first control,
+  // and brings the whole step into view: it opens under the buttons, which often sit at the bottom edge of the
+  // window. Closing it without accepting hands focus back to the button that opened it.
   const attestRef = useRef<HTMLInputElement | null>(null);
+  const stepRef = useRef<HTMLDivElement | null>(null);
   const openerRef = useRef<HTMLButtonElement | null>(null);
   const stepWasOpen = useRef(false);
   useEffect(() => {
-    if (acceptOpen) attestRef.current?.focus();
-    else if (stepWasOpen.current) openerRef.current?.focus();
+    if (acceptOpen) {
+      attestRef.current?.focus({ preventScroll: true });
+      stepRef.current?.scrollIntoView?.({ block: "nearest" });
+    } else if (stepWasOpen.current) openerRef.current?.focus();
     stepWasOpen.current = acceptOpen;
   }, [acceptOpen]);
   const left = daysLeft(item, nowMs);
@@ -478,7 +482,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
           {acceptOpen ? (
             // The same step, words and tick as the conversation page (ReferrerConversation), so accepting asks
             // the same thing wherever it starts. Its Accept is an outline: the opener above stays the one black commit.
-            <div id="queue-accept-step" className="mt-4" role="group" aria-label="Accept this request">
+            <div id="queue-accept-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Accept this request">
               <p className="text-g-label text-g-ink">Accept this request?</p>
               <p className="mt-1 text-pretty text-g-meta text-g-ink-2">You’ll both see names, and you’ll get the resume.</p>
               <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink">

@@ -58,7 +58,11 @@ async function openFirstRequest({ waitForPreview = true } = {}) {
 const step = () => screen.queryByRole("group", { name: "Accept this request" });
 const openStep = () => { const group = step(); if (!group) throw new Error("the accept step is not open"); return group; };
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
+afterEach(() => {
+  cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks();
+  // One test gives jsdom a scrollIntoView to observe; no other test should inherit it.
+  delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+});
 
 describe("accepting from the referral queue is two steps (FIRSTVISIT-accept-confirm)", () => {
   it("the A key opens the accept step and never accepts, however often it is pressed", async () => {
@@ -101,12 +105,17 @@ describe("accepting from the referral queue is two steps (FIRSTVISIT-accept-conf
     expect(JSON.parse(String(reviewPosts(fetchMock)[0]?.[1]?.body))).toEqual({ decision: "approved", ethicsConfirmed: true });
   });
 
-  it("names the step for assistive technology and moves focus into it", async () => {
+  it("names the step for assistive technology, moves focus into it and brings all of it into view", async () => {
     stubFetch();
+    // jsdom has no layout and no scrollIntoView; the page asks for the whole step, not only the focused tick.
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, writable: true, value: scrollIntoView });
     const opener = await openFirstRequest();
     expect(opener.getAttribute("aria-expanded")).toBe("false");
     fireEvent.keyDown(window, { key: "a" });
     const group = openStep();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(group);
     expect(opener.getAttribute("aria-expanded")).toBe("true");
     expect(opener.getAttribute("aria-controls")).toBe(group.id);
     expect(group.id).toBeTruthy();
