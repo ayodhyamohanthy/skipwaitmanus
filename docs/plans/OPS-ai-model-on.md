@@ -28,6 +28,8 @@
 
 ## Status
 
+- Dec 9 2026 (D-483): the owner chose Azure OpenAI on the Microsoft for Startups credits ("use microsoft credits"). Step 1's draft line is in D-483 (2), waiting for his yes. Steps 2 and 3 remain his: approve the line, then create the deployment with a budget alert and set the three Worker secrets.
+
 - Dec 7 2026 (D-480 (2)(f)): `OPS-ai-durable-caps` unblocked — any session hitting a local dirty worktree uses a fresh session-tagged worktree folder from `origin/agent/queue/ops-ai-durable-caps`, merges `origin/main`, fixes the shard test failures on PR #2296, and lands (`server/_core/llm.ts`, `server/_core/llm.test.ts`, `server/routers.ai.test.ts`, `server/privateReferralRoutes.integration.test.ts` added to `owns`).
 - Dec 5 2026 (D-475): steps 1 and 4 split out as runnable `todo` row `OPS-ai-durable-caps` (durable per-person/global daily AI caps across restarts + drafted Privacy line in this packet, `AI_MODEL` kept empty); `OPS-ai-model-on` stays at `owner` solely for steps 2-3 (owner Privacy approval + Worker secrets) and step 5's post-secret live check.
 - Dec 3 2026: registered by Claude Code · a746 (D-466). Parked at owner for steps 2 and 3. Nothing is switched on.
