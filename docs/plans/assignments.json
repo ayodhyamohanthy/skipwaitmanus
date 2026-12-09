@@ -17318,98 +17318,6 @@
       "note": "D-478 v1.1 release acceptance gate behind TRUST_SCORING_ENABLED = true."
     },
     {
-      "id": "EXTENSION-handoff",
-      "title": "Refer me extension handoff: validated ?jobUrl= prefill on /start and /ask with immediate company & role resolution (D-427, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/EXTENSION-refer-me.md",
-      "tier": 2,
-      "lane": "extension-handoff",
-      "branch": "agent/queue/extension-handoff",
-      "status": "owner",
-      "syncedTo": "D-487",
-      "dependsOn": [],
-      "epic": "ROADMAP",
-      "owns": [
-        "shared/extensionHandoff.ts",
-        "shared/extensionHandoff.test.ts",
-        "client/src/pages/goal/start/GoalStart.tsx",
-        "client/src/pages/goal/start/goalStart.prefill.test.tsx",
-        "client/src/pages/startGoal.test.tsx",
-        "client/src/lib/askPrefill.ts",
-        "client/src/lib/askPrefill.test.ts",
-        "client/src/pages/ask.startHandoff.test.tsx",
-        "docs/plans/EXTENSION-refer-me.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and direct /ask only when no existing draft overrides it, then uses the existing preview resolver. PAUSED by owner (D-487, Dec 9 2026): do not build ahead, refresh drafts or open a pull request until the owner resumes it."
-    },
-    {
-      "id": "EXTENSION-mv3-package",
-      "title": "Refer me MV3 browser extension: activeTab-only popup, zero data collection and deterministic zip build (D-427, D-428, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/EXTENSION-refer-me.md",
-      "tier": 2,
-      "lane": "extension-mv3-package",
-      "branch": "agent/queue/extension-mv3-package",
-      "status": "owner",
-      "syncedTo": "D-487",
-      "dependsOn": [
-        "EXTENSION-handoff"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "extension/**",
-        "scripts/build-extension.mjs",
-        "scripts/buildExtension.test.ts",
-        "docs/plans/EXTENSION-refer-me.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-475 (3), packet §3. Manifest V3 with permissions: [activeTab] only, zero host_permissions, zero content scripts, built with existing esbuild + fflate. PAUSED by owner (D-487, Dec 9 2026): do not build ahead, refresh drafts or open a pull request until the owner resumes it."
-    },
-    {
-      "id": "EXTENSION-refer-me",
-      "title": "Prove unpacked Refer me MV3 extension end-to-end in Chromium and assemble store-ready zip + screenshots (v2, D-426, D-428, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/EXTENSION-refer-me.md",
-      "tier": 2,
-      "lane": "extension-refer-me",
-      "branch": "agent/queue/extension-refer-me",
-      "status": "owner",
-      "syncedTo": "D-487",
-      "dependsOn": [
-        "EXTENSION-handoff",
-        "EXTENSION-mv3-package"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "design/goal-ui/captures/extension-refer-me/**",
-        "docs/plans/ROADMAP-versions.md",
-        "docs/plans/EXTENSION-refer-me.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-475 (3) retained QA & store-kit carrier. Verifies unpacked extension click -> /start?jobUrl=... -> preview resolution and prepares Chrome Web Store assets. PAUSED by owner (D-487, Dec 9 2026): do not build ahead, refresh drafts or open a pull request until the owner resumes it."
-    },
-    {
-      "id": "EXTENSION-store-publish",
-      "title": "Chrome Web Store developer registration ($5 one-time fee) and uploading the verified Refer me extension zip (D-031, D-428, D-475)",
-      "row": "ROADMAP",
-      "packet": "docs/plans/EXTENSION-refer-me.md",
-      "tier": 3,
-      "lane": "extension-store-publish",
-      "branch": "agent/queue/extension-store-publish",
-      "status": "owner",
-      "syncedTo": "D-487",
-      "dependsOn": [
-        "EXTENSION-refer-me"
-      ],
-      "epic": "ROADMAP",
-      "owns": [
-        "docs/plans/EXTENSION-refer-me.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "Owner-only per D-031 / D-428 / D-434: $5 USD Chrome Web Store developer fee (https://developer.chrome.com/docs/webstore/register, checked 2026-12-05) and publishing under SkipWait. PAUSED by owner (D-487, Dec 9 2026): do not build ahead, refresh drafts or open a pull request until the owner resumes it."
-    },
-    {
       "id": "WARM-contracts",
       "title": "Warm path finder: strict in-memory LinkedIn Connections.csv parser, company matcher and WARM_PATH_FINDER_ENABLED = false (D-426, D-475)",
       "row": "ROADMAP",
@@ -19729,6 +19637,98 @@
         "shared/i18n/locales/**"
       ],
       "note": "Coordinator request Dec 7 2026: i18n foundation on the existing D-093 system, no i18next, sign-in founder-locked; landing locale twins follow the guides pattern; es/pt registered reviewed:false (hidden) until a recorded native-level review; each landing PR gated on an independent reviewer. Wave A registry+resolver, wave B Spanish landing, wave C Portuguese landing."
+    },
+    {
+      "id": "EXTENSION-handoff",
+      "title": "Refer me extension handoff: validated ?jobUrl= prefill on /start and /ask with immediate company & role resolution (D-427, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXTENSION-refer-me.md",
+      "tier": 2,
+      "lane": "extension-handoff",
+      "branch": "agent/queue/extension-handoff",
+      "status": "todo",
+      "syncedTo": "D-487",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/extensionHandoff.ts",
+        "shared/extensionHandoff.test.ts",
+        "client/src/pages/goal/start/GoalStart.tsx",
+        "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+        "client/src/pages/startGoal.test.tsx",
+        "client/src/lib/askPrefill.ts",
+        "client/src/lib/askPrefill.test.ts",
+        "client/src/pages/ask.startHandoff.test.tsx",
+        "docs/plans/EXTENSION-refer-me.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and direct /ask only when no existing draft overrides it, then uses the existing preview resolver. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row."
+    },
+    {
+      "id": "EXTENSION-mv3-package",
+      "title": "Refer me MV3 browser extension: activeTab-only popup, zero data collection and deterministic zip build (D-427, D-428, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXTENSION-refer-me.md",
+      "tier": 2,
+      "lane": "extension-mv3-package",
+      "branch": "agent/queue/extension-mv3-package",
+      "status": "todo",
+      "syncedTo": "D-487",
+      "dependsOn": [
+        "EXTENSION-handoff"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "extension/**",
+        "scripts/build-extension.mjs",
+        "scripts/buildExtension.test.ts",
+        "docs/plans/EXTENSION-refer-me.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-475 (3), packet §3. Manifest V3 with permissions: [activeTab] only, zero host_permissions, zero content scripts, built with existing esbuild + fflate. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row."
+    },
+    {
+      "id": "EXTENSION-refer-me",
+      "title": "Prove unpacked Refer me MV3 extension end-to-end in Chromium and assemble store-ready zip + screenshots (v2, D-426, D-428, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXTENSION-refer-me.md",
+      "tier": 2,
+      "lane": "extension-refer-me",
+      "branch": "agent/queue/extension-refer-me",
+      "status": "todo",
+      "syncedTo": "D-487",
+      "dependsOn": [
+        "EXTENSION-handoff",
+        "EXTENSION-mv3-package"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "design/goal-ui/captures/extension-refer-me/**",
+        "docs/plans/ROADMAP-versions.md",
+        "docs/plans/EXTENSION-refer-me.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-475 (3) retained QA & store-kit carrier. Verifies unpacked extension click -> /start?jobUrl=... -> preview resolution and prepares Chrome Web Store assets. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row."
+    },
+    {
+      "id": "EXTENSION-store-publish",
+      "title": "Chrome Web Store developer registration ($5 one-time fee) and uploading the verified Refer me extension zip (D-031, D-428, D-475)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXTENSION-refer-me.md",
+      "tier": 3,
+      "lane": "extension-store-publish",
+      "branch": "agent/queue/extension-store-publish",
+      "status": "owner",
+      "syncedTo": "D-487",
+      "dependsOn": [
+        "EXTENSION-refer-me"
+      ],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/EXTENSION-refer-me.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Owner-only per D-031 / D-428 / D-434: $5 USD Chrome Web Store developer fee (https://developer.chrome.com/docs/webstore/register, checked 2026-12-05) and publishing under SkipWait. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row."
     }
   ]
 }
