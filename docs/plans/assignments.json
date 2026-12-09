@@ -381,7 +381,7 @@
       "tier": 2,
       "lane": "p0-search-company-jobs",
       "branch": "agent/queue/p0-search-company-jobs",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-500",
       "dependsOn": [],
       "owns": [
@@ -402,7 +402,7 @@
       "tier": 2,
       "lane": "p0-discovered-none-reached",
       "branch": "agent/queue/p0-discovered-none-reached",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-500",
       "dependsOn": [
         "P0-discovered-empty-board"
