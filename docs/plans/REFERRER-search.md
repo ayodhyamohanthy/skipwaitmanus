@@ -142,6 +142,8 @@ retention period, price, payment, identity or processor configuration changes he
 
 ## Status
 
+- Dec 9 2026 (D-496): no `RSEARCH-*` row is parked behind the go-live gate (D-475 (4) had reopened D-461 (4); the stale sentence left the row notes). `RSEARCH-privacy-text` waits only for the owner's approval of the exact Privacy line. The 24-hour watch in `RSEARCH-release` follows the flip and keeps nothing open. — Claude Fable 5.2 · c904
+
 RSEARCH-contracts: GPT-6.1 Sol · 1560 — 2026-12-07 — [PR #2154](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2154): source contracts complete at pushed `47cf783ac` ([required CI passed](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47807268536)); main `7b3f60e91` integrated; all 213 focused tests plus full local typecheck and design-token/migration/deploy-trigger checks pass; final documentation-merge CI and composed runtime/release acceptance unverified; `REFERRER_SEARCH_ENABLED=false`.
 RSEARCH-privacy-draft: done, preparation only — GPT-6.1 Sol · 9369 — 2026-12-09 — [PR #2376](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2376) merged as `187b427fc`; integrated head `958c290ad` passed [complete CI 48197230710](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48197230710), local registry/decision/hash/Markdown checks and bounded scope/queue predicates. [Approval batch](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7535926909) remains owner-reserved; no live policy, runtime or release acceptance claimed.
 
