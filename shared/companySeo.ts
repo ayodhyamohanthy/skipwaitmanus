@@ -8,6 +8,8 @@ import { jobFunctionSchema } from "./jobFunctions";
 
 export const COMPANY_SEO_ENABLED = false;
 export const COMPANY_SEO_MAX_BYTES = 256 * 1024;
+export const COMPANY_SEO_PUBLICATION_LIMIT = 10;
+export const COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES = COMPANY_SEO_MAX_BYTES * 10 + 4096;
 export const COMPANY_SEO_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 const ORIGIN = "https://skipwait.me";
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -203,6 +205,33 @@ export function createCompanySeoPublicationSchema(clock: () => number = () => Da
 }
 export const companySeoPublicationSchema = createCompanySeoPublicationSchema();
 export type CompanySeoPublication = z.infer<typeof companySeoPublicationSchema>;
+
+/** Resolve aliases to primary domains before feeding publications. A continuation
+ * may advance past filtered inventory rows, including on an empty page. */
+export function createCompanySeoPublicationPageSchema(clock: () => number = () => Date.now()) {
+  return z.strictObject({
+    version: z.literal(1), publications: z.array(createCompanySeoPublicationSchema(clock)).max(COMPANY_SEO_PUBLICATION_LIMIT),
+    nextCursor: domainSchema.nullable(),
+  }).superRefine((page, ctx) => {
+    const issue = (message: string) => ctx.addIssue({ code: "custom", message });
+    if (new TextEncoder().encode(JSON.stringify(page)).length > COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES)
+      issue("Publication page exceeds its UTF-8 byte limit");
+    let previousDomain: string | null = null;
+    const paths = new Set<string>();
+    for (const publication of page.publications) {
+      const document = publication.document;
+      if (document.state !== "ready") continue;
+      const domain = document.identity.domain;
+      if (previousDomain !== null && domain <= previousDomain) issue("Publication domains must be distinct and ascending");
+      if (paths.has(document.canonicalPath)) issue("Publication canonical paths must be unique");
+      if (page.nextCursor !== null && page.nextCursor < domain) issue("Continuation must be at or beyond every publication domain");
+      previousDomain = domain;
+      paths.add(document.canonicalPath);
+    }
+  });
+}
+export const companySeoPublicationPageSchema = createCompanySeoPublicationPageSchema();
+export type CompanySeoPublicationPage = z.infer<typeof companySeoPublicationPageSchema>;
 
 export function companySeoMetadata(document: CompanySeoDocument, nowMs: number = Date.now()) {
   if (document.state === "not_found") return {

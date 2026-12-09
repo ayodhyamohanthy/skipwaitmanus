@@ -19,10 +19,12 @@ function reserved(domain = DOMAIN): CompanySeoStoreRow {
   return { domain, schemaVersion: 1, refreshGeneration: "1", generation: null, companyId: null,
     payload: null, digest: null, checkedAt: null, expiresAt: null, generatedAt: null, contentLastmod: null, updatedAt: new Date(NOW) };
 }
-function successful(domain = DOMAIN): CompanySeoStoreRow {
-  const input = payload(), { payload: stored, digest } = serializeCompanySeoSnapshot(input, NOW);
-  return { ...reserved(domain), generation: "1", payload: stored, digest, checkedAt: new Date(NOW),
-    expiresAt: new Date(NOW + 60_000), generatedAt: new Date(NOW), contentLastmod: new Date(NOW) };
+function successful(domain = DOMAIN, nowMs = NOW, validForMs = 60_000): CompanySeoStoreRow {
+  const input = { ...payload(nowMs), identity: { kind: "worldwide" as const, domain }, canonicalPath: `/companies/${domain}`,
+    officialWebsite: `https://${domain}/careers`, validUntil: iso(nowMs + validForMs) };
+  const { payload: stored, digest } = serializeCompanySeoSnapshot(input, nowMs);
+  return { ...reserved(domain), generation: "1", payload: stored, digest, checkedAt: new Date(nowMs),
+    expiresAt: new Date(nowMs + validForMs), generatedAt: new Date(nowMs), contentLastmod: new Date(nowMs), updatedAt: new Date(nowMs) };
 }
 /** One durable adapter shared by new store instances. The mutex models the row
  * boundary, NOT proof of MySQL's locks, rollback, precision or isolation. */
@@ -178,6 +180,61 @@ describe("durable company SEO storage state machine", () => {
     expect((await d.store.listCurrent(null, 1, NOW)).nextCursor).toBe(DOMAIN);
     expect(await d.store.listCurrent(DOMAIN, 1, NOW)).toEqual({ snapshots: [], nextCursor: null });
   });
+  it("lists only bounded intact refresh candidates without exposing evidence", async () => {
+    const d = durable(), cutoff = NOW - 50 * 60_000;
+    const candidates = [
+      successful("expired-seo.com", NOW - 60 * 60_000), successful("current-seo.com", cutoff, 60 * 60_000),
+      { ...reserved("reserved-seo.com"), updatedAt: new Date(cutoff) },
+      { ...reserved("duplicate-seo.com"), updatedAt: new Date(cutoff) },
+      { ...reserved("duplicate-seo.com"), updatedAt: new Date(cutoff) },
+      { ...successful("corrupt-seo.com", NOW - 60 * 60_000), digest: "0".repeat(64) },
+      { ...reserved("partial-seo.com"), updatedAt: new Date(cutoff), checkedAt: new Date(cutoff) },
+      { ...reserved("Uppercase-seo.com"), updatedAt: new Date(cutoff) },
+      { ...reserved("invalid-time-seo.com"), updatedAt: new Date(NaN) },
+      { ...reserved("just-recent-seo.com"), updatedAt: new Date(cutoff + 1) },
+      successful("recent-seo.com"), { ...reserved("future-seo.com"), updatedAt: new Date(NOW + 1) },
+    ];
+    const calls: { before: Date; limit: number }[] = [];
+    const adapter = { ...d.adapter, async scanRefreshDue(before: Date, limit: number) {
+      calls.push({ before, limit }); return candidates;
+    } };
+    const result = await createCompanySeoStore(adapter).listRefreshDue(25, NOW);
+    expect(result).toEqual(["expired-seo.com", "current-seo.com", "reserved-seo.com", "duplicate-seo.com"]);
+    expect(calls).toEqual([{ before: new Date(cutoff), limit: 25 }]);
+    expect(JSON.stringify(result)).not.toMatch(/payload|digest|provider|private/);
+  });
+  it("bounds inventory across restart and rotates a reserved attempt before source I/O", async () => {
+    const d = durable(); d.rows.set(DOMAIN, successful(DOMAIN, NOW - 60 * 60_000));
+    const adapter = { ...d.adapter, async scanRefreshDue(before: Date, limit: number) {
+      return [...d.rows.values()].filter(row => row.updatedAt <= before).slice(0, limit);
+    } };
+    const store = createCompanySeoStore(adapter);
+    expect(await store.listRefreshDue(1, NOW)).toEqual([DOMAIN]);
+    await store.reserveRefresh(DOMAIN, NOW);
+    expect(await createCompanySeoStore(adapter).listRefreshDue(1, NOW)).toEqual([]);
+    expect(await store.listRefreshDue(1, NOW + 50 * 60_000)).toEqual([DOMAIN]);
+    const oversized = createCompanySeoStore({ ...d.adapter, scanRefreshDue: async () => [reserved(), reserved()] });
+    await expect(oversized.listRefreshDue(1, NOW)).rejects.toThrow(CompanySeoStoreUnavailableError);
+    expect(d.rows.get(DOMAIN)?.payload).toEqual(successful(DOMAIN, NOW - 60 * 60_000).payload);
+  });
+  it("rejects invalid due bounds before adapter access", async () => {
+    const d = durable(), scan = vi.fn(async () => []);
+    const store = createCompanySeoStore({ ...d.adapter, scanRefreshDue: scan });
+    for (const limit of [0, 26, 1.5, NaN, Infinity])
+      await expect(store.listRefreshDue(limit, NOW)).rejects.toThrow("Invalid company SEO store arguments");
+    for (const nowMs of [NaN, NOW + 0.5])
+      await expect(store.listRefreshDue(1, nowMs)).rejects.toThrow("Invalid company SEO store arguments");
+    expect(scan).not.toHaveBeenCalled();
+  });
+  it("sanitizes missing and failing due scans", async () => {
+    const d = durable();
+    await expect(d.store.listRefreshDue(1, NOW)).rejects.toThrow(CompanySeoStoreUnavailableError);
+    const failure = new Error("private-sentinel provider password=secret");
+    const store = createCompanySeoStore({ ...d.adapter, scanRefreshDue: async () => { throw failure; } });
+    await expect(store.listRefreshDue(1, NOW)).rejects.toThrow("Company SEO storage unavailable");
+    await expect(store.listRefreshDue(1, NOW)).rejects.not.toThrow("private-sentinel");
+  });
+
   it.each(["Cedar-labs.com", " cedar-labs.com", "https://cedar-labs.com", "localhost", ""]) (
     "rejects noncanonical domain %s before database access", async domain => {
       const d = durable(), read = vi.spyOn(d.adapter, "read"), lock = vi.spyOn(d.adapter, "withLockedRow");

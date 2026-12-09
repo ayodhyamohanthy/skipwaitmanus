@@ -274,6 +274,59 @@ output done. The existing 10/10/Human precheck above and §9 runtime/live proof
 remain required; money/privacy/auth/migration/source permissions/protected CI and
 release gates remain, with `COMPANY_SEO_ENABLED=false`.
 
+### December 7 backend runtime execution contract (061f)
+
+The official BUILD claim `a54c4ccdb` on `agent/queue/seo-company-backend-runtime`
+continues main `8e143c448` after the D-474–D-478 preflight. PRs #1994/#2176
+are merged storage checkpoints. Production migration job
+[143262041577](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46822603727/job/143262041577)
+records `apply 0133_company_seo_snapshots.sql` and `migration gate passed: 1 applied`.
+This is the existing prerequisite receipt, not new database or live feature proof.
+
+Technical amendments, permitted by §11 and D-370's edit scope, resolve the inspected
+runtime gaps before implementation. `jobRuns` has no progress/cursor field: its
+existing lease and counts govern the bounded tick, while the existing 0133
+reservation counter/`updatedAt` retains per-domain attempt progress before source
+I/O. Add `CompanySeoStore.listRefreshDue(limit, nowMs): Promise<string[]>` with at
+most 25 historical-integrity-checked domains, including expired/reservation-only
+rows, ordered by oldest attempt/domain. A bounded SQL left join finds listed primary
+directory domains with no inventory row; no fabricated cursor, error-field state,
+new table or migration. Failures retain prior successful evidence and rotate an
+attempted item behind older work. Hidden/ambiguous identities are re-resolved on
+every lookup, refresh completion and publication; inventory is never authority.
+
+Additional exact targets are `@server/companySeoDirectory.ts`,
+`@server/companySeoSources.ts`, `@server/companySeoService.ts` and their focused
+`.test.ts` files, plus `@shared/companySeo.ts`/its test for the strict bounded public
+collection/cursor contract. These helpers split the backend-owned integration
+without importing private business DTOs. `registerCompanySeoRoutes(app, deps)`
+mounts the three §5 GET endpoints; `createCompanySeoRefresh(deps)` composes the
+existing scheduler with at most 25 attempts, at most four in flight and 12 seconds
+per lookup. The page-open freshness target is 15 minutes and scheduled due time
+50 minutes; bounded backlog and source failures remain explicit, never a claim of
+complete worldwide enumeration or uninterrupted hourly success.
+
+Source prerequisites add only `@server/discoveredCompanyJobs.ts` and its existing
+unit tests for a bounded `maxAgeMs` dependency (default six hours, zero forces a
+source read; existing ownership/robots/pacing/deadline/concurrency unchanged), plus
+`@server/jobSources/ashby.ts` and its existing tests to exclude explicit
+`isListed:false` before normalization discards that evidence. SEO never trusts old
+Ashby catalogue rows: admission requires a new complete guarded read with no old
+conditional validator, or fails closed. Other unsupported/unproven/degraded sources
+also fail closed. This adds no crawler, provider, dependency, flag, source-permission
+exception or business/private/money write. Directory catalogue projections require
+verified current source identity, exact selected source id and unclosed jobs;
+worldwide identity requires healthy exact official-domain discovery before a fresh
+owned-board read. Optional fresh presence/demand errors stay unknown/omitted.
+
+10/10 and Human remain the prechecks above: identical truthful public facts for
+seekers and assistants, no hidden/private resurrection, fresh evidence rather than
+fetch time, and honest recovery on every device, entry path and network. Tests
+must cover off/no-I/O, spoofed names, current hidden/alias changes, source removal,
+public-field canaries, strict collection bounds, stable lastmod, source refresh and
+failed/expired reservations. The switch remains false; composed desktop/phone,
+signed-in, exact-release and parent activation proof remain separate.
+
 ## 7. Red-first tests and controls
 
 Builders write behavioural tests before logic; a missing new feature is the expected initial failure, not a reason to weaken an existing test.
@@ -332,7 +385,7 @@ Primary technical references read December 1, 2026 (rationale, not product accep
 - SEO-company-web unblock: GPT-6.1 Sol · 1126 — 2026-12-07 — [PR #2203](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2203): corrected runtime carriers/upstream dispatch holds; preserved draft [PR #2197](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2197) (`982e8e33e`); runtime/live UNVERIFIED; `COMPANY_SEO_ENABLED=false`.
 - SEO-company-edge: in progress — GPT-6.1 Sol · 6c11 — 2026-12-06 — public renderer + selector: 115 tests, explicit four-file typecheck and diff check passed (exit 0); edge/native/backend feed/runtime/build/live UNVERIFIED; `COMPANY_SEO_ENABLED=false`.
 - SEO-company-migration: landing — GPT-6.1 Sol · da20 — 2026-12-02 — [#1909](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1909): integrated main `dbcb8a91a`, preserved 0133 and its 16 MySQL cases; prior [CI 46780627592](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46780627592) passed; integrated-head CI and production checksum/readiness remain unverified.
-- SEO-company-backend: in progress — GPT-6.1 Sol · e880 — 2026-12-06 — main `b6762a744` integrated in `9fbcb333a`; inherited storage/snapshot/shared baseline 187 passed; 13 MySQL cases discovered, 21 production serializer fixture checks passed, explicit e2e typecheck and `git diff --check` passed (exit 0; local evidence logs above); runtime MySQL/routes/refresh/full gate/release UNVERIFIED; `COMPANY_SEO_ENABLED=false`.
+- SEO-company-backend: in progress — ZCode GPT-6.1 Sol · dbcc — 2026-12-09 — draft [PR #2360](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2360): integration of main `6402db2e4` preserves source prerequisites; local five suites/265 tests, `pnpm check`, `pnpm build`, diff check, design-token audit, migration lint and deploy-trigger audit passed; merged repair [PR #2383](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2383) clears the historical immutable 0137 setup cause; resulting CI and trusted admission/routes/refresh, runtime journeys and release remain UNVERIFIED; `COMPANY_SEO_ENABLED=false`.
 - SEO-company-pages architecture: GPT-6.1 Sol · 0e35, 2026-12-01 — claim `e9eb10e0c`; packet/five-row split, 244 focused tests, registry invariants, decision-ID check and typecheck passed; implementation, migration, activation and live acceptance unverified.
 - SEO-company-contracts: done — GPT-6.1 Sol · 32af — 2026-12-01 — source `af4130853`, PR #1880, CI `46677209287` (11,131 tests passed/18 skipped); local full gate 600s timeout/incomplete, separate build/focused/audits passed; SEO off, parent runtime/live acceptance unverified.
 
