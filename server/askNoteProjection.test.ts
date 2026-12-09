@@ -171,7 +171,9 @@ describe("referrer-facing reads", () => {
     expect(columnsOf(select)).toEqual(["acceptedByActorAt", "acceptedByActorEventId", "askChannel", "candidateMessage", "candidateName", "companyDomain", "coverageVisibleAt", "grantExpiresAt", "grantId", "grantRevokedAt", "id", "jobFunction", "passId", "referrerId", "revision", "status", "targetRoleUrl", "title"]);
     // D-019(e): the ask loads on its assignment alone (a claim writes no grant); no grant condition gates the row.
     const where = select?.where ? dialect.sqlToQuery(select.where) : undefined;
-    expect(where?.params).toEqual([501, REFERRER, "pending", "approved", "intro_made", "interview", "offer"]);
+    // FIRSTVISIT-hired-ending: "closed" joins the statuses read, so the referrer who accepted keeps the thread after
+    // Hired; whether a closed row is theirs is decided after the read (server/hiredEnding.test.ts), never by a grant.
+    expect(where?.params).toEqual([501, REFERRER, "pending", "approved", "intro_made", "interview", "offer", "closed"]);
     expect(where?.sql).not.toContain("referralDocumentAccessGrants");
     expect(detail).toMatchObject({ id: 501, title: "Product Designer", candidateMessage: NOTE, candidateName: "Avery", documentAccessActive: true });
     for (const internal of ["grantId", "grantRevokedAt", "grantExpiresAt", "passId", "acceptedByActorAt", "acceptedByActorEventId", "grantVersion", "grantRevision"]) expect(detail).not.toHaveProperty(internal);

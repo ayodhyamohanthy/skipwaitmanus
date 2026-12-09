@@ -280,7 +280,12 @@ describe("D-441 location ranking", () => {
     registerSearchRoutes(app, { search });
     expect((await request(app).get("/api/search?q=engineer&loc=Pune")).status).toBe(200);
     expect(search).toHaveBeenLastCalledWith("engineer", expect.anything(), "Pune");
-    expect((await request(app).get(`/api/search?q=engineer&loc=${"x".repeat(81)}`)).status).toBe(400);
+    for (const length of [81, 200]) {
+      const location = "x".repeat(length);
+      expect((await request(app).get("/api/search").query({ q: "engineer", loc: location })).status).toBe(200);
+      expect(search).toHaveBeenLastCalledWith("engineer", expect.anything(), location);
+    }
+    expect((await request(app).get(`/api/search?q=engineer&loc=${"x".repeat(201)}`)).status).toBe(400);
     expect((await request(app).get("/api/search?q=engineer&city=Pune")).status).toBe(400);
   });
 
@@ -409,10 +414,14 @@ describe("D-463 location result contract", () => {
       const response = { ...result, locationResult: { location: "Bengaluru", state } };
       expect(searchResponseSchema.safeParse(response).success).toBe(true);
     }
+    for (const length of [81, 200]) {
+      const response = { ...result, locationResult: { location: "x".repeat(length), state: "none" } };
+      expect(searchResponseSchema.parse(response)).toEqual(response);
+    }
     for (const locationResult of [
       {}, { location: "Bengaluru" }, { state: "none" },
       { location: "", state: "none" }, { location: "  ", state: "none" },
-      { location: "x".repeat(81), state: "none" }, { location: 7, state: "none" },
+      { location: "x".repeat(201), state: "none" }, { location: 7, state: "none" },
       { location: "Bengaluru", state: "unknown" }, { location: "Bengaluru", state: true },
       { location: "Bengaluru", state: "none", count: 0 }, null,
     ]) {
