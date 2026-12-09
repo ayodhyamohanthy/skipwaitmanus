@@ -51,6 +51,7 @@ import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
+import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
 import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
@@ -198,6 +199,8 @@ async function startServer() {
   registerReasonsCoachRoutes(app, { resolveIdentity });
   registerResumeAutofillRoutes(app, { resolveIdentity, storageGetBytes });
   registerJobExplorerRoutesWithDrizzle(app);
+  // SEARCH-full-description (D-465 (6)): 404 while JOB_FULL_DESCRIPTION_ENABLED is false; construction reads nothing.
+  registerJobDescriptionRoutesWithDrizzle(app);
   // BYOR off must answer before body parsers and session renewal can reach any user/database state.
   app.use(askInviteFeatureGateMiddleware);
     // Public control-plane bodies stay small. The two deprecated JSON document
