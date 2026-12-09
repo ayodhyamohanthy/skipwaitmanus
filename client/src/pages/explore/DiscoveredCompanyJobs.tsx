@@ -122,6 +122,10 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
     navigate("/ask");
   };
 
+  // The two ways forward when no job list can be shown (the none and the degraded answers).
+  const websiteLink = <p className="mt-1"><a href={websiteUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center ${TEXT_LINK}`}>Visit {company.domain}<span className="sr-only"> (opens in a new tab)</span></a></p>;
+  const requestReferral = DISCOVERED_REQUEST_ENABLED ? <div className="mt-2"><GoalButton variant="outline" onClick={askForCompany}>Request a referral at {company.name}</GoalButton></div> : null;
+
   let body;
   if (!online && !first) {
     body = <p role="status" className="mt-4 text-g-meta text-g-ink-2">You’re offline. Connect to load {company.name}’s jobs.</p>;
@@ -133,16 +137,22 @@ function DiscoveredCompanyJobsContent({ company }: { company: Pick<DiscoveredCom
       <GoalButton variant="ghost" flush className="mt-1" busy={query.isFetching} busyLabel="Trying again…" disabledReason={!online ? "Go online to try again" : undefined} onClick={() => { void query.refetch(); }}>Try again</GoalButton>
     </div>;
   } else if (first?.state === "degraded") {
-    body = <div role="status" className="mt-4">
-      <p className="text-g-meta text-g-ink-2">We couldn’t reach {company.name}’s careers board just now, so we can’t say yet which jobs it lists.</p>
-      <GoalButton variant="ghost" flush className="mt-1" busy={query.isFetching} busyLabel="Trying again…" onClick={() => { void query.refetch(); }}>Try again</GoalButton>
+    // D-500: a lookup we could not finish is not a dead end either. The retry stays; the company's own site (when
+    // the careers page is not already offered above) and the referral request sit beside it.
+    body = <div className="mt-4 text-g-meta text-g-ink-2">
+      <div role="status">
+        <p>We couldn’t reach {company.name}’s careers board just now, so we can’t say yet which jobs it lists.</p>
+        <GoalButton variant="ghost" flush className="mt-1" busy={query.isFetching} busyLabel="Trying again…" onClick={() => { void query.refetch(); }}>Try again</GoalButton>
+      </div>
+      {careersLink ? null : websiteLink}
+      {requestReferral}
     </div>;
   } else if (first?.state === "none") {
     body = <div className="mt-4 text-g-meta text-g-ink-2">
       <p>We can’t read {possessive(company.name)} job list yet.</p>
       <p className="mt-1">No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>
-      {careersLink ? <CareersPageLinkView companyName={company.name} careersUrl={careersLink} className="mt-1" /> : <p className="mt-1"><a href={websiteUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center ${TEXT_LINK}`}>Visit {company.domain}<span className="sr-only"> (opens in a new tab)</span></a></p>}
-      {DISCOVERED_REQUEST_ENABLED ? <div className="mt-2"><GoalButton variant="outline" onClick={askForCompany}>Request a referral at {company.name}</GoalButton></div> : null}
+      {careersLink ? <CareersPageLinkView companyName={company.name} careersUrl={careersLink} className="mt-1" /> : websiteLink}
+      {requestReferral}
     </div>;
   } else if (first && first.total === 0) {
     body = <p className="mt-4 text-g-meta text-g-ink-2">{company.name}’s careers board lists no open jobs right now.</p>;
