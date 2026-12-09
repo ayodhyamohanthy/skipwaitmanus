@@ -8,6 +8,19 @@ const text = readFileSync(path.join(__dirname, "..", "client/public/llms.txt"), 
 const robots = readFileSync(path.join(__dirname, "..", "client/public/robots.txt"), "utf8");
 const links = Array.from(text.matchAll(/\]\((https:\/\/skipwait\.me[^)]*)\)/g), match => new URL(match[1]).pathname);
 
+// This single-group source uses prefix rules and $ for an exact request target.
+function crawlerMayRead(target: string): boolean {
+  const matches = Array.from(robots.matchAll(/^(Allow|Disallow):\s*(\S+)/gm)).flatMap(match => {
+    const pattern = match[2] ?? "";
+    const exact = pattern.endsWith("$");
+    const prefix = exact ? pattern.slice(0, -1) : pattern;
+    if (exact ? target !== prefix : !target.startsWith(prefix)) return [];
+    return [{ allow: match[1] === "Allow", specificity: prefix.length }];
+  });
+  const longest = Math.max(0, ...matches.map(rule => rule.specificity));
+  return matches.length === 0 || matches.some(rule => rule.allow && rule.specificity === longest);
+}
+
 describe("llms.txt (D-443)", () => {
   it("follows the llms.txt shape: one H1 title and a blockquote summary", () => {
     expect(text.startsWith("# skipwait.me\n")).toBe(true);
@@ -33,10 +46,30 @@ describe("llms.txt (D-443)", () => {
 
   it("robots.txt opens only the public read endpoints to agents and keeps the rest of /api private (D-443)", () => {
     const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
-    expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual(["/api/companies", "/api/jobs", "/api/search"]);
+    expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual(["/api/companies", "/api/jobs", "/api/locations$", "/api/locations?", "/api/search"]);
     expect(robots).toMatch(/^Disallow: \/api\/$/m);
     for (const path of ["/api/admin", "/api/auth", "/api/company-referrals", "/api/credits", "/api/agent", "/api/documents"]) {
       expect(allows.filter(allow => allow.startsWith("/api/")).some(allow => path.startsWith(allow))).toBe(false);
+    }
+  });
+
+  it("documents bounded public location suggestions and explicit failure responses", () => {
+    const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
+    expect(locationRead).toBeDefined();
+    expect(locationRead).toContain("public, read-only");
+    expect(locationRead).toContain("at most 10");
+    expect(locationRead).toContain("{ id, kind, label }");
+    expect(locationRead).toContain("No coordinates or private records");
+    expect(locationRead).toContain("429 with `Retry-After`");
+    expect(locationRead).toContain("503 rather than an empty success");
+  });
+
+  it("allows location reads with query strings while keeping nearby and private API paths blocked", () => {
+    for (const target of ["/api/locations", "/api/locations?q=Cambridge", "/api/locations?q=%E6%9D%B1%E4%BA%AC"]) {
+      expect(crawlerMayRead(target), target).toBe(true);
+    }
+    for (const target of ["/api/locations/near", "/api/locations/near?q=Cambridge", "/api/locations-private", "/api/admin/people", "/api/auth/workos/sign-in", "/api/company-referrals", "/api/credits/summary", "/api/agent/v1", "/api/documents/42"]) {
+      expect(crawlerMayRead(target), target).toBe(false);
     }
   });
 });
