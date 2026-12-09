@@ -20,6 +20,7 @@ Status: packet registered by a Claude session (Dec 9 2026, owner instruction "pu
 A pasted job link resolves to its listed company when the host/board is one we already know.
 - In `resolveEmployerDomainFromTargetUrl` and `server/employerRouting.ts`, before the page fetch: match an ATS URL's provider + board token against `companyJobSources` (verified rows) and return that company's primary directory domain; when the composer sent `selectedCompany`, also accept a direct link whose registrable domain is one of that company's `companyDomains`.
 - `findModel.ts:48`: "a/an" article helper, and only promise "we'll confirm" when the send can actually succeed; otherwise say plainly what happens.
+- Refuse early: check the link when it is pasted (before the résumé step), never only at send. Owner's live test Dec 9: a real OpenAI link on OpenAI's page took the résumé and was then refused with "This job link is not from OpenAI".
 - Tests: OpenAI Ashby link with zero verified referrers resolves to `openai.com` and sends; an unknown board still refuses with the current error; a board token belonging to another company never matches.
 
 ### 2.2 `FIRSTVISIT-discovery-ranking` (Tier 2)
@@ -43,6 +44,33 @@ Use the referrer's saved `preferAreas`/`preferLevels` (stored, never read). At c
 
 ### 2.6 `FIRSTVISIT-reverify-enforce` (Tier 1, identity)
 `server/workEmailReverifySweep.ts` only logs a dry run. Build enforcement behind a switch that starts off: a referrer whose work email was verified more than 90 days ago gets one email with a code link; until re-verified they receive no new requests (existing claims and history untouched). Tests for grandfathering, the notice, and that a re-verified referrer is routed again.
+
+## 2b. Signed-in findings (owner's live test, Dec 9 2026; demo seeker and referrer)
+
+### 2.7 `FIRSTVISIT-fit-honest` (Tier 2)
+"Referral fit: Strong" showed for a backend engineer's résumé on a sales job: `askStrength` (`server/inboxEnrichment.ts`) only checks link + résumé + three reasons. Until a real fit signal exists, rename it to what it measures ("Request complete") on `GoalReferrerHome.tsx` and `MyCompanyInbox.tsx`, and add a deterministic job-function check: the request's `jobFunction` against the résumé/profile's function where known, shown as "Different field" when they differ, never "Strong". No AI needed; no invented score (D-153).
+
+### 2.8 `FIRSTVISIT-packet-contact` (Tier 1, privacy)
+After acceptance the referrer gets a name, three reasons and a PDF, with no email, phone or LinkedIn to paste into their employer's form. The seeker adds contact fields they choose to share (email defaulted to their sign-in email, phone and LinkedIn optional) when sending; they are revealed only to the referrer whose own acceptance is recorded, through the existing accepted-view allow-list (D-019(e)), and copied by `REFER-packet`'s copy buttons. "Mark as referred" asks for the employer's referral confirmation where one exists (still optional). Behind a switch that starts off; erasure removes the fields.
+
+### 2.9 `FIRSTVISIT-money-truth` (Tier 1, money copy and behaviour)
+Every money and deadline sentence must match what happens (D-153):
+- The sent screen says "once someone picks it up, it stays used" (`client/src/pages/explore/useAskComposer.tsx`), but in the owner's test the referral came back on withdrawal both after a pass and after accept-then-step-back. First establish which is right under D-147 (a decline keeps the charge spent) and D-038 (step-back releases). If code refunds a declined request on withdrawal, that is a money bug: fix the code to D-147 with ledger tests; otherwise fix the copy. Report either way with the ledger rows.
+- The step-back notice "If nobody picks it up, your credit comes back" (`server/db.ts` ~3809/3832) is false since no-expiry (D-174/D-411): say what really happens.
+- A request waiting since 26 Nov offers only Withdraw: show the honest state ("waiting for the first verified employee at <Company>"), the share-invite action (D-439) and Withdraw; no invented countdown.
+- Sync `client/src/content/guides.ts`, `CancellationPolicy.tsx` and `RefundPolicy.tsx` only where they state behaviour, not legal terms (legal text is owner-controlled: flag any needed legal change as an owner question).
+
+### 2.10 `FIRSTVISIT-inbox-alerts` (Tier 2)
+- Seeker Inbox lists 89 withdrawn requests under "Waiting on them" (`client/src/pages/goal/inbox/GoalInbox.tsx`): withdrawn and closed requests leave active groups.
+- Referrer's empty Inbox says "Find a referrer": role-aware empty states.
+- Referrer has 118 unread alerts, mostly for withdrawn requests, and tapping one opens an empty page (`client/src/pages/goal/alerts/GoalAlerts.tsx`, notification writers): when a request is withdrawn, mark its referrer alerts resolved (read) and make a stale alert open a plain "This request was withdrawn" state, never an empty page.
+- Every account menu shows "Employer dashboard" and "Internal openings" (`client/src/components/AccountMenu.tsx`): show them only to accounts that can use them (D-153 zero dead links).
+
+### 2.11 `FIRSTVISIT-polish` (Tier 2)
+- One name: "Referral request sent to <Company>" everywhere; `client/src/pages/Ask.tsx` still says "Ask sent to" / "See my asks" (D-173/D-180: "ask" is internal).
+- My referrals leaves the right half blank on a laptop: fill or centre it per `DESIGN.md`, captures at 1280 and 390.
+- The invite page is locked "until your first paid invoice", which a referrer never has (`client/src/components/referrer-home/referrerData.ts`, `client/src/pages/goal/seeker-small/GoalShareHub.tsx`): referrers get the referrer invite, seekers the seeker copy.
+- Settings says email covers "Accepts and replies" (`client/src/pages/goal/settings/NotificationsSection.tsx`) but chat replies aren't emailed: make the line true now; `FIRSTVISIT-seeker-email-steps` updates it when reply email ships.
 
 ## 3. Owner questions (not rows: frozen decisions)
 
