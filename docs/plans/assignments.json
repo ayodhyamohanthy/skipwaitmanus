@@ -17325,8 +17325,8 @@
       "tier": 2,
       "lane": "extension-handoff",
       "branch": "agent/queue/extension-handoff",
-      "status": "todo",
-      "syncedTo": "D-478",
+      "status": "owner",
+      "syncedTo": "D-487",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -17341,7 +17341,7 @@
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and direct /ask only when no existing draft overrides it, then uses the existing preview resolver."
+      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and direct /ask only when no existing draft overrides it, then uses the existing preview resolver. PAUSED by owner (D-487, Dec 9 2026): do not build ahead, refresh drafts or open a pull request until the owner resumes it."
     },
     {
       "id": "EXTENSION-mv3-package",
@@ -17351,8 +17351,8 @@
       "tier": 2,
       "lane": "extension-mv3-package",
       "branch": "agent/queue/extension-mv3-package",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "owner",
+      "syncedTo": "D-487",
       "dependsOn": [
         "EXTENSION-handoff"
       ],
@@ -17364,7 +17364,7 @@
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3), packet §3. Manifest V3 with permissions: [activeTab] only, zero host_permissions, zero content scripts, built with existing esbuild + fflate."
+      "note": "D-475 (3), packet §3. Manifest V3 with permissions: [activeTab] only, zero host_permissions, zero content scripts, built with existing esbuild + fflate. PAUSED by owner (D-487, Dec 9 2026): do not build ahead, refresh drafts or open a pull request until the owner resumes it."
     },
     {
       "id": "EXTENSION-refer-me",
@@ -17374,8 +17374,8 @@
       "tier": 2,
       "lane": "extension-refer-me",
       "branch": "agent/queue/extension-refer-me",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "owner",
+      "syncedTo": "D-487",
       "dependsOn": [
         "EXTENSION-handoff",
         "EXTENSION-mv3-package"
@@ -17387,7 +17387,7 @@
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3) retained QA & store-kit carrier. Verifies unpacked extension click -> /start?jobUrl=... -> preview resolution and prepares Chrome Web Store assets."
+      "note": "D-475 (3) retained QA & store-kit carrier. Verifies unpacked extension click -> /start?jobUrl=... -> preview resolution and prepares Chrome Web Store assets. PAUSED by owner (D-487, Dec 9 2026): do not build ahead, refresh drafts or open a pull request until the owner resumes it."
     },
     {
       "id": "EXTENSION-store-publish",
@@ -17398,7 +17398,7 @@
       "lane": "extension-store-publish",
       "branch": "agent/queue/extension-store-publish",
       "status": "owner",
-      "syncedTo": "D-475",
+      "syncedTo": "D-487",
       "dependsOn": [
         "EXTENSION-refer-me"
       ],
@@ -17407,7 +17407,7 @@
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner-only per D-031 / D-428 / D-434: $5 USD Chrome Web Store developer fee (https://developer.chrome.com/docs/webstore/register, checked 2026-12-05) and publishing under SkipWait."
+      "note": "Owner-only per D-031 / D-428 / D-434: $5 USD Chrome Web Store developer fee (https://developer.chrome.com/docs/webstore/register, checked 2026-12-05) and publishing under SkipWait. PAUSED by owner (D-487, Dec 9 2026): do not build ahead, refresh drafts or open a pull request until the owner resumes it."
     },
     {
       "id": "WARM-contracts",
