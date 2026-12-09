@@ -392,7 +392,7 @@ unverified before runtime consumers land; completion remains off.
   6. **A Play Store listing** of the installable app. D-459 (4) says no because of the developer fee. Revisit after the go-live gate. Rated 5/10 now.
   7. **Real antivirus on uploads**, beyond the structure checks in `AUDIT-upload-active-content`: a larger container or a paid scanner (spend).
   8. **Three settings only he can read.** Whether `TRUST_CLOUDFLARE_CONNECTING_IP` is `true` in production (without it the sign-in code, passkey and demo sign-in limits see every visitor as one address, `server/_core/trustedClientIp.ts`). Whether automatic database backups are on and one restore has been rehearsed. Whether the Clarity project id secret exists (`AUDIT-analytics-consent` needs it; never put its value in the repo).
-  9. **Finish everything, or serve the gate first?** D-481 (Dec 9) opens every unbuilt or switched-off feature. The audit's first recommendation is to hold v1.1 and v2 builds until 10 companies have a reachable referrer (the D-426 gate; 2 today). One line from him settles which holds.
+  9. **Answered Dec 9 (D-497): finish everything.** His words: "no restrictions on release we are releasing the final version of our app. no dec 17 or any date blockings". No date, watch period, pilot or gate holds a release, and the audit's first recommendation is declined.
 
 ## 7. Resuming interrupted work
 **Start here (Oct 18, D-075):** the execution order and one packet per row are in `docs/plans/README.md`; hand a packet over with the prompt in `docs/DELEGATION.md` §4. The lane branches named in `AGENTS.md` section 0 hold the work so far.

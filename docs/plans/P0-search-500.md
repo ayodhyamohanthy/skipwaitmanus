@@ -1,4 +1,4 @@
-# P0: search returns 500 and blames the person's connection (D-498)
+# P0: search returns 500 and blames the person's connection (D-499)
 
 **Owner relay, Dec 9 2026.** Two Sentry issues from the web app at 15:13:55 UTC, both from `assets/index-jAtnYPnG`:
 - [166892020](https://skipwait.sentry.io/issues/166892020/) "API 500: We could not search. Check your connection and try again."

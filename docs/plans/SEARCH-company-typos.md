@@ -1,4 +1,4 @@
-# Company name typos: autocorrect and "Did you mean" (D-497)
+# Company name typos: autocorrect and "Did you mean" (D-498)
 
 **Owner, Dec 9 2026:** "company autocorrection should be there if users misspell company names".
 
