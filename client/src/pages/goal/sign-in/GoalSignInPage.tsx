@@ -11,9 +11,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "wouter";
 import { BetaNoticeLine } from "@/components/BetaNotice";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
-import { ONE_TAP_PAY_SIGNIN } from "@/lib/oneTap";
 import { safeReturnTo } from "@/lib/referrerSignIn";
-import { safeSignInReturnTo } from "@shared/authReturnTo";
 import { cn } from "@/lib/utils";
 import { MONEY_SENTENCE_SHORT, REFERRING_FREE_LINE } from "@shared/moneyCopy";
 import { PASSWORD_AUTH_COPY, USE_PASSWORD_SIGN_IN_COPY, USE_PASSWORD_SIGN_IN_REASON, USE_WORK_EMAIL_CODE_REASON } from "@shared/passwordAuth";
@@ -22,6 +20,7 @@ import { GoalEmailLinkConfirm } from "./GoalEmailLinkConfirm";
 import { GoalReferrerCodeForm } from "./GoalReferrerCodeForm";
 import { GoalAuthFrame } from "./GoalAuthFrame";
 import { GoalSeekerForm, SEEKER_EMAIL_FIELD_ID } from "./GoalSeekerForm";
+import { seekerSignInReturnTo } from "./seekerReturnTo";
 
 export const GOAL_PAGE = { goalLine: "Sign in to find or give a referral." } as const;
 
@@ -97,10 +96,8 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
   const requestedReturnTo = searchParam("returnTo");
   const referrerReturnTo = safeReturnTo(requestedReturnTo, INTENT_RETURN_TO.referrer);
   const origin = typeof window === "undefined" ? "https://skipwait.me" : window.location.origin;
-  // D-095: a seeker returns to a purchase only with one-tap pay on; /admin and passkey management always return.
-  const seekerReturnTo = ONE_TAP_PAY_SIGNIN || requestedReturnTo?.startsWith("/admin") || requestedReturnTo === "/sign-in?passkeys=manage"
-    ? safeSignInReturnTo(requestedReturnTo, origin) ?? INTENT_RETURN_TO.seeker
-    : INTENT_RETURN_TO.seeker;
+  // D-095: a seeker returns to the page that asked for sign-in (their half-written request included); a purchase only with one-tap pay on.
+  const seekerReturnTo = seekerSignInReturnTo(requestedReturnTo, origin);
   const reason = searchParam("reason");
   const workEmailRefused = intent === "referrer" && reason === USE_WORK_EMAIL_CODE_REASON;
   const passwordElsewhere = intent === "seeker" && reason === USE_PASSWORD_SIGN_IN_REASON;
