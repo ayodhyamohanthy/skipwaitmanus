@@ -49,3 +49,4 @@ The parser fixture on `f395e9c93` completed **25,000 records in 111.59 ms** in i
 - Packet written and split into `WARM-contracts`, `WARM-ui` and retained release row `WARM-path-finder` (D-475) — Claude Code — 2026-12-05. Switch `WARM_PATH_FINDER_ENABLED` starts `false`.
 - `WARM-ui`: synced to `D-477` (approved `Network.tsx` browser-memory CSV card & zero-sample-button rule) — Antigravity — 2026-12-05.
 - `WARM-contracts`: GPT-6.1 Sol · 60ee — 2026-12-06 — [PR #2245](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2245), source `d14577e5f`: bounded local parser/matcher, 99 focused tests and ES5 compile; isolated CI fixture 111.59 ms. Final required CI/landing pending; UI and activation unverified, switch off.
+- `WARM-ui`: GPT-6.1 Sol · e266 — 2026-12-09 — takeover from `579a84520`; current-main integration `3bd5a0833` (`origin/main` `95f99ed0`); implementation/browser/CI/activation unverified; shared source switch `WARM_PATH_FINDER_ENABLED` remains `false`.
