@@ -48,7 +48,7 @@ describe("jobs-results viewport layout regressions", () => {
     expect(location.getAttribute("aria-autocomplete")).toBe("list");
     fireEvent.change(location, { target: { value: "London" } });
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("location")).toBe("London"));
-    expect(within(dialog).getByText("14")).toBeTruthy();
+    expect(await within(dialog).findByText("14")).toBeTruthy();
     expect(dialog.querySelector("[data-g-primary]")).toBeNull();
     expect(within(dialog).getByRole("button", { name: "Reset filters" })).toBeTruthy();
     await user.keyboard("{Escape}");
