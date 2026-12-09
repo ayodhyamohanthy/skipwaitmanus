@@ -349,6 +349,33 @@
       "epic": "JOBS-neutrinos"
     },
     {
+      "id": "SEARCH-company-typos",
+      "title": "Company name typos: autocorrect a clear match (\"Showing results for X · Search instead for Y\") and \"Did you mean\" suggestions, in company search, universal search and the public MCP",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-company-typos.md",
+      "tier": 2,
+      "lane": "search-company-typos",
+      "branch": "agent/queue/search-company-typos",
+      "status": "todo",
+      "syncedTo": "D-497",
+      "dependsOn": [],
+      "owns": [
+        "server/companySearch.ts",
+        "server/companySearch.test.ts",
+        "shared/companyTypos.ts",
+        "shared/companyTypos.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/searchRoutes.ts",
+        "server/companyDirectoryRoutes.ts",
+        "shared/search.ts",
+        "client/src/pages/explore/",
+        "docs/plans/SEARCH-company-typos.md"
+      ],
+      "note": "Packet docs/plans/SEARCH-company-typos.md (D-497). Correction only when the existing match finds nothing; additive response fields; one-tap 'Search instead'; no invented companies; no new dependency; captures at 1280 and 390.",
+      "epic": "SEARCH-company-typos"
+    },
+    {
       "id": "P0-email-code-server",
       "title": "P0: sign-in email code resend blocked site-wide (shared container IP in rate limits), rate-limited verify shown as wrong code, only newest code accepted",
       "row": "ROADMAP",
