@@ -1,0 +1,101 @@
+# P0: people search a company, a title or a careers page and find no jobs (D-500)
+
+**Owner, Dec 9 2026:** "company name title job, career job fetching searches is our biggest trouble. users are not getting companies and jobs listed in those companies, immediately fix this now".
+
+## Measured on the live site (Claude Code session, Dec 9 2026, about 15:20 UTC, API `f29770026`)
+
+Universal search, `GET /api/search?q=…`:
+
+| Query | Companies | Jobs |
+|---|---|---|
+| google, microsoft, amazon, flipkart, swiggy, zomato, razorpay, deloitte | not in the directory (only a Wikidata "discovered" name) | 0 |
+| tcs, infosys, wipro, neutrinos | in the directory | 0 |
+| stripe | in the directory | 8 |
+| accenture | in the directory | 1, a Stripe job |
+| software engineer | `kind: company-name` because Wikidata returned "SOFEL" | 20, all Stripe |
+| sales | `kind: company-name` because of "Salesforce" | 20, 18 Stripe |
+| product manager | job title | 20, from Coinbase, Stripe, MongoDB and OpenAI |
+| frontend developer | job title | **0** |
+
+Other measurements:
+- The whole catalog is 3,166 jobs (`/api/jobs/results` total) from about 20 seeded boards (`shared/jobSourceSeed.ts`). The directory has 39 companies.
+- Picking a worldwide company (`GET /api/discovered-companies/jobs?name=…&domain=…`) gives `state: "listed"` with **0 jobs** on `https://apply.workable.com/<name>/` for Razorpay, Swiggy, Flipkart, Zomato **and Microsoft**. None of them hires on Workable. The empty Workable answer is accepted as the company's board, so the page shows an empty list. This hides the "none" path, the careers-page link and the honest request path.
+
+## Causes in code
+
+1. **Empty boards count as found.** `probeCareerBoard` (`server/jobSources/careerBoards.ts:49-101`) accepts any 200 from the Workable widget feed. The board name equals the slug, which then "proves" itself by its own name under the domain-label slug. A board with no jobs and no link from the official careers page is not evidence of anything.
+2. **Title search matches the exact phrase only.** `like(catalogJobs.title, pattern)` (`server/search.ts:327`) needs "frontend developer" to appear verbatim, so "Frontend Engineer" and "Front-End Developer" never match. Abbreviations (SDE, Sr, PM) never match either.
+3. **A loose worldwide name flips a title search into a company search.** `kind = companies.length > 0 || discovered.length > 0 ? "company-name" : "job-title"` (`server/search.ts:286`). "SOFEL" for "software engineer" counts as a company.
+4. **The catalog is small.** Only seeded Greenhouse, Ashby and Lever boards feed it. The built jobs index (`JOBS_INDEX_ENABLED = false`) and the careers-page check (`CAREERS_SITE_ENABLED = false`) would grow it automatically, but both are switched off.
+5. **The largest employers publish jobs on their own sites or on Workday, iCIMS or SmartRecruiters.** Our rules never read those (D-452 and the system map). For them the honest answer today is the careers-page link plus a referral request to the company (D-363).
+
+## Rows, in queue order (after `P0-search-500`)
+
+### `P0-discovered-empty-board` (Tier 2)
+
+**Owns:**
+- `server/jobSources/careerBoards.ts`
+- `server/discoveredJobBoards.ts`
+- `server/discoveredCompanyJobs.ts`
+- `server/jobSources/careerBoards.test.ts`, `server/discoveredCompanyJobs.test.ts`
+- `client/src/pages/explore/DiscoveredCompanyJobs.tsx` (the empty state only)
+- this packet
+
+Steps:
+- Reproduce with the Microsoft and Razorpay payloads above, as fixtures.
+- An empty board, or a board proved only by a slug or name that equals the searched name, is **absent**. The lookup then tries the next provider and finally answers `none`. A board linked from the official careers page still counts, even when empty.
+- A cached wrong `listed` answer (6 h cache) is invalidated by bumping the cache key version.
+- The `none` screen shows three things, all real:
+  - "We can't read <Company>'s job list yet";
+  - the careers-page link when known (D-496 release);
+  - the existing **Request a referral at <Company>** button (D-363).
+
+### `P0-title-search` (Tier 2)
+
+**Owns:**
+- `server/search.ts` (the catalog query and `kind` only)
+- `server/jobExplorerStore.ts` (the title query only)
+- new `shared/jobTitleTerms.ts` (tokens and synonyms) and its test
+- `server/search.test.ts`, `server/jobExplorerStore.test.ts`
+- this packet
+
+Steps:
+- **Match every word, not the phrase.** Split the query into words, and each word must appear in the title, as a bounded `AND` of `LIKE`s. Fold hyphens and spaces ("front-end", "front end", "frontend").
+- **Expand a small, reviewed synonym list:**
+  - developer = engineer = dev
+  - SDE = software development engineer = software engineer
+  - Sr = senior, Jr = junior
+  - PM = product manager
+  - mgr = manager
+  - QA = quality assurance = test
+  - ML = machine learning, AI = artificial intelligence
+  - UX = UI = product designer
+  - BA = business analyst
+  - HR = people
+- **Rank** whole-phrase matches first, then all words in order, then all words anywhere.
+- **Fix `kind`:** a worldwide (discovered) name counts as a company only when its normalised name equals the query, or starts with it and the query has no title words. So "software engineer" and "sales" stay job-title searches, and their companies show below the jobs.
+- Proof:
+  - "frontend developer", "sde 2", "sr product manager" and "data analyst bengaluru" return the matching catalog jobs;
+  - "software engineer" returns `kind: job-title`;
+  - "Stripe" still returns `company-name`.
+- `P0-search-500` also owns `server/search.ts`. Whichever lands second merges main and keeps both (D-314).
+
+### `SEARCH-careers-site-release` and `SEARCH-jobs-index-release`, moved up
+
+Moved to right after the two rows above:
+- The careers-page check gives every company page its official careers link and reads linked supported boards or `JobPosting` data.
+- The jobs index adds proven Greenhouse, Ashby and Lever boards of searched and seeded companies to the catalog every day, at up to 200, then 1,000, then 5,000 a day.
+
+Both are built, and both switches stay rollback-able. Their packets' sandbox proofs stand.
+
+### What this does not do
+
+It does not read Workday, iCIMS, SmartRecruiters or company-own job APIs. That is a separate ruling, recorded as an open question in D-500, because it decides most of the large-employer coverage.
+
+## Proof for the whole fix
+
+Rerun the table above after the three rows land and record it here. Each query must show either real jobs or the honest careers-link-plus-request answer, never an empty list presented as the company's board.
+
+## Status
+
+- `P0-title-search`: in review — added `shared/jobTitleTerms.ts` with hyphen/space compound folding, reviewed role synonyms, phrase-first ranking, every-word `AND`-of-`OR` catalog SQL predicates in `server/search.ts` and `server/jobExplorerStore.ts`, and `classifyTextSearchKind` so loose worldwide discovery names (`"SOFEL"` for `"software engineer"`, `"Salesforce"` for `"sales"`) stay `kind: "job-title"` while `"Stripe"` remains `company-name`.

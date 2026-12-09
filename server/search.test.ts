@@ -92,15 +92,19 @@ describe("classifySearchInput", () => {
 });
 
 describe("rankJobTitle and searchCatalogJobs", () => {
-  it("ranks the exact phrase first, then a title prefix, then a title match, then a location match", () => {
+  it("ranks the exact phrase first, then a title prefix, then a title match, then every-word/synonym matches, then a location match", () => {
     const exact = rankJobTitle("Product Designer", ["Remote"], "product designer");
     const prefix = rankJobTitle("Product Designer II", ["Remote"], "product designer");
     const contains = rankJobTitle("Senior Product Designer", ["Remote"], "product designer");
+    const inOrderWords = rankJobTitle("Product Experience Designer", ["Remote"], "product designer");
+    const anyOrderWords = rankJobTitle("Designer, Core Product", ["Remote"], "product designer");
     const location = rankJobTitle("Designer", ["Product Designer Hub"], "product designer");
     expect(exact).toBe(0);
     expect(prefix).toBe(1);
     expect(contains).toBe(2);
-    expect(location).toBe(3);
+    expect(inOrderWords).toBe(3);
+    expect(anyOrderWords).toBe(4);
+    expect(location).toBe(5);
     expect(rankJobTitle("Accountant", ["Remote"], "product designer")).toBeUndefined();
   });
 
@@ -220,6 +224,62 @@ describe("runUniversalSearch", () => {
     expect(result.jobLink?.companySlug).toBeNull();
     expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
   });
+
+  it("P0-title-search (D-500): matches 'frontend developer', 'sde 2', 'sr product manager', and 'data analyst bengaluru', and keeps 'software engineer' (SOFEL) and 'sales' (Salesforce) as job-title while 'Stripe' stays company-name", async () => {
+    const catalog = [
+      job({ id: 201, title: "Staff Frontend Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" }),
+      job({ id: 202, title: "Software Engineer II", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+      job({ id: 203, title: "Senior Product Manager", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" }),
+      job({ id: 204, title: "Data Analyst", locations: ["Bengaluru, India"], companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+      job({ id: 205, title: "Account Executive, Sales", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" }),
+    ];
+
+    const fe = await runUniversalSearch("frontend developer", deps({ searchJobs: async () => catalog }));
+    expect(fe.kind).toBe("job-title");
+    expect(fe.jobs.map(hit => hit.id)).toEqual([201]);
+
+    const sde2 = await runUniversalSearch("sde 2", deps({ searchJobs: async () => catalog }));
+    expect(sde2.kind).toBe("job-title");
+    expect(sde2.jobs.map(hit => hit.id)).toEqual([202]);
+
+    const srPm = await runUniversalSearch("sr product manager", deps({ searchJobs: async () => catalog }));
+    expect(srPm.kind).toBe("job-title");
+    expect(srPm.jobs.map(hit => hit.id)).toEqual([203]);
+
+    const daBlr = await runUniversalSearch(
+      "data analyst bengaluru",
+      deps({ searchJobs: async (_q, _l, loc) => (loc ? catalog.filter(r => r.id === 204) : catalog) }),
+    );
+    expect(daBlr.kind).toBe("job-title");
+    expect(daBlr.jobs[0]?.id).toBe(204);
+
+    // Loose Wikidata hit "SOFEL" must NOT flip "software engineer" into company-name
+    const swe = await runUniversalSearch(
+      "software engineer",
+      deps({
+        discover: async () => ({ companies: [{ name: "SOFEL", domain: "sofel.example", source: "wikidata" }], degraded: false }),
+        searchJobs: async () => catalog,
+      }),
+    );
+    expect(swe.kind).toBe("job-title");
+    expect(swe.jobs.map(hit => hit.id)).toContain(202);
+
+    // Prefix Wikidata hit "Salesforce" must NOT flip "sales" into company-name
+    const sales = await runUniversalSearch(
+      "sales",
+      deps({
+        discover: async () => ({ companies: [{ name: "Salesforce", domain: "salesforce.com", source: "wikidata" }], degraded: false }),
+        searchJobs: async () => catalog,
+      }),
+    );
+    expect(sales.kind).toBe("job-title");
+    expect(sales.jobs.map(hit => hit.id)).toEqual([205]);
+
+    // Directory company "Stripe" still returns company-name
+    const stripeRes = await runUniversalSearch("Stripe", deps({ searchJobs: async () => catalog }));
+    expect(stripeRes.kind).toBe("company-name");
+    expect(stripeRes.companies.map(c => c.slug)).toEqual(["stripe"]);
+  });
 });
 
 
@@ -280,7 +340,12 @@ describe("D-441 location ranking", () => {
     registerSearchRoutes(app, { search });
     expect((await request(app).get("/api/search?q=engineer&loc=Pune")).status).toBe(200);
     expect(search).toHaveBeenLastCalledWith("engineer", expect.anything(), "Pune");
-    expect((await request(app).get(`/api/search?q=engineer&loc=${"x".repeat(81)}`)).status).toBe(400);
+    for (const length of [81, 200]) {
+      const location = "x".repeat(length);
+      expect((await request(app).get("/api/search").query({ q: "engineer", loc: location })).status).toBe(200);
+      expect(search).toHaveBeenLastCalledWith("engineer", expect.anything(), location);
+    }
+    expect((await request(app).get(`/api/search?q=engineer&loc=${"x".repeat(201)}`)).status).toBe(400);
     expect((await request(app).get("/api/search?q=engineer&city=Pune")).status).toBe(400);
   });
 
@@ -409,10 +474,14 @@ describe("D-463 location result contract", () => {
       const response = { ...result, locationResult: { location: "Bengaluru", state } };
       expect(searchResponseSchema.safeParse(response).success).toBe(true);
     }
+    for (const length of [81, 200]) {
+      const response = { ...result, locationResult: { location: "x".repeat(length), state: "none" } };
+      expect(searchResponseSchema.parse(response)).toEqual(response);
+    }
     for (const locationResult of [
       {}, { location: "Bengaluru" }, { state: "none" },
       { location: "", state: "none" }, { location: "  ", state: "none" },
-      { location: "x".repeat(81), state: "none" }, { location: 7, state: "none" },
+      { location: "x".repeat(201), state: "none" }, { location: 7, state: "none" },
       { location: "Bengaluru", state: "unknown" }, { location: "Bengaluru", state: true },
       { location: "Bengaluru", state: "none", count: 0 }, null,
     ]) {

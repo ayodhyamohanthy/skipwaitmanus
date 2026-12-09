@@ -13,7 +13,8 @@ import { and, eq, isNull, like, or } from "drizzle-orm";
 import { getDomainWithoutSuffix } from "tldts";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
-import { splitTrailingLocation } from "../shared/jobLocation";
+import { buildJobTitleTermGroups, buildPhraseCollapsedGroups, classifyTextSearchKind, rankJobTitleWithSynonyms } from "../shared/jobTitleTerms";
+import { splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { catalogJobs, companies as companiesTable, companyJobSources } from "../drizzle/schema";
@@ -62,18 +63,11 @@ export function hostOf(value: string): string | null {
 
 /**
  * 0 title equals the phrase, 1 title starts with it, 2 title contains it,
- * 3 a location contains it, undefined for no match. The phrase is compared
- * after case and whitespace folding, so "Product  Designer" still ranks first.
+ * 3 all words/synonyms match in order (hyphen/space folded), 4 all words/synonyms
+ * match anywhere, 5 a location contains it, undefined for no match (D-500).
  */
 export function rankJobTitle(title: string, locations: readonly string[], query: string): number | undefined {
-  const q = normalize(query);
-  if (!q) return undefined;
-  const name = normalize(title);
-  if (name === q) return 0;
-  if (name.startsWith(q)) return 1;
-  if (name.includes(q)) return 2;
-  if (locations.some(location => normalize(location).includes(q))) return 3;
-  return undefined;
+  return rankJobTitleWithSynonyms(title, locations, query);
 }
 
 /** One catalog row as the search reads it; `closedAt` is how "open only" is enforced. */
@@ -270,8 +264,8 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     .map(company => companyHit(company, snapshot.presentIds));
   // D-441: "software engineer bengaluru" searches "software engineer" with Bengaluru first, unless the
   // location box already says where. A company whose own name ends with a place still matches whole.
-  const split = location ? null : splitTrailingLocation(query);
   const whole = companiesFor(query);
+  const split = location || whole.length > 0 ? null : await splitTrailingLocation(query);
   const companies = whole.length > 0 || !split ? whole : companiesFor(split.query);
   const searchText = split && whole.length === 0 ? split.query : query;
   const effectiveLocation = location ?? (searchText === query ? undefined : split?.location);
@@ -283,7 +277,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     location: effectiveLocation,
     state: catalogState === "unavailable" ? "unavailable" : rankedJobs.some(row => row.locationMatch === true) ? "matched" : "none",
   } : undefined;
-  const kind: SearchInputKind = companies.length > 0 || discovered.length > 0 ? "company-name" : "job-title";
+  const kind: SearchInputKind = classifyTextSearchKind(searchText, companies.length, discovered);
   return searchResponseSchema.parse({
     kind,
     query,
@@ -322,9 +316,19 @@ async function searchCatalogJobRows(query: string, candidateLimit: number, locat
   const db = await getDb();
   if (!db) return [];
   const pattern = likeSearchPattern(query);
+  const termGroups = buildJobTitleTermGroups(query);
+  const collapsedGroups = buildPhraseCollapsedGroups(query);
+  const groupSql = (groups: string[][]) =>
+    and(...groups.map(group => or(...group.map(term => like(catalogJobs.title, likeSearchPattern(term))))));
+  const titleWordsMatch = termGroups.length > 0
+    ? (collapsedGroups ? or(groupSql(termGroups), groupSql(collapsedGroups)) : groupSql(termGroups))
+    : undefined;
+  const queryMatch = titleWordsMatch
+    ? or(like(catalogJobs.title, pattern), titleWordsMatch, like(catalogJobs.locations, pattern))
+    : or(like(catalogJobs.title, pattern), like(catalogJobs.locations, pattern));
   const eligibility = and(
     isNull(catalogJobs.closedAt), eq(companyJobSources.status, "verified"), eq(companiesTable.status, "listed"),
-    or(like(catalogJobs.title, pattern), like(catalogJobs.locations, pattern)),
+    queryMatch,
   );
   const placeValues = location ? await db.selectDistinct({ locations: catalogJobs.locations, workMode: catalogJobs.workMode })
     .from(catalogJobs).innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))
