@@ -135,7 +135,7 @@ retention period, price, payment, identity or processor configuration changes he
 3. `RSEARCH-api` (Tier 2): verified-referrer-only search with exclusions applied server-side, interest send/withdraw with limits, seeker list/accept/decline; acceptance calls the existing request creator under the seeker's idempotency key.
 4. `RSEARCH-seeker-ui` (Tier 2): opt-in toggle with plain consent text, exclusions, and an Interests list with the quote before Accept.
 5. `RSEARCH-referrer-ui` (Tier 2): Find candidates with filters, anonymous cards and Send interest, at 390, 320 and 1280.
-6. `RSEARCH-privacy-draft` (`todo`, D-475): agents draft the exact Privacy Policy sentence and processor/visibility check in this packet; `RSEARCH-privacy-text` (`owner`, D-434) records the owner's yes and applies the approved line to `TrustPrivacy.tsx` before release.
+6. `RSEARCH-privacy-draft` (draft prepared, D-475): exact Privacy Policy sentence and processor/visibility check are above; `RSEARCH-privacy-text` (`owner`, D-434) records the owner's yes and applies the approved line to `TrustPrivacy.tsx` before release.
 7. `RSEARCH-release` (Tier 1): turns the switch on after signed-in seeker and referrer journeys on desktop and phone, the owner's Privacy text, required CI and a 24-hour Sentry watch.
 
 **Metrics:** weekly active seekers and referrers and their 4-week retention, referrers who verify after seeing a candidate count (supply), seekers who opt in (demand), interests sent, interest acceptance rate, and the referral rate of accepted interests compared with seeker-initiated requests.
@@ -143,7 +143,7 @@ retention period, price, payment, identity or processor configuration changes he
 ## Status
 
 RSEARCH-contracts: GPT-6.1 Sol · 1560 — 2026-12-07 — [PR #2154](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2154): source contracts complete at pushed `47cf783ac` ([required CI passed](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47807268536)); main `7b3f60e91` integrated; all 213 focused tests plus full local typecheck and design-token/migration/deploy-trigger checks pass; final documentation-merge CI and composed runtime/release acceptance unverified; `REFERRER_SEARCH_ENABLED=false`.
-RSEARCH-privacy-draft: in progress — GPT-6.1 Sol · 9369 — 2026-12-09 — branch `agent/queue/rsearch-privacy-draft`; exact sentence/§05 placement, bounded visibility and processor review supplied above; founder approval, live policy, runtime and release acceptance remain unverified.
+RSEARCH-privacy-draft: done, preparation only — GPT-6.1 Sol · 9369 — 2026-12-09 — [PR #2376](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2376) merged as `187b427fc`; integrated head `958c290ad` passed [complete CI 48197230710](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48197230710), local registry/decision/hash/Markdown checks and bounded scope/queue predicates. [Approval batch](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7535926909) remains owner-reserved; no live policy, runtime or release acceptance claimed.
 
 - Dec 3 2026: the owner approved the design ("let referrer search anonymously and send interest if its 8/10"): searching is invisible to seekers, an interest names only the company, and the word is "interest", not "offer".
 
