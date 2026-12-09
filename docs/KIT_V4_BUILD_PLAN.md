@@ -345,13 +345,19 @@ No backfill, wallet, provider or feature activation. Production guarded applicat
 checksum/schema readback and readiness remain unverified before runtime landing.
 
 **Reserved December 7, 2026:** `0143_browser_push.sql` for `PUSH-migration` on
-`agent/queue/push-migration`, GPT-6.1 Sol · d8cb (takeover `63eb1963d`). Integrated
-main `faf5a29c8` ends at 0140; open PR #2357 reserves 0141 for supply rewards and
-PR #2347 now reserves 0142 for erasure recovery. Four additive tables follow the
+`agent/queue/push-migration`, reservation `31aba4b00`. At allocation, main
+`faf5a29c8` ended at 0140; supply PR #2357 reserved 0141 and erasure PR #2347
+reserved 0142. Current holder: GPT-6.1 Sol · 2111, December 9, 2026, takeover
+`892dee170`, integrating main `3bda1dc6c`. Later OUTCOME/ALERTS duplicate
+reservations were reported in coordination #2363; no allocation or renumbering here.
+Four additive tables and three exact supplemental ENUM guards follow the
 [push blueprint](plans/PUSH-notifications.md#44-persistence-blueprint-four-additive-tables-migration-0143-reserved);
-D-478 sync retains D-475's one logical update/person/UTC day and three-device fan-out.
-Required CI and production guarded application/checksum/schema proof remain pending
-before schema-dependent runtime. No backfill, runtime change or activation;
+D-438–D-480 entries were re-read (D-479 remains reserved) without storage-shape
+changes; D-480 sync retains D-475's one logical update/person/UTC day and
+three-device fan-out. SQL, the entrypoint and all three test helpers are absent;
+no migration-test pass. Real-MySQL apply/replay/drift, required CI and production
+guarded application/checksum/schema proof remain unverified before schema-dependent
+runtime. No backfill, runtime change or activation;
 `WEB_PUSH_ENABLED=false`. Rollback retains tables and receipts.
 
 ## 6. Owner actions outstanding
