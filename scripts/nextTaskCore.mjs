@@ -314,7 +314,28 @@ export function verifyMergedPull(pull, { repo, tryGit, mainRef = "origin/main" }
   const parents = (tryGit("rev-list", "--parents", "-n", "1", mergeSha) ?? "").split(/\s+/).filter(Boolean).slice(1);
   if (parents.length >= 2 && !parents.slice(1).includes(pull.head.sha)) return none;
   if (!parents.length) return none;
+  // PICKER-empty-landing: a merge that carried only markers and merges of main landed nothing.
+  if (emptyLandingOf({ mergeSha, headSha: pull.head.sha }, tryGit)) return none;
   return { state: "merged", number: pull.number, mergeSha };
+}
+
+/**
+ * PICKER-empty-landing: a merged pull request whose own commits change no file is no landing. PR #2418 (Dec 9 2026)
+ * merged ten picker markers and a merge of main from the D-057 `.routes` branch with 0 files, and the board read
+ * `.routes` as landed while its runtime was never built. Empty only when provable from local git: the merge commit's
+ * tree equals its first parent's (main before the merge) AND no non-merge commit the head adds beyond that parent
+ * changes a file. A file-changing commit whose change main already had stays a landing (the work landed another way).
+ * Anything unreadable is not proven empty, so the existing evidence stands. tryGit(...args) returns output or null.
+ */
+export function emptyLandingOf({ mergeSha, headSha }, tryGit) {
+  const sha = /^[0-9a-f]{40}$/;
+  if (!sha.test(String(mergeSha ?? "")) || !sha.test(String(headSha ?? ""))) return false;
+  const tree = tryGit("rev-parse", "--verify", "--quiet", `${mergeSha}^{tree}`);
+  const before = tryGit("rev-parse", "--verify", "--quiet", `${mergeSha}^1^{tree}`);
+  if (!tree || !before || tree.trim() !== before.trim()) return false;
+  if (tryGit("cat-file", "-e", `${headSha}^{commit}`) === null) return false;
+  const files = tryGit("log", "--no-merges", "--format=", "--name-only", `${mergeSha}^1..${headSha}`);
+  return files !== null && files.trim() === "";
 }
 
 const PAGE_SIZE = 100;
@@ -1065,7 +1086,9 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     const packetFinding = packet && pr ? latestFindings(lock, id) : null;
     const ci = pr ? ciOnTip(prCi.get(work) ?? { state: "unknown" }, info?.tipSha) : { state: "unknown" };
     // A squash merge leaves the branch unmerged in git; GitHub's merged pull request says it landed.
-    const landedBefore = info ? Boolean(info.merged) || Boolean(info.tipSha && mergedHeads.get(work)?.has(info.tipSha)) : mergedHeads.has(task.branch);
+    // PICKER-empty-landing: a tip that reached main only through an empty landing (the loader's emptyLanding) is no
+    // landing; the loader also leaves empty landings out of mergedHeads and the verified older read.
+    const landedBefore = info ? (Boolean(info.merged) && info.emptyLanding !== true) || Boolean(info.tipSha && mergedHeads.get(work)?.has(info.tipSha)) : mergedHeads.has(task.branch);
     // PICKER-landed-marker-continuity: a verified merged pull request from the row's branch keeps it landed when the
     // branch is gone (S1) or was recreated with only this row's empty picker markers (S2). Unknown is never landed.
     const continuity = landedEvidence?.get?.(task.branch)?.state === "merged"

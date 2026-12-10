@@ -1,0 +1,52 @@
+# PICKER-empty-landing
+
+**Row:** D-212 · **Tier:** 2 · **Lane:** picker-empty-landing · **Synced to:** D-511
+
+## Why
+
+The picker counts a row as landed when a pull request from its branch merged into main: the newest-100 closed read
+(`mergedHeads` in `scripts/next-task.mjs`), the verified older read (`verifyMergedPull` and `collectLandedEvidence`,
+PICKER-landed-marker-continuity) and a surviving branch whose tip is in main (`info.merged`). None of them asked
+whether the merged pull request changed anything.
+
+PR #2418 merged on Dec 9 2026 at 17:03 UTC from `agent/queue/d057-continuity-routes-runtime-20261208`, the branch of
+`D-057-referrer-continuity.routes`. It held ten picker markers (claims and takeovers) and a merge of main, and GitHub
+reports `changed_files: 0`. Since then the board has read `.routes` as landed while the continuity routes were never
+built, so rows that depend on it (`.google-callback`, `.revocation`) looked free to build and land. Auto-land
+(D-371) also qualifies any green pull request, and a marker-only pull request passes CI trivially, which is how a
+zero-file pull request reached main in the first place.
+
+## Change
+
+- `@scripts/nextTaskCore.mjs`: `emptyLandingOf({ mergeSha, headSha }, tryGit)` is true only when it is provable from
+  local git that the landing carried nothing. The merge commit's tree must equal its first parent's (main just before
+  the merge), and no non-merge commit the head adds beyond that parent may change a file. A file-changing commit
+  whose change main already had stays a landing, because the work landed another way. Anything unreadable is not
+  proven empty, so existing evidence stands. `verifyMergedPull` returns `none` for an empty landing. `buildView`
+  does not count `info.merged` when the loader marks the tip as an empty landing.
+- `@scripts/next-task.mjs`: the newest-100 closed read leaves out an empty landing from an unfinished row's branch.
+  It checks only those branches, so the cost is a few git reads on the rare row that has one. It remembers the
+  head, and a surviving branch still at that head is marked `emptyLanding`. Auto-land receives the branch facts.
+- `@scripts/autoLand.mjs`: `autoLandCandidates` skips a pull request whose branch carries no file-changing commit
+  beyond main (`work !== true`) when branch facts are given. Without them the rule is unchanged.
+- `@scripts/nextTaskEmptyLanding.test.ts`: disposable-git proofs of the empty and non-empty shapes, the
+  `verifyMergedPull` result, the surviving-branch board state and the auto-land filter, each with controls.
+
+Nothing else changes: real landings, squash merges, unknown reads, done rows and every hold behave as before.
+
+## Acceptance
+
+- Red first: 7 of the 10 new tests fail before the change (the helper is missing, the surviving branch reads done and
+  auto-land takes a marker-only pull request), and the 3 controls pass. All pass after the change.
+- The existing picker, continuity and auto-land suites still pass (`nextTask`, `nextTaskLandedMarkerContinuity`,
+  `autoLand`).
+- On the real board from this branch, `.routes` reads `not started · todo` instead of done, and its dependants read
+  waiting.
+- Required CI green.
+
+## Status
+
+- Dec 10 2026: registered and built by Claude Code · db76 under the hourly supervision authorized in D-415 (1).
+  The first pass ran red, then green: 7 of 10 failed before the change, and 243/243 picker, continuity and auto-land
+  tests passed after it. Live board from this branch: `.routes` is no longer landed. While D-212 light 6 is red
+  (job-catalog-sync overdue), this pull request waits like every non-fix landing.

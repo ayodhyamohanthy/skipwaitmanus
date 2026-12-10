@@ -30,7 +30,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
   landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
@@ -830,12 +830,12 @@ async function githubWrite(repo, method, path, body) {
  * and while the live release is red only its registered fix (D-376). Where GraphQL is refused (Claude Code cloud
  * sessions), the ready and auto-merge steps use the proxy's REST routes (PICKER-auto-land-cloud, D-373 (4)).
  */
-async function autoLandFrom({ doc, mainCi, openPrs, prCi, board, release }) {
+async function autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches }) {
   const hold = autoLandHold({ mainCi, openPrs });
   if (hold) { console.log(`auto-land: held (${hold})`); return []; }
   const releaseLine = releaseHoldLine(release);
   if (releaseLine) console.log(`auto-land: ${releaseLine}`);
-  const candidates = autoLandCandidates({ rows: board, tasks: doc.tasks, prCi, release });
+  const candidates = autoLandCandidates({ rows: board, tasks: doc.tasks, prCi, release, branches });
   if (!candidates.length) { console.log("auto-land: no green task pull request waiting"); return []; }
   const rest = route => githubWrite(doc.repo, route.method, route.path, route.body);
   return runAutoLand(candidates, {
@@ -1309,6 +1309,7 @@ async function state({ withRelease = false } = {}) {
   captureDecisionRefs(effectiveDoc.tasks, refreshedRefs, register);
   // D-085: every GitHub read is known or unknown; an unknown one stops the picker instead of looking like "nothing there".
   let mainCi = { state: "unknown" }, openPrs = null, mergedHeads = null, closedFirst = null;
+  const emptyHeads = new Set();
   const prCi = new Map();
   let rateLimitErr = null;
   const noteGithubError = e => {
@@ -1328,8 +1329,15 @@ async function state({ withRelease = false } = {}) {
     const closed = await github(doc.repo, "/pulls?state=closed&sort=updated&direction=desc&per_page=100");
     closedFirst = closed;
     mergedHeads = new Map();
+    // PICKER-empty-landing: a merged pull request from an unfinished row's branch whose own commits change no file
+    // landed nothing, so it is no evidence; its head is remembered so a surviving branch at that tip is not landed.
+    const unfinished = effectiveDoc.tasks.filter(t => t.status !== "done").map(t => `/${slugOf(t.branch)}`);
     for (const p of closed) {
       if (!p.merged_at || p.head?.repo?.full_name !== doc.repo) continue;
+      if (unfinished.some(s => p.head.ref.endsWith(s)) && emptyLandingOf({ mergeSha: p.merge_commit_sha, headSha: p.head.sha }, tryGit)) {
+        emptyHeads.add(p.head.sha);
+        continue;
+      }
       if (!mergedHeads.has(p.head.ref)) mergedHeads.set(p.head.ref, new Set());
       mergedHeads.get(p.head.ref).add(p.head.sha);
     }
@@ -1390,6 +1398,8 @@ async function state({ withRelease = false } = {}) {
     prBehind.set(head, Number.isSafeInteger(count) ? count : null);
   }
   const branches = loadBranches(effectiveDoc.tasks);
+  // PICKER-empty-landing: a branch still at the head of an empty landing reached main without landing anything.
+  for (const info of branches.values()) if (info.merged && emptyHeads.has(info.tipSha)) info.emptyLanding = true;
   const prFacts = pullRequestFacts(effectiveDoc.tasks, heads, branches);
   const landedEvidence = await landedEvidenceFor(effectiveDoc, branches, mergedHeads, closedFirst);
   let release;
@@ -1571,7 +1581,7 @@ async function runCommand(args) {
   if (args.autoLand) {
     const { doc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
     const board = statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now: Date.now(), register });
-    await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release });
+    await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches });
     return;
   }
   if (args.status) {
@@ -1653,7 +1663,7 @@ async function runCommand(args) {
     // D-085: every agent starts from the same picture — the priorities top down, green or not (in summary, D-358).
     const board = statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now, register });
     // PICKER-auto-land (D-371): every claim first lands the green, in-sync task pull requests the board shows.
-    if (args.claim && attempt === 1) await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release });
+    if (args.claim && attempt === 1) await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches });
     if (pick.kind === "ceo") pick.board = board;
     // D-358: the short board, so the assignment below survives an agent's output cap; --status prints the full one.
     else console.log(renderBoardSummary(board));
