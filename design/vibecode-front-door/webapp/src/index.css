@@ -1,0 +1,414 @@
+@import url("https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * SkipWait goal UI: the whole design system lives here and in tailwind.config.ts.
+ * Ink on white, hairlines, one black commit per screen, trust blue only on the
+ * verified mark, no gradients, glows or decorative shadows. All colours are HSL.
+ */
+
+@layer base {
+  :root {
+    /* shadcn/ui semantic tokens, set to the goal palette so every stock component matches. */
+    --background: 0 0% 100%;
+    --foreground: 0 0% 4%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 4%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 4%;
+
+    --primary: 0 0% 4%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 0 0% 4%;
+
+    --muted: 0 0% 98%;
+    --muted-foreground: 240 4% 44%;
+
+    --accent: 240 5% 96%;
+    --accent-foreground: 0 0% 4%;
+
+    --destructive: 0 74% 42%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 0 0% 92%;
+    --input: 0 0% 54%;
+    --ring: 0 0% 4%;
+
+    --radius: 0.375rem;
+
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 0 0% 4%;
+    --sidebar-primary: 0 0% 4%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 5% 96%;
+    --sidebar-accent-foreground: 0 0% 4%;
+    --sidebar-border: 0 0% 92%;
+    --sidebar-ring: 0 0% 4%;
+
+    /* Goal UI tokens (same names and values as the product: DESIGN.md "Colors"). */
+    --g-canvas: 0 0% 100%;            /* #ffffff page */
+    --g-surface: 0 0% 100%;           /* #ffffff cards, bars, inputs */
+    --g-surface-sunken: 0 0% 98%;     /* #fafafa locked panel, list headers */
+    --g-surface-hover: 240 5% 96%;    /* #f4f4f5 */
+    --g-surface-selected: 240 5% 96%; /* #f4f4f5 */
+    --g-ink: 0 0% 4%;                 /* #0a0a0a  19.80:1 */
+    --g-ink-2: 240 5% 34%;            /* #52525b   7.73:1 */
+    --g-ink-3: 240 4% 44%;            /* #6b6b73   5.28:1 */
+    --g-ink-inverse: 0 0% 100%;
+    --g-hairline: 0 0% 92%;           /* #ebebeb dividers only */
+    --g-control-edge: 0 0% 54%;       /* #8a8a8a inputs and control edges, 3.45:1 */
+    --g-soft-edge: 0 0% 84%;          /* #d6d6d6 the outlined Sign in */
+    --g-primary: 0 0% 4%;
+    --g-primary-hover: 0 0% 15%;      /* #262626 */
+    --g-primary-pressed: 0 0% 25%;    /* #404040 */
+    --g-on-primary: 0 0% 100%;
+    --g-inverse-muted: 240 4% 73%;    /* #b8b8bd text on the black band */
+    --g-inverse-hairline: 240 3% 21%; /* #353538 dividers on the black band */
+    --g-trust: 224 76% 48%;           /* #1d4ed8 the verified mark, nothing else */
+    --g-emerald: 163 94% 24%;         /* #047857 */
+    --g-amber: 26 90% 37%;            /* #b45309 */
+    --g-crimson: 0 74% 42%;           /* #b91c1c input errors and ended states */
+
+    --g-focus-ring: 0 0 0 2px hsl(var(--g-surface)), 0 0 0 4px hsl(var(--g-ink));
+    --g-shadow-popover: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 1px rgb(0 0 0 / 0.02), 0 4px 8px -4px rgb(0 0 0 / 0.04), 0 16px 24px -8px rgb(0 0 0 / 0.06);
+
+    /* Motion (AGENTS.md section 0a): hover 100 ms, menus 150 ms, sheets 200 ms, nothing over 300 ms. */
+    --g-dur-hover: 100ms;
+    --g-dur-menu: 150ms;
+    --g-dur-drawer: 200ms;
+    --g-dur-page: 300ms;
+
+    /* Landing measure (the Dec 7 concept). */
+    --sw-gutter: clamp(20px, 5vw, 72px);
+
+    /* The landing globe: how long its art takes to fade in, how fast a wordmark changes,
+       and the corner of a card on it (a fixed corner where the next rule is not understood). */
+    --sw-dur-globe: 600ms;
+    --sw-dur-mark: 220ms;
+    --sw-card-radius: 8px;
+  }
+
+  /* A card's corner follows the globe's size: 10 units on the art's 680-unit width. */
+  @supports (width: 1cqw) {
+    :root {
+      --sw-card-radius: 1.47cqw;
+    }
+  }
+
+  /*
+   * The goal UI is light only (D-070), so nothing in this app sets `.dark`.
+   * The block stays defined so a dark surface, if one is ever approved, has
+   * one place to live.
+   */
+  .dark {
+    --background: 0 0% 4%;
+    --foreground: 0 0% 100%;
+    --card: 0 0% 7%;
+    --card-foreground: 0 0% 100%;
+    --popover: 0 0% 7%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 0 0% 100%;
+    --primary-foreground: 0 0% 4%;
+    --secondary: 240 3% 15%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 240 3% 12%;
+    --muted-foreground: 240 4% 73%;
+    --accent: 240 3% 15%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 74% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 3% 21%;
+    --input: 0 0% 54%;
+    --ring: 0 0% 100%;
+    --sidebar-background: 0 0% 7%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 0 0% 100%;
+    --sidebar-primary-foreground: 0 0% 4%;
+    --sidebar-accent: 240 3% 15%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 240 3% 21%;
+    --sidebar-ring: 0 0% 100%;
+
+    --g-canvas: 0 0% 4%;
+    --g-surface: 0 0% 4%;
+    --g-surface-sunken: 0 0% 7%;
+    --g-surface-hover: 240 3% 15%;
+    --g-surface-selected: 240 3% 15%;
+    --g-ink: 0 0% 100%;
+    --g-ink-2: 240 4% 73%;
+    --g-ink-3: 240 4% 62%;
+    --g-ink-inverse: 0 0% 4%;
+    --g-hairline: 240 3% 21%;
+    --g-control-edge: 0 0% 54%;
+    --g-soft-edge: 0 0% 34%;
+    --g-primary: 0 0% 100%;
+    --g-primary-hover: 0 0% 90%;
+    --g-primary-pressed: 0 0% 80%;
+    --g-on-primary: 0 0% 4%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --g-dur-hover: 0ms;
+      --g-dur-menu: 0ms;
+      --g-dur-drawer: 0ms;
+      --g-dur-page: 0ms;
+      --sw-dur-globe: 0ms;
+      --sw-dur-mark: 0ms;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    color-scheme: light;
+    scroll-behavior: smooth;
+    /* An in-page jump lands below the header's edge, not under it. */
+    scroll-padding-top: 24px;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    @apply bg-g-canvas font-g-sans text-g-body text-g-ink antialiased;
+    font-variant-numeric: tabular-nums;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  input,
+  textarea {
+    caret-color: hsl(var(--g-ink));
+  }
+
+  ::selection {
+    background: hsl(var(--g-ink));
+    color: hsl(var(--g-ink-inverse));
+  }
+
+  /* One visible ink focus ring on every interactive element (DESIGN.md rule 15). */
+  :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline: none;
+    box-shadow: var(--g-focus-ring);
+  }
+
+  /* A field drawn inside a card that rings as a whole via :focus-within. */
+  .g-focus-inner:focus-visible {
+    box-shadow: none;
+  }
+
+  /* On the black band the ring flips so it stays visible. */
+  .g-inverse {
+    --g-focus-ring: 0 0 0 2px hsl(var(--g-ink)), 0 0 0 4px hsl(var(--g-ink-inverse));
+  }
+
+  /* The browser's own clear button would sit beside ours. */
+  input[type="search"]::-webkit-search-cancel-button {
+    appearance: none;
+  }
+}
+
+@layer components {
+  /* The landing's page measure: 1296px at most, a fluid gutter each side. */
+  .sw-width {
+    width: min(1296px, calc(100% - var(--sw-gutter) * 2));
+    margin-inline: auto;
+  }
+
+  /*
+   * The landing globe. The box keeps the art's own shape (680 by 660), so nothing
+   * moves when the art arrives. On a phone it leads the page and is sized by the
+   * screen's height, so the bar under it stays on the first screen; beside the
+   * heading on a wide screen it is as large as the column and the height allow.
+   */
+  .sw-globe-stage {
+    position: relative;
+    container-type: inline-size;
+    aspect-ratio: 680 / 660;
+    /* A phone: the screen's height less the header, heading, slot, tabs and bar that share it. */
+    width: min(100%, max(190px, calc(100vh - 400px)));
+    width: min(100%, max(190px, calc(100svh - 400px)));
+    margin-inline: auto;
+  }
+
+  /* A tablet: one column still, with the larger heading and header. */
+  @media (min-width: 641px) {
+    .sw-globe-stage {
+      width: min(100%, max(260px, calc(100vh - 500px)));
+      width: min(100%, max(260px, calc(100svh - 500px)));
+    }
+  }
+
+  @media (min-width: 901px) {
+    .sw-globe-stage {
+      width: min(100%, max(380px, calc((100vh - 220px) * 1.03)));
+      width: min(100%, max(380px, calc((100svh - 220px) * 1.03)));
+      margin-inline: auto 0;
+    }
+  }
+
+  /* The earth's outline, drawn at once so the box is never blank while the art loads. */
+  .sw-globe-ring {
+    position: absolute;
+    left: 10.3%;
+    top: 9.1%;
+    width: 79.4%;
+    height: 81.8%;
+    border: 1px solid hsl(var(--g-hairline));
+    border-radius: 9999px;
+  }
+
+  .sw-globe-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .sw-globe-layer > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  /* The earth and the orbits drift a degree or so, each as one flat layer. Still until the page says go. */
+  .sw-globe-earth {
+    animation: sw-earth-drift 22s ease-in-out infinite alternate paused;
+    will-change: transform;
+  }
+
+  .sw-globe-orbits {
+    animation: sw-orbit-drift 29s ease-in-out infinite alternate paused;
+    will-change: transform;
+  }
+
+  html[data-landing-motion="running"]:not([data-landing-away]) .sw-globe-earth,
+  html[data-landing-motion="running"]:not([data-landing-away]) .sw-globe-orbits {
+    animation-play-state: running;
+  }
+
+  /* The slot under the heading: one company at a time, in a box that never changes height. */
+  .sw-company-slot {
+    position: relative;
+    display: block;
+    height: 64px;
+    margin-top: 16px;
+  }
+
+  .sw-company-wordmark {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    color: hsl(var(--g-ink));
+    opacity: 0;
+    transform: translateY(5px);
+    transition:
+      opacity var(--sw-dur-mark) ease,
+      transform var(--sw-dur-mark) ease;
+    pointer-events: none;
+  }
+
+  .sw-company-wordmark.sw-active {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Each wordmark's width is the concept's own, so the four read at one visual size. */
+  .sw-company-wordmark[data-company="stripe"] { width: 154px; }
+  .sw-company-wordmark[data-company="openai"] { width: 236px; }
+  .sw-company-wordmark[data-company="coinbase"] { width: 252px; }
+  .sw-company-wordmark[data-company="pinterest"] { width: 234px; }
+
+  @media (min-width: 641px) {
+    .sw-company-slot {
+      height: 92px;
+      margin-top: 12px;
+    }
+
+    .sw-company-wordmark[data-company="stripe"] { width: 218px; }
+    .sw-company-wordmark[data-company="openai"] { width: 310px; }
+    .sw-company-wordmark[data-company="coinbase"] { width: 310px; }
+    .sw-company-wordmark[data-company="pinterest"] { width: 300px; }
+  }
+
+  /* A company with no wordmark here is set in the heading's own type, on one line. */
+  .sw-company-name {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+
+  /* A longer name steps down a size rather than being cut. */
+  .sw-fit-md { font-size: 0.74em; }
+  .sw-fit-sm { font-size: 0.56em; }
+
+  /* The static placeholder block of a loading row. Skeletons do not pulse. */
+  .g-skeleton {
+    @apply rounded-g-keycap bg-g-surface-hover;
+  }
+}
+
+@layer utilities {
+  /* Staggered first paint: one orchestrated reveal, then the page is still. */
+  .g-delay-1 { animation-delay: 60ms; }
+  .g-delay-2 { animation-delay: 120ms; }
+  .g-delay-3 { animation-delay: 180ms; }
+  .g-delay-4 { animation-delay: 240ms; }
+  .g-delay-5 { animation-delay: 300ms; }
+
+  .wrap-anywhere {
+    overflow-wrap: anywhere;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-g-rise,
+    .animate-g-fade-in,
+    .animate-g-settle,
+    .animate-sw-card-in,
+    .animate-sw-globe-in,
+    .sw-globe-earth,
+    .sw-globe-orbits {
+      animation: none;
+    }
+  }
+}
+
+/* The globe's slow drift: the concept's own values. */
+@keyframes sw-earth-drift {
+  from { transform: rotate(-1deg); }
+  to { transform: rotate(1.2deg); }
+}
+
+@keyframes sw-orbit-drift {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-5deg); }
+}
