@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-12-07",
+  "updated": "2026-12-10",
   "rules": "Order is priority. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -303,6 +303,73 @@
       "note": "Owner, Dec 5 (D-470). Measured Dec 5: one picker run makes 75 REST reads; every session shares one account's 5,000 an hour; it was spent at 11:35 UTC and every session got 403 and STOP. A repeat read with If-None-Match answered 304 and cost nothing; GraphQL has its own allowance (16 of 5,000 used). Cache in the Git common directory, used only on GitHub's own 304 (D-085 unknown rule unchanged). Picker only. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-run-queue (different functions, D-309). Lands on green required CI (D-370)."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-ci-runner-pin.md",
+      "syncedTo": "D-503",
+      "status": "done",
+      "epic": "ROADMAP",
+      "id": "OPS-ci-runner-pin",
+      "title": "Run every Playwright CI job on Ubuntu 24.04: ubuntu-latest is moving to 26.04, where playwright install --with-deps fails before any test runs",
+      "tier": 2,
+      "lane": "ops-ci-runner-pin",
+      "branch": "agent/queue/ops-ci-runner-pin",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/OPS-ci-runner-pin.md",
+        "docs/plans/assignments.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/live-qa.yml",
+        ".github/workflows/release-verify.yml",
+        ".github/workflows/banded-test-card-qa.yml",
+        "scripts/ciMarkerSkip.test.ts"
+      ],
+      "note": "Registered Dec 10 2026 by Claude Code · db76 (D-200). CI run 48483314419 (PR #2441) failed e2e journeys at the Playwright dependency install on an ubuntu-26.04 runner; every Playwright job runs the same step, so the failure rate grows with GitHub's rollout and would redden main and the release checks. Placed above the open P0 rows because a red Playwright job holds every landing, theirs included."
+    },
+    {
+      "id": "SEARCH-universal",
+      "title": "P0: One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
+      "row": "D-174",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "tier": 2,
+      "lane": "search-universal",
+      "branch": "agent/queue/search-universal-d463",
+      "status": "todo",
+      "syncedTo": "D-506",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/explore/**",
+        "client/src/pages/goalLandingV9.test.tsx",
+        "docs/plans/SEARCH-universal.md",
+        "docs/plans/assignments.json",
+        "server/search.test.ts",
+        "server/search.ts",
+        "server/searchRoutes.ts",
+        "shared/landingContent.ts",
+        "shared/search.ts",
+        "client/src/pages/GoalLanding.test.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "e2e/mobile-v2-release.e2e.ts",
+        "e2e/mobile-app-shell-release.e2e.ts",
+        "scripts/live-qa-a11y.mjs",
+        "scripts/live-qa-network.mjs",
+        "scripts/qa/bug-1948-explore-composer.mjs",
+        "scripts/qa/bug-1950-label-names.mjs",
+        "design/goal-ui/captures/**",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "shared/landingContentEs.ts",
+        "shared/landingContentPtBr.ts",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "shared/landingGlobalTrust.test.ts"
+      ],
+      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work. D-463 (owner, Dec 3: 'universal job title and company search', 'users can search with job titiles comapnies and urls'): the engine already answers titles, title plus city, companies and job links (/api/search, checked live Dec 3). Acceptance now: (1) the landing box (GoalLandingV9 SearchCTA) and the /explore heading, next step and input say what works: placeholder 'Job title, company or job link', button 'Search', next step 'Search a job title, a company or paste a job link'; (2) a title-plus-city search with no jobs in that city says so above the list ('No product manager jobs in Bengaluru yet. Showing other cities.'), from an explicit API field, never inferred client-side (D-441); (3) a pasted job link opens that company with the role named; (4) captures at 390, 320 and 1280, keyboard and screen reader; Human and Gauge lines in the PR. D-475: PR #1583 landed before D-463; moved to fresh carrier agent/queue/search-universal-d463 to finish D-463 acceptance (Job title, company or job link box copy, explicit empty-city notice, pasted link role name, 320/390/1280 captures). D-506 (owner, Dec 10: 'the landing page had url and search'): P0. The Dec 7 landing rebuild (517f94fab) replaced the phone box 'Company, job title or job link' with 'Search companies' on phone and desktop, and /explore still says 'Company, function or industry'. Restore on GlobalLandingHero (desktop and phone, en/es/pt-BR), GoalMobileLanding and /explore: label and placeholder 'Job title, company or job link', form aria-label not 'Company search'; the box's maxLength 120 cuts real job links, so accept a pasted https link up to 2,048 characters and send it to the job-link path untruncated (server SEARCH_QUERY_MAX 200 must not refuse a link). Ship the landing box first as its own PR if the rest of the acceptance takes longer.",
+      "epic": "D-174"
+    },
+    {
       "id": "P0-search-500",
       "title": "P0: one failing part (catalog read, gazetteer, job-link preview, a bad row) turns the whole search into a 500 that blames the person's connection",
       "row": "ROADMAP",
@@ -479,8 +546,8 @@
       "tier": 2,
       "lane": "search-jobs-index-release",
       "branch": "agent/queue/search-jobs-index-release",
-      "status": "todo",
-      "syncedTo": "D-500",
+      "status": "done",
+      "syncedTo": "D-503",
       "dependsOn": [
         "SEARCH-jobs-index",
         "SEARCH-board-conditional-reads"
@@ -722,46 +789,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in SEARCH-jobs-results-page. Rollback: JOBS_RESULTS_V2 = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
-    },
-    {
-      "id": "SEARCH-universal",
-      "title": "One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
-      "row": "D-174",
-      "packet": "docs/plans/SEARCH-universal.md",
-      "tier": 2,
-      "lane": "search-universal",
-      "branch": "agent/queue/search-universal-d463",
-      "status": "todo",
-      "syncedTo": "D-501",
-      "dependsOn": [
-        "D-174-seeker-journey-build"
-      ],
-      "owns": [
-        "client/src/pages/Explore.tsx",
-        "client/src/pages/GoalLandingV9.tsx",
-        "client/src/pages/explore/**",
-        "client/src/pages/goalLandingV9.test.tsx",
-        "docs/plans/SEARCH-universal.md",
-        "docs/plans/assignments.json",
-        "server/search.test.ts",
-        "server/search.ts",
-        "server/searchRoutes.ts",
-        "shared/landingContent.ts",
-        "shared/search.ts",
-        "client/src/pages/GoalLanding.test.tsx",
-        "client/src/pages/home.snapshotParity.test.tsx",
-        "client/src/pages/explore.test.tsx",
-        "scripts/prerender-public-pages.tsx",
-        "e2e/mobile-v2-release.e2e.ts",
-        "e2e/mobile-app-shell-release.e2e.ts",
-        "scripts/live-qa-a11y.mjs",
-        "scripts/live-qa-network.mjs",
-        "scripts/qa/bug-1948-explore-composer.mjs",
-        "scripts/qa/bug-1950-label-names.mjs",
-        "design/goal-ui/captures/**"
-      ],
-      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work. D-463 (owner, Dec 3: 'universal job title and company search', 'users can search with job titiles comapnies and urls'): the engine already answers titles, title plus city, companies and job links (/api/search, checked live Dec 3). Acceptance now: (1) the landing box (GoalLandingV9 SearchCTA) and the /explore heading, next step and input say what works: placeholder 'Job title, company or job link', button 'Search', next step 'Search a job title, a company or paste a job link'; (2) a title-plus-city search with no jobs in that city says so above the list ('No product manager jobs in Bengaluru yet. Showing other cities.'), from an explicit API field, never inferred client-side (D-441); (3) a pasted job link opens that company with the role named; (4) captures at 390, 320 and 1280, keyboard and screen reader; Human and Gauge lines in the PR. D-475: PR #1583 landed before D-463; moved to fresh carrier agent/queue/search-universal-d463 to finish D-463 acceptance (Job title, company or job link box copy, explicit empty-city notice, pasted link role name, 320/390/1280 captures).",
-      "epic": "D-174"
     },
     {
       "row": "ROADMAP",
@@ -1052,8 +1079,8 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-board-discovery.md",
       "tier": 2,
-      "status": "todo",
-      "syncedTo": "D-501",
+      "status": "done",
+      "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery-migration"
       ],
@@ -1082,6 +1109,39 @@
       "note": "Owner D-465 source scope and original ID/carrier/owns preserved under the December 4 D-200/D-223 ruling: GPT-6.1 Sol · a23a retains #2112 pure preparation plus contracts/parser/transport/durable store/Drizzle/SELECT-only readiness/orchestration. Separate SQL prerequisite supplies its missing migration carrier; verified production SQL precedes schema-dependent landing. Common Crawl URL/metadata only, durable 100 total requests/UTC month and source-wide fencing/backoff; Wikidata enumeration is source_unavailable/policy_disallowed with zero queries pending authoritative permission or an evidence-checked permissible free path. Pure Wikidata fixtures/schema may proceed; no global/full completion claim. Seven candidate providers need the additional-provider row before catalog admission. Original registry ownership remains; coordinate final mounting with integration under D-314. BOARD_DISCOVERY_ENABLED stays false; this is planning, not runtime or activation proof. D-475: PR #2112 landed pure contracts/parser before migration 0137 (#2123); moved to fresh carrier agent/queue/search-board-discovery-store to complete the 0137 Drizzle models, durable store, monthly budget/cursor and backoff."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-board-discovery.md",
+      "tier": 2,
+      "status": "todo",
+      "syncedTo": "D-504",
+      "dependsOn": [
+        "SEARCH-board-discovery-migration"
+      ],
+      "epic": "SEARCH-board-discovery",
+      "id": "SEARCH-board-discovery-runtime",
+      "lane": "search-board-discovery-runtime",
+      "branch": "agent/queue/search-board-discovery-runtime",
+      "title": "Finish the original board-discovery output the partial merge left: the durable SQL candidate store with its concurrency proof, transport composition and SELECT-only readiness (D-465, D-504)",
+      "owns": [
+        "server/boardDiscovery.ts",
+        "server/boardDiscovery.test.ts",
+        "server/boardDiscoveryStore.ts",
+        "server/boardDiscoveryStore.test.ts",
+        "shared/boardDiscovery.ts",
+        "shared/boardDiscovery.test.ts",
+        "drizzle/schema.ts",
+        "drizzle/meta/_journal.json",
+        "server/schemaReconcile.ts",
+        "server/scheduledJobRegistry.ts",
+        ".env.example",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md",
+        "docs/plans/SEARCH-board-discovery.md"
+      ],
+      "note": "D-504 fresh carrier for the original row's remaining output after PR #2170 merged its model/readiness and row/store-contract checkpoint: server/boardDiscoveryStore.ts (absent on main) with real-MySQL concurrency/replay proof, transport composition and readiness, per packet sections 5-6. Switch BOARD_DISCOVERY_ENABLED stays false; integration owns scheduler mounting."
+    },
+    {
       "id": "SEARCH-board-discovery-providers",
       "title": "Connect the four existing permitted career readers to typed ownership-proof and catalog dispatch before admitting all seven discovery providers (Base, D-465)",
       "row": "ROADMAP",
@@ -1089,8 +1149,8 @@
       "tier": 2,
       "lane": "search-board-discovery-providers",
       "branch": "agent/queue/search-board-discovery-providers",
-      "status": "todo",
-      "syncedTo": "D-501",
+      "status": "done",
+      "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery",
         "SEARCH-jobs-more-sources"
@@ -1112,7 +1172,7 @@
         "docs/plans/SEARCH-board-discovery.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Inspected exports support three catalog/index providers, not seven. Reuse Workable/Personio/Teamtailor/Recruitee through the new bounded adapter and actual fetchJobBoard dispatcher in greenhouse.ts. The exact extra careerBoards.ts/new test ownership permits factoring its existing read/pagination helper without fictitious company proof, preserving probeCareerBoard callers. Extend typed source/proof/catalog contracts with canonical regional evidence, policy/company proof, classifiers and complete-pagination/failed-partial semantics. Preserve existing three-provider behavior and cap transaction; no unrelated provider/module, guessed endpoint, flag or dependency. Discovery remains off until separate release acceptance."
+      "note": "Inspected exports support three catalog/index providers, not seven. Reuse Workable/Personio/Teamtailor/Recruitee through the new bounded adapter and actual fetchJobBoard dispatcher in greenhouse.ts. The exact extra careerBoards.ts/new test ownership permits factoring its existing read/pagination helper without fictitious company proof, preserving probeCareerBoard callers. Extend typed source/proof/catalog contracts with canonical regional evidence, policy/company proof, classifiers and complete-pagination/failed-partial semantics. Preserve existing three-provider behavior and cap transaction; no unrelated provider/module, guessed endpoint, flag or dependency. Discovery remains off until separate release acceptance. D-504: providers consume only shared/boardDiscovery.ts (on main), not the runtime store, and may land on green CI. Because JOBS_INDEX_ENABLED is live, the sweep's default proof stays Greenhouse/Ashby/Lever; the four added providers are tried only for an explicit discovery target or while BOARD_DISCOVERY_ENABLED is on, pinned by a focused test. Restore every original shared/jobCatalog.test.ts assertion."
     },
     {
       "id": "SEARCH-board-discovery-integration",
@@ -1123,9 +1183,10 @@
       "lane": "search-board-discovery-integration",
       "branch": "agent/queue/search-board-discovery-integration",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery",
+        "SEARCH-board-discovery-runtime",
         "SEARCH-board-discovery-providers",
         "SEARCH-jobs-index",
         "SEARCH-careers-site-detect"
@@ -1156,9 +1217,10 @@
       "lane": "search-board-discovery-release",
       "branch": "agent/queue/search-board-discovery-release",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery",
+        "SEARCH-board-discovery-runtime",
         "SEARCH-board-discovery-providers",
         "SEARCH-board-discovery-integration"
       ],
@@ -1243,8 +1305,8 @@
       "tier": 2,
       "lane": "search-full-description-release",
       "branch": "agent/queue/search-full-description-release",
-      "status": "todo",
-      "syncedTo": "D-501",
+      "status": "done",
+      "syncedTo": "D-503",
       "dependsOn": [
         "SEARCH-full-description"
       ],
@@ -1255,9 +1317,11 @@
         "design/goal-ui/captures/search-full-description/**",
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "client/src/pages/jobs/JobsResultsDetail.tsx",
+        "client/src/pages/jobs/JobsResultsLayout.test.tsx"
       ],
-      "note": "D-475 (5), checked through D-480: waits for the actual SEARCH-full-description runtime on its fresh carrier, not foundation-only merged PR #2280. Keep status todo and the existing output dependency; no owner-only blocker or activation is supplied by the December 9 unblock. Enable only after complete sanitization/source/cache/API/UI proof, long/fallback captures at 1280/390/320, exact required CI and canonical release acceptance plus the scoped 24 h Sentry watch. Rollback JOB_FULL_DESCRIPTION_ENABLED=false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (5), checked through D-480: waits for the actual SEARCH-full-description runtime on its fresh carrier, not foundation-only merged PR #2280. Keep status todo and the existing output dependency; no owner-only blocker or activation is supplied by the December 9 unblock. Enable only after complete sanitization/source/cache/API/UI proof, long/fallback captures at 1280/390/320, exact required CI and canonical release acceptance plus the scoped 24 h Sentry watch. Rollback JOB_FULL_DESCRIPTION_ENABLED=false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Dec 10 (Claude Code · db76): switch true in source; runtime PR #2417 merged; feature suites, MySQL 8 eligibility e2e, live Greenhouse/Ashby reads and 1280/390/320 captures pass; canonical check follows the deploy. Dec 10 live check (Claude Code · db76): #2438 live, descriptions answer 200 on skipwait.me; the 1280 capture showed text scrolling through a 16 px strip above the sticky referral step, so the row also owns the dock and its layout test for follow-up PR #2441 (sticks the dock flush, top-0)."
     },
     {
       "id": "SEARCH-dual-bar-chips",
@@ -1268,7 +1332,7 @@
       "lane": "search-dual-bar-chips",
       "branch": "agent/queue/search-dual-bar-chips",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-506",
       "dependsOn": [
         "SEARCH-universal"
       ],
@@ -1288,7 +1352,8 @@
         "client/src/pages/GoalLanding.test.tsx",
         "e2e/mobile-v2-release.e2e.ts",
         "e2e/mobile-app-shell-release.e2e.ts",
-        "design/goal-ui/captures/**"
+        "design/goal-ui/captures/**",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx"
       ],
       "note": "D-477 (1)(b). Builds atop SEARCH-universal with paired search + location pill and honest Try: chips (no D-176 availability suffixes or off-flag Meanwhile labels)."
     },
@@ -2927,8 +2992,8 @@
       "tier": 1,
       "lane": "warm-ui",
       "branch": "agent/queue/warm-ui",
-      "status": "todo",
-      "syncedTo": "D-477",
+      "status": "done",
+      "syncedTo": "D-503",
       "dependsOn": [
         "WARM-contracts"
       ],
@@ -3100,8 +3165,8 @@
       "tier": 1,
       "lane": "outcome-migration",
       "branch": "agent/queue/outcome-migration",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-503",
       "dependsOn": [
         "OUTCOME-contracts"
       ],
@@ -4386,7 +4451,7 @@
       "tier": 2,
       "lane": "share-impact-card-ui",
       "branch": "agent/queue/share-impact-card-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-480",
       "dependsOn": [],
       "owns": [
@@ -4412,7 +4477,7 @@
       "tier": 2,
       "lane": "share-impact-card-release",
       "branch": "agent/queue/share-impact-card-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-497",
       "dependsOn": [
         "SHARE-impact-card-safety",
@@ -4423,6 +4488,7 @@
         ".github/workflows/deploy-pages.yml",
         "server/configContract.test.ts",
         "e2e/impact-card.e2e.ts",
+        "e2e/impactCardStepUp.ts",
         "design/goal-ui/captures/share-impact-card/release/**",
         "docs/qa/share-impact-card.md",
         "docs/BUGFREE_GATE.md",
@@ -4934,7 +5000,7 @@
       "lane": "flywheel-supply-migration",
       "branch": "agent/queue/flywheel-supply-migration",
       "status": "todo",
-      "syncedTo": "D-473",
+      "syncedTo": "D-503",
       "dependsOn": [
         "FLYWHEEL-supply-contracts"
       ],
@@ -6401,7 +6467,7 @@
       "tier": 1,
       "lane": "reasons-coach-migration",
       "branch": "agent/queue/reasons-coach-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-477",
       "dependsOn": [
         "REASONS-coach-contracts"
@@ -6424,8 +6490,8 @@
       "tier": 1,
       "lane": "reasons-coach-durable-store",
       "branch": "agent/queue/reasons-coach-durable-store",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-480",
       "dependsOn": [
         "REASONS-coach-contracts",
         "REASONS-coach-migration"

@@ -74,6 +74,10 @@ export async function fetchJobBoard(
     const { fetchLeverJobBoard } = await import("./lever");
     return fetchLeverJobBoard(source, opts);
   }
+  if (source.provider === "workable" || source.provider === "personio" || source.provider === "teamtailor" || source.provider === "recruitee") {
+    const { fetchDiscoveryJobBoard } = await import("../boardDiscoveryProviders");
+    return fetchDiscoveryJobBoard(source, opts);
+  }
   return { ok: false, reason: "invalid_input" };
 }
 

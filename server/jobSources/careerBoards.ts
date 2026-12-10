@@ -29,23 +29,31 @@ export function careerTargets(token: string): CareerTarget[] {
   ];
 }
 export function careerTargetOf(url: string): CareerTarget | null {
-  const parsed = new URL(url);
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return null; }
   if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) return null;
   const parts = parsed.pathname.split("/").filter(Boolean);
   let token = parts[0] ?? "";
   let provider: MoreCareerProvider | undefined;
   if (parsed.hostname === "apply.workable.com" && token !== "j") provider = "workable";
   if (parsed.hostname === "ats.rippling.com") provider = "rippling";
-  for (const [kind, suffix] of [["personio", ".jobs.personio.de"], ["bamboohr", ".bamboohr.com"], ["teamtailor", ".teamtailor.com"], ["recruitee", ".recruitee.com"]] as const) {
+  for (const [kind, suffix] of [["personio", ".jobs.personio.de"], ["personio", ".jobs.personio.com"], ["bamboohr", ".bamboohr.com"], ["teamtailor", ".teamtailor.com"], ["recruitee", ".recruitee.com"]] as const) {
     if (parsed.hostname.endsWith(suffix)) { provider = kind; token = parsed.hostname.slice(0, -suffix.length); }
   }
   if (!provider || !tokenPattern.test(token)) return null;
+  if (provider === "personio") return { provider, token, boardUrl: parsed.origin };
   return careerTargets(token).find(target => target.provider === provider) ?? null;
 }
-export const careerBoardFound = (target: { provider: DiscoveredJobProvider; boardUrl: string }, board: CareerBoard, company?: DiscoveredCompanyRef): BoardProbe => ({
-  status: "found", ...target, jobs: board.jobs, ...(company ? { officialLink: true } : {}),
-  evidence: { name: board.name, website: company ? `https://${company.domain}` : board.website, jobHosts: [] },
-});
+export const careerBoardFound = (target: { provider: DiscoveredJobProvider; boardUrl: string }, board: CareerBoard, company?: DiscoveredCompanyRef): BoardProbe => {
+  const jobHosts = new Set<string>();
+  for (const job of board.jobs) {
+    try { jobHosts.add(new URL(job.applyUrl).hostname.toLowerCase()); } catch { /* Invalid links supply no host evidence. */ }
+  }
+  return {
+    status: "found", ...target, jobs: board.jobs, ...(company ? { officialLink: true } : {}),
+    evidence: { name: board.name, website: company ? `https://${company.domain}` : board.website, jobHosts: Array.from(jobHosts) },
+  };
+};
 /**
  * D-500: a first read that answers, for good, that no board is served at this address: robots.txt refuses us, the
  * feed is missing or gone, or the tenant's host redirects away (Recruitee sends every unknown tenant's robots.txt
@@ -58,6 +66,12 @@ export function noBoardHere(response: { reason: string; status?: number }): bool
   return response.reason === "http_error" && (response.status === 404 || response.status === 410);
 }
 export async function probeCareerBoard(io: BoardIo, target: CareerTarget, company: DiscoveredCompanyRef): Promise<BoardProbe> {
+  const probe = await readCareerBoard(io, target);
+  if (probe.status !== "found" || !target.officialLink) return probe;
+  return { ...probe, officialLink: true, evidence: { ...probe.evidence, website: `https://${company.domain}` } };
+}
+/** Read a complete board and its own evidence; an official link never supplies identity here. */
+export async function readCareerBoard(io: BoardIo, target: CareerTarget): Promise<BoardProbe> {
   const { provider, token, boardUrl } = target;
   if (!tokenPattern.test(token)) return { status: "failed", reason: "invalid_input" };
   // BambooHR and Rippling terms forbid automated reading (TERMS_FORBID_READING): no request, not even robots.txt.
@@ -103,6 +117,6 @@ export async function probeCareerBoard(io: BoardIo, target: CareerTarget, compan
       if (!page.ok || !("text" in page)) return { status: "failed", reason: "evidence_unavailable" };
       board.name = pageName(page.text);
     }
-    return careerBoardFound(target, board, target.officialLink ? company : undefined);
+    return careerBoardFound(target, board);
   } catch { return { status: "failed", reason: "invalid_payload" }; }
 }
