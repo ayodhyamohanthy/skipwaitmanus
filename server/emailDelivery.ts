@@ -5,7 +5,20 @@ export type TransactionalEmailInput = { to: string; subject: string; html?: stri
  * (REL-review-email-retry), so a retry can record why a send failed. It is
  * absent on success, when not configured, and on a network error or timeout.
  */
-export type TransactionalEmailResult = { sent: boolean; reason: "sent" | "not_configured" | "delivery_failed" | "suppressed"; providerStatus?: number };
+export type TransactionalEmailResult = { sent: boolean; reason: "sent" | "not_configured" | "delivery_failed" | "suppressed"; providerStatus?: number; requestId?: string };
+
+/**
+ * The provider's id for an accepted email (ZeptoMail `request_id`, Resend `id`), so a sign-in code's send line can
+ * name it (P0-email-code-server, D-491 (6)). Only a plain token is kept; an unreadable body never fails the send.
+ */
+async function providerRequestId(response: Response, field: "request_id" | "id"): Promise<string | undefined> {
+  try {
+    const body: unknown = JSON.parse(await response.text());
+    const value = body && typeof body === "object" ? (body as Record<string, unknown>)[field] : undefined;
+    return typeof value === "string" && /^[A-Za-z0-9._:-]{1,128}$/.test(value) ? value : undefined;
+  } catch { return undefined; }
+}
+const sentWith = (requestId: string | undefined): TransactionalEmailResult => requestId ? { sent: true, reason: "sent", requestId } : { sent: true, reason: "sent" };
 
 /**
  * Addresses that can never receive mail: the reviewer/demo accounts on reviewer.skipwait.me
@@ -54,7 +67,7 @@ export function createZeptoMailSender(dependencies: EmailDeliveryDependencies = 
         signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
       });
       if (!response.ok) return { sent: false, reason: "delivery_failed", providerStatus: response.status };
-      return { sent: true, reason: "sent" };
+      return sentWith(await providerRequestId(response, "request_id"));
     } catch { return { sent: false, reason: "delivery_failed" }; }
   };
 }
@@ -77,7 +90,7 @@ export function createResendSender(dependencies: EmailDeliveryDependencies = {})
         signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
       });
       if (!response.ok) return { sent: false, reason: "delivery_failed", providerStatus: response.status };
-      return { sent: true, reason: "sent" };
+      return sentWith(await providerRequestId(response, "id"));
     } catch { return { sent: false, reason: "delivery_failed" }; }
   };
 }
