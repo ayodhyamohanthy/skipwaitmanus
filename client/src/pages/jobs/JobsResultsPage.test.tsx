@@ -70,22 +70,28 @@ describe("catalog jobs goal page", () => {
     expect(apply.getAttribute("target")).toBe("_blank");
     expect(apply.getAttribute("rel")).toBe("noopener noreferrer");
     expect(screen.getByRole("link", { name: "Synthetic Co" }).getAttribute("href")).toBe("/explore/synthetic");
-    expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith("/api/jobs/results"))).toBe(true);
+    // Only public reads: the results and, since SEARCH-full-description-release, the selected job's description.
+    expect(fetchMock.mock.calls.every(([url]) => /^\/api\/jobs\/(results\?|\d+\/description$)/.test(String(url)))).toBe(true);
     expect(screen.getByRole("heading", { name: "Summary" })).toBeTruthy();
     expect(screen.getAllByText(/Request now · goes to .+ employees as they join/).length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/\d+ referrers|guaranteed referral|free referral/i);
   });
 
-  it("shows server disjunctive counts and preserves a selected zero-count option", async () => {
+  it("shows server disjunctive counts and preserves a selected zero-count location without inventing a suggestion count", async () => {
     window.history.replaceState(null, "", "/jobs?location=Paris&workMode=remote&level=2&function=Design&posted=day");
     respond(); mount();
     await screen.findByRole("heading", { name: "Summary" });
     const location = screen.getByRole("combobox", { name: /^Location/ });
-    expect(within(location).getByRole("option", { name: "London (14)" })).toBeTruthy();
-    expect(within(location).getByRole("option", { name: "Paris (0)" })).toBeTruthy();
+    expect((location as HTMLInputElement).value).toBe("Paris");
+    expect(location.getAttribute("aria-autocomplete")).toBe("list");
+    fireEvent.focus(location);
+    expect(location.getAttribute("aria-expanded")).toBe("true");
+    await screen.findByText(/suggestions are unavailable/);
+    expect((location as HTMLInputElement).value).toBe("Paris");
+    expect(screen.queryByRole("option", { name: "India (0)" })).toBeNull();
     expect(within(screen.getByRole("combobox", { name: /^Date posted/ })).getByRole("option", { name: "Past 7 days (12)" })).toBeTruthy();
     expect(within(screen.getByRole("combobox", { name: /^Work mode/ })).getByRole("option", { name: "Remote (0)" })).toBeTruthy();
-    expect(screen.getByText(/other filters applied/)).toBeTruthy();
+    expect(screen.getAllByText(/other filters applied/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Date windows overlap/)).toBeTruthy();
     expect(screen.getAllByTestId("goal-num").some(node => node.textContent === "2")).toBe(true);
     fireEvent.change(location, { target: { value: "" } });

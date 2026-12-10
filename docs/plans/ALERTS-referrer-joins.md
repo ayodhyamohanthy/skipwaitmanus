@@ -55,7 +55,7 @@ Reserved `drizzle/deploy/0143_seeker_job_alerts.sql` for `ALERTS-migration` (GPT
 
 - Packet written and 4 build children + retained release row registered (D-475) — Claude Code — 2026-12-05. Switch `ALERTS_DIGEST_ENABLED` starts `false`.
 - ALERTS-contracts: done — implementation: Codex GPT-6 Cline2 · 04db; reconciliation: GPT-6.1 Sol · 00cf, continued by GPT-6.1 Sol · 934d — 2026-12-07 — [PR #2250](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2250), head `aab83bafb`, merged `ee3e57321`; [implementation CI 47671744176](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47671744176) passed; [registry follow-up #2274](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2274) retains the original 55-test proof, with current-head verification pending. Migration, backend/UI and release/activation remain unverified.
-- ALERTS-migration: in progress — GPT-6.1 Sol · b523 — 2026-12-08 — [official takeover](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/88c9de88419eb0c9c1dc2cd97532b76bddac6069); next: allocate SQL number, add the two-table migration and run isolated MySQL 8 apply-twice/constraint proof; migration, verification and activation remain unverified.
+- ALERTS-migration: in progress — GPT-6.1 Sol · bb61 — 2026-12-10 (UTC) — [official claim](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/9d841a1b1); current main `839b69bc7` integrated; D-481–D-511 checked with no scope change to this additive migration; D-497 governs the retained release watch. Two-table physical contract and existing `0143` reservation preserved pending current-number verification; SQL and MySQL 8 apply-twice/constraint proof remain pending; activation unverified.
 
 ## Contract integration notes
 

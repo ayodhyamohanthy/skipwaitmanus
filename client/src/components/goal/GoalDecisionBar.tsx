@@ -1,6 +1,8 @@
 // GoalDecisionBar (spec §4.7): the pinned Pass | Accept bar. Keyboard opens
-// confirm steps and never commits (BRIEF.md §177,729): A focuses the accept,
-// P opens the pass picker, J/K move, 1-7 pick inside the open picker.
+// confirm steps and never commits (DESIGN.md rule 15): A and P call the same
+// intent as their buttons, so the page's accept intent must open a confirm
+// step, never accept (FIRSTVISIT-accept-confirm); J/K move, 1-7 pick inside
+// the open pass picker.
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
