@@ -228,8 +228,11 @@ export const copy = {
   },
 
   nav: {
+    label: "On this page",
     fears: "Your fears",
     rules: "Fair rules", // product
+    giveReferral: "Give a referral", // product
+    getReferred: "Get referred",
     signIn: "Sign in",
     newTab: " (opens in a new tab)",
   },
