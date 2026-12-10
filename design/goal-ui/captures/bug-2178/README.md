@@ -158,3 +158,19 @@ about 140 KB. Each candidate fix and what blocks it:
 
 Live proof stays the referrer-journey slow-4G QA run after a fix deploys. These local figures are A/B on one host,
 not production timings.
+
+## Dec 10 2026, 21:05 UTC (Claude Code · db76): a returning referrer's /inbox starts its bundle at page load
+
+Commit `954275ea0`. index.html now starts `/api/referrer/home-bundle?parts=inbox` at page load on `/inbox`, the way it already does for `/referrer-home`, and only in a browser where a verified referrer bundle loaded before (the existing `sw-home-prefetch-ok` hint; a verified inbox bundle now sets it too, a 401/403 clears it). The inbox reads that answer once for its rows and seeds the access check with its verified verdict, so the referring side opens when sign-in answers. It is used only for a cookie-only session (no WorkOS token) and only within 15 s. A seeker or signed-out visitor never has the hint, so nothing protected is sent before the access check for them (BUG-2089 holds).
+
+Same harness, host, fixture and slow-4G profile; build receipt under `repro-20261210T210137Z-2401/tmp/`. `capture.mjs` gained a fifth argument, `hint`, that stores the hint the way a returning referrer's browser holds it; without it the original "nothing protected before access" assertion is unchanged.
+
+| Run | Review usable (ms) | LCP (ms) | Verdict |
+|---|---|---|---|
+| Before (main, earlier today) | 5,898 · 5,529 · 5,434 | 4,056 · 3,740 · 3,624 | red |
+| After, returning referrer (`hint`) | 4,381 · 4,117 · 4,155 | 3,860 · 3,584 · 3,636 | green ×3 |
+| After, no hint | 5,371 · 5,365 | 3,592 · 3,524 | red ×2 (unchanged path) |
+
+In the `hint` runs the only protected read before access is the one page-load inbox bundle, and no second bundle request follows; in the no-hint runs no protected read precedes access.
+
+**What this does not fix yet.** Live QA's referrer journey signs in through `/api/auth/reviewer/sign-in` and opens no page before its slow-4G checks, and each slow check starts a new context from that storage, so its `/inbox` check runs without the hint and still measures the no-hint path (about 5.4 s). A real referrer's browser holds the hint after its first referrer page. To make the first visit after sign-in fast too, the next step is a server answer that removes one round trip for everyone: `GET /api/company-referrals/access` returning the inbox lists in the same response when the request would pass the D-057 referrer session gate, using the gate's own check rather than a copy, with a cross-session privacy test (a seeker or personal-login session gets the verdict only, never rows). That touches the referrer session gate's boundary, so it is a separate, Tier 1 change.
