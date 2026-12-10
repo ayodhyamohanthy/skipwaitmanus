@@ -326,6 +326,50 @@
       "note": "Registered Dec 10 2026 by Claude Code · db76 (D-200). CI run 48483314419 (PR #2441) failed e2e journeys at the Playwright dependency install on an ubuntu-26.04 runner; every Playwright job runs the same step, so the failure rate grows with GitHub's rollout and would redden main and the release checks. Placed above the open P0 rows because a red Playwright job holds every landing, theirs included."
     },
     {
+      "id": "SEARCH-universal",
+      "title": "P0: One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
+      "row": "D-174",
+      "packet": "docs/plans/SEARCH-universal.md",
+      "tier": 2,
+      "lane": "search-universal",
+      "branch": "agent/queue/search-universal-d463",
+      "status": "todo",
+      "syncedTo": "D-506",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/explore/**",
+        "client/src/pages/goalLandingV9.test.tsx",
+        "docs/plans/SEARCH-universal.md",
+        "docs/plans/assignments.json",
+        "server/search.test.ts",
+        "server/search.ts",
+        "server/searchRoutes.ts",
+        "shared/landingContent.ts",
+        "shared/search.ts",
+        "client/src/pages/GoalLanding.test.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "e2e/mobile-v2-release.e2e.ts",
+        "e2e/mobile-app-shell-release.e2e.ts",
+        "scripts/live-qa-a11y.mjs",
+        "scripts/live-qa-network.mjs",
+        "scripts/qa/bug-1948-explore-composer.mjs",
+        "scripts/qa/bug-1950-label-names.mjs",
+        "design/goal-ui/captures/**",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "shared/landingContentEs.ts",
+        "shared/landingContentPtBr.ts",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "shared/landingGlobalTrust.test.ts"
+      ],
+      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work. D-463 (owner, Dec 3: 'universal job title and company search', 'users can search with job titiles comapnies and urls'): the engine already answers titles, title plus city, companies and job links (/api/search, checked live Dec 3). Acceptance now: (1) the landing box (GoalLandingV9 SearchCTA) and the /explore heading, next step and input say what works: placeholder 'Job title, company or job link', button 'Search', next step 'Search a job title, a company or paste a job link'; (2) a title-plus-city search with no jobs in that city says so above the list ('No product manager jobs in Bengaluru yet. Showing other cities.'), from an explicit API field, never inferred client-side (D-441); (3) a pasted job link opens that company with the role named; (4) captures at 390, 320 and 1280, keyboard and screen reader; Human and Gauge lines in the PR. D-475: PR #1583 landed before D-463; moved to fresh carrier agent/queue/search-universal-d463 to finish D-463 acceptance (Job title, company or job link box copy, explicit empty-city notice, pasted link role name, 320/390/1280 captures). D-506 (owner, Dec 10: 'the landing page had url and search'): P0. The Dec 7 landing rebuild (517f94fab) replaced the phone box 'Company, job title or job link' with 'Search companies' on phone and desktop, and /explore still says 'Company, function or industry'. Restore on GlobalLandingHero (desktop and phone, en/es/pt-BR), GoalMobileLanding and /explore: label and placeholder 'Job title, company or job link', form aria-label not 'Company search'; the box's maxLength 120 cuts real job links, so accept a pasted https link up to 2,048 characters and send it to the job-link path untruncated (server SEARCH_QUERY_MAX 200 must not refuse a link). Ship the landing box first as its own PR if the rest of the acceptance takes longer.",
+      "epic": "D-174"
+    },
+    {
       "id": "P0-search-500",
       "title": "P0: one failing part (catalog read, gazetteer, job-link preview, a bad row) turns the whole search into a 500 that blames the person's connection",
       "row": "ROADMAP",
@@ -745,46 +789,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in SEARCH-jobs-results-page. Rollback: JOBS_RESULTS_V2 = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
-    },
-    {
-      "id": "SEARCH-universal",
-      "title": "One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
-      "row": "D-174",
-      "packet": "docs/plans/SEARCH-universal.md",
-      "tier": 2,
-      "lane": "search-universal",
-      "branch": "agent/queue/search-universal-d463",
-      "status": "todo",
-      "syncedTo": "D-501",
-      "dependsOn": [
-        "D-174-seeker-journey-build"
-      ],
-      "owns": [
-        "client/src/pages/Explore.tsx",
-        "client/src/pages/GoalLandingV9.tsx",
-        "client/src/pages/explore/**",
-        "client/src/pages/goalLandingV9.test.tsx",
-        "docs/plans/SEARCH-universal.md",
-        "docs/plans/assignments.json",
-        "server/search.test.ts",
-        "server/search.ts",
-        "server/searchRoutes.ts",
-        "shared/landingContent.ts",
-        "shared/search.ts",
-        "client/src/pages/GoalLanding.test.tsx",
-        "client/src/pages/home.snapshotParity.test.tsx",
-        "client/src/pages/explore.test.tsx",
-        "scripts/prerender-public-pages.tsx",
-        "e2e/mobile-v2-release.e2e.ts",
-        "e2e/mobile-app-shell-release.e2e.ts",
-        "scripts/live-qa-a11y.mjs",
-        "scripts/live-qa-network.mjs",
-        "scripts/qa/bug-1948-explore-composer.mjs",
-        "scripts/qa/bug-1950-label-names.mjs",
-        "design/goal-ui/captures/**"
-      ],
-      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work. D-463 (owner, Dec 3: 'universal job title and company search', 'users can search with job titiles comapnies and urls'): the engine already answers titles, title plus city, companies and job links (/api/search, checked live Dec 3). Acceptance now: (1) the landing box (GoalLandingV9 SearchCTA) and the /explore heading, next step and input say what works: placeholder 'Job title, company or job link', button 'Search', next step 'Search a job title, a company or paste a job link'; (2) a title-plus-city search with no jobs in that city says so above the list ('No product manager jobs in Bengaluru yet. Showing other cities.'), from an explicit API field, never inferred client-side (D-441); (3) a pasted job link opens that company with the role named; (4) captures at 390, 320 and 1280, keyboard and screen reader; Human and Gauge lines in the PR. D-475: PR #1583 landed before D-463; moved to fresh carrier agent/queue/search-universal-d463 to finish D-463 acceptance (Job title, company or job link box copy, explicit empty-city notice, pasted link role name, 320/390/1280 captures).",
-      "epic": "D-174"
     },
     {
       "row": "ROADMAP",
@@ -1328,7 +1332,7 @@
       "lane": "search-dual-bar-chips",
       "branch": "agent/queue/search-dual-bar-chips",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-506",
       "dependsOn": [
         "SEARCH-universal"
       ],
@@ -1348,7 +1352,8 @@
         "client/src/pages/GoalLanding.test.tsx",
         "e2e/mobile-v2-release.e2e.ts",
         "e2e/mobile-app-shell-release.e2e.ts",
-        "design/goal-ui/captures/**"
+        "design/goal-ui/captures/**",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx"
       ],
       "note": "D-477 (1)(b). Builds atop SEARCH-universal with paired search + location pill and honest Try: chips (no D-176 availability suffixes or off-flag Meanwhile labels)."
     },
