@@ -326,6 +326,30 @@
       "note": "Registered Dec 10 2026 by Claude Code · db76 (D-200). CI run 48483314419 (PR #2441) failed e2e journeys at the Playwright dependency install on an ubuntu-26.04 runner; every Playwright job runs the same step, so the failure rate grows with GitHub's rollout and would redden main and the release checks. Placed above the open P0 rows because a red Playwright job holds every landing, theirs included."
     },
     {
+      "id": "P0-catalog-sync-overdue",
+      "title": "P0: the hourly job-catalog-sync has not succeeded in 3 hours on live (light 6 red, every landing held); find the failing run and fix it",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "p0-catalog-sync-overdue",
+      "branch": "agent/queue/p0-catalog-sync-overdue",
+      "status": "todo",
+      "syncedTo": "D-506",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/",
+        "server/scheduledJobRunner.ts",
+        "server/scheduledJobRunner.test.ts",
+        "server/scheduledJobRegistry.ts",
+        "server/scheduledJobsRoutes.ts",
+        "e2e/catalog-sync-scale.e2e.ts",
+        "e2e/job-catalog-sync.e2e.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.4. Read the admin job row and Sentry first, reproduce as a failing test, fix the cause; never weaken the overdue rule or the window. If the web release SHA changes before this lands, update the line below to the new live web SHA.\nFixes release: 893127bf6073e60775aa37f93a4daa877af60adb",
+      "epic": "JOBS-engine"
+    },
+    {
       "id": "SEARCH-universal",
       "title": "P0: One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
       "row": "D-174",
