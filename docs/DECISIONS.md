@@ -3130,3 +3130,45 @@ change is authorized here.
 This is a technical routing ruling under D-200/D-373 (6), not a new product
 decision or D-ID. Preserve the task's status, lane, carrier, dependencies and
 `syncedTo: D-480`. Affects task: GROWTH-activation-metric.
+
+## December 10 supply-migration prerequisite recovery (D-200/D-373 (6))
+
+Official unblock `Codex GPT-6 · 278a` checked main
+`6377d88fa4567cc9f7689992b2d4d402c3630240`, the existing SQL-first
+[PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357)
+(`337520acb133b72ef13d59500aeb2eb6120191ce`), its packet checkpoints and
+Cline · 50ac's blocked report. The old required-E2E failure occurred during
+0137 preparation, before the supply migration or application started.
+
+The shared repair is already on main: source `d7b4eb2f7`, merged by
+[PR #2383](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2383) as
+`f81e12ab9bc079a7685a4fb6d4a3d3c705da0529`. Exact main
+[CI 48496397727](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48496397727/job/148979622534)
+was read directly: 0137 applies in run 1, all 73 migrations apply, run 2
+applies zero, the database becomes ready and 427 journeys pass. The drift
+summary includes warnings for existing reasons-coach enum rendering; it is
+not described as a warning-free schema comparison. The historical 0137
+failure no longer holds `FLYWHEEL-supply-migration`. Rating: 9/10; current
+main proof removes redundant waiting, but cannot prove an older candidate.
+
+The next legitimate builder keeps #2357 and its history, merges current
+main, resolves its actual conflicts and passes required CI on the resulting
+head, including the existing supply migration scenarios. Do not modify
+immutable 0137 or duplicate its generator repair. SQL 0141 remains absent
+from main; its candidate SHA-256 is
+`343b06b20007fb60c5898d06d26161cf207f25e0bc23b6af596c803083b74085`.
+Recheck its filename against current main and open migration carriers before
+landing. Preserve the packet's SQL-first order: verified production
+filename/checksum/application receipt precedes unconditional Drizzle model
+and readiness requirements. After a SQL-only merge, keep the row `todo` on
+a fresh carrier for the remaining model/reconcile work (D-373 (6)).
+
+This routing ruling changes no reward, money, identity, privacy, legal text,
+source code or switch. `SUPPLY_REWARD_V2_ENABLED=false`; production 0141
+application, resulting-head CI and model/readiness completion remain
+unverified. Preserve the row's lane, dependency and current implementation
+carrier; advance only its `syncedTo` to D-503 after reading D-474–D-503.
+Those newer entries do not change the D-473 storage contract. D-497 removes
+calendar/watch waits, never migration compatibility or proof requirements.
+No new D-ID or owner-reserved decision is introduced.
+Affects task: FLYWHEEL-supply-migration.
