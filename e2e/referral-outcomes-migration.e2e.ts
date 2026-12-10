@@ -60,6 +60,7 @@ interface ForeignKeyRow extends RowDataPacket { name: string; columnName: string
 interface CheckRow extends RowDataPacket { name: string; clause: string; enforced: string }
 interface DefinitionRow extends RowDataPacket { "Create Table": string }
 interface SnapshotRow extends RowDataPacket { bytes: string }
+interface RoleRow extends RowDataPacket { reporterRole: string }
 interface ReportRow extends RowDataPacket { id: number; shareWithPartner: number; includeInCompanyCounts: number; value: string | null }
 interface Report {
   requestId: number; acceptEventId: number; reporterPersonId: number; actorUserId: number; reporterRole: "seeker" | "referrer";
@@ -175,11 +176,17 @@ test("consent defaults to false and no database default supplies time, operation
     const [rows] = await db.query<ReportRow[]>(`SELECT id,shareWithPartner,includeInCompanyCounts,value FROM ${TABLE}`);
     expect(rows).toEqual([{ id: 1, shareWithPartner: 0, includeInCompanyCounts: 0, value: "offer" }]);
     const full = "requestId,acceptEventId,reporterPersonId,actorUserId,reporterRole,operationId,bodyHash,revision,createdAt".split(",");
-    for (const omitted of ["createdAt", "operationId", "bodyHash", "revision", "reporterRole", "actorUserId"]) {
+    for (const omitted of ["createdAt", "operationId", "bodyHash", "revision", "actorUserId"]) {
       const columns = full.filter(column => column !== omitted);
       const values: Record<string, string | number> = { requestId: 1, acceptEventId: 1, reporterPersonId: 2, actorUserId: 2, reporterRole: "seeker", operationId: operation(9), bodyHash: "c".repeat(64), revision: 3, createdAt: AT };
       await expect(db.execute(`INSERT INTO ${TABLE} (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`, columns.map(column => values[column] ?? null)), omitted).rejects.toMatchObject({ code: "ER_NO_DEFAULT_FOR_FIELD" });
     }
+    // MySQL gives a NOT NULL ENUM its first member when the column is omitted, so the
+    // locked reporterRole would silently read 'seeker'. OUTCOME-storage must always
+    // bind reporterRole from the verified actor; this pin makes the behaviour visible.
+    await db.execute(`INSERT INTO ${TABLE} (requestId,acceptEventId,reporterPersonId,actorUserId,operationId,bodyHash,revision,value,createdAt) VALUES (1,1,2,2,?,?,1,'offer',?)`, [operation(8), "d".repeat(64), AT]);
+    const [roles] = await db.query<RoleRow[]>(`SELECT reporterRole FROM ${TABLE} WHERE operationId=?`, [operation(8)]);
+    expect(roles).toEqual([{ reporterRole: "seeker" }]);
   });
 });
 
@@ -193,14 +200,14 @@ test("the four checks refuse a zero revision, non-boolean flags, consent on a re
       { reporterRole: "referrer", value: "hired", includeInCompanyCounts: 1 },
       { value: "no_news", includeInCompanyCounts: 1 },
     ];
-    for (const [n, changes] of invalid.entries()) await expect(report(db, { operationId: operation(100 + n), ...changes }), JSON.stringify(changes)).rejects.toMatchObject({ code: "ER_CHECK_CONSTRAINT_VIOLATED" });
+    for (const [n, changes] of Array.from(invalid.entries())) await expect(report(db, { operationId: operation(100 + n), ...changes }), JSON.stringify(changes)).rejects.toMatchObject({ code: "ER_CHECK_CONSTRAINT_VIOLATED" });
     const valid: Array<Partial<Report>> = [
       { value: "referred", includeInCompanyCounts: 1, shareWithPartner: 1 },
       { reporterRole: "referrer", reporterPersonId: 2, value: "hired", shareWithPartner: 1 },
       { revision: 2, value: null },
       { revision: 3, value: "no_news", shareWithPartner: 1 },
     ];
-    for (const [n, changes] of valid.entries()) await report(db, { operationId: operation(200 + n), ...changes });
+    for (const [n, changes] of Array.from(valid.entries())) await report(db, { operationId: operation(200 + n), ...changes });
     const [rows] = await db.query<ReportRow[]>(`SELECT id FROM ${TABLE}`);
     expect(rows).toHaveLength(valid.length);
   });
@@ -225,7 +232,7 @@ test("foreign keys refuse unknown parents and each parent's deletion removes onl
   await isolatedDatabase(async db => {
     await db.query(migration());
     for (const [, column] of FOREIGN_KEYS) await expect(report(db, { [column]: 999 })).rejects.toMatchObject({ code: "ER_NO_REFERENCED_ROW_2" });
-    for (const [n, [, column, parent]] of FOREIGN_KEYS.entries()) {
+    for (const [n, [, column, parent]] of Array.from(FOREIGN_KEYS.entries())) {
       await report(db, { [column]: 2, operationId: operation(300 + n), revision: 10 + n });
       await report(db, { operationId: operation(400 + n), revision: 20 + n });
       await db.query(`DELETE FROM \`${parent}\` WHERE id=2`);
@@ -247,7 +254,7 @@ const DRIFTS: ReadonlyArray<readonly [string, string]> = [
   ["a different operation id collation", `ALTER TABLE ${TABLE} MODIFY operationId CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL`],
   ["a consent default of true", `ALTER TABLE ${TABLE} ALTER shareWithPartner SET DEFAULT 1`],
   ["a different table collation", `ALTER TABLE ${TABLE} DEFAULT COLLATE utf8mb4_0900_ai_ci`],
-  ["a restricting foreign key", `ALTER TABLE ${TABLE} DROP FOREIGN KEY outcome_actor_fk, ADD CONSTRAINT outcome_actor_fk FOREIGN KEY (actorUserId) REFERENCES users (id) ON DELETE RESTRICT`],
+  ["a restricting foreign key", `ALTER TABLE ${TABLE} DROP FOREIGN KEY outcome_actor_fk; ALTER TABLE ${TABLE} ADD CONSTRAINT outcome_actor_fk FOREIGN KEY (actorUserId) REFERENCES users (id) ON DELETE RESTRICT`],
   ["an extra index", `ALTER TABLE ${TABLE} ADD KEY outcome_created_idx (createdAt)`],
   ["a reordered index", `ALTER TABLE ${TABLE} DROP INDEX outcome_latest_idx, ADD KEY outcome_latest_idx (requestId, reporterPersonId, acceptEventId, id)`],
   ["an invisible index", `ALTER TABLE ${TABLE} ALTER INDEX outcome_actor_idx INVISIBLE`],
