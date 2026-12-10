@@ -499,6 +499,6 @@ SHARE-migration: in progress — GPT-6.1 Sol · 13ce — 2026-12-02 — draft PR
 
 SHARE-contracts: implemented — GPT-6.1 Sol · e707 — 2026-12-01 — `agent/queue/share-contracts`; strict public/owner/persistence schemas and locked DDL, 103 contract tests plus typecheck/build/guards pass; migration, runtime integration and feature release remain unverified/off.
 
-SHARE-storage: blocked — Cline GPT-6 · fef1 — 2026-12-09 — takeover `4d25880d8`, current-main integration `b822b89e9`; §3.1.2/December 9 probe reproduces missing exact-preview/original-publication binding in the locked contracts. Technical contract/additive-migration disposition required; #2158 remains completed contract history, runtime/MySQL/CI/live acceptance unverified and sharing off.
+SHARE-storage: blocked — ZCode GPT-6.1 Sol · 7565 — 2026-12-11 — PR #2377; prior question [#2158 comment 7482803021](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2158#issuecomment-7482803021); verified missing exact-preview/durable original-publication binding; runtime/MySQL/live unverified, sharing off.
 
 SHARE-api: prerequisite recovery — GPT-6.1 Sol · d2e7 — 2026-12-08 — official claim `d77307463`, branch `agent/queue/share-api`; separate docs-only recovery preserves #2158 and restores the unfinished storage carrier, no API/stub or runtime proof supplied; exact-preview/publication binding and complete storage remain required, sharing off.
