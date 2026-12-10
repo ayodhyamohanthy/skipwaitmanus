@@ -48,12 +48,13 @@ The user's standing instruction (2026-12-10): https://github.com/ayodhyamohanthy
 
 ## Working on the SkipWait repo itself from this sandbox
 
-Learned on 2026-12-10 while building `PICKER-priority` (PR #2477). The sandbox disk is temporary, so everything below outside `/home/user/workspace` has to be recreated after a replacement.
+Learned on 2026-12-10 while building `PICKER-priority` (PR #2477, merged into `main` as `e9cdb37f1` the same day). The sandbox disk is temporary, so everything below outside `/home/user/workspace` has to be recreated after a replacement.
 
 - Clone outside the workspace (`/home/user/skipwait-repo`, `git clone --filter=blob:none`; about 500 MB checked out) and give each task its own worktree, as the picker prints. Never put the clone inside the workspace: the sync would mirror it.
 - `pnpm` comes from corepack: `corepack enable --install-directory /home/user/.local/bin pnpm`, then `pnpm install --frozen-lockfile` (about 10 s).
 - The picker needs `GH_TOKEN` (take it from `GITHUB_TOKEN` in `backend/.env`, never print it) and a git credential helper that reads the same file. It claims by pushing a marker branch; keep the session name it prints (this session was `Claude Code · 21dd`).
 - Read `docs/BRIEF.md`, `AGENTS.md`, `docs/BUILD_CONTINUITY.md` and `docs/DELEGATION.md` section 4 first. Tests first, one step per commit, push after every commit, merge `origin/main` with a merge commit (never rebase or force-push), open the pull request, and let required CI decide.
 - `pnpm vitest run scripts/` takes about 2.5 minutes here. The full suite (1,131 files) has one worker on this 2-core machine and takes about an hour, so run the affected files locally and let CI run the whole suite; say so in the pull request.
-- While the live release has a red light, landings are held except its registered fix (D-212): open the pull request, do not turn on auto-merge, and report it.
+- While the live release has a red light, landings are held except its registered fix (D-212): open the pull request, do not turn on auto-merge, and report it. PR #2477 landed during such a hold only because the owner said "land now" for it; ask again each time.
+- GitHub merges only a branch that is up to date with `main`: when `main` has moved, merge it in, push, wait for CI on the new commit, then land (auto-merge with a merge commit does this the moment the checks pass).
 - The token can push branches and open pull requests. It cannot read branch protection.
