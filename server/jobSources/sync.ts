@@ -211,6 +211,7 @@ export function createJobCatalogSync(
     const started = clock();
     let processed = 0;
     let failed = 0;
+    let attempted = 0;
     let firstError: unknown;
     const fail = (error: unknown, source: CatalogSourceRow) => {
       failed += 1;
@@ -236,6 +237,7 @@ export function createJobCatalogSync(
           if (wait > 0) await sleep(wait);
         }
         lastRequestAt = Date.now();
+        attempted += 1;
         let board: CatalogBoardRead;
         try {
           board = await read(source);
@@ -266,6 +268,12 @@ export function createJobCatalogSync(
     };
     await Promise.all(Array.from(lanes.values(), runLane));
     await writers.idle();
-    return { processed, failed, ...(firstError === undefined ? {} : { firstError }) };
+    // P0-catalog-sync-overdue (JOBS-engine §3.4): each board's failure is already kept on its own source row (the last
+    // good list for a day, then failing; a 429/403 leaves the provider for the next run). Hundreds of boards are read
+    // each hour since the jobs-index release, so one bad board must not fail the run: the run fails only when every
+    // board it tried failed (nothing could be read, or every provider refused) or it throws (a store error).
+    const cause = firstError === undefined ? {} : { firstError };
+    if (attempted > 0 && failed >= attempted) return { processed, failed, ...cause };
+    return { processed, failed: 0, ...(failed > 0 ? { itemFailures: failed } : {}), ...cause };
   };
 }
