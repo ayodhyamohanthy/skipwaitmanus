@@ -88,3 +88,7 @@ No server, schema or money change. The passkey server routes exist.
 - win: signed in within 2 seconds, from the second visit
 - trust: the OS's own sheet, nothing to remember
 - return: the fastest door is the one we offer first
+
+## Status
+
+- AUTH-passkey-first: in progress — GPT-6.1 Sol · bb47 — 2026-12-11 — branch agent/queue/auth-passkey-first.
