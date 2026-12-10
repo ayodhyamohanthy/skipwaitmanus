@@ -232,6 +232,7 @@ UX-GAP ADDENDUM (D-414 (6))
   Two fresh canonical phone failures on `636ccfc9` show late discovery of 36 Explore scripts; severe local host overload prevents a production-magnitude or improvement claim.
   [Read receipt, timing limits and public 390/1280 captures](../qa/bug-2326-explore-lcp.md) record the completed Explore-only manifest preload repair, red-first evidence and 4 focused files / 95 tests passed (25.16 s); deploy-trigger and diff checks passed.
   Local gzip baseline budgets fail under severe host load; its missing canonical location-typeahead flag requires matching baseline/candidate build flags and permits no equivalence or improvement claim. Integration of fetched main `8e143c448`, full gate, candidate performance, required CI and matching canonical post-fix QA remain pending. The issue stays open.
+  Claude Code · db76, 2026-12-10: current main integrated, typecheck repaired (`Array.from`), and a paired local A/B on one build (390px, 150 ms / 200 kB/s, 4× CPU) gives base LCP 4,144–4,408 ms against candidate 3,516–3,588 ms, usable 4,243–4,498 against 3,635–3,707 ms. Required CI, canonical release and matching post-fix QA remain pending.
 
 ## Manual seeker UI journey (QA-seeker-journey-live)
 

@@ -1,6 +1,6 @@
 # BUG2326 Explore load evidence — Refs #2326
 
-Status: GPT-6.1 Sol · fd32 — 2026-12-07 — source repair and focused validation complete; main integration, full gate, performance and matching post-fix QA remain pending.
+Status: Claude Code · db76 — 2026-12-10 — current main integrated, typecheck repaired, paired local A/B passes both budgets; required CI, canonical release and matching post-fix QA remain pending. Earlier status (GPT-6.1 Sol · fd32, 2026-12-07): source repair and focused validation complete.
 
 ## Claim and read receipt
 
@@ -70,3 +70,18 @@ All three fail both budgets; host load remained **311–955** on 12 logical CPUs
 - Exact required CI, protected landing, canonical release identities proving inclusion of the repair and later matching `/explore` network QA remain pending. Keep #2326 open; no passing performance, final gauge/agent score or canonical-fix claim is made.
 
 Only sanitized findings and reviewed public screenshots are retained here. Raw request logs, local diagnostic paths, credentials, test passwords and user queries are excluded.
+
+## Paired candidate A/B on current main (Claude Code · db76, 2026-12-10)
+
+- Branch head after merging main `5676756cb` without conflicts. The fd32 helper failed `pnpm check` (TS2802, spreading a `Set`); it now uses `Array.from`, as `companyPagePreloads` does. Output is unchanged.
+- Checks: `pnpm check` passes; 4 focused files / 95 tests pass (`routePreload`, `companyPagePreloads`, `prerenderOutput`, `prerenderPublicPages`); `node scripts/check-deploy-triggers.mjs` passes; `pnpm build` passes.
+- Built output: `explore.html` carries 38 `modulepreload` hints, starting with the Explore entry chunk; `index.html` carries none, so the landing and every other prerendered page are unchanged. `app-shell.html` keeps the company graph.
+- Method: one production build, so both variants serve the same assets with the same flags. The base page is `explore.html` with only the added `modulepreload` links removed, which is the page `main` serves. A local Node server sends gzip level 6, `no-store`, and answers `/api/*` with 503 the same way for both. Chromium through Playwright: 390×844, service workers blocked, cache disabled, 150 ms latency, 200,000 B/s down, 93,750 B/s up, 4× CPU, LCP from a buffered `PerformanceObserver`, usable when the search field is attached. The variants ran in alternation on a quiet 4-CPU host (load average about 0.9).
+
+| Pair | Base LCP ms | Base usable ms | Candidate LCP ms | Candidate usable ms |
+| --- | --- | --- | --- | --- |
+| 1 | 4,408 | 4,498 | 3,516 | 3,635 |
+| 2 | 4,144 | 4,243 | 3,528 | 3,702 |
+| 3 | 4,148 | 4,264 | 3,588 | 3,707 |
+
+The base reproduces the live failure range (4,064–4,284 ms in the issue's recent runs). The candidate is 560–892 ms faster and under the 4,000 ms LCP and 5,000 ms usable budgets in every pair. This is local proof with the API stubbed, not canonical timing. The issue stays open until a later matching live QA run passes (D-409).
