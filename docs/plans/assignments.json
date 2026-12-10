@@ -333,7 +333,7 @@
    "tier": 2,
    "lane": "p0-catalog-sync-overdue",
    "branch": "agent/queue/p0-catalog-sync-overdue",
-   "status": "todo",
+   "status": "done",
    "syncedTo": "D-506",
    "dependsOn": [],
    "owns": [
