@@ -5252,6 +5252,8 @@
     "drizzle/schema.ts",
     "server/schemaReconcile.ts",
     "server/supplyRewardMigration.test.ts",
+    "e2e/supply-reward-migration.e2e.ts",
+    "docs/plans/DECISION-REVIEW.md",
     "docs/plans/FLYWHEEL.md",
     "docs/plans/assignments.json"
    ],
