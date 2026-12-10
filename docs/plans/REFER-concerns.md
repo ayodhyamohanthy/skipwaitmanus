@@ -29,4 +29,4 @@ Review at 200 answers. Referring stays free, so no revenue moves.
 ## Status
 
 - `REFER-fears-signin`: todo
-- `REFER-honest-vouch`: todo
+- `REFER-honest-vouch`: in progress — GPT-6.1 Sol · dea9 — 2026-12-11 — branch `agent/queue/refer-honest-vouch`; acceptance, migration, tests and release unverified.
