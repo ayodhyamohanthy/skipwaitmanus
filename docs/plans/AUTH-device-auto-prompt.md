@@ -29,5 +29,5 @@ Create a free Google Cloud OAuth web client ID for One Tap with authorised origi
 
 ## Status
 
-- `AUTH-device-auto-prompt`: todo
+- `AUTH-device-auto-prompt`: in progress — GPT-6.1 Sol · 2c55 — 2026-12-11 — branch agent/queue/auth-device-auto-prompt
 - `AUTH-device-auto-prompt-release`: todo
