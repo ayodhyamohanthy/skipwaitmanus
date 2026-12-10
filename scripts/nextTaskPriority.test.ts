@@ -311,6 +311,19 @@ describe("the picker hands out the highest level with eligible work first (D-509
     expect(ahead).toMatchObject({ kind: "build", task: { id: "NAMED" }, ahead: ["BASE"], priority: { level: "P1" } });
   });
 
+  it("your own landing that waits for the landing slot is still the answer, not lower-level work", () => {
+    // ME built the P0 row, its pull request is green and ME lands it, but another session holds the landing slot.
+    const tasks = [task("PLAIN"), p0("BROKEN")];
+    const slot = { tipMs: NOW - 0.2 * HOUR, merged: false, markers: [{ verb: "Land claim", id: "ELSEWHERE", who: OTHER }] };
+    const mine: [string, object][] = [["agent/queue/broken", claimBy(ME, "BROKEN", 1)]];
+    const pr: [string, string][] = [["agent/queue/broken", "https://github.com/o/r/pull/9"]];
+    const waiting = pick(tasks, { claimant: ME, branches: [...mine, ["agent/queue/landing", slot]], prs: pr, prCi: [["agent/queue/broken", "green"]] });
+    expect(waiting).toMatchObject({ kind: "wait", landing: true, holder: OTHER });
+    // With the slot free, the landing is handed back before the P2 build.
+    expect(pick(tasks, { claimant: ME, branches: mine, prs: pr, prCi: [["agent/queue/broken", "green"]] }))
+      .toMatchObject({ kind: "continue", of: "land", task: { id: "BROKEN" }, priority: { level: "P0" } });
+  });
+
   it("writes a parked dependency's packet before its dependent is built ahead", () => {
     const tasks = [task("NEEDS", { dependsOn: ["PACKET"] }), task("PACKET", { status: "architect", packet: null })];
     expect(outcome(pick(tasks, { claimant: ME }))).toEqual({ kind: "architect", id: "PACKET" });

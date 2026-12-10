@@ -70,13 +70,18 @@ A row at `architect` is P3. Writing its packet, continuing it and landing its pa
 
 ## Evidence
 
-- **Tests first.** `scripts/nextTaskPriority.test.ts` failed with `Cannot find module './nextTaskPriority.mjs'`, then 18 of its 39 tests failed against the unchanged picker, for example `expected { kind: 'takeover', id: 'HALF' } to deeply equal { kind: 'build', id: 'BROKEN' }`. All 39 pass now, among them a P2 row above a P0 row in the array and one run of the CLI in a temporary clone.
-- **Suite.** `pnpm vitest run scripts/`: 137 files, 3,230 tests, all passing.
+- **Tests first.** `scripts/nextTaskPriority.test.ts` failed with `Cannot find module './nextTaskPriority.mjs'`, then 18 of its 39 tests failed against the unchanged picker, for example `expected { kind: 'takeover', id: 'HALF' } to deeply equal { kind: 'build', id: 'BROKEN' }`. A 40th pins the landing-slot wait. All 40 pass now, among them a P2 row above a P0 row in the array and one run of the CLI in a temporary clone.
+- **Suite.** `pnpm vitest run scripts/`: 137 files, 3,231 tests, all passing.
 - **Live queue, read-only, Dec 10 2026.**
   - Before (the picker on main `839b69bc`, 19:40 UTC): a new session was handed `TAKE OVER ALERTS-migration` while `P0-referrer-prefs-prompt` and `AUDIT-domain-family-routing` had no holder.
   - With this change (20:10 UTC): `--status` reads `Priority (D-509): P0 4 · P1 180 · P2 28 · P3 3 open.` All four P0 rows had a holder by then, so both pickers handed the same P1 pending stage, and the pick now prints `Priority P1 (needed by P1 PREP-ui-release)`.
 - **What the counts say.** P0 is sharp: 4 rows, all live breakage. P1 holds 180 of the 215 open rows: 138 named by a decision of the last 14 days (101 decisions fall in that window), 41 needed by one of those and 1 release with its builds done. P1 against P2 therefore orders little today, and inside P1 the order is the list order. D-509 foresaw this ("the 14-day decision rule can crowd P1") and left it to the next decision review. This row changes no rule.
+- **Measured for that review**, on the 273 rows whose status was not `done` (the board counts fewer, because a merged row still marked `todo` is done there):
+  - A shorter window barely moves P1: 14 days 237, 7 days 219, 3 days 198, 1 day 193.
+  - A few sweeping decisions fill it: D-497 names 45 open rows, D-475 27, D-481 20, D-501 20, D-490 17 and D-422 16.
+  - Counting only decisions that name at most 5 rows gives P0 8, P1 112, P2 115, P3 38; at most 3 rows gives P1 71, P2 147, P3 47.
+- **A row meant as P0 must say so.** `BILLING-checkout-host`, the checkout fix behind D-502, computes as P2: its title does not start with "P0" and no decision names it.
 
 ## Status
 
-- `PICKER-priority`: done — Claude Code · 21dd — 2026-12-10 — branch `agent/queue/picker-priority`: levels computed on every run (`scripts/nextTaskPriority.mjs`), level-first hand-out in `pickNextTask`, the level and its rule on `--status`, the short board and every pick, `priority`/`priorityBy` validated, auto-land in level order. 39 tests in `scripts/nextTaskPriority.test.ts`; 3,230 under `scripts/` pass. No D-509 rule is changed. Live release light 6 was red when this was built, so the landing waits for that hold (D-212).
+- `PICKER-priority`: done — Claude Code · 21dd — 2026-12-10 — branch `agent/queue/picker-priority`: levels computed on every run (`scripts/nextTaskPriority.mjs`), level-first hand-out in `pickNextTask`, the level and its rule on `--status`, the short board and every pick, `priority`/`priorityBy` validated, auto-land in level order. 40 tests in `scripts/nextTaskPriority.test.ts`; 3,231 under `scripts/` pass. No D-509 rule is changed. Live release light 6 was red when this was built, so the landing waits for that hold (D-212).
