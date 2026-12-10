@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { GoalButton, GoalDetailPane, GoalNextStep } from "@/components/goal";
 import type { JobsResultsJob } from "@shared/jobsResults";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
+import { JobDescription } from "./JobDescription";
 import { JobsResultsDate, JobsResultsPresence } from "./JobsResultsFacts";
 import { WORK_MODE_LABELS } from "./JobsResultsFilters";
 import { focusJobResult } from "./useJobsResultsNavigation";
@@ -27,6 +28,8 @@ function Detail({ job }: Pick<Props, "job">) {
         <p className="mt-2 text-g-meta text-g-ink-3">This is a stored summary, not the full job description.</p>
         <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-12 items-center text-g-label text-g-ink underline underline-offset-[3px]">Apply on the careers site</a>
       </section>
+      {/* SEARCH-full-description (D-465 (6), switch off): the posting's own text under the summary; the summary and Apply stay whatever it answers. */}
+      <JobDescription jobId={job.id} companyName={job.companyName} />
     </GoalDetailPane>
   );
 }
@@ -40,8 +43,10 @@ export function JobsResultsDetail({ job, desktop, notice, onRequest, onClose }: 
   </GoalNextStep>;
   // The desktop decision precedes the unbounded reading content and stays in view
   // while it scrolls; neither a long title nor summary can push it below the fold.
+  // It sticks flush to the top (top-0, its own p-4 as the gap) so scrolled text
+  // never shows through a strip above it (SEARCH-full-description-release).
   if (desktop) return <div className="min-w-0 border-l border-g-hairline">
-    <div data-testid="jobs-referral-dock" className="sticky top-4 z-10 bg-g-surface p-4">{decision}</div>
+    <div data-testid="jobs-referral-dock" className="sticky top-0 z-10 bg-g-surface p-4">{decision}</div>
     {detail}
   </div>;
   return (
