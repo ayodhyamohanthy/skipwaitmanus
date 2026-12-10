@@ -1,10 +1,10 @@
 import { ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
 import { SmartBar } from "@/components/bar/SmartBar";
 import type { LandingMotion } from "@/hooks/useLandingMotion";
 import type { SmartBar as Bar } from "@/hooks/useSmartBar";
 import { copy } from "@/lib/copy";
 import type { LinkPick } from "@/lib/jobLink/pickForLink";
-import { skipwaitLinks } from "@/lib/skipwait";
 import { HeroHeading } from "./HeroHeading";
 import { LandingGlobe } from "./LandingGlobe";
 import { MotionToggle } from "./MotionToggle";
@@ -12,17 +12,14 @@ import { MotionToggle } from "./MotionToggle";
 /** The second role, offered up front as the product does: someone who can refer. */
 function ReferrerLink() {
   return (
-    <a
-      href={skipwaitLinks.referrerSignIn}
-      target="_blank"
-      rel="noopener"
+    <Link
+      to="/refer"
       data-testid="landing-referrer-link"
       className="inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-g-keycap text-g-label font-medium text-g-ink underline-offset-4 hover:underline gdesk:ml-auto gdesk:self-auto"
     >
       {copy.hero.referrerLink}
       <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.75} />
-      <span className="sr-only">{copy.nav.newTab}</span>
-    </a>
+    </Link>
   );
 }
 

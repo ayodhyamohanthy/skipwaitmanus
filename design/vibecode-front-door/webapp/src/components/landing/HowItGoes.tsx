@@ -1,5 +1,6 @@
-import { ArrowRight, BadgeCheck, HeartHandshake, Hourglass, Lock, Scale, type LucideIcon } from "lucide-react";
+import { ArrowRight, BadgeCheck, HeartHandshake, Hourglass, Lock, Scale } from "lucide-react";
 import { copy } from "@/lib/copy";
+import { MarkList, type Mark } from "./MarkList";
 import { Reveal } from "./Reveal";
 import { StepArt, type StepKind } from "./StepArt";
 
@@ -11,17 +12,17 @@ const STEPS: ReadonlyArray<{ kind: StepKind; caption: string }> = [
   { kind: "decide", caption: text.steps[2] },
 ];
 
-const RULES: ReadonlyArray<{ icon: LucideIcon; label: string }> = [
-  { icon: BadgeCheck, label: text.rules.verified },
-  { icon: Lock, label: text.rules.private },
-  { icon: HeartHandshake, label: text.rules.unpaid },
-  { icon: Hourglass, label: text.rules.wait },
-  { icon: Scale, label: text.rules.noPromise },
+const RULES: readonly Mark[] = [
+  { id: "verified", icon: BadgeCheck, label: text.rules.verified, line: text.ruleLines.verified },
+  { id: "private", icon: Lock, label: text.rules.private, line: text.ruleLines.private },
+  { id: "unpaid", icon: HeartHandshake, label: text.rules.unpaid, line: text.ruleLines.unpaid },
+  { id: "wait", icon: Hourglass, label: text.rules.wait, line: text.ruleLines.wait },
+  { id: "noPromise", icon: Scale, label: text.rules.noPromise, line: text.ruleLines.noPromise },
 ];
 
 /**
  * The black band under the hero (the owner's concept), told in pictures: three
- * steps drawn as pieces of the product, then the fair rules as five marks. It
+ * steps drawn as pieces of the product, then the fair rules as five marks, each with one line behind it. It
  * carries the header's two anchors.
  */
 export function HowItGoes() {
@@ -53,19 +54,9 @@ export function HowItGoes() {
           </ol>
         </div>
 
-        <ul
-          id="fair-rules"
-          aria-label={text.rulesLabel}
-          data-testid="fair-rules"
-          className="mt-12 grid scroll-mt-6 grid-cols-2 gap-x-6 gap-y-5 border-t border-g-inverse-hairline pt-8 gdesk:grid-cols-3 glap:mt-16 glap:grid-cols-5"
-        >
-          {RULES.map(({ icon: Icon, label }) => (
-            <li key={label} className="flex items-center gap-2.5 text-g-label font-normal text-g-inverse-muted">
-              <Icon aria-hidden="true" className="size-5 shrink-0 text-g-ink-inverse" strokeWidth={1.5} />
-              {label}
-            </li>
-          ))}
-        </ul>
+        <div id="fair-rules" className="mt-12 scroll-mt-6 border-t border-g-inverse-hairline pt-6 glap:mt-16">
+          <MarkList label={text.rulesLabel} marks={RULES} testId="fair-rules" />
+        </div>
       </div>
     </section>
   );

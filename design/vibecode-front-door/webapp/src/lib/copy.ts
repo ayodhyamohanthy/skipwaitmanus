@@ -86,6 +86,54 @@ export const copy = {
       wait: "Requests may wait",
       noPromise: "No guarantee",
     },
+    /** One line behind each mark, shown only when it is pressed. Each is a fact the product enforces today. */
+    ruleLines: {
+      verified: "Only work-email-verified employees of that company can see your request.",
+      private: "Your name and resume stay private until the employee accepts.",
+      unpaid: "Referrers are never paid, and no money moves between you and a referrer.",
+      wait: "A request waits until a verified employee at that company picks it up.",
+      noPromise: "The employee can always pass. A referral never guarantees an interview or a job.",
+    },
+  },
+
+  // The referrer's door: what they see before anyone asks for a work email.
+  // It never says an employer allows this. The employer's policy wins, and the
+  // page says so first (the product's POSITIONING.md, sections 4.3 and 5).
+  refer: {
+    documentTitle: "Give a referral · skipwait.me",
+    heading: ["Refer on merit.", "Your call."],
+    policy: {
+      question: "Does your company let you refer someone you haven’t worked with?",
+      choices: { yes: "Yes", unsure: "Not sure", no: "No" },
+      answers: {
+        yes: "Good. You refer through your company’s own process.",
+        unsure: "Check your referral policy first. It wins.",
+        no: "Then pass. Your policy wins.",
+      },
+    },
+    commit: "Continue with work email",
+    emailNote: "A one-time code confirms your company. Your name and work email never appear to job seekers.", // product
+    art: {
+      label: "What reaches you",
+      decision: "Your decision",
+      closed: "Their name and resume open only if you accept.",
+      accepted: "You refer through your company’s own form. SkipWait sends it nothing.",
+      passed: "Passing is always fine.", // product
+    },
+    band: {
+      heading: ["Merit.", "Not spray."],
+      spray: "Mass messages",
+      merit: "One role. One note. Your pick.",
+    },
+    factsLabel: "What SkipWait does",
+    // The product's own five points (shared/employerRulesCopy.ts), word for word.
+    facts: [
+      { title: "Nobody pays you.", body: "SkipWait never pays for a referral, and a job seeker must never pay you or offer anything. If one does, report it." },
+      { title: "You decide.", body: "You read the role and the candidate’s note first. Their name and resume open only if you accept. Passing is always fine." },
+      { title: "You use your company’s process.", body: "Before you can accept, you confirm you will refer only through your company’s official process and accept nothing in return. SkipWait submits nothing to your employer." },
+      { title: "You tell the truth about how you know them.", body: "You reviewed their resume and note on SkipWait. If your company’s form asks whether you know the candidate personally or have worked with them, answer honestly." },
+      { title: "If your policy says no, pass.", body: "Some employers ask you to refer only people you know or have worked with. If that is your policy, do not accept. That is the product working as intended." },
+    ],
   },
 
   footer: {

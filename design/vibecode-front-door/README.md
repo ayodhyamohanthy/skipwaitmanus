@@ -22,6 +22,16 @@ Owner, Dec 10 2026, on the first version (which replaced the globe with an expla
 - **Search results are real.** They come from the live `/api/search`. Each job row hands that job's own link to the same request form.
 - **The black band is told in pictures:** three small drawings with short captions, then the fair rules as five marks.
 
+## The referrer's door and the fears brief (owner, Dec 10 2026)
+
+> "most are getting scared to sign in because their employer will terminate for referring unknown guys ... we should address the fears both job seekers and referrers have through design"
+
+- **`TRUST.md`** in this folder: what each side fears, which fears are true, how the design answers, and what must never be claimed. Written for every session to read. It builds on `docs/PSYCHOLOGY.md` and `docs/POSITIONING.md`, which win any conflict.
+- **`/refer`** (`webapp/src/pages/Refer.tsx`, `webapp/src/components/refer/`): shown before any work email is asked for. A drawn request with Accept and Pass to press; the question "Does your company let you refer someone you haven't worked with?" with Yes, Not sure and No, where No is told to pass and is not offered the way in; spray beside merit as two pictures; the five points of `shared/employerRulesCopy.ts`, word for word, each behind a mark. Its one commit opens the live referrer sign-in.
+- **The landing's five fair-rule marks** each show one line when pressed (`webapp/src/components/landing/MarkList.tsx`).
+- Checked in the Vibecode preview at desktop and phone width: each of the three policy answers, Accept and Pass on the drawing, a mark's line on both pages, and both links into `/refer`. The 21 earlier browser checks were re-run and passed. Not checked: the sign-in the commit opens (it is the live site's), and whether the page raises sign-ups, which nobody can know until it is measured.
+- For a ruling: the policy question and its three answers are new copy, and telling a "No" to pass costs sign-ups on purpose.
+
 ## Where things are
 
 | In this export | What it is | Nearest production file |

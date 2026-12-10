@@ -13,24 +13,24 @@ import { skipwaitLinks } from "@/lib/skipwait";
  * the scrolling, moves the reading position and records one Back step. From
  * another page they go to the landing, which scrolls to the section itself.
  */
-type NavItem = { label: string } & ({ section: string } | { external: string });
+type NavItem = { label: string } & ({ section: string } | { to: string });
 
 const NAV: readonly NavItem[] = [
   { label: copy.nav.howItGoes, section: "how-it-goes" },
   { label: copy.nav.fairRules, section: "fair-rules" },
-  { label: copy.nav.giveReferral, external: skipwaitLinks.referrerSignIn },
+  // The referrer's own door, which answers their questions before any sign-in.
+  { label: copy.nav.giveReferral, to: "/refer" },
 ];
 
 const DESKTOP_LINK = "inline-flex min-h-11 items-center rounded-g-keycap text-g-label font-normal text-g-ink underline-offset-4 hover:underline";
 const MENU_LINK = "flex min-h-11 items-center rounded-g-control px-3 text-g-label font-normal text-g-ink hover:bg-g-surface-hover";
 
 function NavLink({ item, onLanding, className, onClick }: { item: NavItem; onLanding: boolean; className: string; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void }): ReactNode {
-  if ("external" in item) {
+  if ("to" in item) {
     return (
-      <a href={item.external} target="_blank" rel="noopener" className={className} onClick={onClick}>
+      <Link to={item.to} className={className} onClick={onClick}>
         {item.label}
-        <span className="sr-only">{copy.nav.newTab}</span>
-      </a>
+      </Link>
     );
   }
   if (onLanding) {

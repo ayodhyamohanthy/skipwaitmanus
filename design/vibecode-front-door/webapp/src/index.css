@@ -252,7 +252,7 @@
     aspect-ratio: 680 / 660;
     /* A phone: the screen's height less the header, heading, slot, tabs and bar that share it. */
     width: min(100%, max(190px, calc(100vh - 400px)));
-    width: min(100%, max(190px, calc(100svh - 400px)));
+    width: min(100%, max(190px, calc(100svh - 408px)));
     margin-inline: auto;
   }
 
