@@ -1255,9 +1255,11 @@
         "design/goal-ui/captures/search-full-description/**",
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "client/src/pages/jobs/JobsResultsDetail.tsx",
+        "client/src/pages/jobs/JobsResultsLayout.test.tsx"
       ],
-      "note": "D-475 (5), checked through D-480: waits for the actual SEARCH-full-description runtime on its fresh carrier, not foundation-only merged PR #2280. Keep status todo and the existing output dependency; no owner-only blocker or activation is supplied by the December 9 unblock. Enable only after complete sanitization/source/cache/API/UI proof, long/fallback captures at 1280/390/320, exact required CI and canonical release acceptance plus the scoped 24 h Sentry watch. Rollback JOB_FULL_DESCRIPTION_ENABLED=false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Dec 10 (Claude Code · db76): switch true in source; runtime PR #2417 merged; feature suites, MySQL 8 eligibility e2e, live Greenhouse/Ashby reads and 1280/390/320 captures pass; canonical check follows the deploy."
+      "note": "D-475 (5), checked through D-480: waits for the actual SEARCH-full-description runtime on its fresh carrier, not foundation-only merged PR #2280. Keep status todo and the existing output dependency; no owner-only blocker or activation is supplied by the December 9 unblock. Enable only after complete sanitization/source/cache/API/UI proof, long/fallback captures at 1280/390/320, exact required CI and canonical release acceptance plus the scoped 24 h Sentry watch. Rollback JOB_FULL_DESCRIPTION_ENABLED=false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Dec 10 (Claude Code · db76): switch true in source; runtime PR #2417 merged; feature suites, MySQL 8 eligibility e2e, live Greenhouse/Ashby reads and 1280/390/320 captures pass; canonical check follows the deploy. Dec 10 live check (Claude Code · db76): #2438 live, descriptions answer 200 on skipwait.me; the 1280 capture showed text scrolling through a 16 px strip above the sticky referral step, so the row also owns the dock and its layout test for follow-up PR #2441 (sticks the dock flush, top-0)."
     },
     {
       "id": "SEARCH-dual-bar-chips",
