@@ -7324,7 +7324,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "Hourly supervision (D-415 (1)), Dec 10: PR #2418 merged ten markers and a merge of main from the .routes branch with 0 files; the board read .routes as landed and its dependants as free. Built by Claude Code · db76 on this branch; done when it lands."
+      "note": "Hourly supervision (D-415 (1)), Dec 10: PR #2418 merged ten markers and a merge of main from the .routes branch with 0 files; the board read .routes as landed and its dependants as free. Registered by PR #2475; built by Claude Code · db76 on this branch (PR #2474), done when it lands."
     },
     {
       "id": "QA-account-menu-wait",
@@ -21063,6 +21063,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner-only per D-031 / D-428 / D-434: $5 USD Chrome Web Store developer fee (https://developer.chrome.com/docs/webstore/register, checked 2026-12-05) and publishing under SkipWait. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row."
+    },
+    {
+      "row": "BILLING-checkout-host",
+      "packet": "docs/plans/BILLING-checkout-host.md",
+      "syncedTo": "D-511",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "id": "BILLING-checkout-host",
+      "title": "Hosted checkout opens on billing.skipwait.me, not skipwait.chargebee.com (Razorpay declines the unregistered provider origin)",
+      "tier": 1,
+      "lane": "billing-checkout-host",
+      "branch": "agent/instinct/billing-checkout-host",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/BILLING-checkout-host.md",
+        "docs/plans/assignments.json",
+        "server/chargebeeCheckoutHost.ts",
+        "server/chargebeeCheckoutHost.test.ts",
+        "server/chargebeeSubscriptionApi.ts",
+        "server/bandedCheckoutProvider.ts",
+        "server/chargebee.ts",
+        "server/bandedCheckoutProvider.test.ts",
+        "server/chargebeeBillingApi.test.ts"
+      ],
+      "note": "Registered 2026-12-11 under D-200 (2): the 2026-12-09 live payment failure has no open row. Razorpay refuses payments originating on skipwait.chargebee.com (risk-notification mail 2026-12-09 21:39 UTC); the app returned Chargebee's hosted_page.url unchanged, so the browser landed on the provider origin instead of the custom domain billing.skipwait.me accepted 2026-10-21. The helper rewrites only Chargebee hosts and keeps path/query. Acceptance: a live checkout opens on billing.skipwait.me and the Razorpay request names the origin checkout actually uses."
     }
   ]
 }

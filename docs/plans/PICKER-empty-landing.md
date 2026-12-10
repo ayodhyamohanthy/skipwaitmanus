@@ -50,3 +50,6 @@ Nothing else changes: real landings, squash merges, unknown reads, done rows and
   The first pass ran red, then green: 7 of 10 failed before the change, and 243/243 picker, continuity and auto-land
   tests passed after it. Live board from this branch: `.routes` is no longer landed. While D-212 light 6 is red
   (job-catalog-sync overdue), this pull request waits like every non-fix landing.
+- Dec 10 2026: the queue gate (D-166) refuses code on a branch whose row is not on main. The row is therefore
+  registered docs-only in PR #2475, and this pull request (#2474) carries the fix and sets the row done. #2475
+  lands first.
