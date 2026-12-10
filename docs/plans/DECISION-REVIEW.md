@@ -2236,6 +2236,37 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Action: complete the interrupted integration and prove the actual existing receiver and its callers. Effort reduction (Fogg B = MAP) and endowed progress (Nunes & Drèze 2006, `docs/PSYCHOLOGY.md`) justify prefilling the chosen link without overwriting saved work. Strongest counterargument: local receiver proof cannot certify the unpacked extension, store delivery or a real referral outcome; the existing package/QA/store rows retain those checks. No new policy, D-ID, price, legal text, dependency, migration, money, provider setting or publication action.
 - Cursor: D-213; superseded historical holds are skipped by the next review. No platform-wide 10/10 or production-release claim.
 
+### 2026-12-08, GPT-6.1 Sol · d2e7 (early-bird release hardening)
+
+- Receipt: main `27afc941d`, official MAKE GREEN takeover `a6489c010`, retained #2361 and predecessor `3f44f5d75` inspected. Current instructions/BRIEF/PRD, continuity/collaboration/gate, board/roadmap, packet, psychology and D-474–D-480 read. Existing dirty checkout is untouched; isolated clone uses shared dependencies, no install. Restored draft/no-auto-merge because the published handoff has incomplete release acceptance.
+- D-480 is new since the preceding review, 9/10: technical rulings remove specific queue dead ends, not required CI or release proof. D-479 remains reserved. First-five open rows retain D-031/D-204 (10/10 free-only constraints), D-436 (10/10 erasure constraint), D-048/D-150 (9/10, actual surface proof required) and D-472 (9/10, independent diagnostics/identity choices still need composed proof). Offer decisions D-474/D-477 are 9/10: truthful pricing needs resolved membership and switch/audience suppression, not an unsupported popularity assertion.
+- Twenty retained entries from cursor D-213, rated only for surviving constraints under newer amendments; historical task-specific unblocks and owner holds are not reopened:
+
+| Entry | Rating | Action / existing proof obligation |
+| --- | --- | --- |
+| D-213 | 9/10 | Current Actions demo credentials supersede historical inbox logistics; require actual signed-in proof. |
+| D-214 | 9/10 | Preserve current canonical-person/demo authorization; no historic identity is reused. |
+| D-215 | 9/10 | Separate build proof from activation and scoped CI failures. |
+| D-216 | 10/10 constraint | Incomplete acceptance stays draft, never automatically landed as a release. |
+| D-217 | 9/10 | Existing shell dependencies and release proof remain; do not duplicate completed work. |
+| D-219 | 10/10 constraint | Frozen prices/allowances, referrer fairness and recovery stay unchanged. |
+| D-220 | 10/10 constraint | No first-look or routing change follows from presentation. |
+| D-221 | 9/10 | Current sales/provider facts replace obsolete public copy; history remains. |
+| D-222 | 9/10, amended | D-467 governs referrer allowance suppression; no balance logic changes. |
+| D-223 | 9/10 | Retain this release carrier and its downstream acceptance, not a duplicate task. |
+| D-224 | 9/10 | Existing design tokens remain; no theme/audit exception is introduced. |
+| D-225 | 10/10 constraint | Read current decisions and prior repo-only outcome before source changes. |
+| D-226 | 9/10 | Exact caller/test ownership is recorded without reviving historical held work. |
+| D-227 | 10/10 constraint | No invented remaining spots or private demand counts. |
+| D-228 | 9/10 | Existing unrelated fixes remain with their actual carrier; no false completion. |
+| D-229 | 9/10, historical | Use the official current claim, not a superseded manual registration route. |
+| D-230 | 10/10 constraint | No historical owner hold or dark-mode activation is waived. |
+| D-231 | 9/10, amended | Current shared-shell proof remains; presentation edits confer no release authority. |
+| D-232 | 10/10 constraint | Remove only this session's temporary copies, never others' branches/worktrees. |
+| D-235 | 9/10 | Report the actual bounded outcome and continue only through the picker. |
+
+- Human: a seeker comparing plans wants clear costs and fears a duplicate subscription; a referrer expects no purchase pressure. Autonomy (Ryan & Deci 2000, `docs/PSYCHOLOGY.md`) means suppressing unresolved eligibility and honoring the off switch. Existing D-474 reference/Goal layout is retained; no new visual direction, policy, D-ID, price, legal text, money, identity, dependency, migration or activation. Strongest counterargument: focused UI proof cannot establish checkout, canonical eligibility or a clean 24-hour watch; those acceptance gates remain open.
+- Cursor: D-236; preserve prior history and remaining release obligations. No 10/10 journey or platform-wide completion claim.
 ### 2026-12-07, GPT-6.1 Sol · 61d3 (checkout integration contract)
 
 - Receipt: main `27afc941d`, official takeover `559cba7f3`, retained #1646/`cf2167a7d`; current entry docs, continuity/collaboration/gate, board/roadmap, Group packets, psychology, payments runbook and D-475–D-480 read. Dependencies are symlinked; no package install or change. The previous absent-modules handoff is stale, but current source still has no supported payable plan mapping or server-authorized quote service.
@@ -2274,6 +2305,13 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - D-189 and D-373 (6), 10/10 constraints: a merged partial carrier must not hide its remaining output or make a downstream dependency look complete. Apply only the fresh storage carrier, retain every ID/order/lane/owns/dependency and keep the API's claim/branch. D-480 remains 9/10: removing queue dead ends never waives current storage or consent proof. Same-session review on [#2361](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2361) already covers D-213–D-235 and the first-five open-row constraints; retain cursor D-236 without repeating or reopening historical holds.
 - Human: the seeker wants network reach without changing what they agreed to publish; the employee expects a voluntary native review. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require durable consent and honest unavailable states, not a mocked store or a kind tag treated as authorization. Strongest counterargument: a fresh branch alone cannot implement the missing store or resolve original-publication binding; both remain explicit build/acceptance obligations. No new policy, D-ID, schema, API, legal, price, spending, identity or activation change.
 
+### 2026-12-08, Codex GPT-6 · 4a4a (offer make-green environment handoff)
+
+- Receipt: official MAKE GREEN takeover `a81662924` on retained draft #2361; main `b34b0e806` and its green CI [47946979843](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47946979843), packet, prior published captures, current BRIEF/PRD/AGENTS/continuity and D-474–D-478/D-480 read. Preserve both append-only review histories and main's sharing dependency correction. No runtime source is changed by this handoff.
+- D-480 remains 9/10: removing queue dead ends does not waive CI or repair local dependencies. The first five open feedback rows retain D-031/D-204 (10/10 free-only constraints), D-436 (10/10 erasure constraint), D-048/D-150 (9/10, actual surface proof) and D-472 (9/10, independent consent). D-474/D-477 remain 9/10: truthful offer eligibility and usable small-phone actions need browser proof before activation.
+- The periodic twenty-entry review was not completed in this session; preserve the prior cursor D-236. No historical or owner-reserved rule is reopened.
+- Observed verification limit: shared dependency links resolve into a removed temporary package directory; `pnpm exec vitest --version` exits 126 before tests with `Operation not permitted`. The manifest/lockfile are unchanged, so the owner's no-install instruction prevents reinstalling. This is session-local, not a product-wide block. Prior #2361 e2e [47943686972](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47943686972) fails at unchanged 0137 line 313 before app startup; the already-announced scratch-schema generator repair remains with #2356, not this task. No layout repair, passing local test, activation, canonical acceptance or clean watch is claimed.
+- Human: seekers want visible costs and a reachable next step; referrers expect no purchase pressure. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require honest unavailable states. Strongest counterargument: another documentation handoff does not fix the layout or CI; those exact obligations remain open, with the source switch false and draft retained.
 ### 2026-12-08, GPT-6.1 Sol · 4f81 (erasure migration make-green)
 
 - Receipt: current main `b34b0e806`, official takeover `8b1607d63`, existing #2347 implementation `033783101` and prior repo-only packet/CI outcomes inspected. Current entry instructions, BRIEF/PRD, continuity/collaboration/delegation/gate, board/roadmap, psychology and D-438–D-480 read. No earlier task assignment is asserted for this run. Preserve the migration carrier and every published source commit; no install, key, provider, runtime or switch change.
@@ -2314,6 +2352,12 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - Human: a referrer changing jobs wants control of their private record and fears a signed-out or recycled inbox retaining authority. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require durable source/session checks and truthful recovery. Strongest counterargument: a fresh carrier does not implement the missing service, so the runtime tests and actual source/producer integration remain explicit unfinished work, not a queue-only all-clear. No new policy, D-ID, price, money, migration, legal, provider or activation change.
 - Same-session [PREP #2265](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2265) contains the first-five board foundations and D-236–D-257 review at `7f9d04ea7`; preserve those provisional ratings without repeating or importing them as merged main. Cursor D-258; this bounded recovery makes no platform-wide acceptance claim.
 
+### 2026-12-09, Cline GPT-6 · 28e3 (offer make-green evidence handoff)
+
+- Receipt: official MAKE GREEN takeover `bf17c639b`, current main `2241271122`, retained draft #2361 and prior checkpoint `53333263f` inspected. Read current BRIEF/PRD/AGENTS, CLAUDE entry instructions (current main no longer tracks `instructions.md`), continuity/collaboration/build/gate/delegation, D-474/D-477/D-480 and the existing packet/captures. A clean independent clone avoids the original metadata `EPERM`; its task worktree immediately links the existing shared dependencies. No install, manifest, runtime, schema, switch or production change.
+- D-480 remains 9/10: current evidence and independent repair ownership keep sessions productive, but a queue ruling cannot repair unreadable dependencies or waive CI. First-five registry-open foundations retain D-031/D-204 (10/10 constraints), D-436 (10/10 erasure constraint), D-048/D-150 (9/10; actual screen proof required), D-472 (9/10; explicit diagnostic consent) and D-370 (10/10 CI constraint). D-474/D-477 remain 9/10: exact offer eligibility and reachable phone actions still need their complete browser/checkout proof before activation.
+- Latest observed head `bf17c639b`: CI [48190511916](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48190511916) passes typecheck, three unit shards/aggregate and build; E2E fails before startup in immutable 0137 line 313, MySQL 3141. [BUG-2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366) owns the generator repair. Local Vitest/launchers fail with `EPERM`; direct TypeScript reaches missing dependency declarations and exits 2; Vite cannot import esbuild/oxide. No source repair is attempted without runnable verification. Token/migration/trigger checks pass; scope/queue wrappers' known `ENOBUFS` fail-open is explicitly not validation.
+- The periodic twenty-entry review is not completed; preserve cursor D-258 and all existing review history. No new decision or historic hold is reopened. Human: the comparing seeker wants clear costs and a reachable next step; the referrer expects no purchase pressure. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require accurate unavailable states. Strongest counterargument: another handoff does not fix CI or the 320px layout; those obligations remain open with source false and the draft retained. Gauge/Agent release acceptance remains unverified.
 ### 2026-12-08, Cline GPT-6 · c4f3 (impact-card MAKE GREEN continuation)
 
 - Receipt: main `2241271122`, official takeover `332a5c1970`, retained #2218 and prior implementation `97831ea3c8`/proof read. Current instructions, BRIEF/PRD, continuity/collaboration/delegation/gates, board and D-480 checked. D-480 active 9/10: current claim races and shared schema failure show that dispatch alone cannot certify zero blockers. No numbered decision is newer than the previous review.
@@ -2423,3 +2467,35 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 
 - Action: execute D-373 (6) on the existing build row, retain the release dependency and source false flag, and clear only the obsolete dependency report through the official route. Human: a seeker/referrer opening a job wants original duties and fears stale or mismatched text; effort reduction (Fogg B = MAP) and uncertainty reduction (Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`) require actual readable content and honest fallback. Strongest counterargument: a fresh carrier supplies no missing runtime; source, provider, UI, exact CI and canonical acceptance remain explicit unfinished work. No new policy, D-ID, price, money, identity, schema, dependency, legal, provider setting or activation.
 - Cursor: D-278; historical qualifications and prior review debt remain. This is not a platform-wide or full-description 10/10 acceptance claim.
+
+### 2026-12-09, Cline · e9c7 (offer phone-action continuation)
+
+- Receipt: current main `54d0525916` and subsequent `f81e12ab9b`, official resumed MAKE GREEN on #2361 at `d31545db0f`, inherited checkpoint `249bd2e74c`, current instructions/BRIEF/PRD/AGENTS/continuity/collaboration/gate and D-474/D-477/D-480 inspected. Fresh task worktree immediately links the specified shared node_modules; no install. Integration `af0615a318` retains both review histories. No newer numbered entry; December 9 jobs-index, feedback-settlement and description rulings checked and orthogonal.
+- D-474/D-477 remain 9/10: desktop/phone presentation and true eligibility matter, but local fixtures do not prove checkout or release. D-480 remains 9/10; D-031/D-204 and D-370 are 10/10 constraints. First-five registry-open foundations additionally retain D-019/D-437 (9/10 pending real first-visit proof), D-472 (9/10 privacy proof) and D-436 (10/10 erasure constraint). The later main E2E preparation repair has green actual journeys in CI 48235234131; do not carry the older BUG-2366 failure forward as current proof after integration.
+- Human: a seeker arriving from Claim offer wants the known price and a reachable next action, fears hidden terms and expects a usable phone. Effort reduction (Fogg) and autonomy (Ryan & Deci 2000, docs/PSYCHOLOGY.md) support the existing keyboard disclosure and unchanged text; they would thank us for an action above navigation. The 320x568 reproduction puts the old action bottom at 668.64px; repaired at 477.39px before navigation at 512px. Local 1280/390/320 captures, zero scoped axe violations/overflow and keyboard/currency/fixture-callback proof are in the capture PROOF. Source false; no price, identity, billing, dependency, migration or activation change. Gauge and Agent full-release acceptance remain unverified.
+- Next twenty extant entries from cursor D-278: ratings under current amendments, not restoration of historical model/review holds.
+
+| Decision | Rating | Current evidence/action |
+| --- | --- | --- |
+| D-278 | 9/10 | Accepted-request safety linkage retains its actual privacy tests. |
+| D-279 | 9/10 | D-370 removes review-only deadlock; exact required CI remains. |
+| D-281 | 9/10 | Journey decomposition still needs completed composed acceptance. |
+| D-282 | 9/10 | Green task tests cannot replace current required CI. |
+| D-283 | 10/10 constraint | Scratch-schema cleanup preserves both success and failure evidence. |
+| D-284 | 9/10 | Scope registration is not broader founder permission. |
+| D-285 | 9/10 | Remove historic review-only waits without waiving behavior proof. |
+| D-286 | 9/10 | Current D-370 supersedes independent-review routing. |
+| D-288 | 9/10 | Landed-marker truth follows actual ancestry and remaining work. |
+| D-290 | 9/10 | Agent transports retain one person-owned grant and approval boundary. |
+| D-291 | 9/10 | Pure picker decisions need real I/O integration evidence. |
+| D-292 | 10/10 constraint | Machine checks must have the refs they actually validate. |
+| D-293 | 10/10 constraint | CI evidence must name the exact current tip. |
+| D-294 | 9/10 | D-370 removes historic packet-review deadlock, not CI. |
+| D-295 | 9/10 | Release edges reflect genuine output dependencies. |
+| D-296 | 9/10 | Goal-boundary admission stays behavior-only. |
+| D-297 | 9/10 | OTP cutover needs actual release timing and real sign-in proof. |
+| D-298 | 10/10 constraint | Missing CI SHA never counts as green. |
+| D-299 | 9/10 | Session continuity preserves genuine stage ownership. |
+| D-300 | 9/10 | Shared bookkeeping is preserved through tested integration. |
+
+- Cursor D-301. Strongest counterargument: the phone repair is useful but does not fulfill signed-in hosted checkout, canonical release or the 24-hour watch; draft and switch-off remain until those checks pass. No new owner-reserved call or policy is proposed.

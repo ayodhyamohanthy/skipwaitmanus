@@ -3771,7 +3771,7 @@
     },
     {
       "id": "OFFER-early-bird-release",
-      "title": "Turn on Claim offer & Beta early bird pricing (EARLY_BIRD_OFFER_ENABLED true) after 1280/390/320 captures, referrer-suppression proof and 24 h Sentry watch (D-474)",
+      "title": "Turn on Claim offer & Beta early bird pricing after exact-commit CI, 1280/390/320 captures and sandbox checkout/referrer proof; verify live; 24 h Sentry monitoring follows activation (D-474/D-497)",
       "row": "ROADMAP",
       "packet": "docs/plans/OFFER-early-bird-claim.md",
       "tier": 2,
@@ -3787,6 +3787,16 @@
       "owns": [
         "shared/earlyBirdOffer.ts",
         "shared/earlyBirdOffer.test.ts",
+        "client/src/components/goal/GoalClaimOfferButton.tsx",
+        "client/src/components/goal/goalClaimOfferButton.test.tsx",
+        "client/src/pages/PlansV2.tsx",
+        "client/src/pages/PlansV2.test.tsx",
+        "client/src/pages/PlansV2Connected.tsx",
+        "client/src/pages/PlansV2Connected.test.tsx",
+        "client/src/pages/goal/pricing/GoalPricing.tsx",
+        "client/src/pages/pricingGoal.test.tsx",
+        "client/src/pages/policyPages.test.tsx",
+        "docs/plans/DECISION-REVIEW.md",
         "design/goal-ui/captures/early-bird-offer/**",
         "docs/plans/OFFER-early-bird-claim.md",
         "docs/plans/assignments.json"
