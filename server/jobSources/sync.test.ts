@@ -543,6 +543,9 @@ describe("provider text longer than its catalog column (P0-catalog-field-clamp)"
     places[places.length - 1] += pad;
     return { text: text + pad, places };
   };
+  // One character outside the Basic Multilingual Plane: two UTF-16 units. Built from its code point and compared as
+  // a boolean below, so a failing run never prints half of it (CI's log encoder refuses a lone surrogate).
+  const ASTRAL = String.fromCodePoint(0x1f9ea);
   const title = wordsOf(350, "Engineer");
   const department = wordsOf(250, "Platform");
   const location = placesOf(400);
@@ -587,16 +590,19 @@ describe("provider text longer than its catalog column (P0-catalog-field-clamp)"
 
   it("leaves text that fits exactly as the provider sent it, counted in characters, not UTF-16 units", () => {
     const atTheLimit = wordsOf(300, "Engineer");
-    const emoji = "🧪".repeat(300); // 300 characters, 600 UTF-16 units: it fits VARCHAR(300)
-    for (const text of ["Software Engineer", atTheLimit, emoji]) expect(toUpsert(verified, { ...short, title: text }).title).toBe(text);
+    for (const text of ["Software Engineer", atTheLimit]) expect(toUpsert(verified, { ...short, title: text }).title).toBe(text);
+    const astral = ASTRAL.repeat(300); // 300 characters, 600 UTF-16 units: it fits VARCHAR(300)
+    expect(astral.length).toBe(600);
+    expect(toUpsert(verified, { ...short, title: astral }).title === astral, "300 astral characters are left as sent").toBe(true);
     expect(toUpsert(verified, { ...short, rawLocation: wordsOf(300, "Harbor"), department: wordsOf(200, "Platform") }))
       .toMatchObject({ rawLocation: wordsOf(300, "Harbor"), department: wordsOf(200, "Platform") });
     expect(toUpsert(verified, { ...short, rawLocation: null, department: null })).toMatchObject({ rawLocation: null, department: null });
   });
 
   it("never cuts inside a surrogate pair, and cuts an unbroken run at the limit", () => {
-    const fitted = toUpsert(verified, { ...short, title: "🧪".repeat(301) }).title;
-    expect(fitted).toBe(`${"🧪".repeat(299)}…`);
+    const fitted = toUpsert(verified, { ...short, title: ASTRAL.repeat(301) }).title;
+    expect(fitted === `${ASTRAL.repeat(299)}…`, "301 astral characters become 299 and an ellipsis").toBe(true);
+    expect(points(fitted)).toBe(300);
     expect(fitted.isWellFormed()).toBe(true);
     expect(toUpsert(verified, { ...short, department: "x".repeat(400) }).department).toBe(`${"x".repeat(199)}…`);
     // One character over: the cut text still fits, with its ellipsis.

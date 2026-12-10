@@ -4,6 +4,10 @@ import { describe, expect, it } from "vitest";
 import { CATALOG_JOB_TEXT_LIMITS, catalogJobs } from "../../drizzle/schema";
 import { codePointLength, fitCatalogFields, fitCatalogText, fitsCatalogIdentity } from "./catalogText";
 
+// One character outside the Basic Multilingual Plane (two UTF-16 units), built from its code point and compared as a
+// boolean, so a failing run never prints half of it (CI's log encoder refuses a lone surrogate).
+const ASTRAL = String.fromCodePoint(0x1f9ea);
+
 describe("fitting provider text to a catalog column (P0-catalog-field-clamp)", () => {
   it("takes every limit from the column itself, so a column change moves the limit with it", () => {
     const columns = getTableColumns(catalogJobs) as unknown as Record<string, { length?: number }>;
@@ -13,7 +17,7 @@ describe("fitting provider text to a catalog column (P0-catalog-field-clamp)", (
 
   it("returns text that fits exactly as it was sent", () => {
     for (const text of ["", "Pune", "x".repeat(10), "Bengaluru; Pune"]) expect(fitCatalogText(text, 15)).toBe(text);
-    expect(fitCatalogText("🧪".repeat(10), 10)).toBe("🧪".repeat(10));
+    expect(fitCatalogText(ASTRAL.repeat(10), 10) === ASTRAL.repeat(10), "10 astral characters fit a limit of 10").toBe(true);
   });
 
   it("cuts at the last word boundary that leaves room for the ellipsis", () => {
@@ -32,8 +36,8 @@ describe("fitting provider text to a catalog column (P0-catalog-field-clamp)", (
 
   it("cuts one unbroken run at the limit, by code point", () => {
     expect(fitCatalogText("x".repeat(30), 10)).toBe(`${"x".repeat(9)}…`);
-    const cut = fitCatalogText("🧪".repeat(30), 10);
-    expect(cut).toBe(`${"🧪".repeat(9)}…`);
+    const cut = fitCatalogText(ASTRAL.repeat(30), 10);
+    expect(cut === `${ASTRAL.repeat(9)}…`, "30 astral characters become 9 and an ellipsis").toBe(true);
     expect(cut.isWellFormed()).toBe(true);
     expect(codePointLength(cut)).toBe(10);
   });
@@ -58,6 +62,6 @@ describe("fitting provider text to a catalog column (P0-catalog-field-clamp)", (
     expect(fitsCatalogIdentity({ externalId: "a".repeat(190), applyUrl: link(2048) })).toBe(true);
     expect(fitsCatalogIdentity({ externalId: "a".repeat(191), applyUrl: link(100) })).toBe(false);
     expect(fitsCatalogIdentity({ externalId: "a-1", applyUrl: link(2049) })).toBe(false);
-    expect(fitsCatalogIdentity({ externalId: "🧪".repeat(190), applyUrl: link(100) })).toBe(true);
+    expect(fitsCatalogIdentity({ externalId: ASTRAL.repeat(190), applyUrl: link(100) })).toBe(true);
   });
 });
