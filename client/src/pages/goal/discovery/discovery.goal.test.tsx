@@ -6,7 +6,8 @@
 // draft hand-off, and the loading / empty / error states. Fixtures are
 // synthetic (example domains only).
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderUi, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ReachModule from "@shared/reach";
 import { assertGoalPage } from "@/test/goalPageContract";
@@ -68,8 +69,10 @@ function stubJobs({ list = jobs, jobsStatus = 200, saved = [] as number[], toggl
   return fetch;
 }
 
-beforeEach(() => { localStorage.clear(); auth.isSignedIn = false; reach.enabled = false; getToken.mockReset().mockResolvedValue(null); window.history.replaceState(null, "", "/"); });
-afterEach(() => { cleanup(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
+let queryClient: QueryClient;
+const render = (ui: React.ReactElement) => renderUi(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
+beforeEach(() => { queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }); localStorage.clear(); auth.isSignedIn = false; reach.enabled = false; getToken.mockReset().mockResolvedValue(null); window.history.replaceState(null, "", "/"); });
+afterEach(() => { cleanup(); queryClient.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
 
 describe("goal /wall", () => {
   it("meets the goal-page contract through the default route with no flag override", async () => {

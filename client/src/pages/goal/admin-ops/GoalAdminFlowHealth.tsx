@@ -11,9 +11,12 @@ import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { GoalStatus } from "@/components/goal/GoalStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { useAdminCompanyResponseTime } from "@/lib/companyResponseTimeApi";
+import { COMPANY_RESPONSE_TIME_ENABLED } from "@shared/companyResponseTime";
 import { loadFlowHealth } from "./adminOpsApi";
 import { OpsMetric, OpsNote, OpsPanel, OpsTable, formatRevenueTotal } from "./goalOpsParts";
 import { GoalFlowBaselinePanel } from "./GoalFlowBaselinePanel";
+import { GoalResponseTimePanel } from "./GoalResponseTimePanel";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
 import { GoalReachPanel, useReachReport } from "./GoalReachPanel";
 
@@ -25,6 +28,8 @@ export default function GoalAdminFlowHealth() {
   const fetchToken = usePersistFn(getToken);
   const report = useQuery({ queryKey: ["admin-flow-health"], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
   const reach = useReachReport();
+  // D-438 (switch off): its own read, so a failure here never hides or replaces the baseline above it.
+  const responseTime = useAdminCompanyResponseTime();
 
   if (!isSignedIn) {
     return (
@@ -43,6 +48,7 @@ export default function GoalAdminFlowHealth() {
   const recheck = () => {
     void report.refetch();
     if (reach.enabled && reach.online) void reach.query.refetch();
+    if (COMPANY_RESPONSE_TIME_ENABLED) void responseTime.refetch();
   };
 
   return (
@@ -50,7 +56,7 @@ export default function GoalAdminFlowHealth() {
       <AdminGoalHeading goalLine={GOAL_PAGE.goalLine} body={BODY} />
 
       <GoalNextStep reason="Nothing here changes a request or a payment. Re-check pulls the same aggregates again, so the picture is current before you act on it.">
-        <GoalButton variant="primary" className="mt-3" busy={report.isFetching || (reach.enabled && reach.query.isFetching)} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
+        <GoalButton variant="primary" className="mt-3" busy={report.isFetching || (reach.enabled && reach.query.isFetching) || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching)} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
       </GoalNextStep>
 
       {report.error ? (
@@ -72,6 +78,10 @@ export default function GoalAdminFlowHealth() {
           </p>
 
           <GoalFlowBaselinePanel baseline={report.data?.baseline ?? null} />
+
+          {COMPANY_RESPONSE_TIME_ENABLED ? (
+            <GoalResponseTimePanel className="mt-5" status={responseTime.isError ? "error" : responseTime.data ? "ready" : "loading"} report={responseTime.isError ? null : responseTime.data ?? null} />
+          ) : null}
 
           <OpsPanel className="mt-5" icon={BarChart3} title="Credit-pack payments" subtitle="Minor-unit totals from the payment ledger, settled in the currency each checkout was billed in.">
             {revenue.totalsByCurrency.length ? (

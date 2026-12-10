@@ -9,6 +9,7 @@ import { useLocation } from "wouter";
 import { ArrowLeft, Bookmark, BookmarkCheck } from "lucide-react";
 import { useAuth } from "@/_core/auth";
 import { GOAL_NAV, GoalButton, GoalEmptyState, GoalErrorState, GoalFilterChip, GoalNextStep, GoalSearchInput, GoalSkeletonRows, GoalTextInput } from "@/components/goal";
+import { LocationPicker } from "@/components/location/LocationPicker";
 import { readApiJson } from "@/lib/apiResponse";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 import { applySeo, jobsJsonLd } from "@/lib/seo";
@@ -222,7 +223,7 @@ export default function GoalJobs() {
       </header>
       <form role="search" aria-label="Search roles" onSubmit={event => { event.preventDefault(); void loadJobs(); }} className="mt-5 grid max-w-3xl gap-2 gdesk:grid-cols-[minmax(0,1fr)_220px_auto]">
         <GoalSearchInput label="Search roles" value={query} onChange={setQuery} placeholder="Role, company, or keyword" />
-        <GoalTextInput className="h-11" aria-label="Filter by location" value={location} onChange={event => setLocation(event.target.value)} placeholder="Location" />
+        <LocationPicker label="Filter by location" value={location} onChange={setLocation} placeholder="Location" />
         <GoalButton type="submit" variant="outline" className="h-11">Search</GoalButton>
       </form>
       <div className="mt-3 flex flex-wrap items-center gap-3 text-g-meta text-g-ink-2">

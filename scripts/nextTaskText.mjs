@@ -298,9 +298,19 @@ function waitLines(pick, who) {
 
 const HEALTH = { done: "done", green: "GREEN", red: "RED", progress: "in progress", open: "not started", owner: "waits for the owner" };
 /** D-085: one board every agent reads — the priorities top down, green or not. */
+/** PICKER-priority (D-509): the open rows at each level, on one line; null when the rows carry no level. */
+const PRIORITY_ORDER = ["P0", "P1", "P2", "P3"];
+function priorityLine(rows) {
+  const counts = new Map(PRIORITY_ORDER.map(level => [level, 0]));
+  let any = false;
+  for (const r of rows) if (counts.has(r.priority)) { counts.set(r.priority, counts.get(r.priority) + 1); any = true; }
+  if (!any) return null;
+  return `Priority (D-509): ${PRIORITY_ORDER.map(level => `${level} ${counts.get(level)}`).join(" · ")} open. The highest level with eligible work is handed out first; first in, first out inside a level.`;
+}
+
 export function renderBoard(rows) {
   const lines = rows.map((r, i) => {
-    const bits = [`${i + 1}. ${r.id} — ${r.title}`, r.role, `Tier ${r.tier}`, HEALTH[r.health] ?? r.state, r.state];
+    const bits = [`${i + 1}. ${r.id} — ${r.title}`, r.role, `Tier ${r.tier}`, ...(r.priority ? [`${r.priority}${r.priorityRule ? ` (${r.priorityRule})` : ""}`] : []), HEALTH[r.health] ?? r.state, r.state];
     if (r.review) bits.push(`review ${r.review}${r.stage ? ` by ${r.stage}` : ""}`);
     else if (r.stage) bits.push(`unblocking: ${r.stage}`);
     // D-412 (4): a claim quiet past the 2-hour lease is free (D-085); name its last holder only as history.
@@ -323,7 +333,8 @@ export function renderBoard(rows) {
     return bits.join(" · ");
   });
   const summaries = epicSummaries(rows).map(s => `${s.epic}: ${s.done}/${s.total} done, ${s.prs} PR, ${s.red} red, released: ${s.released.join(", ") || "none"}`);
-  return ["STATUS BOARD (priorities top down; a red or blocked one holds its lane and the tasks that depend on it)", ...summaries, ...lines, ""].join("\n");
+  const levels = priorityLine(rows);
+  return ["STATUS BOARD (priorities top down; a red or blocked one holds its lane and the tasks that depend on it)", ...(levels ? [levels] : []), ...summaries, ...lines, ""].join("\n");
 }
 
 /**
@@ -334,8 +345,10 @@ export function renderBoard(rows) {
 export function renderBoardSummary(rows) {
   const done = rows.filter(r => r.state === "done").length;
   const summaries = epicSummaries(rows).map(s => `${s.epic}: ${s.done}/${s.total} done, ${s.prs} PR, ${s.red} red, ${s.released.length} released`);
+  const levels = priorityLine(rows);
   return [
     "STATUS BOARD (priorities top down; a red or blocked one holds its lane and the tasks that depend on it)",
+    ...(levels ? [levels] : []),
     ...summaries,
     `${rows.length} tasks, ${done} done. Every task, holder and report: node scripts/next-task.mjs --status`,
     "",
@@ -406,11 +419,13 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
     ]) + take;
     case "architect": return head(`WRITE THE PACKET FOR ${pick.task.id} — ${pick.task.title}`, [
       `Any agent (D-109); Claude Code may revise it · lock ${pick.lock}${pick.from ? ` · taken over from ${pick.from}, quiet for 2 hours` : ""}`,
+      ...holding(pick),
       ...aheadLines(pick),
       architectSteps(pick, who, claimed),
     ]) + take;
     case "resync": return head(`RESYNC ${pick.task.id} — ${pick.task.title}`, [
       `A decision newer than this task's stamp (${pick.task.syncedTo ?? "none"}) names it: no build, takeover, review, fix or landing until the packet is re-synced. Lock ${pick.lock}; any capable session may take it (D-202, D-200).`,
+      ...holding(pick),
       ...aheadLines(pick),
       resyncSteps(pick, who, register),
     ]) + take;
@@ -427,6 +442,7 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
       `Tier ${pick.task.tier} · lane ${pick.task.lane} · packet ${pick.task.packet} · branch ${pick.task.branch}`,
       ...(pick.ciRunning ? ["main's CI is still running: you may start, but push nothing to main until it is green."] : []),
       ...(pick.overlaps?.length ? [`Shares owned files with open ${pick.overlaps.join(", ")} (D-309, D-314): build on your own branch in your own worktree, never in theirs. Whoever lands second merges origin/main and resolves the overlap, keeping both changes; never overwrite or revert their work.`] : []),
+      ...holding(pick),
       ...aheadLines(pick),
       ...parkedLines(pick),
       buildSteps(pick.task, who, date, pick.task.branch),
@@ -465,8 +481,18 @@ export function renderResumeCommand(name) {
   return `If your client ends this conversation, start the next one with: node scripts/next-task.mjs --claim "${name}"`;
 }
 
+/** PICKER-priority (D-509): the level of the task a pick hands out and the rule that set it, right under its NEXT line. */
+function withPriorityLine(text, pick) {
+  if (!pick?.priority?.level) return text;
+  const lines = text.split("\n");
+  const at = lines.findIndex(line => line.startsWith("NEXT: "));
+  if (at < 0) return text;
+  lines.splice(at + 1, 0, `Priority ${pick.priority.level}${pick.priority.rule ? ` (${pick.priority.rule})` : ""}. The picker hands out the highest level with eligible work first: P0, then P1, P2, P3 (D-509).`);
+  return lines.join("\n");
+}
+
 export function renderPick(pick, context) {
-  const base = renderPickLegacy(pick, context);
+  const base = withPriorityLine(renderPickLegacy(pick, context), pick);
   // D-324: work goes on while main is red; landings do not.
   let text = pick.mainRedNote ? base + "\nmain is red right now (D-324): do this work on its own branch as usual, but land nothing and merge nothing into main until main's CI is green again. Merge origin/main into your branch once it is.\n" : base;
   if (pick.releaseHold) text += `\nLive release ${pick.releaseHold.sha.slice(0, 8)} has red lights ${pick.releaseHold.lights.join(", ")}: landings only are held (D-212), not builds, fixes or packets. ${pick.releaseFix ? "This row is a registered repair. Revert the causal commit first only if evidence proves a code-only release caused the incident; never blindly revert schema or money changes. Every required CI, ownership and release gate still applies (D-370); no review is required." : "Work on your own branch and push it, but do not follow any landing instruction above until the release recovers. Only its explicitly registered repair may land."}\n`;

@@ -21,6 +21,14 @@ vi.mock("@shared/reach", async importOriginal => ({
   get REACH_TELEMETRY_ENABLED() { return reachSwitch.enabled; },
 }));
 
+// SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
+const waitTime = vi.hoisted(() => ({ on: false }));
+vi.mock("@shared/companyResponseTime", async importOriginal => {
+  const actual = await importOriginal<typeof import("@shared/companyResponseTime")>();
+  return { ...actual, get COMPANY_RESPONSE_TIME_ENABLED() { return waitTime.on; } };
+});
+
+
 // SignInButton is deliberately absent: a page that wraps GoalButton in it nests
 // one <button> inside another, which only a real browser reports.
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, ...authState }) }));
@@ -31,7 +39,7 @@ vi.mock("wouter", () => ({
 }));
 
 beforeEach(() => { reachSwitch.enabled = false; authState.isSignedIn = true; authState.getToken.mockResolvedValue("test-token"); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); waitTime.on = false; });
 
 type Reply = { ok: boolean; status: number; url: string; json: () => Promise<unknown> };
 const reply = (body: unknown, status = 200): Reply => ({ ok: status < 400, status, url: "http://localhost/api", json: async () => body });
@@ -249,5 +257,96 @@ describe("independent search reach report", () => {
     await act(async () => pending.resolve(reply(reachReport)));
     await screen.findByText("1 / 4");
     expect(within(nextStep()).getByRole("button", { name: "Re-check the flow" }).getAttribute("aria-busy")).not.toBe("true");
+  });
+});
+
+describe("goal /admin/flow-health first answers after delivery (D-438, switch off)", () => {
+  const TITLE = "First answers after delivery — last 90 days";
+  const ADMIN = {
+    version: 1, windowDays: 90, generatedAt: "2026-12-09T10:00:00.000Z",
+    answered: { sampleSize: 12, medianHours: 30 },
+    matured: { visibleRequests: 40, answeredWithin72Hours: 10, shareWithin72Hours: 0.25 },
+    excluded: { missingVisibility: 3, invalidClock: 1, unresolvedActor: 2 },
+  };
+  function stubWithAnswers(answer: () => Reply) {
+    const fetchMock = stub();
+    const rest = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes("company-response-time")) return answer();
+      const other = await rest?.(url, init);
+      if (!other) throw new Error("the suite's own stub is missing");
+      return other;
+    });
+    return fetchMock;
+  }
+
+  it("off: the page makes its two requests only and shows no first-answer section", async () => {
+    const fetchMock = stubWithAnswers(() => reply(ADMIN));
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.queryByRole("heading", { name: TITLE })).toBeNull();
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
+    await waitFor(() => expect(calls(fetchMock, "flow-health").length).toBe(2));
+    expect(calls(fetchMock, "company-response-time")).toHaveLength(0);
+  });
+
+  it("on: the section sits after the baseline with both cohorts labelled, and the baseline keeps its own figures", async () => {
+    waitTime.on = true;
+    const fetchMock = stubWithAnswers(() => reply(ADMIN));
+    const { container } = renderPage(<GoalAdminFlowHealth />);
+    const section = await screen.findByRole("region", { name: TITLE });
+    expect(await within(section).findByText("30 h")).toBeTruthy();
+    expect(within(section).getByText("25%")).toBeTruthy();
+    expect(section.textContent).toContain("Answered cohort: 12 requests");
+    expect(section.textContent).toContain("Matured cohort: 10 of 40 requests");
+    // The 28-day baseline is still there with its own median, untouched.
+    const baseline = screen.getByRole("heading", { level: 2, name: "Baseline" });
+    expect(screen.getByText("Median time to first decision")).toBeTruthy();
+    expect(screen.getByText("18 asks with an accept or pass.")).toBeTruthy();
+    expect(baseline.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(calls(fetchMock, "company-response-time").map(call => call[0])).toEqual(["/api/admin/company-response-time"]);
+    expect(new Headers((calls(fetchMock, "company-response-time")[0][1] as RequestInit).headers).get("authorization")).toBe("Bearer test-token");
+    // Still one black commit on the page.
+    expect(Array.from(container.querySelectorAll("[data-g-primary]")).map(node => node.textContent?.trim())).toEqual(["Re-check the flow"]);
+  });
+
+  it("on: one Re-check refreshes the page's reports and the first-answer figures together", async () => {
+    waitTime.on = true;
+    let median = 30;
+    const fetchMock = stubWithAnswers(() => reply({ ...ADMIN, answered: { sampleSize: 12, medianHours: median } }));
+    renderPage(<GoalAdminFlowHealth />);
+    const section = await screen.findByRole("region", { name: TITLE });
+    await within(section).findByText("30 h");
+    median = 20;
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
+    await within(section).findByText("20 h");
+    expect(calls(fetchMock, "flow-health")).toHaveLength(2);
+    expect(calls(fetchMock, "revenue")).toHaveLength(2);
+    expect(calls(fetchMock, "company-response-time")).toHaveLength(2);
+    expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
+  });
+
+  it("on: a failed or contradictory first-answer read is unknown in its own section and the rest of the page stays", async () => {
+    waitTime.on = true;
+    for (const answer of [reply({ error: "unavailable" }, 503), reply({ error: "forbidden" }, 403), reply({ ...ADMIN, answered: { sampleSize: 0, medianHours: 30 } })]) {
+      stubWithAnswers(() => answer);
+      renderPage(<GoalAdminFlowHealth />);
+      const section = await screen.findByRole("region", { name: TITLE });
+      expect((await within(section).findByRole("status")).textContent).toBe("First-answer figures are unavailable. Nothing is shown as zero. Use Re-check the flow to try again.");
+      expect(section.textContent).not.toContain("30 h");
+      expect(screen.getByText("Requests created")).toBeTruthy();
+      expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
+      expect(screen.getByRole("heading", { level: 2, name: "Credit-pack payments" })).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("on: an empty window reads as empty, not as a failure", async () => {
+    waitTime.on = true;
+    stubWithAnswers(() => reply({ ...ADMIN, answered: { sampleSize: 0, medianHours: null }, matured: { visibleRequests: 0, answeredWithin72Hours: 0, shareWithin72Hours: null }, excluded: { missingVisibility: 0, invalidClock: 0, unresolvedActor: 0 } }));
+    renderPage(<GoalAdminFlowHealth />);
+    const section = await screen.findByRole("region", { name: TITLE });
+    expect(await within(section).findByText("No first answer in the last 90 days yet.")).toBeTruthy();
+    expect(within(section).queryByRole("status")).toBeNull();
   });
 });

@@ -33,7 +33,7 @@ export const guardedBoardIo: BoardIo = {
 /** What the board says about itself: its company name, its website, and the hosts its job links use. */
 export type BoardEvidence = { name?: string; website?: string; jobHosts: string[] };
 export type BoardProbe =
-  | { status: "found"; provider: DiscoveredJobProvider; boardUrl: string; jobs: NormalizedCatalogJob[]; evidence: BoardEvidence }
+  | { status: "found"; provider: DiscoveredJobProvider; boardUrl: string; jobs: NormalizedCatalogJob[]; evidence: BoardEvidence; officialLink?: boolean }
   | { status: "absent" }
   | { status: "failed"; reason: string };
 export type BoardTarget = { provider: DiscoveredJobProvider; token: string; region?: "eu" };

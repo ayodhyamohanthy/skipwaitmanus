@@ -7,7 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import JobsResultsPage from "./JobsResultsPage";
 import { jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
-const { go } = vi.hoisted(() => ({ go: vi.fn() }));
+const { go, fullDescription } = vi.hoisted(() => ({ go: vi.fn(), fullDescription: { on: false } }));
+// SEARCH-full-description (D-465 (6)): the switch ships on since its release; this file holds it off and the last suite turns it on per test.
+vi.mock("@shared/jobDescription", async importOriginal => {
+  const actual = await importOriginal<typeof import("@shared/jobDescription")>();
+  return { ...actual, get JOB_FULL_DESCRIPTION_ENABLED() { return fullDescription.on; } };
+});
 vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
 // On a phone /jobs sits in the app shell (MOBILE_APP_SHELL, D-459); its signed-out account reads are stubbed as in jobsAppShell.test.tsx.
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false }), useUser: () => ({ user: null }) }));
@@ -32,10 +37,10 @@ beforeEach(() => {
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
   window.history.replaceState(null, "", "/jobs"); localStorage.clear();
 });
-afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); fullDescription.on = false; });
 
 describe("jobs-results viewport layout regressions", () => {
-  it("keeps all five selects out of the initial phone list and discloses them in an accessible quiet dialog", async () => {
+  it("keeps all five filters out of the initial phone list and discloses them in an accessible quiet dialog", async () => {
     const user = userEvent.setup(); mount();
     await screen.findByRole("list", { name: "Job results" });
     expect(screen.queryByRole("combobox")).toBeNull();
@@ -44,7 +49,11 @@ describe("jobs-results viewport layout regressions", () => {
     const dialog = screen.getByRole("dialog", { name: "Filter jobs" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     expect(within(dialog).getAllByRole("combobox")).toHaveLength(5);
-    expect(within(dialog).getByRole("option", { name: "London (14)" })).toBeTruthy();
+    const location = within(dialog).getByRole("combobox", { name: "Location" });
+    expect(location.getAttribute("aria-autocomplete")).toBe("list");
+    fireEvent.change(location, { target: { value: "London" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("location")).toBe("London"));
+    expect(await within(dialog).findByText("14")).toBeTruthy();
     expect(dialog.querySelector("[data-g-primary]")).toBeNull();
     expect(within(dialog).getByRole("button", { name: "Reset filters" })).toBeTruthy();
     await user.keyboard("{Escape}");
@@ -106,6 +115,8 @@ describe("jobs-results viewport layout regressions", () => {
     const dock = screen.getByTestId("jobs-referral-dock");
     const detail = screen.getByTestId("goal-detail-pane");
     expect(dock.className).toContain("sticky");
+    // Flush to the top: a gap above a sticky block lets the scrolled description show through it.
+    expect(dock.className.split(/\s+/)).toContain("top-0");
     expect(dock.compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(detail.contains(screen.getByRole("button", { name: "Request a referral" }))).toBe(false);
     expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
@@ -120,5 +131,55 @@ describe("jobs-results viewport layout regressions", () => {
     expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe("https://skipwait.me/jobs");
     expect(document.head.querySelector<HTMLMetaElement>('meta[name="description"]')?.content).toMatch(/jobs|roles/);
     expect(Array.from(document.head.querySelectorAll('script[type="application/ld+json"]')).some(script => script.textContent?.includes('"JobPosting"'))).toBe(false);
+  });
+});
+
+describe("full description on the job detail panel (SEARCH-full-description, switch per test)", () => {
+  const DESCRIPTION = {
+    state: "available", jobId: 1, companyName: "Synthetic Co", sourceUrl: "https://careers.synthetic.example/jobs/1",
+    readAt: "2026-12-09T10:00:00.000Z", expiresAt: "2026-12-09T10:15:00.000Z",
+    blocks: [{ type: "heading", level: 2, text: "About the role" }, { type: "list", ordered: false, items: ["Own a service"] }],
+  };
+  function mountWithDescription(description: () => Response) {
+    const fetchMock = vi.fn(async (url: string | URL | Request) => (String(url).includes("/description") ? description() : jsonResponse(resultPage())));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<QueryClientProvider client={client}><JobsResultsPage /></QueryClientProvider>);
+    return () => fetchMock.mock.calls.map(call => String(call[0])).filter(url => url.includes("/description"));
+  }
+
+  it("off: the panel is the summary and the careers site link, with no description request", async () => {
+    window.history.replaceState(null, "", "/jobs?job=1");
+    const reads = mountWithDescription(() => jsonResponse(DESCRIPTION));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Summary" })).toBeTruthy();
+    expect(within(dialog).queryByRole("region", { name: "Full description" })).toBeNull();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(reads()).toEqual([]);
+  });
+
+  it("on: the posting's own text sits under the summary, and the summary, Apply and the referral step stay", async () => {
+    fullDescription.on = true;
+    window.history.replaceState(null, "", "/jobs?job=1");
+    const reads = mountWithDescription(() => jsonResponse(DESCRIPTION));
+    const dialog = await screen.findByRole("dialog");
+    const region = await within(dialog).findByRole("region", { name: "Full description" });
+    expect(await within(region).findByRole("heading", { level: 4, name: "About the role" })).toBeTruthy();
+    const summary = within(dialog).getByRole("heading", { name: "Summary" });
+    expect(summary.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(dialog).getByText("Build reliable systems.")).toBeTruthy();
+    expect(within(dialog).getByRole("link", { name: "Apply on the careers site" }).getAttribute("href")).toBe("https://careers.synthetic.example/jobs/1");
+    expect(within(dialog).getAllByRole("button", { name: "Request a referral" })).toHaveLength(1);
+    expect(reads()).toEqual(["/api/jobs/1/description"]);
+  });
+
+  it("on: when the description fails, the summary, Apply and the referral step are untouched", async () => {
+    fullDescription.on = true;
+    window.history.replaceState(null, "", "/jobs?job=1");
+    mountWithDescription(() => jsonResponse({ error: "down" }, 503));
+    const dialog = await screen.findByRole("dialog");
+    expect((await within(dialog).findByRole("status")).textContent).toBe("The full description didn’t load. The summary and the careers site link above still work.");
+    expect(within(dialog).getByText("Build reliable systems.")).toBeTruthy();
+    expect(within(dialog).getByRole("link", { name: "Apply on the careers site" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Request a referral" })).toBeTruthy();
   });
 });
