@@ -51,6 +51,7 @@ Steps:
 - **An unchanged board costs one statement.** A `304` updates the source row only.
 - **Boards on different hosts are read at the same time; one host is never asked twice at once.** Lever's one-second crawl delay is kept. A `429` or `403` ends that host's reads for the run.
 - **Honest dates.** A Greenhouse job's "Posted" date is `first_published`, falling back to `updated_at`.
+- **A failed read keeps the last good list.** Search hides the jobs of a source marked failing, and a failing source is retried after 20 hours. So a read that fails for a passing reason (network, timeout, 5xx, a damaged body) writes nothing while the last good read is less than a day old; the board is read again the next hour. A board that answers that it is gone (404, 410) is marked failing at once. A 429 or 403 is the host's answer to us and never marks a board.
 - No schema change, no new switch, no new source.
 
 Proof:
@@ -89,8 +90,27 @@ Steps (the part of `JOBS-filters-more` that needs no new column):
 
 Proof: unit and store tests; `e2e/jobs-results.e2e.ts` on local MySQL; captures at 1280 and 390.
 
+### 3.4 `P0-catalog-sync-overdue` (Tier 2, release fix)
+
+**Observed (Dec 10 2026, 18:06 UTC).** `https://skipwait.me/api/health/jobs` answers `ok: false` with only `job-catalog-sync` overdue, which means no successful run in three hourly windows. The API has served `95105159c` (PR #2435, `JOBS-catalog-sync-scale`) since 16:37 UTC, so the 17:00 and 18:00 ticks ran the new code and still did not succeed. The live release (web `893127bf`) is red on light 6 ("Watched"), and `node scripts/next-task.mjs --auto-land` lands nothing but a registered release fix. About ten green pull requests are waiting.
+
+**Who and what.** A seeker searching a company or a title gets the job list as it stood about three hours ago, and a closed job may still show. Every builder's finished work is held from landing.
+
+**Likely cause (read from the code, Dec 10 18:20 UTC; confirm in step 1).** `server/jobSources/sync.ts` counts every unhealthy board in `failed`: a read that throws (`fail()`), a 429/403 answer (`failed += 1`), and a publication that is not ok (`if (!outcome.ok) failed += 1`). `server/scheduledJobRunner.ts:77` turns any `failed > 0` into a failed run. Since the jobs-index release (Dec 10) admits boards daily, the hourly refresh reads hundreds of boards, so one bad board in any run is near certain and the job never records a success. Each board's own failure is already kept on its source row (marked failing, hidden after 20 hours), so the run should fail only when the run itself breaks: the store throws, nothing could be read, or every lane was refused. Report per-board failures as a count in the run's output and in Sentry, never as the job's verdict. A test: 50 boards, one 404 and one 429, gives a succeeded run with both counted. A store that throws on `loadSources` still gives a failed run.
+
+**Light 3 at the same time.** The released web commit `893127bf` (PR #2452, BUG-2328) still has its heartbeat branch `agent/heartbeat/2328-live-qa-a11y-public-1280px-label-content-name-mismatch-serious-sw-identity-sw-mo` (last push Dec 7). The task is landed, so deleting it is D-205 hygiene and clears "Landed cleanly". A cloud session's proxy refuses branch deletion, so a session with push rights does it.
+
+**Steps.**
+1. Read the facts before changing code. Get `/api/admin/jobs` (admin session; the `OPS-live-qa-runner` workflow or the admin capture path) for `job-catalog-sync`: the last run's window, status, attempt, error, processed and failed counts. Also check Sentry for `job-catalog-sync` events since 16:37 UTC. Record them here.
+2. Reproduce the failure as a failing test: the run throwing, a lease outliving its window, a run that ends `failed` because one board failed, or a run past the two-minute budget. Fix the cause in `server/jobSources/` or the runner, not by changing the overdue rule or the window.
+3. A run that reads some boards and leaves the rest for the next hour counts as succeeded (packet §3.1). One failing board marks only that source failing, never the whole job.
+4. Proof: focused tests red then green, then `/api/health/jobs` `ok: true` live after the deploy, with the admin job row showing a succeeded run. Then rerun `--auto-land`.
+
+**Never.** Weaken `isJobOverdue`, widen the window, skip or quarantine a test, or switch the catalog off to turn the light green. Never read a refused provider (D-452 (4)).
+
 ## Status
 
-- `JOBS-catalog-sync-scale`: todo
+- `JOBS-catalog-sync-scale`: make-green — Claude Code · db76 — 2026-12-10 — takeover `d22ddcc52` after ZCode GPT-6.1 Sol · ac51 went quiet (last push 14:05 UTC), integrating main `996dec6a3`. Two required checks were red on [PR #2435](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2435) head `b376e4945`: the unit contract caps a scheduled job description at 200 characters (the new `job-catalog-sync` text was 279), and `catalog-sync-scale.e2e.ts` counted statements in `performance_schema.events_statements_summary_by_digest`, which is full (10,000 digests) late in the shared CI database, so new digests went uncounted (Expected 5, Received 0). Fix: the description now reads 198 characters, and the test truncates the digest table in `reset()` and asserts `Performance_schema_digest_lost` did not grow during each measurement, so a full table fails loudly instead of counting zero. Local MySQL 8.0.46 with the digest table filled first: red 2 failed (Expected 5/3, Received 0), green 3/3 (300 boards: first run 1,347 ms, hourly run 472 ms); 20 focused unit files, 411 tests pass. Earlier build (Claude Code · vibecode): `planCatalogPublication` and bulk writes (`server/jobSources/catalogSyncStore.ts`), provider lanes, pipelined publications and the failed-read rule (`server/jobSources/sync.ts`), Greenhouse `first_published` dates. Measured on local MySQL 8.0.44 against the 12 real seeded boards that hold the live 3,156 jobs: first fill 3,264 statements on main, 132 here; a full re-read of unchanged boards 3,248 statements on main, 92 here with no job row written; the stored rows are identical in every field except the posted date (1,617 Greenhouse rows now carry `first_published`; jobs "posted in the last 7 days" fall from 890 to 328). `e2e/catalog-sync-scale.e2e.ts` and `e2e/job-catalog-sync.e2e.ts` pass on the same database (15 journeys). One change beyond the packet's steps: a read that fails for a passing reason (network, 5xx, damaged body) keeps the board's last good list for a day before the source is marked failing, because search hides a failing source's jobs for 20 hours. Unverified: production timing (measure the first hourly run after the deploy).
 - `JOBS-index-seed-global`: todo
 - `JOBS-filters-company-sort`: todo
+- `P0-catalog-sync-overdue`: todo

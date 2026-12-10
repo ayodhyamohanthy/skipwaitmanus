@@ -4,14 +4,19 @@ import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
 import { createInMemoryDrizzle, type Row } from "../inMemoryDrizzle.testkit";
 import { assignJobLevel } from "../../shared/jobLevel";
 import {
+  JOB_CATALOG_FAILING_GRACE_MS,
   JOB_CATALOG_FAILING_RETRY_MS,
   JOB_CATALOG_REFRESH_MS,
+  JOB_CATALOG_SYNC_WRITERS,
+  catalogFailureKind,
+  publishOneRead,
   SYNCABLE_SOURCE_STATUSES,
   createDrizzleCatalogSyncStore,
   createJobCatalogSync,
   dueOldestFirst,
   statusAfterSuccessfulFetch,
   syncOneSource,
+  type CatalogBoardRead,
   type CatalogSourceRow,
   type CatalogSyncStore,
 } from "./sync";
@@ -287,5 +292,183 @@ describe("catalog refresh at index scale (SEARCH-jobs-index)", () => {
   it("orders never-fetched boards before the longest-unfetched", () => {
     const at = (iso: string) => new Date(iso);
     expect(dueOldestFirst([{ id: 2, lastFetchedAt: at("2026-12-01T00:00:00Z") }, { id: 3, lastFetchedAt: null }, { id: 1, lastFetchedAt: at("2026-11-30T00:00:00Z") }]).map(row => row.id)).toEqual([3, 1, 2]);
+  });
+});
+
+describe("a failed read and the last good list (JOBS-catalog-sync-scale, D-503 (5))", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  const readAnHourAgo = { ...verified, etag: 'W/"old"', lastCount: 17, lastFetchedAt: new Date(now.getTime() - 3_600_000) };
+  const answer = (status: number) => async () => new Response("no", { status });
+
+  it("names what each failure says about the board", () => {
+    expect(catalogFailureKind({ ok: false, reason: "http_error", status: 429 })).toBe("throttled");
+    expect(catalogFailureKind({ ok: false, reason: "http_error", status: 403 })).toBe("refused");
+    for (const status of [500, 502, 503, 504, 408]) expect(catalogFailureKind({ ok: false, reason: "http_error", status })).toBe("passing");
+    for (const reason of ["network_error", "invalid_json", "invalid_payload"] as const) expect(catalogFailureKind({ ok: false, reason })).toBe("passing");
+    for (const status of [404, 410, 400, 401]) expect(catalogFailureKind({ ok: false, reason: "http_error", status })).toBe("lasting");
+    for (const reason of ["redirect_refused", "over_cap", "refused_host", "unsafe_destination", "invalid_input"] as const) expect(catalogFailureKind({ ok: false, reason })).toBe("lasting");
+  });
+
+  it.each([503, 500])("a %s within a day of the last good read writes nothing, so the board keeps its list and is read again next hour", async status => {
+    const store = fakeStore();
+    expect(await syncOneSource(readAnHourAgo, store, now, answer(status))).toEqual({ ok: false, closed: 0, count: 0 });
+    expect(store.calls.markFetchFailed).toHaveLength(0);
+    expect(store.calls.applyFetch).toHaveLength(0);
+  });
+
+  it("a network failure within a day of the last good read writes nothing", async () => {
+    const store = fakeStore();
+    expect(await syncOneSource(readAnHourAgo, store, now, async () => { throw new Error("offline"); })).toEqual({ ok: false, closed: 0, count: 0 });
+    expect(store.calls.markFetchFailed).toHaveLength(0);
+  });
+
+  it("the same failure a day after the last good read marks the source failing", async () => {
+    const store = fakeStore();
+    const stale = { ...readAnHourAgo, lastFetchedAt: new Date(now.getTime() - JOB_CATALOG_FAILING_GRACE_MS) };
+    await syncOneSource(stale, store, now, answer(503));
+    expect(store.calls.markFetchFailed).toHaveLength(1);
+    const fresh = fakeStore();
+    await syncOneSource({ ...stale, lastFetchedAt: new Date(now.getTime() - JOB_CATALOG_FAILING_GRACE_MS + 1) }, fresh, now, answer(503));
+    expect(fresh.calls.markFetchFailed).toHaveLength(0);
+  });
+
+  it.each([404, 410])("a board that answers %s is gone: the source is marked failing at once", async status => {
+    const store = fakeStore();
+    await syncOneSource(readAnHourAgo, store, now, answer(status));
+    expect(store.calls.markFetchFailed).toHaveLength(1);
+  });
+
+  it("a board never read, or a source already failing or unverified, gets no grace", async () => {
+    for (const row of [{ ...readAnHourAgo, lastFetchedAt: null }, { ...readAnHourAgo, status: "failing" as const }, { ...readAnHourAgo, status: "unverified" as const }]) {
+      const store = fakeStore();
+      await syncOneSource(row, store, now, answer(503));
+      expect(store.calls.markFetchFailed).toHaveLength(1);
+    }
+  });
+
+  it.each([[429, "throttled"], [403, "refused"]] as const)("a %s is the host's answer to us: nothing is written and the outcome says %s", async (status, held) => {
+    const store = fakeStore();
+    expect(await syncOneSource({ ...readAnHourAgo, lastFetchedAt: null }, store, now, answer(status))).toEqual({ ok: false, closed: 0, count: 0, held });
+    expect(store.calls.markFetchFailed).toHaveLength(0);
+    expect(store.calls.applyFetch).toHaveLength(0);
+  });
+});
+
+describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
+  const T = new Date("2026-12-10T12:00:00.000Z");
+  const row = (id: number, provider: string): CatalogSourceRow => ({ id, companyId: id, provider, boardToken: `board-${id}`, status: "verified", lastFetchedAt: new Date(T.getTime() - 3_600_000), lastCount: 1 });
+  const notModified = (source: CatalogSourceRow): CatalogBoardRead => ({ expected: source, result: { ok: true, notModified: true, bytes: 0, etag: '"same"' } });
+  const failedWith = (source: CatalogSourceRow, status: number): CatalogBoardRead => ({ expected: source, result: { ok: false, reason: "http_error", status } });
+  const storeOf = (rows: CatalogSourceRow[]) => {
+    const applied: number[] = [];
+    const marked: number[] = [];
+    const store: CatalogSyncStore = {
+      async loadSources() { return rows; },
+      async applyFetch(expected) { applied.push(expected.id); return { applied: true, closed: 0, count: expected.lastCount ?? 0 }; },
+      async markFetchFailed(source) { marked.push(source.id); },
+    };
+    return { store, applied, marked };
+  };
+  const context = { nowMs: T.getTime(), windowKey: "2026-12-10T12:00Z" };
+
+  it("reads different providers at the same time and never one provider twice at once", async () => {
+    const rows = [row(1, "greenhouse"), row(2, "ashby"), row(3, "greenhouse"), row(4, "lever"), row(5, "ashby"), row(6, "greenhouse")];
+    const inFlight = new Map<string, number>();
+    let overlapAcrossProviders = false;
+    const order: number[] = [];
+    const read = async (source: CatalogSourceRow) => {
+      expect(inFlight.get(source.provider) ?? 0).toBe(0);
+      inFlight.set(source.provider, 1);
+      if (Array.from(inFlight.values()).filter(count => count > 0).length > 1) overlapAcrossProviders = true;
+      await new Promise(resolve => setTimeout(resolve, 5));
+      inFlight.set(source.provider, 0);
+      order.push(source.id);
+      return notModified(source);
+    };
+    const { store, applied } = storeOf(rows);
+    const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0 })(context);
+    expect(out).toEqual({ processed: 6, failed: 0 });
+    expect(overlapAcrossProviders).toBe(true);
+    // Due order is kept inside each provider.
+    expect(order.filter(id => [1, 3, 6].includes(id))).toEqual([1, 3, 6]);
+    expect(order.filter(id => [2, 5].includes(id))).toEqual([2, 5]);
+    expect([...applied].sort()).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("a 429 ends that provider's reads for the run, marks nothing, and leaves the other providers running", async () => {
+    const rows = [row(1, "greenhouse"), row(2, "greenhouse"), row(3, "greenhouse"), row(4, "ashby"), row(5, "ashby")];
+    const asked: number[] = [];
+    const read = async (source: CatalogSourceRow) => { asked.push(source.id); return source.id === 2 ? failedWith(source, 429) : notModified(source); };
+    const { store, applied, marked } = storeOf(rows);
+    const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0 })(context);
+    expect(asked).not.toContain(3);
+    expect([...applied].sort()).toEqual([1, 4, 5]);
+    expect(marked).toEqual([]);
+    expect(out).toEqual({ processed: 4, failed: 1 });
+  });
+
+  it("one refused board (403) is skipped; two in a row end that provider's reads", async () => {
+    const rows = [row(1, "greenhouse"), row(2, "greenhouse"), row(3, "greenhouse"), row(4, "greenhouse"), row(5, "greenhouse")];
+    const single = storeOf(rows);
+    const first = await createJobCatalogSync(single.store, () => true, { gapMs: 0, read: async source => (source.id === 2 ? failedWith(source, 403) : notModified(source)) })(context);
+    expect(single.applied).toEqual([1, 3, 4, 5]);
+    expect(single.marked).toEqual([]);
+    expect(first).toEqual({ processed: 5, failed: 1 });
+
+    const double = storeOf(rows);
+    const asked: number[] = [];
+    await createJobCatalogSync(double.store, () => true, { gapMs: 0, read: async source => { asked.push(source.id); return source.id === 2 || source.id === 3 ? failedWith(source, 403) : notModified(source); } })(context);
+    expect(asked).toEqual([1, 2, 3]);
+    expect(double.applied).toEqual([1]);
+    expect(double.marked).toEqual([]);
+  });
+
+  it("holds at most the writer limit of publications open, while the lane's next read is already in flight", async () => {
+    const rows = Array.from({ length: 12 }, (_, index) => row(index + 1, index % 2 ? "greenhouse" : "ashby"));
+    let open = 0;
+    let most = 0;
+    const store: CatalogSyncStore = {
+      async loadSources() { return rows; },
+      async applyFetch(expected) {
+        open += 1; most = Math.max(most, open);
+        await new Promise(resolve => setTimeout(resolve, 20));
+        open -= 1;
+        return { applied: true, closed: 0, count: expected.lastCount ?? 0 };
+      },
+      async markFetchFailed() { /* unused */ },
+    };
+    const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => notModified(source) })(context);
+    expect(out).toEqual({ processed: 12, failed: 0 });
+    expect(most).toBeGreaterThan(1);
+    expect(most).toBeLessThanOrEqual(JOB_CATALOG_SYNC_WRITERS);
+  });
+
+  it("keeps a gap between two requests to one provider", async () => {
+    const rows = [row(1, "greenhouse"), row(2, "greenhouse"), row(3, "greenhouse")];
+    const waits: number[] = [];
+    const { store } = storeOf(rows);
+    await createJobCatalogSync(store, () => true, { gapMs: 250, sleep: async ms => { waits.push(ms); }, read: async source => notModified(source) })(context);
+    expect(waits).toHaveLength(2);
+    for (const wait of waits) { expect(wait).toBeGreaterThan(200); expect(wait).toBeLessThanOrEqual(250); }
+  });
+
+  it("a publication that throws is counted and reported, and the run goes on", async () => {
+    const rows = [row(1, "greenhouse"), row(2, "greenhouse")];
+    const store: CatalogSyncStore = {
+      async loadSources() { return rows; },
+      async applyFetch(expected) { if (expected.id === 1) throw new Error("write failed"); return { applied: true, closed: 0, count: 1 }; },
+      async markFetchFailed() { /* unused */ },
+    };
+    const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => notModified(source) })(context);
+    expect(out.processed).toBe(2);
+    expect(out.failed).toBe(1);
+    expect(out.firstError).toBeInstanceOf(Error);
+  });
+
+  it("publishes a read through the same rule as a whole sync", async () => {
+    const store = fakeStore();
+    const source = row(9, "greenhouse");
+    expect(await publishOneRead(notModified(source), store, T)).toEqual({ ok: true, closed: 0, count: 1 });
+    expect(store.calls.applyFetch).toEqual([[source, { notModified: true }, T]]);
   });
 });
