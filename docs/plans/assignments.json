@@ -447,6 +447,31 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "JOBS-catalog-sync-scale",
+      "title": "The hourly catalog refresh re-reads 3 of 20 boards a run because it writes one job per statement; write only changed rows in bulk, one statement for an unchanged board, hosts side by side, honest Greenhouse posted dates",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-catalog-sync-scale",
+      "branch": "agent/queue/jobs-catalog-sync-scale",
+      "status": "todo",
+      "syncedTo": "D-503",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/sync.ts",
+        "server/jobSources/sync.test.ts",
+        "server/jobSources/syncAtomic.test.ts",
+        "server/jobSources/catalogSyncStore.ts",
+        "server/jobSources/catalogSyncStore.test.ts",
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "e2e/catalog-sync-scale.e2e.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.1 (D-503). One transaction per publication as today; no schema change, switch or new source. Lever's one-second crawl delay and the 429/403 back-off stay. Proof on local MySQL against the real boards, before and after.",
+      "epic": "JOBS-engine"
+    },
+    {
       "id": "SEARCH-jobs-index-release",
       "title": "Turn on the worldwide jobs index sweep (JOBS_INDEX_ENABLED true) after sandbox multi-company title-search proof and 24 h Sentry watch (D-432, D-465, D-475)",
       "row": "ROADMAP",
@@ -477,6 +502,99 @@
         "AGENTS.md"
       ],
       "note": "D-475 (5); December 9 D-200 unblock: #2271's merged conditional reads have green final-head/main CI and exact API convergence. Keep #2362 and the dependency edge; prove isolated MySQL concurrent admission at the daily boundary, replay/rollback and enabled sweep -> catalog sync -> title search across >2 companies. Repair jobsIndex.ts only on reproduced evidence; a necessary schema change gets a migration-first handoff. JOBS_INDEX_ENABLED stays false until sandbox, final runtime CI, canonical and 24 h acceptance. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-500: moved up behind P0-discovered-empty-board and P0-title-search."
+    },
+    {
+      "id": "JOBS-index-seed-global",
+      "title": "The jobs index has 50 curated candidates; add a worldwide employer list (name and official domain), each checked with the D-424 (3) board proof before it lands, proven boards first",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-seed-global",
+      "branch": "agent/queue/jobs-index-seed-global",
+      "status": "todo",
+      "syncedTo": "D-503",
+      "dependsOn": [],
+      "owns": [
+        "server/jobsIndexSeed.ts",
+        "server/jobsIndexSeed.test.ts",
+        "server/jobsIndexSweep.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.2 (D-503, D-501 (4)). Public facts only; no guessed domain, no bulk Wikidata enumeration (D-465). The seed stays the last-priority origin. Carries the seed part of FIRSTVISIT-directory-top-employers.",
+      "epic": "JOBS-engine"
+    },
+    {
+      "id": "JOBS-filters-company-sort",
+      "title": "/jobs has no company filter and no sort; add a multi-select company filter with live counts and a most-relevant or newest sort, both in the URL",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-filters-company-sort",
+      "branch": "agent/queue/jobs-filters-company-sort",
+      "status": "todo",
+      "syncedTo": "D-503",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "client/src/pages/jobs/",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.3 (D-503). The part of JOBS-filters-more that needs no new column; disjunctive counts like the existing facets; keyboard and screen reader complete; captures at 1280 and 390.",
+      "epic": "JOBS-engine"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-503",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "FIRSTVISIT-job-link-company",
+      "title": "A pasted job link from a known board resolves to its listed company; the find form promises only what the send does",
+      "tier": 2,
+      "lane": "firstvisit-job-link",
+      "branch": "agent/queue/firstvisit-job-link-company",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "AGENTS.md",
+        "server/db.ts",
+        "server/employerRouting.ts",
+        "server/employerRouting.test.ts",
+        "server/db.jobLinkCompany.test.ts",
+        "client/src/pages/explore/findModel.ts",
+        "client/src/pages/explore/findModel.test.ts"
+      ],
+      "note": "Packet §2.1. Live Dec 9: a real OpenAI Ashby link is 'unreachable' although 1,891 catalog jobs come from that board. D-503: moved up; live Dec 9 23:00 UTC jobs.ashbyhq.com/openai and jobs.lever.co/palantir still answer unreachable."
+    },
+    {
+      "id": "JOBS-url-any",
+      "title": "Any pasted link answers: exact job, a permitted board's job read once, own-domain JobPosting, or for forbidden hosts (LinkedIn, Indeed, Workday...) the company from the link text with careers link and request button, never a fetch",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-global-search.md",
+      "tier": 2,
+      "lane": "jobs-url-any",
+      "branch": "agent/queue/jobs-url-any",
+      "status": "todo",
+      "syncedTo": "D-503",
+      "dependsOn": [
+        "FIRSTVISIT-job-link-company"
+      ],
+      "owns": [
+        "server/jobLinkPreviewRoutes.ts",
+        "server/employerRouting.ts",
+        "server/search.ts",
+        "shared/jobLinkHosts.ts",
+        "docs/plans/JOBS-global-search.md"
+      ],
+      "note": "Packet §4.6 (D-501). Never fetch a host whose robots or terms forbid reading (D-452 (4)); unknown link -> 'We couldn't read this link' with the box prefilled. D-503: moved up behind FIRSTVISIT-job-link-company.",
+      "epic": "JOBS-global-search"
     },
     {
       "id": "JOBS-neutrinos-board",
@@ -723,33 +841,6 @@
       "syncedTo": "D-501",
       "status": "todo",
       "epic": "FIRSTVISIT-fixes",
-      "id": "FIRSTVISIT-job-link-company",
-      "title": "A pasted job link from a known board resolves to its listed company; the find form promises only what the send does",
-      "tier": 2,
-      "lane": "firstvisit-job-link",
-      "branch": "agent/queue/firstvisit-job-link-company",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/FIRSTVISIT-fixes.md",
-        "docs/plans/assignments.json",
-        "docs/DECISIONS.md",
-        "docs/KIT_V4_BUILD_PLAN.md",
-        "AGENTS.md",
-        "server/db.ts",
-        "server/employerRouting.ts",
-        "server/employerRouting.test.ts",
-        "server/db.jobLinkCompany.test.ts",
-        "client/src/pages/explore/findModel.ts",
-        "client/src/pages/explore/findModel.test.ts"
-      ],
-      "note": "Packet §2.1. Live Dec 9: a real OpenAI Ashby link is 'unreachable' although 1,891 catalog jobs come from that board."
-    },
-    {
-      "row": "ROADMAP",
-      "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-501",
-      "status": "todo",
-      "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-discovery-ranking",
       "title": "Worldwide discovery picks the parent company (Amazon, not amazon.it) and stops showing slug-only boards with zero jobs as listed",
       "tier": 2,
@@ -853,7 +944,7 @@
       "lane": "jobs-sources-review",
       "branch": "agent/queue/jobs-sources-review",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-503",
       "dependsOn": [],
       "owns": [
         "docs/plans/JOBS-global-search.md",
@@ -861,7 +952,7 @@
         "docs/DECISIONS.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet §4.1 (D-501). Docs only. Aggregators (LinkedIn, Indeed, Naukri, Glassdoor, Adzuna, Jooble) are out by rule and not reviewed; Workday/SmartRecruiters/BambooHR/Rippling stay permanent no. Record verdicts as a new decision naming JOBS-sources-readers.",
+      "note": "Packet §4.1 (D-501). Docs only. Aggregators (LinkedIn, Indeed, Naukri, Glassdoor, Adzuna, Jooble) are out by rule and not reviewed; Workday/SmartRecruiters/BambooHR/Rippling stay permanent no. Record verdicts as a new decision naming JOBS-sources-readers. D-503 (3): rule each system in the route order (career-site feed, the employer's own pages and JobPosting data with its sitemaps, public-sector feeds, the employer's own feed); Workday stays with the owner (D-469).",
       "epic": "JOBS-global-search"
     },
     {
@@ -919,9 +1010,10 @@
       "lane": "jobs-filters-more",
       "branch": "agent/queue/jobs-filters-more",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-503",
       "dependsOn": [
-        "JOBS-search-scale"
+        "JOBS-search-scale",
+        "JOBS-filters-company-sort"
       ],
       "owns": [
         "shared/jobsResults.ts",
@@ -931,30 +1023,7 @@
         "server/publicMcp.ts",
         "docs/plans/JOBS-global-search.md"
       ],
-      "note": "Packet §4.5 (D-501). Disjunctive counts; salary only where posted, never estimated; referrer presence from the server verdict only; captures 320/390/1280, keyboard and screen reader.",
-      "epic": "JOBS-global-search"
-    },
-    {
-      "id": "JOBS-url-any",
-      "title": "Any pasted link answers: exact job, a permitted board's job read once, own-domain JobPosting, or for forbidden hosts (LinkedIn, Indeed, Workday...) the company from the link text with careers link and request button, never a fetch",
-      "row": "ROADMAP",
-      "packet": "docs/plans/JOBS-global-search.md",
-      "tier": 2,
-      "lane": "jobs-url-any",
-      "branch": "agent/queue/jobs-url-any",
-      "status": "todo",
-      "syncedTo": "D-501",
-      "dependsOn": [
-        "FIRSTVISIT-job-link-company"
-      ],
-      "owns": [
-        "server/jobLinkPreviewRoutes.ts",
-        "server/employerRouting.ts",
-        "server/search.ts",
-        "shared/jobLinkHosts.ts",
-        "docs/plans/JOBS-global-search.md"
-      ],
-      "note": "Packet §4.6 (D-501). Never fetch a host whose robots or terms forbid reading (D-452 (4)); unknown link -> 'We couldn't read this link' with the box prefilled.",
+      "note": "Packet §4.5 (D-501). Disjunctive counts; salary only where posted, never estimated; referrer presence from the server verdict only; captures 320/390/1280, keyboard and screen reader. D-503: company and sort moved to JOBS-filters-company-sort; this row keeps employment type, posted salary, verified referrer and industry.",
       "epic": "JOBS-global-search"
     },
     {
