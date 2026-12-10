@@ -19,7 +19,7 @@ interface Row {
 
 function Node({ name, you }: { name: string; you?: boolean }) {
   return (
-    <span className={cn("flex h-9 w-[104px] shrink-0 items-center justify-center rounded-g-control border bg-g-surface px-2 text-g-meta", you ? "border-g-ink text-g-ink" : "border-g-hairline text-g-ink-2")}>{name}</span>
+    <span className={cn("flex h-9 w-[116px] shrink-0 items-center justify-center whitespace-nowrap rounded-g-control border bg-g-surface px-1.5 text-g-meta", you ? "border-g-ink text-g-ink" : "border-g-hairline text-g-ink-2")}>{name}</span>
   );
 }
 
