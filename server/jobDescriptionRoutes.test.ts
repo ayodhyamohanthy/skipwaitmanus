@@ -28,10 +28,17 @@ function build(overrides: Partial<JobDescriptionRouteDeps> = {}, read: JobDescri
 }
 
 describe("GET /api/jobs/:id/description", () => {
-  it("ships switched off, and off answers 404 before the id, the limiter or the service are touched", async () => {
-    expect(JOB_FULL_DESCRIPTION_ENABLED).toBe(false);
+  it("ships switched on and reads the shared switch when no override is given", async () => {
+    expect(JOB_FULL_DESCRIPTION_ENABLED).toBe(true);
+    const test = build({ enabled: undefined });
+    const response = await request(test.app).get("/api/jobs/7/description");
+    expect(response.status).toBe(200);
+    expect(test.service.read).toHaveBeenCalledWith(7);
+  });
+
+  it("off (the rollback) answers 404 before the id, the limiter or the service are touched", async () => {
     const now = vi.fn(() => NOW);
-    const test = build({ enabled: undefined, now });
+    const test = build({ enabled: () => false, now });
     for (const path of ["/api/jobs/7/description", "/api/jobs/not-a-number/description"]) {
       const response = await request(test.app).get(path);
       expect(response.status).toBe(404);
@@ -123,14 +130,19 @@ describe("GET /api/jobs/:id/description", () => {
 });
 
 describe("the production wiring", () => {
-  it("opens no database and reads no provider when it is mounted or, while off, when it is asked", async () => {
+  it("opens no database and reads no provider when it is mounted; a request asks the store before any provider", async () => {
     const outbound = vi.spyOn(globalThis, "fetch");
     const app = express();
     registerJobDescriptionRoutesWithDrizzle(app);
-    const response = await request(app).get("/api/jobs/7/description");
-    expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Not found" });
     expect(connection.getDb).not.toHaveBeenCalled();
+    expect(outbound).not.toHaveBeenCalled();
+    // Switch on: with no database the store answers unavailable, so the route says 503 and no provider is read.
+    connection.getDb.mockResolvedValueOnce(null);
+    const response = await request(app).get("/api/jobs/7/description");
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "We could not load this job description right now. Please try again." });
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(connection.getDb).toHaveBeenCalledTimes(1);
     expect(outbound).not.toHaveBeenCalled();
     outbound.mockRestore();
   });

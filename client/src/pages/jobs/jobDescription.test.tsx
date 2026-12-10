@@ -55,9 +55,9 @@ describe("full job description: switch off", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("ships with the shared switch off", async () => {
+  it("ships with the shared switch on (SEARCH-full-description-release)", async () => {
     const actual = await vi.importActual<typeof import("@shared/jobDescription")>("@shared/jobDescription");
-    expect(actual.JOB_FULL_DESCRIPTION_ENABLED).toBe(false);
+    expect(actual.JOB_FULL_DESCRIPTION_ENABLED).toBe(true);
   });
 });
 
