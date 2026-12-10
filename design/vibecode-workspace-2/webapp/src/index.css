@@ -1,96 +1,152 @@
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Definition of the design system. All colors, gradients, fonts, etc should be defined here.
-All colors MUST be HSL.
-*/
+/*
+ * SkipWait goal UI: the whole design system lives here and in tailwind.config.ts.
+ * Ink on white, hairlines, one black commit per screen, trust blue only on the
+ * verified mark, status hues only as a dot and its text, no gradients, glows or
+ * decorative shadows. All colours are HSL. Fonts load from index.html.
+ */
 
 @layer base {
   :root {
-    --background: 240 10% 4%;
-    --foreground: 0 0% 95%;
+    /* shadcn/ui semantic tokens, set to the goal palette so every stock component matches. */
+    --background: 0 0% 100%;
+    --foreground: 0 0% 4%;
 
-    --card: 240 10% 6%;
-    --card-foreground: 0 0% 95%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 4%;
 
-    --popover: 240 10% 6%;
-    --popover-foreground: 0 0% 95%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 4%;
 
-    --primary: 180 100% 50%;
-    --primary-foreground: 240 10% 4%;
+    --primary: 0 0% 4%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 240 10% 12%;
-    --secondary-foreground: 0 0% 95%;
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 0 0% 4%;
 
-    --muted: 240 10% 12%;
-    --muted-foreground: 240 5% 55%;
+    --muted: 0 0% 98%;
+    --muted-foreground: 240 4% 44%;
 
-    --accent: 280 100% 70%;
-    --accent-foreground: 0 0% 95%;
+    --accent: 240 5% 96%;
+    --accent-foreground: 0 0% 4%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 74% 42%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 240 10% 15%;
-    --input: 240 10% 15%;
-    --ring: 180 100% 50%;
+    --border: 0 0% 92%;
+    --input: 0 0% 54%;
+    --ring: 0 0% 4%;
 
-    --radius: 0.5rem;
+    --radius: 0.375rem;
 
-    /* Gradient colors for shimmer effect */
-    --shimmer-start: 180 100% 50%;
-    --shimmer-mid: 280 100% 70%;
-    --shimmer-end: 320 100% 60%;
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 0 0% 4%;
+    --sidebar-primary: 0 0% 4%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 5% 96%;
+    --sidebar-accent-foreground: 0 0% 4%;
+    --sidebar-border: 0 0% 92%;
+    --sidebar-ring: 0 0% 4%;
 
-    --sidebar-background: 240 10% 6%;
-    --sidebar-foreground: 0 0% 95%;
-    --sidebar-primary: 180 100% 50%;
-    --sidebar-primary-foreground: 240 10% 4%;
-    --sidebar-accent: 240 10% 12%;
-    --sidebar-accent-foreground: 0 0% 95%;
-    --sidebar-border: 240 10% 15%;
-    --sidebar-ring: 180 100% 50%;
+    /* Goal UI tokens (same names and values as the product: DESIGN.md "Colors"). */
+    --g-canvas: 0 0% 100%;            /* #ffffff page */
+    --g-surface: 0 0% 100%;           /* #ffffff cards, bars, inputs */
+    --g-surface-sunken: 0 0% 98%;     /* #fafafa picture stages, locked panels */
+    --g-surface-hover: 240 5% 96%;    /* #f4f4f5 */
+    --g-surface-selected: 240 5% 96%; /* #f4f4f5 */
+    --g-ink: 0 0% 4%;                 /* #0a0a0a  19.80:1 */
+    --g-ink-2: 240 5% 34%;            /* #52525b   7.73:1 */
+    --g-ink-3: 240 4% 44%;            /* #6b6b73   5.28:1 */
+    --g-ink-inverse: 0 0% 100%;
+    --g-hairline: 0 0% 92%;           /* #ebebeb dividers only */
+    --g-control-edge: 0 0% 54%;       /* #8a8a8a inputs and control edges, 3.45:1 */
+    --g-soft-edge: 0 0% 84%;          /* #d6d6d6 the outlined Sign in, drawn lines */
+    --g-primary: 0 0% 4%;
+    --g-primary-hover: 0 0% 15%;      /* #262626 */
+    --g-primary-pressed: 0 0% 25%;    /* #404040 */
+    --g-on-primary: 0 0% 100%;
+    --g-inverse-muted: 240 4% 73%;    /* #b8b8bd text on the black band */
+    --g-inverse-hairline: 240 3% 21%; /* #353538 dividers on the black band */
+    --g-trust: 224 76% 48%;           /* #1d4ed8 the verified mark, nothing else */
+    --g-emerald: 163 94% 24%;         /* #047857 */
+    --g-amber: 26 90% 37%;            /* #b45309 */
+    --g-crimson: 0 74% 42%;           /* #b91c1c input errors and ended states */
+
+    --g-focus-ring: 0 0 0 2px hsl(var(--g-surface)), 0 0 0 4px hsl(var(--g-ink));
+    --g-shadow-popover: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 1px rgb(0 0 0 / 0.02), 0 4px 8px -4px rgb(0 0 0 / 0.04), 0 16px 24px -8px rgb(0 0 0 / 0.06);
+
+    /* Motion (AGENTS.md section 0a): hover 100 ms, menus 150 ms, sheets 200 ms, nothing over 300 ms. */
+    --g-dur-hover: 100ms;
+    --g-dur-menu: 150ms;
+    --g-dur-drawer: 200ms;
+    --g-dur-page: 300ms;
+
+    /* Landing measure (the Dec 7 concept). */
+    --sw-gutter: clamp(20px, 5vw, 72px);
   }
 
+  /*
+   * The goal UI is light only (D-070), so nothing in this app sets `.dark`.
+   * The block stays defined so a dark surface, if one is ever approved, has
+   * one place to live.
+   */
   .dark {
-    --background: 240 10% 4%;
-    --foreground: 0 0% 95%;
+    --background: 0 0% 4%;
+    --foreground: 0 0% 100%;
+    --card: 0 0% 7%;
+    --card-foreground: 0 0% 100%;
+    --popover: 0 0% 7%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 0 0% 100%;
+    --primary-foreground: 0 0% 4%;
+    --secondary: 240 3% 15%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 240 3% 12%;
+    --muted-foreground: 240 4% 73%;
+    --accent: 240 3% 15%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 74% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 3% 21%;
+    --input: 0 0% 54%;
+    --ring: 0 0% 100%;
+    --sidebar-background: 0 0% 7%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 0 0% 100%;
+    --sidebar-primary-foreground: 0 0% 4%;
+    --sidebar-accent: 240 3% 15%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 240 3% 21%;
+    --sidebar-ring: 0 0% 100%;
 
-    --card: 240 10% 6%;
-    --card-foreground: 0 0% 95%;
+    --g-canvas: 0 0% 4%;
+    --g-surface: 0 0% 4%;
+    --g-surface-sunken: 0 0% 7%;
+    --g-surface-hover: 240 3% 15%;
+    --g-surface-selected: 240 3% 15%;
+    --g-ink: 0 0% 100%;
+    --g-ink-2: 240 4% 73%;
+    --g-ink-3: 240 4% 62%;
+    --g-ink-inverse: 0 0% 4%;
+    --g-hairline: 240 3% 21%;
+    --g-control-edge: 0 0% 54%;
+    --g-soft-edge: 0 0% 34%;
+    --g-primary: 0 0% 100%;
+    --g-primary-hover: 0 0% 90%;
+    --g-primary-pressed: 0 0% 80%;
+    --g-on-primary: 0 0% 4%;
+  }
 
-    --popover: 240 10% 6%;
-    --popover-foreground: 0 0% 95%;
-
-    --primary: 180 100% 50%;
-    --primary-foreground: 240 10% 4%;
-
-    --secondary: 240 10% 12%;
-    --secondary-foreground: 0 0% 95%;
-
-    --muted: 240 10% 12%;
-    --muted-foreground: 240 5% 55%;
-
-    --accent: 280 100% 70%;
-    --accent-foreground: 0 0% 95%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 240 10% 15%;
-    --input: 240 10% 15%;
-    --ring: 180 100% 50%;
-    --sidebar-background: 240 10% 6%;
-    --sidebar-foreground: 0 0% 95%;
-    --sidebar-primary: 180 100% 50%;
-    --sidebar-primary-foreground: 240 10% 4%;
-    --sidebar-accent: 240 10% 12%;
-    --sidebar-accent-foreground: 0 0% 95%;
-    --sidebar-border: 240 10% 15%;
-    --sidebar-ring: 180 100% 50%;
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --g-dur-hover: 0ms;
+      --g-dur-menu: 0ms;
+      --g-dur-drawer: 0ms;
+      --g-dur-page: 0ms;
+    }
   }
 }
 
@@ -99,7 +155,149 @@ All colors MUST be HSL.
     @apply border-border;
   }
 
+  html {
+    color-scheme: light;
+    scroll-behavior: smooth;
+    /* An in-page jump lands below the sticky header, not under it. */
+    scroll-padding-top: 88px;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
   body {
-    @apply bg-background text-foreground;
+    @apply bg-g-canvas font-g-sans text-g-body text-g-ink antialiased;
+    font-variant-numeric: tabular-nums;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  input,
+  textarea {
+    caret-color: hsl(var(--g-ink));
+  }
+
+  ::selection {
+    background: hsl(var(--g-ink));
+    color: hsl(var(--g-ink-inverse));
+  }
+
+  /* One visible ink focus ring on every interactive element (DESIGN.md rule 15). */
+  :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline: none;
+    box-shadow: var(--g-focus-ring);
+  }
+
+  /* A field drawn inside a bar that rings as a whole via :focus-within. */
+  .g-focus-inner:focus-visible {
+    box-shadow: none;
+  }
+
+  /* On the black band the ring flips so it stays visible. */
+  .g-inverse {
+    --g-focus-ring: 0 0 0 2px hsl(0 0% 4%), 0 0 0 4px hsl(0 0% 100%);
+  }
+}
+
+@layer components {
+  /* The landing's page measure: 1296px at most, a fluid gutter each side. */
+  .sw-width {
+    width: min(1296px, calc(100% - var(--sw-gutter) * 2));
+    margin-inline: auto;
+  }
+
+  /*
+   * The ground every picture is drawn on: the sunken surface with the same
+   * small dots the landing globe is made of. A pattern, not a gradient fill.
+   */
+  .sw-dots {
+    background-color: hsl(var(--g-surface-sunken));
+    background-image: radial-gradient(hsl(var(--g-soft-edge)) 0.75px, transparent 0.75px);
+    background-size: 14px 14px;
+    background-position: 7px 7px;
+  }
+
+  /* The same ground on the black band. */
+  .sw-dots-inverse {
+    background-image: radial-gradient(hsl(var(--g-inverse-hairline)) 0.75px, transparent 0.75px);
+    background-size: 14px 14px;
+    background-position: 7px 7px;
+  }
+
+  /*
+   * A hidden name or resume line: an ink bar, the way a redacted page hides a
+   * word. `data-open` lifts it off whatever it was covering.
+   */
+  .sw-redact {
+    display: block;
+    height: 12px;
+    border-radius: 2px;
+    background: hsl(var(--g-ink));
+    transform-origin: right center;
+    transition:
+      transform var(--g-dur-drawer) cubic-bezier(0.22, 1, 0.36, 1),
+      opacity var(--g-dur-drawer) cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .sw-redact[data-open="true"] {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+
+  /* A drawn line of text that is not there to be read: a note, a resume row. */
+  .sw-line {
+    display: block;
+    height: 8px;
+    border-radius: 2px;
+    background: hsl(var(--g-soft-edge));
+  }
+
+  /* A dashed join between two things in a picture. */
+  .sw-join-x {
+    height: 0;
+    border-top: 1px dashed hsl(var(--g-control-edge));
+  }
+
+  .sw-join-y {
+    width: 0;
+    border-left: 1px dashed hsl(var(--g-control-edge));
+  }
+}
+
+@layer utilities {
+  /* Staggered first paint: one orchestrated reveal, then the page is still. */
+  .g-delay-1 { animation-delay: 60ms; }
+  .g-delay-2 { animation-delay: 120ms; }
+  .g-delay-3 { animation-delay: 180ms; }
+  .g-delay-4 { animation-delay: 240ms; }
+  .g-delay-5 { animation-delay: 300ms; }
+
+  .wrap-anywhere {
+    overflow-wrap: anywhere;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-g-rise,
+    .animate-g-fade-in,
+    .animate-g-settle {
+      animation: none;
+    }
+
+    .sw-redact {
+      transition: none;
+    }
   }
 }
