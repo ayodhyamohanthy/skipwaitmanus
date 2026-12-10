@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-12-07",
+  "updated": "2026-12-10",
   "rules": "Order is priority. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -301,6 +301,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner, Dec 5 (D-470). Measured Dec 5: one picker run makes 75 REST reads; every session shares one account's 5,000 an hour; it was spent at 11:35 UTC and every session got 403 and STOP. A repeat read with If-None-Match answered 304 and cost nothing; GraphQL has its own allowance (16 of 5,000 used). Cache in the Git common directory, used only on GitHub's own 304 (D-085 unknown rule unchanged). Picker only. Top of open work as an owner exception to FIFO, like D-415 (4)(b). Shares scripts/next-task.mjs with PICKER-run-queue (different functions, D-309). Lands on green required CI (D-370)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-ci-runner-pin.md",
+      "syncedTo": "D-503",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "OPS-ci-runner-pin",
+      "title": "Run every Playwright CI job on Ubuntu 24.04: ubuntu-latest is moving to 26.04, where playwright install --with-deps fails before any test runs",
+      "tier": 2,
+      "lane": "ops-ci-runner-pin",
+      "branch": "agent/queue/ops-ci-runner-pin",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/OPS-ci-runner-pin.md",
+        "docs/plans/assignments.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/live-qa.yml",
+        ".github/workflows/release-verify.yml",
+        ".github/workflows/banded-test-card-qa.yml",
+        "scripts/ciMarkerSkip.test.ts"
+      ],
+      "note": "Registered Dec 10 2026 by Claude Code · db76 (D-200). CI run 48483314419 (PR #2441) failed e2e journeys at the Playwright dependency install on an ubuntu-26.04 runner; every Playwright job runs the same step, so the failure rate grows with GitHub's rollout and would redden main and the release checks. Placed above the open P0 rows because a red Playwright job holds every landing, theirs included."
     },
     {
       "id": "P0-search-500",

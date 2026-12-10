@@ -115,6 +115,8 @@ describe("jobs-results viewport layout regressions", () => {
     const dock = screen.getByTestId("jobs-referral-dock");
     const detail = screen.getByTestId("goal-detail-pane");
     expect(dock.className).toContain("sticky");
+    // Flush to the top: a gap above a sticky block lets the scrolled description show through it.
+    expect(dock.className.split(/\s+/)).toContain("top-0");
     expect(dock.compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(detail.contains(screen.getByRole("button", { name: "Request a referral" }))).toBe(false);
     expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
