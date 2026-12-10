@@ -46,25 +46,38 @@ const source = sql`FROM catalogJobs j
 const cutoff = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000);
 const recent = (now: Date, days: number) => sql`j.publishedAt IS NOT NULL AND j.publishedAt >= ${cutoff(now, days)} AND j.publishedAt <= ${now}`;
 
-function titleSearchPredicate(rawQuery: string): SQL {
-  const pattern = likeSearchPattern(rawQuery);
-  // Keep raw SQL-injection or LIKE-wildcard probes as the single 4-column LIKE check rather than splitting punctuation into tokens.
-  if (/[%_'\\;]/.test(rawQuery) || /--/.test(rawQuery)) {
-    return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern})`;
-  }
+function titleExpandedGroupsSql(rawQuery: string): SQL | undefined {
+  if (/[%_'\\;]/.test(rawQuery) || /--/.test(rawQuery)) return undefined;
   const groups = buildJobTitleTermGroups(rawQuery);
   const needsExpansion = groups.length > 1 || (groups.length === 1 && (groups[0]!.length > 1 || groups[0]![0] !== rawQuery.trim().toLowerCase()));
-  if (!needsExpansion) {
-    return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern})`;
-  }
+  if (!needsExpansion) return undefined;
   const renderGroups = (gList: string[][]) => sql`(${sql.join(
     gList.map(group => sql`(${sql.join(group.map(term => sql`j.title LIKE ${likeSearchPattern(term)}`), sql` OR `)})`),
     sql` AND `,
   )})`;
   const everyWordInTitle = renderGroups(groups);
   const collapsed = buildPhraseCollapsedGroups(rawQuery);
-  const expanded = collapsed ? sql`${everyWordInTitle} OR ${renderGroups(collapsed)}` : everyWordInTitle;
+  return collapsed ? sql`(${everyWordInTitle} OR ${renderGroups(collapsed)})` : everyWordInTitle;
+}
+
+function titleSearchPredicate(rawQuery: string): SQL {
+  const pattern = likeSearchPattern(rawQuery);
+  const expanded = titleExpandedGroupsSql(rawQuery);
+  if (!expanded) {
+    return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern})`;
+  }
   return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern} OR ${expanded})`;
+}
+
+function pageOrderBy(query: JobsResultsQuery): SQL {
+  const newestOrder = sql`j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC`;
+  const trimmed = query.q.trim();
+  if (query.sort !== "relevant" || !trimmed) return newestOrder;
+  const pattern = likeSearchPattern(trimmed);
+  const prefixPattern = `${pattern.slice(1)}`;
+  const expanded = titleExpandedGroupsSql(trimmed);
+  const titleTermsClause = expanded ? sql`, (${expanded}) DESC` : sql``;
+  return sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${titleTermsClause}, (LOWER(c.name) = ${trimmed.toLowerCase()}) DESC, ${newestOrder}`;
 }
 
 function predicates(query: JobsResultsQuery, now: Date, except?: Dimension, locationFilter?: SQL): SQL {
@@ -73,6 +86,9 @@ function predicates(query: JobsResultsQuery, now: Date, except?: Dimension, loca
     clauses.push(titleSearchPredicate(query.q));
   }
   if (query.location && except !== "locations") clauses.push(locationFilter ?? sql`FALSE`);
+  if (query.company?.length && except !== "companies") {
+    clauses.push(sql`c.slug IN (${sql.join(query.company.map(slug => sql`${slug}`), sql`, `)})`);
+  }
   if (query.workMode && except !== "workModes") clauses.push(sql`j.workMode = ${query.workMode}`);
   if (query.level && except !== "levels") clauses.push(sql`j.level = ${query.level}`);
   if (query.function && except !== "functions") clauses.push(sql`j.jobFunction = ${query.function}`);
@@ -94,6 +110,9 @@ export function buildJobExplorerQueries(input: JobsResultsQuery, now: Date, loca
       locations: sql`SELECT l.value COLLATE utf8mb4_bin AS value, COUNT(DISTINCT j.id) AS count ${source}
         CROSS JOIN JSON_TABLE(j.locations, '$[*]' COLUMNS(value VARCHAR(120) PATH '$' ERROR ON ERROR)) AS l
         WHERE ${predicates(query, now, "locations", locationFilter)} GROUP BY l.value COLLATE utf8mb4_bin`,
+      companies: sql`SELECT c.slug AS slug, c.name AS name, COUNT(DISTINCT j.id) AS count ${source}
+        WHERE ${predicates(query, now, "companies", locationFilter)}
+        GROUP BY c.id, c.slug, c.name ORDER BY count DESC, c.name ASC`,
       workModes: grouped(sql`j.workMode`, "workModes"),
       levels: grouped(sql`CAST(j.level AS CHAR)`, "levels"),
       functions: grouped(sql`j.jobFunction`, "functions", sql`AND j.jobFunction IS NOT NULL`),
@@ -105,7 +124,7 @@ export function buildJobExplorerQueries(input: JobsResultsQuery, now: Date, loca
       j.title AS title, j.locations AS locations, j.workMode AS workMode, j.department AS department,
       j.jobFunction AS jobFunction, j.level AS level, j.applyUrl AS applyUrl, j.snippet AS snippet,
       j.publishedAt AS publishedAt ${source} WHERE ${where}
-      ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ${JOBS_RESULTS_PAGE_SIZE} OFFSET ${query.offset}`,
+      ORDER BY ${pageOrderBy(query)} LIMIT ${JOBS_RESULTS_PAGE_SIZE} OFFSET ${query.offset}`,
   };
 }
 
@@ -113,6 +132,7 @@ const count = z.union([
   z.number(), z.string().regex(/^(?:0|[1-9]\d*)$/).transform(Number),
 ]).pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER));
 const countRow = z.strictObject({ value: z.string(), count });
+const companyCountRow = z.strictObject({ slug: z.string(), name: z.string(), count });
 const totalRow = z.strictObject({ total: count });
 const pageRow = jobsResultsJobSchema.omit({ referrerPresence: true }).extend({
   companyId: z.number().int().positive(),
@@ -161,8 +181,15 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           if (new Set(values.map(row => row.value)).size !== values.length) throw new Error("Duplicate job search facet");
           return Object.fromEntries(values.map(row => [row.value, row.count]));
         };
+        const companyFacet = async (statement: SQL) => {
+          const values = rows(companyCountRow, await snapshot.execute(statement));
+          if (new Set(values.map(row => row.slug)).size !== values.length) throw new Error("Duplicate job search company facet");
+          return values;
+        };
         const facets = {
-          locations: await facet(plan.facets.locations), workModes: await facet(plan.facets.workModes),
+          locations: await facet(plan.facets.locations),
+          companies: await companyFacet(plan.facets.companies),
+          workModes: await facet(plan.facets.workModes),
           levels: await facet(plan.facets.levels), functions: await facet(plan.facets.functions),
           posted: await facet(plan.facets.posted),
         };

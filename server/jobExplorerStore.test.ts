@@ -37,7 +37,9 @@ function fixture(options: { total?: number; rows?: object[]; facets?: object[][]
     ...(options.vocabulary ? [[options.vocabulary, []]] : []),
     [[{ total: String(options.total ?? 1) }], []],
     ...(options.facets ?? [
-      [{ value: "London", count: "1200" }], [{ value: "hybrid", count: 1300 }],
+      [{ value: "London", count: "1200" }],
+      [{ slug: "acme", name: "Acme", count: "1250" }],
+      [{ value: "hybrid", count: 1300 }],
       [{ value: "7", count: "1400" }], [{ value: jobFunction, count: 1500 }],
       [{ value: "day", count: 1600 }, { value: "week", count: 1700 }, { value: "month", count: 1800 }],
     ]).map(rows => [rows, []]),
@@ -80,23 +82,39 @@ describe("job explorer SQL plan", () => {
     expect(statement.params).toEqual(Array(4).fill("%50\\%\\_\\\\' OR 1=1 --%"));
   });
 
-  it("makes each of the five facets disjunctive while preserving q and the other four filters", () => {
-    const plan = buildJobExplorerQueries(query({ q: "engineer", location: "London", workMode: "hybrid", level: 7, function: jobFunction, posted: "week" }), now, sql`j.locations = ${"London"}`);
-    const own = { locations: "London", workModes: "hybrid", levels: 7, functions: jobFunction, posted: new Date("2026-11-25T12:00:00.000Z") };
+  it("makes each of the six facets disjunctive while preserving q and the other five filters", () => {
+    const plan = buildJobExplorerQueries(query({ q: "engineer", location: "London", company: ["stripe", "openai"], workMode: "hybrid", level: 7, function: jobFunction, posted: "week" }), now, sql`j.locations = ${"London"}`);
+    const own = { locations: "London", companies: "stripe", workModes: "hybrid", levels: 7, functions: jobFunction, posted: new Date("2026-11-25T12:00:00.000Z") };
     const qParams = ["%engineer%", "%engineer%", "%engineer%", "%engineer%", "%engineer%", "%developer%", "%dev%"];
-    for (const key of ["locations", "workModes", "levels", "functions", "posted"] as const) {
+    for (const key of ["locations", "companies", "workModes", "levels", "functions", "posted"] as const) {
       const excluded = own[key];
       const statement = render(plan.facets[key]);
       const start = key === "posted" ? 1 : 0;
       expect(statement.params.slice(start, start + qParams.length)).toEqual(qParams);
       if (key !== "posted") expect(statement.params).not.toContainEqual(excluded);
+      if (key === "companies") expect(statement.params).not.toContainEqual("openai");
       for (const [other, active] of Object.entries(own)) {
         if (other !== key) expect(statement.params).toContainEqual(active);
       }
       if (key === "posted") expect(statement.sql.match(/j\.publishedAt >= \?/g)).toHaveLength(3);
       expect(statement.sql).not.toMatch(/\bLIMIT\b/i);
     }
-    expect(render(plan.total).params).toEqual([...qParams, "London", "hybrid", 7, jobFunction, own.posted, now]);
+    expect(render(plan.total).params).toEqual([...qParams, "London", "stripe", "openai", "hybrid", 7, jobFunction, own.posted, now]);
+  });
+
+  it("orders relevant sort by exact title, title prefix, phrase, word-group match, then newest (JOBS-filters-company-sort, D-503)", () => {
+    const newestPlan = render(buildJobExplorerQueries(query({ q: "frontend developer", sort: "newest" }), now).page);
+    expect(newestPlan.sql).toContain("ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
+
+    const relevantWithQuery = render(buildJobExplorerQueries(query({ q: "frontend developer", sort: "relevant" }), now).page);
+    expect(relevantWithQuery.sql).toContain("ORDER BY (LOWER(j.title) = ?) DESC, (j.title LIKE ?) DESC, (j.title LIKE ?) DESC");
+    expect(relevantWithQuery.sql).toContain("j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
+    expect(relevantWithQuery.params).toContain("frontend developer");
+    expect(relevantWithQuery.params).toContain("frontend developer%");
+    expect(relevantWithQuery.params).toContain("%frontend developer%");
+
+    const relevantBlankQuery = render(buildJobExplorerQueries(query({ q: "", sort: "relevant" }), now).page);
+    expect(relevantBlankQuery.sql).toContain("ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
   });
 
   it("P0-title-search (D-500): expands multi-word, hyphenated and synonym title queries into bounded AND-of-OR title LIKE predicates", () => {
@@ -141,20 +159,20 @@ describe("job explorer store", () => {
     const test = fixture({ total: 1234, rows: [row(), { ...row(2), publishedAt: null }], present: [42] });
     const result = await test.store.results(query());
     expect(result.total).toBe(1234);
-    expect(result.facets).toEqual({ locations: { London: 1200 }, workModes: { hybrid: 1300 }, levels: { "7": 1400 }, functions: { [jobFunction]: 1500 }, posted: { day: 1600, week: 1700, month: 1800 } });
+    expect(result.facets).toEqual({ locations: { London: 1200 }, companies: [{ slug: "acme", name: "Acme", count: 1250 }], workModes: { hybrid: 1300 }, levels: { "7": 1400 }, functions: { [jobFunction]: 1500 }, posted: { day: 1600, week: 1700, month: 1800 } });
     expect(result.jobs[0]).toEqual({ ...row(), companyId: undefined, locations: ["London", "Paris"], publishedAt: "2026-12-01T12:00:00.000Z", referrerPresence: "present" });
     expect(result.jobs[0]).not.toHaveProperty("companyId");
     expect(result.jobs[1]?.publishedAt).toBeNull();
     expect(result.nextOffset).toBeNull();
     expect(test.readSnapshot).toHaveBeenCalledTimes(1);
-    expect(test.execute).toHaveBeenCalledTimes(7);
+    expect(test.execute).toHaveBeenCalledTimes(8);
     expect(test.presentCompanyIds).toHaveBeenCalledExactlyOnceWith([42]);
   });
 
   it("uses none when no joined verified referrer exists and permits a genuine empty catalog", async () => {
     expect((await fixture().store.results(query())).jobs[0]?.referrerPresence).toBe("none");
-    const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], []] });
-    expect(await empty.store.results(query())).toEqual({ jobs: [], total: 0, facets: { locations: {}, workModes: {}, levels: {}, functions: {}, posted: {} }, nextOffset: null });
+    const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], []] });
+    expect(await empty.store.results(query())).toEqual({ jobs: [], total: 0, facets: { locations: {}, companies: [], workModes: {}, levels: {}, functions: {}, posted: {} }, nextOffset: null });
     expect(empty.presentCompanyIds).not.toHaveBeenCalled();
   });
 
@@ -194,7 +212,7 @@ describe("job explorer store", () => {
     { rows: [{ ...row(), publishedAt: "2026-12-01 24:00:00" }] },
     { rows: [{ ...row(), publishedAt: "not-a-date" }] },
     { rows: [{ ...row(), email: "private@example.test" }] },
-    { facets: [[{ value: "London", count: "NaN" }], [], [], [], []] },
+    { facets: [[{ value: "London", count: "NaN" }], [], [], [], [], []] },
   ])("rejects malformed or unsafe persisted output rather than hiding it as zero jobs", async options => {
     await expect(fixture(options).store.results(query())).rejects.toThrow();
   });
@@ -229,13 +247,13 @@ describe("job explorer store", () => {
     }
   });
 
-  it("passes the snapshot configuration to the existing DB connection and executes all seven reads there", async () => {
-    const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], []] });
+  it("passes the snapshot configuration to the existing DB connection and executes all eight reads there", async () => {
+    const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], []] });
     const transaction = vi.fn(async <T>(read: (tx: Pick<JobExplorerSnapshot, "execute">) => Promise<T>) => read({ execute: empty.execute }));
     connection.getDb.mockResolvedValue({ transaction });
     await expect(createJobExplorerStore({ now: () => now }).results(query())).resolves.toMatchObject({ total: 0, jobs: [] });
     expect(transaction).toHaveBeenCalledExactlyOnceWith(expect.any(Function), JOB_EXPLORER_SNAPSHOT_CONFIG);
-    expect(empty.execute).toHaveBeenCalledTimes(7);
+    expect(empty.execute).toHaveBeenCalledTimes(8);
     connection.getDb.mockResolvedValue(null);
     await expect(createJobExplorerStore().results(query())).rejects.toBeInstanceOf(JobExplorerUnavailableError);
   });
