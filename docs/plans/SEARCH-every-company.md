@@ -202,7 +202,7 @@ Tests red first: proof pass adds company + source once (replay adds nothing); pr
 
 **Resolved by D-453 (Dec 3); kept for history.** **Implementation blocker found during takeover (Dec 2):** current `GET /api/search` and `/api/companies/search` return discoveries but persist no selected-company search events, and the client selection is in-memory. No durable search-pick feed exists for the required first-priority source. The planned careers detector has no landed result store/interface at this base, so its evidence cannot yet be consumed either. `SEARCH-jobs-index` does not own those route/client/detector boundaries; do not substitute send-time company admissions for search intent or invent a new persistence/collection contract inside this row. Resolve with a file-owned upstream pick-source contract/row (and any needed migration-first registration) before claiming the D-432 candidate-priority acceptance. The row may still build independently against already durable company/source inputs, but its full acceptance remains blocked until that source exists.
 
-### SEARCH-jobs-index-release (Tier 2, `JOBS_INDEX_ENABLED`, remains false)
+### SEARCH-jobs-index-release (Tier 2, `JOBS_INDEX_ENABLED`, true since December 10, 2026)
 
 #### December 9 dependency ruling and executable acceptance (Cline · fd26)
 
@@ -243,11 +243,120 @@ and source. Human: effort reduction and uncertainty reduction
 (`docs/PSYCHOLOGY.md`) require real source, cap and replay evidence. Background
 reads never run on page views. Existing composed UI acceptance remains required.
 
-After those checks, use protected final-runtime CI and the existing activation,
-canonical 1280/390 and 24-hour Sentry gates; `false` remains rollback. This ruling
-changes no runtime or switch. Current release-head CI is green but covers a
-packet-only checkpoint, not the missing scenario. Local Vitest access returns
-macOS EPERM through the required shared symlink; no install or task block follows.
+After those checks, use protected final-runtime CI and the existing activation
+and canonical 1280/390 acceptance. D-497 supersedes the watch gate: flip once the
+row's own exact-commit proof passes, verify it live, then monitor Sentry for 24
+hours without holding the row open; `false` remains rollback. This ruling changes
+no runtime or switch. The prior green release-head CI covers a packet-only
+checkpoint, not the missing scenario. Earlier macOS EPERM through the required
+shared symlink is historical local-run evidence, not a task block.
+
+Inherited focused-test receipt: the preceding `GPT-6.1 Sol · d836` status recorded
+49/49 tests across `shared/jobsIndex` and `server/jobsIndexSweep`. Preserve this as
+historical unit-test evidence only; it does not establish the real-MySQL admission
+race, rollback, or catalog-to-title-search acceptance required by this ruling.
+
+#### December 9 integration read receipt (GPT-6.1 Sol · c3f0)
+
+Main `de92a3b04a4cfc1ad1aa28626e95364ed6e56736`, claim `2a7afc803`, current
+BRIEF/PRD/AGENTS/COLLABORATION/BUILD_CONTINUITY/BUGFREE_GATE/KIT instructions,
+this packet and D-423/D-424/D-432/D-452/D-453/D-465/D-475/D-497/D-500 were read.
+Prior #2271 merged as `dcda08d18` with the proof above; #2362 remains packet-only
+and retains its inherited receipts. Growth loop L1: broader proven-company jobs
+help seekers find the right employer and take an honest referral next step.
+The existing D-437 10/10 precheck and Human effort/uncertainty-reduction principle
+above remain the acceptance target. This bounded step merges main and updates
+only `@docs/plans/SEARCH-every-company.md`; no contract, runtime, schema,
+dependency or switch change. Next: real-MySQL daily-cap concurrency/replay/rollback
+regression, then enabled admission → catalog sync → title search across more than
+two companies; permitted-provider and desktop/phone canonical proof remain
+unfinished. D-500 changes queue priority, not source permissions; D-497 makes the
+24-hour watch post-flip monitoring only. `JOBS_INDEX_ENABLED` stays false.
+
+Focused baseline: native Node with the existing shared Vitest runner passed
+`shared/jobsIndex.test.ts` (16), `server/jobsIndex.test.ts` (23) and
+`server/jobsIndexSweep.test.ts` (33): 3 files, 72 tests, exit 0 in 95.26 seconds.
+`git diff --check` and the staged packet delta against integrated main pass.
+The staged check against the older branch head flags only main's unchanged
+`scripts/scopeCheck.test.ts` blank EOF line; no test file was edited. Main then
+advanced to `40e926a0d` with an identical tree; that merge preserves these results.
+These unit baselines do not establish the pending real-MySQL or release proof.
+
+#### December 10 release build (Claude Code · db76, takeover `39aceee2a`)
+
+Current main, instructions and decisions through D-503, the previous outcome
+(Cline · fd26's unblock, GPT-6.1 Sol · c3f0's receipts) and this packet were read.
+The ruling above is followed step by step.
+
+1. **The race, reproduced first.** `e2e/jobs-index.e2e.ts` copies the production
+   table definitions from the prepared e2e schema into a throwaway MySQL 8 database.
+   With one place left in the day, two admissions for different companies both
+   answered `added` (red at `8c9df0bf6`): the admission's daily count was a snapshot
+   read, so each saw the last place free.
+2. **The repair, in the owning admission transaction (`35eb4f949`).** Inside the
+   admission, `countIndexAdditions` now counts through
+   `operational_activity_action_idx` with `FOR UPDATE`. It locks only the index's
+   own `jobs_index.source_added` rows and the gap after them, so a second admission
+   waits for the first and then counts it; other audit actions are never locked.
+   Before any addition exists that day, both locking reads share one gap and InnoDB
+   rolls one back as a deadlock. The store now retries a deadlock or lock timeout
+   (1213, 1205) the way it already retried a duplicate key: the whole transaction is
+   rolled back first, up to three attempts. The sweep's own count stays a plain read.
+   No schema change, new provider, dependency or lower cap.
+3. **MySQL proof (11 cases, all green).**
+   - The last-place race: one added, the other refused with nothing written.
+   - A three-way first-ever race with one place: one added, two deadlock losers
+     retried and refused.
+   - The same board admitted twice at once: added once, retry already indexed.
+   - A failure mid-admission rolls back the company, domain, source and audit together.
+   - Source conflict, hidden company, already indexed, the UTC day boundary, proof
+     failure (none, degraded, untrusted name, invalid input) and switch off.
+   - Both race tests fail without the repair and passed 6 of 6 repeats with it.
+   - Unit suites: 74 tests, including the lock retry and its three-attempt limit.
+4. **Switched on, end to end (`ddc6782d4`).** The test points `getDb` at a throwaway
+   copy of every prepared table, from a worker of its own. With the switch on,
+   these production factories run with fixture provider answers only:
+   - The sweep's MySQL store and the admission store admit the three fictional
+     Greenhouse boards that prove their company by job links on its own domain.
+   - They cache the unproven board and the unreachable one, and add nothing on a
+     second run.
+   - The production catalog sync store loads exactly those three boards and
+     publishes their jobs.
+   - The `/jobs` title search returns the four "software engineer" roles at all
+     three companies, with no referrer invented.
+5. **Permitted real reads, recorded separately (sandbox, 2026-12-10 06:14 UTC).**
+   The production sweep ran with its robots.txt gate, host pacing and read meter.
+   Its inputs were the first six curated seed companies, a throwaway database and
+   no fixtures:
+   - All six were admitted with a verified Greenhouse source: airbnb, figma,
+     dropbox, robinhood, reddit, pinterest.
+   - The run made 13 reads (robots.txt included), with 0 failed and 0 throttled,
+     and recorded `{"cap":200,"reads":13,"failed":0,"throttled":0}`.
+   - The production `job-catalog-sync` then published 909 open jobs: 182, 147, 92,
+     184, 172 and 132.
+   - "software engineer" returned 155 jobs; the first page spanned five companies.
+   - No board outside Greenhouse, Ashby or Lever was read, and nothing was written
+     outside the throwaway database.
+6. **Flip.** `JOBS_INDEX_ENABLED = true` (`shared/jobsIndex.ts`). The pin
+   (`shared/jobsIndex.test.ts`) was red first. The registration test now proves the
+   released hourly job reaches its store, rather than skipping as `flag_off`.
+   `false` stays the rollback: the sweep stops before any read, and boards already
+   indexed keep syncing.
+
+**Live baseline before release:** `GET https://skipwait.me/api/jobs/results?q=software%20engineer`
+answered 200 with `total` 506 (2026-12-10, before deploy). The first hourly sweep
+after deploy admits at most 200 companies that day, and the next catalog sync
+fills their jobs. The live check compares this total and records the run's
+`jobs_index.run` row. D-497 makes the 24-hour Sentry watch post-flip monitoring
+only.
+
+Human: effort reduction and uncertainty reduction (`docs/PSYCHOLOGY.md`). A
+seeker's title search reaches jobs at many more real employers, each one proven
+to belong to the company's own domain. Gauge: intent 2 · win 2 (more real jobs
+on the first search) · trust 2 (proven sources only, honest referrer presence)
+· return 1 (the catalog grows daily) = 7/8. Agent: read 2 (the same public
+`/api/jobs/results` and `/api/search`) · act 0 (background job, no new
+action) = 2/4. Growth loop L1.
 
 ### SEARCH-board-validator-migration (Tier 1, D-452 (8))
 All three board APIs the catalog reads send an `ETag` and answer `If-None-Match` with `304 Not Modified` and no body (checked Dec 3 2026 against `boards-api.greenhouse.io`, `api.lever.co` and `api.ashbyhq.com`). This row adds nullable `companyJobSources.etag VARCHAR(255)` through `0136_company_job_source_validator.sql`: guarded apply/replay, no backfill, no reader or activation. Production migration proof precedes schema-dependent code; the existing conditional-reader row owns the matching Drizzle/readiness declarations with their first consumer, following the `SESSION-per-device` migration-first handoff.
@@ -1253,8 +1362,10 @@ The production build also passed. Integrated full CI, canonical captures and
 the 24-hour watch remain pending until their actual results are recorded.
 
 ## Status
+- SEARCH-jobs-index-release: done — Claude Code · db76 — 2026-12-10 — takeover `39aceee2a`, [PR #2362](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2362); daily-cap race reproduced on MySQL 8 (`8c9df0bf6`) and fixed in the admission (locking count + bounded lock retry, `35eb4f949`); 11/11 MySQL cases including the switched-on sweep → catalog sync → title search across three companies (`ddc6782d4`); permitted real reads: 6 seed boards admitted, 909 jobs synced, 0 failed/throttled; `JOBS_INDEX_ENABLED = true`; required CI, live total vs the 506 baseline and the 24 h Sentry watch follow the merge.
 - SEARCH-full-description-release: done — `5f0b76d24` — Claude Code · db76 — 2026-12-10 — takeover `b6bf689d1`, [PR #2438](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2438); `JOB_FULL_DESCRIPTION_ENABLED = true`, feature suites, MySQL 8 e2e 5/5, captures and live Greenhouse/Ashby reads pass; required CI, canonical check after deploy and 24 h Sentry watch follow.
 - SEARCH-jobs-index-release: unblock — Cline · fd26 — 2026-12-09 — `affe8a4fe`; #2271 prerequisite proven merged/CI-green/deployed, #2362 retained for isolated-MySQL admission/cap/catalog/title-search proof; switch false, release/canonical/24 h acceptance unverified.
+- SEARCH-jobs-index-release: integration — GPT-6.1 Sol · c3f0 — 2026-12-09 — claim `2a7afc803`, [PR #2362](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2362); main integrated, inherited receipts retained, 3 files/72 baseline tests pass; real-MySQL cap/replay/rollback, enabled sweep → catalog sync → title-search proof and sandbox/final-runtime CI/canonical 1280/390 acceptance remain; `JOBS_INDEX_ENABLED=false`; D-497's 24 h Sentry watch is post-flip monitoring only.
 - SEARCH-full-description: runtime built — Claude Fable 5.2 · c904 — 2026-12-09 — takeover on `agent/queue/search-full-description-runtime-20261209`; reader, read service, public route and `/jobs` panel mounted, source false; 443 feature tests, MySQL 8 eligibility proof, 1280/390/320 captures and one sandbox read each of a real Greenhouse and Ashby posting; production, a live Lever read and the release remain unverified; company page list and standalone discovered jobs not covered.
 - SEARCH-full-description-release: unblock — GPT-6.1 Sol · b589 — 2026-12-09 — claim `9462de23a`, [#2280](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2280) foundation preserved; existing build carrier corrected, unchanged release dependency retained; runtime and activation unverified, flag false.
 - SEARCH-careers-site-release: make green — GPT-6.1 Sol · cc3a — 2026-12-06 — takeover `0a833c3dd` on [draft #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145), integrating main `af18cfb00` and preserving both packet updates; switch false, exact-head CI/source matrix/UI/canonical/24 h acceptance unverified.

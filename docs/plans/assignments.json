@@ -502,8 +502,8 @@
       "tier": 2,
       "lane": "search-jobs-index-release",
       "branch": "agent/queue/search-jobs-index-release",
-      "status": "todo",
-      "syncedTo": "D-500",
+      "status": "done",
+      "syncedTo": "D-503",
       "dependsOn": [
         "SEARCH-jobs-index",
         "SEARCH-board-conditional-reads"
