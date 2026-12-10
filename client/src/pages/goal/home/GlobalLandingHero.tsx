@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
 import { Link, useLocation } from "wouter";
+import { Pause, Play } from "lucide-react";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { useLandingContent } from "@/lib/landingLocale";
 import { HeroLogoSlot } from "./HeroLogoSlot";
@@ -23,7 +24,21 @@ function navLinks(copy: { navHowItGoes: string; navFairRules: string; navGiveRef
   ];
 }
 
+/**
+ * BUG-2381: "How it goes" and "Fair rules" are sections of this same page. A router Link answers the click
+ * with history.pushState, which changes the hash and never runs the browser's own fragment navigation, so
+ * the page stayed where it was. A plain anchor leaves the click to the browser: it scrolls to the section
+ * (smoothly, or at once under reduced motion, per index.css), moves the keyboard and screen-reader position
+ * there and records one Back step. The markup is the same as the snapshot's, which already worked.
+ */
 function navLink(link: { href: string; label: string; referrer?: boolean }, onClick?: (event: MouseEvent<HTMLAnchorElement>) => void) {
+  if (link.href.startsWith("#")) {
+    return (
+      <a key={link.label} href={link.href} onClick={onClick}>
+        {link.label}
+      </a>
+    );
+  }
   return (
     <Link key={link.label} href={link.href} onClick={onClick}>
       {link.label}
@@ -40,10 +55,14 @@ export function LandingHeader() {
   };
   return (
     <header className="sw-width sw-header">
-      <Link href="/" className="sw-identity" aria-label="skipwait.me home">
-        <img className="sw-brand" src="/brand/lockup.svg" alt="skipwait.me" width="204" height="34" />
+      {/* BETA sits beside the home link, not inside it: inside, it was visible text missing from the link's
+          name "skipwait.me home" (axe label-content-name-mismatch, BUG-2328), unlike every other logo link. */}
+      <div className="sw-identity">
+        <Link href="/" className="sw-identity-link" aria-label="skipwait.me home">
+          <img className="sw-brand" src="/brand/lockup.svg" alt="skipwait.me" width="204" height="34" />
+        </Link>
         <span className="sw-beta">BETA</span>
-      </Link>
+      </div>
       <div className="sw-header-actions">
         <nav className="sw-navigation" aria-label="Main navigation">{links.map(link => navLink(link))}</nav>
         <details className="sw-mobile-nav">
@@ -157,10 +176,15 @@ export function LandingMotionToggle() {
     : state === "saver" ? copy.saveDataLabel
     : state === "paused" ? copy.resumeLabel
     : copy.pauseLabel;
-  const glyph = state === "paused" ? "\u25B7" : "\u2161";
+  // An icon, never a Unicode glyph: a glyph reads as visible text, so the visible label and the
+  // accessible name would differ (axe label-content-name-mismatch, BUG-2328).
+  // Pause is drawn as two solid bars: lucide's outlined bars run together at 12px.
+  const icon = state === "paused"
+    ? <Play className="sw-motion-glyph" width={12} height={12} aria-hidden="true" focusable="false" />
+    : <Pause className="sw-motion-glyph" width={12} height={12} fill="currentColor" strokeWidth={0} aria-hidden="true" focusable="false" />;
   return (
     <button type="button" className="sw-motion-control" disabled={constrained} aria-pressed={state !== "running"} aria-label={label} data-testid="landing-motion-toggle" onClick={() => setState(value => (value === "running" ? "paused" : "running"))}>
-      <span className="sw-motion-glyph" aria-hidden="true">{glyph}</span>
+      {icon}
       <span className="sw-motion-label">{label}</span>
     </button>
   );

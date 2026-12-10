@@ -6,7 +6,7 @@ import { employerAccounts, profiles, users } from "../../drizzle/schema";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk, SESSION_ACCESS_TTL_MS } from "./sdk";
-import { resolveTrustedClientIp } from "./trustedClientIp";
+import { requestIp } from "./passwordLimits";
 import { recordAuthEvent } from "../authEvents";
 
 /**
@@ -78,7 +78,9 @@ export function registerReviewerLoginRoutes(app: Express) {
     const now = Date.now();
     // ADMIN-activity-log (D-393): every demo sign-in and attempt is logged like any other, never the password.
     const event = (outcome: "success" | "failure" | "denied", extra: { reason?: "rate_limited" | "wrong_password" | "unavailable"; userId?: number } = {}) => void recordAuthEvent(req, { action: "auth.reviewer_sign_in", outcome, email, method: "reviewer", plane: "reviewer", ...extra });
-    if (!perIp(resolveTrustedClientIp(req) || "unknown", now) || !perEmail(email.slice(0, 320), now)) { event("denied", { reason: "rate_limited" }); res.set("Retry-After", "900"); return res.status(429).json({ error: "Too many tries. Wait 15 minutes." }); }
+    // The visitor's own address (P0-email-code-server, D-491 (2)); an unreadable one is held by the per-email limit only.
+    const ip = requestIp(req);
+    if ((ip !== "unknown" && !perIp(ip, now)) || !perEmail(email.slice(0, 320), now)) { event("denied", { reason: "rate_limited" }); res.set("Retry-After", "900"); return res.status(429).json({ error: "Too many tries. Wait 15 minutes." }); }
     if (!password || password.length > 256) { event("failure", { reason: "wrong_password" }); return fail(); }
     const role = (Object.keys(ACCOUNTS) as ReviewerRole[]).find(r => ACCOUNTS[r].email === email && (r !== "admin" || process.env.REVIEWER_ALLOW_ADMIN === "true"));
     const ok = verifyReviewerPassword(password, role ? process.env[ACCOUNTS[role].hashEnv] : undefined);

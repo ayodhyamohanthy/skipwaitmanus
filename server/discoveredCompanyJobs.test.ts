@@ -8,6 +8,7 @@ import {
   boardBelongsTo,
   boardTargets,
   boardTokens,
+  DISCOVERED_JOBS_CACHE_VERSION,
   lookupDiscoveredCompanyJobs,
   registrableDomain,
   resetDiscoveredJobsCache,
@@ -174,6 +175,42 @@ describe("lookupDiscoveredCompanyJobs", () => {
     expect(result.state).toBe("listed");
     expect(result.jobs).toHaveLength(DISCOVERED_JOBS_MAX);
     expect(result.total).toBe(DISCOVERED_JOBS_MAX + 20);
+  });
+
+  it("P0-discovered-empty-board (D-500): answers none for Microsoft and Razorpay empty Workable widget boards, and accepts an empty board only when linked from the official careers page", async () => {
+    expect(DISCOVERED_JOBS_CACHE_VERSION).toBe("v2");
+    const microsoft = { name: "Microsoft", domain: "microsoft.com" };
+    const razorpay = { name: "Razorpay", domain: "razorpay.com" };
+    const { io } = fakeIo({
+      "https://apply.workable.com/api/v1/widget/accounts/microsoft": { json: { name: "Microsoft", description: "", jobs: [] } },
+      "https://apply.workable.com/api/v1/widget/accounts/razorpay": { json: { name: "Razorpay", description: null, jobs: [] } },
+      "https://boards-api.greenhouse.io/v1/boards/microsoft": { json: { name: "Microsoft" } },
+      "https://boards-api.greenhouse.io/v1/boards/microsoft/jobs": { json: { jobs: [] } },
+    });
+    expect(await lookupDiscoveredCompanyJobs(microsoft, { io, now: () => T0 })).toMatchObject({
+      state: "none",
+      source: null,
+      jobs: [],
+      total: 0,
+    });
+    expect(await lookupDiscoveredCompanyJobs(razorpay, { io, now: () => T0 })).toMatchObject({
+      state: "none",
+      source: null,
+      jobs: [],
+      total: 0,
+    });
+
+    // When the company's own careers page links the board, it still counts even when empty.
+    const { io: officialIo } = fakeIo({
+      "https://zalando.de/careers": { text: `<a href="https://apply.workable.com/zalando/">Careers</a>` },
+      "https://apply.workable.com/api/v1/widget/accounts/zalando": { json: { name: "Zalando", jobs: [] } },
+    });
+    expect(await lookupDiscoveredCompanyJobs(zalando, { io: officialIo, now: () => T0 })).toMatchObject({
+      state: "listed",
+      source: { provider: "workable", boardUrl: "https://apply.workable.com/zalando/" },
+      jobs: [],
+      total: 0,
+    });
   });
 });
 

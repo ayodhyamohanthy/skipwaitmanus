@@ -27,6 +27,7 @@ import { careerBoardFound, careerTargets, probeCareerBoard, MORE_CAREER_PROVIDER
 import { probeOfficialCareers } from "./jobSources/officialCareers";
 import { careersSiteFor, memoIo, resetCareersSiteCache, type CareersSite } from "./careersSite";
 
+export const DISCOVERED_JOBS_CACHE_VERSION = "v2";
 export const DISCOVERED_JOBS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 // Bounded memory: at most this many companies, each at most DISCOVERED_JOBS_MAX jobs.
 export const DISCOVERED_JOBS_CACHE_MAX_KEYS = 100;
@@ -137,7 +138,7 @@ const answer = (company: DiscoveredCompanyRef, at: number, rest: Pick<HeldBoard,
 export function lookupDiscoveredCompanyJobs(company: DiscoveredCompanyRef, deps: DiscoveredJobsDeps = {}): Promise<HeldBoard> {
   const now = deps.now ?? (() => Date.now());
   const at = now();
-  const key = `${company.domain}|${nameWords(company.name).join(" ")}`;
+  const key = `${DISCOVERED_JOBS_CACHE_VERSION}|${company.domain}|${nameWords(company.name).join(" ")}`;
   const held = cache.get(key);
   if (held && at - held.at < DISCOVERED_JOBS_CACHE_TTL_MS) return Promise.resolve(held.answer);
   const pending = inflight.get(key);
@@ -201,14 +202,25 @@ async function readBoards(company: DiscoveredCompanyRef, at: number, deps: Disco
   stopped = true;
   clearTimeout(timer);
   // Preserve legacy provider order, but an empty older tenant never hides a populated verified board.
-  // A board the official careers page links comes first: it is the company's current board.
+  // A board the official careers page links comes first: it is the company's current board, even when empty.
+  // P0-discovered-empty-board (D-500): an empty guessed board (such as apply.workable.com/microsoft or
+  // /razorpay with 0 jobs and no link from the official careers page) is absent, never presented as the
+  // company's board.
   const candidates = [
     ...official.flatMap(probe => probe.status === "found" ? [probe] : []),
-    ...settled.flatMap((probe, index) => probe?.status === "found" && (boardBelongsTo(probe.evidence, targets[index].token, company) || officialKeys.has(guessKey(targets[index]))) ? [probe] : []),
+    ...settled.flatMap((probe, index) => {
+      if (probe?.status !== "found") return [];
+      const officialLinked = officialKeys.has(guessKey(targets[index]));
+      if (!officialLinked && probe.jobs.length === 0) return [];
+      return officialLinked || boardBelongsTo(probe.evidence, targets[index].token, company) ? [probe] : [];
+    }),
     ...extra.flatMap(probe => {
       if (probe.status !== "found") return [];
-      const token = extraTargets.find(target => target.provider === probe.provider && target.boardUrl === probe.boardUrl)?.token ?? "";
-      return boardBelongsTo(probe.evidence, token, company) || officialKeys.has(`${probe.provider}|${probe.boardUrl}`) ? [probe] : [];
+      const guessed = extraTargets.find(target => target.provider === probe.provider && target.boardUrl === probe.boardUrl);
+      const officialLinked = Boolean(probe.officialLink) || !guessed || officialKeys.has(`${probe.provider}|${probe.boardUrl}`);
+      if (!officialLinked && probe.jobs.length === 0) return [];
+      const token = guessed?.token ?? "";
+      return officialLinked || boardBelongsTo(probe.evidence, token, company) ? [probe] : [];
     }),
   ];
   const selected = candidates.find(probe => probe.jobs.length > 0) ?? candidates[0];
