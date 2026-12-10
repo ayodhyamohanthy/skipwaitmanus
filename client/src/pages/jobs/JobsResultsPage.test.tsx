@@ -70,7 +70,8 @@ describe("catalog jobs goal page", () => {
     expect(apply.getAttribute("target")).toBe("_blank");
     expect(apply.getAttribute("rel")).toBe("noopener noreferrer");
     expect(screen.getByRole("link", { name: "Synthetic Co" }).getAttribute("href")).toBe("/explore/synthetic");
-    expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith("/api/jobs/results"))).toBe(true);
+    // Only public reads: the results and, since SEARCH-full-description-release, the selected job's description.
+    expect(fetchMock.mock.calls.every(([url]) => /^\/api\/jobs\/(results\?|\d+\/description$)/.test(String(url)))).toBe(true);
     expect(screen.getByRole("heading", { name: "Summary" })).toBeTruthy();
     expect(screen.getAllByText(/Request now · goes to .+ employees as they join/).length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/\d+ referrers|guaranteed referral|free referral/i);

@@ -147,14 +147,18 @@ test.describe("job description eligibility on MySQL 8 with 0120 and 0136", () =>
   });
 });
 
-test("the mounted route stays closed while the switch is off", async ({ request }) => {
-  // The real server, built from this commit: the description route answers before any lookup.
-  for (const path of [`/api/jobs/${JOB.eligible}/description`, "/api/jobs/not-a-job/description"]) {
-    const response = await request.get(path);
-    expect(response.status(), path).toBe(404);
-    expect(await response.json(), path).toEqual({ error: "Not found" });
-    expect(response.headers()["cache-control"], path).toBe("no-store");
-  }
-  // The neighbouring job search is untouched by the new mount.
+test("the mounted route is on and answers only for an eligible catalog job", async ({ request }) => {
+  // The real server, built from this commit with the switch on (SEARCH-full-description-release).
+  // Anything but a canonical catalog number is refused before the clock, the limiter or the store.
+  const invalid = await request.get("/api/jobs/not-a-job/description");
+  expect(invalid.status()).toBe(400);
+  expect(await invalid.json()).toEqual({ error: "Invalid job" });
+  expect(invalid.headers()["cache-control"]).toBe("no-store");
+  // A number with no eligible catalog job reaches the store and stops there: no provider read.
+  const missing = await request.get("/api/jobs/999999999/description");
+  expect(missing.status()).toBe(404);
+  expect(await missing.json()).toEqual({ error: "Job not found" });
+  expect(missing.headers()["cache-control"]).toBe("no-store");
+  // The neighbouring job search is untouched by the mount.
   expect((await request.get("/api/jobs/results")).status()).toBe(200);
 });
