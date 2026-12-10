@@ -54,8 +54,8 @@ export function laterRowsOf(markdown) {
     for (const raw of cell.split(/[\s,/→]+/)) {
       const token = raw.replace(/^[^A-Za-z0-9]+/, "").replace(/[^A-Za-z0-9*]+$/, "");
       if (token.endsWith("-*") && ROW_ID.test(token.slice(0, -1))) { if (!prefixes.includes(token.slice(0, -1))) prefixes.push(token.slice(0, -1)); continue; }
-      // A row id carries a dash or a dot between its parts; a plain word ("queued", "and") is never one.
-      if (ROW_ID.test(token) && /[-.]/.test(token) && /[A-Z0-9]/.test(token)) ids.add(token);
+      // A row id carries a capital letter or a digit; a plain word ("queued", "and") is never one.
+      if (ROW_ID.test(token) && /[A-Z0-9]/.test(token)) ids.add(token);
     }
   }
   return { ids, prefixes };
