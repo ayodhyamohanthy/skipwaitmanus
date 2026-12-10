@@ -1145,7 +1145,7 @@
       "tier": 2,
       "lane": "search-board-discovery-providers",
       "branch": "agent/queue/search-board-discovery-providers",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery",
