@@ -93,7 +93,7 @@ const seeker: SideCopy = {
       id: "s-ignored",
       fear: "I’ll pay and get ignored.",
       verdict: { tone: "pending", label: "Partly true" },
-      lines: ["A request can wait, and an employee can pass. So you are told what each one costs before you send."],
+      lines: ["A request can wait, and an employee can pass. You see the cost before you send."],
       small: [
         // product (shared/moneyCopy.ts), word for word
         "A referral is used only when a verified employee can see your request. The charge is refunded if you withdraw before pickup, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.",
@@ -226,7 +226,7 @@ const referrer: SideCopy = {
     { word: "That your company allows it", line: "We don’t know your company’s policy. It wins, and if it says no, pass." },
     // product (shared/employerRulesCopy.ts), word for word
     { word: "Your employer’s approval", line: "Work-email verification shows you control an address at your company. It is not your employer's endorsement of SkipWait, and we never say it is." },
-    { word: "A strong candidate every time", line: "You read the role, the resume and the note. The judgment is yours." },
+    { word: "A strong candidate every time", line: "You read their note, then their resume. The judgment is yours." },
     { word: "A reward", line: "SkipWait never pays for a referral. Nobody here pays you." },
   ],
   closing: "Look around first. Nothing on this page asks for your email.",
