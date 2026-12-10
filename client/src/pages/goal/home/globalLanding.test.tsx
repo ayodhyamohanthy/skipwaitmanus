@@ -74,6 +74,34 @@ describe("global landing hero", () => {
     expect(root.dataset.landingMotion).toBeUndefined();
   });
 
+  it("keeps every visible word of the header's home link in its name: BETA sits beside the link (BUG-2328)", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const home = container.querySelector('.sw-header a[href="/"]');
+    expect(home?.getAttribute("aria-label")).toBe("skipwait.me home");
+    expect((home?.textContent ?? "").trim()).toBe("");
+    expect(home?.querySelector("img")?.getAttribute("alt")).toBe("skipwait.me");
+    const beta = container.querySelector(".sw-header .sw-beta");
+    expect(beta?.textContent).toBe("BETA");
+    expect(beta?.closest("a")).toBeNull();
+    expect(beta?.parentElement?.classList.contains("sw-identity")).toBe(true);
+  });
+
+  it("names the motion control by exactly its visible words: the icon is an image, never a text glyph (BUG-2328)", () => {
+    // axe label-content-name-mismatch: a Unicode glyph counts as visible text, so the visible label read
+    // "\u2161 Pause motion" while the accessible name said "Pause motion". The icon must carry no text.
+    const { getByTestId } = render(<Router><LandingMotionToggle /></Router>);
+    const button = getByTestId("landing-motion-toggle");
+    for (const expected of [GLOBAL_LANDING.pauseLabel, GLOBAL_LANDING.resumeLabel]) {
+      expect(button.getAttribute("aria-label")).toBe(expected);
+      expect((button.textContent ?? "").trim()).toBe(expected);
+      expect(button.textContent).not.toMatch(/[\u2161\u25B7\u25B6\u23F8]/);
+      const icon = button.querySelector(".sw-motion-glyph");
+      expect(icon?.tagName.toLowerCase()).toBe("svg");
+      expect(icon?.getAttribute("aria-hidden")).toBe("true");
+      act(() => { fireEvent.click(button); });
+    }
+  });
+
   it("does not start motion when the visitor prefers reduced motion", () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false, onchange: null })) as typeof window.matchMedia;
