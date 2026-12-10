@@ -48,7 +48,8 @@ describe("jobs-results viewport layout regressions", () => {
     await user.click(trigger);
     const dialog = screen.getByRole("dialog", { name: "Filter jobs" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
-    expect(within(dialog).getAllByRole("combobox")).toHaveLength(5);
+    expect(within(dialog).getAllByRole("combobox")).toHaveLength(6);
+    expect(within(dialog).getByRole("button", { name: /^Company/ })).toBeTruthy();
     const location = within(dialog).getByRole("combobox", { name: "Location" });
     expect(location.getAttribute("aria-autocomplete")).toBe("list");
     fireEvent.change(location, { target: { value: "London" } });
@@ -75,9 +76,10 @@ describe("jobs-results viewport layout regressions", () => {
     expect(screen.getByRole("button", { name: /^Filters/ }).textContent).not.toMatch(/\d/);
   });
 
-  it("keeps the desktop five-filter row expanded rather than adding a second filter surface", async () => {
+  it("keeps the desktop filter row expanded rather than adding a second filter surface", async () => {
     desktop = true; mount(); await screen.findByRole("list", { name: "Job results" });
-    expect(screen.getAllByRole("combobox")).toHaveLength(5);
+    expect(screen.getAllByRole("combobox")).toHaveLength(6);
+    expect(screen.getByRole("button", { name: /^Company/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Filters/ })).toBeNull();
   });
 

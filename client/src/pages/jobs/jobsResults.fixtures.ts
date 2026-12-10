@@ -12,7 +12,14 @@ export const fixtureJobs = Array.from({ length: 25 }, (_, index) => resultJob(in
 export const resultPage = (changes: Partial<JobsResultsResponse> = {}): JobsResultsResponse => ({
   jobs: [resultJob(), resultJob(2, { title: "プロダクト開発エンジニア", locations: ["東京都千代田区"], workMode: "unknown", publishedAt: null, referrerPresence: "present" })],
   total: 2, nextOffset: null,
-  facets: { locations: { London: 14, "東京都千代田区": 3 }, workModes: { hybrid: 9, unknown: 3 }, levels: { "5": 16 }, functions: { Engineering: 16 }, posted: { day: 4, week: 12, month: 16 } },
+  facets: {
+    locations: { London: 14, "東京都千代田区": 3 },
+    companies: [{ slug: "synthetic", name: "Synthetic Co", count: 14 }, { slug: "other", name: "Other Co", count: 3 }],
+    workModes: { hybrid: 9, unknown: 3 },
+    levels: { "5": 16 },
+    functions: { Engineering: 16 },
+    posted: { day: 4, week: 12, month: 16 },
+  },
   ...changes,
 });
 
