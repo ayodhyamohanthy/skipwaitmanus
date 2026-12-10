@@ -141,6 +141,10 @@ sync_once() {
   if [ -s "$TMP/force" ]; then
     g --literal-pathspecs add --force --pathspec-from-file="$TMP/force" --pathspec-file-nul
   fi
+  # What the workspace's own rules leave out (for example a folder named "logs"
+  # or "out" under webapp/ or backend/): reported at the end, never silent.
+  { g ls-files --others --ignored --exclude-standard --directory -- "$GH_FOLDER" 2>/dev/null \
+      | sed "s#^$GH_FOLDER/##" | head -10 | tr '\n' ' ' > "$TMP/left-out"; } || true
 
   if g diff --cached --quiet; then
     echo "github-sync: nothing new to push ($GH_BRANCH is up to date)"
@@ -194,8 +198,12 @@ fi
 
 status=0
 for attempt in 1 2 3; do
-  status=0
-  sync_once || status=$?
+  # Not "sync_once || ...": inside such a list bash ignores "set -e", and a
+  # failed step (a checkout, a commit) would be followed by the next one.
+  set +e
+  ( set -e; sync_once )
+  status=$?
+  set -e
   [ "$status" = 10 ] || break
   echo "github-sync: GitHub changed while pushing, trying again ($attempt of 3)" >&2
   sleep 2
@@ -208,4 +216,8 @@ if [ "$DRY_RUN" != 1 ]; then
   echo "$FINGERPRINT" > "$FINGERPRINT_FILE"
   # Read by scripts/github-autosync.sh: a good sync clears an earlier failure.
   printf 'ok\t%s\tGitHub has the workspace\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$STATE_DIR/autosync.status"
+fi
+LEFT_OUT="$(cat "$TMP/left-out" 2>/dev/null || true)"
+if [ -n "$LEFT_OUT" ]; then
+  echo "github-sync: NOT sent, a .gitignore file inside the workspace leaves these out: $LEFT_OUT" >&2
 fi
