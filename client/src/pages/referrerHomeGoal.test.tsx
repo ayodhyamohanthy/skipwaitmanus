@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // D-048-K-referrer-home: the released home and setup are the only route bodies.
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ReferrerHome from "./ReferrerHome";
@@ -11,6 +11,11 @@ import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { GOAL_PAGE as HOME_GOAL } from "./goal/referrer-home/GoalReferrerHome";
 import { GOAL_PAGE as SETUP_GOAL } from "./goal/referrer-home/GoalReferrerSetup";
 import type * as ColleagueInviteContract from "@shared/colleagueInvite";
+import { IMPACT_CARD_COPY, type ImpactCardPayload } from "@shared/shareImpactCard";
+import type { ReferrerHomeData } from "@/components/referrer-home/referrerData";
+
+const impactFlag = vi.hoisted(() => ({ enabled: false }));
+vi.mock("@/lib/shareFlags", () => ({ get SHARE_IMPACT_CARD() { return impactFlag.enabled; }, SHARE_WIN_CARD: false }));
 
 const colleagueInvite = vi.hoisted(() => ({ enabled: false }));
 vi.mock("@shared/colleagueInvite", async importOriginal => ({
@@ -27,7 +32,7 @@ vi.mock("wouter", () => ({
 }));
 
 const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json });
-const renderWithQuery = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{ui}</QueryClientProvider>);
+const renderWithQuery = (ui: React.ReactElement, client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) => render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 const DAY = 86400000;
 const iso = (ms: number) => new Date(ms).toISOString();
 const ask = (id: number, createdMs: number, extra: Record<string, unknown> = {}) => ({ id, companyDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", status: "pending", savedAt: null, createdAt: iso(createdMs), updatedAt: iso(createdMs), isClaimedByYou: false, unreadMessageCount: 0, attachmentCount: 1, ...extra });
@@ -59,7 +64,7 @@ function stubHome(options: HomeStub = {}) {
 }
 const HOUR = 3600000;
 
-beforeEach(() => { onlineManager.setOnline(true); authState.isSignedIn = true; colleagueInvite.enabled = false; });
+beforeEach(() => { onlineManager.setOnline(true); authState.isSignedIn = true; authState.userId = "11"; colleagueInvite.enabled = false; impactFlag.enabled = false; });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -76,6 +81,50 @@ describe("Goal /referrer-home retirement", () => {
     expect(await screen.findByText(HOME_GOAL.goalLine)).toBeTruthy();
     expect(screen.queryByText("Waiting for you")).toBeNull();
     assertGoalPage(container, HOME_GOAL);
+  });
+});
+
+const shareable: ImpactCardPayload = { state: "ready", screenName: "Quiet Finch", companyName: "Quillhaven Labs", companySlug: "quillhaven-labs", linkPath: "/refer/quillhaven-labs/quiet-finch", stats: { referredThisMonth: 4, medianFirstReplyHours: 6, acceptRatePct: 75 } };
+function stubImpactHome() {
+  const fetch = stubHome();
+  const original = fetch.getMockImplementation();
+  if (!original) throw new Error("Expected home fixture.");
+  fetch.mockImplementation((url, init) => {
+    if (url.endsWith("/referrer/impact-card")) return Promise.resolve(ok(shareable));
+    if (url.endsWith("/access")) return Promise.resolve(ok({ verifiedCompanyAccess: true, workEmailDomain: "quillhaven.example", companyName: "Quillhaven Labs", companyInitials: "QL" }));
+    if (url.endsWith("/referrer/thank-yous")) return Promise.resolve(ok({ thankYous: [{ id: 1, message: "Thank you for your time.", seekerName: null, roleTitle: null, createdAt: iso(Date.now()) }], total: 1 }));
+    return original(url, init);
+  });
+  return fetch;
+}
+
+describe("Goal home impact-card boundary", () => {
+  it.each([false, true])("adds only optional sharing beside the unchanged private record (flag %s)", async enabled => {
+    impactFlag.enabled = enabled;
+    const fetch = stubImpactHome();
+    const { container } = renderWithQuery(<ReferrerHome />);
+    await screen.findByText("Your private record");
+    if (enabled) expect(await screen.findByRole("heading", { name: IMPACT_CARD_COPY.heading })).toBeTruthy();
+    else expect(screen.queryByRole("heading", { name: IMPACT_CARD_COPY.heading })).toBeNull();
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith("/referrer/impact-card"))).toHaveLength(enabled ? 1 : 0);
+    expect(screen.getByText("Never ranked. Never public.")).toBeTruthy();
+    expect(screen.getByText(/Thank you for your time/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open referral queue" }).getAttribute("href")).toBe("/queue");
+    assertGoalPage(container, HOME_GOAL);
+    expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+  });
+
+  it.each(["verification", "sign-out"])("unmounts the card immediately on %s loss", async loss => {
+    impactFlag.enabled = true;
+    stubImpactHome();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = renderWithQuery(<ReferrerHome />, client);
+    await screen.findByRole("button", { name: IMPACT_CARD_COPY.copyText });
+    if (loss === "verification") act(() => client.setQueryData<ReferrerHomeData>(["referrer-home", "11"], current => current ? { ...current, access: { ...current.access, verified: false } } : current));
+    else { authState.isSignedIn = false; view.rerender(<QueryClientProvider client={client}><ReferrerHome /></QueryClientProvider>); }
+    await waitFor(() => expect(screen.queryByRole("heading", { name: IMPACT_CARD_COPY.heading })).toBeNull());
+    expect(screen.queryByRole("button", { name: IMPACT_CARD_COPY.copyText })).toBeNull();
+    expect(client.getQueryData(["referrer-impact-card", "11", "quillhaven.example"])).toBeUndefined();
   });
 });
 

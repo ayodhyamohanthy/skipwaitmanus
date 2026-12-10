@@ -15,6 +15,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { displayJobFunction } from "@shared/jobFunctions";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { GoalImpactCard } from "./GoalImpactCard";
 
 export const GOAL_PAGE = { goalLine: "Help people get referred at your company." } as const;
 
@@ -265,6 +266,7 @@ export default function GoalReferrerHome() {
                   </dl>
                   <p className="mt-3 text-g-meta text-g-ink-3">Never ranked. Never public.</p>
                 </section>
+                <GoalImpactCard key={`${userId}:${home.data?.access.domain ?? ""}`} companyDomain={home.data?.access.domain ?? ""} />
                 <GoalButton variant="ghost" busy={pause.isPending} busyLabel={view.paused ? "Resuming…" : "Pausing…"} disabledReason={!online ? "Reconnect to update your referral settings." : undefined} onClick={() => setPaused(!view.paused)}>
                   {view.paused ? <><Play className="size-4" aria-hidden="true" />Resume referral requests</> : <><Pause className="size-4" aria-hidden="true" />Pause referral requests</>}
                 </GoalButton>

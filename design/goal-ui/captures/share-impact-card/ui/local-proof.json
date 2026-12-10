@@ -1,0 +1,1529 @@
+{
+  "startedAt": "2026-12-08T00:11:43.647Z",
+  "sourceCommit": "b6b469db686378fdd28d2edce842041c3e628c55",
+  "branch": "agent/session/c9bf-share-impact-card-ui-runtime",
+  "provenance": "Source-served Vite production mode; actual /referrer-home, full CSS/shell/auth provider, intercepted fictional HTTP only. Not an optimized production build, real WorkOS/server-auth, loader, database or release proof.",
+  "uncommittedImplementation": true,
+  "sources": [
+    {
+      "path": "client/src/pages/goal/referrer-home/GoalImpactCard.tsx",
+      "gitStatus": "?? client/src/pages/goal/referrer-home/GoalImpactCard.tsx",
+      "sha256": "4fe2e6ef84f637aae5239d2b5e415975eefae274ff92dd9e19c2d6e7b894623d"
+    },
+    {
+      "path": "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+      "gitStatus": "M client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+      "sha256": "aadc2e5009555847ccae601f622a28d0da346b20dd25f66d12692089e0a89319"
+    },
+    {
+      "path": "client/src/components/referrer-home/referrerData.ts",
+      "gitStatus": "committed",
+      "sha256": "4c341cde9c7c52ab203e95e79b8fcc067307eb586d598834290297be09e3b4e3"
+    },
+    {
+      "path": "client/src/lib/shareFlags.ts",
+      "gitStatus": "committed",
+      "sha256": "ccc1fdab58ba35215e01d54369bdc841e2ec770095690e81d9b164e69ea05110"
+    },
+    {
+      "path": "shared/shareImpactCard.ts",
+      "gitStatus": "committed",
+      "sha256": "c9176e0c8eda2b2789fc9e5687f25be869dd5450b4e88074e5fc9743319195c2"
+    },
+    {
+      "path": "design/goal-ui/content.json",
+      "gitStatus": "committed",
+      "sha256": "2e0cd6448a6a75a9282988b40fa9c8d7408bcab1ee93456463073dc903fe0606"
+    },
+    {
+      "path": "client/src/index.css",
+      "gitStatus": "committed",
+      "sha256": "f8f80024c062048679e68f871a1980ac449c99532820f1078cc802d2715bc1fd"
+    },
+    {
+      "path": "client/src/components/goal/GoalShell.tsx",
+      "gitStatus": "committed",
+      "sha256": "51c72cacc725ee9ccd86b2942c007d8d4651b4dd54973d9c41a23e7f45520822"
+    },
+    {
+      "path": "client/src/_core/auth.tsx",
+      "gitStatus": "committed",
+      "sha256": "930087075a71c6e0cd80ce0d731a66e5a4e527e2bd1c920efb40c3c919f8537e"
+    },
+    {
+      "path": "client/src/main.tsx",
+      "gitStatus": "committed",
+      "sha256": "6343b2d413eb2a58831fb81ffa63005b2c200a1c922c9f6b481d105e42bf32e7"
+    },
+    {
+      "path": "shared/mobileApp.ts",
+      "gitStatus": "committed",
+      "sha256": "dbe20482fddea0a5e81f1b453ed3e7dce6aab1158cd738e6bfb6d79a8d7ed94c"
+    },
+    {
+      "path": "vite.config.ts",
+      "gitStatus": "committed",
+      "sha256": "a9267cd8568c8871bbdb2a57c192be2d400a4d0e43f1f08f963793444397cae7"
+    }
+  ],
+  "flags": {
+    "trackedDefaultsChanged": false,
+    "baseline": "unaltered flag module; no exposed VITE_SHARE_IMPACT_CARD value",
+    "on": "harness-only in-memory transform of the exact SHARE_IMPACT_CARD declaration after all off captures"
+  },
+  "fixtureOnly": true,
+  "physicalClipboardProof": false,
+  "productionEnabled": false,
+  "locale": "en-US",
+  "timezone": "UTC",
+  "browser": "151.0.7922.34",
+  "captures": [
+    {
+      "name": "off-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "width": 1280,
+      "height": 1632,
+      "bytes": 140529,
+      "horizontalOverflow": 0,
+      "cardControls": [],
+      "sha256": "699dc594e34fd71fc4998bcdb4838ef7dbbac7110c5966d87a0b822ae223d753"
+    },
+    {
+      "name": "off-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "width": 390,
+      "height": 2123,
+      "bytes": 115494,
+      "horizontalOverflow": 0,
+      "cardControls": [],
+      "sha256": "febac3360348c61d06532dc0c8530bef4d4783b84e33e5633d66c8977a34d7bc"
+    },
+    {
+      "name": "off-320.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "width": 320,
+      "height": 2283,
+      "bytes": 117136,
+      "horizontalOverflow": 0,
+      "cardControls": [],
+      "sha256": "1c732434d9cbdd19dcc30d544d469c1cfd02b4b541f255f432457bc5e40c8fcb"
+    },
+    {
+      "name": "ready-route-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "width": 1280,
+      "height": 2187,
+      "bytes": 181929,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 286,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 286,
+          "height": 44
+        }
+      ],
+      "sha256": "81fc22af0c01fb60b381941b59513f3c8356b58ec459b4d1ed4c39aeca964188"
+    },
+    {
+      "name": "ready-card-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "width": 320,
+      "height": 539,
+      "bytes": 34170,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 286,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 286,
+          "height": 44
+        }
+      ],
+      "sha256": "8e5cea86257011956197137ce03434606935be2597ca4488ffdda1a888fc5be8"
+    },
+    {
+      "name": "clipboard-denied-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "width": 1280,
+      "height": 2439,
+      "bytes": 207015,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 286,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 286,
+          "height": 44
+        }
+      ],
+      "sha256": "9c8539c31798291105a003095f7e519ddf0ad5dfb2d7a91f59930f0a368a7870"
+    },
+    {
+      "name": "offline-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "width": 1280,
+      "height": 1758,
+      "bytes": 155099,
+      "horizontalOverflow": 0,
+      "cardControls": [],
+      "sha256": "1253c657b11ca5c91242f0e46975905b072b9e6a8b34be9d86de7816b9681956"
+    },
+    {
+      "name": "reconnected-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "width": 1280,
+      "height": 2187,
+      "bytes": 182035,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 286,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 286,
+          "height": 44
+        }
+      ],
+      "sha256": "bc03d53c85e136654313390be3647d846f5cc66cf6cb49bf8728a7604e4f4bc4"
+    },
+    {
+      "name": "loading-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "width": 1280,
+      "height": 1882,
+      "bytes": 153121,
+      "horizontalOverflow": 0,
+      "cardControls": [],
+      "sha256": "6facb58e7e5304bb5edc09c5a5c6bfafdd4fe8f5144449148831f39076863198"
+    },
+    {
+      "name": "insufficient-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "width": 1280,
+      "height": 1632,
+      "bytes": 140529,
+      "horizontalOverflow": 0,
+      "cardControls": [],
+      "sha256": "699dc594e34fd71fc4998bcdb4838ef7dbbac7110c5966d87a0b822ae223d753"
+    },
+    {
+      "name": "503-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "width": 1280,
+      "height": 1842,
+      "bytes": 155805,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Try again",
+          "width": 286,
+          "height": 44
+        }
+      ],
+      "sha256": "9e1fc769cc74d9a94ebabe16626b0bad9d82d598444800500d95ccb17df2932f"
+    },
+    {
+      "name": "retry-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "width": 1280,
+      "height": 2187,
+      "bytes": 182035,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 286,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 286,
+          "height": 44
+        }
+      ],
+      "sha256": "bc03d53c85e136654313390be3647d846f5cc66cf6cb49bf8728a7604e4f4bc4"
+    },
+    {
+      "name": "background-error-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "width": 1280,
+      "height": 1842,
+      "bytes": 155805,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Try again",
+          "width": 286,
+          "height": 44
+        }
+      ],
+      "sha256": "9e1fc769cc74d9a94ebabe16626b0bad9d82d598444800500d95ccb17df2932f"
+    },
+    {
+      "name": "ready-route-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "width": 390,
+      "height": 2658,
+      "bytes": 150421,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 324,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 324,
+          "height": 44
+        }
+      ],
+      "sha256": "4d415a7a5ba622333426dc58f65a653cde34fa1ee2b31fbb8dc89de2dcb8aa1f"
+    },
+    {
+      "name": "ready-card-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "width": 358,
+      "height": 519,
+      "bytes": 34713,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 324,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 324,
+          "height": 44
+        }
+      ],
+      "sha256": "f8717035e95b49aeb28a4fce64b7e138613f4e6cfec3d8f7e01adf4f46bde4f6"
+    },
+    {
+      "name": "clipboard-denied-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "width": 390,
+      "height": 2890,
+      "bytes": 169919,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 324,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 324,
+          "height": 44
+        }
+      ],
+      "sha256": "175b6141e1d29118c9124753151dcbc26939f6536feed107e40738fb5293bec2"
+    },
+    {
+      "name": "offline-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "width": 390,
+      "height": 2269,
+      "bytes": 128827,
+      "horizontalOverflow": 0,
+      "cardControls": [],
+      "sha256": "8820e2d98fd26dbd262e7a5c7f0478599487561ab7f71bd286ee3e4c541964f4"
+    },
+    {
+      "name": "reconnected-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "width": 390,
+      "height": 2658,
+      "bytes": 150511,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 324,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 324,
+          "height": 44
+        }
+      ],
+      "sha256": "ef7e3101633fbb0b9bba3a13443de17f684021ce0002cc60669dd35f91d862cf"
+    },
+    {
+      "name": "loading-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "width": 390,
+      "height": 2373,
+      "bytes": 125677,
+      "horizontalOverflow": 0,
+      "cardControls": [],
+      "sha256": "ab8a7e62a1491feeb490059e840533b36779a2e7d7be5e5fb3bea2e11248ebaf"
+    },
+    {
+      "name": "insufficient-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "width": 390,
+      "height": 2123,
+      "bytes": 115494,
+      "horizontalOverflow": 0,
+      "cardControls": [],
+      "sha256": "febac3360348c61d06532dc0c8530bef4d4783b84e33e5633d66c8977a34d7bc"
+    },
+    {
+      "name": "503-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "width": 390,
+      "height": 2333,
+      "bytes": 128249,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Try again",
+          "width": 324,
+          "height": 44
+        }
+      ],
+      "sha256": "5d8cefed3bb595ef48c559211a6a0c54faeee9e2f9c4d6130194f2a428ce5761"
+    },
+    {
+      "name": "retry-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "width": 390,
+      "height": 2658,
+      "bytes": 150511,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 324,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 324,
+          "height": 44
+        }
+      ],
+      "sha256": "ef7e3101633fbb0b9bba3a13443de17f684021ce0002cc60669dd35f91d862cf"
+    },
+    {
+      "name": "background-error-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "width": 390,
+      "height": 2333,
+      "bytes": 128249,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Try again",
+          "width": 324,
+          "height": 44
+        }
+      ],
+      "sha256": "5d8cefed3bb595ef48c559211a6a0c54faeee9e2f9c4d6130194f2a428ce5761"
+    },
+    {
+      "name": "ready-route-320.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "width": 320,
+      "height": 2858,
+      "bytes": 151703,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 254,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 254,
+          "height": 44
+        }
+      ],
+      "sha256": "a89a4e1728ed28849962eaa88570698e5b3ae5dd2994ac3eb4e36952f8cf9f43"
+    },
+    {
+      "name": "ready-card-320.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "width": 288,
+      "height": 559,
+      "bytes": 30509,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 254,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 254,
+          "height": 44
+        }
+      ],
+      "sha256": "b77a5e155d100c9cb5928492200226dcf33dd4bccee8295b3ea8f704fb3d0252"
+    },
+    {
+      "name": "clipboard-denied-320.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "width": 320,
+      "height": 3110,
+      "bytes": 171134,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 254,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 254,
+          "height": 44
+        }
+      ],
+      "sha256": "07242b14a097145096e4d03863b59825bd02a4c75b7df91c96d2a6251efc46ae"
+    },
+    {
+      "name": "offline-320.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "width": 320,
+      "height": 2429,
+      "bytes": 126423,
+      "horizontalOverflow": 0,
+      "cardControls": [],
+      "sha256": "7a869ada27342196c7325c0880fabd156d20436a28b7f991f8aaf677d244729a"
+    },
+    {
+      "name": "reconnected-320.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "width": 320,
+      "height": 2858,
+      "bytes": 151799,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 254,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 254,
+          "height": 44
+        }
+      ],
+      "sha256": "d5570563706c1fa87a5eeea41bc70516045c35139a40cc1b0bc70bee86c8440a"
+    },
+    {
+      "name": "loading-320.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "width": 320,
+      "height": 2553,
+      "bytes": 127260,
+      "horizontalOverflow": 0,
+      "cardControls": [],
+      "sha256": "a5a8046ae64ad340f3a02404bddcd6e2e697feed1e438424b76a217442696f09"
+    },
+    {
+      "name": "insufficient-320.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "width": 320,
+      "height": 2283,
+      "bytes": 117136,
+      "horizontalOverflow": 0,
+      "cardControls": [],
+      "sha256": "1c732434d9cbdd19dcc30d544d469c1cfd02b4b541f255f432457bc5e40c8fcb"
+    },
+    {
+      "name": "503-320.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "width": 320,
+      "height": 2533,
+      "bytes": 130012,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Try again",
+          "width": 254,
+          "height": 44
+        }
+      ],
+      "sha256": "f47b5f4427bb92a128bbd72970fac5d1ae020b22aa8cadb9b7bc40bb0498fefc"
+    },
+    {
+      "name": "retry-320.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "width": 320,
+      "height": 2858,
+      "bytes": 151799,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Copy card as text",
+          "width": 254,
+          "height": 44
+        },
+        {
+          "name": "Copy for LinkedIn",
+          "width": 254,
+          "height": 44
+        }
+      ],
+      "sha256": "d5570563706c1fa87a5eeea41bc70516045c35139a40cc1b0bc70bee86c8440a"
+    },
+    {
+      "name": "background-error-320.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "width": 320,
+      "height": 2533,
+      "bytes": 130012,
+      "horizontalOverflow": 0,
+      "cardControls": [
+        {
+          "name": "Try again",
+          "width": 254,
+          "height": 44
+        }
+      ],
+      "sha256": "f47b5f4427bb92a128bbd72970fac5d1ae020b22aa8cadb9b7bc40bb0498fefc"
+    }
+  ],
+  "cases": [
+    {
+      "width": 1280,
+      "state": "off",
+      "impactReads": 0,
+      "cardVisible": false
+    },
+    {
+      "width": 390,
+      "state": "off",
+      "impactReads": 0,
+      "cardVisible": false
+    },
+    {
+      "width": 320,
+      "state": "off",
+      "impactReads": 0,
+      "cardVisible": false
+    },
+    {
+      "width": 1280,
+      "state": "ready",
+      "keyboardEnter": true,
+      "focusRetained": true,
+      "freshReads": 2,
+      "clipboardInterceptedOnly": true,
+      "copiedText": [
+        "Quiet Finch · Verified at Native Fixture\n\n9 referrals into Native Fixture this month.\n2h median first reply, all time\n60% requests accepted, all time\n\nhttps://skipwait.me/refer/native-fixture/proof-insider",
+        "I help people get referred into Native Fixture.\n\n9 referrals into Native Fixture this month.\n2h median first reply, all time\n60% requests accepted, all time\n\nAsk me for a referral: https://skipwait.me/refer/native-fixture/proof-insider"
+      ],
+      "exactSharedRequestLabel": "requests accepted, all time"
+    },
+    {
+      "width": 1280,
+      "state": "failure-recovery",
+      "clipboardDeniedSelectable": true,
+      "offlineSuppressesFiguresAndCopy": true,
+      "reconnectRevalidates": true,
+      "loadingNoCopy": true,
+      "insufficientNoCard": true,
+      "http503Retry": true,
+      "simulatedVisibilityEvent": true,
+      "backgroundRefetchSuppressesStaleSuccess": true
+    },
+    {
+      "width": 390,
+      "state": "ready",
+      "keyboardEnter": true,
+      "focusRetained": true,
+      "freshReads": 2,
+      "clipboardInterceptedOnly": true,
+      "copiedText": [
+        "Quiet Finch · Verified at Native Fixture\n\n9 referrals into Native Fixture this month.\n2h median first reply, all time\n60% requests accepted, all time\n\nhttps://skipwait.me/refer/native-fixture/proof-insider",
+        "I help people get referred into Native Fixture.\n\n9 referrals into Native Fixture this month.\n2h median first reply, all time\n60% requests accepted, all time\n\nAsk me for a referral: https://skipwait.me/refer/native-fixture/proof-insider"
+      ],
+      "exactSharedRequestLabel": "requests accepted, all time"
+    },
+    {
+      "width": 390,
+      "state": "failure-recovery",
+      "clipboardDeniedSelectable": true,
+      "offlineSuppressesFiguresAndCopy": true,
+      "reconnectRevalidates": true,
+      "loadingNoCopy": true,
+      "insufficientNoCard": true,
+      "http503Retry": true,
+      "simulatedVisibilityEvent": true,
+      "backgroundRefetchSuppressesStaleSuccess": true
+    },
+    {
+      "width": 320,
+      "state": "ready",
+      "keyboardEnter": true,
+      "focusRetained": true,
+      "freshReads": 2,
+      "clipboardInterceptedOnly": true,
+      "copiedText": [
+        "Quiet Finch · Verified at Native Fixture\n\n9 referrals into Native Fixture this month.\n2h median first reply, all time\n60% requests accepted, all time\n\nhttps://skipwait.me/refer/native-fixture/proof-insider",
+        "I help people get referred into Native Fixture.\n\n9 referrals into Native Fixture this month.\n2h median first reply, all time\n60% requests accepted, all time\n\nAsk me for a referral: https://skipwait.me/refer/native-fixture/proof-insider"
+      ],
+      "exactSharedRequestLabel": "requests accepted, all time"
+    },
+    {
+      "width": 320,
+      "state": "failure-recovery",
+      "clipboardDeniedSelectable": true,
+      "offlineSuppressesFiguresAndCopy": true,
+      "reconnectRevalidates": true,
+      "loadingNoCopy": true,
+      "insufficientNoCard": true,
+      "http503Retry": true,
+      "simulatedVisibilityEvent": true,
+      "backgroundRefetchSuppressesStaleSuccess": true
+    }
+  ],
+  "accessibility": [
+    {
+      "width": 1280,
+      "enabled": false,
+      "pageViolations": [],
+      "cardViolations": []
+    },
+    {
+      "width": 390,
+      "enabled": false,
+      "pageViolations": [],
+      "cardViolations": []
+    },
+    {
+      "width": 320,
+      "enabled": false,
+      "pageViolations": [],
+      "cardViolations": []
+    },
+    {
+      "width": 1280,
+      "enabled": true,
+      "pageViolations": [],
+      "cardViolations": []
+    },
+    {
+      "width": 390,
+      "enabled": true,
+      "pageViolations": [],
+      "cardViolations": []
+    },
+    {
+      "width": 320,
+      "enabled": true,
+      "pageViolations": [],
+      "cardViolations": []
+    }
+  ],
+  "warnings": [
+    {
+      "kind": "existing-page-targets-below-44",
+      "width": 1280,
+      "enabled": false,
+      "targets": [
+        {
+          "tag": "A",
+          "label": "skipwait.me",
+          "width": 83.046875,
+          "height": 20,
+          "href": "/"
+        },
+        {
+          "tag": "A",
+          "label": "Find",
+          "width": 215,
+          "height": 40,
+          "href": "/explore"
+        },
+        {
+          "tag": "A",
+          "label": "Ask",
+          "width": 215,
+          "height": 40,
+          "href": "/ask"
+        },
+        {
+          "tag": "A",
+          "label": "Refer",
+          "width": 215,
+          "height": 40,
+          "href": "/referrer-home"
+        },
+        {
+          "tag": "A",
+          "label": "My referrals",
+          "width": 215,
+          "height": 40,
+          "href": "/requests"
+        },
+        {
+          "tag": "A",
+          "label": "Queue",
+          "width": 215,
+          "height": 40,
+          "href": "/queue"
+        },
+        {
+          "tag": "A",
+          "label": "Inbox",
+          "width": 215,
+          "height": 40,
+          "href": "/inbox"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "More",
+          "width": 215,
+          "height": 36,
+          "href": null
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Notifications",
+          "width": 36,
+          "height": 36,
+          "href": null
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Account menu",
+          "width": 32,
+          "height": 32,
+          "href": null
+        },
+        {
+          "tag": "A",
+          "label": "Alerts",
+          "width": 36,
+          "height": 36,
+          "href": "/alerts"
+        },
+        {
+          "tag": "A",
+          "label": "Open referral queue",
+          "width": 164.21875,
+          "height": 40,
+          "href": "/queue"
+        },
+        {
+          "tag": "A",
+          "label": "Full referral queue",
+          "width": 111.171875,
+          "height": 20,
+          "href": "/queue"
+        },
+        {
+          "tag": "A",
+          "label": "Invite someone inside",
+          "width": 133.6875,
+          "height": 20,
+          "href": "/invite?mode=invite"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Copy link",
+          "width": 112.421875,
+          "height": 36,
+          "href": null
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Pause link",
+          "width": 117.796875,
+          "height": 36,
+          "href": null
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Pause referral requests",
+          "width": 320,
+          "height": 40,
+          "href": null
+        }
+      ]
+    },
+    {
+      "kind": "existing-page-targets-below-44",
+      "width": 390,
+      "enabled": false,
+      "targets": [
+        {
+          "tag": "A",
+          "label": "Full referral queue",
+          "width": 111.171875,
+          "height": 20,
+          "href": "/queue"
+        },
+        {
+          "tag": "A",
+          "label": "Invite someone inside",
+          "width": 133.6875,
+          "height": 20,
+          "href": "/invite?mode=invite"
+        }
+      ]
+    },
+    {
+      "kind": "existing-page-targets-below-44",
+      "width": 320,
+      "enabled": false,
+      "targets": [
+        {
+          "tag": "A",
+          "label": "Full referral queue",
+          "width": 111.171875,
+          "height": 20,
+          "href": "/queue"
+        },
+        {
+          "tag": "A",
+          "label": "Invite someone inside",
+          "width": 133.6875,
+          "height": 20,
+          "href": "/invite?mode=invite"
+        }
+      ]
+    },
+    {
+      "kind": "existing-page-targets-below-44",
+      "width": 1280,
+      "enabled": true,
+      "targets": [
+        {
+          "tag": "A",
+          "label": "skipwait.me",
+          "width": 83.046875,
+          "height": 20,
+          "href": "/"
+        },
+        {
+          "tag": "A",
+          "label": "Find",
+          "width": 215,
+          "height": 40,
+          "href": "/explore"
+        },
+        {
+          "tag": "A",
+          "label": "Ask",
+          "width": 215,
+          "height": 40,
+          "href": "/ask"
+        },
+        {
+          "tag": "A",
+          "label": "Refer",
+          "width": 215,
+          "height": 40,
+          "href": "/referrer-home"
+        },
+        {
+          "tag": "A",
+          "label": "My referrals",
+          "width": 215,
+          "height": 40,
+          "href": "/requests"
+        },
+        {
+          "tag": "A",
+          "label": "Queue",
+          "width": 215,
+          "height": 40,
+          "href": "/queue"
+        },
+        {
+          "tag": "A",
+          "label": "Inbox",
+          "width": 215,
+          "height": 40,
+          "href": "/inbox"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "More",
+          "width": 215,
+          "height": 36,
+          "href": null
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Notifications",
+          "width": 36,
+          "height": 36,
+          "href": null
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Account menu",
+          "width": 32,
+          "height": 32,
+          "href": null
+        },
+        {
+          "tag": "A",
+          "label": "Alerts",
+          "width": 36,
+          "height": 36,
+          "href": "/alerts"
+        },
+        {
+          "tag": "A",
+          "label": "Open referral queue",
+          "width": 164.21875,
+          "height": 40,
+          "href": "/queue"
+        },
+        {
+          "tag": "A",
+          "label": "Full referral queue",
+          "width": 111.171875,
+          "height": 20,
+          "href": "/queue"
+        },
+        {
+          "tag": "A",
+          "label": "Invite someone inside",
+          "width": 133.6875,
+          "height": 20,
+          "href": "/invite?mode=invite"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Copy link",
+          "width": 112.421875,
+          "height": 36,
+          "href": null
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Pause link",
+          "width": 117.796875,
+          "height": 36,
+          "href": null
+        },
+        {
+          "tag": "BUTTON",
+          "label": "Pause referral requests",
+          "width": 320,
+          "height": 40,
+          "href": null
+        }
+      ]
+    },
+    {
+      "kind": "existing-page-targets-below-44",
+      "width": 390,
+      "enabled": true,
+      "targets": [
+        {
+          "tag": "A",
+          "label": "Full referral queue",
+          "width": 111.171875,
+          "height": 20,
+          "href": "/queue"
+        },
+        {
+          "tag": "A",
+          "label": "Invite someone inside",
+          "width": 133.6875,
+          "height": 20,
+          "href": "/invite?mode=invite"
+        }
+      ]
+    },
+    {
+      "kind": "existing-page-targets-below-44",
+      "width": 320,
+      "enabled": true,
+      "targets": [
+        {
+          "tag": "A",
+          "label": "Full referral queue",
+          "width": 111.171875,
+          "height": 20,
+          "href": "/queue"
+        },
+        {
+          "tag": "A",
+          "label": "Invite someone inside",
+          "width": 133.6875,
+          "height": 20,
+          "href": "/invite?mode=invite"
+        }
+      ]
+    }
+  ],
+  "network": [
+    {
+      "width": 1280,
+      "enabled": false,
+      "impactReads": [],
+      "apiReads": {
+        "/api/trpc/auth.me": 1,
+        "/api/account/preferences": 2,
+        "/api/notifications": 1,
+        "/api/company-referrals/access": 1,
+        "/api/credits/summary": 1,
+        "/api/referrer/home-bundle": 1,
+        "/api/referrer-fast-track/me": 1
+      },
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language"
+        }
+      ],
+      "unexpected": [],
+      "blockedExternal": [],
+      "blockedSockets": 2,
+      "pageErrors": [],
+      "console": {
+        "[vite] failed to connect to websocket.\nyour current setup:\n  (browser) 127.0.0.1:5173/ <--[HTTP]--> 127.0.0.1:0/ (server)\n  (browser) 127.0.0.1:5173/ <--[WebSocket (failing)]--> 127.0.0.1:0/ (server)\nCheck out your Vite / network configuration and https://vite.dev/config/server-options.html#server-hmr .": 1,
+        "Service Worker registration blocked by Playwright": 1,
+        "expected-fixture-auth-fallback": 1
+      }
+    },
+    {
+      "width": 390,
+      "enabled": false,
+      "impactReads": [],
+      "apiReads": {
+        "/api/trpc/auth.me": 1,
+        "/api/account/preferences": 2,
+        "/api/notifications": 1,
+        "/api/company-referrals/access": 1,
+        "/api/credits/summary": 1,
+        "/api/referrer/home-bundle": 1,
+        "/api/referrer-fast-track/me": 1
+      },
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language"
+        }
+      ],
+      "unexpected": [],
+      "blockedExternal": [],
+      "blockedSockets": 2,
+      "pageErrors": [],
+      "console": {
+        "[vite] failed to connect to websocket.\nyour current setup:\n  (browser) 127.0.0.1:5173/ <--[HTTP]--> 127.0.0.1:0/ (server)\n  (browser) 127.0.0.1:5173/ <--[WebSocket (failing)]--> 127.0.0.1:0/ (server)\nCheck out your Vite / network configuration and https://vite.dev/config/server-options.html#server-hmr .": 1,
+        "Service Worker registration blocked by Playwright": 1,
+        "expected-fixture-auth-fallback": 1
+      }
+    },
+    {
+      "width": 320,
+      "enabled": false,
+      "impactReads": [],
+      "apiReads": {
+        "/api/trpc/auth.me": 1,
+        "/api/account/preferences": 2,
+        "/api/notifications": 1,
+        "/api/company-referrals/access": 1,
+        "/api/credits/summary": 1,
+        "/api/referrer/home-bundle": 1,
+        "/api/referrer-fast-track/me": 1
+      },
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language"
+        }
+      ],
+      "unexpected": [],
+      "blockedExternal": [],
+      "blockedSockets": 2,
+      "pageErrors": [],
+      "console": {
+        "[vite] failed to connect to websocket.\nyour current setup:\n  (browser) 127.0.0.1:5173/ <--[HTTP]--> 127.0.0.1:0/ (server)\n  (browser) 127.0.0.1:5173/ <--[WebSocket (failing)]--> 127.0.0.1:0/ (server)\nCheck out your Vite / network configuration and https://vite.dev/config/server-options.html#server-hmr .": 1,
+        "Service Worker registration blocked by Playwright": 1,
+        "expected-fixture-auth-fallback": 1
+      }
+    },
+    {
+      "width": 1280,
+      "enabled": true,
+      "impactReads": [
+        {
+          "sequence": 1,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 2,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 3,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 4,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 5,
+          "kind": "loading",
+          "status": 200
+        },
+        {
+          "sequence": 6,
+          "kind": "loading",
+          "status": 200
+        },
+        {
+          "sequence": 7,
+          "kind": "insufficient",
+          "status": 200
+        },
+        {
+          "sequence": 8,
+          "kind": "error",
+          "status": 503
+        },
+        {
+          "sequence": 9,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 10,
+          "kind": "error",
+          "status": 503
+        }
+      ],
+      "apiReads": {
+        "/api/trpc/auth.me": 5,
+        "/api/account/preferences": 8,
+        "/api/notifications": 4,
+        "/api/company-referrals/access": 5,
+        "/api/credits/summary": 4,
+        "/api/referrer/home-bundle": 5,
+        "/api/referrer-fast-track/me": 5,
+        "/api/referrer/impact-card": 10
+      },
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language"
+        }
+      ],
+      "unexpected": [],
+      "blockedExternal": [],
+      "blockedSockets": 8,
+      "pageErrors": [],
+      "console": {
+        "[vite] failed to connect to websocket.\nyour current setup:\n  (browser) 127.0.0.1:5173/ <--[HTTP]--> 127.0.0.1:0/ (server)\n  (browser) 127.0.0.1:5173/ <--[WebSocket (failing)]--> 127.0.0.1:0/ (server)\nCheck out your Vite / network configuration and https://vite.dev/config/server-options.html#server-hmr .": 4,
+        "Service Worker registration blocked by Playwright": 4,
+        "expected-fixture-auth-fallback": 4,
+        "Failed to load resource: the server responded with a status of 503 (Service Unavailable)": 2,
+        "query-error": 2
+      }
+    },
+    {
+      "width": 390,
+      "enabled": true,
+      "impactReads": [
+        {
+          "sequence": 1,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 2,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 3,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 4,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 5,
+          "kind": "loading",
+          "status": 200
+        },
+        {
+          "sequence": 6,
+          "kind": "loading",
+          "status": 200
+        },
+        {
+          "sequence": 7,
+          "kind": "insufficient",
+          "status": 200
+        },
+        {
+          "sequence": 8,
+          "kind": "error",
+          "status": 503
+        },
+        {
+          "sequence": 9,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 10,
+          "kind": "error",
+          "status": 503
+        }
+      ],
+      "apiReads": {
+        "/api/trpc/auth.me": 5,
+        "/api/account/preferences": 8,
+        "/api/notifications": 4,
+        "/api/company-referrals/access": 5,
+        "/api/credits/summary": 4,
+        "/api/referrer/home-bundle": 5,
+        "/api/referrer-fast-track/me": 5,
+        "/api/referrer/impact-card": 10
+      },
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language"
+        }
+      ],
+      "unexpected": [],
+      "blockedExternal": [],
+      "blockedSockets": 8,
+      "pageErrors": [],
+      "console": {
+        "[vite] failed to connect to websocket.\nyour current setup:\n  (browser) 127.0.0.1:5173/ <--[HTTP]--> 127.0.0.1:0/ (server)\n  (browser) 127.0.0.1:5173/ <--[WebSocket (failing)]--> 127.0.0.1:0/ (server)\nCheck out your Vite / network configuration and https://vite.dev/config/server-options.html#server-hmr .": 4,
+        "Service Worker registration blocked by Playwright": 4,
+        "expected-fixture-auth-fallback": 4,
+        "Failed to load resource: the server responded with a status of 503 (Service Unavailable)": 2,
+        "query-error": 2
+      }
+    },
+    {
+      "width": 320,
+      "enabled": true,
+      "impactReads": [
+        {
+          "sequence": 1,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 2,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 3,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 4,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 5,
+          "kind": "loading",
+          "status": 200
+        },
+        {
+          "sequence": 6,
+          "kind": "loading",
+          "status": 200
+        },
+        {
+          "sequence": 7,
+          "kind": "insufficient",
+          "status": 200
+        },
+        {
+          "sequence": 8,
+          "kind": "error",
+          "status": 503
+        },
+        {
+          "sequence": 9,
+          "kind": "ready",
+          "status": 200
+        },
+        {
+          "sequence": 10,
+          "kind": "error",
+          "status": 503
+        }
+      ],
+      "apiReads": {
+        "/api/trpc/auth.me": 5,
+        "/api/account/preferences": 8,
+        "/api/notifications": 4,
+        "/api/company-referrals/access": 5,
+        "/api/credits/summary": 4,
+        "/api/referrer/home-bundle": 5,
+        "/api/referrer-fast-track/me": 5,
+        "/api/referrer/impact-card": 10
+      },
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/account/signup-language"
+        }
+      ],
+      "unexpected": [],
+      "blockedExternal": [],
+      "blockedSockets": 8,
+      "pageErrors": [],
+      "console": {
+        "[vite] failed to connect to websocket.\nyour current setup:\n  (browser) 127.0.0.1:5173/ <--[HTTP]--> 127.0.0.1:0/ (server)\n  (browser) 127.0.0.1:5173/ <--[WebSocket (failing)]--> 127.0.0.1:0/ (server)\nCheck out your Vite / network configuration and https://vite.dev/config/server-options.html#server-hmr .": 4,
+        "Service Worker registration blocked by Playwright": 4,
+        "expected-fixture-auth-fallback": 4,
+        "Failed to load resource: the server responded with a status of 503 (Service Unavailable)": 2,
+        "query-error": 2
+      }
+    }
+  ],
+  "cleanup": {
+    "browserClosed": true,
+    "loopbackServerClosed": true,
+    "createdScratchRemoved": true
+  },
+  "status": "passed-scoped-ui-checks",
+  "origin": "http://127.0.0.1:5173",
+  "finishedAt": "2026-12-08T00:13:11.850Z"
+}
