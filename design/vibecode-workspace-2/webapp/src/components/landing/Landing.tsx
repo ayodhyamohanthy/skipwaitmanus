@@ -1,6 +1,10 @@
+import { FearExplorer } from "@/components/fears/FearExplorer";
+import { Closing } from "@/components/landing/Closing";
 import { Hero } from "@/components/landing/Hero";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingHeader } from "@/components/landing/LandingHeader";
+import { PileBand } from "@/components/landing/PileBand";
+import { RulesAndLimits } from "@/components/landing/RulesAndLimits";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { sideCopy } from "@/lib/copy";
 import type { Side } from "@/lib/sides";
@@ -18,6 +22,10 @@ export function Landing({ side }: { side: Side }) {
       <LandingHeader side={side} />
       <main className="flex-1">
         <Hero side={side} />
+        <FearExplorer side={side} />
+        <PileBand side={side} />
+        <RulesAndLimits side={side} />
+        <Closing side={side} />
       </main>
       <LandingFooter />
     </div>
