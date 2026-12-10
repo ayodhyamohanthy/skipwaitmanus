@@ -60,3 +60,7 @@ In the ZeptoMail dashboard, open the email logs for a slow sign-in email and com
 
 - **Both within a few seconds of the request:** the delay is the receiving mail filter, not us.
 - **"Processed" itself is late:** tell the session. Row 1's latency line will show the same.
+
+## Status
+
+- `P0-email-code-server`: in progress — Claude Code · db76 — 2026-12-10 — branch agent/queue/p0-email-code-server
