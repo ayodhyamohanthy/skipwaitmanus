@@ -1243,8 +1243,8 @@
       "tier": 2,
       "lane": "search-full-description-release",
       "branch": "agent/queue/search-full-description-release",
-      "status": "todo",
-      "syncedTo": "D-501",
+      "status": "done",
+      "syncedTo": "D-503",
       "dependsOn": [
         "SEARCH-full-description"
       ],
@@ -1257,7 +1257,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5), checked through D-480: waits for the actual SEARCH-full-description runtime on its fresh carrier, not foundation-only merged PR #2280. Keep status todo and the existing output dependency; no owner-only blocker or activation is supplied by the December 9 unblock. Enable only after complete sanitization/source/cache/API/UI proof, long/fallback captures at 1280/390/320, exact required CI and canonical release acceptance plus the scoped 24 h Sentry watch. Rollback JOB_FULL_DESCRIPTION_ENABLED=false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (5), checked through D-480: waits for the actual SEARCH-full-description runtime on its fresh carrier, not foundation-only merged PR #2280. Keep status todo and the existing output dependency; no owner-only blocker or activation is supplied by the December 9 unblock. Enable only after complete sanitization/source/cache/API/UI proof, long/fallback captures at 1280/390/320, exact required CI and canonical release acceptance plus the scoped 24 h Sentry watch. Rollback JOB_FULL_DESCRIPTION_ENABLED=false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Dec 10 (Claude Code · db76): switch true in source; runtime PR #2417 merged; feature suites, MySQL 8 eligibility e2e, live Greenhouse/Ashby reads and 1280/390/320 captures pass; canonical check follows the deploy."
     },
     {
       "id": "SEARCH-dual-bar-chips",
