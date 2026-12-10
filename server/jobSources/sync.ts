@@ -28,6 +28,7 @@ import { captureServerError } from "../sentry";
 import type { JobRunContext, JobRunOutput } from "../scheduledJobRunner";
 import { fetchJobBoard, type FetchJobBoardResult, type NormalizedCatalogJob } from "./greenhouse";
 import { createDrizzleCatalogSyncStore, JOB_CATALOG_SYNC_BUDGET_MS } from "./catalogSyncStore";
+import { fitCatalogFields } from "./catalogText";
 
 export {
   createDrizzleCatalogSyncStore, dueOldestFirst, statusAfterSuccessfulFetch,
@@ -89,17 +90,23 @@ export type CatalogSyncStore = {
   markFetchFailed(source: CatalogSourceRow, now?: Date): Promise<void>;
 };
 
+/**
+ * The one place a provider row becomes a catalog row, for every adapter. P0-catalog-field-clamp (JOBS-engine §3.5):
+ * the title, location and department are fitted to their columns here, so one long field can no longer make MySQL
+ * refuse the board. The places, work mode, level and function were read from the provider's full text before the cut.
+ */
 export function toUpsert(source: CatalogSourceRow, job: NormalizedCatalogJob): CatalogJobUpsert {
   const level = assignJobLevel({ title: job.title, description: job.snippet, url: job.applyUrl });
+  const fitted = fitCatalogFields(job);
   return {
     companyId: source.companyId,
     sourceId: source.id,
     externalId: job.externalId,
-    title: job.title,
-    rawLocation: job.rawLocation,
+    title: fitted.title,
+    rawLocation: fitted.rawLocation,
     locations: job.locations,
     workMode: job.workMode,
-    department: job.department,
+    department: fitted.department,
     jobFunction: classifyJobFunction(`${job.title} ${job.department ?? ""}`),
     level: level.level,
     applyUrl: job.applyUrl,
