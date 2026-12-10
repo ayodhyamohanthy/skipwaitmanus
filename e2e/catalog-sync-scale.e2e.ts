@@ -87,7 +87,20 @@ const sourceRow = (id: number, provider = "greenhouse"): CatalogSourceRow => ({
   etag: null, lastCount: null, lastFetchedAt: null,
 });
 
+interface StatusRow extends RowDataPacket { Value: string }
+/** Digests MySQL has dropped because its fixed-size digest table is full; a dropped statement counts as none. */
+async function digestsLost(pool: Pool): Promise<number> {
+  const [rows] = await pool.query<StatusRow[]>("SHOW GLOBAL STATUS LIKE 'Performance_schema_digest_lost'");
+  return Number(rows[0]?.Value ?? Number.NaN);
+}
+let lostAtReset = Number.NaN;
+
 async function reset(pool: Pool, sources: CatalogSourceRow[]) {
+  // The digest table holds a fixed number of (schema, statement) rows (performance_schema_digests_size, 10,000 by
+  // default). Late in a full e2e run every earlier worker database has filled it, so this file's statements would
+  // land in the overflow row and count as zero. Each test starts from an empty table instead (CI runs one worker).
+  await pool.query("TRUNCATE TABLE performance_schema.events_statements_summary_by_digest");
+  lostAtReset = await digestsLost(pool);
   await pool.query("DELETE FROM catalogJobs; DELETE FROM companyJobSources; UPDATE writeCounts SET inserted = 0, updated = 0");
   if (sources.length === 0) return;
   await pool.query("INSERT INTO companyJobSources (id,companyId,provider,boardToken,evidenceUrl,status) VALUES ?",
@@ -100,6 +113,8 @@ async function written(pool: Pool): Promise<{ inserted: number; updated: number 
 }
 /** Statements this database has run against catalogJobs, by kind, from the server's own digest table. */
 async function jobStatements(pool: Pool): Promise<Record<string, number>> {
+  // A dropped digest would read as a statement that never ran: fail on it rather than count it as zero.
+  expect(await digestsLost(pool), "MySQL dropped statement digests during this test; the counts would be wrong").toBe(lostAtReset);
   const [rows] = await pool.query<StatementRow[]>(`SELECT LOWER(SUBSTRING_INDEX(DIGEST_TEXT, ' ', 1)) AS kind, SUM(COUNT_STAR) AS total
     FROM performance_schema.events_statements_summary_by_digest
     WHERE SCHEMA_NAME = DATABASE() AND DIGEST_TEXT LIKE '%\`catalogJobs\`%' AND DIGEST_TEXT NOT LIKE '%performance_schema%'

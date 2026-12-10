@@ -130,7 +130,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     // (JOBS-catalog-sync-scale, D-503). Does nothing
     // while JOB_CATALOG_ENABLED is false.
     name: "job-catalog-sync",
-    description: "Refreshes due verified company boards (each hourly, a failing one after 20 hours; oldest first, one lane a provider, four minutes a run): writes only the jobs that changed, closes missing jobs, keeps the last good list for a day after a failed read, then marks the source failing",
+    description: "Re-reads due verified boards (hourly; failing ones after 20 h; a lane per provider; 4 min a run): writes changed jobs only, closes missing ones, keeps the last good list a day, then marks it failing",
     windowMs: 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createJobCatalogSync(),
