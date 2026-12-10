@@ -2,10 +2,9 @@
 // the jobs and the description text are made up to exercise each state. No provider is read, no
 // account is used, nothing leaves 127.0.0.1.
 //
-// The switch ships off, so the checked-in build shows none of this. To reproduce:
-//   1. in a scratch copy, set JOB_FULL_DESCRIPTION_ENABLED = true in shared/jobDescription.ts
-//      (never commit that) and run `pnpm exec vite build`;
-//   2. pnpm exec tsx design/goal-ui/captures/search-full-description/capture.mjs <that copy's dist/public> [out dir]
+// The switch is on since SEARCH-full-description-release. To reproduce:
+//   1. pnpm exec vite build;
+//   2. pnpm exec tsx design/goal-ui/captures/search-full-description/capture.mjs dist/public [out dir]
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";

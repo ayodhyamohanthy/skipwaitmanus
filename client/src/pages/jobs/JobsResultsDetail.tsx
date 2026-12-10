@@ -43,8 +43,10 @@ export function JobsResultsDetail({ job, desktop, notice, onRequest, onClose }: 
   </GoalNextStep>;
   // The desktop decision precedes the unbounded reading content and stays in view
   // while it scrolls; neither a long title nor summary can push it below the fold.
+  // It sticks flush to the top (top-0, its own p-4 as the gap) so scrolled text
+  // never shows through a strip above it (SEARCH-full-description-release).
   if (desktop) return <div className="min-w-0 border-l border-g-hairline">
-    <div data-testid="jobs-referral-dock" className="sticky top-4 z-10 bg-g-surface p-4">{decision}</div>
+    <div data-testid="jobs-referral-dock" className="sticky top-0 z-10 bg-g-surface p-4">{decision}</div>
     {detail}
   </div>;
   return (
