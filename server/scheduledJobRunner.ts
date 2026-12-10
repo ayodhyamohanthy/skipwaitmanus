@@ -13,8 +13,11 @@ import { redactReconcileLogText } from "./schemaReconcile";
 
 export type JobRunContext = { nowMs: number; windowKey: string };
 /** `firstError` is the first per-item failure, kept so Sentry sees the real cause. `skipped`
- * names steps a job deliberately did not run (a switched-off money path), which is not a failure. */
-export type JobRunOutput = { processed: number; failed: number; firstError?: unknown; skipped?: string };
+ * names steps a job deliberately did not run (a switched-off money path), which is not a failure.
+ * `itemFailures` (P0-catalog-sync-overdue) counts items that failed on their own while the run worked: the job keeps
+ * each one on the item's own row and retries it on its own schedule (a catalog board marked failing). They add to the
+ * run's failedCount and never decide its verdict; `failed` still does. */
+export type JobRunOutput = { processed: number; failed: number; itemFailures?: number; firstError?: unknown; skipped?: string };
 
 export type ScheduledJobDefinition = {
   name: ScheduledJobName;
@@ -80,12 +83,14 @@ export async function runScheduledJob(job: ScheduledJobDefinition, deps: JobRunn
     error = safeJobError(caught);
   }
   const status = error === null ? "succeeded" : "failed";
-  const context = { job: job.name, windowKey, attempt, processed: output.processed, failed: output.failed };
+  const itemFailures = Number.isSafeInteger(output.itemFailures) && (output.itemFailures ?? 0) > 0 ? output.itemFailures ?? 0 : 0;
+  const failedCount = output.failed + itemFailures;
+  const context = { job: job.name, windowKey, attempt, processed: output.processed, failed: failedCount };
   if (status === "failed") deps.capture?.(thrown ?? output.firstError ?? new Error(`Scheduled job ${job.name} failed: ${error}`), context);
 
-  const recorded = await deps.store.complete({ jobName: job.name, windowKey, leaseOwner: claim.leaseOwner, status, finishedAt: new Date(deps.now()), processedCount: output.processed, failedCount: output.failed, error });
+  const recorded = await deps.store.complete({ jobName: job.name, windowKey, leaseOwner: claim.leaseOwner, status, finishedAt: new Date(deps.now()), processedCount: output.processed, failedCount, error });
   if (!recorded) deps.capture?.(new Error(`Scheduled job ${job.name} lost its lease before recording window ${windowKey}`), context);
-  return { job: job.name, windowKey, outcome: status === "succeeded" ? "ran" : "failed", attempt, processed: output.processed, failed: output.failed };
+  return { job: job.name, windowKey, outcome: status === "succeeded" ? "ran" : "failed", attempt, processed: output.processed, failed: failedCount };
 }
 
 /** Runs every job in order; one job's bookkeeping failure never stops the next. */
