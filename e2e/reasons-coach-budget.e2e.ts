@@ -1,6 +1,19 @@
 import { expect, test } from "playwright/test";
 import { createReasonsCoachBudgetStore } from "../server/reasonsCoachBudgetStore";
+import { validateReasonsCoachSchema } from "../server/reasonsCoachSchemaValidation";
 import { input, isolatedDatabase, options, provision } from "./reasons-coach-budget.fixture";
+
+// The boot reconcile runs this exact validator wherever the coach tables exist (production has 0138), and a
+// mismatch keeps /api/health/ready at 503, so the shipped migration must pass it on real MySQL, on or off.
+test("migration 0138 as shipped passes the boot-time exact-schema validator", async () => {
+  await isolatedDatabase(async (_pool, database) => {
+    for (const enabled of [true, false]) {
+      const checks = await validateReasonsCoachSchema(database, enabled);
+      expect(checks.length).toBeGreaterThan(0);
+      expect(checks.filter(check => !check.ok)).toEqual([]);
+    }
+  });
+});
 
 test("durable admission serializes the last liability and preserves replay state", async () => {
   await isolatedDatabase(async (_pool, database) => {
