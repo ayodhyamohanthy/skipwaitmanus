@@ -188,6 +188,22 @@ Method: refero-design's existing-system direct-build path and bundled craft/focu
 
 The public `/app-states` permission demo either reuses non-enrolling capability/state presentation or links to authenticated Settings, but cannot call subscription registration without that flow. Preserve its existing routing/system-state coverage. Central auth sign-out clears owner-bound IDB bookkeeping and unsubscribes/invalidates the current browser without clearing unrelated devices. Detach on direct Switch account too. Never store raw identity/session credentials in worker storage; opaque subscription ID/generation is bookkeeping, not authorization.
 
+## 8a. Encourage every person to turn notifications on (D-489)
+
+Owner, Dec 9 2026: "encourage them to add notifications too so that they will get notified web and mobile". Section 8 keeps its rules: no permission request on a first visit or on sign-in, and never an automatic request. This section makes the offer reach everyone, at the moment it helps.
+
+**The moments, one offer each, never stacked with the install bar, the cookie notice or another dialog:**
+1. **Seeker, right after sending a request** (the existing confirmed-success signal): "Get a ping when a referrer answers. At most one a day, quiet at night." Buttons: Turn on, Not now.
+2. **Referrer, right after verifying a work email or accepting a request:** "Know when someone asks for a referral at <Company>. At most one a day." Buttons: Turn on, Not now.
+3. **Phone, first open of the home-screen app** (D-488): on iPhone, web push works only inside the installed app (WebKit), so the first open from the home screen shows the same offer if the person has a pending request or a verified work email.
+4. **Always available:** "Turn on notifications" in Settings and in the phone menu, next to "Add to home screen" (D-488).
+
+**Second chance:** "Not now" quiets the offer on that device for 14 days. After that it may appear once more at the next real success, then only from Settings. A browser "Block" is never asked again; Settings explains how to allow it in the browser.
+
+**Honest copy:** the offer never says or implies that turning notifications on gets someone referred faster. It promises only what the notifications carry (D-153, D-454). Email stays unchanged (D-060).
+
+**Measure (D-457):** offers shown, Turn on tapped, browser grant, saved subscription, Not now and Block, per role and per device type, with consent. Review after 14 days.
+
 ## 9. Definition of done, release, recovery and escalation
 
 - Architecture is complete only with this executable packet, six registered runnable children, the retained release carrier, unchanged unrelated registry rows/order and focused validation plus protected exact-green required CI. It does not complete a feature.
@@ -207,6 +223,8 @@ Recommendation **9/10**, not 10 before proof. Strongest counterargument: optiona
 If newer decisions alter scope, sources no longer match, an unowned boundary needs changing or a true policy conflict remains, hold only that action and report the exact evidence through the picker. Unfinished tests/QA or missing local packages/database are not blocks. Scope changes require current ownership/source checks and a packet update before editing. Never use this packet to take another holder's row or turn a switch on without its own acceptance.
 
 ## Status
+
+- Dec 9 2026 (D-489): section 8a widens the offer to every seeker and referrer at their success moments and to the first open of the home-screen app, and adds a Settings and phone-menu entry and one second chance after 14 days. `SESSION-per-device-signout` and the PUSH chain move up the queue to just after `MOBILE-install-everyone` (Claude Code).
 
 PUSH-contracts: candidate hardening — GPT-6 Astra · 80d0 — 2026-12-06 — [PR #2169](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2169); 14 expected red → 34/34 green; private-cache repository typecheck passed (64.84s), local build passed (201.150s), and stable guardrails passed (token audit, migration lint, deployment-trigger checks). Exact required CI/protected landing and MySQL/runtime/device/release acceptance pending. D-475 caps retained; `WEB_PUSH_ENABLED=false`.
 PUSH-notifications: packet verified — GPT-6.1 Sol · 3f3c — 2026-12-02 — claim `50228ce23`; 590-row validation, 583 unrelated rows preserved and seven-stage picker simulation passed; 70 focused tests and typecheck passed; protected PR pending; runtime, migration, keys, legal/device readiness and activation remain unimplemented/unverified.

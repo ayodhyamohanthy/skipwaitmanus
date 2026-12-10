@@ -251,3 +251,23 @@ describe("city-state labels (PR #650 re-review regression)", () => {
     expect(jobs[0].snippet).not.toMatch(/[<>]/);
   });
 });
+
+describe("the posted date is the first publication, not the last edit (JOBS-catalog-sync-scale, D-503 (5))", () => {
+  const job = (dates: Record<string, string | null>) => parseGreenhouseJobs({ jobs: [{
+    id: 11, title: "Data Analyst", absolute_url: "https://boards.greenhouse.io/stripe/jobs/11", location: { name: "Pune" }, content: "", ...dates,
+  }] })[0];
+
+  it("uses first_published when the board gives it, in the shared Z-only shape", () => {
+    expect(job({ first_published: "2026-11-06T10:32:55-05:00", updated_at: "2026-11-19T12:12:30-05:00" }).publishedAt).toBe("2026-11-06T15:32:55.000Z");
+  });
+
+  it("falls back to updated_at when first_published is missing, null or unreadable", () => {
+    expect(job({ updated_at: "2026-11-19T12:12:30-05:00" }).publishedAt).toBe("2026-11-19T17:12:30.000Z");
+    expect(job({ first_published: null, updated_at: "2026-11-19T12:12:30-05:00" }).publishedAt).toBe("2026-11-19T17:12:30.000Z");
+    expect(job({ first_published: "not a date", updated_at: "2026-11-19T12:12:30-05:00" }).publishedAt).toBe("2026-11-19T17:12:30.000Z");
+  });
+
+  it("has no date when the board gives neither", () => {
+    expect(job({}).publishedAt).toBeNull();
+  });
+});
