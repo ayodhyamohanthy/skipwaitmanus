@@ -3,6 +3,8 @@ import { catalogJobs, companyJobSources } from "../../drizzle/schema";
 import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
 import { createInMemoryDrizzle, type Row } from "../inMemoryDrizzle.testkit";
 import { assignJobLevel } from "../../shared/jobLevel";
+import { classifyJobFunction } from "../../shared/jobFunctionClassifier";
+import { parseGreenhouseLocation, type NormalizedCatalogJob } from "./greenhouse";
 import {
   JOB_CATALOG_FAILING_GRACE_MS,
   JOB_CATALOG_FAILING_RETRY_MS,
@@ -16,6 +18,7 @@ import {
   dueOldestFirst,
   statusAfterSuccessfulFetch,
   syncOneSource,
+  toUpsert,
   type CatalogBoardRead,
   type CatalogSourceRow,
   type CatalogSyncStore,
@@ -508,5 +511,161 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     const source = row(9, "greenhouse");
     expect(await publishOneRead(notModified(source), store, T)).toEqual({ ok: true, closed: 0, count: 1 });
     expect(store.calls.applyFetch).toEqual([[source, { notModified: true }, T]]);
+  });
+});
+
+// P0-catalog-field-clamp (JOBS-engine §3.5, D-503): a provider field longer than its catalogJobs column made MySQL
+// refuse the whole publication (ER_DATA_TOO_LONG), so the board failed every hour and search hid it. The Databricks
+// board carried locations of 349, 415 and 381 characters against VARCHAR(300). Title (300), location (300) and
+// department (200) are fitted where provider rows become catalog rows; the id (190) and the link (2048) are never cut.
+describe("provider text longer than its catalog column (P0-catalog-field-clamp)", () => {
+  const T = new Date("2026-12-10T12:00:00.000Z");
+  /** Characters as MySQL counts them in a VARCHAR: code points, not UTF-16 units. */
+  const points = (text: string) => Array.from(text).length;
+  /** Whole words, exactly `length` characters. */
+  const wordsOf = (length: number, word: string) => {
+    let text = word;
+    while (text.length + 1 + word.length <= length) text += ` ${word}`;
+    return text.padEnd(length, "s");
+  };
+  /** Distinct fictional places, joined the way a multi-office posting lists them, exactly `length` characters. */
+  const placesOf = (length: number) => {
+    const places: string[] = [];
+    let text = "";
+    for (let i = 1; ; i += 1) {
+      const next = `Fictional Harbor ${i}`;
+      const joined = text ? `${text}; ${next}` : next;
+      if (joined.length > length) break;
+      places.push(next);
+      text = joined;
+    }
+    const pad = "a".repeat(length - text.length);
+    places[places.length - 1] += pad;
+    return { text: text + pad, places };
+  };
+  // One character outside the Basic Multilingual Plane: two UTF-16 units. Built from its code point and compared as
+  // a boolean below, so a failing run never prints half of it (CI's log encoder refuses a lone surrogate).
+  const ASTRAL = String.fromCodePoint(0x1f9ea);
+  const title = wordsOf(350, "Engineer");
+  const department = wordsOf(250, "Platform");
+  const location = placesOf(400);
+  const short: NormalizedCatalogJob = {
+    externalId: "31", title: "Software Engineer", rawLocation: "Bengaluru", locations: ["Bengaluru"], workMode: "onsite",
+    department: "Engineering", applyUrl: "https://careers.example.test/jobs/31", snippet: "Build things.", publishedAt: null,
+  };
+  /** Fitted: it fits its column, says it was cut, and ends on the last whole word that leaves room for the ellipsis. */
+  const expectFitted = (original: string, fitted: string | null, limit: number) => {
+    const value = fitted ?? "";
+    expect(points(value)).toBeLessThanOrEqual(limit);
+    expect(value.endsWith("…")).toBe(true);
+    const kept = value.slice(0, -1);
+    expect(original.startsWith(kept)).toBe(true);
+    expect(kept).toBe(kept.trimEnd());
+    const rest = original.slice(kept.length);
+    const gap = /^[\s,;:/|]+/.exec(rest)?.[0];
+    expect(gap, "the cut falls on a word boundary").toBeTruthy();
+    const nextWord = rest.slice((gap ?? "").length).split(/\s/)[0];
+    expect(points(`${kept}${gap}${nextWord}…`), "the next whole word would not have fitted").toBeGreaterThan(limit);
+  };
+
+  it("builds the fixtures the packet names: a 350-character title, a 400-character location and a 250-character department", () => {
+    expect([points(title), points(location.text), points(department)]).toEqual([350, 400, 250]);
+    expect(location.places.length).toBeGreaterThan(15);
+    expect(parseGreenhouseLocation(location.text).locations).toEqual(location.places);
+  });
+
+  it("fits a long title, location and department, and keeps the places, level and function read from the full text", () => {
+    const job = { ...short, title, rawLocation: location.text, locations: parseGreenhouseLocation(location.text).locations, department };
+    const row = toUpsert(verified, job);
+    expectFitted(title, row.title, 300);
+    expectFitted(location.text, row.rawLocation, 300);
+    expectFitted(department, row.department, 200);
+    // Filters keep every place: the list was parsed before the cut.
+    expect(row.locations).toEqual(location.places);
+    expect(row.workMode).toBe("onsite");
+    expect(row.level).toBe(assignJobLevel({ title, description: "Build things.", url: short.applyUrl }).level);
+    expect(row.jobFunction).toBe(classifyJobFunction(`${title} ${department}`));
+    expect(row).toMatchObject({ externalId: "31", applyUrl: short.applyUrl, snippet: "Build things." });
+  });
+
+  it("leaves text that fits exactly as the provider sent it, counted in characters, not UTF-16 units", () => {
+    const atTheLimit = wordsOf(300, "Engineer");
+    for (const text of ["Software Engineer", atTheLimit]) expect(toUpsert(verified, { ...short, title: text }).title).toBe(text);
+    const astral = ASTRAL.repeat(300); // 300 characters, 600 UTF-16 units: it fits VARCHAR(300)
+    expect(astral.length).toBe(600);
+    expect(toUpsert(verified, { ...short, title: astral }).title === astral, "300 astral characters are left as sent").toBe(true);
+    expect(toUpsert(verified, { ...short, rawLocation: wordsOf(300, "Harbor"), department: wordsOf(200, "Platform") }))
+      .toMatchObject({ rawLocation: wordsOf(300, "Harbor"), department: wordsOf(200, "Platform") });
+    expect(toUpsert(verified, { ...short, rawLocation: null, department: null })).toMatchObject({ rawLocation: null, department: null });
+  });
+
+  it("never cuts inside a surrogate pair, and cuts an unbroken run at the limit", () => {
+    const fitted = toUpsert(verified, { ...short, title: ASTRAL.repeat(301) }).title;
+    expect(fitted === `${ASTRAL.repeat(299)}…`, "301 astral characters become 299 and an ellipsis").toBe(true);
+    expect(points(fitted)).toBe(300);
+    expect(fitted.isWellFormed()).toBe(true);
+    expect(toUpsert(verified, { ...short, department: "x".repeat(400) }).department).toBe(`${"x".repeat(199)}…`);
+    // One character over: the cut text still fits, with its ellipsis.
+    expect(points(toUpsert(verified, { ...short, rawLocation: wordsOf(301, "Harbor") }).rawLocation ?? "")).toBeLessThanOrEqual(300);
+  });
+
+  it.each([
+    ["greenhouse", () => ({ jobs: [{ id: 31, title, absolute_url: "https://careers.example.test/jobs/31", location: { name: location.text }, departments: [{ name: department }] }] })],
+    ["ashby", () => ({ jobs: [{ id: "a-31", title, jobUrl: "https://careers.example.test/jobs/a-31", location: location.text, department }] })],
+    ["lever", () => [{ id: "l-31", text: title, hostedUrl: "https://careers.example.test/jobs/l-31", categories: { location: location.text, department } }]],
+  ] as const)("a %s board's long fields reach the store fitted", async (provider, payload) => {
+    const store = fakeStore();
+    const source: CatalogSourceRow = { ...verified, provider, boardToken: "fictional" };
+    const outcome = await syncOneSource(source, store, T, (async () => new Response(JSON.stringify(payload()), { status: 200 })) as never);
+    expect(outcome).toMatchObject({ ok: true, count: 1 });
+    const [, publication] = store.calls.applyFetch[0];
+    if (publication.notModified) throw new Error("Expected a full board publication");
+    const [row] = publication.jobs;
+    expectFitted(title, row.title, 300);
+    expectFitted(location.text, row.rawLocation, 300);
+    expectFitted(department, row.department, 200);
+    expect(row.locations).toEqual(location.places);
+  });
+
+  it("never cuts an id or a link: a posting over either column is left out and counted, and the rest of the board publishes", async () => {
+    const linkOf = (length: number) => `https://careers.example.test/${"p".repeat(length - "https://careers.example.test/".length)}`;
+    const payload = { jobs: [
+      { id: "a".repeat(191), title: "Role whose id is one character over", jobUrl: "https://careers.example.test/jobs/1" },
+      { id: "a-2", title: "Role whose link is one character over", jobUrl: linkOf(2049) },
+      { id: "b".repeat(190), title: "Role at both limits", jobUrl: linkOf(2048) },
+      { id: "a-4", title: "Ordinary role", jobUrl: "https://careers.example.test/jobs/4" },
+    ] };
+    const store = fakeStore();
+    const source: CatalogSourceRow = { ...verified, provider: "ashby", boardToken: "fictional" };
+    const outcome = await syncOneSource(source, store, T, (async () => new Response(JSON.stringify(payload), { status: 200 })) as never);
+    const [, publication] = store.calls.applyFetch[0];
+    if (publication.notModified) throw new Error("Expected a full board publication");
+    expect(publication.jobs.map(job => job.externalId)).toEqual(["b".repeat(190), "a-4"]);
+    expect(publication.jobs[0].applyUrl).toBe(linkOf(2048));
+    expect(outcome).toEqual({ ok: true, closed: 2, count: 2, skipped: 2 });
+  });
+
+  it("a run counts each left-out posting as an item failure of its board and still succeeds", async () => {
+    const boards: CatalogSourceRow[] = [
+      { id: 1, companyId: 1, provider: "ashby", boardToken: "board-1", status: "verified", lastFetchedAt: new Date(T.getTime() - 3_600_000), lastCount: 3 },
+      { id: 2, companyId: 2, provider: "greenhouse", boardToken: "board-2", status: "verified", lastFetchedAt: new Date(T.getTime() - 3_600_000), lastCount: 1 },
+    ];
+    const posting = (externalId: string): NormalizedCatalogJob => ({ ...short, externalId, applyUrl: `https://careers.example.test/jobs/${externalId.slice(0, 20)}` });
+    const read = async (source: CatalogSourceRow): Promise<CatalogBoardRead> => (source.id === 1
+      ? { expected: source, result: { ok: true, notModified: false, bytes: 1, etag: null, jobs: [posting("a".repeat(191)), posting("ok-1"), posting("ok-2")] } }
+      : { expected: source, result: { ok: true, notModified: true, bytes: 0, etag: '"same"' } });
+    const published: string[][] = [];
+    const store: CatalogSyncStore = {
+      async loadSources() { return boards; },
+      async applyFetch(expected, publication) {
+        if (!publication.notModified) published.push(publication.jobs.map(job => job.externalId));
+        return { applied: true, closed: 0, count: publication.notModified ? expected.lastCount ?? 0 : publication.jobs.length };
+      },
+      async markFetchFailed() { /* unused */ },
+    };
+    const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0 })({ nowMs: T.getTime(), windowKey: "2026-12-10T12:00Z" });
+    expect(published).toEqual([["ok-1", "ok-2"]]);
+    // The board published, so the run succeeds; the posting it could not store shows on the admin job row.
+    expect(out).toMatchObject({ processed: 2, failed: 0, itemFailures: 1 });
   });
 });
