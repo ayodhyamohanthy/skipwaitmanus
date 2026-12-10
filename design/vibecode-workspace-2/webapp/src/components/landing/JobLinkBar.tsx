@@ -54,7 +54,7 @@ export function JobLinkBar() {
           aria-invalid={feedback.kind === "error"}
           aria-describedby={feedbackId}
           data-testid="job-link-input"
-          className="h-12 min-w-0 flex-1 rounded-g-control border-g-control-edge bg-g-surface px-3.5 text-sw-input text-g-ink placeholder:text-g-ink-3 focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sw-input"
+          className="h-12 w-full min-w-0 shrink-0 rounded-g-control gdesk:w-auto gdesk:flex-1 gdesk:shrink border-g-control-edge bg-g-surface px-3.5 text-sw-input text-g-ink placeholder:text-g-ink-3 focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sw-input"
         />
         <Button type="submit" variant="default" size="lg" data-testid="job-link-commit">
           {text.commit}

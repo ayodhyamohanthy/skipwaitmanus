@@ -1,5 +1,5 @@
 import { ArrowRight, ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { FearAnswer } from "@/components/fears/FearAnswer";
@@ -20,6 +20,17 @@ export function FearExplorer({ side }: { side: Side }) {
   const fears = text.fears;
   const [activeId, setActiveId] = useState<FearId>(fears[0].id);
   const active = fears.find((fear) => fear.id === activeId) ?? fears[0];
+
+  // On a phone the answer opens under its fear, and the answer above it closes.
+  // That can carry the pressed fear off the top of the screen, so bring it back.
+  const pressed = useRef<boolean>(false);
+  useEffect(() => {
+    if (!pressed.current) return;
+    pressed.current = false;
+    if (window.matchMedia("(min-width: 1024px)").matches) return;
+    const row = document.querySelector(`[data-fear-row="${activeId}"]`);
+    if (row instanceof HTMLElement && row.getBoundingClientRect().top < 72) row.scrollIntoView({ block: "start" });
+  }, [activeId]);
 
   return (
     <section id="fears" aria-labelledby="fears-heading" className="border-t border-g-hairline">
@@ -45,12 +56,15 @@ export function FearExplorer({ side }: { side: Side }) {
               {fears.map((fear) => {
                 const current = fear.id === active.id;
                 return (
-                  <li key={fear.id} className="border-b border-g-hairline">
+                  <li key={fear.id} data-fear-row={fear.id} className="border-b border-g-hairline">
                     <button
                       type="button"
                       aria-expanded={current}
                       data-testid={`fear-${fear.id}`}
-                      onClick={() => setActiveId(fear.id)}
+                      onClick={() => {
+                        pressed.current = true;
+                        setActiveId(fear.id);
+                      }}
                       className={cn(
                         "group relative flex w-full items-start gap-4 py-4 pl-4 pr-2 text-left transition-colors duration-g-hover ease-g-out hover:bg-g-surface-hover",
                         current ? "bg-g-surface-sunken" : "",
