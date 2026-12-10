@@ -40,4 +40,4 @@ Playwright release whose dependency list supports 26.04, and is its own change.
 
 ## Status
 
-- OPS-ci-runner-pin: registered — Claude Code · db76.
+- OPS-ci-runner-pin: in progress — Claude Code · db76 — 2026-12-10 — branch agent/queue/ops-ci-runner-pin
