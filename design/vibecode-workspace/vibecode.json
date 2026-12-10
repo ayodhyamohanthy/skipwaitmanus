@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "apps": {
+    "web": {
+      "path": "webapp"
+    },
+    "backend": {
+      "path": "backend",
+      "scripts": {
+        "start": "scripts/start"
+      }
+    }
+  }
+}

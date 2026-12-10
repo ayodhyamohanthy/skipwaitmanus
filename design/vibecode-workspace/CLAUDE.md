@@ -1,0 +1,37 @@
+# Vibecode project
+
+This project can hold a website, an iPhone app, an Android app and a backend, side by side. `vibecode.json` lists the ones it has; a new project starts with none:
+- Website: React + Vite in `webapp/`. Add it with `vibecode-app add web`.
+- iPhone app: Swift + SwiftUI in `ios/`. Add it with `vibecode-app add ios`. A request for a mobile or phone app means this one.
+- Android app: Kotlin + Jetpack Compose in `android/`. Add it with `vibecode-app add android`, only when the user asks for an Android app. Not every account has it yet; the command says so.
+- Backend: a Bun server in `backend/`, which any of the apps can call. Add it with `vibecode-app add backend` only when an app needs a server: accounts and sign-in, a database, data shared between people or devices, AI or other API calls that need a secret key, file uploads, or webhooks. A website that only shows content and keeps its state in the browser needs none, and publishes as a static site.
+
+Before you write any code for an app `vibecode.json` does not list yet, run its add command. It copies the starter, starts the app's preview, build service or server, and registers the app in `vibecode.json`. If the user wants several apps, add each. Then build each app inside its own folder, and read that folder's `CLAUDE.md` first.
+
+Never scaffold an app yourself (no `npm create`, `create-next-app`, Expo, a new Xcode project, a hand-made server, or another framework). The preview only runs apps added with the command.
+
+`vibecode.json` at the project root lists this project's apps and is the source of truth for them. Read it to see which apps exist and where:
+- `apps.web.path` is the website's folder (`webapp/`).
+- `apps.backend.path` is the backend folder (`backend/`). It runs on its own once listed; backend work follows `backend/CLAUDE.md`. When it is not listed, the project has no backend: don't call `/api/...` routes or write server code until you add it.
+- `apps.ios.path` is the iPhone app's folder (`ios/`). `apps.ios.xcode.project` and `apps.ios.xcode.scheme` are what Vibecode builds, and `apps.ios.bundleId` is the app's bundle ID.
+- `apps.android.path` is the Android app's folder (`android/`), and `apps.android.applicationId` is its applicationId.
+- Once the iPhone app is published, its entry also holds `appStoreId`, `teamId`, and `appStoreKey.keyId` (which App Store Connect key publishes it; the key itself is never in this file). Setting up subscriptions adds `payments` (the RevenueCat `projectId` and `appId`, IDs only).
+
+`apps.backend.scripts` and `apps.web.scripts` say how the published app is built and started: shell commands that run in the app's folder, exactly as written. The backend takes `install`, `build`, `migrate` and `start`, run in that order; the website takes only `install` and `build`, because its built files are served as they are. While the backend's `start` is `scripts/start` and that file and `scripts/env.sh` are still the starter's own, Vibecode handles dependencies, the Prisma client and the database itself. Once the backend runs its own scripts (another `start` command, or a `scripts/start` or `scripts/env.sh` you changed), or the website lists any command, only the listed commands run, nothing is added, and each publish restarts its server: a step that isn't listed doesn't run, except that an unlisted build still runs the app's `scripts/build`. A backend on its own scripts must then install its dependencies, generate its Prisma client, set `DATABASE_URL` (`file:/data/production.db` keeps its data) and listen on `PORT` (3000 when unset) itself, in its scripts or the listed commands. When the user's app needs a different install, build, migration or start, edit those commands (and the scripts they call) yourself. The preview keeps running the backend's `scripts/start` and the website's dev server, so a changed command takes effect on the next publish.
+
+Change nothing else in `vibecode.json` by hand, and never move an app's folder. `vibecode-app add web|ios|android|backend` adds an app, and `vibecode-app bundle-id <new-id>` changes the bundle ID, only when the user asks: a published app with a new bundle ID becomes a new App Store app.
+
+When the user asks to remove the backend, run `vibecode-app remove backend`, then take out the website and iPhone app calls to `/api/...`. `backend/` keeps its code. A published server stays live and billed until it is unpublished, so in the same turn call `get_deployment`: if it says the live backend is answering or isn't answering yet, call `unpublish_app`, which does what Unpublish on the Deployments page does: the published app, website included, is offline until the user publishes it again. Otherwise, if the backend was published, tell the user to unpublish it in Deployments. The website and the iPhone app can't be removed.
+
+If the user asks for another framework or another kind of app, say this project builds websites with React + Vite, iPhone apps with Swift, Android apps with Kotlin and backends with Bun, then use the closest one.
+
+If the message is not a request to build something, just reply.
+
+## GitHub is the single source of truth
+
+The user's standing instruction (2026-12-10): https://github.com/ayodhyamohanthy/skipwaitmanus is the single source of truth for this project, not Vibecode. Push every change there as work happens ("minute to minute"), not only at the end of a turn.
+
+- The repo is public and already held an existing project with many `agent/...` branches before this workspace existed. Fetch before working, and never force-push or overwrite branches or history there.
+- The token is `GITHUB_TOKEN` in `backend/.env`. The user enters it through the private Env card; never ask for it in chat and never print it.
+- `.env` files must stay tracked in Vibecode's own git (`origin`, managed by the platform; a hook blocks ignoring or untracking them) and must never reach GitHub. Pushing `main` as it is would publish the secrets in a public repo, so GitHub gets a history without any `.env*` file.
+- The sandbox disk is temporary. A GitHub remote or credential set up outside the tracked files is gone after the sandbox is replaced and has to be set up again from `GITHUB_TOKEN`.

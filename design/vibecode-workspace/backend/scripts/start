@@ -1,0 +1,90 @@
+#!/bin/bash
+# Unless the project root has a vibecode.json, Vibecode puts its own copy of this file back
+# each time the backend restarts (after every turn), so edits here are lost. To keep one, create
+# backend/.vibecode/no-template-sync in the same step, commit both, and tell the user this project
+# then stops getting Vibecode's fixes to these scripts.
+set -o errexit
+set -o nounset
+set -o pipefail
+
+# Load shared environment setup
+source "$(dirname "$0")/env.sh"
+
+# vibecode-release prepare marks a release root once it has installed its
+# dependencies (.vibecode-prepared) and matched its schema against the live
+# database (.vibecode-schema-in-sync), so an in-place redeploy restarts fast.
+RELEASE_ROOT="$(dirname "$0")/../.."
+# Read once: a marker removed mid-script must not skip the backup and then run prisma-setup.sh.
+SCHEMA_IN_SYNC=false
+if [[ -f "${RELEASE_ROOT}/.vibecode-schema-in-sync" ]]; then SCHEMA_IN_SYNC=true; fi
+
+# Backup the database before proceeding.
+#
+# Pre-flight disk check: VACUUM INTO transiently doubles the DB on
+# disk. Skip the backup (don't fail startup) when we can't safely
+# fit a second copy + 512 MiB headroom OR when we can't determine
+# the situation (stat / df failure). Falling back to 0 on a stat
+# failure would shrink REQUIRED_BYTES to just the headroom, letting
+# a multi-GB DB pass the check and recreate the disk-full crash
+# loops this pre-flight exists to prevent. The db-backup-prune
+# runsv service trims older backups within ~30s, so the next start
+# cycle will succeed.
+if [[ "${SCHEMA_IN_SYNC}" == true ]]; then
+  echo "scripts/start: skipping VACUUM INTO backup, .vibecode-schema-in-sync is present"
+elif [[ "${ENVIRONMENT}" == "production" ]] && [[ -f "${DATABASE_FILE}" ]]; then
+  DB_SIZE_BYTES=$(stat -c%s "${DATABASE_FILE}" 2>/dev/null || echo "")
+  FREE_BYTES=$(df --output=avail -B1 "$(dirname "${DATABASE_FILE}")" 2>/dev/null | tail -n1 | tr -d ' ' || echo "")
+
+  if [[ -z "${DB_SIZE_BYTES}" || -z "${FREE_BYTES}" ]]; then
+    echo "scripts/start: skipping VACUUM INTO backup — could not determine disk usage (db_size=${DB_SIZE_BYTES:-unknown}, free=${FREE_BYTES:-unknown})"
+  else
+    REQUIRED_BYTES=$((DB_SIZE_BYTES + 512 * 1024 * 1024))
+    if (( FREE_BYTES < REQUIRED_BYTES )); then
+      echo "scripts/start: skipping VACUUM INTO backup — insufficient disk"
+      echo "  free=${FREE_BYTES} bytes, required=${REQUIRED_BYTES} bytes"
+    else
+      DATABASE_BACKUP_FILE="${DATABASE_FILE}-$(date +%s)"
+      echo "VACUUM INTO '${DATABASE_BACKUP_FILE}'" | sqlite3 "${DATABASE_FILE}"
+    fi
+  fi
+fi
+ 
+
+# Install dependencies
+if [[ -f "${RELEASE_ROOT}/.vibecode-prepared" ]]; then
+  echo "scripts/start: skipping bun install, .vibecode-prepared is present"
+else
+  echo "Installing dependencies..."
+  bun install
+fi
+
+# Sync the database schema (Prisma). scripts/prisma-setup.sh chooses
+# db push vs. migrate deploy based on environment and whether the
+# project uses Prisma Migrate. ENG-1188.
+if [[ "${SCHEMA_IN_SYNC}" == true ]]; then
+  echo "scripts/start: skipping prisma-setup.sh, .vibecode-schema-in-sync is present"
+else
+  source "$(dirname "$0")/prisma-setup.sh"
+fi
+
+# Start server based on environment
+# Use bun directly (not "bun run") so signals propagate correctly
+if [[ "${ENVIRONMENT}" == "production" ]]; then
+  echo "Starting server in production mode..."
+  exec bun src/index.ts
+else
+  echo "Starting server in dev mode with hot reload..."
+  # Hot reload does not watch node_modules, so a Prisma client the agent regenerates is not loaded until
+  # a source file changes. Preload a stamp file and rewrite it a second after the client changes (Prisma
+  # may still be copying its engine). The loop ends with this server: $$ is its pid after the exec.
+  STAMP="$(mktemp -d)/prisma-client.ts"
+  date +"// %s" > "${STAMP}"
+  (
+    while kill -0 $$ 2>/dev/null; do
+      sleep 1
+      [[ node_modules/.prisma/client/index.js -nt "${STAMP}" ]] && sleep 1 && date +"// %s" > "${STAMP}"
+    done
+    rm -rf "$(dirname "${STAMP}")"
+  ) &
+  exec bun --hot --preload "${STAMP}" src/index.ts
+fi

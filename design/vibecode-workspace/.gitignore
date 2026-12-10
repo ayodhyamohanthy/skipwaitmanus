@@ -1,0 +1,10 @@
+node_modules/
+/.vibecode/
+*.log
+dist/
+*.local
+.env.managed
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
