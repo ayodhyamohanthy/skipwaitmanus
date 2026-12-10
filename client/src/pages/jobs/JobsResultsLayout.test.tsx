@@ -8,7 +8,7 @@ import JobsResultsPage from "./JobsResultsPage";
 import { jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
 const { go, fullDescription } = vi.hoisted(() => ({ go: vi.fn(), fullDescription: { on: false } }));
-// SEARCH-full-description (D-465 (6)): the switch ships off; the last suite here turns it on per test only.
+// SEARCH-full-description (D-465 (6)): the switch ships on since its release; this file holds it off and the last suite turns it on per test.
 vi.mock("@shared/jobDescription", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/jobDescription")>();
   return { ...actual, get JOB_FULL_DESCRIPTION_ENABLED() { return fullDescription.on; } };
@@ -115,6 +115,8 @@ describe("jobs-results viewport layout regressions", () => {
     const dock = screen.getByTestId("jobs-referral-dock");
     const detail = screen.getByTestId("goal-detail-pane");
     expect(dock.className).toContain("sticky");
+    // Flush to the top: a gap above a sticky block lets the scrolled description show through it.
+    expect(dock.className.split(/\s+/)).toContain("top-0");
     expect(dock.compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(detail.contains(screen.getByRole("button", { name: "Request a referral" }))).toBe(false);
     expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
@@ -132,7 +134,7 @@ describe("jobs-results viewport layout regressions", () => {
   });
 });
 
-describe("full description on the job detail panel (SEARCH-full-description, switch off)", () => {
+describe("full description on the job detail panel (SEARCH-full-description, switch per test)", () => {
   const DESCRIPTION = {
     state: "available", jobId: 1, companyName: "Synthetic Co", sourceUrl: "https://careers.synthetic.example/jobs/1",
     readAt: "2026-12-09T10:00:00.000Z", expiresAt: "2026-12-09T10:15:00.000Z",
