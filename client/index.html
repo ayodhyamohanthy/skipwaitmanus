@@ -65,9 +65,14 @@
       setTimeout(window.__swReveal, 12000);
       // Start the referrer home data request now, in parallel with the app and sign-in loading (the session cookie
       // authenticates it). The page uses it once if it is fresh, and otherwise asks again. Only started when this browser loaded the bundle before (hint set by the app), so signed-out visitors do not log a 401.
+      // BUG-2178: /inbox starts its own inbox-only bundle the same way (read by fetchReferringRowsWithVerdict).
       try {
-        if (location.pathname === "/referrer-home" && localStorage.getItem("sw-home-prefetch-ok") === "1") {
-          window.__swHomeBundle = { at: Date.now(), response: fetch("/api/referrer/home-bundle", { credentials: "include" }) };
+        if (localStorage.getItem("sw-home-prefetch-ok") === "1") {
+          if (location.pathname === "/referrer-home") {
+            window.__swHomeBundle = { at: Date.now(), response: fetch("/api/referrer/home-bundle", { credentials: "include" }) };
+          } else if (location.pathname === "/inbox") {
+            window.__swInboxBundle = { at: Date.now(), response: fetch("/api/referrer/home-bundle?parts=inbox", { credentials: "include" }) };
+          }
         }
       } catch (e) {}
     </script>
