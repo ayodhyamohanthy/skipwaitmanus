@@ -6,7 +6,7 @@
 #
 #   scripts/github-autosync.sh start      start it if it is not running (safe to repeat)
 #   scripts/github-autosync.sh status     is it running, what was pushed last, any failure
-#   scripts/github-autosync.sh stop
+#   scripts/github-autosync.sh stop       stop it, and keep it stopped until the next "start"
 #   scripts/github-autosync.sh ensure     for hooks: start quietly, print only problems
 #   scripts/github-autosync.sh turn-end   for the Stop hook: push now, report a failure once
 #
@@ -23,6 +23,7 @@ PIDFILE="$STATE/autosync.pid"
 LOG="$STATE/autosync.log"
 STATUS="$STATE/autosync.status"
 EXPIRY="$STATE/token-expiry"
+PAUSED="$STATE/autosync.paused" # set by "stop": the hooks then leave the loop stopped until "start"
 INTERVAL="${GH_AUTOSYNC_SECONDS:-60}"
 ENV_FILE="$WORKSPACE/backend/.env"
 
@@ -95,6 +96,7 @@ start_loop() {
 
 case "${1:-start}" in
   start)
+    rm -f "$PAUSED"
     if is_running; then
       echo "github-autosync: already running (pid $(cat "$PIDFILE" 2>/dev/null)), pushing changes every ${INTERVAL}s"
     elif start_loop; then
@@ -107,7 +109,9 @@ case "${1:-start}" in
     ;;
 
   ensure)
-    if ! is_running && ! start_loop; then
+    if [ -f "$PAUSED" ]; then
+      echo "GitHub sync: the every-minute auto-push was stopped by hand. Start it again with scripts/github-autosync.sh start, or push by hand after every change."
+    elif ! is_running && ! start_loop; then
       echo "GitHub sync: the every-minute auto-push could not start (see $LOG). Run scripts/github-sync.sh by hand after every change."
     fi
     problems
@@ -151,6 +155,7 @@ case "${1:-start}" in
     ;;
 
   stop)
+    : > "$PAUSED"
     if is_running; then
       pid="$(cat "$PIDFILE" 2>/dev/null)"
       if [ -n "$pid" ]; then
@@ -160,7 +165,7 @@ case "${1:-start}" in
       for _ in $(seq 1 25); do is_running || break; sleep 0.2; done
     fi
     if is_running; then echo "github-autosync: still running" >&2; exit 1; fi
-    echo "github-autosync: stopped"
+    echo "github-autosync: stopped, and the hooks will not start it again until: scripts/github-autosync.sh start"
     ;;
 
   loop)
