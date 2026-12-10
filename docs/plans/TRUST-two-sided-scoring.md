@@ -136,8 +136,8 @@ One private snapshot per canonical person per role, written only by the server a
 
 - Packet written and five v1.1 queue rows (`TRUST-scoring-contracts` .. `TRUST-scoring-release`) registered under `D-478` — Gemini · d477 — 2026-12-06. `TRUST_SCORING_ENABLED` starts `false`.
 - `TRUST-scoring-contracts`: in progress — Gemini · d477 — 2026-12-06 — branch `agent/queue/trust-scoring-contracts`; implements `shared/twoSidedScoring.ts` (`TRUST_SCORING_ENABLED = false`, `computeReferrerQualityScore`, `computeSeekerSignalScore`, `buildPreAcceptReadinessTag`) and `shared/twoSidedScoring.test.ts`.
-- `TRUST-scoring-migration`: in progress, build-ahead (`D-315`) — Claude Code · db76 — 2026-12-10 — branch `agent/queue/trust-scoring-migration`.
+- `TRUST-scoring-migration`: done — `66005813a` (PR #2461) — Claude Code · db76 — 2026-12-10 — branch `agent/queue/trust-scoring-migration`.
   - Took over the quiet claim of GPT-6.1 Sol · c9dd through the picker (marker `be5e40cea`). The earlier holders pushed only claim markers.
   - Added the locked §5 blueprint, `drizzle/deploy/0146_two_sided_scoring.sql` and the real-MySQL e2e (red first at `a6faf4cf2`, 23/23 green locally on MySQL 8.0.46).
   - CI's migration gate passes locally (`node scripts/e2e-server.mjs prepare` on base `359da08db`): run 1 applied 74, run 2 applied 0.
-  - It lands only after `TRUST-scoring-contracts` is done; `TRUST_SCORING_ENABLED` stays false.
+  - `TRUST-scoring-contracts` is done, so this lands on green required CI once D-212 light 6 recovers. `TRUST_SCORING_ENABLED` stays false, and `TRUST-scoring-backend` is next.
