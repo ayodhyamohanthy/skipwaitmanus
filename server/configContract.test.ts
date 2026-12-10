@@ -27,6 +27,24 @@ it("BYOR release preserves the local defaults and production build inputs", () =
   expect(build).toMatch(/^\s+VITE_BYOR_LINK:\s+"true"$/m);
 });
 
+// SHARE-impact-card-release (D-106, D-426): production turns the referrer impact card on through the
+// reviewed release-time paths (wrangler.jsonc `vars` for the API, the Pages build env for the web).
+// Both readers accept only the exact string "true"; local examples stay false so a fresh clone is off.
+it("impact card release turns both production switches on and keeps the local defaults off", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^SHARE_IMPACT_CARD_ENABLED=false$/m);
+  expect(example).toMatch(/^VITE_SHARE_IMPACT_CARD=false$/m);
+  const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+  const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+  expect(vars).toMatch(/"SHARE_IMPACT_CARD_ENABLED"\s*:\s*"true"/);
+  const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+  const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+  expect(build).toMatch(/^\s+VITE_SHARE_IMPACT_CARD:\s+"true"$/m);
+  // The server key reaches the container; the web key is a build input only and never a Worker secret.
+  expect(workerPassthroughKeys()).toContain("SHARE_IMPACT_CARD_ENABLED");
+  expect(workerPassthroughKeys()).not.toContain("VITE_SHARE_IMPACT_CARD");
+});
+
 it("demo test billing defaults off and reaches the server through the Worker", () => {
   expect(readFileSync(join(ROOT, ".env.example"), "utf8")).toMatch(/^DEMO_TEST_BILLING_ENABLED=false$/m);
   expect(workerPassthroughKeys()).toContain("DEMO_TEST_BILLING_ENABLED");

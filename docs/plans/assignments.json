@@ -4446,7 +4446,7 @@
       "tier": 2,
       "lane": "share-impact-card-ui",
       "branch": "agent/queue/share-impact-card-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-480",
       "dependsOn": [],
       "owns": [
@@ -4472,7 +4472,7 @@
       "tier": 2,
       "lane": "share-impact-card-release",
       "branch": "agent/queue/share-impact-card-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-497",
       "dependsOn": [
         "SHARE-impact-card-safety",
@@ -4483,6 +4483,7 @@
         ".github/workflows/deploy-pages.yml",
         "server/configContract.test.ts",
         "e2e/impact-card.e2e.ts",
+        "e2e/impactCardStepUp.ts",
         "design/goal-ui/captures/share-impact-card/release/**",
         "docs/qa/share-impact-card.md",
         "docs/BUGFREE_GATE.md",
