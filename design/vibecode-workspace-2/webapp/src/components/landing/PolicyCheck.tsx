@@ -79,7 +79,9 @@ export function PolicyCheck() {
               </div>
             ) : null}
           </div>
-        ) : null}
+        ) : (
+          <p className="text-g-meta text-g-ink-3">{text.before}</p>
+        )}
       </div>
     </div>
   );

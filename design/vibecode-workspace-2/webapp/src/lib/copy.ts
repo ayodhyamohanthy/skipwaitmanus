@@ -270,6 +270,7 @@ export const copy = {
   policy: {
     question: "Does your company let you refer someone you haven’t worked with?",
     choices: { yes: "Yes", unsure: "Not sure", no: "No" },
+    before: "A no is a fine answer.",
     answers: {
       yes: "Good. You refer through your company’s own process.",
       unsure: "Check your referral policy first. It wins.",
@@ -354,7 +355,6 @@ export const copy = {
       seeker: "Job seeker",
       skipwait: "skipwait.me",
       employee: "Employee",
-      employer: "Employer",
       pays: "Pays for the request",
       never: "Never",
       programme: "Its own referral programme, if it has one",

@@ -14,7 +14,7 @@ export function FearAnswer({ fear, className }: { fear: Fear; className?: string
   return (
     <div className={cn("overflow-hidden rounded-g-popover border border-g-hairline bg-g-surface", className)} data-testid={`answer-${fear.id}`}>
       <div className="sw-dots flex min-h-[240px] items-center justify-center px-4 py-8 gdesk:min-h-[340px] gdesk:px-8">
-        <div key={fear.id} className="flex w-full animate-g-settle justify-center">
+        <div key={fear.id} className="flex w-full animate-g-settle justify-center xl:[zoom:1.15]">
           <FearPicture id={fear.id} />
         </div>
       </div>

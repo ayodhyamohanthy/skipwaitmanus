@@ -56,7 +56,7 @@ export function MoneyLedger({ side }: { side: Side }) {
     { from: text.skipwait, to: employee, toYou: side === "referrer", flow: "never", label: text.never },
     { from: seeker, fromYou: side === "seeker", to: employee, toYou: side === "referrer", flow: "never", label: text.never },
   ];
-  const outside: Row | null = side === "referrer" ? { from: text.employer, to: employee, toYou: true, flow: "outside", label: text.programme } : null;
+  const outside: Row | null = side === "referrer" ? { from: copy.art.email.employer, to: employee, toYou: true, flow: "outside", label: text.programme } : null;
 
   const renderRow = (row: Row, index: number) => (
     <li key={index}>
