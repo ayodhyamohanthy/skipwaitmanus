@@ -357,7 +357,7 @@
    "tier": 2,
    "lane": "p0-catalog-field-clamp",
    "branch": "agent/queue/p0-catalog-field-clamp",
-   "status": "todo",
+   "status": "done",
    "syncedTo": "D-512",
    "dependsOn": [
     "P0-catalog-sync-overdue"
