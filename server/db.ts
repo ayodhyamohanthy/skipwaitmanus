@@ -19,7 +19,7 @@ import { alias } from "drizzle-orm/mysql-core";
 import { drizzle } from "drizzle-orm/mysql2";
 import * as mysql from "mysql2/promise";
 import { MYSQL_INTEGER_OPTIONS } from "./mysqlDriverOptions";
-import { accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels, seekerAgentGrants, askWorkItems, moderationEvents, moderationEvidence, adminTokenAdjustments, bandedCheckoutIntents, canonicalPeople, catalogJobs, companies, companyDomains, verifiedLoginAliases, identityLinkAudits, companyCoverageInvitations, companyCoverageRewards, companyOpportunities, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, employerTalentIntroRequests, employerTalentRefs, partnerModules, paymentFulfillments, personalReferralInvites, personalReferralRewards, privacyRequests, planCreditGrants, promoCreditGrants, userFollows, profileUnlocks, referralAvailabilitySlots, safetyReports, companySuggestions, seekerAlerts, assistantConnections, assistantTokens, developerApps, assistantApprovals, referralRequestSaves, referralRequestPasses, referralTransitionEvents, referralDocumentAccessGrants, referralShareCards, referrerFastTrackLinks, referrerReviewEmailLinks, referralReviewDeliveries, referralReviewGrantRotations, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, subscriptionCheckoutIntents, subscriptionEvents, giftSubscriptionFulfillments, tokenBalances, tokenTransactions, workEmailOtpReceipts, workItems, talentDiscoveryConsents, type PartnerModuleCategory, type InsertUser, jobs, landedJourney, messages, directMessageQuotaWindows, directMessageNotificationOutbox, notifications, operationalActivityLogs, opportunitySponsorshipPurchases, profiles, referralAttachments, referralRequests, savedRoles, userBlocks, users } from "../drizzle/schema";
+import { accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels, seekerAgentGrants, askWorkItems, moderationEvents, moderationEvidence, adminTokenAdjustments, bandedCheckoutIntents, canonicalPeople, catalogJobs, companies, companyDomains, companyJobSources, verifiedLoginAliases, identityLinkAudits, companyCoverageInvitations, companyCoverageRewards, companyOpportunities, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, employerTalentIntroRequests, employerTalentRefs, partnerModules, paymentFulfillments, personalReferralInvites, personalReferralRewards, privacyRequests, planCreditGrants, promoCreditGrants, userFollows, profileUnlocks, referralAvailabilitySlots, safetyReports, companySuggestions, seekerAlerts, assistantConnections, assistantTokens, developerApps, assistantApprovals, referralRequestSaves, referralRequestPasses, referralTransitionEvents, referralDocumentAccessGrants, referralShareCards, referrerFastTrackLinks, referrerReviewEmailLinks, referralReviewDeliveries, referralReviewGrantRotations, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, subscriptionCheckoutIntents, subscriptionEvents, giftSubscriptionFulfillments, tokenBalances, tokenTransactions, workEmailOtpReceipts, workItems, talentDiscoveryConsents, type PartnerModuleCategory, type InsertUser, jobs, landedJourney, messages, directMessageQuotaWindows, directMessageNotificationOutbox, notifications, operationalActivityLogs, opportunitySponsorshipPurchases, profiles, referralAttachments, referralRequests, savedRoles, userBlocks, users } from "../drizzle/schema";
 import { ACTIVITY_FAMILY_PREFIXES, ACTIVITY_PAGE_MAX, type ActivityPersonMatch, type RequestTransitionRow } from "../shared/adminActivity";
 import type { ActivityListInput } from "./adminActivity";
 import { authEmailKey, isEmailShape } from "./authEvents";
@@ -107,7 +107,7 @@ import { assertReferrerDmGateOpen, loadReferrerDmGate } from "./dmReferrerGate";
 import { DM_FOLLOW_REQUIRED, DM_FOLLOW_REQUIRED_ERROR } from "../shared/directMessages";
 import { decideAdminReferralApproval } from "./adminReferralApproval";
 import { REFERRER_DOCUMENT_ACCESS_STATUSES, actorAcceptanceEventOn, grantFromJoin, isAcceptingReferrer, isReferrerDocumentAccessActive, isReferrerDocumentAccessStatus, openAcceptanceDocumentGrantTx } from "./referrerDocumentAccess";
-import { directEmployerDomainFromTargetUrl, employerCandidatesFromJobPageHtml, hostedEmployerCandidatesFromTargetUrl, isHostedJobPlatform, officialEmployerDomainsFromJobPageHtml, publicEmployerPageUrls, verifiedEmployerDomainFromCandidates, verifiedEmployerDomainFromProtectedHostedListing, verifiedRedirectEmployerDomain } from "./employerRouting";
+import { directEmployerDomainFromTargetUrl, employerCandidatesFromJobPageHtml, hostedEmployerCandidatesFromTargetUrl, hostedJobBoardIdentityFromTargetUrl, isHostedJobPlatform, officialEmployerDomainsFromJobPageHtml, publicEmployerPageUrls, verifiedEmployerDomainFromCandidates, verifiedEmployerDomainFromProtectedHostedListing, verifiedRedirectEmployerDomain, type EmployerDomainResolution, type EmployerResolutionOptions } from "./employerRouting";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -1682,25 +1682,46 @@ async function employerPageEvidence(targetRoleUrl: string) {
   }
 }
 
-export async function resolveEmployerDomainFromTargetUrl(targetRoleUrl: string) {
+export function resolveEmployerDomainFromTargetUrl(targetRoleUrl: string): Promise<string | undefined>;
+export function resolveEmployerDomainFromTargetUrl(targetRoleUrl: string, options: EmployerResolutionOptions): Promise<EmployerDomainResolution | undefined>;
+export async function resolveEmployerDomainFromTargetUrl(targetRoleUrl: string, options?: EmployerResolutionOptions): Promise<string | EmployerDomainResolution | undefined> {
+  const result = await resolveEmployerFromTargetUrl(targetRoleUrl);
+  return options?.withEvidence ? result : result?.domain;
+}
+
+async function resolveEmployerFromTargetUrl(targetRoleUrl: string): Promise<EmployerDomainResolution | undefined> {
   const normalizedTargetRoleUrl = normalizeTargetRoleUrl(targetRoleUrl);
   const directDomain = companyDomainFromTargetUrl(normalizedTargetRoleUrl);
-  if (directDomain) return directDomain;
+  if (directDomain) return { domain: directDomain, evidence: "direct-domain" };
   const isBoardDomain = (domain: string) => {
     try { return isHostedJobPlatform(new URL(`https://${domain}`).hostname); } catch { return false; }
   };
   const protectedHostedDomain = verifiedEmployerDomainFromProtectedHostedListing(normalizedTargetRoleUrl);
-  if (protectedHostedDomain) return protectedHostedDomain;
+  if (protectedHostedDomain) return { domain: protectedHostedDomain, evidence: "reviewed-listing" };
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
+  const board = hostedJobBoardIdentityFromTargetUrl(targetRoleUrl);
+  if (board) {
+    const sourceRows = await db.select({ domain: companyDomains.domain, companyName: companies.name, provider: companyJobSources.provider, boardToken: companyJobSources.boardToken })
+      .from(companyJobSources)
+      .innerJoin(companies, eq(companies.id, companyJobSources.companyId))
+      .innerJoin(companyDomains, eq(companyDomains.companyId, companies.id))
+      .where(and(eq(companyJobSources.provider, board.provider), eq(companyJobSources.boardToken, board.boardToken), eq(companyJobSources.status, "verified"), eq(companies.status, "listed")))
+      .orderBy(desc(companyDomains.isPrimary), asc(companyDomains.id)).limit(1);
+    const source = sourceRows[0];
+    // The database's collation may fold case; source tokens themselves remain exact.
+    if (source?.provider === board.provider && source.boardToken === board.boardToken) {
+      return { domain: source.domain.toLowerCase(), evidence: "verified-job-source", companyName: source.companyName };
+    }
+  }
   const verifiedDomains = await db.select({ domain: profiles.workEmailDomain }).from(profiles).where(and(eq(profiles.accountType, "referrer"), isNotNull(profiles.workEmailVerifiedAt)));
   const urlCandidates = hostedEmployerCandidatesFromTargetUrl(normalizedTargetRoleUrl);
   const matchedFromUrl = verifiedEmployerDomainFromCandidates(urlCandidates, verifiedDomains.map(row => row.domain));
-  if (matchedFromUrl) return matchedFromUrl;
+  if (matchedFromUrl) return { domain: matchedFromUrl, evidence: "legacy" };
   const pageEvidence = await employerPageEvidence(normalizedTargetRoleUrl);
-  if (pageEvidence.officialDomains.length === 1 && !isBoardDomain(pageEvidence.officialDomains[0])) return pageEvidence.officialDomains[0];
+  if (pageEvidence.officialDomains.length === 1 && !isBoardDomain(pageEvidence.officialDomains[0])) return { domain: pageEvidence.officialDomains[0], evidence: "legacy" };
   const matchedFromPage = verifiedEmployerDomainFromCandidates([...urlCandidates, ...pageEvidence.candidates], verifiedDomains.map(row => row.domain));
-  if (matchedFromPage) return matchedFromPage;
+  if (matchedFromPage) return { domain: matchedFromPage, evidence: "legacy" };
   // Approximate/brand-prefix evidence is suggestion-only. Routing requires an exact normalized label match.
   return undefined;
 }

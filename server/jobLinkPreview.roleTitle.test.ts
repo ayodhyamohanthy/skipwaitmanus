@@ -110,6 +110,38 @@ describe("previewJobLink roleTitle and fetched (D-094 packet T1/T2/T6b)", () => 
     expect(result.roleTitle).toBeUndefined();
   });
 
+  it.each([
+    ["https://jobs.ashbyhq.com/openai/7200090e-a3fe-49f4-8e02-f2df58d46d1a/application", "openai.com", "OpenAI"],
+    ["https://jobs.lever.co/palantir/abc/apply", "palantir.com", "Palantir"],
+  ])("keeps verified-source company evidence without fetching %s", async (url, domain, companyName) => {
+    const fetcher = vi.fn(async () => body(url, page(title("Should not be read"))));
+    const resolve = vi.fn(async (_url: string, _options?: { withEvidence: true }) => ({ domain, companyName, evidence: "verified-job-source" as const }));
+    const result = await previewJobLink(url, resolve, fetcher);
+    expect(resolve).toHaveBeenCalledWith(url, { withEvidence: true });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ canonicalUrl: url, employerConfidence: "verified", companyDomain: domain, companyName, fetched: false });
+    expect(result.roleTitle).toBeUndefined();
+    expect(result.reason).toBe("Company identified from its verified job board. We have not checked this posting.");
+    expect(result.recoveryAction).toBe("Check that the job is still open, then continue.");
+  });
+
+  it("asks for employer evidence before fetching the optional Greenhouse body and preserves it on failure", async () => {
+    const url = "https://job-boards.greenhouse.io/stripe/jobs/1";
+    const order: string[] = [];
+    const fetcher = vi.fn(async () => { order.push("fetch"); throw new Error("page unavailable"); });
+    const resolve = async (_url: string, _options?: { withEvidence: true }) => { order.push("resolve"); return { domain: "stripe.com", evidence: "verified-job-source" as const }; };
+    const result = await previewJobLink(url, resolve, fetcher);
+    expect(order).toEqual(["resolve", "fetch"]);
+    expect(result).toMatchObject({ status: "unreachable", employerConfidence: "verified", companyDomain: "stripe.com", fetched: true });
+  });
+
+  it("keeps typed direct-domain evidence untrusted after a failed page or DNS read", async () => {
+    const resolve = async (_url: string, _options?: { withEvidence: true }) => ({ domain: "unreachable.test", evidence: "direct-domain" as const });
+    const result = await previewJobLink("https://careers.unreachable.test/jobs/1", resolve, async () => { throw new Error("dns"); });
+    expect(result.employerConfidence).toBe("unreachable");
+    expect(result.companyDomain).toBeUndefined();
+  });
+
   it("keeps the existing preview fields and cache key unchanged", async () => {
     const url = "https://careers.roletitle.test/jobs/2";
     const fetcher = vi.fn(async () => body(url, page(title("Analyst"))));

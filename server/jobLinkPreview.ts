@@ -2,7 +2,7 @@ import { Agent, fetch as undiciFetch } from "undici";
 import { lookup } from "node:dns/promises";
 import ipaddr from "ipaddr.js";
 import { normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl } from "../shared/referralUrl";
-import { directEmployerDomainFromTargetUrl, isHostedJobPlatform } from "./employerRouting";
+import { directEmployerDomainFromTargetUrl, isHostedJobPlatform, type EmployerDomainResolution, type EmployerDomainResolver } from "./employerRouting";
 import { isValidTargetRoleUrl } from "../shared/referralUrl";
 import { BoundedTtlCache } from "./boundedTtlCache";
 
@@ -188,10 +188,48 @@ export function extractRoleTitle(body: string, companyName?: string): string | u
   if (companyName && title.toLowerCase() === companyName.trim().toLowerCase()) return undefined;
   return title;
 }
-export async function previewJobLink(input:string,resolve:(url:string)=>Promise<string|undefined>,fetcher=fetchPublicJobLink):Promise<JobLinkPreview>{
-  const canonicalUrl=normalizeTargetRoleUrl(input);if(!isValidTargetRoleUrl(canonicalUrl))throw Error("unsafe_cache_key");
-  const hit=cache.get(canonicalUrl);if(hit)return hit;
-  const active=pending.get(canonicalUrl);if(active)return active;
-  const work=(async()=>{let reachable=true;let body:string|undefined;const direct=directEmployerDomainFromTargetUrl(canonicalUrl);const reviewed=reviewedEmployerFromTargetRoleUrl(canonicalUrl);const host=new URL(canonicalUrl).hostname;const publicGreenhouse=host==="boards.greenhouse.io"||host==="job-boards.greenhouse.io";const requestedBody=Boolean(direct||publicGreenhouse);if(requestedBody){try{body=(await fetcher(canonicalUrl)).body}catch{reachable=false}}else if(!reviewed){reachable=false}let domain:string|undefined;try{domain=await resolve(canonicalUrl)}catch{/* unresolved */}const roleTitle=body===undefined?undefined:extractRoleTitle(body,reviewed?.name);const trustedDomain=domain&&(reachable||reviewed)?domain:undefined;const value:JobLinkPreview=trustedDomain?{canonicalUrl,status:reachable?"fresh":"unreachable",employerConfidence:reviewed?"verified":"direct-domain",companyDomain:trustedDomain,...(reviewed?{companyName:reviewed.name}:{}),...(roleTitle?{roleTitle}:{}),fetched:requestedBody,reason:reachable?"Company identified from the job link.":"Company identified from a reviewed listing, but the job page could not be reached.",recoveryAction:reachable?"Continue to your resume.":"Check that the job is still open."}:{canonicalUrl,status:reachable?"fresh":"unreachable",employerConfidence:reachable?"ambiguous":"unreachable",...(roleTitle?{roleTitle}:{}),fetched:requestedBody,reason:reachable?"We could not safely identify one company from this hosted job link.":"We could not reach this job link.",recoveryAction:reachable?"Confirm the company domain before continuing.":"Check the link and try again."};cache.set(canonicalUrl,value,value.status==="fresh"?120000:15000);return value})();
-  pending.set(canonicalUrl,work);try{return await work}finally{pending.delete(canonicalUrl)}
+export async function previewJobLink(input: string, resolve: EmployerDomainResolver, fetcher = fetchPublicJobLink): Promise<JobLinkPreview> {
+  const canonicalUrl = normalizeTargetRoleUrl(input);
+  if (!isValidTargetRoleUrl(canonicalUrl)) throw Error("unsafe_cache_key");
+  const hit = cache.get(canonicalUrl); if (hit) return hit;
+  const active = pending.get(canonicalUrl); if (active) return active;
+  const work = (async () => {
+    let resolution: string | EmployerDomainResolution | undefined;
+    try { resolution = await resolve(canonicalUrl, { withEvidence: true }); } catch { /* unresolved */ }
+    const evidence = typeof resolution === "object" ? resolution : undefined;
+    const domain = typeof resolution === "string" ? resolution : evidence?.domain;
+    const verifiedSource = evidence?.evidence === "verified-job-source";
+    const direct = directEmployerDomainFromTargetUrl(canonicalUrl);
+    const reviewed = reviewedEmployerFromTargetRoleUrl(canonicalUrl);
+    const companyName = reviewed?.name ?? (verifiedSource ? evidence.companyName : undefined);
+    const host = new URL(canonicalUrl).hostname;
+    const requestedBody = Boolean(direct || host === "boards.greenhouse.io" || host === "job-boards.greenhouse.io");
+    let reachable = Boolean(reviewed);
+    let body: string | undefined;
+    if (requestedBody) {
+      try { body = (await fetcher(canonicalUrl)).body; reachable = true; } catch { reachable = false; }
+    }
+    const roleTitle = body === undefined ? undefined : extractRoleTitle(body, companyName);
+    const trustedDomain = domain && (reachable || reviewed || verifiedSource) ? domain : undefined;
+    const uncheckedSource = verifiedSource && !reachable;
+    const value: JobLinkPreview = trustedDomain ? {
+      canonicalUrl, status: reachable ? "fresh" : "unreachable",
+      employerConfidence: reviewed || verifiedSource ? "verified" : "direct-domain",
+      companyDomain: trustedDomain, ...(companyName ? { companyName } : {}),
+      ...(roleTitle ? { roleTitle } : {}), fetched: requestedBody,
+      reason: uncheckedSource ? "Company identified from its verified job board. We have not checked this posting."
+        : reachable ? "Company identified from the job link." : "Company identified from a reviewed listing, but the job page could not be reached.",
+      recoveryAction: uncheckedSource ? "Check that the job is still open, then continue."
+        : reachable ? "Continue to your resume." : "Check that the job is still open.",
+    } : {
+      canonicalUrl, status: reachable ? "fresh" : "unreachable",
+      employerConfidence: reachable ? "ambiguous" : "unreachable", ...(roleTitle ? { roleTitle } : {}), fetched: requestedBody,
+      reason: reachable ? "We could not safely identify one company from this hosted job link." : "We could not reach this job link.",
+      recoveryAction: reachable ? "Confirm the company domain before continuing." : "Check the link and try again.",
+    };
+    cache.set(canonicalUrl, value, value.status === "fresh" ? 120000 : 15000);
+    return value;
+  })();
+  pending.set(canonicalUrl, work);
+  try { return await work; } finally { pending.delete(canonicalUrl); }
 }
