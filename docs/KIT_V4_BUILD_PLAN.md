@@ -388,6 +388,18 @@ scenarios, latin1 and utf8mb4 CLI replays and the real base-schema prepare run
 No backfill, runtime reader or activation; production application/checksum
 follows the Deploy API `migrate-db` job after merge.
 
+**Reserved December 11, 2026:** `0147_referral_acceptance_vouch.sql` for
+`REFER-honest-vouch`, GPT-6.1 Sol · dea9, against main `3cd3bbc77` (latest 0145;
+0146 is occupied by TRUST [PR #2461](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2461)).
+Nullable `referralTransitionEvents.vouchBasis VARCHAR(32) DEFAULT NULL` stores
+`known_work`/`profile_match` only with a genuine acceptance; legacy null stays
+unanswered. No backfill; rollback retains the column and answers. The original
+`agent/queue/refer-honest-vouch` is SQL/MySQL-proof-only, with coordinating docs;
+no model, readiness declaration or runtime. Tests and exact production pipeline
+apply/checksum/schema/readiness proof are pending and precede schema consumers.
+The same row stays `todo` on fresh `agent/queue/refer-honest-vouch-runtime`;
+the migration checkpoint cannot complete it. [Contract](plans/REFER-concerns.md#refer-honest-vouch-implementation-contract).
+
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
