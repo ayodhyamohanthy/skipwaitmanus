@@ -3,7 +3,7 @@
  "repo": "ayodhyamohanthy/skipwaitmanus",
  "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
  "updated": "2026-12-10",
- "rules": "Order is priority. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
+ "rules": "The picker computes each open row's priority, P0 to P3, on every run (D-509); list order decides inside a level. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
  "tasks": [
   {
    "id": "P0-ask-link-signin",
@@ -333,7 +333,7 @@
    "tier": 2,
    "lane": "p0-catalog-sync-overdue",
    "branch": "agent/queue/p0-catalog-sync-overdue",
-   "status": "todo",
+   "status": "done",
    "syncedTo": "D-506",
    "dependsOn": [],
    "owns": [
@@ -347,6 +347,28 @@
     "docs/plans/JOBS-engine.md"
    ],
    "note": "Packet docs/plans/JOBS-engine.md §3.4. Read the admin job row and Sentry first, reproduce as a failing test, fix the cause; never weaken the overdue rule or the window. If the web release SHA changes before this lands, update the line below to the new live web SHA.\nFixes release: 893127bf6073e60775aa37f93a4daa877af60adb",
+   "epic": "JOBS-engine"
+  },
+  {
+   "id": "P0-catalog-field-clamp",
+   "title": "P0: a provider field longer than its catalogJobs column (Databricks: three locations of 349, 415 and 381 characters) fails the whole board every hour; fit every provider field to its column so the board refreshes again",
+   "row": "ROADMAP",
+   "packet": "docs/plans/JOBS-engine.md",
+   "tier": 2,
+   "lane": "p0-catalog-field-clamp",
+   "branch": "agent/queue/p0-catalog-field-clamp",
+   "status": "done",
+   "syncedTo": "D-512",
+   "dependsOn": [
+    "P0-catalog-sync-overdue"
+   ],
+   "owns": [
+    "server/jobSources/",
+    "drizzle/schema.ts",
+    "e2e/job-catalog-sync.e2e.ts",
+    "docs/plans/JOBS-engine.md"
+   ],
+   "note": "Packet docs/plans/JOBS-engine.md §3.5. P0-catalog-sync-overdue (#2478) stopped one bad board from failing the run, but the Databricks Greenhouse board still fails each hour with ER_DATA_TOO_LONG on catalogJobs.rawLocation VARCHAR(300), so its jobs stay hidden as a failing source. Fit title (300), rawLocation (300) and department (200) at the one place provider rows become catalog rows, by code point on a word boundary with an ellipsis; never change a column, never drop the posting.",
    "epic": "JOBS-engine"
   },
   {
@@ -535,7 +557,7 @@
    "tier": 2,
    "lane": "picker-priority",
    "branch": "agent/queue/picker-priority",
-   "status": "todo",
+   "status": "done",
    "syncedTo": "D-511",
    "dependsOn": [],
    "owns": [
