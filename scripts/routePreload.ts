@@ -67,8 +67,8 @@ export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alr
   };
   visit(pageModule);
   return {
-    modules: [...modules].filter(file => !alreadyLoaded.has(file)),
-    styles: [...styles].filter(file => !alreadyLoaded.has(file)),
+    modules: Array.from(modules).filter(file => !alreadyLoaded.has(file)),
+    styles: Array.from(styles).filter(file => !alreadyLoaded.has(file)),
   };
 }
 
@@ -80,8 +80,8 @@ export function shellAssetFiles(html: string): Set<string> {
 /** Validate again at the HTML boundary, deduplicate shell assets, and append only script/style hints. */
 export function withPagePreloads(html: string, files: PagePreloadFiles): string {
   const loaded = shellAssetFiles(html);
-  const modules = [...new Set(files.modules.map(file => moduleAsset.parse(file)))].filter(file => !loaded.has(file));
-  const styles = [...new Set(files.styles.map(file => styleAsset.parse(file)))].filter(file => !loaded.has(file));
+  const modules = Array.from(new Set(files.modules.map(file => moduleAsset.parse(file)))).filter(file => !loaded.has(file));
+  const styles = Array.from(new Set(files.styles.map(file => styleAsset.parse(file)))).filter(file => !loaded.has(file));
   if (modules.length === 0 && styles.length === 0) return html;
   if (!html.includes("</head>")) throw new Error("routePreload: the page has no </head> to add its preloads to");
   const links = modules.map(file => `<link rel="modulepreload" crossorigin href="/${file}" />`).join("")
