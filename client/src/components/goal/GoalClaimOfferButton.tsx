@@ -108,14 +108,10 @@ export function useClaimOfferPaidPlanBlocked({
           if (!cancelled) setSignedInBlocked(true);
           return;
         }
-        if (offerRes.ok) {
-          const offerParsed = bandedOfferResponseSchema.safeParse(await offerRes.json().catch(() => null));
-          if (offerParsed.success && offerParsed.data.onSale && offerParsed.data.memberPlan !== null) {
-            if (!cancelled) setSignedInBlocked(true);
-            return;
-          }
-        }
-        if (!cancelled) setSignedInBlocked(false);
+        if (!offerRes.ok) return;
+        const offerParsed = bandedOfferResponseSchema.safeParse(await offerRes.json());
+        if (!offerParsed.success || !offerParsed.data.onSale) return;
+        if (!cancelled) setSignedInBlocked(offerParsed.data.memberPlan !== null);
       } catch {
         if (!cancelled) setSignedInBlocked(true);
       }
