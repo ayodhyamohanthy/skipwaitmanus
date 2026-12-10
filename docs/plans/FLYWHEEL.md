@@ -68,6 +68,8 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 - FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
 - FLYWHEEL-supply-contracts: in progress — GPT-6.1 Sol · 96b3 — 2026-12-06 — contracts/419 compatibility tests, typecheck/build/audits pass; full suite incomplete (exit 143); isolation 195 pass/6 fail vs baseline 199/2, two matched failures; final three-file check 27/5, all four disputed cases still fail; exact-head CI/runtime pending; switch false.
 - FLYWHEEL-supply-ui: MAKE GREEN — Cline GPT-6 · aef0 — 2026-12-08 — retained [PR #2370](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2370), claim `171c933cab`; 80 focused tests pass; [CI 48048718093](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48048718093) passes typecheck/units/build, fails inherited 0137 before startup; `BUG-2366` remains required, switch false.
+- FLYWHEEL-supply-migration: unblock ruling — Codex GPT-6 · 278a — 2026-12-10 — [main CI 48496397727](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48496397727/job/148979622534) proves the historical 0137 prerequisite repaired; [SQL-first PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357) still needs current-main integration, exact-head CI, verified production application and later model/readiness work; switch false.
+
 
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
@@ -522,3 +524,58 @@ No fresh browser, canonical acceptance, backend attribution or activation is
 claimed. `SUPPLY_REWARD_V2_ENABLED` remains false; the row remains `todo` and
 normal protected landing still needs the actual prerequisite and green CI.
 
+### 8.11 December 10 migration-prerequisite recovery (Codex GPT-6 · 278a)
+
+Current main is `6377d88fa4567cc9f7689992b2d4d402c3630240`. Read current
+instructions/BRIEF/PRD/AGENTS, continuity/collaboration, this packet and
+D-473–D-503. The existing SQL-first carrier remains
+[PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357), head
+`337520acb133b72ef13d59500aeb2eb6120191ce`; its §§8.7–8.10 checkpoints are
+on that branch and must survive integration. The inherited unblock carrier
+had only empty claims and no earlier ruling PR. This receipt resolves the
+shared prerequisite; it does not take over implementation.
+
+**Confirmed:** the 0137 E2E preparation defect is repaired by source
+`d7b4eb2f7` in merged [PR #2383](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2383).
+The exact current-main [E2E log](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48496397727/job/148979622534)
+shows 0137 applied, 73 migrations in run 1, zero in run 2, database ready
+and 427 passing journeys. Existing reasons-coach enum-rendering warnings
+remain in that summary. #2357 is draft and conflicts with main; its old
+checks and 56 focused/19 private-MySQL assertions remain historical proof.
+
+**Resume on the existing implementation carrier:** merge current main,
+resolve actual conflicts while preserving both packets, run focused supply
+checks and all required resulting-head CI. Do not patch immutable 0137 or
+repeat its repaired generator work. `0141_supply_reward_grants.sql` is
+absent from main; candidate checksum is
+`343b06b20007fb60c5898d06d26161cf207f25e0bc23b6af596c803083b74085`.
+Recheck the number against main and open migration carriers before landing.
+The SQL stage adds only empty storage. Its normal production migration run
+must prove filename/checksum/application before unconditional model and
+SELECT-only readiness requirements land. A SQL-only merge keeps this row
+`todo` on a fresh carrier for remaining model/reconcile work (D-373 (6));
+it cannot mark the complete migration child done.
+
+Human/10/10 precheck: the seeker expects earned units recorded once without
+changing paid balances; the employee expects voluntary unpaid participation.
+Uncertainty reduction and autonomy (`docs/PSYCHOLOGY.md`) require private,
+replay-safe storage, three independent uniqueness rules, five cascading
+foreign keys, exact defaults and millisecond receipts, populated replay and
+strict drift refusal. Existing packet acceptance remains; this docs-only
+ruling adds no UI, API, locale/device/network behavior or migration/runtime
+proof. Loops L1/L2 remain. Gauge and Agent surface scores do not apply.
+
+Only this row advances `syncedTo` to D-503; newer decisions preserve its
+D-473 storage contract. D-497's no-date rule does not waive migration or CI
+proof. Keep `SUPPLY_REWARD_V2_ENABLED=false`. Resulting-head CI, production
+0141 application, model/reconcile/serialization and downstream composed
+journeys remain unverified. The decision log records the same bounded ruling.
+
+Local ruling validation: `LANG=en_US.UTF-8 pnpm vitest run
+scripts/migrationGateCleanup.test.ts shared/supplyReward.test.ts
+scripts/decisionIdCheck.test.ts --maxWorkers=1` passes all 121 tests in three
+files (191.23 seconds). The 869-row registry parses against D-503; an
+executable before/after comparison proves only this task's `syncedTo`
+changed. `git diff --check` and decision-ID validation pass. The diff is four
+documentation files only; no manifest, SQL or runtime file changes. These
+checks prove the ruling's consistency, not #2357's pending acceptance.

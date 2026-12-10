@@ -90,7 +90,8 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     w.__swLandingScrollY = 600;
     const spy = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     render(<GoalLandingV9 />);
-    expect(spy).toHaveBeenCalledWith(0, 600);
+    // At once, not as a glide (BUG-2386): the visitor was already there.
+    expect(spy).toHaveBeenCalledWith({ top: 600, left: 0, behavior: "instant" });
     expect(w.__swLandingScrollY).toBe(0);
     spy.mockRestore();
     delete w.__swLandingScrollY;

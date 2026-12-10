@@ -9,6 +9,7 @@ import { readApiJson } from "@/lib/apiResponse";
 import { captureClientError } from "@/lib/sentry";
 import { trackClarityEvent } from "@/lib/clarity";
 import { SUPPLY_REWARD_V2_ENABLED, SUPPLY_REWARD_RULES, supplyRewardSummarySchema } from "@shared/supplyReward";
+import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
 
 const SUPPLY_SUMMARY_FAILED = "We could not load your referral rewards. Try again.";
 const supplyNumberFormat = new Intl.NumberFormat();
@@ -156,6 +157,7 @@ export default function GoalShareHub() {
         <GoalButton variant="ghost" disabledReason={link ? undefined : "Link unavailable"} onClick={() => share("medium")}>Medium</GoalButton>
       </div></>}
       <p className="mt-4 text-g-meta text-g-ink-3">Rewards apply once per verified new account. Self-invites and duplicate accounts are not eligible.</p>
+      {WARM_PATH_FINDER_ENABLED ? <p className="mt-4"><Link href="/warm-paths" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">See who you already know at companies on SkipWait</Link></p> : null}
       <p className="mt-4"><Link href="/requests" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Back to my requests</Link></p>
     </section>
     {SUPPLY_REWARD_V2_ENABLED && userId ? <SupplyRewardSummary key={userId} userId={userId} /> : null}
