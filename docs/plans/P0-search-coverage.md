@@ -95,3 +95,8 @@ It does not read Workday, iCIMS, SmartRecruiters or company-own job APIs. That i
 ## Proof for the whole fix
 
 Rerun the table above after the three rows land and record it here. Each query must show either real jobs or the honest careers-link-plus-request answer, never an empty list presented as the company's board.
+
+## Status
+
+- `P0-discovered-empty-board`: in review — reproduced with Microsoft and Razorpay empty Workable widget fixtures (`server/jobSources/careerBoards.test.ts`, `server/discoveredCompanyJobs.test.ts`), bumped `DISCOVERED_JOBS_CACHE_VERSION` to `v2`, ignored empty speculative boards unless linked from the official careers page, and rendered `"We can’t read <Company>’s job list yet."`, the careers-page/website link, and `"Request a referral at <Company>"` in `DiscoveredCompanyJobs`.
+- `P0-title-search`: in review — added `shared/jobTitleTerms.ts` with hyphen/space compound folding, reviewed role synonyms, phrase-first ranking, every-word `AND`-of-`OR` catalog SQL predicates in `server/search.ts` and `server/jobExplorerStore.ts`, and `classifyTextSearchKind` so loose worldwide discovery names (`"SOFEL"` for `"software engineer"`, `"Salesforce"` for `"sales"`) stay `kind: "job-title"` while `"Stripe"` remains `company-name`.

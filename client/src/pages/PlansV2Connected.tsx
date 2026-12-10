@@ -27,8 +27,8 @@ function PlansV2ConnectedContent() {
   const isReferrer = searchParams?.get("role") === "referrer";
   const banded = useBandedSales({ book, isSignedIn: Boolean(isSignedIn), getToken, openSignIn, enabled: !isReferrer });
   const sales = isReferrer ? undefined : banded;
-  if (!isSignedIn) return <PlansV2 book={book} onBookChange={setBookOverride} sales={sales} offerHighlight={offerHighlight} />;
-  return <PlansV2 book={book} onBookChange={setBookOverride} sales={sales} offerHighlight={offerHighlight} seekerLevel={level.data ?? null} onPickLevel={next => save.mutate({ level: next })} />;
+  if (!isSignedIn) return <PlansV2 book={book} onBookChange={setBookOverride} sales={sales} offerHighlight={offerHighlight} earlyBirdEnabled={isReferrer ? false : undefined} />;
+  return <PlansV2 book={book} onBookChange={setBookOverride} sales={sales} offerHighlight={offerHighlight} earlyBirdEnabled={isReferrer ? false : undefined} seekerLevel={level.data ?? null} onPickLevel={next => save.mutate({ level: next })} />;
 }
 
 export default function PlansV2Connected() {
