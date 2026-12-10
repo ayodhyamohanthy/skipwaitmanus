@@ -2,13 +2,17 @@
 // permitted catalog board passes the D-424 (3) ownership proof joins the directory from its
 // official domain (D-423) with one machine-verified job source; the existing catalog sync then fills
 // catalogJobs, so a job-title search reaches those jobs. Background only: a page view never crawls.
-// Off until its release check; nothing here names a person, a query or an account.
+// Released by SEARCH-jobs-index-release (Dec 10 2026); nothing here names a person, a query or an account.
 import { z } from "zod";
 import { discoveredCompanySchema } from "./companies";
 import { jobCatalogProviderSchema } from "./jobCatalog";
 
-/** Off: the sweep returns "flag_off" before it reads a candidate or contacts a board. */
-export const JOBS_INDEX_ENABLED = false;
+/**
+ * On since SEARCH-jobs-index-release (real-MySQL admission, cap race, catalog sync and title-search proof in
+ * e2e/jobs-index.e2e.ts). `false` is the rollback: the sweep then returns "flag_off" before it reads a
+ * candidate or contacts a board, and already indexed boards keep syncing through job-catalog-sync.
+ */
+export const JOBS_INDEX_ENABLED = true;
 /** New companies (verified sources) the index may add per UTC day at the ladder's first step, counted from durable audit rows. */
 export const JOBS_INDEX_DAILY_ADDITION_LIMIT = 200;
 /** Candidates one run may read from each source, and the most it may report as processed. */

@@ -19,6 +19,11 @@ export const discoveryBoardTargetSchema = z.strictObject({
 }).success, "Use the exact matching canonical board root");
 export type DiscoveryBoardTarget = z.infer<typeof discoveryBoardTargetSchema>;
 type ReadOptions = { io?: BoardIo };
+/**
+ * `proven`: a stored machine proof already ties this board to its company, as an official careers link does, so
+ * an empty board is a real empty list (every job closed). Unproven reads keep D-500: an empty board is absent.
+ */
+type DiscoveryReadOptions = ReadOptions & { proven?: boolean };
 const normalizedJobSchema = catalogJobSchema.omit({ id: true, companyId: true, sourceId: true, jobFunction: true, level: true });
 const completeJobsSchema = z.array(normalizedJobSchema).max(10_000)
   .refine(jobs => new Set(jobs.map(job => job.externalId)).size === jobs.length, "A complete feed has unique job IDs");
@@ -49,7 +54,7 @@ function serializedCareerIo(io: BoardIo): BoardIo {
 }
 
 /** No company input: names and domains must be proved independently from the observed board. */
-export async function readDiscoveryBoard(input: DiscoveryBoardTarget, options: ReadOptions = {}): Promise<BoardProbe> {
+export async function readDiscoveryBoard(input: DiscoveryBoardTarget, options: DiscoveryReadOptions = {}): Promise<BoardProbe> {
   const parsed = discoveryBoardTargetSchema.safeParse(input);
   if (!parsed.success) return { status: "failed", reason: "invalid_input" };
   const target = parsed.data;
@@ -58,7 +63,9 @@ export async function readDiscoveryBoard(input: DiscoveryBoardTarget, options: R
     return probeBoard(io, { provider: target.provider, token: target.token,
       ...(new URL(target.boardUrl).hostname === "jobs.eu.lever.co" ? { region: "eu" as const } : {}) });
   }
-  const result = await readCareerBoard(serializedCareerIo(io.careerIo ?? io), { provider: target.provider, token: target.token, boardUrl: target.boardUrl });
+  const result = await readCareerBoard(serializedCareerIo(io.careerIo ?? io), {
+    provider: target.provider, token: target.token, boardUrl: target.boardUrl, ...(options.proven ? { officialLink: true } : {}),
+  });
   if (result.status !== "found") return result;
   const jobs = completeJobsSchema.safeParse(result.jobs);
   return jobs.success ? { ...result, jobs: jobs.data } : { status: "failed", reason: "invalid_payload" };
@@ -97,7 +104,7 @@ export async function fetchDiscoveryJobBoard(
     async text(url, host) { const result = await io.text(url, host); if (result.ok) bytes += result.bytes; return result; },
     leverPace: io.leverPace,
   };
-  const result = await readDiscoveryBoard(target.data, { io: counted });
+  const result = await readDiscoveryBoard(target.data, { io: counted, proven: true });
   if (result.status === "absent") return { ok: false, reason: "http_error", status: 404 };
   if (result.status === "failed") return failure(result.reason);
   // These feeds have no conditional-read contract: complete 200 results only, never synthetic 304/ETags.

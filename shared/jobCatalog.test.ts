@@ -29,7 +29,10 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
       evidenceUrl: "https://example.com/jobs",
       status: "verified",
     };
-    for (const provider of ["greenhouse", "ashby", "lever", "workable", "personio", "teamtailor", "recruitee"]) {
+    expect(companyJobSourceSchema.safeParse({ ...base, provider: "greenhouse" }).success).toBe(true);
+    expect(companyJobSourceSchema.safeParse({ ...base, provider: "ashby" }).success).toBe(true);
+    expect(companyJobSourceSchema.safeParse({ ...base, provider: "lever" }).success).toBe(true);
+    for (const provider of ["workable", "personio", "teamtailor", "recruitee"]) {
       expect(companyJobSourceSchema.safeParse({ ...base, provider }).success).toBe(true);
     }
     expect(companyJobSourceSchema.safeParse({ ...base, provider: "workday" }).success).toBe(false);

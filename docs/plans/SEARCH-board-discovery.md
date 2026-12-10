@@ -105,6 +105,7 @@ No tight loops, parallel IPs, proxies, paid Athena/compute or credit spend.
 |---|---|
 | `SEARCH-board-discovery-migration` / `search-board-discovery-migration`, Tier 1 | None. SQL/e2e blueprint below; production apply/checksum/schema proof before schema-dependent original landing. #2112 contracts are evidence, not a dependency/cycle. |
 | `SEARCH-board-discovery` / `search-board-discovery`, Tier 2, retained | Migration. Original contracts/parser, transport, durable store, Drizzle/SELECT-only readiness and orchestration. Not contracts-only, done or release. |
+| `SEARCH-board-discovery-runtime` / `search-board-discovery-runtime`, Tier 2 (D-504) | Migration. The original's remaining output after PR #2170: SQL store (`server/boardDiscoveryStore.ts`), concurrency/replay proof, transport composition and readiness, under the original's owns. Integration and release depend on it; providers do not. |
 | `SEARCH-board-discovery-providers` / `search-board-discovery-providers`, Tier 2 | Original + `SEARCH-jobs-more-sources`. Typed seven-provider proof/catalog support through existing readers. |
 | `SEARCH-board-discovery-integration` / `search-board-discovery-integration`, Tier 2 | Original + providers + `SEARCH-jobs-index` + `SEARCH-careers-site-detect`. Scheduler, candidate ordering and existing transactional admission. |
 | `SEARCH-board-discovery-release` / `search-board-discovery-release`, Tier 2 | Original + providers + integration; migration transitive. Composed proof, switch-only activation and scoped watch. |
@@ -433,6 +434,8 @@ required CI must decide its final result.
 
 
 ## Status
+
+D-504 unblock ruling — Claude Code · db76 — 2026-12-10: PR #2170 closed the original row at its model/readiness and row/store-contract checkpoint; the store runtime moves to `SEARCH-board-discovery-runtime`. Providers (#2378) consume only `shared/boardDiscovery.ts` and may land on green required CI after restoring every original `shared/jobCatalog.test.ts` assertion and keeping the live sweep (`JOBS_INDEX_ENABLED` true since `56b55fa1c`) on Greenhouse/Ashby/Lever unless a discovery target is explicit or `BOARD_DISCOVERY_ENABLED` is on, pinned by a focused test.
 
 SEARCH-board-discovery: GPT-6.1 Sol · 4b51 — 2026-12-07 — 0137 model/readiness + strict Rows/StoreContracts checkpoint: 209/209 focused parser/contract tests, 153/153 schema/regressions, scoped ES5 TypeScript and whitespace checks passed. SQL runtime/concurrency, transport composition/latest edge-fix validation, full gate, required CI and release remain unverified; switch off.
 

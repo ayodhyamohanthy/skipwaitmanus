@@ -242,6 +242,10 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await capture(referrerPage, info, "referrer-queue", [accept]);
       const decision = referrerPage.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === `/api/company-referrals/${requestId}/one-click-review`);
       await accept.click();
+      // FIRSTVISIT-accept-confirm: the button opens the accept step; its ticked Accept decides.
+      const acceptStep = detail.getByRole("group", { name: "Accept this request" });
+      await acceptStep.getByRole("checkbox").check();
+      await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
       const answer = await decision;
       expect(answer.status()).toBe(200);
       z.object({ status: z.literal("approved") }).parse(await answer.json());

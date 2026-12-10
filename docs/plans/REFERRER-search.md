@@ -50,6 +50,84 @@ Acceptance carries the existing creator's candidate-owned fields plus mandatory 
 
 Implementation targets: `shared/referrerSearch.ts`, its tests, source-switch documentation in `.env.example`, this task's own assignment row, and the required brief/product/instruction/decision-review receipts. D-370 permits these scoped documentation additions; no other task row, status or ordering changes. All composed UI, language/device/accessibility/slow/offline, database, creator and canonical release proof remains with the existing downstream rows.
 
+## RSEARCH-privacy-draft: exact owner-approval handoff
+
+**Draft only; not approved or live.** Official claim `da8badb82`,
+`GPT-6.1 Sol · 9369`, December 9, 2026, on main `3bda1dc6c`.
+Read D-345, D-434, D-460 and D-475–D-478/D-480, the current policy,
+`shared/referrerSearch.ts`, the processor sources below and the earlier contract
+checkpoint. No earlier privacy draft or pull request exists on this carrier.
+The December 9 feedback and full-description rulings do not change this scope.
+The existing session review is published at `cdfb819998` on #2304, not merged
+main; this handoff neither imports that branch nor creates another policy decision.
+
+### Exact proposed Privacy Policy sentence
+
+> If you turn on “Let verified employees find me”, eligible verified employees can find the job-profile details you approve (role, level, experience, skills, location or remote preference, roles of interest and optional pitch, with job function and notice period used only for matching), excluding companies you select and employers linked to your verified work emails; you can turn discovery off at any time, search cards do not include your name, photo, email, current employer or resume, information you write may still identify you, and accepting an interest does not unlock your name or resume before that employee accepts your referral request.
+
+**Exact placement:** a new `<p>` in `client/src/pages/TrustPrivacy.tsx`,
+inside `<PolicySection number="05" title="What we collect">`, immediately after
+the existing language-choice paragraph and before the paragraph beginning
+“Service providers process information to run skipwait.me:”. Keep section IDs,
+navigation, existing paragraphs and acceptance safeguards unchanged. The
+`updated` date changes only when the approved policy is actually published.
+This task does not edit that component, its tests, a translation or prerendered HTML.
+
+### Visibility and consent check
+
+| Proposed statement | Source / exact boundary | Release proof still required |
+| --- | --- | --- |
+| A person chooses discovery and its approved details | `referrerSearchVisibilityInputSchema` has separate true/profile/exclusions and false branches, with `referrer-search-v1` and an idempotency key. No existing account setting is consent. | Off by default; exact snapshot preview; successful persisted enable/disable, retry and conflict states. A failed disable never claims the profile is hidden. |
+| Card facts and matching facts differ | `referrerSearchProfileSchema` defines the stated facts; `referrerSearchCardSchema` omits `jobFunction` and `noticePeriodDays`, and has only an opaque `cardRef` in addition. Null/empty values are not invented. | API responses, browser DOM, accessible text and analytics contain only the permitted projection; no hidden identity fields or file links. |
+| Employer/exclusion protection is bounded by known proof | `canViewReferrerSearchCandidate` requires all canonical aliases, viewer-company domains, resolved exclusions and explicit unblocked proof; unknown fails closed. It uses verified work emails, not undisclosed employment history. | Own-employer aliases/subdomains, exclusions, blocks, unknown proof and changed verification suppress both search output and interest admission. Never promise protection from an employer the service cannot identify. |
+| The card is not guaranteed anonymous | The fact validator rejects direct contact/markup but cannot detect every identifying name, skill combination or prose detail. | Preview and plain warning before consent; no automatic publication or claim of irreversible anonymization. |
+| Turning discovery off stops discovery, not existing requests or retention | The contract supports consent false and requires invalidating consent-bound references; it does not supply erasure or cancel an already created referral request. | Re-check consent before response/interest admission; revoke old card references; discard stale UI results on refresh/account changes. Apply existing export/erasure and retention rules without inventing a new deletion deadline. |
+| Interest is not request acceptance | The seeker's acceptance invokes the normal creator with the existing quote; D-019(e) still requires that employee's later acceptance for name/resume access, while authorization remains active. | Distinct seeker/referrer actions, current quote and block checks; no file/name access from an interest, claim or revoked grant alone. Referrer searches are not view notifications. |
+
+### Processor and data-flow review
+
+These are inspected source facts and implementation constraints, **not** a live
+processor attestation: no candidate-search server module or route is present at
+this main, and `REFERRER_SEARCH_ENABLED=false`. No new processor, model service,
+tracking SDK, directory export or provider setting is authorized by the contracts.
+
+| Boundary | Inspected evidence | Required disposition before publication/activation |
+| --- | --- | --- |
+| Database and hosting | `docs/ARCHITECTURE.md` §1 and `server/db.ts#getDb` identify Azure MySQL and Cloudflare hosting. Current Privacy §05 names Cloudflare but not Microsoft Azure as database provider. | Confirm the active deployment's processor inventory without exposing credentials; do not infer that the existing list is complete. If it matches the documented Azure architecture, the additional exact clause for founder approval in the existing provider paragraph is: “Microsoft Azure stores account and referral data in our database;”. No clause is applied here. |
+| Identity and delivery | Current Privacy §05 already names WorkOS and ZeptoMail for sign-in and messages. Candidate-search contracts add neither a provider nor an email sender. | Keep work-email verification on existing identity rails; separately prove any D-460 weekly count-only notice under D-060, opt-in and one-click-off rules. Do not send profile/pitch/resume contents to a new recipient or treat this draft as email activation. |
+| Error reporting and replay | Current Privacy §05 names Sentry and conditional Microsoft Clarity. `server/sentry.ts` disables incoming body capture; `client/src/lib/clarity.ts` excludes named sensitive paths but supplies no candidate-search-specific masking proof. | Test that card references, profile text, employer exclusions and interest content do not enter errors, breadcrumbs, URLs or replay unintentionally; preserve existing consent controls. Do not promise that “Essential only” disables all technical telemetry, or claim that a future candidate page is already masked. |
+| Matching and external reads | The shared contract is job-fact filtering/consent, not an AI provider or a public candidate directory. Current Privacy §05's Wikimedia disclosure concerns company search text. | Candidate profile/filter data must not be sent to Wikimedia, an AI endpoint or a new third party by assumption. Any actual changed processing requires its own evidence and founder-reviewed legal wording before release. |
+
+### Approval and implementation disposition
+
+Recommendation **9/10**: explicit opt-in, a bounded employer safeguard and the
+free-text caveat are more honest than an absolute “anonymous” promise. Strongest
+counterargument: the sentence is dense and source contracts cannot prove that a
+running service honors it; the exact preview, accessible consent flow and composed
+proof remain release requirements, not reasons to publish it early.
+
+**Human:** an employed seeker considering discovery wants useful opportunities,
+fears exposure and expects control; the referrer expects a voluntary, private
+decision. Autonomy (Ryan & Deci 2000) and uncertainty reduction (Hirsh, Mar &
+Peterson 2012), cited in `docs/PSYCHOLOGY.md`, require the qualification and an
+honest disable result. Both should be able to inspect exactly what is shared.
+
+**10/10 bar, unverified:** understand the exact facts, audience and two acceptance
+steps before opting in; keyboard/screen-reader, desktop/phone, supported-language,
+direct-entry and slow/offline flows preserve the same choice and exclusions.
+Empty/error states expose no card or false save. Existing RSEARCH API/UI/release
+rows own those runtime tests/captures; this documentation supplies no Gauge,
+Agent, signed-in or production pass.
+
+Route one reserved approval batch through #2363 / `RSEARCH-privacy-text`: approve
+the exact feature sentence and §05 placement, and, after inventory confirmation,
+the exact Azure clause if applicable. Record the founder's actual answer and
+approved bytes before applying legal text; silence is not consent. D-475 permits
+dark builds now and supersedes the historical D-461 scheduling hold, but never
+the founder's legal approval. `RSEARCH-release` still depends on that owner row
+and all current runtime/CI/24-hour-watch gates. No switch, live legal text,
+retention period, price, payment, identity or processor configuration changes here.
+
 ## Rows (each behind `REFERRER_SEARCH_ENABLED`, off)
 
 1. `RSEARCH-contracts` (Tier 1 privacy): Zod contracts for opt-in visibility, the anonymous card (allow-listed fields), the filter allow-list, and the interest state machine (sent, accepted, declined, expired, withdrawn). Red-first tests: no protected field can enter a card or filter; the own-employer exclusion; acceptance goes through the existing creator.
@@ -57,14 +135,17 @@ Implementation targets: `shared/referrerSearch.ts`, its tests, source-switch doc
 3. `RSEARCH-api` (Tier 2): verified-referrer-only search with exclusions applied server-side, interest send/withdraw with limits, seeker list/accept/decline; acceptance calls the existing request creator under the seeker's idempotency key.
 4. `RSEARCH-seeker-ui` (Tier 2): opt-in toggle with plain consent text, exclusions, and an Interests list with the quote before Accept.
 5. `RSEARCH-referrer-ui` (Tier 2): Find candidates with filters, anonymous cards and Send interest, at 390, 320 and 1280.
-6. `RSEARCH-privacy-draft` (`todo`, D-475): agents draft the exact Privacy Policy sentence and processor/visibility check in this packet; `RSEARCH-privacy-text` (`owner`, D-434) records the owner's yes and applies the approved line to `TrustPrivacy.tsx` before release.
+6. `RSEARCH-privacy-draft` (draft prepared, D-475): exact Privacy Policy sentence and processor/visibility check are above; `RSEARCH-privacy-text` (`owner`, D-434) records the owner's yes and applies the approved line to `TrustPrivacy.tsx` before release.
 7. `RSEARCH-release` (Tier 1): turns the switch on after signed-in seeker and referrer journeys on desktop and phone, the owner's Privacy text, required CI and a 24-hour Sentry watch.
 
 **Metrics:** weekly active seekers and referrers and their 4-week retention, referrers who verify after seeing a candidate count (supply), seekers who opt in (demand), interests sent, interest acceptance rate, and the referral rate of accepted interests compared with seeker-initiated requests.
 
 ## Status
 
+- Dec 9 2026 (D-497): no `RSEARCH-*` row is parked behind the go-live gate (D-475 (4) had reopened D-461 (4); the stale sentence left the row notes). `RSEARCH-privacy-text` waits only for the owner's approval of the exact Privacy line. The 24-hour watch in `RSEARCH-release` follows the flip and keeps nothing open. — Claude Fable 5.2 · c904
+
 RSEARCH-contracts: GPT-6.1 Sol · 1560 — 2026-12-07 — [PR #2154](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2154): source contracts complete at pushed `47cf783ac` ([required CI passed](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47807268536)); main `7b3f60e91` integrated; all 213 focused tests plus full local typecheck and design-token/migration/deploy-trigger checks pass; final documentation-merge CI and composed runtime/release acceptance unverified; `REFERRER_SEARCH_ENABLED=false`.
+RSEARCH-privacy-draft: done, preparation only — GPT-6.1 Sol · 9369 — 2026-12-09 — [PR #2376](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2376) merged as `187b427fc`; integrated head `958c290ad` passed [complete CI 48197230710](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48197230710), local registry/decision/hash/Markdown checks and bounded scope/queue predicates. [Approval batch](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7535926909) remains owner-reserved; no live policy, runtime or release acceptance claimed.
 
 - Dec 3 2026: the owner approved the design ("let referrer search anonymously and send interest if its 8/10"): searching is invisible to seekers, an interest names only the company, and the word is "interest", not "offer".
 

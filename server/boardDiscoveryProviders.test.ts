@@ -73,6 +73,11 @@ describe("canonical discovery provider adapter", () => {
     expect(await fetchDiscoveryJobBoard(source, { io })).toMatchObject({ ok: true, notModified: false, jobs: [], etag: null });
   });
 
+  it("reads the same empty board as absent when nothing has proved it yet (D-500)", async () => {
+    const { io } = fixture({ "https://apply.workable.com/api/v1/widget/accounts/acme": { name: "Acme", jobs: [] } });
+    expect(await readDiscoveryBoard({ provider: "workable", token: "acme", boardUrl: root }, { io })).toEqual({ status: "absent" });
+  });
+
   it("rejects duplicate provider IDs instead of publishing an ambiguous full list", async () => {
     const { io } = fixture({ "https://apply.workable.com/api/v1/widget/accounts/acme": { ...workable, jobs: [workable.jobs[0], workable.jobs[0]] } });
     expect(await fetchDiscoveryJobBoard(source, { io })).toEqual({ ok: false, reason: "invalid_payload" });

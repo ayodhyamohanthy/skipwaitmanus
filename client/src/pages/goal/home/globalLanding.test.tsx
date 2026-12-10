@@ -3,8 +3,10 @@ import React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { Router } from "wouter";
+import { memoryLocation } from "wouter/memory-location";
 import { renderToStaticMarkup } from "react-dom/server";
 import GoalLandingV9 from "../../GoalLandingV9";
+import GoalMobileLanding from "./GoalMobileLanding";
 import { LandingGlobe } from "./LandingGlobe";
 import { LandingMotionToggle } from "./GlobalLandingHero";
 import { landingSnapshot } from "../../../../../scripts/prerender-public-pages";
@@ -83,6 +85,64 @@ describe("global landing hero", () => {
       expect(control.textContent).toContain(GLOBAL_LANDING.reducedLabel);
     } finally {
       window.matchMedia = original;
+    }
+  });
+});
+
+describe("global landing header section links (BUG-2381)", () => {
+  // A same-page section link works only when the browser itself performs the navigation: it scrolls to the
+  // section, moves the keyboard and screen-reader position there and records one Back step. A router link
+  // answers the click with history.pushState, which changes the address and leaves the visitor where they were.
+  const SECTION_LINKS = [
+    { label: GLOBAL_LANDING.navHowItGoes, id: "how-it-goes" },
+    { label: GLOBAL_LANDING.navFairRules, id: "fair-rules" },
+  ] as const;
+  const headerLink = (root: ParentNode, nav: string, label: string) => {
+    const link = Array.from(root.querySelectorAll<HTMLAnchorElement>(`nav[aria-label="${nav}"] a`)).find(a => a.textContent === label);
+    if (!link) throw new Error(`no "${label}" link in ${nav}`);
+    return link;
+  };
+
+  // An unprevented click on a fragment link moves jsdom's own address; put it back for the next test.
+  afterEach(() => { window.history.replaceState(null, "", "/"); });
+
+  it.each(SECTION_LINKS)("leaves the desktop header's $label link to the browser, with its section on the page", ({ label, id }) => {
+    const memory = memoryLocation({ path: "/", record: true });
+    const { container } = render(<Router hook={memory.hook}><GoalLandingV9 /></Router>);
+    const link = headerLink(container, "Main navigation", label);
+    expect(link.getAttribute("href")).toBe(`#${id}`);
+    expect(container.querySelector(`#${id}`)).not.toBeNull();
+    // fireEvent returns false when a handler cancelled the click; a cancelled click never scrolls.
+    expect(fireEvent.click(link)).toBe(true);
+    expect(memory.history).toEqual(["/"]);
+  });
+
+  it.each(SECTION_LINKS)("closes the phone menu on $label and still leaves the link to the browser", ({ label, id }) => {
+    const memory = memoryLocation({ path: "/", record: true });
+    const { container } = render(<Router hook={memory.hook}><GoalMobileLanding /></Router>);
+    const menu = container.querySelector<HTMLDetailsElement>("details.sw-mobile-nav");
+    if (!menu) throw new Error("no phone menu");
+    menu.open = true;
+    const link = headerLink(container, "Mobile navigation", label);
+    expect(link.getAttribute("href")).toBe(`#${id}`);
+    expect(container.querySelector(`#${id}`)).not.toBeNull();
+    expect(fireEvent.click(link)).toBe(true);
+    expect(menu.open).toBe(false);
+    expect(memory.history).toEqual(["/"]);
+  });
+
+  it("keeps Give a referral an in-app move to the work-email sign-in", () => {
+    const memory = memoryLocation({ path: "/", record: true });
+    const { container } = render(<Router hook={memory.hook}><GoalLandingV9 /></Router>);
+    expect(fireEvent.click(headerLink(container, "Main navigation", GLOBAL_LANDING.navGiveReferral))).toBe(false);
+    expect(memory.history?.at(-1)).toBe(referrerSignInHref());
+  });
+
+  it("serves the same section links and their sections in the initial HTML", () => {
+    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+    for (const { label, id } of SECTION_LINKS) {
+      for (const nav of ["Main navigation", "Mobile navigation"]) expect(headerLink(doc, nav, label).getAttribute("href")).toBe(`#${id}`);
+      expect(doc.getElementById(id)).not.toBeNull();
     }
   });
 });

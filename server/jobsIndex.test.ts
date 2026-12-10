@@ -13,6 +13,7 @@ import {
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import type { BoardIo } from "./discoveredJobBoards";
 import type { GuardedFetchResult, GuardedTextResult } from "./jobSources/fetch";
+import { BOARD_DISCOVERY_ENABLED } from "../shared/boardDiscovery";
 import {
   JOBS_INDEX_COMPANY_ADDED_ACTION,
   JOBS_INDEX_SOURCE_ADDED_ACTION,
@@ -212,9 +213,9 @@ describe("D-424 (3) board proof", () => {
   });
 
   it.each([
-    ["workable", "https://apply.workable.com/acme/", "https://apply.workable.com/api/v1/widget/accounts/acme", { name: "Acme", jobs: [] }],
+    ["workable", "https://apply.workable.com/acme/", "https://apply.workable.com/api/v1/widget/accounts/acme", { name: "Acme", jobs: [{ shortcode: "one", title: "Engineer", url: "https://apply.workable.com/acme/j/one/" }] }],
     ["personio", "https://acme.jobs.personio.com", "https://acme.jobs.personio.com/xml?language=en", "<workzag-jobs><position><id>1</id><subcompany>Acme</subcompany><name>Engineer</name></position></workzag-jobs>"],
-    ["teamtailor", "https://acme.teamtailor.com", "https://acme.teamtailor.com/jobs.rss", "<rss><channel><title>Acme</title></channel></rss>"],
+    ["teamtailor", "https://acme.teamtailor.com", "https://acme.teamtailor.com/jobs.rss", "<rss><channel><title>Acme</title><item><guid>1</guid><title>Engineer</title><link>https://acme.teamtailor.com/jobs/1</link></item></channel></rss>"],
     ["recruitee", "https://acme.recruitee.com", "https://acme.recruitee.com/api/offers/", { offers: [{ id: 1, title: "Engineer", company_name: "Acme", careers_url: "https://acme.recruitee.com/o/one" }] }],
   ] as const)("proves an exact %s target with the existing trusted-name rule", async (provider, boardUrl, feed, payload) => {
     const { io, urls } = fakeIo({ [feed]: typeof payload === "string" ? { text: { ok: true, text: payload, bytes: payload.length } } : { json: { ok: true, payload, bytes: 1 } } });
@@ -224,11 +225,21 @@ describe("D-424 (3) board proof", () => {
     expect(urls.filter(url => !url.endsWith("/robots.txt"))).toEqual([feed, feed]);
   });
 
-  it("admits Workable from independent domain evidence, with the observed name", async () => {
+  it("admits Workable from independent domain evidence, with the observed name, while discovery is on", async () => {
     const { io } = fakeIo({ "https://apply.workable.com/api/v1/widget/accounts/acme": { json: { ok: true, bytes: 1,
       payload: { name: "Acme Robotics", jobs: [{ shortcode: "one", title: "Engineer", url: "https://careers.acme.com/one" }] } } } });
-    expect(await createBoardProof({ io })(company, { nameTrusted: false })).toEqual({ state: "listed",
+    expect(await createBoardProof({ io, discoveryProviders: true })(company, { nameTrusted: false })).toEqual({ state: "listed",
       source: { provider: "workable", boardUrl: "https://apply.workable.com/acme/" }, name: "Acme Robotics", proof: "domain" });
+  });
+
+  it("keeps the live sweep on Greenhouse, Ashby and Lever while BOARD_DISCOVERY_ENABLED is off (D-504)", async () => {
+    expect(BOARD_DISCOVERY_ENABLED).toBe(false);
+    const { io, urls } = fakeIo({ "https://apply.workable.com/api/v1/widget/accounts/acme": { json: { ok: true, bytes: 1,
+      payload: { name: "Acme Robotics", jobs: [{ shortcode: "one", title: "Engineer", url: "https://careers.acme.com/one" }] } } } });
+    expect(await createBoardProof({ io })(company, { nameTrusted: false })).toEqual({ state: "none", source: null });
+    const hosts = new Set(urls.map(url => new URL(url).hostname));
+    expect(Array.from(hosts).some(host => /workable|personio|teamtailor|recruitee/.test(host))).toBe(false);
+    expect(Array.from(hosts)).toEqual(expect.arrayContaining(["boards-api.greenhouse.io", "api.ashbyhq.com", "api.lever.co"]));
   });
 
   it("answers degraded at the deadline and reads nothing more after it", async () => {
@@ -360,5 +371,39 @@ describe("MySQL jobs-index store", () => {
     expect(attempts).toBe(2);
     expect(fixture.rows(companies)).toHaveLength(1);
     expect(fixture.rows(companyJobSources)).toHaveLength(1);
+  });
+
+  const lockError = (errno: number) =>
+    new DrizzleQueryError("select count(*) from `operationalActivityLogs` for update", [], Object.assign(new Error("lock"), { errno }));
+
+  it("retries a deadlock victim on the cap's locking read, and the retry counts the committed winner", async () => {
+    const fixture = empty();
+    let attempts = 0;
+    const racing = {
+      ...fixture.db,
+      transaction: async <T>(run: (tx: typeof fixture.db) => Promise<T>): Promise<T> => {
+        attempts += 1;
+        if (attempts === 1) {
+          // The other admission takes the day's one place; InnoDB rolls this one back as the deadlock victim.
+          await storeOf(fixture).registerSource(registration({ company: { name: "Beta", domain: "beta.com" }, source: betaSource, dailyLimit: 1 }));
+          throw lockError(1213);
+        }
+        return fixture.db.transaction(run);
+      },
+    };
+    await expect(storeOf(fixture, racing).registerSource(registration({ dailyLimit: 1 }))).resolves.toBe("daily_cap");
+    expect(attempts).toBe(2);
+    expect(fixture.rows(companyJobSources)).toEqual([expect.objectContaining({ boardToken: "beta" })]);
+  });
+
+  it("gives up after three lock failures and never retries any other database error", async () => {
+    for (const [errno, expected] of [[1205, 3], [1213, 3], [1146, 1]] as const) {
+      const fixture = empty();
+      let attempts = 0;
+      const failing = { ...fixture.db, transaction: async () => { attempts += 1; throw lockError(errno); } };
+      await expect(storeOf(fixture, failing).registerSource(registration())).rejects.toBeInstanceOf(DrizzleQueryError);
+      expect(attempts).toBe(expected);
+      expect(fixture.rows(companies)).toEqual([]);
+    }
   });
 });

@@ -5,6 +5,7 @@ import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
 import { startLogin } from "@/const";
 import { readApiJson } from "@/lib/apiResponse";
+import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
 
 function open(url: string) { window.open(url, "_blank", "noopener,noreferrer"); }
 
@@ -87,6 +88,7 @@ export default function GoalShareHub() {
         <GoalButton variant="ghost" disabledReason={link ? undefined : "Link unavailable"} onClick={() => share("medium")}>Medium</GoalButton>
       </div></>}
       <p className="mt-4 text-g-meta text-g-ink-3">Rewards apply once per verified new account. Self-invites and duplicate accounts are not eligible.</p>
+      {WARM_PATH_FINDER_ENABLED ? <p className="mt-4"><Link href="/warm-paths" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">See who you already know at companies on SkipWait</Link></p> : null}
       <p className="mt-4"><Link href="/requests" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Back to my requests</Link></p>
     </section>
   </main>;
