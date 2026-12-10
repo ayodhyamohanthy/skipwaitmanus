@@ -82,3 +82,25 @@ Each email must arrive with the right link, at most once (D-060). Without `TESTM
 - Without a Sentry DSN, the check-in is skipped and nothing else changes.
 - Use monitor slug `scheduled-jobs-tick` in the `skipwait-backend` project. Upsert the monitor from code with crontab `0 * * * *`, timezone UTC, check-in margin 5 minutes, maximum runtime 15 minutes, and an issue after 1 failed or missed run (recovery after 1). The monitor is created by the first check-in, never by hand before this row lands: a hand-made monitor with no check-ins would raise a missed-run issue every hour. All 22 jobs run inside this one hourly tick, so one monitor covers them; per-job monitors are not needed while one tick runs them.
 - Owner: turn on the cron and uptime alerts in the Sentry dashboard.
+
+## 5. Switches with no release row (Dec 9 2026 recount)
+
+A recount of every `*_ENABLED = false` constant on `main` found that each one has an open row that turns it on, except these:
+- `OPEN_TO_REFERRALS_ENABLED` is turned on by `OPEN-release`, and `COMPANY_RESPONSE_TIME_ENABLED` by `SEEKER-wait-expectation`. Both are already queued.
+- `REFERRER_ACCEPT_REWARDS_ENABLED` stays off for good: referrers are never paid (D-055).
+- `PROVIDER_RECON_ENABLED` had no release row. It gets one below.
+
+### 5.1 `PROVIDER-recon-release` (Tier 1, money check, read-only)
+Turn on the daily Chargebee payment comparison built by `D-100.provider-recon` (PR #1171): `PROVIDER_RECON_ENABLED = true` in `server/dailyMoneyCheck.ts`.
+
+**Before flipping, close the open H1 items in `docs/plans/D-100-security-audit.md`:**
+- Prove the check reads the same Chargebee site the banded checkout charges, the live site in production and the TEST site in the sandbox. A mismatch is a finding, never silence.
+- Cover banded plan and extra-referral invoices, not only legacy packs.
+- Report unknown invoice kinds as a count, never skip them silently.
+
+**Prove it read-only:**
+- Run the check against the Chargebee TEST site from a sandbox run with test-mode payments only, never real money (D-065).
+- Show a clean day, one deliberate missing-receipt case reported, and a truncated read reported as `provider_recon_unavailable`.
+- No Chargebee write and no money mutation anywhere.
+
+**After flipping:** watch three daily money-check emails and Sentry. Rollback: the constant back to `false`.

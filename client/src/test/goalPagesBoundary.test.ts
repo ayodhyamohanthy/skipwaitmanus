@@ -35,6 +35,8 @@ type AuditEntry = { file: string; kind: AuditKind; reason: string; goalCallSites
  * named components passes tone="goal".
  */
 const AUDITED: AuditEntry[] = [
+  { file: "components/location/LocationPicker.tsx", kind: "goal-styled", reason: "LOC-typeahead editable combobox uses existing Goal controls and tokens only" },
+  { file: "components/location/useLocationSuggestions.ts", kind: "behavior-only", reason: "LOC-typeahead bounded public lookup, React Query cancellation and debounce without presentation" },
   { file: "components/BetaNotice.tsx", kind: "dual-tone", goalCallSites: ["BetaBadge", "BetaNoticeLine"], reason: "beta badge and notice line; the goal tone uses goal tokens only, the kit tone serves the legacy shell" },
   { file: "components/referrer-home/ReferrerSampleRows.tsx", kind: "goal-styled", reason: "referrer-home sample rows drawn with goal tokens only" },
   { file: "components/CookieConsent.tsx", kind: "goal-styled", reason: "cookie consent banner styled with goal tokens only" },
@@ -70,6 +72,7 @@ const AUDITED: AuditEntry[] = [
   { file: "components/inbox/inboxThreads.ts", kind: "behavior-only", reason: "inbox data loading and threading model (zod contracts, fetchers, split logic), no UI; the goal inbox imports it read-only for the packet-mandated shared data contract carrying the pre-acceptance privacy invariants (D-048-p3-inbox)" },
   { file: "pages/explore/UniversalSearchResults.tsx", kind: "goal-styled", reason: "SEARCH-universal results (careers-site jobs, presence label, Apply on the careers site and Ask for a referral), goal tokens and GoalButton only; /explore renders it and goal /jobs reuses it when no posted role matches a search (FIX-jobs-catalog-search, issue 1706)" },
   { file: "pages/explore/CareersPageLink.tsx", kind: "goal-styled", reason: "SEARCH-careers-site-detect official-careers link on goal company and jobs pages; goal-token link styling only, no kit/ui imports" },
+  { file: "pages/jobs/JobDescription.tsx", kind: "goal-styled", reason: "SEARCH-full-description (D-465 (6)): the posting's own text under the summary on the /jobs detail panel, new and goal-native (goal tokens and GoalButton only), behind JOB_FULL_DESCRIPTION_ENABLED (on since SEARCH-full-description-release)" },
   { file: "pages/jobs/JobsResultsDetail.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
   { file: "pages/jobs/JobsResultsFacts.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
   { file: "pages/jobs/JobsResultsFilters.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
