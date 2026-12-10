@@ -4,7 +4,7 @@ import { resolveMx } from "node:dns/promises";
 import { drizzle } from "drizzle-orm/mysql2";
 import type { Pool } from "mysql2/promise";
 import { getDb } from "./db";
-import { OTP_HMAC_SINCE, OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError, createWorkEmailOtpService, hashCode, isValidOtpLoginEmail, isValidWorkEmailOtpEmail, otpEmailMessage } from "./workEmailOtp";
+import { OTP_HMAC_SINCE, OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError, createWorkEmailOtpService, hashCode, isValidOtpLoginEmail, isValidWorkEmailOtpEmail, limiterKey, otpEmailMessage, reportOtpSend } from "./workEmailOtp";
 
 vi.mock("./db", async () => {
   const { isCorporateEmailDomain } = await import("../shared/const");
@@ -235,5 +235,124 @@ describe("work email OTP code hash (D-100.otp-hmac)", () => {
     expect(await createWorkEmailOtpService({ now: () => cutoff + 120_000 }).verifyCode("ref@acme.com", "654321", { ip: "1.2.3.4" })).toBe(false);
     expect(consumed(query)).toBe(false);
     expect(attemptCounted(query)).toBe(true);
+  });
+});
+
+// P0-email-code-server (D-491): sign-in codes for everyone shared one container IP, a rate-limited verify read as a
+// wrong code, only the newest code worked, and a failed send still spent the person's allowance.
+describe("sign-in email codes after the P0 (D-491)", () => {
+  type Call = { sql: string; params: unknown[] };
+  const calls = (query: ReturnType<typeof connectedDatabase>["query"]): Call[] => query.mock.calls.map(([q, params]) => ({ sql: (q as { sql: string }).sql, params: (params ?? []) as unknown[] }));
+  const usesKey = (query: ReturnType<typeof connectedDatabase>["query"], key: string) => calls(query).some(call => call.params.includes(key));
+  const liveCodes = (rows: Array<{ id: number; code: string; attempts?: number }>, email = "ref@acme.com", createdAt = new Date(Date.parse(OTP_HMAC_SINCE) + 60_000)) => {
+    const { query, db } = connectedDatabase();
+    query.mockImplementation(async (q: { sql: string }) => {
+      if (q.sql.includes("MAX(expiresAt)")) return [[{ until: null }], []];
+      if (q.sql.includes("SELECT") && q.sql.includes("FROM workEmailOtpCodes")) return [rows.map(row => ({ id: row.id, codeHash: hashCode(email, row.code), attempts: row.attempts ?? 0, createdAt })), []];
+      return [{ affectedRows: 1, insertId: 1 }, []];
+    });
+    return { query, db };
+  };
+  const at = Date.parse(OTP_HMAC_SINCE) + 120_000;
+
+  it("keeps no per-IP bucket for an unknown address, so unknown callers never share one limit", async () => {
+    const { query } = connectedDatabase();
+    const service = createWorkEmailOtpService({ sendEmail: vi.fn(async () => ({ sent: true, reason: "sent" })), now: () => at });
+    await service.sendCode("ref@acme.com", {});
+    await service.sendCode("ref2@acme.com", { ip: "unknown" });
+    expect(usesKey(query, limiterKey("ip10m", "unknown"))).toBe(false);
+    await service.checkCode("ref@acme.com", "123456", { ip: "unknown" });
+    expect(usesKey(query, limiterKey("verify-ip10m", "unknown"))).toBe(false);
+    expect(usesKey(query, limiterKey("vlock-ip", "unknown"))).toBe(false);
+    query.mockClear();
+    await service.sendCode("ref3@acme.com", { ip: "198.51.100.7" });
+    expect(usesKey(query, limiterKey("ip10m", "198.51.100.7"))).toBe(true);
+  });
+
+  it("allows five code emails to one address in ten minutes, still one each 30 seconds", async () => {
+    const { query } = connectedDatabase();
+    // Every window already holds a row, so each limit is checked by its capped increment.
+    query.mockImplementation(async (q: { sql: string }) => [{ affectedRows: /insert ignore/i.test(q.sql) ? 0 : 1, insertId: 0 }, []]);
+    await createWorkEmailOtpService({ sendEmail: vi.fn(async () => ({ sent: true, reason: "sent" })), now: () => at }).sendCode("ref@acme.com", { ip: "198.51.100.7" });
+    const capOf = (key: string) => calls(query).find(call => /update `workEmailOtpRateLimits`/i.test(call.sql) && call.params[0] === key)?.params.at(-1);
+    expect(capOf(limiterKey("email10m", "ref@acme.com"))).toBe(5);
+    expect(capOf(limiterKey("email30s", "ref@acme.com"))).toBe(1);
+  });
+
+  it("gives back the address's allowance and cooldown when the email is not sent, never the IP or global counts", async () => {
+    const { query } = connectedDatabase();
+    const result = await createWorkEmailOtpService({ sendEmail: vi.fn(async () => ({ sent: false, reason: "delivery_failed" })), now: () => at }).sendCode("ref@acme.com", { ip: "198.51.100.7" });
+    expect(result).toEqual({ sent: false, reason: "delivery_failed" });
+    const refunded = calls(query).filter(call => /hitCount` - 1|hitCount - 1/.test(call.sql)).map(call => call.params[0]);
+    expect(refunded.sort()).toEqual([limiterKey("email10m", "ref@acme.com"), limiterKey("email30s", "ref@acme.com")].sort());
+    expect(refunded).not.toContain(limiterKey("ip10m", "198.51.100.7"));
+    expect(refunded).not.toContain(limiterKey("global1h", "all"));
+  });
+
+  it("a rate-limited check answers rate_limited with its seconds, looks at no code and counts no failure", async () => {
+    const { query } = connectedDatabase();
+    query.mockImplementation(async (q: { sql: string }) => q.sql.includes("MAX(expiresAt)") ? [[{ until: null }], []] : [{ affectedRows: 0, insertId: 0 }, []]);
+    const result = await createWorkEmailOtpService({ now: () => at }).checkCode("ref@acme.com", "123456", { ip: "198.51.100.7" });
+    expect(result.status).toBe("rate_limited");
+    expect(result.status === "rate_limited" && result.retryAfterSeconds).toBeGreaterThan(0);
+    expect(calls(query).some(call => call.sql.includes("FROM workEmailOtpCodes"))).toBe(false);
+    expect(usesKey(query, limiterKey("vfail-pair", "ref@acme.com|198.51.100.7"))).toBe(false);
+    // The boolean form keeps its old answer for callers that only need yes or no.
+    expect(await createWorkEmailOtpService({ now: () => at }).verifyCode("ref@acme.com", "123456", { ip: "198.51.100.7" })).toBe(false);
+  });
+
+  it("an older live code from a slow email still signs in, then every live code for the address is spent", async () => {
+    const { query } = liveCodes([{ id: 9, code: "999999" }, { id: 8, code: "123456" }, { id: 7, code: "777777" }]);
+    expect(await createWorkEmailOtpService({ now: () => at }).checkCode("ref@acme.com", "123456", { ip: "198.51.100.7" })).toEqual({ status: "ok" });
+    const select = calls(query).find(call => call.sql.includes("FROM workEmailOtpCodes") && call.sql.includes("FOR UPDATE"));
+    expect(select?.sql).toMatch(/LIMIT 3/);
+    const spent = calls(query).filter(call => /update `workEmailOtpCodes` set `consumedAt`/i.test(call.sql));
+    expect(spent).toHaveLength(1);
+    expect(spent[0].sql).toMatch(/`email` in/i);
+    expect(calls(query).some(call => /set `attempts`/i.test(call.sql))).toBe(false);
+  });
+
+  it("a wrong code counts one attempt on each live code and answers wrong", async () => {
+    const { query } = liveCodes([{ id: 9, code: "999999" }, { id: 8, code: "888888", attempts: 2 }]);
+    expect(await createWorkEmailOtpService({ now: () => at }).checkCode("ref@acme.com", "123456", { ip: "198.51.100.7" })).toEqual({ status: "wrong" });
+    const counted = calls(query).filter(call => /update `workEmailOtpCodes` set `attempts`/i.test(call.sql));
+    expect(counted).toHaveLength(1);
+    expect(counted[0].params).toEqual(expect.arrayContaining([9, 8]));
+    expect(calls(query).some(call => /set `consumedAt`/i.test(call.sql))).toBe(false);
+  });
+
+  it("a code that has used its five attempts no longer signs in, even when it is right", async () => {
+    liveCodes([{ id: 8, code: "123456", attempts: 5 }]);
+    expect(await createWorkEmailOtpService({ now: () => at }).checkCode("ref@acme.com", "123456", { ip: "198.51.100.7" })).toEqual({ status: "wrong" });
+  });
+
+  it("answers locked with the time it ends instead of throwing", async () => {
+    const { query } = connectedDatabase();
+    const until = new Date(at + 10 * 60_000);
+    query.mockImplementation(async (q: { sql: string }) => q.sql.includes("MAX(expiresAt)") ? [[{ until }], []] : [{ affectedRows: 1, insertId: 1 }, []]);
+    expect(await createWorkEmailOtpService({ now: () => at }).checkCode("ref@acme.com", "123456", { ip: "198.51.100.7" })).toEqual({ status: "locked", retryAfterSeconds: 600, lockedUntil: until });
+  });
+
+  it("logs one line per send with plane, provider time, outcome and request id, and nothing personal", async () => {
+    connectedDatabase();
+    const lines: unknown[] = [];
+    let clock = at;
+    const sendEmail = vi.fn(async () => { clock += 1_234; return { sent: true, reason: "sent", requestId: "zm-req-1" }; });
+    await createWorkEmailOtpService({ sendEmail, now: () => clock, logSend: line => lines.push(line) }).sendCode("asha@gmail.com", { ip: "198.51.100.7", seeker: true });
+    expect(lines).toEqual([{ event: "otp_send", plane: "s", latencyMs: 1_234, outcome: "sent", requestId: "zm-req-1" }]);
+    const code = (sendEmail.mock.calls[0] as unknown as [{ code: string }])[0].code;
+    expect(JSON.stringify(lines)).not.toContain("asha");
+    expect(JSON.stringify(lines)).not.toContain(code);
+  });
+
+  it("reports a send slower than five seconds, or one that failed, to Sentry with the same fields", () => {
+    const log = vi.fn(), capture = vi.fn();
+    reportOtpSend({ event: "otp_send", plane: "r", latencyMs: 900, outcome: "sent", requestId: "a" }, { log, capture });
+    expect(log).toHaveBeenCalledOnce(); expect(capture).not.toHaveBeenCalled();
+    reportOtpSend({ event: "otp_send", plane: "w", latencyMs: 5_001, outcome: "sent", requestId: "b" }, { log, capture });
+    reportOtpSend({ event: "otp_send", plane: "r", latencyMs: 80, outcome: "delivery_failed" }, { log, capture });
+    expect(capture).toHaveBeenCalledTimes(2);
+    expect(capture.mock.calls[0][1]).toEqual({ event: "otp_send", plane: "w", latencyMs: 5_001, outcome: "sent", requestId: "b" });
+    expect(String(log.mock.calls[0][0])).toBe(JSON.stringify({ event: "otp_send", plane: "r", latencyMs: 900, outcome: "sent", requestId: "a" }));
   });
 });
