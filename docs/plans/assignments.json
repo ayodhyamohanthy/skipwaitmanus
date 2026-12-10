@@ -4416,18 +4416,21 @@
    "lane": "push-migration",
    "branch": "agent/queue/push-migration",
    "status": "todo",
-   "syncedTo": "D-438",
+   "syncedTo": "D-480",
    "dependsOn": [
     "PUSH-contracts"
    ],
    "owns": [
-    "drizzle/deploy/*_browser_push.sql",
+    "drizzle/deploy/0143_browser_push.sql",
     "e2e/push-migration.e2e.ts",
+    "e2e/push-migration.fixture.ts",
+    "e2e/push-migration.metadata.ts",
+    "e2e/push-migration.cases.ts",
     "docs/KIT_V4_BUILD_PLAN.md",
     "docs/plans/PUSH-notifications.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Allocate the next free number against current main/open reservations only at build time; no number reserved by planning. Guarded additive SQL, complete drift checks, real-MySQL apply/replay, exact checksum and production migration proof before schema-dependent runtime. No notification backfill or activation.",
+   "note": "Built: Claude Code · db76, December 10, 2026, takeover 36821d2f7. December 7 reservation 31aba4b00 of 0143_browser_push.sql kept; main records PUSH 0143, OUTCOME 0145, ALERTS 0144, and the open RSEARCH-migration 0143 file must renumber (coordination #2363). D-438..D-480 re-read: no storage-shape change; D-475 caps apply. 0143 creates the four section 4.4 tables plus the three supplemental ENUM CHECK guards, refuses before any DDL on an incompatible parent or any non-identical existing table, and never ALTERs. The Playwright entrypoint and its fixture, metadata and constraint-case helpers (each under 300 lines) use the shared blueprint as the oracle: 34 expected red, then 34/34 green on MySQL 8.0.46; the real base prepare applies 74 then 0. Required CI and production application/checksum/schema proof remain pending before schema-dependent runtime; PUSH-backend must add the four tables to DEPLOY_OWNED_TABLES with its models. WEB_PUSH_ENABLED=false; no notification backfill, runtime change or activation.",
    "epic": "PUSH-notifications"
   },
   {
