@@ -44,4 +44,4 @@ Each open row gets the highest level whose rule it meets:
 
 ## Status
 
-- `PICKER-priority`: todo
+- `PICKER-priority`: in progress — Claude Code · 21dd — 2026-12-10 — branch agent/queue/picker-priority
