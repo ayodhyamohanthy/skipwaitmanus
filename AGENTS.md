@@ -24,6 +24,27 @@ privacy (`D-019(e)`), `--g-*` tokens, `D-153` zero dead links, `D-176` no list b
 
 `docs/plans/FINAL-open-all.md` lists each feature's code state, switch and finishing row. It adds Live QA rows `QA-final-privacy`, `QA-final-safety` and `QA-final-employer` for live journeys that have never been tested, and `COMPANY-claim-release`. It orders by priority the Skippy, agent access, company-claim, account-deletion and referrer-passkey releases. Switches still prove themselves on the D-393 sandbox first. The AI provider and its Privacy line, real payments, prices and legal text stay with the owner.
 
+## Priority picks the work: P0, then P1, then P2 (D-509, owner, Dec 10 2026)
+
+The owner: "i want all items to be automatically priotised as p0,p1,p2 priorities automatically and agents should always pick by priority only p0 then p1 then p2". The picker computes each open row's level on every run:
+- **P0:** live breakage, release and incident fixes, and "P0" rows, with their dependencies.
+- **P1:** rows named by a decision in the last 14 days, and finished-build releases.
+- **P2:** other base and v1 work.
+- **P3:** v1.1/v2, retirements, and architect or owner-parked rows.
+
+Agents always get the highest level with eligible work; inside a level, the order is FIFO. This replaces the D-426 version order and the Oct 31 FIFO-only rule as the pick order. Until `PICKER-priority` lands, `assignments.json` order is kept to these levels by hand. Packet `docs/plans/PICKER-priority.md`.
+
+## Saved-account sign-in from the first visit, and referrers' fears answered (D-510, D-511, owner, Dec 10 2026)
+
+**Signed-out seekers** get the device's own prompt on arrival: their SkipWait passkey where one exists, otherwise Google One Tap/FedCM "Continue as <email>". Then Face ID or a fingerprint is offered for next time. The prompt shows at most once per visit and stays quiet for 14 days after a dismissal. This is the owner's say-so on the login rule and amends D-172 (2). Referrers still get only their work-email passkey (D-030, D-408). Rows `AUTH-device-auto-prompt` and `-release`; packet `docs/plans/AUTH-device-auto-prompt.md`.
+
+**Referrers' fears** are answered where they decide:
+- before the work email (`REFER-door`);
+- beside the work-email field (`REFER-fears-signin`);
+- at acceptance, with an honest "I know their work" or "Profile match" (`REFER-honest-vouch`).
+
+The fears brief `docs/TRUST.md` binds all three; packet `docs/plans/REFER-concerns.md`.
+
 ## The link-first front door (D-508, owner, Dec 10 2026)
 
 The homepage bar opens on **Job link** ("Paste job link", "Request a referral" to `/ask?jobUrl=`), with **Search** as a BETA tab ("Beta: can be buggy. A job link always works."). The approved globe hero stays; its cards link to company pages; "How it goes" is told in pictures, with the FAQ kept as closed questions. A referrer meets `/refer` before any work email: the employer-policy question (No is told to pass), the five employer-rules points, then the unchanged work-email sign-in. The fears brief is `docs/TRUST.md`; the reference prototype is `design/vibecode-front-door/` on branch `vibecode/link-first-front-door` until `LANDING-link-first` carries it onto `main`; rows `LANDING-link-first` and `REFER-door`, packet `docs/plans/LANDING-link-first.md`.
