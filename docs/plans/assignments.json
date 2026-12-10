@@ -6426,7 +6426,7 @@
       "tier": 1,
       "lane": "reasons-coach-migration",
       "branch": "agent/queue/reasons-coach-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-477",
       "dependsOn": [
         "REASONS-coach-contracts"
@@ -6449,8 +6449,8 @@
       "tier": 1,
       "lane": "reasons-coach-durable-store",
       "branch": "agent/queue/reasons-coach-durable-store",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-480",
       "dependsOn": [
         "REASONS-coach-contracts",
         "REASONS-coach-migration"

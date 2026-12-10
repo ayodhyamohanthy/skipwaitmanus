@@ -5,6 +5,7 @@ import { foreignKey, getTableConfig, int, MySqlTable, mysqlTable } from "drizzle
 import { describe, expect, it } from "vitest";
 import * as schema from "../drizzle/schema";
 import { DESIRED_COLUMNS, DESIRED_FOREIGN_KEYS, DESIRED_INDEXES, DESIRED_TABLES } from "./schemaReconcile";
+import { REASONS_COACH_SCHEMA } from "./reasonsCoachSchemaValidation";
 
 // #90 guard. The runtime schema check only READS production. Anything it
 // requires must be created by a drizzle/deploy/*.sql migration, the only SQL
@@ -199,6 +200,19 @@ function sqlForeignKeys(text: string): ForeignKeyTuple[] {
 const deployedForeignKeys = sqlForeignKeys(deploySql);
 
 describe("schema check requirements are created by deploy migrations (#90)", () => {
+  it("requires deploy SQL for optional coach storage, never a historical baseline exemption", () => {
+    for (const table of REASONS_COACH_SCHEMA) {
+      expect(BASELINE.tables).not.toContain(table.name);
+      expect(BASELINE.columns.some(column => column.startsWith(`${table.name}.`))).toBe(false);
+      expect(BASELINE.indexes.some(index => index.startsWith(`${table.name}.`))).toBe(false);
+      expect(has(new RegExp(`CREATE\\s+TABLE\\s+IF\\s+NOT\\s+EXISTS\\s+${esc(table.name)}\\s*\\(`, "i"))).toBe(true);
+      for (const key of table.foreignKeys) for (const [position, column] of key.columns.entries()) {
+        const required = { table: table.name, column, referencedTable: key.table, referencedColumn: key.references[position] ?? "" };
+        expect(hasForeignKey(declaredForeignKeys, required)).toBe(true);
+        expect(hasForeignKey(deployedForeignKeys, required)).toBe(true);
+      }
+    }
+  });
   it("every new required table has a CREATE TABLE in drizzle/deploy", () => {
     const missing = DESIRED_TABLES.map(item => item.table).filter(table => !BASELINE.tables.includes(table) && !has(new RegExp(`CREATE\\s+TABLE\\s+IF\\s+NOT\\s+EXISTS\\s+\`?${esc(table)}\`?`, "i")));
     expect(missing, "add a drizzle/deploy/NNNN_*.sql migration that creates these tables").toEqual([]);
