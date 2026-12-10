@@ -1,7 +1,9 @@
 // Credentials-free BUG-2178 production timing proof. All traffic stays local; fixtures are read-only.
-// Usage: node <this file> <absolute artifact root> before|after [sample count, default 2] [hint]
-// "hint" measures a returning referrer as live QA does: its slow-4G context reuses the referrer context's saved storage,
-// which holds sw-home-prefetch-ok after /referrer-home loaded its bundle (BUG-2178). Without it, the original rule holds.
+// Usage: node <this file> <absolute artifact root> before|after [sample count, default 2] [hint|signed-in]
+// "hint" measures a returning referrer: the device holds sw-home-prefetch-ok after /referrer-home loaded its bundle
+// (BUG-2178). "signed-in" measures a device where someone signed in through the app (sw-signed-in) but no referrer
+// bundle loaded yet. Without either, the device holds no mark. In every mode nothing protected precedes a 200 access
+// answer, except the returning referrer's one early inbox bundle.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -19,7 +21,8 @@ const samples = Number(process.argv[4] ?? 2);
 assert.ok(["before", "after"].includes(phase));
 assert.ok(Number.isSafeInteger(samples) && samples >= 2 && samples <= 5);
 const hint = process.argv[5] === "hint";
-assert.ok(process.argv[5] === undefined || hint, "The fifth argument is either absent or hint");
+const signedInMark = process.argv[5] === "signed-in";
+assert.ok(process.argv[5] === undefined || hint || signedInMark, "The fifth argument is absent, hint or signed-in");
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 const identity = () => ({ head: git("rev-parse", "HEAD"), diff: git("diff", "HEAD", "--binary") });
 const source = identity();
@@ -97,7 +100,7 @@ async function capture(number) {
   assert.equal(existsSync(join(directory, "result.json")), false, "Never overwrite an earlier sample");
   mkdirSync(directory, { recursive: true });
   apiEvents = [];
-  const result = { sample: number, phase, returningReferrerHint: hint, viewport: PHONE, source, manifestHash, synthetic: true, apiDelayMs: 700, compression: "brotli quality 5", budgets: NETWORK_BUDGET, fails: [], blockedExternal: [], blockedWrites: [], protectedCalls: [], pageErrors: [] };
+  const result = { sample: number, phase, returningReferrerHint: hint, signedInMark: hint || signedInMark, viewport: PHONE, source, manifestHash, synthetic: true, apiDelayMs: 700, compression: "brotli quality 5", budgets: NETWORK_BUDGET, fails: [], blockedExternal: [], blockedWrites: [], protectedCalls: [], pageErrors: [] };
   results.push(result);
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: PHONE, locale: "en-US", serviceWorkers: "block" });
@@ -123,9 +126,10 @@ async function capture(number) {
     if (!["GET", "HEAD"].includes(request.method())) { result.blockedWrites.push({ path: url.pathname, method: request.method() }); return route.abort("blockedbyclient"); }
     return route.continue();
   });
-  await context.addInitScript(({ userId, hint }) => {
+  await context.addInitScript(({ userId, hint, signedInMark }) => {
     localStorage.setItem("skipwait:cookie-consent", "essential");
     if (hint) localStorage.setItem("sw-home-prefetch-ok", "1");
+    if (hint || signedInMark) localStorage.setItem("sw-signed-in", "1");
     // Returning account: English is saved and its one-time device language capture already completed.
     localStorage.setItem("sw:language", "en");
     localStorage.setItem(`sw:signup-language-sent:${userId}`, "1");
@@ -134,7 +138,7 @@ async function capture(number) {
     window.__networkCommitLabel = null;
     window.__reviewCommit = null;
     new PerformanceObserver(list => { for (const entry of list.getEntries()) window.__networkLcp = entry.startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
-  }, { userId: String(person.id), hint });
+  }, { userId: String(person.id), hint, signedInMark });
   try {
     result.status = (await page.goto(`${origin}/inbox`, { waitUntil: "domcontentloaded", timeout: 120_000 }))?.status() ?? null;
     // Same primary-action selector, visibility/disabled checks, clock and 50ms polling as live QA.

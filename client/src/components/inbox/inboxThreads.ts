@@ -228,12 +228,13 @@ let started: { at: number; bundle: Promise<ReferringBundle | null>; rowsTaken: b
 
 /**
  * BUG-2178: index.html starts `/api/referrer/home-bundle?parts=inbox` at page load in a browser that loaded a referrer
- * bundle before (the home hint), so the inbox need not wait for the app, sign-in and the access check one after another.
+ * bundle before (the home hint), or right after an early access check says a verified, code-free referrer on a device
+ * where someone signed in, so the inbox need not wait for the app, sign-in and the access check one after another.
  * Only a cookie-only session uses it (no WorkOS token): its cookie is the identity every other inbox read sends. The rows
  * read it once, so a later refetch asks the server; the access verdict may read it too. Null means "ask normally".
  */
 async function startedInboxBundle(getToken: TokenSource, forRows: boolean): Promise<ReferringBundle | null> {
-  const holder = globalThis as unknown as { __swInboxBundle?: { at: number; response: Promise<Response> } };
+  const holder = globalThis as unknown as { __swInboxBundle?: { at: number; response: Promise<Response | null> } };
   const fresh = holder.__swInboxBundle;
   if (fresh) {
     holder.__swInboxBundle = undefined;
@@ -251,9 +252,11 @@ export function peekStartedInboxBundle(getToken: TokenSource): Promise<Referring
   return startedInboxBundle(getToken, false);
 }
 
-async function readStartedInboxBundle(response: Promise<Response>): Promise<ReferringBundle | null> {
+async function readStartedInboxBundle(response: Promise<Response | null>): Promise<ReferringBundle | null> {
   try {
     const answer = await response;
+    // Null: the early access check said this session is no verified, code-free referrer, so nothing was requested.
+    if (!answer) return null;
     // Signed out, or refused (a seeker, or a personal login that needs the work-email code): stop starting it early
     // in this browser until the next verified referrer bundle sets the hint again.
     if (answer.status === 401 || answer.status === 403) setPrefetchHint(false);
