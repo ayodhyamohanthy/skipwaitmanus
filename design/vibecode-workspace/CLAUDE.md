@@ -27,6 +27,14 @@ If the user asks for another framework or another kind of app, say this project 
 
 If the message is not a request to build something, just reply.
 
+## Priority decides the work: P0, then P1, then P2
+
+The owner's standing rule (2026-12-10, said to this session): "all works should be Automatically sorted with P0/P1/P2 priority of the tasks we have all agents should finish p0 tasks then only should go to p1 or p2 or the next make this as a rule immediately".
+
+- In the GitHub repo this is decision D-509 (`docs/DECISIONS.md`; `AGENTS.md`, "Priority picks the work"; packet `docs/plans/PICKER-priority.md`). Every open row of `docs/plans/assignments.json` gets a level: P0 is live breakage, release and incident fixes and rows titled "P0", with their dependencies; P1 is what an owner decision named in the last 14 days, and releases whose builds are done; P3 is later work (v1.1/v2, `D-048-K-*` retirements, rows parked at `architect` or `owner`); P2 is everything else.
+- Take repo work only through the picker (`node scripts/next-task.mjs --claim "<name>"`), which hands out the highest level that has eligible work and keeps first-in-first-out order inside a level. A lower level is taken only when nothing above it is eligible (every row there is claimed, blocked or waiting). Never hand-pick lower-priority work while P0 work is eligible.
+- Work that lives only in this workspace follows the same order: something broken for people using the app comes first (P0), then what the owner asked for most recently (P1), then the rest. Finish the higher level before starting the lower one.
+
 ## GitHub is the single source of truth
 
 The user's standing instruction (2026-12-10): https://github.com/ayodhyamohanthy/skipwaitmanus is the single source of truth for this project, not Vibecode. Push every change there as work happens ("minute to minute"), not only at the end of a turn.
