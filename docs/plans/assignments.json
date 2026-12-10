@@ -1075,8 +1075,8 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-board-discovery.md",
       "tier": 2,
-      "status": "todo",
-      "syncedTo": "D-501",
+      "status": "done",
+      "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery-migration"
       ],
@@ -1105,6 +1105,39 @@
       "note": "Owner D-465 source scope and original ID/carrier/owns preserved under the December 4 D-200/D-223 ruling: GPT-6.1 Sol · a23a retains #2112 pure preparation plus contracts/parser/transport/durable store/Drizzle/SELECT-only readiness/orchestration. Separate SQL prerequisite supplies its missing migration carrier; verified production SQL precedes schema-dependent landing. Common Crawl URL/metadata only, durable 100 total requests/UTC month and source-wide fencing/backoff; Wikidata enumeration is source_unavailable/policy_disallowed with zero queries pending authoritative permission or an evidence-checked permissible free path. Pure Wikidata fixtures/schema may proceed; no global/full completion claim. Seven candidate providers need the additional-provider row before catalog admission. Original registry ownership remains; coordinate final mounting with integration under D-314. BOARD_DISCOVERY_ENABLED stays false; this is planning, not runtime or activation proof. D-475: PR #2112 landed pure contracts/parser before migration 0137 (#2123); moved to fresh carrier agent/queue/search-board-discovery-store to complete the 0137 Drizzle models, durable store, monthly budget/cursor and backoff."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-board-discovery.md",
+      "tier": 2,
+      "status": "todo",
+      "syncedTo": "D-504",
+      "dependsOn": [
+        "SEARCH-board-discovery-migration"
+      ],
+      "epic": "SEARCH-board-discovery",
+      "id": "SEARCH-board-discovery-runtime",
+      "lane": "search-board-discovery-runtime",
+      "branch": "agent/queue/search-board-discovery-runtime",
+      "title": "Finish the original board-discovery output the partial merge left: the durable SQL candidate store with its concurrency proof, transport composition and SELECT-only readiness (D-465, D-504)",
+      "owns": [
+        "server/boardDiscovery.ts",
+        "server/boardDiscovery.test.ts",
+        "server/boardDiscoveryStore.ts",
+        "server/boardDiscoveryStore.test.ts",
+        "shared/boardDiscovery.ts",
+        "shared/boardDiscovery.test.ts",
+        "drizzle/schema.ts",
+        "drizzle/meta/_journal.json",
+        "server/schemaReconcile.ts",
+        "server/scheduledJobRegistry.ts",
+        ".env.example",
+        "docs/plans/SEARCH-every-company.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md",
+        "docs/plans/SEARCH-board-discovery.md"
+      ],
+      "note": "D-504 fresh carrier for the original row's remaining output after PR #2170 merged its model/readiness and row/store-contract checkpoint: server/boardDiscoveryStore.ts (absent on main) with real-MySQL concurrency/replay proof, transport composition and readiness, per packet sections 5-6. Switch BOARD_DISCOVERY_ENABLED stays false; integration owns scheduler mounting."
+    },
+    {
       "id": "SEARCH-board-discovery-providers",
       "title": "Connect the four existing permitted career readers to typed ownership-proof and catalog dispatch before admitting all seven discovery providers (Base, D-465)",
       "row": "ROADMAP",
@@ -1113,7 +1146,7 @@
       "lane": "search-board-discovery-providers",
       "branch": "agent/queue/search-board-discovery-providers",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery",
         "SEARCH-jobs-more-sources"
@@ -1135,7 +1168,7 @@
         "docs/plans/SEARCH-board-discovery.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Inspected exports support three catalog/index providers, not seven. Reuse Workable/Personio/Teamtailor/Recruitee through the new bounded adapter and actual fetchJobBoard dispatcher in greenhouse.ts. The exact extra careerBoards.ts/new test ownership permits factoring its existing read/pagination helper without fictitious company proof, preserving probeCareerBoard callers. Extend typed source/proof/catalog contracts with canonical regional evidence, policy/company proof, classifiers and complete-pagination/failed-partial semantics. Preserve existing three-provider behavior and cap transaction; no unrelated provider/module, guessed endpoint, flag or dependency. Discovery remains off until separate release acceptance."
+      "note": "Inspected exports support three catalog/index providers, not seven. Reuse Workable/Personio/Teamtailor/Recruitee through the new bounded adapter and actual fetchJobBoard dispatcher in greenhouse.ts. The exact extra careerBoards.ts/new test ownership permits factoring its existing read/pagination helper without fictitious company proof, preserving probeCareerBoard callers. Extend typed source/proof/catalog contracts with canonical regional evidence, policy/company proof, classifiers and complete-pagination/failed-partial semantics. Preserve existing three-provider behavior and cap transaction; no unrelated provider/module, guessed endpoint, flag or dependency. Discovery remains off until separate release acceptance. D-504: providers consume only shared/boardDiscovery.ts (on main), not the runtime store, and may land on green CI. Because JOBS_INDEX_ENABLED is live, the sweep's default proof stays Greenhouse/Ashby/Lever; the four added providers are tried only for an explicit discovery target or while BOARD_DISCOVERY_ENABLED is on, pinned by a focused test. Restore every original shared/jobCatalog.test.ts assertion."
     },
     {
       "id": "SEARCH-board-discovery-integration",
@@ -1146,9 +1179,10 @@
       "lane": "search-board-discovery-integration",
       "branch": "agent/queue/search-board-discovery-integration",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery",
+        "SEARCH-board-discovery-runtime",
         "SEARCH-board-discovery-providers",
         "SEARCH-jobs-index",
         "SEARCH-careers-site-detect"
@@ -1179,9 +1213,10 @@
       "lane": "search-board-discovery-release",
       "branch": "agent/queue/search-board-discovery-release",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery",
+        "SEARCH-board-discovery-runtime",
         "SEARCH-board-discovery-providers",
         "SEARCH-board-discovery-integration"
       ],
