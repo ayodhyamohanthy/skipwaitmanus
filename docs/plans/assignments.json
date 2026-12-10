@@ -350,6 +350,72 @@
       "epic": "JOBS-engine"
     },
     {
+      "id": "LANDING-link-first",
+      "title": "Homepage: one bar that takes a pasted job link first (Request a referral -> /ask?jobUrl=) with Search as a BETA tab, globe cards as company links, 'How it goes' in pictures; port the Vibecode front door",
+      "row": "ROADMAP",
+      "packet": "docs/plans/LANDING-link-first.md",
+      "tier": 2,
+      "lane": "front-door-link-first",
+      "branch": "agent/queue/front-door-link-first",
+      "status": "todo",
+      "syncedTo": "D-508",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/goal/home/GoalMobileLanding.tsx",
+        "shared/landingContentEs.ts",
+        "shared/landingContentPtBr.ts",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "shared/landingGlobalTrust.test.ts",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goalLandingV9.test.tsx",
+        "shared/landingContent.ts",
+        "client/src/pages/GoalLanding.test.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "client/src/pages/goal/home/HeroLogoSlot.tsx",
+        "client/src/pages/goal/home/LandingGlobe.tsx",
+        "client/src/pages/goal/home/GlobalLandingTrust.tsx",
+        "client/src/pages/goal/home/LandingFaq.tsx",
+        "client/src/pages/goal/home/globalLanding.test.tsx",
+        "client/src/pages/goal/home/**",
+        "client/src/lib/jobLink/**",
+        "client/src/components/landing/**",
+        "design/goal-ui/captures/**",
+        "docs/plans/LANDING-link-first.md"
+      ],
+      "note": "Packet docs/plans/LANDING-link-first.md §1 (D-508). Port design/vibecode-front-door/webapp (reference, never its build setup or backend/) into the product's own landing files. Keep the approved globe hero, prerender, es/pt-BR, cookie notice and claim pill. No send from the landing; the commit hands over to /ask?jobUrl=.",
+      "epic": "LANDING-link-first"
+    },
+    {
+      "id": "REFER-door",
+      "title": "/refer: the referrer's door before the work email (drawn Accept/Pass, the employer-policy question where No is told to pass, the five employer-rules points), then the existing work-email sign-in",
+      "row": "ROADMAP",
+      "packet": "docs/plans/LANDING-link-first.md",
+      "tier": 2,
+      "lane": "refer-door",
+      "branch": "agent/queue/refer-door",
+      "status": "todo",
+      "syncedTo": "D-508",
+      "dependsOn": [
+        "LANDING-link-first"
+      ],
+      "owns": [
+        "client/src/pages/ReferDoor.tsx",
+        "client/src/pages/referDoor.test.tsx",
+        "client/src/components/refer/**",
+        "client/src/App.tsx",
+        "shared/referDoorContent.ts",
+        "client/src/pages/loginRule.test.tsx",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "shared/landingContent.ts",
+        "design/goal-ui/captures/**",
+        "docs/plans/LANDING-link-first.md"
+      ],
+      "note": "Packet docs/plans/LANDING-link-first.md §2 (D-508, TRUST.md). Its one commit goes through referrerSignInHref(); never personal email, social or password here (D-030). Record each policy answer as a consent-gated field-free count. Depends on LANDING-link-first only for the landing links that point here.",
+      "epic": "LANDING-link-first"
+    },
+    {
       "id": "SEARCH-universal",
       "title": "P0: One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
       "row": "D-174",
@@ -358,39 +424,27 @@
       "lane": "search-universal",
       "branch": "agent/queue/search-universal-d463",
       "status": "todo",
-      "syncedTo": "D-506",
+      "syncedTo": "D-508",
       "dependsOn": [],
       "owns": [
         "client/src/pages/Explore.tsx",
-        "client/src/pages/GoalLandingV9.tsx",
         "client/src/pages/explore/**",
-        "client/src/pages/goalLandingV9.test.tsx",
         "docs/plans/SEARCH-universal.md",
         "docs/plans/assignments.json",
         "server/search.test.ts",
         "server/search.ts",
         "server/searchRoutes.ts",
-        "shared/landingContent.ts",
         "shared/search.ts",
-        "client/src/pages/GoalLanding.test.tsx",
-        "client/src/pages/home.snapshotParity.test.tsx",
         "client/src/pages/explore.test.tsx",
-        "scripts/prerender-public-pages.tsx",
         "e2e/mobile-v2-release.e2e.ts",
         "e2e/mobile-app-shell-release.e2e.ts",
         "scripts/live-qa-a11y.mjs",
         "scripts/live-qa-network.mjs",
         "scripts/qa/bug-1948-explore-composer.mjs",
         "scripts/qa/bug-1950-label-names.mjs",
-        "design/goal-ui/captures/**",
-        "client/src/pages/goal/home/GlobalLandingHero.tsx",
-        "client/src/pages/goal/home/GoalMobileLanding.tsx",
-        "shared/landingContentEs.ts",
-        "shared/landingContentPtBr.ts",
-        "client/src/pages/landingMobileChoice.test.tsx",
-        "shared/landingGlobalTrust.test.ts"
+        "design/goal-ui/captures/**"
       ],
-      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work. D-463 (owner, Dec 3: 'universal job title and company search', 'users can search with job titiles comapnies and urls'): the engine already answers titles, title plus city, companies and job links (/api/search, checked live Dec 3). Acceptance now: (1) the landing box (GoalLandingV9 SearchCTA) and the /explore heading, next step and input say what works: placeholder 'Job title, company or job link', button 'Search', next step 'Search a job title, a company or paste a job link'; (2) a title-plus-city search with no jobs in that city says so above the list ('No product manager jobs in Bengaluru yet. Showing other cities.'), from an explicit API field, never inferred client-side (D-441); (3) a pasted job link opens that company with the role named; (4) captures at 390, 320 and 1280, keyboard and screen reader; Human and Gauge lines in the PR. D-475: PR #1583 landed before D-463; moved to fresh carrier agent/queue/search-universal-d463 to finish D-463 acceptance (Job title, company or job link box copy, explicit empty-city notice, pasted link role name, 320/390/1280 captures). D-506 (owner, Dec 10: 'the landing page had url and search'): P0. The Dec 7 landing rebuild (517f94fab) replaced the phone box 'Company, job title or job link' with 'Search companies' on phone and desktop, and /explore still says 'Company, function or industry'. Restore on GlobalLandingHero (desktop and phone, en/es/pt-BR), GoalMobileLanding and /explore: label and placeholder 'Job title, company or job link', form aria-label not 'Company search'; the box's maxLength 120 cuts real job links, so accept a pasted https link up to 2,048 characters and send it to the job-link path untruncated (server SEARCH_QUERY_MAX 200 must not refuse a link). Ship the landing box first as its own PR if the rest of the acceptance takes longer.",
+      "note": "Owner, Nov 24 (D-394): let users search by job title, url, company name and get career job links. D-360 direction becomes built work. D-463 (owner, Dec 3: 'universal job title and company search', 'users can search with job titiles comapnies and urls'): the engine already answers titles, title plus city, companies and job links (/api/search, checked live Dec 3). Acceptance now: (1) the landing box (GoalLandingV9 SearchCTA) and the /explore heading, next step and input say what works: placeholder 'Job title, company or job link', button 'Search', next step 'Search a job title, a company or paste a job link'; (2) a title-plus-city search with no jobs in that city says so above the list ('No product manager jobs in Bengaluru yet. Showing other cities.'), from an explicit API field, never inferred client-side (D-441); (3) a pasted job link opens that company with the role named; (4) captures at 390, 320 and 1280, keyboard and screen reader; Human and Gauge lines in the PR. D-475: PR #1583 landed before D-463; moved to fresh carrier agent/queue/search-universal-d463 to finish D-463 acceptance (Job title, company or job link box copy, explicit empty-city notice, pasted link role name, 320/390/1280 captures). D-506 (owner, Dec 10: 'the landing page had url and search'): P0. The Dec 7 landing rebuild (517f94fab) replaced the phone box 'Company, job title or job link' with 'Search companies' on phone and desktop, and /explore still says 'Company, function or industry'. Restore on GlobalLandingHero (desktop and phone, en/es/pt-BR), GoalMobileLanding and /explore: label and placeholder 'Job title, company or job link', form aria-label not 'Company search'; the box's maxLength 120 cuts real job links, so accept a pasted https link up to 2,048 characters and send it to the job-link path untruncated (server SEARCH_QUERY_MAX 200 must not refuse a link). Ship the landing box first as its own PR if the rest of the acceptance takes longer. D-508 (owner, Dec 10): the homepage bar moves to LANDING-link-first (Job link first, Search tagged BETA); this row keeps /explore (D-506 wording, untruncated links, the empty-city notice, the pasted-link role name) and the server query length.",
       "epic": "D-174"
     },
     {
@@ -1356,8 +1410,9 @@
       "lane": "search-dual-bar-chips",
       "branch": "agent/queue/search-dual-bar-chips",
       "status": "todo",
-      "syncedTo": "D-506",
+      "syncedTo": "D-508",
       "dependsOn": [
+        "LANDING-link-first",
         "SEARCH-universal"
       ],
       "epic": "D-174",
@@ -1379,7 +1434,7 @@
         "design/goal-ui/captures/**",
         "client/src/pages/goal/home/GlobalLandingHero.tsx"
       ],
-      "note": "D-477 (1)(b). Builds atop SEARCH-universal with paired search + location pill and honest Try: chips (no D-176 availability suffixes or off-flag Meanwhile labels)."
+      "note": "D-477 (1)(b). Builds atop SEARCH-universal with paired search + location pill and honest Try: chips (no D-176 availability suffixes or off-flag Meanwhile labels). D-508: builds on the LANDING-link-first bar (Job link first, Search tagged BETA), never replaces it."
     },
     {
       "id": "JOBS-coverage-report",
